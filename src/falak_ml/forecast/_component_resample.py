@@ -68,7 +68,7 @@ def _offset(freq):
             warnings.simplefilter("error", FutureWarning)
             offset = _frequencies.rule(freq)
     except (TypeError, ValueError, FutureWarning, OverflowError) as error:
-        raise ValueError("Invalid resampling frequency") from error
+        raise ValueError(f"Invalid resampling frequency. {error}") from error
     if offset.n <= 0:
         raise ValueError("Frequency must be positive")
     return offset

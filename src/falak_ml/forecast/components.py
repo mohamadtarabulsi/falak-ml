@@ -98,7 +98,7 @@ def _long(frame, value):
     if data.duplicated(keys).any() or len(data) != (
         data.ds.nunique() * data.unique_id.nunique() * labels.nunique()
     ):
-        raise ValueError("Expected a complete grid without duplicate keys")
+        raise ValueError(frames.incomplete(data))
     if "available_at" in data:
         data["available_at"] = _timestamps(data["available_at"])
         reports = data[[*keys[:2], "available_at"]].drop_duplicates()

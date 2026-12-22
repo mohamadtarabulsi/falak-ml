@@ -184,7 +184,7 @@ def test_bad_frame():
         Components.from_frame(frame, value="sample")
     with pytest.raises(ValueError, match="including ds"):
         Components.from_frame(frame.drop(columns="ds"))
-    with pytest.raises(ValueError, match="complete grid"):
+    with pytest.raises(ValueError, match="misses some"):
         Components.from_frame(frame[1:])
     with pytest.raises(ValueError, match="sample labels"):
         Components.from_frame(frame[frame["sample"] != 0])

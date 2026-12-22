@@ -97,7 +97,10 @@ class ArithmeticMixin:
 def _match(left, right, broadcast):
     """Resolve label permutations without dropping or duplicating cells."""
     if not left.dates.equals(right.dates):
-        raise ValueError("Expected identical dates")
+        raise ValueError(
+            "Expected identical dates. Keep the shared ones with "
+            'left, right = left.align(right, on="time")'
+        )
     if left.components != right.components:
         if set(left.components) != set(right.components):
             raise ValueError("Expected the same component labels")

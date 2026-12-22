@@ -89,6 +89,25 @@ def read_static(data, static, value):
     return table
 
 
+def incomplete(data):
+    """Names the first cell that is missing from or repeated in long rows."""
+    keys = ["ds", "unique_id", "sample"]
+    repeated = data[data.duplicated(keys)]
+    if len(repeated):
+        row = repeated.iloc[0]
+        return f"{row.unique_id} has more than one row for {row.ds}"
+    name = data["unique_id"].value_counts().idxmin()
+    dates = data["ds"].unique()
+    absent = np.setdiff1d(dates, data.loc[data["unique_id"] == name, "ds"])
+    if not absent.size:
+        return f"{name} misses some of the sample numbers"
+    return (
+        f"{name} has no row for {len(absent)} of {len(dates)} dates, the "
+        f"first is {pd.Timestamp(absent[0])}. Every series needs the same "
+        "dates. Fill gaps with split_gaps or read each series on its own"
+    )
+
+
 def ordered(data):
     """Restores component order on in-memory round trips with matching IDs."""
     labels = data.attrs.get(_ORDER)
@@ -149,8 +168,10 @@ def _frame(values):
     values = values.copy()
     dates = _timestamps(pd.Series(values.index, name="ds"))
     values.index = pd.DatetimeIndex(dates)
-    if not values.index.is_unique or not values.columns.is_unique:
-        raise ValueError("Expected unique dates and columns")
+    for labels, name in ((values.index, "date"), (values.columns, "column")):
+        if not labels.is_unique:
+            repeated = labels[labels.duplicated()][0]
+            raise ValueError(f"The {name} {repeated} appears more than once")
     return values
 
 
@@ -186,8 +207,13 @@ def _release_grid(values, dates, ids):
 
 def _column(values):
     """Checks each numeric column before pandas can combine mixed dtypes."""
-    if values.isna().any():
-        raise ValueError("Expected complete wide observations")
+    blank = values.isna().to_numpy()
+    if blank.any():
+        raise ValueError(
+            f"{values.name} has {blank.sum()} missing values, the first on "
+            f"{values.index[blank.argmax()]}. Fill them first, such as with "
+            "split_gaps, or leave out the dates"
+        )
     dtype = getattr(values.dtype, "numpy_dtype", None)
     return _arrays.numeric(values.to_numpy(dtype=dtype), values.shape)
 

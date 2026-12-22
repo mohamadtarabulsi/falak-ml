@@ -208,3 +208,38 @@ def test_printing_describes_the_grid():
     single = hourly.select(end="2025-02-03 23:00", components=["5"])
     assert repr(single).startswith("Components(1 date from 2025-02-03 23:00")
     assert repr(single).endswith("; 1 component: 5)")
+
+
+def test_errors_name_the_first_bad_cell():
+    """A user can find the row to fix without searching the table."""
+    wide = _paths().mean().to_wide()
+    blank = wide.astype(float)
+    blank.iloc[[1, 3], 1] = np.nan
+    long = _paths().to_frame()
+    for call, message in (
+        (lambda: Components.from_wide(blank), "001 has 2 missing .*2025-02-04"),
+        (
+            lambda: Components.from_wide(pd.concat([wide, wide[1:2]])),
+            "date 2025-02-04 00:00:00 appears more",
+        ),
+        (
+            lambda: Components.from_wide(wide.set_axis(["a", "a"], axis=1)),
+            "column a appears more",
+        ),
+        (
+            lambda: Components.from_frame(long.drop(index=[9, 10, 11])),
+            "001 has no row for 1 of 4 dates, the first is 2025-02-04",
+        ),
+        (
+            lambda: Components.from_frame(long.drop(index=9)),
+            "001 misses some of the sample numbers",
+        ),
+        (
+            lambda: Components.from_frame(pd.concat([long, long[7:8]])),
+            "002 has more than one row for 2025-02-04",
+        ),
+        (lambda: _paths() + _paths()[1:], r'align\(right, on="time"\)'),
+        (lambda: _paths().resample("M", "sum"), "'ME'"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            call()

@@ -107,7 +107,7 @@ def test_staggered_ends_keep_individual_leads_and_no_padding():
     assert report.by_origin.n.tolist() == [1] * 6
     assert report.by_horizon.horizon.tolist() == [2]
     assert report.by_series.n.tolist() == [3, 3]
-    with pytest.raises(ValueError, match="complete grid"):
+    with pytest.raises(ValueError, match="a has no row for 3 of 6"):
         report.to_components()
 
 
