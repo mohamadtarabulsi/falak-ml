@@ -81,6 +81,7 @@ Use your browser's Find command to search by topic or filename.
 - [Compare forecasts by inventory cost](inventory.md) · `inventory.md`
 - [Compare forecasts on your own data](forecasting.md) · `forecasting.md`
 - [Compare forecasts when some leads matter more](evaluation.md) · `evaluation.md`
+- [Compare forecasts with AutoGluon](forecast-benchmark.md) · `forecast-benchmark.md`
 - [Compare MLForecast and Darts on the same weeks](external-forecasts.md) · `external-forecasts.md`
 - [Compare named forecasting models](forecast-catalog.md) · `forecast-catalog.md`
 - [Compare Polars training features](polars-benchmark.md) · `polars-benchmark.md`

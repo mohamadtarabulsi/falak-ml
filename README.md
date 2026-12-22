@@ -75,9 +75,36 @@ They share the same checks of the data, the same tests on later dates and the
 same way to save a model. Each one has a list of methods to pick from and takes
 [your own algorithm](https://mohamadtarabulsi.github.io/falak-ml/build-your-own-algorithm/), too.
 
+## Everything in it
+
+| Part | What you get |
+| --- | --- |
+| **Your data** | CSV, Excel, pandas and Polars. [Cleaning](https://mohamadtarabulsi.github.io/falak-ml/cleaning/) with a list of every change, [gaps](https://mohamadtarabulsi.github.io/falak-ml/calendar-gaps/), [days when a product was sold out](https://mohamadtarabulsi.github.io/falak-ml/out-of-stock/) and columns that [give the answer away](https://mohamadtarabulsi.github.io/falak-ml/input-leaks/) |
+| **Forecasts** | [92 models](https://mohamadtarabulsi.github.io/falak-ml/forecast-catalog/) from a seasonal average to pretrained networks. [Holidays and promotions](https://mohamadtarabulsi.github.io/falak-ml/events/), [products with no sales yet](https://mohamadtarabulsi.github.io/falak-ml/new-products/), [rare demand](https://mohamadtarabulsi.github.io/falak-ml/hurdle/), [categories](https://mohamadtarabulsi.github.io/falak-ml/classification/) and [shops that add up to the total](https://mohamadtarabulsi.github.io/falak-ml/reconciliation/) |
+| **Uncertainty** | Ranges that [correct themselves](https://mohamadtarabulsi.github.io/falak-ml/live-predictor/) and [simulated futures](https://mohamadtarabulsi.github.io/falak-ml/paths/), such as total demand over a week |
+| **Reasons** | [A trust report](https://mohamadtarabulsi.github.io/falak-ml/trust-report/), [what-if questions](https://mohamadtarabulsi.github.io/falak-ml/what-if/), [why a forecast changed](https://mohamadtarabulsi.github.io/falak-ml/why-it-changed/) and [an Excel workbook](https://mohamadtarabulsi.github.io/falak-ml/excel-report/) for others |
+| **Tables** | Numbers, categories, [long texts, photos and documents](https://mohamadtarabulsi.github.io/falak-ml/photos-and-documents/), with [boosted trees and pretrained table models](https://mohamadtarabulsi.github.io/falak-ml/tables/) mixed for you |
+| **Decisions** | [Tests by region](https://mohamadtarabulsi.github.io/falak-ml/test-by-region/), [ad spend](https://mohamadtarabulsi.github.io/falak-ml/marketing-spend/), [whom to offer a coupon](https://mohamadtarabulsi.github.io/falak-ml/whom-to-treat/) and [how much to order](https://mohamadtarabulsi.github.io/falak-ml/order-plan/) |
+| **Every day** | [A backup](https://mohamadtarabulsi.github.io/falak-ml/missing-inputs/) when an input is late, [a log of changes by hand](https://mohamadtarabulsi.github.io/falak-ml/adjustments/), [unusual values](https://mohamadtarabulsi.github.io/falak-ml/anomalies/) and [warnings when the data drifts](https://mohamadtarabulsi.github.io/falak-ml/monitoring/) |
+| **Audits** | [Tests on later dates](https://mohamadtarabulsi.github.io/falak-ml/validation/), [leak scans](https://mohamadtarabulsi.github.io/falak-ml/leakage/) and records that [others can repeat](https://mohamadtarabulsi.github.io/falak-ml/experiments/), also for models built elsewhere |
+| **Trading, if you need it** | [Exchange calendars](https://mohamadtarabulsi.github.io/falak-ml/trading-calendar/), [figures as they were first published](https://mohamadtarabulsi.github.io/falak-ml/published-data/), [scores after costs](https://mohamadtarabulsi.github.io/falak-ml/after-costs/) and [a count of everything you tried](https://mohamadtarabulsi.github.io/falak-ml/trial-log/) |
+
+There are more than 350 [guides](https://mohamadtarabulsi.github.io/falak-ml/guides/).
+
 ## Results
 
-Measured on a computer with 4 processors:
+| Forecasts on 43 public datasets | Elo | Lowest error |
+| --- | ---: | ---: |
+| **Falak ML** `best` | **1,315** | **40** |
+| AutoGluon `best_quality` | 883 | 2 |
+| AutoGluon `high_quality` | 803 | 1 |
+
+A gap of 400 Elo points means ten datasets won for each one lost. The average
+error was 15% lower than that of the better AutoGluon preset. Most of the lead
+comes from Chronos-3, a newer pretrained model than the one AutoGluon uses.
+AutoGluon's `extreme` preset needs a graphics card and wasn't tested. [See every
+dataset, and the three that Falak
+lost](https://mohamadtarabulsi.github.io/falak-ml/forecast-benchmark/).
 
 | Train one model on 100,000 products | Time | Memory |
 | --- | ---: | ---: |
@@ -95,9 +122,6 @@ where Falak is slower](https://mohamadtarabulsi.github.io/falak-ml/speed-and-mem
   [look at each one](https://mohamadtarabulsi.github.io/falak-ml/tables-benchmark/).
 - **Ranges.** On 28 public datasets, 90% ranges that correct themselves held
   88.9% of the later values. Fixed ranges held 80.3%.
-- **Forecast accuracy.** A test against the best settings of AutoGluon on 43
-  public datasets comes next. Its result will stand here, also where Falak
-  loses.
 
 ## Ask Claude or ChatGPT to run it
 
@@ -109,10 +133,6 @@ forecast on your file. [Connect it](https://mohamadtarabulsi.github.io/falak-ml/
 
 - **No answers from the future.** Falak trains on what was known at each date,
   and [warns about columns that give the answer away](https://mohamadtarabulsi.github.io/falak-ml/input-leaks/).
-- **92 forecasting models** from a seasonal average to pretrained networks, in
-  [one catalog](https://mohamadtarabulsi.github.io/falak-ml/forecast-catalog/).
-- **Ranges that hold what they promise.** They
-  [correct themselves](https://mohamadtarabulsi.github.io/falak-ml/live-predictor/) as new results come in.
 - **Many series.** Work in pandas or [Polars](https://mohamadtarabulsi.github.io/falak-ml/polars-run/), on
   [several GPUs](https://mohamadtarabulsi.github.io/falak-ml/neural-panel/) or on [Dask, Ray and Spark](https://mohamadtarabulsi.github.io/falak-ml/forecast-pooled/).
 - **Moving over?** [Find each function of Darts, MLForecast and
