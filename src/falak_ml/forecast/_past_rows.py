@@ -9,6 +9,7 @@ import pandas as pd
 from falak_ml.forecast import _past_calendar
 from falak_ml.forecast import _past_columns as columns
 from falak_ml.forecast import _past_dates
+from falak_ml.forecast import _past_detail
 from falak_ml.forecast._past_words import plural
 
 _KEYS = ["model", "item", "ds"]
@@ -180,6 +181,7 @@ def _matched(rows, known, notes) -> pd.DataFrame:
     )
     waiting = joined["actual"].isna()
     if waiting.all():
+        _past_detail.check_end(joined, known)
         first, second = (
             " on ".join([str(table["item"].iloc[0]), _day(table["ds"].min())])
             for table in (joined, known)

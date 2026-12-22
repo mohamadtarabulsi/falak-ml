@@ -83,6 +83,23 @@ def _partial(rows: pd.DataFrame, calendar) -> str:
     )
 
 
+def _check_whole(rows, known, result, calendar) -> None:
+    """Stops if the outcomes cover each period of a forecast only in part."""
+    place = calendar.ends.searchsorted(known["ds"])
+    asked = np.isin(place, calendar.dates.get_indexer(rows["ds"]))
+    if result["ds"].isin(rows["ds"]).any():
+        return
+    if not asked.any():
+        _past_detail.check_end(rows, known)
+        return
+    unit, days = calendar.unit, known.loc[asked, "ds"]
+    raise ValueError(
+        f"The actuals cover no {unit} of the forecasts in full, since those "
+        f"from {days.min():%Y-%m-%d} to {days.max():%Y-%m-%d} are only a part "
+        f"of it. Pass a table with whole {unit}s"
+    )
+
+
 def _by_period(
     known: pd.DataFrame, calendar, way: str, notes: list[str]
 ) -> pd.DataFrame:
@@ -110,16 +127,23 @@ def _by_period(
     return result
 
 
+def _by_day(known: pd.DataFrame, freq: str | None) -> pd.DataFrame:
+    """Drops the time of day if the forecasts are for days or more."""
+    if freq is None or _frequencies.spacing(freq) < _DAY:
+        return known
+    return known.assign(ds=known["ds"].dt.normalize())
+
+
 def _combined(forecasts, known, name, freq: str, way: str, notes):
     """Gives each period of the forecasts one outcome made of many."""
     known = known.sort_values("ds", kind="stable")
     own = _past_detail.calendar(known)
-    if _frequencies.spacing(freq) >= _DAY:
-        known = known.assign(ds=known["ds"].dt.normalize())
+    known = _by_day(known, freq)
     rows = forecasts[["item", "ds"]].dropna()
     closing = _past_columns.closing(name)
     calendar = _past_calendar.build(rows, known["ds"], 1, freq, None, closing)
     result = _by_period(known, calendar, way, notes)
+    _check_whole(rows, known, result, calendar)
     if way == "sum":
         _count_zeros(forecasts, result, calendar.unit, notes)
     unit = calendar.unit
@@ -161,13 +185,13 @@ def fit(
         raise ValueError(f"combine accepts {METHODS}, not {combine!r}")
     given, known = freq is not None, known.dropna(subset="ds")
     filled = known.dropna(subset="actual")
+    if combine is None:
+        _past_detail.check_end(forecasts, filled)
     freq = freq or _past_detail.single(forecasts, filled, name, notes)
     own = freq or _past_detail.calendar(forecasts)
     _past_detail.check(forecasts, filled, own, given=given, combine=combine)
     if combine is None:
-        if own is not None and _frequencies.spacing(own) >= _DAY:
-            known = known.assign(ds=known["ds"].dt.normalize())
-        return known, freq
+        return _by_day(known, own), freq
     if own is None or filled.empty:
         raise ValueError(
             'Pass freq, such as "W-MON" or "MS", since the dates of the '

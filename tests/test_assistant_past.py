@@ -252,7 +252,7 @@ def test_a_check_names_what_it_needs(tmp_path):
     old = made[["Week", "Actual"]].assign(
         Week=made["Week"] - pd.Timedelta(364 * 3, "D")
     )
-    with pytest.raises(ValueError, match="No forecast matches an actual"):
+    with pytest.raises(ValueError, match="end on 2022-10-09, before the first"):
         _check(tmp_path, made, old)
     with pytest.raises(ValueError, match="No column 'Gone'"):
         _check(tmp_path, made, actual="Gone")

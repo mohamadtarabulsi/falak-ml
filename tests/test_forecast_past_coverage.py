@@ -163,3 +163,21 @@ def test_the_last_stock_of_one_product_is_not_that_of_all():
     plan = _months(_days()).groupby("Month")["Forecast"].sum().reset_index()
     with pytest.raises(ValueError, match='split by SKU.*"last" would keep'):
         check_forecasts(plan, stock, combine="last")
+
+
+def test_actuals_that_end_too_early_are_named():
+    sales = _days()
+    plan = _months(sales, "2025-07-01")
+    old = sales[sales["Date"] < "2025-07-01"]
+    message = "end on 2025-06-30, before the first forecast .2025-07-01."
+    for options in ({"combine": "sum"}, {}):
+        with pytest.raises(ValueError, match=message):
+            check_forecasts(plan, old, **options)
+    log = pd.concat([old.rename(columns={"Sales": "Actual"}), plan])
+    log["Date"] = log["Date"].fillna(log.pop("Month"))
+    with pytest.raises(ValueError, match=message):
+        check_forecasts(log)
+    part = sales[sales["Date"] < "2025-07-31"]
+    message = "no month of the forecasts in full.*2025-07-01 to 2025-07-30"
+    with pytest.raises(ValueError, match=message):
+        check_forecasts(plan, part, combine="sum")

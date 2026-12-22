@@ -158,6 +158,16 @@ def single(
     return freq
 
 
+def check_end(forecasts: pd.DataFrame, known: pd.DataFrame) -> None:
+    """Stops if all outcomes are from before the first forecast."""
+    first, last = forecasts["ds"].min(), known["ds"].max()
+    if last < first:
+        raise ValueError(
+            f"The actuals end on {last:%Y-%m-%d}, before the first forecast "
+            f"({first:%Y-%m-%d}). Pass a table with later values"
+        )
+
+
 def _is_finer(forecasts, known, freq: str | None, step: pd.Timedelta) -> bool:
     """Tells whether many outcomes lie between two dates of the forecasts."""
     dates, stamps = forecasts["ds"].dropna(), known[["item", "ds"]]
