@@ -62,7 +62,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`LearningRateTest`](../../src/falak_ml/forecast/learning_rate.py#L24) | The outcome of one sweep over a fresh network. |
 | [`LivePredictor`](../../src/falak_ml/forecast/live_predictor.py#L24) | Track one panel and adapt its point blend across successive releases. |
 | [`load_mlflow`](../../src/falak_ml/forecast/mlflow.py#L126) | Restores a native regression from its logged MLflow model URI. |
-| [`load_object`](../../src/falak_ml/forecast/objects.py#L133) | Opens a file from save_object, or a model saved with custom code. |
+| [`load_object`](../../src/falak_ml/forecast/objects.py#L170) | Opens a file from save_object, or a model saved with custom code. |
 | [`load_onnx`](../../src/falak_ml/forecast/onnx.py#L228) | Loads a trusted Falak ONNX file with its release and feature checks. |
 | [`load_regression`](../../src/falak_ml/forecast/persistence.py#L359) | Restores a fitted forecaster from save_regression. |
 | [`local_fallback`](../../src/falak_ml/forecast/local_fallback.py#L107) | Repeats released observations after an isolated numerical failure. |
@@ -96,7 +96,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Run`](../../src/falak_ml/forecast/runner.py#L32) | Historical predictions, their aggregate scores and next-period forecasts. |
 | [`run`](../../src/falak_ml/forecast/runner.py#L225) | Compares forecasters and predicts the next horizon with the same rules. |
 | [`run_independent`](../../src/falak_ml/forecast/independent.py#L91) | Compares local forecasts on series with different dates or frequencies. |
-| [`save_object`](../../src/falak_ml/forecast/objects.py#L72) | Saves any Python object, including your own classes and functions. |
+| [`save_object`](../../src/falak_ml/forecast/objects.py#L74) | Saves any Python object, including your own classes and functions. |
 | [`save_regression`](../../src/falak_ml/forecast/persistence.py#L329) | Saves a fitted forecaster for prediction, updates and transfer. |
 | [`search_preset`](../../src/falak_ml/forecast/search_presets.py#L217) | Creates an Optuna suggestion function for a single or mixed search. |
 | [`search_preset_names`](../../src/falak_ml/forecast/search_presets.py#L43) | Returns all supported families without importing optional estimators. |
