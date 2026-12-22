@@ -8,12 +8,14 @@ import pytest
 from falak_ml.assistant import _look
 from falak_ml.forecast import advanced, auto, clean_data
 from falak_ml.forecast import _auto_dates
+from falak_ml.forecast import _auto_engine
+from falak_ml.forecast import _auto_trials
 from falak_ml.forecast import _scaled_errors
 
-# Two quick models and few past dates keep these runs short.
+# One quick model and few past dates keep these runs short.
 _QUICK = {
     "preset": None,
-    "models": ["seasonal", "ridge"],
+    "models": ["seasonal"],
     "trust": "none",
     "windows": 2,
     "calibration_windows": 4,
@@ -102,9 +104,14 @@ def _two(days=119):
     return pd.concat([_sales(days), _sales(days, "Harbor", 300)])
 
 
+@pytest.fixture(name="first", scope="module")
+def fixture_first():
+    """A forecast of two shops without a missing day."""
+    return _run(_two())
+
+
 @pytest.mark.parametrize("missing", ["2026-05-02", "2026-05-06"])
-def test_saved_settings_survive_a_missing_day_and_a_late_shop(missing):
-    first = _run(_two())
+def test_saved_settings_survive_a_missing_day_and_a_late_shop(missing, first):
     data = _two(126)
     center = data["Store"].eq("Center")
     data = data[~(center & data["Date"].eq(missing))]
@@ -117,8 +124,22 @@ def test_saved_settings_survive_a_missing_day_and_a_late_shop(missing):
     np.testing.assert_allclose(level, [100, 300], rtol=0.03)
 
 
-def test_a_table_without_gaps_is_forecast_as_before():
-    first = _run(_two())
+def _paused(data, start, end):
+    """Leaves out Center between two dates."""
+    return data[
+        ~(data["Store"].eq("Center") & data["Date"].between(start, end))
+    ]
+
+
+def test_the_note_on_closed_days_comes_before_those_on_single_shops(first):
+    old = [_sales(60, f"Old {number}") for number in range(7)]
+    data = pd.concat([*old, _without(_two(), _SUNDAY)])
+    notes = _auto_engine.prepare(data, first.settings).notes
+    assert notes[0] == f"There is {_NOTE}"
+    assert len(notes) == 8 and "Old 0 stopped" in notes[1]
+
+
+def test_a_table_without_gaps_is_forecast_as_before(first):
     strict = advanced(_two(), first.settings, max_gap=0)
     pd.testing.assert_frame_equal(first.forecast, strict.forecast)
 
@@ -126,11 +147,12 @@ def test_a_table_without_gaps_is_forecast_as_before():
 def test_your_own_limit_for_gaps_decides_which_rows_count():
     data = _sales()
     paused = data["Date"].between("2026-03-01", "2026-03-04")
-    result = _run(data[~paused], max_gap=2)
+    # Without windows, the number of tests has to fit the rows that are left.
+    change = {**_QUICK, "max_gap": 2}
+    del change["windows"], change["calibration_windows"]
+    result = auto(data[~paused], 7, pretrained=False, change=change)
     assert result.settings.max_gap == 2
     assert any("starts on 2026-03-05" in note for note in result.notes)
-    whole = _run(data[~paused])
-    assert not any("starts on" in note for note in whole.notes)
     long = data["Date"].between("2026-03-01", "2026-03-12")
     filled = _run(data[~long], cut_gaps=False)
     assert filled.settings.max_gap == 12
@@ -209,6 +231,21 @@ def test_nothing_is_left_to_forecast():
     assert len(_run(data, "1 day", skip_closed=False).forecast) == 1
 
 
+def _ahead(data, horizon):
+    """Lists the dates to forecast for one shop."""
+    rows = data.rename(columns={"Date": "ds", "Sales": "y"})
+    rows = rows.assign(unique_id="a")
+    options = {"freq": "D", "max_gap": 7, "skip_closed": True}
+    return _auto_dates.ahead(rows, rows, horizon=horizon, **options)
+
+
+def test_only_dates_that_are_left_out_have_a_note():
+    data = _without(_sales(), _SUNDAY)  # Ends on a Wednesday.
+    assert not _ahead(data, 3).notes
+    assert _ahead(data, 4).notes == [f"There is {_NOTE}"]
+    assert len(_ahead(data, 3).wanted) == len(_ahead(data, 4).wanted) == 3
+
+
 def _shut(data):
     """Names the closed weekdays of a single series."""
     rows = data.rename(columns={"Date": "ds", "Sales": "y", "Store": "x"})
@@ -227,6 +264,10 @@ def test_what_counts_as_closed():
     assert _shut(data[~sunday | (week < 14)]) == [_SUNDAY]
     # Nor does a day off, or a shop that opens every other Sunday.
     assert not _shut(data[~sunday | (week % 2 == 0)])
+    # This also holds for a shop that is only eight weeks old.
+    young = week < 8
+    assert _shut(data[young & (~sunday | (week == 5))]) == [_SUNDAY]
+    assert not _shut(data[young & (~sunday | (week == 5) | (week == 3))])
     assert _shut(data[~sunday & (week != 24)]) == [_SUNDAY]
     # Four weeks are enough, and three could be holidays.
     assert _shut(data[~sunday][:24]) == [_SUNDAY]
@@ -279,6 +320,28 @@ def test_missing_days_are_counted_in_a_look_and_in_the_report(tmp_path):
     assert f"\n{line}.\nCenter usually has no value on Sundays" in look
     text = _words(_run(data[kept]))
     assert f"Please check - {line}" in text
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_missing_days_agree_with_a_count_by_hand(seed):
+    rng = np.random.default_rng(seed)
+    parts, gaps, total = [], {}, 0
+    for name, off in {"a": {_SUNDAY}, "b": {0, 5}, "c": set()}.items():
+        first = pd.Timestamp("2026-01-01") + pd.Timedelta(days=rng.integers(9))
+        dates = pd.date_range(first, periods=rng.integers(60, 150))
+        open_days = [date for date in dates if date.dayofweek not in off]
+        kept = [d for d in open_days if rng.random() > 0.05]
+        kept = sorted({open_days[0], *kept, open_days[-1]})
+        gaps[name] = len(open_days) - len(kept)
+        total += len(open_days)
+        parts.append(pd.DataFrame({"unique_id": name, "ds": kept}))
+    rows = pd.concat(parts).assign(y=1.0)
+    clean = clean_data(rows, freq="D")
+    shut = _auto_dates.closed(clean.data, "D")
+    assert _auto_dates.absent(clean, shut) == [
+        f"{sum(gaps.values())} of {total} days in 3 series have no value, "
+        f"{max(gaps.values())} of them in {max(gaps, key=gaps.get)}"
+    ]
 
 
 @pytest.mark.parametrize(

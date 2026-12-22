@@ -76,7 +76,8 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
         max_gap=settings.max_gap,
         skip_closed=settings.skip_closed,
     )
-    notes += [*ended, *ahead.notes]
+    # Notes on single series can be many, so they come last.
+    notes = [*ahead.notes, *notes, *ended]
     last = table.loc[table["y"].notna(), "ds"].max()
     history, future = _auto_inputs.prepare(table, settings, last, ahead)
     return Prepared(history, future, ahead, result, names, notes)

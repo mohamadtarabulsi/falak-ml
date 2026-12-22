@@ -32,9 +32,10 @@ _KEYS = ["ds", "unique_id"]
 # Days that show on which weekdays a series is open now.
 _RECENT = 12 * 7 * _DAY
 # Values that a weekday would usually have before their absence says something,
-# and the share of them that may still be there.
+# and the share of them that may still be there. One special opening in seven
+# weeks is no habit.
 _ENOUGH = 4
-_RARE = 0.1
+_RARE = 1 / 6
 _NAMED = 3
 
 
@@ -83,7 +84,6 @@ def closed(data: pd.DataFrame, freq: str | int) -> pd.DataFrame:
 
     Only the last weeks of a series count. A weekday needs enough dates to
     tell a habit from chance, given how often the other weekdays have a value.
-    One special opening does not matter.
 
     Args:
         data: Rows with unique_id, ds and y.
@@ -198,6 +198,7 @@ def ahead(
         return Ahead(going, dates, wanted, [])
     shut = closed(source, freq).loc[going]
     if shut.any(axis=None):
+        shut &= shut.columns.isin(dates.dayofweek)
         off = shut.to_numpy()[:, dates.dayofweek].T.ravel()
         wanted = wanted[~off].reset_index(drop=True)
     if wanted.empty:

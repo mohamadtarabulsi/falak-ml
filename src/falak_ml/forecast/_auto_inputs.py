@@ -135,17 +135,17 @@ def _check_plan(
     if not blank.any(axis=None):
         return
     place = blank.any(axis=1).idxmax()
-    first = blank.columns[blank.loc[place]][0]
+    empty = [*blank.columns[blank.loc[place]]]
     series, date = rows.loc[place, ["unique_id", "ds"]]
     # A text column has one input per word, such as color=red.
-    name = first.split("=")[0]
+    name = empty[0].split("=")[0]
     several = rows["unique_id"].nunique() > 1
     who = f"{series} has no {name}" if several else "it has no value"
     ready = ahead.dates.get_loc(date)
     other = (
         f"ask for a horizon of at most {ready}"
         if ready
-        else f"take {first!r} out of the setting known to forecast without it"
+        else f"take {empty} out of the setting known"
     )
     end = day(rows["ds"].iloc[-1])
     raise ValueError(
@@ -171,27 +171,21 @@ def _complete(
     """
     begin, end = ahead.dates[[0, -1]]
     used = data["unique_id"].isin(ahead.going) | (data["ds"] < begin)
-    data = data[used & (data["ds"] <= end)].reset_index(drop=True)
-    every = _calendar(data["ds"].min(), end, settings.freq)
+    data = data[used & (data["ds"] <= end)]
     spans = data.groupby("unique_id")["ds"].agg(["min", "max"])
     spans.loc[ahead.going, "max"] = end
-    first = every.get_indexer(spans["min"])
-    sizes = every.get_indexer(spans["max"]) - first + 1
-    ends = np.cumsum(sizes)
-    if ends[-1] == len(data):
-        return data
-    place = np.arange(ends[-1]) + np.repeat(first - ends + sizes, sizes)
-    keys = pd.DataFrame(
-        {"unique_id": np.repeat(spans.index, sizes), "ds": every[place]}
-    )
-    present = pd.MultiIndex.from_frame(data[["unique_id", "ds"]])
-    added = keys[~pd.MultiIndex.from_frame(keys).isin(present)]
+    dates = _calendar(spans["min"].min(), end, settings.freq)
+    rows = pd.MultiIndex.from_product([spans.index, dates], names=_KEYS[:2])
+    rows = rows.to_frame(index=False)
+    first, last = (rows["unique_id"].map(spans[name]) for name in spans)
+    rows = rows[rows["ds"].between(first, last)]
+    data = rows.merge(data, "left", indicator=True)
+    added = data.pop("_merge").eq("left_only")
     if "known_at" in data:
-        added = added.assign(
-            known_at=_known_at(added["ds"], settings.freq, settings.horizon)
+        data.loc[added, "known_at"] = _known_at(
+            data.loc[added, "ds"], settings.freq, settings.horizon
         )
-    data = pd.concat([data, added], ignore_index=True)
-    return data.sort_values(["unique_id", "ds"], ignore_index=True)
+    return data
 
 
 def prepare(
