@@ -126,7 +126,8 @@ assert doubled.to_wide().loc[days[1], "south"] == 6
 times. For a training cutoff use `sales.to_panel().window(origin, horizon)`
 so unpublished labels stay out of the fit. `align` intersects times and
 IDs in left-hand order by default. Set `on="time"` or `on="component"` to
-intersect only one axis. Empty results raise an error. Alignment leaves
+intersect only one axis. It takes any number of series, as in
+`a, b, c = a.align(b, c)`. Empty results raise an error. Alignment leaves
 gaps untouched. See [calendar gaps](calendar-gaps.md) to inspect them.
 
 `concat` joins increasing, nonoverlapping dates by default. Component joins

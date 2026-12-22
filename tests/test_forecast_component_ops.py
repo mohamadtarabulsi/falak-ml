@@ -138,6 +138,35 @@ def test_alignment_requires_shared_labels_only_on_selected_axes():
         data.align(data.to_frame())
 
 
+def test_alignment_of_many_series_keeps_what_all_share():
+    """The result matches an intersection of plain sets, in left order."""
+    days = pd.date_range("2025-01-01", periods=20)
+    names = ["c", "b", "a"]
+    whole = Components(
+        np.arange(60).reshape(20, 3), dates=days, components=names
+    )
+    parts = [
+        whole.select(end=days[15]),
+        whole.select(components=["a", "b"]),
+        Components(np.ones((10, 3)), dates=days[::2], components=names) * 5,
+        whole.select(start=days[3], components=["a", "c", "b"]),
+    ]
+    aligned = parts[0].align(*parts[1:])
+    assert len(aligned) == 4
+    for part, result in zip(parts, aligned):
+        assert result.components == ("b", "a")
+        assert result.dates.equals(days[4:16:2])
+        wide = part.to_wide().loc[days[4:16:2], ["b", "a"]]
+        pd.testing.assert_frame_equal(
+            result.to_wide(), wide, check_freq=False, check_names=False
+        )
+    far = whole.shift(100)
+    with pytest.raises(ValueError, match="No shared dates"):
+        whole.align(whole, far)
+    with pytest.raises(ValueError, match="Expected Components"):
+        whole.align(whole, "a")
+
+
 def test_value_operations_preserve_releases_and_fixed_attributes():
     data = _paths()
     original = np.arange(0, 24, 3).reshape(4, 2)

@@ -106,6 +106,16 @@ def _combine_releases(items, axis):
     return pd.concat(frames, axis=int(axis == "component")).to_numpy()
 
 
+def _shared(indexes, name):
+    """Intersects labels in the order of the first index."""
+    common = indexes[0]
+    for index in indexes[1:]:
+        common = common.intersection(index, sort=False)
+    if common.empty:
+        raise ValueError(f"No shared {name}")
+    return common
+
+
 def _scalar(mapped):
     """Accepts one real number from a callback without rounding integers."""
     if isinstance(mapped, (float, np.float64)):
@@ -170,45 +180,43 @@ class OperationsMixin:
             draws = _draws(self.shape[2], samples)
         return self._take(np.arange(left, right), columns, draws)
 
-    def align(self, other: Self, *, on: str = "both") -> tuple[Self, Self]:
+    def align(self, other: Self, *others: Self, on: str = "both") -> tuple:
         """Matches shared time and/or component labels in left-hand order.
 
         Args:
             other: Second collection, possibly with a different draw count.
+            *others: Any number of further collections.
             on: "both", "time" or "component". Unselected axes are untouched.
 
         Returns:
-            Two copies on the nonempty intersections, without imputation.
+            One copy per collection, starting with this one, on the labels
+            that all of them share. Nothing is filled in.
         """
-        if not isinstance(other, type(self)) or on not in (
-            "both",
-            "time",
-            "component",
+        items = (self, other, *others)
+        if not all(isinstance(item, type(self)) for item in items) or (
+            on not in ("both", "time", "component")
         ):
             raise ValueError(
                 "Expected Components and on=both, time or component"
             )
-        dates = self.dates.intersection(other.dates, sort=False)
-        labels = pd.Index(self.components).intersection(
-            other.components, sort=False
+        rows = columns = None
+        if on != "component":
+            rows = _shared([item.dates for item in items], "dates")
+        if on != "time":
+            labels = [pd.Index(item.components) for item in items]
+            columns = _shared(labels, "component labels")
+        return tuple(
+            OperationsMixin._matched(item, rows, columns) for item in items
         )
-        if (on != "component" and dates.empty) or (
-            on != "time" and labels.empty
-        ):
-            raise ValueError("No shared labels on a requested axis")
 
-        def align_one(item):
-            rows = np.arange(item.shape[0])
-            columns = np.arange(item.shape[1])
-            if on != "component":
-                rows = item.dates.get_indexer(dates)
-            if on != "time":
-                columns = pd.Index(item.components).get_indexer(labels)
-            return OperationsMixin._take(
-                item, rows, columns, np.arange(item.shape[2])
-            )
-
-        return align_one(self), align_one(other)
+    def _matched(self, dates, labels):
+        """Takes the given dates and labels, or all of them for None."""
+        rows, columns, draws = map(np.arange, self.shape)
+        if dates is not None:
+            rows = self._dates.get_indexer(dates)
+        if labels is not None:
+            columns = pd.Index(self.components).get_indexer(labels)
+        return self._take(rows, columns, draws)
 
     @classmethod
     def concat(cls, items: abc.Iterable[Self], *, axis: str = "time") -> Self:
