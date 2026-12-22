@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 from sklearn import decomposition, preprocessing
 
+from falak_ml.forecast import component_transform
 from falak_ml.forecast import paths, run, seasonal
 from falak_ml.forecast.component_transform import fit_component_transform
 from falak_ml.forecast.components import Components
@@ -205,6 +206,71 @@ def test_reversible_builtins(name):
         )
     restored = fitted.inverse_transform(transformed)
     np.testing.assert_allclose(restored.to_array(), series.to_array())
+
+
+@pytest.mark.parametrize("name", ["standard", "robust", "minmax", "boxcox"])
+def test_builtins_fit_series_with_the_same_releases_together(name, monkeypatch):
+    """One estimator per release pattern gives the scales of separate fits."""
+    rng = np.random.default_rng(11)
+    dates = pd.date_range("2024-01-01", periods=30)
+    delays = np.tile([0, 3, 9], 10)
+    releases = dates.to_numpy()[:, None] + delays * np.timedelta64(1, "D")
+    releases = releases + np.arange(30) * np.timedelta64(1, "m")
+    history = Components(
+        rng.gamma(3, 5, size=(30, 30, 2)),
+        dates=dates,
+        components=[f"s{index}" for index in range(30)],
+        available_at=releases,
+    )
+    build, builds = component_transform.PanelStep.build, []
+
+    def count(step):
+        builds.append(step)
+        return build(step)
+
+    monkeypatch.setattr(component_transform.PanelStep, "build", count)
+    options = {"origin": dates[25], "transformer": name}
+    fitted = fit_component_transform(history, **options)
+    assert len(builds) == 3
+    assert fitted.components == history.components
+    alone = [
+        fit_component_transform(history, components=[key], **options)
+        for key in history.components
+    ]
+    pd.testing.assert_frame_equal(
+        fitted.summary(),
+        pd.concat([fit.summary() for fit in alone], ignore_index=True),
+    )
+    changed = fitted.transform(history)
+    restored = fitted.inverse_transform(changed)
+    for index, (key, fit) in enumerate(zip(history.components, alone)):
+        single = fit.transform(history)
+        for result, wanted in (
+            (changed, single),
+            (restored, fit.inverse_transform(single)),
+        ):
+            np.testing.assert_allclose(
+                result.to_array()[:, index],
+                wanted.to_array()[:, index],
+                rtol=1e-12,
+                atol=1e-12,
+            )
+            pd.testing.assert_series_equal(
+                result.available_at[key], wanted.available_at[key]
+            )
+
+
+def test_custom_estimators_see_one_series_at_a_time():
+    """Whitening each series alone must not rotate them into each other."""
+    history = Components(_DATA, dates=_DATES, components=_LABELS)
+    fitted = fit_component_transform(
+        history, origin=_DATES[4], transformer=decomposition.PCA(whiten=True)
+    )
+    training = _DATA[:4].transpose(0, 2, 1).reshape(-1, 2)
+    expected = _DATA - training.mean(axis=0)[None, :, None]
+    expected /= training.std(axis=0, ddof=1)[None, :, None]
+    changed = fitted.transform(history).to_array()
+    np.testing.assert_allclose(np.abs(changed), np.abs(expected))
 
 
 def test_irregular_and_partial_pool():

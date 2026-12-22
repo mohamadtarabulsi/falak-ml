@@ -52,8 +52,10 @@ class _Block:
     def rows(self, names, cutoff=None):
         """Stacks each date's draws in order, aligning columns by name."""
         indices = [self.positions[key] for key in names]
-        released = self.releases[:, indices].max(axis=1)
-        keep = slice(None) if cutoff is None else released < cutoff
+        released = self.releases[:, indices]
+        keep = slice(None)
+        if cutoff is not None:
+            keep = (released < cutoff).all(axis=1)
         # Select dates before handing any values to a user-supplied estimator.
         cube = self.values[:, indices, :][keep]
         matrix = cube.transpose(0, 2, 1).reshape(-1, len(indices))
@@ -70,24 +72,32 @@ def _convert(method, rows):
     return _arrays.numeric(converted, rows.shape, "transform result")
 
 
+def _waiting(releases, joint):
+    """Holds mixed columns back until the last of them is released."""
+    if not joint:
+        return releases
+    return np.broadcast_to(releases.max(-1, keepdims=True), releases.shape)
+
+
 @dataclasses.dataclass(frozen=True)
 class _Group:
-    """One fitted estimator with the latest input timestamp it used."""
+    """One fitted estimator with the latest input timestamp of each column."""
 
     names: tuple[str, ...]
     estimator: Any = dataclasses.field(repr=False)
     n_samples: int
-    fitted_at: np.datetime64
+    fitted_at: np.ndarray
+    joint: bool
 
     @classmethod
-    def fit(cls, names, step, blocks, cutoff):
+    def fit(cls, names, step, blocks, cutoff, joint):
         """Pools released draws across histories without padding the grids."""
         matrices, latest = [], []
         for block in blocks:
             rows, releases, _ = block.rows(names, cutoff)
             if len(rows):
                 matrices.append(rows)
-                latest.append(releases.max())
+                latest.append(releases.max(axis=0))
         if not matrices:
             raise ValueError(f"No released training rows for {names}")
         training = np.concatenate(matrices)
@@ -103,7 +113,8 @@ class _Group:
         tolerance = np.max(np.abs(training), axis=0) * 1e-10
         if not np.allclose(restored, training, rtol=1e-8, atol=tolerance):
             raise ValueError("Transform failed to invert the training values")
-        return cls(names, estimator, len(training), max(latest))
+        fitted_at = _waiting(np.max(latest, axis=0), joint)
+        return cls(names, estimator, len(training), fitted_at, joint)
 
     def apply(self, block, inverse):
         """Updates just this group's values and their information times."""
@@ -116,32 +127,55 @@ class _Group:
         n_dates, _, n_draws = block.values.shape
         cube = _convert(method, rows).reshape(n_dates, n_draws, len(indices))
         block.values[:, indices, :] = cube.transpose(0, 2, 1)
-        block.releases[:, indices] = np.maximum(releases, self.fitted_at)[
-            :, None
+        releases = _waiting(releases, self.joint)
+        block.releases[:, indices] = np.maximum(releases, self.fitted_at)
+
+
+def _separate(names, transformer, blocks, cutoff):
+    """Lists the names to fit in one call without changing any scale.
+
+    The built-in scales compute every column by itself. Columns with the same
+    released rows can therefore share a matrix. A custom estimator may do
+    anything with its columns, so it sees one at a time.
+    """
+    if not isinstance(transformer, str):
+        return [(name,) for name in names]
+    groups = {}
+    for name in names:
+        released = [
+            (block.releases[:, block.positions[name]] < cutoff).tobytes()
+            for block in blocks
         ]
+        groups.setdefault(tuple(released), []).append(name)
+    return [tuple(group) for group in groups.values()]
 
 
 @dataclasses.dataclass(frozen=True)
 class ComponentTransform:
-    """Fitted transformation of named components, reusable on new paths."""
+    """Fitted transformation of named components, reusable on new paths.
+
+    Attributes:
+        origin: Exclusive publication cutoff of the training rows.
+        freq: Calendar assumed for values without explicit release times.
+        components: Selected labels in the requested order.
+    """
 
     origin: pd.Timestamp
     freq: str
-    _groups: tuple[_Group, ...]
-
-    @property
-    def components(self) -> tuple[str, ...]:
-        """Returns selected labels in fitted column order."""
-        return tuple(name for group in self._groups for name in group.names)
+    components: tuple[str, ...]
+    _groups: tuple[_Group, ...] = dataclasses.field(repr=False)
 
     def summary(self) -> pd.DataFrame:
         """Returns training draw counts and last release by label."""
+        rows = {
+            name: (name, group.n_samples, fitted_at)
+            for group in self._groups
+            for name, fitted_at in zip(
+                group.names, group.fitted_at, strict=True
+            )
+        }
         return pd.DataFrame(
-            [
-                (name, group.n_samples, group.fitted_at)
-                for group in self._groups
-                for name in group.names
-            ],
+            [rows[name] for name in self.components],
             columns=["unique_id", "n_samples", "fitted_at"],
         )
 
@@ -205,7 +239,7 @@ class ComponentTransform:
                     group.estimator.inverse_transform, values[indices]
                 )
             if "actual" in columns:
-                releases[indices] = releases[indices].max(axis=1, keepdims=True)
+                releases[indices] = _waiting(releases[indices], group.joint)
         result = frame.copy()
         for key, values in columns.items():
             result[key] = values
@@ -278,9 +312,11 @@ def fit_component_transform(
         selected = tuple(labels[i] for i in _positions(labels, components))
     step = PanelStep(transformer, power=power)
     blocks = [_Block.read(item, freq, selected) for item in histories]
-    groups = (selected,) if joint else tuple((key,) for key in selected)
+    limit = cutoff.to_datetime64()
+    groups = [selected]
+    if not joint:
+        groups = _separate(selected, transformer, blocks, limit)
     fitted = tuple(
-        _Group.fit(names, step, blocks, cutoff.to_datetime64())
-        for names in groups
+        _Group.fit(names, step, blocks, limit, joint) for names in groups
     )
-    return ComponentTransform(cutoff, freq, fitted)
+    return ComponentTransform(cutoff, freq, selected, fitted)
