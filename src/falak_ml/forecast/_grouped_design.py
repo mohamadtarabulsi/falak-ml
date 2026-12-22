@@ -9,7 +9,7 @@ import pandas as pd
 
 from falak_ml.forecast import _lag_panel, lag_plan, panel
 from falak_ml.forecast import lag_transforms as lt
-from falak_ml.forecast.data import read_data
+from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.lag_group import grouped_lag_features
 from falak_ml.forecast.lags import lag_features
 from falak_ml.forecast.panel import _series_ids, _timestamps
@@ -99,13 +99,18 @@ class Config:
     def inputs(self):
         return tuple(dict.fromkeys((*_columns(self.known), *self.partitions)))
 
-    def normalize(self, data):
+    def normalize(self, data: DataSource) -> tuple[pd.DataFrame, pd.Timestamp]:
         """Validate dates and publications but retain original key values."""
         raw = read_data(data).reset_index(drop=True)
         encoded = _encode(raw, self.partitions) if self.partitions else raw
         for name in set(self.known).intersection(self.partitions):
             encoded[name] = raw[name]
-        batch = panel.prepare(encoded, known=self.inputs, freq=self.freq)
+        batch = panel.prepare(
+            encoded,
+            known=self.inputs,
+            freq=self.freq,
+            allow_unequal_starts=True,
+        )
         rows = batch.all_rows
         if self.static:
             _lag_panel.members(raw, rows.unique_id.unique(), self.static)
@@ -171,7 +176,7 @@ def _changing(frame, group, freq, lead):
 class Design:
     """Reuse fixed-group scans across direct leads for the same data."""
 
-    def __init__(self, frame, config):
+    def __init__(self, frame: pd.DataFrame, config: Config) -> None:
         self.rows = frame
         self.config = config
         self.fixed = {

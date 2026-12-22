@@ -217,6 +217,7 @@ def fit_grouped_regression(
 
     Args:
         data: Complete regular panel ending immediately before the origin.
+            Series may start on different dates.
         groups: One or more groups of lag expressions.
         horizon: Number of leads to fit, or default recursive length.
         strategy: Use "direct" or "recursive".
@@ -283,14 +284,15 @@ def grouped_backtest(
     windows = _validation.positive(windows, "windows")
     gap = horizon if step is None else _validation.positive(step, "step")
     rows, _ = design.Config(groups, known, freq, missing).history(data)
-    dates = rows.ds.unique()
+    dates = np.sort(rows.ds.unique())
     start = len(dates) - horizon - gap * (windows - 1)
     if start < 1:
         raise ValueError("Not enough history for requested windows")
     forecasts = []
     for offset in range(start, len(dates) - horizon + 1, gap):
+        past = rows[rows.ds < dates[offset]]
         fitted = fit_grouped_regression(
-            rows.loc[rows.ds < dates[offset]],
+            past,
             groups=groups,
             horizon=horizon,
             strategy=strategy,
@@ -300,6 +302,8 @@ def grouped_backtest(
             missing=missing,
         )
         test = rows[rows.ds.between(dates[offset], dates[offset + horizon - 1])]
+        # A series without a past has nothing to forecast from yet.
+        test = test[test.unique_id.isin(past.unique_id)]
         predicted = fitted.predict(
             future=test.drop(columns=["y", "available_at"])
         )

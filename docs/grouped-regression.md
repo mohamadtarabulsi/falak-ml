@@ -60,7 +60,9 @@ print(predictions)
 
 ## When data arrive
 
-Use regular, aligned series with complete historical labels. Include
+Use regular series that end on the same date, with complete historical
+labels. Series can start on different dates. A backtest window skips a
+series that had not started by its cutoff. Include
 `available_at` for delayed observations. The default release is one
 nanosecond before the following period. Labels must be available strictly
 before the fit cutoff to train and strictly before each decision to
