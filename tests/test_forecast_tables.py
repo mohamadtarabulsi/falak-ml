@@ -134,3 +134,37 @@ def test_missing_backend(monkeypatch):
     monkeypatch.setitem(sys.modules, "openpyxl", None)
     with pytest.raises(ImportError, match=r"falak-ml\[excel\]"):
         _tables.library("openpyxl", "excel")
+
+
+@pytest.mark.parametrize(
+    ("text", "encoding"),
+    [
+        ("Datum;Menge\n01.02.2026;12,5\n02.02.2026;7\n", "utf-8"),
+        ("Datum\tMenge\n01.02.2026\t12,5\n02.02.2026\t7\n", "utf-16"),
+        ('Datum,Menge\n01.02.2026,"12,5"\n02.02.2026,7\n\n', "utf-8-sig"),
+        ("Datum|Menge\n01.02.2026|12,5\n02.02.2026|7\n", "utf-8"),
+    ],
+)
+def test_files_of_other_programs(tmp_path, text, encoding):
+    """Finds the separator and the encoding that Excel and others write."""
+    path = tmp_path / "sales.csv"
+    path.write_text(text, encoding=encoding)
+    expected = pd.DataFrame(
+        {"Datum": ["01.02.2026", "02.02.2026"], "Menge": ["12,5", "7"]}
+    )
+    pd.testing.assert_frame_equal(forecast.read_data(path), expected)
+
+
+def test_windows_letters_are_read_with_a_warning(tmp_path):
+    path = tmp_path / "sales.csv"
+    path.write_text("Laden;Menge\nCafé;3\n", encoding="cp1252")
+    with pytest.warns(UserWarning, match="sales.csv is not in UTF-8"):
+        frame = forecast.read_data(path)
+    assert frame["Laden"].tolist() == ["Café"]
+
+
+def test_uneven_rows_still_name_the_line(tmp_path):
+    path = tmp_path / "sales.csv"
+    path.write_text("day,units\n2026-01-01,3\n2026-01-02\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Wrong field count on line 3"):
+        forecast.read_data(path)

@@ -46,6 +46,8 @@
 - [Tell an empty shelf from a day without demand](docs/out-of-stock.md) with
   `clean_data(stock="on_hand")`. A sold-out day no longer teaches the models
   that nobody wanted the item. Automatic mode finds the stock column by itself.
+- Text files with semicolons, tabs or bars between the fields, and files that
+  Excel saved in another encoding, are read without any setting.
 - Dates such as `2026-01-31 11:57 UTC` are read everywhere.
 - Automatic mode forecasts how many rows a period has if a list holds no
   amounts, such as visits or support tickets. Pass `target="rows"` to ask for it.

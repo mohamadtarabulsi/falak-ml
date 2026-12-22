@@ -40,13 +40,13 @@ format, and an unknown suffix is read as CSV.
 
 | Suffix | Format | Install |
 | --- | --- | --- |
-| `.csv`, `.tsv` | Comma or tab-separated text | |
+| `.csv`, `.tsv`, `.txt` | Text with commas, tabs, semicolons or bars between the fields | |
 | `.json` | A list of records, or one list per column | |
 | `.jsonl`, `.ndjson` | One record per line | |
 | `.xlsx`, `.xlsm` | Excel workbook | `falak-ml[excel]` |
 | `.parquet`, `.pq`, `.arrow`, `.ipc`, `.feather` | Columnar table | `falak-ml[columnar]` |
 
-Text formats can also end in `.gz`. For a workbook with several sheets, pass
+Text can be in any encoding that Excel writes, and formats can also end in `.gz`. For a workbook with several sheets, pass
 its name or position, such as `forecast.read_data("sales.xlsx", sheet="2025")`.
 Format Excel ID cells as text to keep leading zeros.
 

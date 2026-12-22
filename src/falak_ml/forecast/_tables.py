@@ -1,18 +1,24 @@
 # SPDX-License-Identifier: SUL-1.0
 """Reads tables from files, choosing the format by suffix."""
 
+import codecs
 from collections import abc
 import csv
 import gzip
 import importlib
+import itertools
 import json
 import pathlib
 from typing import Any, TextIO
+import warnings
 
 import pandas as pd
 
 _EXCEL = (".xlsx", ".xlsm")
 _LINES = (".jsonl", ".ndjson")
+# What programs put between the fields of a line, the usual one first.
+_SEPARATORS = ",;\t|"
+_SAMPLE = 20
 
 
 def library(name: str, extra: str = "columnar") -> Any:
@@ -32,13 +38,31 @@ def arrow_frame(table: Any) -> pd.DataFrame:
     return table.to_pandas(integer_object_nulls=True, ignore_metadata=True)
 
 
-def _delimited(stream: TextIO, delimiter: str) -> pd.DataFrame:
+def _splits(lines: list[str], separator: str) -> bool:
+    """Tells whether every line has the same number of fields, at least 2."""
+    try:
+        widths = {len(row) for row in csv.reader(lines, delimiter=separator)}
+    except csv.Error:
+        return False
+    return len(widths - {0}) == 1 and max(widths) > 1
+
+
+def _separator(stream: TextIO, usual: str) -> str:
+    """Finds the separator, such as the semicolon of a European Excel file."""
+    lines = list(itertools.islice(stream, _SAMPLE))
+    stream.seek(0)
+    choices = [usual, *_SEPARATORS]
+    return next((mark for mark in choices if _splits(lines, mark)), usual)
+
+
+def _delimited(stream: TextIO, usual: str) -> pd.DataFrame:
     """Preserves text IDs such as 001 and NA and checks row widths."""
-    rows = csv.reader(stream, strict=True, delimiter=delimiter)
+    separator = _separator(stream, usual)
+    rows = csv.reader(stream, strict=True, delimiter=separator)
     try:
         columns = next(rows, [])
         records = []
-        for row in rows:
+        for row in filter(None, rows):
             if len(row) != len(columns):
                 raise ValueError(f"Wrong field count on line {rows.line_num}")
             records.append(row)
@@ -93,10 +117,29 @@ def _workbook(path: pathlib.Path, sheet: str | int) -> pd.DataFrame:
     )
 
 
+def _encoding(path: pathlib.Path, opener: abc.Callable) -> str:
+    """Tells UTF-8 from the two other encodings that Excel writes."""
+    with opener(path, "rb") as stream:
+        if stream.read(2) in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+            return "utf-16"
+    try:
+        with opener(path, "rt", encoding="utf-8") as stream:
+            for _ in stream:
+                pass
+    except UnicodeDecodeError:
+        warnings.warn(
+            f"{path.name} is not in UTF-8, so it was read as Windows text. "
+            "Check letters with accents",
+            stacklevel=5,
+        )
+        return "cp1252"
+    return "utf-8-sig"
+
+
 def _text(path: pathlib.Path, *, newline: str | None = None) -> TextIO:
-    """Opens plain or gzip-compressed UTF-8 text."""
+    """Opens plain or gzip-compressed text."""
     opener: abc.Callable = gzip.open if path.suffix.lower() == ".gz" else open
-    return opener(path, "rt", encoding="utf-8-sig", newline=newline)
+    return opener(path, "rt", encoding=_encoding(path, opener), newline=newline)
 
 
 def read(path: pathlib.Path, sheet: str | int = 0) -> pd.DataFrame:
