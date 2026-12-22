@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: SUL-1.0
 """Checks candidate-dependent history requirements at validation origins."""
 
 import numpy as np

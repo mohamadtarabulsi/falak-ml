@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: SUL-1.0
 """Check calendar handling through the saved predictor and rolling folds."""
 
 import datetime

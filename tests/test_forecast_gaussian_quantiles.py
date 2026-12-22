@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: SUL-1.0
 """Validation error scales for historical, live and cold-start forecasts."""
 
 from statistics import NormalDist

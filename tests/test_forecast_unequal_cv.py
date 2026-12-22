@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: SUL-1.0
 """Check rolling regression forecasts against independent unequal fits."""
 
 import numpy as np

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: SUL-1.0
 """Verifies trial selection and deployment under managed validation."""
 
 import numpy as np

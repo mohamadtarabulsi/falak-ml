@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: SUL-1.0
 """Check chained preprocessing and forecast reconstruction on real calendars."""
 
 import numpy as np

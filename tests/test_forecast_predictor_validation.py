@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: SUL-1.0
 """Checks managed rolling selection on explicit or automatic windows."""
 
 import numpy as np

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: SUL-1.0
 """Checks forecast routing at the pooled and differenced history boundaries."""
 
 import numpy as np
