@@ -10,6 +10,8 @@ from falak_ml.forecast import _diagnostic_inputs
 
 Trend = str | tuple[int, ...]
 
+_CONTINUATIONS = 2
+
 
 def degrees(trend: Trend) -> tuple[int, ...]:
     """Returns the powers of time used in a validated trend."""
@@ -46,6 +48,37 @@ def regression_trend(
     return result
 
 
+def optimize(
+    search: abc.Callable[[np.ndarray | None, dict[str, Any]], Any],
+    maxiter: int,
+) -> Any:
+    """Continues a search that stopped early from where it stopped.
+
+    The optimizer estimates slopes from small steps. Close to the optimum their
+    errors decide whether it finishes, so the same data could fit on one
+    computer and fail on another. Smaller steps are more exact there.
+
+    Args:
+        search: Fits from the given or default parameters with these options.
+        maxiter: Iteration limit of each search.
+
+    Returns:
+        The backend's result, which may still not have converged.
+    """
+    # The caller checks the result, so the backend need not warn as well.
+    options: dict[str, Any] = {"maxiter": maxiter, "warn_convergence": False}
+    # The backend adds entries to the options, so each search gets a copy.
+    result = search(None, dict(options))
+    for _ in range(_CONTINUATIONS):
+        if (
+            result.mle_retvals["converged"]
+            or not np.isfinite(result.params).all()
+        ):
+            break
+        result = search(result.params, {**options, "epsilon": 1e-7})
+    return result
+
+
 def fit(
     target: np.ndarray,
     known: np.ndarray | None,
@@ -61,7 +94,10 @@ def fit(
     if regression:
         module = _diagnostic_inputs.backend("statsmodels.tsa.arima.model")
         model = module.ARIMA(target, seasonal_order=seasonal, **options)
-        result = model.fit(method_kwargs={"maxiter": maxiter})
+        result = optimize(
+            lambda start, method: model.fit(start, method_kwargs=method),
+            maxiter,
+        )
     else:
         if seasonal:
             module = _diagnostic_inputs.backend(
@@ -75,7 +111,10 @@ def fit(
                 "statsmodels.tsa.statespace.varmax"
             )
             model = module.VARMAX(target, **options)
-        result = model.fit(maxiter=maxiter, disp=False)
+        result = optimize(
+            lambda start, method: model.fit(start, disp=False, **method),
+            maxiter,
+        )
     if (
         not result.mle_retvals["converged"]
         or not np.isfinite(result.params).all()

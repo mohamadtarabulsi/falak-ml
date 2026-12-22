@@ -136,7 +136,8 @@ def test_held_out_points(
     rows = forecast.backtest(
         data, {"model": model}, horizon=8, windows=1, known=("x",)
     ).sort_values(["unique_id", "ds"])
-    np.testing.assert_allclose(rows.prediction, expected, atol=1e-4)
+    # The search ends at slightly different points on different computers.
+    np.testing.assert_allclose(rows.prediction, expected, atol=1e-3)
 
 
 def test_polynomial_and_distributions() -> None:

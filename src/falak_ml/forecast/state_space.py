@@ -213,7 +213,8 @@ def sarimax(
         seasonal_order: Seasonal terms followed by observations per cycle.
         trend: No trend (n), intercept (c), linear time (t), or both (ct).
         covariates: Regress on the supplied known features for each series.
-        maxiter: Optimizer iteration limit per fit.
+        maxiter: Iteration limit of the optimizer. A search that stops early
+            continues up to twice from the point that it reached.
 
     Returns:
         A point forecaster for the runner and state-space distribution helpers.
@@ -241,7 +242,8 @@ def varmax(
         difference: Fit levels (0) or first differences (1). Return levels.
         trend: No trend (n), intercept (c), linear time (t), or both (ct).
         covariates: Include shared known regressors at each observation date.
-        maxiter: Optimizer iteration limit per fit.
+        maxiter: Iteration limit of the optimizer. A search that stops early
+            continues up to twice from the point that it reached.
         allow_mixed: Permit mixed VARMA with a backend identification warning.
 
     Returns:
@@ -276,7 +278,8 @@ def state_space_arima(
         trend: n, c, t, ct or binary flags for successive powers of time
             from zero. Defaults to a constant unless differencing is used.
         covariates: Regress on the known features supplied for each series.
-        maxiter: Optimizer iteration limit per fit.
+        maxiter: Iteration limit of the optimizer. A search that stops early
+            continues up to twice from the point that it reached.
 
     Returns:
         A point forecaster for the runner and state-space distribution helpers.
@@ -306,7 +309,8 @@ def state_space_varima(
         trend: n, c, t or ct in the fitted equation. Defaults to no trend.
         covariates: Include shared known inputs on the ending date of each
             change. The inputs stay on their original scale.
-        maxiter: Optimizer iteration limit per fit.
+        maxiter: Iteration limit of the optimizer. A search that stops early
+            continues up to twice from the point that it reached.
         allow_mixed: Permit mixed VARMA with a backend identification warning.
 
     Returns:

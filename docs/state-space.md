@@ -180,6 +180,8 @@ all dates and series in a joint fit. Local fits simulate independently.
 
 Start with small orders and enough history to estimate the parameters.
 The runner rejects constant targets, collinear inputs, failed convergence
-and non-finite predictions. Simplify the orders or rescale the data before
-raising `maxiter`. A joint fit estimates a full innovation covariance and
+and non-finite predictions. A search that stops before it converges first
+continues up to twice from the point that it reached, each time for at most
+`maxiter` iterations. Simplify the orders or rescale the data before raising
+`maxiter`. A joint fit estimates a full innovation covariance and
 a coefficient matrix per lag, so it works best for small groups.

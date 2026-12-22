@@ -9,17 +9,21 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import types
 
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import signal
 
+from falak_ml import forecast
 from falak_ml import _native
 from falak_ml import _output
 from falak_ml import tables
 from falak_ml.forecast import _encoder_archive
 from falak_ml.forecast import _ray_rounds
 from falak_ml.forecast import _remote
+from falak_ml.forecast import _state_space_fit
 from falak_ml.forecast import read_data
 from falak_ml.forecast import tabular_models
 from falak_ml.tables import _boosters
@@ -257,3 +261,55 @@ def test_default_forecast_models_skip_the_broken_library():
     assert not [name for name in chosen if name.startswith("lightgbm")]
     with pytest.raises(ImportError, match="installed but can't start"):
         tabular_models(2, families=["lightgbm"])
+
+
+class _Search:
+    """Stops early a given number of times, then converges."""
+
+    def __init__(self, stops):
+        self.stops = stops
+        self.calls = []
+
+    def __call__(self, start, options):
+        # The real backend also adds an entry, and fails if it finds one.
+        assert "disp" not in options
+        options["disp"] = 0
+        self.calls.append((start, options.get("epsilon")))
+        return types.SimpleNamespace(
+            params=np.array([float(len(self.calls))]),
+            mle_retvals={"converged": len(self.calls) > self.stops},
+        )
+
+
+def test_a_stopped_likelihood_search_continues_with_smaller_steps():
+    search = _Search(stops=1)
+    result = _state_space_fit.optimize(search, maxiter=5)
+    assert result.mle_retvals["converged"]
+    assert search.calls == [(None, None), (np.array([1.0]), 1e-7)]
+    search = _Search(stops=9)
+    result = _state_space_fit.optimize(search, maxiter=5)
+    assert not result.mle_retvals["converged"]
+    assert len(search.calls) == 3
+
+
+def test_a_short_likelihood_search_reaches_the_same_forecast():
+    pytest.importorskip("statsmodels")
+    noise = np.random.default_rng(21).normal(size=120)
+    values = 20 + signal.lfilter([1], [1, -0.6], noise)
+    history = pd.DataFrame(
+        {
+            "unique_id": "a",
+            "ds": pd.date_range("2025-01-01", periods=120),
+            "y": values,
+        }
+    )
+    future = pd.DataFrame(
+        {"unique_id": "a", "ds": pd.date_range("2025-05-01", periods=3)}
+    )
+    full, short = (
+        forecast.sarimax(maxiter=limit)(history, future, freq="D")
+        for limit in (200, 12)
+    )
+    np.testing.assert_allclose(short.prediction, full.prediction, atol=5e-3)
+    with pytest.raises(ValueError, match="did not converge"):
+        forecast.sarimax(maxiter=1)(history, future, freq="D")
