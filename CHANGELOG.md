@@ -84,6 +84,8 @@
 - `forecast.intermittent_quantiles("zero")` gives a range around a forecast of
   no demand, based on past sales. An unknown method now lists the ones that
   work.
+- `forecast.neural` now names the likelihood or the linear model when dropout
+  cannot be used with it.
 
 ## 0.7.0
 

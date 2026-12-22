@@ -308,9 +308,9 @@ def mask_rate(rate, name: str) -> float:
 
 def dropout(rate, architecture: str, family: str | None) -> float:
     """Validates stochastic regularization for nonlinear point forecasters."""
-    rate = mask_rate(rate, "dropout")
-    if rate and (family or architecture in ("dlinear", "nlinear")):
-        raise ValueError("dropout requires a nonlinear point forecaster")
+    cause = f"likelihood={family!r}" if family else f"{architecture!r}"
+    if mask_rate(rate, "dropout") and (family or "linear" in architecture):
+        raise ValueError(f"dropout does not work with {cause}. Set dropout=0")
     return float(rate)
 
 
