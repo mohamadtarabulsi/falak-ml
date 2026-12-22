@@ -89,6 +89,10 @@
 - A `Predictor` now names the model that cannot use `sample_weight` or
   `known_by_horizon`, and the model that cannot be saved with `data_only=True`,
   and says what to do instead.
+- prophet_samples no longer starts a new Python process for every forecast
+  window, so backtests with Prophet paths are several times faster. The same
+  seed gives the same paths as before, and your own NumPy random numbers stay
+  untouched.
 
 ## 0.7.0
 

@@ -47,10 +47,10 @@ include changes to the trend and observation noise. Seasonal coefficients
 stay fixed. Full Bayesian sampling is unavailable in this interface.
 Use `num_samples` to control the number of paths.
 
-Each call starts one child Python interpreter for the panel so Prophet
-can seed its NumPy draws without changing the caller's random stream.
-The child receives the fitted models in Prophet's JSON format and
-processes the series in sorted ID order. This requires permission to
-start subprocesses and adds startup time to each backtest window.
-Use a positive 32-bit seed and keep series membership fixed to repeat
-a simulation.
+Each call draws all series of the panel in sorted ID order from one seeded
+stream. Use a positive 32-bit seed and keep the series in the panel the same
+to repeat a simulation. Prophet takes its random numbers from NumPy's global
+stream. Falak seeds that stream for the draws, puts it back afterwards and
+lets one thread draw at a time. Your own code should not call `np.random`
+functions in another thread during a forecast. Give it a generator from
+`np.random.default_rng` instead.

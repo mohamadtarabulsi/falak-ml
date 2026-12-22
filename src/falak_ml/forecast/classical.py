@@ -195,7 +195,7 @@ def prophet_samples(
 
     Returns:
         A path or quantile forecaster for probabilistic and backtests.
-        One child interpreter per panel isolates Prophet's global RNG.
+        Equal seeds repeat the paths and leave NumPy's global stream as it was.
         Call components(history, future, freq=...) on the forecaster for
         deterministic contributions without simulating paths.
     """
