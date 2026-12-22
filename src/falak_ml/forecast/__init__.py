@@ -144,7 +144,8 @@ from falak_ml.forecast._managed import finetune_toto
 from falak_ml.forecast._managed import finetune_toto1
 from falak_ml.forecast._managed import finetuned_chronos_model
 from falak_ml.forecast._managed import finetuned_model
-from falak_ml.forecast._managed import finetuned_quantiles, fit_online
+from falak_ml.forecast._managed import file_sha256, finetuned_quantiles
+from falak_ml.forecast._managed import fit_online
 from falak_ml.forecast._managed import fit_regression, fit_signal_limits
 from falak_ml.forecast._managed import forecast_new_items
 from falak_ml.forecast._managed import forecast_with_short_items, grid
@@ -166,6 +167,7 @@ from falak_ml.forecast._managed import run, run_independent
 from falak_ml.forecast._managed import save_regression, search_preset
 from falak_ml.forecast._managed import search_preset_names, tune
 from falak_ml.forecast._managed import tune_portfolio, tune_predictor
+from falak_ml.forecast._measures import AdjustmentLog
 from falak_ml.forecast._measures import AfterCosts, AlertReport
 from falak_ml.forecast._measures import AnomalyCurves, score_after_costs
 from falak_ml.forecast._measures import AnomalyMonitor
@@ -173,7 +175,8 @@ from falak_ml.forecast._measures import ClassificationEvaluation
 from falak_ml.forecast._measures import ComponentDetector, CusumMonitor
 from falak_ml.forecast._measures import Detector, EventAggregator
 from falak_ml.forecast._measures import Explanation, FittedAnomalyDetector
-from falak_ml.forecast._measures import JointDetector, ResidualDiagnostics
+from falak_ml.forecast._measures import JointDetector, ModelTrial
+from falak_ml.forecast._measures import ResidualDiagnostics
 from falak_ml.forecast._measures import ResidualReport, Shapley
 from falak_ml.forecast._measures import TrialLog, TrustReport
 from falak_ml.forecast._measures import aggregate_alerts, anomalies

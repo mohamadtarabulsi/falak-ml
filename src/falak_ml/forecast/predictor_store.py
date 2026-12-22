@@ -29,6 +29,7 @@ class _Candidates:
         self.bundle = bundle
         self.checkpoints = checkpoints
         data, self.config, history, self.origin = archive.read_manifest(bundle)
+        self.backup = archive.backup(bundle, data, self.config, checkpoints)
         self.labels = data["labels"]
         self.entries = {
             name: (index, info)
@@ -114,6 +115,7 @@ class PredictorStore(_predictor_reports.Reports):
                 candidates.evidence,
                 members=_View(candidates, 0),
                 recipes=_View(candidates, 1),
+                backup=candidates.backup,
             )
             self._stack = stack.pop_all()
 

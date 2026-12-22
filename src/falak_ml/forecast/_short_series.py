@@ -244,10 +244,14 @@ def report(fit) -> pd.DataFrame:
     return result.sort_values(["unique_id", "model"], ignore_index=True)
 
 
-def reject(predictor, name: str) -> None:
-    """Stops wrappers that follow every series from the first window."""
+def reject(
+    predictor,
+    name: str,
+    options=("min_history", "keep_ended", "missing_inputs"),
+) -> None:
+    """Stops wrappers that can't follow an option of the predictor."""
     # pylint: disable-next=protected-access
     config = predictor._config
-    for option in ("min_history", "keep_ended"):
+    for option in options:
         if getattr(config, option):
             raise ValueError(f"{name} needs a Predictor without {option}")

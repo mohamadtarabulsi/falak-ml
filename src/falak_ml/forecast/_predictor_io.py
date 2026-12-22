@@ -3,6 +3,7 @@
 
 import contextlib
 import dataclasses
+import io
 import json
 import os
 from pathlib import Path
@@ -12,11 +13,10 @@ import zipfile
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _backup_model
 from falak_ml.forecast import _budget
 from falak_ml.forecast import _candidate_errors as errors
-from falak_ml.forecast import _choice
-from falak_ml.forecast import _ended
-from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _choice, _ended, _frequencies
 from falak_ml.forecast import _lead_weights
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _output
@@ -28,8 +28,7 @@ from falak_ml.forecast import _predictor_stages as layers
 from falak_ml.forecast import _predictor_summary as summary
 from falak_ml.forecast import _predictor_transfer
 from falak_ml.forecast import _row_loss
-from falak_ml.forecast import _short_gaps
-from falak_ml.forecast import _short_series
+from falak_ml.forecast import _short_gaps, _short_series
 from falak_ml.forecast import _validation
 from falak_ml.forecast import persistence, step_index
 from falak_ml.forecast._predictor_local import LocalMember
@@ -64,25 +63,6 @@ def _frame(table: dict) -> pd.DataFrame:
     return frame
 
 
-def _describe(recipe, member):
-    if isinstance(member, NeuralMember):
-        fitted = member.network.recipe
-        if (
-            fitted.custom_encoder is not None
-            or fitted.custom_decoder is not None
-        ):
-            raise ValueError(
-                "Custom Transformer blocks require FittedNeural.save"
-            )
-        # The neural archive includes the complete training recipe.
-        # pylint: disable-next=protected-access
-        return {"name": "neural", "reserved": sorted(member._reserved)}
-    if isinstance(member, LocalMember):
-        # pylint: disable-next=protected-access
-        return {"name": "local", "reserved": sorted(member._reserved)}
-    return models.encode(recipe)
-
-
 def _metadata(config: fitting.Config, fit: fitting.Fit) -> bytes:
     objective = _row_loss.encode(config.objective)
     manifest = {
@@ -101,10 +81,11 @@ def _metadata(config: fitting.Config, fit: fitting.Fit) -> bytes:
         "timings": fit.timings,
         "labels": summary.recipe_labels(fit),
         "failures": fit.failures,
+        "backup": fit.backup is not None,
         "stages": fit.stages,
         "report": dataclasses.asdict(fit.report) if fit.report else None,
         "recipes": [
-            [name, _describe(fit.recipes[name], member)]
+            [name, models.describe(fit.recipes[name], member)]
             for name, member in fit.members.items()
         ],
     }
@@ -144,6 +125,9 @@ def save(path: str | Path, config: fitting.Config, fit: fitting.Fit) -> None:
                 else:
                     persistence.save_regression(member, nested, data_only=True)
                 bundle.write(nested, arcname=f"{index}.model")
+            if fit.backup is not None:
+                save(nested, _backup_model.reduced(config), fit.backup)
+                bundle.write(nested, arcname="backup")
         if target.stat().st_size > _LIMIT:
             raise ValueError("Predictor archive exceeds 1 GiB")
         target.replace(path)
@@ -163,7 +147,8 @@ def _config(data: dict) -> fitting.Config:
     data["max_gap"] = _short_gaps.limit(data.get("max_gap", 0))
     data["min_history"] = _short_series.minimum(data.get("min_history", 0))
     data["keep_ended"] = _ended.enabled(data.get("keep_ended", False))
-    for key in ("known", "static", "categorical", "past"):
+    data.setdefault("missing_inputs", ())
+    for key in ("known", "static", "categorical", "past", "missing_inputs"):
         data[key] = tuple(data[key])
     data["known_by_horizon"] = tuple(
         (lead, tuple(names)) for lead, names in data.get("known_by_horizon", ())
@@ -237,6 +222,7 @@ def read_manifest(bundle):
     expected = ["predictor.json"] + [
         f"{index}.model" for index in range(len(entries))
     ]
+    expected += ["backup"] * bool(data.get("backup"))
     if data["format"] != _FORMAT or bundle.namelist() != expected:
         raise ValueError("Unknown or incomplete predictor archive")
     config = _config(data["config"])
@@ -348,6 +334,17 @@ def assemble(data, config, history, members, recipes):
     return fit
 
 
+def backup(bundle, data, config, checkpoints=()) -> fitting.Fit | None:
+    """Reads the model for missing inputs, which has an archive of its own."""
+    if not data.get("backup"):
+        return None
+    with zipfile.ZipFile(io.BytesIO(bundle.read("backup"))) as nested:
+        settings, fit = _restore(nested, checkpoints)
+    if settings != _backup_model.reduced(config):
+        raise ValueError("Predictor and its backup have different settings")
+    return fit
+
+
 def _restore(
     bundle: zipfile.ZipFile, checkpoints=()
 ) -> tuple[fitting.Config, fitting.Fit]:
@@ -362,7 +359,8 @@ def _restore(
     _predictor_transfer.check(fit, config.freq, config.horizon)
     if fit.calibration is not None:
         calibration.check(fit, config.horizon)
-    return config, fit
+    second = backup(bundle, data, config, checkpoints)
+    return config, dataclasses.replace(fit, backup=second)
 
 
 @contextlib.contextmanager

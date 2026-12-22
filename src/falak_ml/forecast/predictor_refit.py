@@ -7,6 +7,7 @@ import dataclasses
 
 from falak_ml.forecast import _predictor_selection as selection
 from falak_ml.forecast import _predictor_transfer as transfer
+from falak_ml.forecast import _short_series
 from falak_ml.forecast.predictor import Predictor
 
 
@@ -63,6 +64,7 @@ def refit_predictor(
     """
     # pylint: disable=protected-access
     state = predictor._state
+    _short_series.reject(predictor, "refit_predictor", ("missing_inputs",))
     if not isinstance(suffix, str) or not suffix.strip():
         raise ValueError("Expected a nonblank string suffix")
     requested = selection.names(state, models)

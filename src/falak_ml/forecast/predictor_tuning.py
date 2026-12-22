@@ -24,6 +24,7 @@ from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_search
 from falak_ml.forecast import _predictor_validation as splits
 from falak_ml.forecast import _refit_schedule
+from falak_ml.forecast import _short_series
 from falak_ml.forecast import _tuning_study
 from falak_ml.forecast import _tuning_trials
 from falak_ml.forecast import _validation
@@ -158,6 +159,7 @@ def tune_predictor(
     """
     if not isinstance(predictor, Predictor):
         raise TypeError("Expected a Predictor template")
+    _short_series.reject(predictor, "tune_predictor", ("missing_inputs",))
     if (
         not isinstance(seed, (int, np.integer))
         or isinstance(seed, (bool, np.timedelta64))

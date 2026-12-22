@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Evaluation, diagnostics and explanations."""
 
+from falak_ml.forecast.adjustments import AdjustmentLog
 from falak_ml.forecast.after_costs import AfterCosts, score_after_costs
 from falak_ml.forecast.alert_evaluation import AlertReport
 from falak_ml.forecast.alert_evaluation import evaluate_alerts
@@ -47,6 +48,7 @@ from falak_ml.forecast.incidents import JointDetector, fit_joint_detector
 from falak_ml.forecast.incidents import EventAggregator
 from falak_ml.forecast.incidents import fit_event_aggregator
 from falak_ml.forecast.loss_tests import compare_losses, paired_losses
+from falak_ml.forecast.model_trial import ModelTrial
 from falak_ml.forecast.monitor import AnomalyMonitor, fit_anomaly_monitor
 from falak_ml.forecast.monitor import fit_window_detector
 from falak_ml.forecast.neural_shap import neural_shap_values
@@ -72,6 +74,7 @@ from falak_ml.forecast.what_if import Change, what_if, WhatIf
 from falak_ml.forecast.why_changed import explain_change, ForecastChange
 
 __all__ = [
+    "AdjustmentLog",
     "AfterCosts",
     "AlertReport",
     "AnomalyCurves",
@@ -87,6 +90,7 @@ __all__ = [
     "ForecastChange",
     "ForecastCheck",
     "JointDetector",
+    "ModelTrial",
     "NoChangeReport",
     "Predictability",
     "RankCorrelation",

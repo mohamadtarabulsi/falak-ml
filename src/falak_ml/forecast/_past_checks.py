@@ -33,8 +33,7 @@ def steady(rows: pd.DataFrame, gap: pd.Series) -> dict:
         and a status of below, above, unclear, identical or too_few.
     """
     table = rows[["origin", "ds"]].assign(loss=gap, reference_loss=0.0, gap=gap)
-    # pylint: disable-next=protected-access
-    found = no_change._compare(table, _CONFIDENCE)
+    found = no_change.summarize(table, _CONFIDENCE)
     if found["p_value"] < 1 - _CONFIDENCE:
         found["status"] = "below" if found["gap"] < 0 else "above"
     return found

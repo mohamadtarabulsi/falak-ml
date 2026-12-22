@@ -4,17 +4,16 @@
 from collections import abc
 import contextlib
 import contextvars
-import datetime
 import decimal
 import json
 import pathlib
-import sqlite3
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from falak_ml import _fingerprint
+from falak_ml.forecast import _append_log
 from falak_ml.forecast import _trial_settings
 from falak_ml.stats import dsr_pbo
 from falak_ml.stats import pbo
@@ -22,18 +21,6 @@ from falak_ml.stats import pbo
 _ACTIVE: contextvars.ContextVar["TrialLog | None"] = contextvars.ContextVar(
     "falak_trial_log", default=None
 )
-_START = "0" * 64
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS trials (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    body TEXT NOT NULL,
-    sha256 TEXT NOT NULL
-);
-CREATE TRIGGER IF NOT EXISTS keep_values BEFORE UPDATE ON trials
-BEGIN SELECT RAISE(ABORT, 'A trial log only accepts new entries'); END;
-CREATE TRIGGER IF NOT EXISTS keep_entries BEFORE DELETE ON trials
-BEGIN SELECT RAISE(ABORT, 'A trial log only accepts new entries'); END;
-"""
 _COLUMNS = (
     *("time", "kind", "model", "settings", "data"),
     *("rows", "origins", "mae", "details"),
@@ -48,11 +35,6 @@ def paused() -> abc.Iterator[None]:
         yield
     finally:
         _ACTIVE.reset(token)
-
-
-def _seal(previous, body):
-    """Chains each entry to the one before it."""
-    return _fingerprint.digest([previous, body])
 
 
 def _money(values):
@@ -73,18 +55,8 @@ class TrialLog:
         Args:
             path: SQLite file on a local disk. Its folder must exist.
         """
-        self._path = pathlib.Path(path)
+        self._log = _append_log.AppendLog(path, "trials", "A trial log")
         self._tokens: list = []
-        with self._open() as connection:
-            connection.executescript(_SCHEMA)
-        self._read()
-
-    @contextlib.contextmanager
-    def _open(self):
-        """Commits the block, or rolls it back if an error is raised."""
-        connection = sqlite3.connect(self._path, timeout=60)
-        with contextlib.closing(connection), connection:
-            yield connection
 
     def __enter__(self) -> "TrialLog":
         """Records every backtest, fit and tuning run inside the block."""
@@ -94,42 +66,11 @@ class TrialLog:
     def __exit__(self, *_):
         _ACTIVE.reset(self._tokens.pop())
 
-    def _verified(self, connection):
-        """Loads the entries and checks that none was edited or removed."""
-        rows = connection.execute(
-            "SELECT id, body, sha256 FROM trials ORDER BY id"
-        ).fetchall()
-        issued = connection.execute(
-            "SELECT seq FROM sqlite_sequence WHERE name = 'trials'"
-        ).fetchone()
-        previous, entries = _START, []
-        for expected, (index, body, sha256) in enumerate(rows, start=1):
-            previous = _seal(previous, body)
-            if index != expected or previous != sha256:
-                raise ValueError(
-                    f"Entry {expected} of {self._path} was changed or removed"
-                )
-            entries.append(json.loads(body))
-        if len(rows) != (issued[0] if issued else 0):
-            raise ValueError(f"The end of {self._path} was removed")
-        return entries, previous
-
     def _read(self):
-        with self._open() as connection:
-            return self._verified(connection)[0]
+        return self._log.read()
 
     def _append(self, bodies):
-        """Writes entries under a lock so that parallel runs stay in order."""
-        with self._open() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            _, previous = self._verified(connection)
-            for entry in bodies:
-                body = _fingerprint.encode(entry).decode()
-                previous = _seal(previous, body)
-                connection.execute(
-                    "INSERT INTO trials (body, sha256) VALUES (?, ?)",
-                    (body, previous),
-                )
+        self._log.add(lambda _: bodies)
 
     def add(
         self,
@@ -245,7 +186,7 @@ def _entry(kind, model, settings, **fields):
     # The name separates manual entries that come without settings.
     identity = [str(model), details] if kind == "manual" else details
     return {
-        "time": datetime.datetime.now(datetime.UTC).isoformat(),
+        "time": _append_log.now(),
         "kind": kind,
         "model": str(model),
         "settings": _fingerprint.digest(identity),

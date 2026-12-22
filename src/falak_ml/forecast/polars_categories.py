@@ -182,6 +182,7 @@ class CategoricalPolars:
         )
 
     @staticmethod
+    @objects.reads
     def load_calibrated(
         path: str | Path, *, trusted: bool = False
     ) -> _polars_categories_cal.CalibratedCategoricalPolars:

@@ -197,21 +197,22 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`conformal.mondrian.MondrianCPS.predict_grid`](../../src/falak_ml/conformal/mondrian.py#L262) | Reads all seven quantiles using outward finite-sample ranks. |
 | [`conformal.mondrian.MondrianCPS.predict_quantile_rows`](../../src/falak_ml/conformal/mondrian.py#L289) | Reads grids in a batch, preserving input row order. |
 | [`conformal.mondrian.MondrianCPS.predict_cdf`](../../src/falak_ml/conformal/mondrian.py#L316) | Evaluates the randomized conformal CDF including ties. |
-| [`conformal.online_aci.as_decimal`](../../src/falak_ml/conformal/online_aci.py#L19) | Converts finite numeric inputs through their decimal representation. |
-| [`conformal.online_aci.ACIState`](../../src/falak_ml/conformal/online_aci.py#L46) | Feedback state for resuming the same controller configuration. |
-| [`conformal.online_aci.OnlineACI`](../../src/falak_ml/conformal/online_aci.py#L65) | Updates miscoverage after observing outcomes of past forecasts. |
-| [`conformal.online_aci.OnlineACI.pid`](../../src/falak_ml/conformal/online_aci.py#L120) | Builds a controller with configurable PID gains. |
-| [`conformal.online_aci.OnlineACI.reset`](../../src/falak_ml/conformal/online_aci.py#L156) | Clears feedback and clips nominal miscoverage to the bounds. |
-| [`conformal.online_aci.OnlineACI.update`](../../src/falak_ml/conformal/online_aci.py#L164) | Adjusts the next forecast from a resolved forecast or batch. |
-| [`conformal.online_aci.OnlineACI.snapshot`](../../src/falak_ml/conformal/online_aci.py#L197) | Captures the current feedback state. |
-| [`conformal.online_aci.OnlineACI.restore_state`](../../src/falak_ml/conformal/online_aci.py#L211) | Restores previous feedback while enforcing local alpha bounds. |
-| [`conformal.pipeline.PredictionInterval`](../../src/falak_ml/conformal/pipeline.py#L20) | Binary prediction set and class-one probability estimates. |
+| [`conformal.online_aci.as_decimal`](../../src/falak_ml/conformal/online_aci.py#L24) | Converts finite numeric inputs through their decimal representation. |
+| [`conformal.online_aci.ACIState`](../../src/falak_ml/conformal/online_aci.py#L59) | Feedback state for resuming the same controller configuration. |
+| [`conformal.online_aci.OnlineACI`](../../src/falak_ml/conformal/online_aci.py#L78) | Updates miscoverage after observing outcomes of past forecasts. |
+| [`conformal.online_aci.OnlineACI.pid`](../../src/falak_ml/conformal/online_aci.py#L137) | Builds a controller with configurable PID gains. |
+| [`conformal.online_aci.OnlineACI.threshold`](../../src/falak_ml/conformal/online_aci.py#L183) | Returns the score that the next outcome should stay within. |
+| [`conformal.online_aci.OnlineACI.reset`](../../src/falak_ml/conformal/online_aci.py#L201) | Clears feedback and starts from nominal miscoverage. |
+| [`conformal.online_aci.OnlineACI.update`](../../src/falak_ml/conformal/online_aci.py#L209) | Adjusts the next forecast from a resolved forecast or batch. |
+| [`conformal.online_aci.OnlineACI.snapshot`](../../src/falak_ml/conformal/online_aci.py#L243) | Captures the current feedback state. |
+| [`conformal.online_aci.OnlineACI.restore_state`](../../src/falak_ml/conformal/online_aci.py#L257) | Restores previous feedback, within any bounds set here. |
+| [`conformal.pipeline.PredictionInterval`](../../src/falak_ml/conformal/pipeline.py#L19) | Binary prediction set and class-one probability estimates. |
 | [`conformal.pipeline.PredictionInterval.contains`](../../src/falak_ml/conformal/pipeline.py#L39) | Tests membership of the observed label in the prediction set. |
 | [`conformal.pipeline.ConformalPipeline`](../../src/falak_ml/conformal/pipeline.py#L62) | Calibrates class probabilities and scores from a fixed binary model. |
 | [`conformal.pipeline.ConformalPipeline.fit`](../../src/falak_ml/conformal/pipeline.py#L79) | Calibrates both methods and resets online feedback. |
 | [`conformal.pipeline.ConformalPipeline.predict`](../../src/falak_ml/conformal/pipeline.py#L109) | Predicts all rows at the current conformal level. |
-| [`conformal.pipeline.ConformalPipeline.update`](../../src/falak_ml/conformal/pipeline.py#L156) | Updates the next miscoverage level from one resolved prediction. |
-| [`conformal.pipeline.ConformalPipeline.update_batch`](../../src/falak_ml/conformal/pipeline.py#L173) | Makes one feedback update using a batch's empirical coverage. |
+| [`conformal.pipeline.ConformalPipeline.update`](../../src/falak_ml/conformal/pipeline.py#L152) | Updates the next miscoverage level from one resolved prediction. |
+| [`conformal.pipeline.ConformalPipeline.update_batch`](../../src/falak_ml/conformal/pipeline.py#L169) | Makes one feedback update using a batch's empirical coverage. |
 | [`conformal.quantile_levels.central_band`](../../src/falak_ml/conformal/quantile_levels.py#L14) | Extracts the nominal central 90% interval from a single grid. |
 | [`conformal.venn_abers.binary_label`](../../src/falak_ml/conformal/venn_abers.py#L21) | Validates one binary calibration outcome. |
 | [`conformal.venn_abers.VennAbersCalibrator`](../../src/falak_ml/conformal/venn_abers.py#L73) | Stores exact binary probability intervals for one calibration sample. |
@@ -303,18 +304,16 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`tables.table_models.TabSil`](../../src/falak_ml/tables/table_models.py#L158) | TabSil 1.5, released under the Apache 2.0 license. |
 | [`tables.table_models.TabSil.fit`](../../src/falak_ml/tables/table_models.py#L181) | Reads the examples once, so that predictions are quick. |
 | [`tables.table_models.installed`](../../src/falak_ml/tables/table_models.py#L206) | Returns the pretrained models that suit this computer. |
-| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L37) | Compares models on held-out rows and predicts with the best mix. |
-| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L99) | Trains each model on several splits and chooses their mix. |
-| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L191) | Returns the likeliest class or the expected number per row. |
-| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L201) | Returns the chance of each class, one column per class. |
-| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L211) | Returns the expected number with a lower and an upper bound. |
-| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L232) | Ranks models by their score on held-out rows. |
-| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L240) | Lists how each input was read and what was changed. |
-| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L246) | Returns the training rows as predicted by models not fit on them. |
-| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L250) | Ranks inputs by how much shuffling each one hurts the score. |
-| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L305) | Explains the result in plain sentences. |
-| [`tables.table_predictor.TablePredictor.save`](../../src/falak_ml/tables/table_predictor.py#L317) | Stores the fitted predictor with its models in one file. |
-| [`tables.table_predictor.TablePredictor.load`](../../src/falak_ml/tables/table_predictor.py#L323) | Opens a saved predictor. |
+| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L36) | Compares models on held-out rows and predicts with the best mix. |
+| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L98) | Trains each model on several splits and chooses their mix. |
+| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L190) | Returns the likeliest class or the expected number per row. |
+| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L200) | Returns the chance of each class, one column per class. |
+| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L210) | Returns the expected number with a lower and an upper bound. |
+| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L231) | Ranks models by their score on held-out rows. |
+| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L239) | Lists how each input was read and what was changed. |
+| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L245) | Returns the training rows as predicted by models not fit on them. |
+| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L249) | Ranks inputs by how much shuffling each one hurts the score. |
+| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L304) | Explains the result in plain sentences. |
 
 ## Time until something happens
 
@@ -328,30 +327,26 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`survival.catalog.Custom.predict_survival`](../../src/falak_ml/survival/catalog.py#L63) | Asks the fitted model or function for its curves. |
 | [`survival.catalog.models`](../../src/falak_ml/survival/catalog.py#L151) | Lists the models to choose from by name. |
 | [`survival.catalog.lineup`](../../src/falak_ml/survival/catalog.py#L208) | Returns fresh models by name, starting with the baseline. |
-| [`survival.cause_predictor.shares`](../../src/falak_ml/survival/cause_predictor.py#L22) | Splits the chance that anything happened between the causes. |
-| [`survival.cause_predictor.CausePredictor`](../../src/falak_ml/survival/cause_predictor.py#L45) | Fits one SurvivalPredictor per cause and combines their chances. |
-| [`survival.cause_predictor.CausePredictor.fit`](../../src/falak_ml/survival/cause_predictor.py#L82) | Fits each cause, counting other causes as the end of watching. |
-| [`survival.cause_predictor.CausePredictor.predictor`](../../src/falak_ml/survival/cause_predictor.py#L125) | Returns the predictor of one cause. |
-| [`survival.cause_predictor.CausePredictor.predict_chances`](../../src/falak_ml/survival/cause_predictor.py#L135) | Returns the chance of each cause by each time. |
-| [`survival.cause_predictor.CausePredictor.leaderboard`](../../src/falak_ml/survival/cause_predictor.py#L172) | Lists the scores of all models, one cause after another. |
-| [`survival.cause_predictor.CausePredictor.report`](../../src/falak_ml/survival/cause_predictor.py#L182) | Explains each cause in plain sentences. |
-| [`survival.cause_predictor.CausePredictor.save`](../../src/falak_ml/survival/cause_predictor.py#L194) | Stores the fitted predictor with its models in one file. |
-| [`survival.cause_predictor.CausePredictor.load`](../../src/falak_ml/survival/cause_predictor.py#L200) | Opens a saved predictor. |
-| [`survival.survival_predictor.SurvivalPredictor`](../../src/falak_ml/survival/survival_predictor.py#L29) | Compares models on held-out rows and predicts with the best mix. |
-| [`survival.survival_predictor.SurvivalPredictor.fit`](../../src/falak_ml/survival/survival_predictor.py#L97) | Trains each model on several splits and chooses their mix. |
-| [`survival.survival_predictor.SurvivalPredictor.checked_times`](../../src/falak_ml/survival/survival_predictor.py#L153) | Sorts times and checks them against the longest time watched. |
-| [`survival.survival_predictor.SurvivalPredictor.predict_chances`](../../src/falak_ml/survival/survival_predictor.py#L167) | Returns the chance that it has happened by each time. |
-| [`survival.survival_predictor.SurvivalPredictor.curve`](../../src/falak_ml/survival/survival_predictor.py#L188) | Returns the chance that it hasn't happened yet over time. |
-| [`survival.survival_predictor.SurvivalPredictor.predict_time`](../../src/falak_ml/survival/survival_predictor.py#L223) | Returns the typical time until it happens, the median. |
-| [`survival.survival_predictor.SurvivalPredictor.remaining`](../../src/falak_ml/survival/survival_predictor.py#L261) | Returns the chance that it happens within the next days or months. |
-| [`survival.survival_predictor.SurvivalPredictor.leaderboard`](../../src/falak_ml/survival/survival_predictor.py#L315) | Ranks models by the integrated Brier score on held-out rows. |
-| [`survival.survival_predictor.SurvivalPredictor.calibration`](../../src/falak_ml/survival/survival_predictor.py#L327) | Compares predicted chances with how often it happened. |
-| [`survival.survival_predictor.SurvivalPredictor.importance`](../../src/falak_ml/survival/survival_predictor.py#L351) | Ranks inputs by how much shuffling each one hurts the score. |
-| [`survival.survival_predictor.SurvivalPredictor.risk_factors`](../../src/falak_ml/survival/survival_predictor.py#L364) | Shows how the chance moves with the most important inputs. |
-| [`survival.survival_predictor.SurvivalPredictor.columns`](../../src/falak_ml/survival/survival_predictor.py#L373) | Lists how each input was read and what was changed. |
-| [`survival.survival_predictor.SurvivalPredictor.report`](../../src/falak_ml/survival/survival_predictor.py#L377) | Explains the result in plain sentences. |
-| [`survival.survival_predictor.SurvivalPredictor.save`](../../src/falak_ml/survival/survival_predictor.py#L381) | Stores the fitted predictor in one file. |
-| [`survival.survival_predictor.SurvivalPredictor.load`](../../src/falak_ml/survival/survival_predictor.py#L387) | Opens a saved predictor. |
+| [`survival.cause_predictor.shares`](../../src/falak_ml/survival/cause_predictor.py#L21) | Splits the chance that anything happened between the causes. |
+| [`survival.cause_predictor.CausePredictor`](../../src/falak_ml/survival/cause_predictor.py#L44) | Fits one SurvivalPredictor per cause and combines their chances. |
+| [`survival.cause_predictor.CausePredictor.fit`](../../src/falak_ml/survival/cause_predictor.py#L81) | Fits each cause, counting other causes as the end of watching. |
+| [`survival.cause_predictor.CausePredictor.predictor`](../../src/falak_ml/survival/cause_predictor.py#L124) | Returns the predictor of one cause. |
+| [`survival.cause_predictor.CausePredictor.predict_chances`](../../src/falak_ml/survival/cause_predictor.py#L134) | Returns the chance of each cause by each time. |
+| [`survival.cause_predictor.CausePredictor.leaderboard`](../../src/falak_ml/survival/cause_predictor.py#L171) | Lists the scores of all models, one cause after another. |
+| [`survival.cause_predictor.CausePredictor.report`](../../src/falak_ml/survival/cause_predictor.py#L181) | Explains each cause in plain sentences. |
+| [`survival.survival_predictor.SurvivalPredictor`](../../src/falak_ml/survival/survival_predictor.py#L28) | Compares models on held-out rows and predicts with the best mix. |
+| [`survival.survival_predictor.SurvivalPredictor.fit`](../../src/falak_ml/survival/survival_predictor.py#L96) | Trains each model on several splits and chooses their mix. |
+| [`survival.survival_predictor.SurvivalPredictor.checked_times`](../../src/falak_ml/survival/survival_predictor.py#L152) | Sorts times and checks them against the longest time watched. |
+| [`survival.survival_predictor.SurvivalPredictor.predict_chances`](../../src/falak_ml/survival/survival_predictor.py#L166) | Returns the chance that it has happened by each time. |
+| [`survival.survival_predictor.SurvivalPredictor.curve`](../../src/falak_ml/survival/survival_predictor.py#L187) | Returns the chance that it hasn't happened yet over time. |
+| [`survival.survival_predictor.SurvivalPredictor.predict_time`](../../src/falak_ml/survival/survival_predictor.py#L222) | Returns the typical time until it happens, the median. |
+| [`survival.survival_predictor.SurvivalPredictor.remaining`](../../src/falak_ml/survival/survival_predictor.py#L260) | Returns the chance that it happens within the next days or months. |
+| [`survival.survival_predictor.SurvivalPredictor.leaderboard`](../../src/falak_ml/survival/survival_predictor.py#L314) | Ranks models by the integrated Brier score on held-out rows. |
+| [`survival.survival_predictor.SurvivalPredictor.calibration`](../../src/falak_ml/survival/survival_predictor.py#L326) | Compares predicted chances with how often it happened. |
+| [`survival.survival_predictor.SurvivalPredictor.importance`](../../src/falak_ml/survival/survival_predictor.py#L350) | Ranks inputs by how much shuffling each one hurts the score. |
+| [`survival.survival_predictor.SurvivalPredictor.risk_factors`](../../src/falak_ml/survival/survival_predictor.py#L363) | Shows how the chance moves with the most important inputs. |
+| [`survival.survival_predictor.SurvivalPredictor.columns`](../../src/falak_ml/survival/survival_predictor.py#L372) | Lists how each input was read and what was changed. |
+| [`survival.survival_predictor.SurvivalPredictor.report`](../../src/falak_ml/survival/survival_predictor.py#L376) | Explains the result in plain sentences. |
 
 ## Recommendations
 
@@ -421,19 +416,17 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 
 | Name | Purpose |
 | --- | --- |
-| [`groups.group_finder.GroupFinder`](../../src/falak_ml/groups/group_finder.py#L54) | Finds groups of similar rows, series or customers, if there are any. |
-| [`groups.group_finder.GroupFinder.fit`](../../src/falak_ml/groups/group_finder.py#L106) | Compares methods and keeps the best groups. |
-| [`groups.group_finder.GroupFinder.predict`](../../src/falak_ml/groups/group_finder.py#L141) | Returns the group of each item, counted from 1, the largest group. |
-| [`groups.group_finder.GroupFinder.add_to`](../../src/falak_ml/groups/group_finder.py#L172) | Returns the data with the group of each item as a new column. |
-| [`groups.group_finder.GroupFinder.members`](../../src/falak_ml/groups/group_finder.py#L204) | Lists the items with their group, all or those of one group. |
-| [`groups.group_finder.GroupFinder.sizes`](../../src/falak_ml/groups/group_finder.py#L213) | Counts the items of each group. |
-| [`groups.group_finder.GroupFinder.differences`](../../src/falak_ml/groups/group_finder.py#L217) | Lists what sets each group apart from the rest, strongest first. |
-| [`groups.group_finder.GroupFinder.describe`](../../src/falak_ml/groups/group_finder.py#L224) | Returns one plain sentence per group. |
-| [`groups.group_finder.GroupFinder.outliers`](../../src/falak_ml/groups/group_finder.py#L231) | Lists items that are far from all others, the farthest first. |
-| [`groups.group_finder.GroupFinder.map`](../../src/falak_ml/groups/group_finder.py#L245) | Returns a flat position per item, so that similar ones are close. |
-| [`groups.group_finder.GroupFinder.plot`](../../src/falak_ml/groups/group_finder.py#L249) | Draws the map as a Matplotlib figure. Needs matplotlib. |
-| [`groups.group_finder.GroupFinder.leaderboard`](../../src/falak_ml/groups/group_finder.py#L258) | Lists every method and number of groups with its test scores. |
-| [`groups.group_finder.GroupFinder.columns`](../../src/falak_ml/groups/group_finder.py#L263) | Shows how each column was read and why any was left out. |
-| [`groups.group_finder.GroupFinder.report`](../../src/falak_ml/groups/group_finder.py#L267) | Explains the groups and how far to trust them. |
-| [`groups.group_finder.GroupFinder.save`](../../src/falak_ml/groups/group_finder.py#L285) | Stores the fitted finder in one file, with the fitted items. |
-| [`groups.group_finder.GroupFinder.load`](../../src/falak_ml/groups/group_finder.py#L291) | Opens a saved finder. |
+| [`groups.group_finder.GroupFinder`](../../src/falak_ml/groups/group_finder.py#L53) | Finds groups of similar rows, series or customers, if there are any. |
+| [`groups.group_finder.GroupFinder.fit`](../../src/falak_ml/groups/group_finder.py#L105) | Compares methods and keeps the best groups. |
+| [`groups.group_finder.GroupFinder.predict`](../../src/falak_ml/groups/group_finder.py#L140) | Returns the group of each item, counted from 1, the largest group. |
+| [`groups.group_finder.GroupFinder.add_to`](../../src/falak_ml/groups/group_finder.py#L171) | Returns the data with the group of each item as a new column. |
+| [`groups.group_finder.GroupFinder.members`](../../src/falak_ml/groups/group_finder.py#L203) | Lists the items with their group, all or those of one group. |
+| [`groups.group_finder.GroupFinder.sizes`](../../src/falak_ml/groups/group_finder.py#L212) | Counts the items of each group. |
+| [`groups.group_finder.GroupFinder.differences`](../../src/falak_ml/groups/group_finder.py#L216) | Lists what sets each group apart from the rest, strongest first. |
+| [`groups.group_finder.GroupFinder.describe`](../../src/falak_ml/groups/group_finder.py#L223) | Returns one plain sentence per group. |
+| [`groups.group_finder.GroupFinder.outliers`](../../src/falak_ml/groups/group_finder.py#L230) | Lists items that are far from all others, the farthest first. |
+| [`groups.group_finder.GroupFinder.map`](../../src/falak_ml/groups/group_finder.py#L244) | Returns a flat position per item, so that similar ones are close. |
+| [`groups.group_finder.GroupFinder.plot`](../../src/falak_ml/groups/group_finder.py#L248) | Draws the map as a Matplotlib figure. Needs matplotlib. |
+| [`groups.group_finder.GroupFinder.leaderboard`](../../src/falak_ml/groups/group_finder.py#L257) | Lists every method and number of groups with its test scores. |
+| [`groups.group_finder.GroupFinder.columns`](../../src/falak_ml/groups/group_finder.py#L262) | Shows how each column was read and why any was left out. |
+| [`groups.group_finder.GroupFinder.report`](../../src/falak_ml/groups/group_finder.py#L266) | Explains the groups and how far to trust them. |

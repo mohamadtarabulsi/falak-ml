@@ -23,6 +23,17 @@ def optional(value: int | None, name: str) -> int | None:
     return None if value is None else positive(value, name)
 
 
+def share(value: float, name: str, low: float = 0.0) -> float:
+    """Checks a setting that must stay below one."""
+    if (
+        not isinstance(value, numbers.Real)
+        or isinstance(value, (bool, np.timedelta64))
+        or not low <= value < 1
+    ):
+        raise ValueError(f"{name} must be at least {low:g} and below 1")
+    return float(value)
+
+
 def levels(quantiles: abc.Sequence[float] | None) -> np.ndarray | None:
     """Validates quantile labels and preserves the caller's ordering."""
     if quantiles is None:

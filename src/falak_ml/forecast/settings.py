@@ -10,6 +10,8 @@ import types
 import typing
 from typing import Any
 
+from falak_ml.forecast import _remote
+
 _VERSION = 1
 
 
@@ -124,6 +126,7 @@ class Settings:
             stream.write("\n")
 
     @classmethod
+    @_remote.reads
     def load(cls, path: str | os.PathLike) -> "Settings":
         """Reads a file written by save, with any edits made since.
 

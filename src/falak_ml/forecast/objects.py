@@ -118,13 +118,17 @@ def _unpack(block: bytes) -> tuple[dict, bytes]:
 
 
 @reads
-def load_object(path: str | Path, *, trusted: bool = False) -> Any:
+def load_object(
+    path: str | Path, *, trusted: bool = False, sha256: str | None = None
+) -> Any:
     """Opens a file from save_object, or a model saved with custom code.
 
     Args:
         path: File to read.
         trusted: Confirms that you trust whoever wrote the file. Opening it
             can run any code its author put inside.
+        sha256: Fingerprint from file_sha256. Any other file is refused
+            before it is opened.
 
     Returns:
         A new copy of the saved object.
@@ -135,6 +139,7 @@ def load_object(path: str | Path, *, trusted: bool = False) -> Any:
         ImportError: If a library or module used by the object is missing.
         OSError: If reading the file fails.
     """
+    del sha256  # Checked by the decorator.
     path = Path(path)
     metadata, payload = _unpack(path.read_bytes())
     kind, python = metadata["type"], metadata["python"]

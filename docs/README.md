@@ -64,6 +64,7 @@ from a checkout, install extras from the same checkout, for example
 
 - **Diagnostics** · [Trust report](trust-report.md) · [Feature importance](predictor-importance.md) · [Historical SHAP values](historical-shap.md) · [Attention weights](tft.md) · [Detect anomalies](anomalies.md) · [Find groups](groups.md) · [Monitor live forecasts](monitor.md) · [Check for drift](monitoring.md)
 - **Production** · [Save a fit](persistence.md) · [Serve predictions](serving.md) · [ONNX](onnx.md) · [MLflow](mlflow.md) · [Online updates](online.md) · [Adapt ensemble weights](live-predictor.md)
+- **Live forecasts** · [Adapt ensemble weights](live-predictor.md) · [Ranges that correct themselves](ranges-that-adapt.md) · [Try a new model beside the old one](model-trial.md) · [Forecast when an input is missing](missing-inputs.md) · [Log manual changes](adjustments.md)
 - **Distributed data** · [Build features on workers](distributed-frame.md) · [Backtest](distributed-frame-cv.md) · [Tune](distributed-frame-tuning.md) · [Predict](distributed-prediction.md)
 - **Scale** · [Polars](polars-run.md) · [Distributed tuning and checkpoints](distributed-fit.md) · [Train from a database](neural-store.md) · [Dask](forecast-pooled.md) · [Ray](ray-pooled.md) · [Spark](spark-pooled.md)
 

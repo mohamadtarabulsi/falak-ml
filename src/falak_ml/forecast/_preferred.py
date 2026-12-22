@@ -35,7 +35,7 @@ def retained(policy, models) -> dict:
     return dict(policy, prefer=kept)
 
 
-def _losses(rows, score) -> pd.DataFrame:
+def date_losses(rows, score) -> pd.DataFrame:
     """Scores every model separately at each date."""
     table = {}
     for origin, group in rows.groupby("origin"):
@@ -57,7 +57,7 @@ def _held_out(rows, favorite, fit, score) -> pd.DataFrame:
         members = layers.frames(group)
         blend = fit.combine(members, fit.votes(rows[rows["origin"] != origin]))
         frames.extend((members[favorite], blend))
-    return _losses(pd.concat(frames), score)[[favorite, "ensemble"]]
+    return date_losses(pd.concat(frames), score)[[favorite, "ensemble"]]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -123,6 +123,6 @@ def winner(board, rows, favorite, score) -> tuple[str, _choice.Choice]:
         return leader, _choice.lowest({leader: 1}, dates, kept)
     if dates < _choice.MINIMUM:
         return favorite, _choice.scarce(favorite, dates)
-    losses = _best_elsewhere(_losses(rows, score), favorite)
+    losses = _best_elsewhere(date_losses(rows, score), favorite)
     wins, choice = _choice.duel(losses, leader)
     return leader if wins else favorite, choice

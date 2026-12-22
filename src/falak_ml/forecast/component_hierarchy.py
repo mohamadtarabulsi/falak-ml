@@ -16,6 +16,7 @@ import pandas as pd
 
 from falak_ml.forecast import _component_archive as archive
 from falak_ml.forecast import _component_frames as frames
+from falak_ml.forecast import _remote
 from falak_ml.forecast.components import Components
 
 _Parents = abc.Mapping[str, str | abc.Sequence[str]]
@@ -236,6 +237,7 @@ class ComponentHierarchy:
         self.bottom._write_archive(path, hierarchy=fields)
 
     @classmethod
+    @_remote.reads
     def load(cls, path: str | Path) -> Self:
         """Checks the archive and rebuilds all totals from the stored leaves."""
         try:

@@ -12,6 +12,7 @@ from falak_ml import _arrays
 from falak_ml.forecast import (
     _polars_bands,
     _polars_calendar,
+    _remote,
     polars_callbacks,
     polars_horizon,
     polars_input,
@@ -287,6 +288,7 @@ class PolarsFitted:
         save_polars(self, path, data_only=data_only)
 
     @staticmethod
+    @_remote.reads
     def load(path: str | Path, *, trusted: bool = False) -> PolarsFitted:
         """Load a saved predictor without refitting its estimators."""
         # pylint: disable-next=import-outside-toplevel,cyclic-import

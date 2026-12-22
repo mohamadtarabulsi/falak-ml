@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Moves files between cloud storage and local paths."""
+"""Moves files between cloud storage and local paths, and checks them."""
 
 from collections import abc
 import contextlib
 import functools
+import hashlib
 import importlib
 import inspect
 import pathlib
@@ -78,5 +79,90 @@ def _redirect(opener: abc.Callable) -> abc.Callable:
     return decorate
 
 
-reads = _redirect(reading)
 writes = _redirect(writing)
+
+
+def _expected(sha256: str) -> str:
+    """Checks that a fingerprint could be one at all."""
+    found = sha256.strip().lower() if isinstance(sha256, str) else ""
+    if re.fullmatch(r"[0-9a-f]{64}", found) is None:
+        raise ValueError(
+            "sha256 must be the 64 hexadecimal digits that "
+            "forecast.file_sha256(path) returned when the file was saved"
+        )
+    return found
+
+
+@_redirect(reading)
+def file_sha256(path: str | pathlib.Path) -> str:
+    """Returns the SHA-256 fingerprint of a file.
+
+    Two files with the same fingerprint have the same contents. Note it when
+    you save a model, keep it apart from the file, and pass it to load as
+    sha256.
+
+    Args:
+        path: File to read, for example one written by save.
+
+    Returns:
+        A text of 64 hexadecimal digits.
+    """
+    with pathlib.Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+@contextlib.contextmanager
+def _verified(
+    path: str | pathlib.Path, sha256: str
+) -> abc.Iterator[pathlib.Path]:
+    """Yields a private copy, so that nobody can swap the checked file."""
+    expected = _expected(sha256)
+    with tempfile.TemporaryDirectory() as folder:
+        local = pathlib.Path(folder) / pathlib.Path(path).name
+        shutil.copyfile(path, local)
+        found = file_sha256(local)
+        if found != expected:
+            raise ValueError(
+                f"{local.name} is not the file you expected, so it was not "
+                f"opened. Its SHA-256 is {found}, not {expected}. Get the "
+                "original file again, or find out who replaced it."
+            )
+        yield local
+
+
+@contextlib.contextmanager
+def _source(path: Any, sha256: str | None) -> abc.Iterator[Any]:
+    """Yields a local path, downloaded and checked as far as needed."""
+    with contextlib.ExitStack() as stack:
+        if is_url(path):
+            path = stack.enter_context(reading(path))
+        if sha256 is not None:
+            path = stack.enter_context(_verified(path, sha256))
+        yield path
+
+
+def reads(method: abc.Callable) -> abc.Callable:
+    """Lets a loader open cloud files and gives it the option sha256.
+
+    With a fingerprint from file_sha256, the loader receives a checked copy
+    and never sees a file with other contents.
+    """
+    signature = inspect.signature(method)
+    if "sha256" not in signature.parameters:
+        option = inspect.Parameter(
+            "sha256", inspect.Parameter.KEYWORD_ONLY, default=None
+        )
+        settings = [*signature.parameters.values(), option]
+        shown = signature.replace(parameters=settings)
+    else:
+        shown = signature
+
+    @functools.wraps(method)
+    def call(*args, sha256: str | None = None, **options):
+        bound = signature.bind(*args, **options)
+        with _source(bound.arguments["path"], sha256) as path:
+            bound.arguments["path"] = path
+            return method(*bound.args, **bound.kwargs)
+
+    call.__signature__ = shown
+    return call

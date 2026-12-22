@@ -3,14 +3,13 @@
 
 from collections import abc
 import dataclasses
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _saved
 from falak_ml.forecast import data as sources
-from falak_ml.forecast import objects
 from falak_ml.groups import _finding
 from falak_ml.groups import _lineup
 from falak_ml.groups import _plots
@@ -51,7 +50,7 @@ def _counts(groups: int | abc.Iterable[int] | None) -> tuple[int, ...]:
     return counts
 
 
-class GroupFinder:
+class GroupFinder(_saved.Saved):
     """Finds groups of similar rows, series or customers, if there are any.
 
     Pass a table with one row per item, a long table of series, or a list of
@@ -282,21 +281,5 @@ class GroupFinder:
         note = state.source.note
         return "\n".join([lines, *failed, *([note] if note else [])])
 
-    def save(self, path: str | Path) -> None:
-        """Stores the fitted finder in one file, with the fitted items."""
-        self._state  # pylint: disable=pointless-statement
-        objects.save_object(self, path)
-
-    @classmethod
-    def load(cls, path: str | Path, *, trusted: bool = False) -> "GroupFinder":
-        """Opens a saved finder.
-
-        Args:
-            path: File written by save.
-            trusted: Confirms that you trust whoever wrote the file, as it
-                holds Python objects that can run code.
-        """
-        result = objects.load_object(path, trusted=trusted)
-        if not isinstance(result, cls):
-            raise ValueError("Expected a saved GroupFinder")
-        return result
+    def _ready(self) -> object:
+        return self._state

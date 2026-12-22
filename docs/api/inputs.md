@@ -15,7 +15,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`clean_data`](../../src/falak_ml/forecast/cleaning.py#L96) | Repairs near-certain faults in a history and reports the doubtful ones. |
 | [`CleanData`](../../src/falak_ml/forecast/cleaning.py#L26) | A repaired history with a record of each change. |
 | [`component_math`](../../src/falak_ml/forecast/_component_math.py#L102) | Combine two labeled arrays or a labeled array and a constant. |
-| [`ComponentHierarchy`](../../src/falak_ml/forecast/component_hierarchy.py#L109) | Stores a single source of truth for all totals in a grouped panel. |
+| [`ComponentHierarchy`](../../src/falak_ml/forecast/component_hierarchy.py#L110) | Stores a single source of truth for all totals in a grouped panel. |
 | [`ComponentPipeline`](../../src/falak_ml/forecast/component_pipeline.py#L103) | A sequence of reversible transforms fitted as of one issue time. |
 | [`Components`](../../src/falak_ml/forecast/components.py#L120) | Dense, aligned observations or draws with named series and UTC dates. |
 | [`ComponentTransform`](../../src/falak_ml/forecast/component_transform.py#L124) | Fitted transformation of named components, reusable on new paths. |
@@ -31,7 +31,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_component_transform`](../../src/falak_ml/forecast/component_transform.py#L230) | Fits a reversible transformation using only pre-origin releases. |
 | [`fit_kalman_noise`](../../src/falak_ml/forecast/filtering.py#L237) | Fits process and diagonal measurement covariances by Gaussian EM. |
 | [`fit_series_encoder`](../../src/falak_ml/forecast/series_encoders.py#L154) | Fit each series with its own position origin and scaling statistics. |
-| [`fit_static_encoder`](../../src/falak_ml/forecast/static.py#L228) | Fits numeric scaling and one-hot encoding on training IDs only. |
+| [`fit_static_encoder`](../../src/falak_ml/forecast/static.py#L229) | Fits numeric scaling and one-hot encoding on training IDs only. |
 | [`FittedEncoder`](../../src/falak_ml/forecast/encoders.py#L120) | Reusable generated features with a fixed time origin and scale. |
 | [`FittedPipeline`](../../src/falak_ml/forecast/pipeline.py#L62) | Fitted transforms for a single training window. |
 | [`future_frame`](../../src/falak_ml/forecast/future.py#L85) | Builds the next forecast dates for each series before model fitting. |
@@ -89,16 +89,16 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | --- | --- |
 | [`Alignment.mean_distance`](../../src/falak_ml/forecast/dtw.py#L35) | Returns the total cost divided by the selected path length. |
 | [`Alignment.warped`](../../src/falak_ml/forecast/dtw.py#L40) | Returns new arrays with each matched pair occupying the same row. |
-| [`ComponentHierarchy.bottom`](../../src/falak_ml/forecast/component_hierarchy.py#L145) | Returns the original leaf grid. |
-| [`ComponentHierarchy.groups`](../../src/falak_ml/forecast/component_hierarchy.py#L160) | Flattens every aggregate into unique leaves for reconciliation. |
-| [`ComponentHierarchy.load`](../../src/falak_ml/forecast/component_hierarchy.py#L238) | Checks the archive and rebuilds all totals from the stored leaves. |
-| [`ComponentHierarchy.metadata`](../../src/falak_ml/forecast/component_hierarchy.py#L150) | Returns an independent copy of the hierarchy descriptors. |
-| [`ComponentHierarchy.parents`](../../src/falak_ml/forecast/component_hierarchy.py#L155) | Returns all direct child-to-parent links. |
-| [`ComponentHierarchy.rollup`](../../src/falak_ml/forecast/component_hierarchy.py#L179) | Returns leaves followed by totals in first parent appearance order. |
-| [`ComponentHierarchy.save`](../../src/falak_ml/forecast/component_hierarchy.py#L225) | Atomically stores leaves, graph, descriptors and attributes. |
-| [`ComponentHierarchy.select`](../../src/falak_ml/forecast/component_hierarchy.py#L210) | Slices dates or paired draws without pruning the graph. |
-| [`ComponentHierarchy.summation_matrix`](../../src/falak_ml/forecast/component_hierarchy.py#L169) | Returns dense row weights with bottom components as columns. |
-| [`ComponentHierarchy.top`](../../src/falak_ml/forecast/component_hierarchy.py#L140) | Returns the name of the single top-level aggregate. |
+| [`ComponentHierarchy.bottom`](../../src/falak_ml/forecast/component_hierarchy.py#L146) | Returns the original leaf grid. |
+| [`ComponentHierarchy.groups`](../../src/falak_ml/forecast/component_hierarchy.py#L161) | Flattens every aggregate into unique leaves for reconciliation. |
+| [`ComponentHierarchy.load`](../../src/falak_ml/forecast/component_hierarchy.py#L239) | Checks the archive and rebuilds all totals from the stored leaves. |
+| [`ComponentHierarchy.metadata`](../../src/falak_ml/forecast/component_hierarchy.py#L151) | Returns an independent copy of the hierarchy descriptors. |
+| [`ComponentHierarchy.parents`](../../src/falak_ml/forecast/component_hierarchy.py#L156) | Returns all direct child-to-parent links. |
+| [`ComponentHierarchy.rollup`](../../src/falak_ml/forecast/component_hierarchy.py#L180) | Returns leaves followed by totals in first parent appearance order. |
+| [`ComponentHierarchy.save`](../../src/falak_ml/forecast/component_hierarchy.py#L226) | Atomically stores leaves, graph, descriptors and attributes. |
+| [`ComponentHierarchy.select`](../../src/falak_ml/forecast/component_hierarchy.py#L211) | Slices dates or paired draws without pruning the graph. |
+| [`ComponentHierarchy.summation_matrix`](../../src/falak_ml/forecast/component_hierarchy.py#L170) | Returns dense row weights with bottom components as columns. |
+| [`ComponentHierarchy.top`](../../src/falak_ml/forecast/component_hierarchy.py#L141) | Returns the name of the single top-level aggregate. |
 | [`ComponentPipeline.inverse_transform`](../../src/falak_ml/forecast/component_pipeline.py#L143) | Restores the full training grid or consecutive out-of-sample paths. |
 | [`ComponentPipeline.transform_future`](../../src/falak_ml/forecast/component_pipeline.py#L131) | Transforms observations starting immediately after training. |
 | [`Components.align`](../../src/falak_ml/forecast/_component_ops.py#L155) | Matches shared time and/or component labels in left-hand order. |
@@ -121,7 +121,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Components.get_timestamp_at_point`](../../src/falak_ml/forecast/_component_index.py#L71) | Returns the UTC date of the resolved observation. |
 | [`Components.head`](../../src/falak_ml/forecast/_component_index.py#L124) | Keeps the first observations, components or samples. |
 | [`Components.kurtosis`](../../src/falak_ml/forecast/_component_stats.py#L161) | Returns excess population kurtosis, rejecting constant inputs. |
-| [`Components.load`](../../src/falak_ml/forecast/_component_archive.py#L258) | Reads a Components archive and validates each axis and release. |
+| [`Components.load`](../../src/falak_ml/forecast/_component_archive.py#L260) | Reads a Components archive and validates each axis and release. |
 | [`Components.map`](../../src/falak_ml/forecast/_component_ops.py#L252) | Transforms each scalar independently while retaining all labels. |
 | [`Components.max`](../../src/falak_ml/forecast/_component_stats.py#L117) | Returns the largest entry along one axis. |
 | [`Components.mean`](../../src/falak_ml/forecast/_component_stats.py#L82) | Returns the arithmetic mean along one axis. |
@@ -131,7 +131,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Components.quantile`](../../src/falak_ml/forecast/_component_stats.py#L98) | Returns a linearly interpolated quantile along one axis. |
 | [`Components.resample`](../../src/falak_ml/forecast/_component_resample.py#L208) | Places observations on a new UTC calendar. |
 | [`Components.rolling`](../../src/falak_ml/forecast/_component_time.py#L131) | Summarizes each path over trailing observations. |
-| [`Components.save`](../../src/falak_ml/forecast/_component_archive.py#L227) | Writes a single data-only archive in an existing directory. |
+| [`Components.save`](../../src/falak_ml/forecast/_component_archive.py#L229) | Writes a single data-only archive in an existing directory. |
 | [`Components.select`](../../src/falak_ml/forecast/_component_ops.py#L119) | Slices an inclusive UTC range and reorders series and draws. |
 | [`Components.shape`](../../src/falak_ml/forecast/components.py#L168) | Returns counts in time, component, sample order. |
 | [`Components.shift`](../../src/falak_ml/forecast/_component_time.py#L55) | Shifts calendar labels without moving publication times earlier. |

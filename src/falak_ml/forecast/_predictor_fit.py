@@ -58,6 +58,7 @@ class Config:
     start: int | None = None
     min_history: int = 0
     keep_ended: bool = False
+    missing_inputs: tuple[str, ...] = ()
 
     def features(self) -> dict[str, Any]:
         """Returns input declarations accepted by the backtest and final fit."""
@@ -148,6 +149,7 @@ class Fit:
     short: _short_series.ShortSeries | None = None
     ended: pd.DataFrame | None = None
     choice: _choice.Choice | None = None
+    backup: "Fit | None" = None
 
     @property
     def first(self) -> Member:

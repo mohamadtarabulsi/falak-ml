@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast import _ragged, _static_archive
+from falak_ml.forecast import _ragged, _remote, _static_archive
 from falak_ml.forecast._ragged import _labels
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import (
@@ -210,6 +210,7 @@ class StaticEncoder:
         )
 
     @classmethod
+    @_remote.reads
     def load(cls, path: str | Path) -> "StaticEncoder":
         """Rebuilds a fitted encoder from a previously saved JSON archive."""
         frame, config = _static_archive.load(path)

@@ -11,7 +11,7 @@ from scipy.special import ndtri
 
 from falak_ml.forecast import _boosted_archive, _boosted_trees
 from falak_ml.forecast import _boosted_outputs as outputs
-from falak_ml.forecast import _distributions, _validation
+from falak_ml.forecast import _distributions, _remote, _validation
 from falak_ml.forecast._boosted_schema import Schema
 from falak_ml.forecast._boosting_engines import Settings
 from falak_ml.forecast._tree_tables import Forest
@@ -323,6 +323,7 @@ class FittedBooster:
         _boosted_archive.write(path, self._recipe, self._schema, self._trees)
 
     @classmethod
+    @_remote.reads
     def load(cls, path: str | Path) -> "FittedBooster":
         """Restores a model without importing the training engine."""
         return cls(*_boosted_archive.read(path, _restore))

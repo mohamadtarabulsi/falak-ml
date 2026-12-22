@@ -12,7 +12,7 @@ from falak_ml.forecast import _distributed_history as history
 from falak_ml.forecast import _distributed_partitions as partitions_api
 from falak_ml.forecast import _distributed_transforms as targets
 from falak_ml.forecast import _prediction_hooks as hooks
-from falak_ml.forecast import _ragged, _validation
+from falak_ml.forecast import _ragged, _remote, _validation
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.persistence import load_regression, save_regression
 from falak_ml.forecast.pooled import _dependencies, _Pooled, _workers
@@ -374,6 +374,7 @@ def fit_distributed(
     return FittedDistributed(fit, model.client, model.partitions)
 
 
+@_remote.reads
 def load_distributed(
     path: str | Path,
     *,

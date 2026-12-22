@@ -3,14 +3,13 @@
 
 from collections import abc
 import dataclasses
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sklearn import base
 
+from falak_ml.forecast import _saved
 from falak_ml.forecast import data as sources
-from falak_ml.forecast import objects
 from falak_ml.tables import _answers
 from falak_ml.tables import _blend
 from falak_ml.tables import _columns
@@ -34,7 +33,7 @@ class _State:
     failures: dict[str, str]
 
 
-class TablePredictor:
+class TablePredictor(_saved.Saved):
     """Compares models on held-out rows and predicts with the best mix.
 
     Rows need no dates. For values that change over time, use a forecasting
@@ -314,23 +313,5 @@ class TablePredictor:
             len(state.held),
         )
 
-    def save(self, path: str | Path) -> None:
-        """Stores the fitted predictor with its models in one file."""
-        self._state  # pylint: disable=pointless-statement
-        objects.save_object(self, path)
-
-    @classmethod
-    def load(
-        cls, path: str | Path, *, trusted: bool = False
-    ) -> "TablePredictor":
-        """Opens a saved predictor.
-
-        Args:
-            path: File written by save.
-            trusted: Confirms that you trust whoever wrote the file, as it
-                holds Python objects that can run code.
-        """
-        result = objects.load_object(path, trusted=trusted)
-        if not isinstance(result, cls):
-            raise ValueError("Expected a saved TablePredictor")
-        return result
+    def _ready(self) -> object:
+        return self._state

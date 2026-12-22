@@ -2,12 +2,17 @@
 """Decimal adaptive conformal inference with optional PID feedback.
 
 The integral term is the Gibbs and Candès update. Proportional and derivative
-terms are optional. Both the integral and final levels are clipped.
+terms are optional. The level may leave the range from zero to one. At or below
+zero only an infinite range is wide enough. This is what keeps the long-run
+share of misses at the target when the data keep drifting, so the level is
+clipped only on request.
 """
 
 import collections
+import collections.abc
 import dataclasses
 import decimal
+import math
 import numbers
 import typing
 
@@ -42,6 +47,14 @@ def as_decimal(value: Number) -> decimal.Decimal:
     return result
 
 
+def _check_window(length: int) -> None:
+    """Checks the number of recent errors that the integral term adds up."""
+    if isinstance(length, bool) or not isinstance(length, int):
+        raise TypeError("Window length must be an integer")
+    if length < 1:
+        raise ValueError("Window length must be positive")
+
+
 @dataclasses.dataclass(frozen=True)
 class ACIState:
     """Feedback state for resuming the same controller configuration.
@@ -65,15 +78,21 @@ class ACIState:
 class OnlineACI:
     """Updates miscoverage after observing outcomes of past forecasts.
 
+    Pass the level to a range with threshold. It returns infinity when the
+    level is zero or less, and a range that holds nothing at one or more.
+
     Attributes:
         target_coverage: Desired fraction of outcomes in the prediction set.
         gamma: Positive integral gain.
         k_p: Nonnegative proportional gain.
         k_d: Nonnegative derivative gain.
         integral_window: Optional length of the rolling error sum.
-        alpha_lower: Lower bound for miscoverage.
-        alpha_upper: Upper bound for miscoverage.
-        aci_alpha: Level for the next forecast.
+        alpha_lower: Optional lower bound for miscoverage. A bound keeps
+            ranges finite, but too many outcomes then miss them for as long
+            as the data drift.
+        alpha_upper: Optional upper bound for miscoverage.
+        aci_alpha: Level for the next forecast, without bounds at or beyond
+            zero and one after a run of misses or hits.
         n_updates: Number of feedback observations since reset.
     """
 
@@ -82,8 +101,8 @@ class OnlineACI:
     k_p: decimal.Decimal = _ZERO
     k_d: decimal.Decimal = _ZERO
     integral_window: int | None = None
-    alpha_lower: decimal.Decimal = decimal.Decimal("0.001")
-    alpha_upper: decimal.Decimal = decimal.Decimal("0.5")
+    alpha_lower: decimal.Decimal | None = None
+    alpha_upper: decimal.Decimal | None = None
     aci_alpha: decimal.Decimal = dataclasses.field(init=False)
     n_updates: int = dataclasses.field(init=False)
     _integral: decimal.Decimal = dataclasses.field(init=False, repr=False)
@@ -99,21 +118,19 @@ class OnlineACI:
         self.gamma = as_decimal(self.gamma)
         self.k_p = as_decimal(self.k_p)
         self.k_d = as_decimal(self.k_d)
-        self.alpha_lower = as_decimal(self.alpha_lower)
-        self.alpha_upper = as_decimal(self.alpha_upper)
+        if self.alpha_lower is not None:
+            self.alpha_lower = as_decimal(self.alpha_lower)
+        if self.alpha_upper is not None:
+            self.alpha_upper = as_decimal(self.alpha_upper)
         if not 0 < self.target_coverage < 1:
             raise ValueError("Coverage must be in (0, 1)")
-        if not 0 < self.alpha_lower < self.alpha_upper < 1:
+        low, high = self._bounds()
+        if not 0 <= low < high <= 1:
             raise ValueError("Invalid miscoverage bounds")
         if self.gamma <= 0 or min(self.k_p, self.k_d) < 0:
             raise ValueError("Invalid gains")
         if self.integral_window is not None:
-            if isinstance(self.integral_window, bool) or not isinstance(
-                self.integral_window, int
-            ):
-                raise TypeError("Window length must be an integer")
-            if self.integral_window < 1:
-                raise ValueError("Window length must be positive")
+            _check_window(self.integral_window)
         self.reset()
 
     @classmethod
@@ -136,7 +153,7 @@ class OnlineACI:
             integral_window: Optional rolling integral length.
 
         Returns:
-            Controller initialized at nominal miscoverage within its bounds.
+            Controller initialized at nominal miscoverage.
 
         Raises:
             ValueError: Invalid coverage, gain or window length.
@@ -150,11 +167,39 @@ class OnlineACI:
             integral_window,
         )
 
+    def _bounds(self) -> tuple[decimal.Decimal, decimal.Decimal]:
+        """Returns the bounds, or zero and one where none was set."""
+        low, high = self.alpha_lower, self.alpha_upper
+        return _ZERO if low is None else low, _ONE if high is None else high
+
     def _clip(self, value: decimal.Decimal) -> decimal.Decimal:
-        return min(self.alpha_upper, max(self.alpha_lower, value))
+        """Applies the bounds that were set. By default there are none."""
+        if self.alpha_lower is not None:
+            value = max(self.alpha_lower, value)
+        if self.alpha_upper is not None:
+            value = min(self.alpha_upper, value)
+        return value
+
+    def threshold(
+        self, scores: collections.abc.Sequence[decimal.Decimal]
+    ) -> decimal.Decimal:
+        """Returns the score that the next outcome should stay within.
+
+        Args:
+            scores: Past scores in ascending order, such as absolute errors.
+
+        Returns:
+            The conformal order statistic at the current level. Infinity if
+            the level is zero or less or there are too few scores, and minus
+            infinity if the level is one or more.
+        """
+        rank = math.ceil((len(scores) + 1) * (_ONE - self.aci_alpha))
+        if rank > len(scores):
+            return decimal.Decimal("Infinity")
+        return scores[rank - 1] if rank > 0 else decimal.Decimal("-Infinity")
 
     def reset(self) -> None:
-        """Clears feedback and clips nominal miscoverage to the bounds."""
+        """Clears feedback and starts from nominal miscoverage."""
         self._integral = self._clip(_ONE - self.target_coverage)
         self.aci_alpha = self._integral
         self._previous = None
@@ -168,7 +213,8 @@ class OnlineACI:
             observed_coverage: Hit indicator or fraction covered in [0, 1].
 
         Returns:
-            Bounded miscoverage level for the next forecast.
+            Miscoverage level for the next forecast. It can leave the range
+            from zero to one unless bounds were set.
 
         Raises:
             ValueError: Coverage is non-finite or outside [0, 1].
@@ -209,7 +255,7 @@ class OnlineACI:
         )
 
     def restore_state(self, state: ACIState) -> None:
-        """Restores previous feedback while enforcing local alpha bounds.
+        """Restores previous feedback, within any bounds set here.
 
         Args:
             state: Snapshot from a controller with matching configuration.

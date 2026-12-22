@@ -9,13 +9,13 @@ import numpy as np
 import pandas as pd
 
 # Strength of the common error size against the errors of one series.
-_PRIOR = 2.0
+PRIOR = 2.0
 # The last errors count most. This many windows halve the weight.
-_HALF_LIFE = 10.0
+HALF_LIFE = 10.0
 # Errors before a forecast exists are smaller than those it makes.
 _GROWTH = 1.3
 # Errors of one forecast move together, so a window counts as at most three.
-_DISTINCT = 3
+DISTINCT = 3
 # Limits in units of a normal error. They matter for few or odd errors only.
 _WIDEST = 1.5
 _NARROWEST = 1.2
@@ -35,7 +35,7 @@ class _Errors:
     apart: np.ndarray
 
 
-def _moves(history: pd.DataFrame, ids: pd.Index) -> pd.Series:
+def moves_of(history: pd.DataFrame, ids: pd.Index) -> pd.Series:
     """Returns the mean absolute change from row to row of each series."""
     moves = history.groupby("unique_id", sort=False)["y"].diff().abs()
     means = moves.groupby(history["unique_id"]).mean()
@@ -67,31 +67,41 @@ def _sizes(size, base, apart) -> tuple[np.ndarray, np.ndarray]:
     seen = np.isfinite(size)
     ratios = (size / base[:, None])[seen]
     usual = _GROWTH * np.median(ratios) if ratios.size else _GROWTH
-    prior = _PRIOR * np.maximum(usual * base, 1e-9)
-    weights = 0.5 ** (np.arange(count - 1, -1, -1) / _HALF_LIFE)
+    prior = PRIOR * np.maximum(usual * base, 1e-9)
+    weights = 0.5 ** (np.arange(count - 1, -1, -1) / HALF_LIFE)
     size = np.where(seen, size, 0.0) * weights
     seen = seen * weights
-    ahead = (size.sum(axis=1) + prior) / (seen.sum(axis=1) + _PRIOR)
+    ahead = (size.sum(axis=1) + prior) / (seen.sum(axis=1) + PRIOR)
     others = apart.astype(float)
-    past = (size @ others.T + prior[:, None]) / (seen @ others.T + _PRIOR)
+    past = (size @ others.T + prior[:, None]) / (seen @ others.T + PRIOR)
     return ahead, past
 
 
-def _multiplier(ratios: np.ndarray, probability: float, distinct: int) -> float:
-    """Returns the ratio that a share of the outcomes stays below."""
+def place(count: int, probability: float, distinct: int) -> int:
+    """Returns the position of the ratio that a share of them stays below."""
     rank = (distinct + 1) * probability / distinct
-    count = len(ratios)
-    place = min(int(np.ceil(rank * count)), count) - 1
-    found = float(np.partition(ratios, place)[place])
+    return min(int(np.ceil(rank * count)), count) - 1
+
+
+def limited(found: float, probability: float, distinct: int) -> float:
+    """Keeps a ratio from few or odd errors near that of a normal error."""
     if probability < _TAIL:
         return found
     normal = statistics.NormalDist().inv_cdf(probability)
     normal /= math.sqrt(2 / math.pi)
     found = min(found, _WIDEST * normal)
-    return max(found, _NARROWEST * normal) if rank > 1 else found
+    few = (distinct + 1) * probability > distinct
+    return max(found, _NARROWEST * normal) if few else found
 
 
-def _base(errors: np.ndarray, moves: np.ndarray) -> np.ndarray:
+def _multiplier(ratios: np.ndarray, probability: float, distinct: int) -> float:
+    """Returns the ratio that a share of the outcomes stays below."""
+    index = place(len(ratios), probability, distinct)
+    found = float(np.partition(ratios, index)[index])
+    return limited(found, probability, distinct)
+
+
+def base_sizes(errors: np.ndarray, moves: np.ndarray) -> np.ndarray:
     """Fills in the size of series that never move or are new."""
     count = np.isfinite(errors).sum(axis=(1, 2))
     own = np.nansum(np.abs(errors), axis=(1, 2)) / np.maximum(count, 1)
@@ -104,7 +114,7 @@ def _model(rows, targets, moves, requests) -> tuple[np.ndarray, int]:
     """Computes the offsets for one model."""
     ids = moves.index
     errors = _grid(rows, ids)
-    base = _base(errors.values, moves.to_numpy())
+    base = base_sizes(errors.values, moves.to_numpy())
     ahead, ratios = [], []
     for step, apart in enumerate(errors.apart):
         values = errors.values[:, :, step]
@@ -113,7 +123,7 @@ def _model(rows, targets, moves, requests) -> tuple[np.ndarray, int]:
         ratios.append((values / past)[np.isfinite(values)])
     ratios = np.concatenate(ratios)
     steps = len(ahead)
-    distinct = max(1, len(ratios) * min(steps, _DISTINCT) // steps)
+    distinct = max(1, len(ratios) * min(steps, DISTINCT) // steps)
     size = np.array(ahead)[
         targets["horizon"].to_numpy() - 1,
         ids.get_indexer(targets["unique_id"]),
@@ -144,7 +154,7 @@ def offsets(source, targets, history, requests):
     """
     ids = pd.Index(targets["unique_id"].unique())
     ids = ids.union(source["unique_id"].unique(), sort=False)
-    moves = _moves(history, ids)
+    moves = moves_of(history, ids)
     result = np.empty((len(targets), len(requests)))
     counts = np.empty(len(targets), dtype=int)
     models = dict(list(source.groupby("model", sort=False)))

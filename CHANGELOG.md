@@ -57,6 +57,22 @@
 - [Forecast products without any sales yet](docs/new-products.md) with
   `forecast.forecast_new_items`. It learns from earlier launches and moves to
   the product's own sales as they come in.
+- [Ranges that correct themselves](docs/ranges-that-adapt.md): the ranges of a
+  `LivePredictor` widen after misses and narrow after hits, by series and by
+  days ahead. `OnlineACI` no longer stops at 0% or 100% inside.
+- [Try a new model beside the live one](docs/model-trial.md) with
+  `forecast.ModelTrial`. It logs both forecasts before the outcomes arrive and
+  says switch, keep or wait. The answer holds however often you look. `falak-ml
+  model-trial` does the same with a file of past forecasts.
+- [Forecast when an input is missing](docs/missing-inputs.md) with
+  `Predictor(missing_inputs="fallback")`. It keeps a second model without the
+  fragile inputs and uses it only for rows that lack one. `fallback_report`
+  shows what that costs, and errors about missing inputs name the rows.
+- [Log manual changes to forecasts](docs/adjustments.md) with
+  `forecast.AdjustmentLog`, and see by person, reason, size and direction whether
+  they helped.
+- `load(path, sha256=...)` stops if a saved file is not the one you expect.
+  `forecast.file_sha256` prints the value.
 - [Tell an empty shelf from a day without demand](docs/out-of-stock.md) with
   `clean_data(stock="on_hand")`. A sold-out day no longer teaches the models
   that nobody wanted the item. Automatic mode finds the stock column by itself.

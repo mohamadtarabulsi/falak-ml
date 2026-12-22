@@ -27,6 +27,7 @@ Use your browser's Find command to search by topic or filename.
 - [Catch inputs that already contain the answer](input-leaks.md) · `input-leaks.md`
 - [Catch persistent bias in a forecast](cusum.md) · `cusum.md`
 - [Catch unusually low or high readings across series](signal-limits.md) · `signal-limits.md`
+- [Change a forecast by hand and see if it helped](adjustments.md) · `adjustments.md`
 - [Change the forecast frequency](resampling.md) · `resampling.md`
 - [Change the forecast horizon after fitting in Polars](polars-horizon.md) · `polars-horizon.md`
 - [Check a finished model](check-a-model.md) · `check-a-model.md`
@@ -237,8 +238,10 @@ Use your browser's Find command to search by topic or filename.
 - [Inspect training windows and reuse features](preprocessing.md) · `preprocessing.md`
 - [Install Falak ML](install.md) · `install.md`
 - [Joint horizon and distribution forecasts with trees](boosted-distribution.md) · `boosted-distribution.md`
+- [Keep forecasting when an input is missing](missing-inputs.md) · `missing-inputs.md`
 - [Keep independent forecasts running when one fit fails](local-fallback.md) · `local-fallback.md`
 - [Keep selected totals fixed](allocate.md) · `allocate.md`
+- [Keep the ranges of a live forecast honest](ranges-that-adapt.md) · `ranges-that-adapt.md`
 - [Keep the training scale fixed in Polars](polars-frozen.md) · `polars-frozen.md`
 - [Keeping evaluation data separate](algorithms.md) · `algorithms.md`
 - [Label trades by their first exit](trade-labels.md) · `trade-labels.md`
@@ -346,6 +349,7 @@ Use your browser's Find command to search by topic or filename.
 - [Train, compare and reuse a forecast](predictor.md) · `predictor.md`
 - [Transform individual measurements](component-map.md) · `component-map.md`
 - [Try a forecast with public data](datasets.md) · `datasets.md`
+- [Try a new model before you switch](model-trial.md) · `model-trial.md`
 - [Tune a model and compare held-out forecasts](selection.md) · `selection.md`
 - [Tune a model and test it on later dates](tuning.md) · `tuning.md`
 - [Tune and deploy a Predictor](predictor-tuning.md) · `predictor-tuning.md`

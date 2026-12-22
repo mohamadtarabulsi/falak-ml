@@ -116,6 +116,18 @@ keys and the saved ensemble prediction. It rejects calibration blocks,
 staged ensembles, transferred validation from other IDs and predictors
 fitted without validation. Leave seeding disabled to use only live errors.
 
+## Add ranges
+
+`live.ranges(level=0.9)` adds a lower and an upper limit to every issued
+forecast. They adapt to the outcomes, and `live.range_report()` explains how.
+See [Keep the ranges of a live forecast honest](ranges-that-adapt.md).
+
+## Related guides
+
+- [Try a new model beside the live one](model-trial.md) before you switch.
+- [Keep forecasting when an input is missing](missing-inputs.md).
+- [Change a forecast by hand and see if it helped](adjustments.md).
+
 ## Save and resume
 
 The archive contains the current predictor and a JSON journal with pending

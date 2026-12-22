@@ -9,8 +9,10 @@ from pathlib import Path
 
 import pandas as pd
 
+from falak_ml.forecast import _backup_model
 from falak_ml.forecast import _live_archive
 from falak_ml.forecast import _live_journal as journal
+from falak_ml.forecast import _live_ranges
 from falak_ml.forecast import _short_series
 from falak_ml.forecast import objects
 from falak_ml.forecast.data import DataSource, read_data
@@ -52,7 +54,9 @@ class LivePredictor:
         """
         if not isinstance(predictor, Predictor):
             raise TypeError("Expected a fitted Predictor")
-        _short_series.reject(predictor, "LivePredictor")
+        _short_series.reject(
+            predictor, "LivePredictor", ("min_history", "keep_ended")
+        )
         if predictor._state.calibration is not None:
             raise ValueError("Adaptive votes cannot reuse calibration evidence")
         self._options = journal.Options(
@@ -133,17 +137,41 @@ class LivePredictor:
         event = self._events[-1]
         if event.issued is not None:
             raise ValueError("Forecast already issued at this origin")
-        state = self._predictor._state
+        predictor = self._predictor
         source = None if future is None else read_data(future)
-        grid = journal.grid(state.history, self.origin, self._predictor._config)
-        frames = {}
-        for name in state.members:
-            frame = state.predict(source, name)
+        history = predictor._state.history
+        grid = journal.grid(history, self.origin, predictor._config)
+        frames, lost = _backup_model.members(predictor, source, event.counts)
+        for frame in frames.values():
             if not frame[list(grid)].reset_index(drop=True).equals(grid):
                 raise ValueError("Mismatched live forecast grid")
-            frames[name] = frame
         self._events[-1], blend = event.issue(frames)
-        return blend
+        if lost is None:
+            return blend
+        return blend.assign(**{_backup_model.COLUMN: lost})
+
+    def ranges(self, level: float = 0.9) -> pd.DataFrame:
+        """Return every issued forecast with its range.
+
+        The first ranges use the errors on past dates. Each later one uses
+        the outcomes known when its forecast was issued. Recent errors count
+        most. Hits then narrow the ranges of a series, and misses widen them.
+
+        Args:
+            level: Share of outcomes that the ranges should contain.
+
+        Returns:
+            The blend with lower and upper, and whether the outcome was
+            inside. The last origin holds the current forecast.
+        """
+        state = self._predictor._state
+        return _live_ranges.issued(
+            state.validation, self.forecasts, state.history, level
+        )
+
+    def range_report(self, level: float = 0.9) -> str:
+        """Say how often ranges held, and why they are wider or narrower."""
+        return _live_ranges.explain(self.ranges(level), level)
 
     def update(self, data: DataSource) -> "LivePredictor":
         """Append contiguous released outcomes and refresh the next votes.
@@ -182,9 +210,23 @@ class LivePredictor:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, checkpoints=(), trusted: bool = False
+        cls,
+        path: str | Path,
+        *,
+        checkpoints=(),
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> "LivePredictor":
-        """Restore a journal and check decisions against outcomes."""
+        """Restore a journal and check decisions against outcomes.
+
+        Args:
+            path: File written by save.
+            checkpoints: Recipes for local checkpoints used by its models.
+            trusted: Open a file with Python objects, which can run code.
+            sha256: Fingerprint from forecast.file_sha256. Any other file is
+                refused before it is opened.
+        """
+        del sha256  # Checked by the decorator.
         if objects.stored(path):
             return objects.restored(path, cls, trusted)
         predictor, options, events = _live_archive.load(path, checkpoints)

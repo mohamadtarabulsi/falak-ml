@@ -686,14 +686,54 @@ Tibshirani, [Conformal PID Control for Time Series Prediction](https://proceedin
 
 ```text
 error ← observed coverage − target coverage
-integral ← clip(integral + gamma × error)
+integral ← integral + gamma × error
 change ← 0 on the first update, otherwise error − previous error
-alpha ← clip(integral + k_p × error + k_d × change)
+alpha ← integral + k_p × error + k_d × change
 previous error ← error
+range ← infinite if alpha ≤ 0, otherwise the usual one at level alpha
 ```
 
 The proportional term responds to the current error. The derivative term
 responds to its change since the last update. Setting both gains to zero
 leaves only the integral update. With a finite window, the controller
 recomputes the integral from nominal miscoverage plus gamma times the sum
-of recent errors. Both clipping steps use the configured alpha bounds.
+of recent errors.
+
+Alpha has no bounds unless you set them. The proof that misses stay at their
+target over time needs an infinite range now and then, which a lower bound
+rules out.
+
+## Ranges that correct themselves
+
+[Live ranges](../src/falak_ml/forecast/_live_ranges.py) start from the same
+sizes as [above](#how-wide-is-a-range), then follow what happened. The step
+for hits and misses is adaptive conformal inference applied to the width.
+
+```text
+at each new forecast, for each series
+    size ← average of its live errors, recent ones first, pulled toward its
+           size in training
+    log width ← log width + step × level for each outcome outside its range
+                log width − step × (1 − level) for each one inside
+    range ← forecast + size × width × (low, high ranks of all past ratios)
+```
+
+## Switch to a new model
+
+A [model trial](../src/falak_ml/forecast/_always_valid.py) can be read every
+day without raising the chance of a false answer, because it follows a bet
+instead of a p-value.
+
+```text
+gain on a date ← (1 − smallest gain) × live error − new error
+for each date, in the order in which outcomes were complete
+    t ← average gain / its error, allowing for overlapping forecasts
+    z ← normal value that is as rare as t
+    wealth ← average of exp(d × √n × z − n × d² / 2) over likely gains d > 0
+    switch once wealth reaches 1 / (1 − confidence)
+keep the live model once the same bet on the opposite side wins
+```
+
+Ville's inequality limits the chance that such a bet ever reaches 20 to 5% if
+there is no gain. Overlapping windows and short histories make this
+approximate. The [guide](model-trial.md) lists the measured rates.

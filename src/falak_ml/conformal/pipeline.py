@@ -9,7 +9,6 @@ changes the level, and the probability band is a separate calibration output.
 import collections.abc
 import dataclasses
 import decimal
-import math
 import typing
 
 from falak_ml.conformal import online_aci
@@ -26,7 +25,8 @@ class PredictionInterval:
         upper: Venn–Abers probability with a hypothetical positive label.
         predicted_set: Classes passing the conformal threshold, possibly empty.
         target_coverage: Nominal coverage.
-        effective_alpha: Miscoverage level used for this forecast.
+        effective_alpha: Miscoverage level used for this forecast. It can lie
+            outside zero and one after many misses or hits.
     """
 
     point_estimate: decimal.Decimal
@@ -115,8 +115,9 @@ class ConformalPipeline:
             probabilities: Class-one probabilities from the same model.
 
         Returns:
-            Sets and bands in input order. If there are too few scores for
-            the requested rank, the set contains both classes.
+            Sets and bands in input order. The set contains both classes if
+            there are too few scores for the requested rank, or if misses
+            have pushed the level to zero.
 
         Raises:
             RuntimeError: Calibration is missing.
@@ -126,12 +127,7 @@ class ConformalPipeline:
         if not self._scores:
             raise RuntimeError("Fit the pipeline first")
         alpha = self.controller.aci_alpha
-        size = len(self._scores)
-        rank = math.ceil((size + 1) * (1 - alpha))
-        # The extra rank represents the future row. Its score is at most 1.
-        threshold = (
-            self._scores[rank - 1] if rank <= size else decimal.Decimal(1)
-        )
+        threshold = self.controller.threshold(self._scores)
         result = []
         for raw in probabilities:
             value = _probability(raw)

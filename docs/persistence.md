@@ -90,6 +90,42 @@ and on `save_regression` and `save_polars`. For other results, such as a
 dictionary of recipes and scores, use `forecast.save_object(value, path)` and
 `forecast.load_object(path, trusted=True)`.
 
+## Open only the file you saved
+
+A file can be replaced by mistake or on purpose. Note its SHA-256 fingerprint
+when you save it, and keep the fingerprint somewhere else, such as your
+settings or a password store. Every `load` that opens one file in
+`falak_ml.forecast`, and `TablePredictor.load`, takes it as `sha256=`:
+
+```python
+history = pd.DataFrame({
+    "ds": pd.date_range("2025-01-01", periods=60),
+    "y": [float(day % 7) for day in range(60)],
+})
+predictor = forecast.Predictor(horizon=7).fit(
+    history, {"last week": forecast.seasonal(7)}
+)
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "sales.falak"
+    predictor.save(path)
+    fingerprint = forecast.file_sha256(path)
+    forecast.Predictor.load(path, sha256=fingerprint)
+
+    path.write_bytes(path.read_bytes() + b"changed")
+    try:
+        forecast.Predictor.load(path, sha256=fingerprint)
+    except ValueError as error:
+        print(str(error).split(". ")[0])
+```
+
+```text
+sales.falak is not the file you expected, so it was not opened
+```
+
+The check runs on a private copy, and that copy is what opens. Nobody can swap
+the file in between. The fingerprint says that the file is the one you saved.
+It doesn't make a stranger's file safe.
+
 ## Models stored as numbers
 
 Use [regression](regression.md) or [lag_regression](pooled-lags.md) with

@@ -43,6 +43,8 @@ Every supplied release must be **strictly before the first forecast date** of
 its series, even on later leads. This check covers the submitted future inputs.
 The runner checks historical releases again at each backtest origin.
 
+If a value can't arrive in time, [keep a backup model ready](missing-inputs.md).
+
 ## Choose the input form
 
 - For a separate schedule, supply only the requested dates and omit `y`.

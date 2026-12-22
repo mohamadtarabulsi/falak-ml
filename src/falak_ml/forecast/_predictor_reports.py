@@ -3,13 +3,17 @@
 
 from collections import abc
 import copy
+import functools
 
 import pandas as pd
 
+from falak_ml.forecast import _backup_model
 from falak_ml.forecast import _budget
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _choice
 from falak_ml.forecast import _ended
+from falak_ml.forecast import _fallback_report
+from falak_ml.forecast import _missing_inputs
 from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _predictor_importance as importance
@@ -34,6 +38,11 @@ class Reports(_predictor_ranges.Ranges):
         if self._fit is None:
             raise ValueError("Call fit before using the predictor")
         return self._fit
+
+    @property
+    def input_schema(self) -> dict[str, object]:
+        """Returns a detached copy of the calendar and input declarations."""
+        return self._config.features()
 
     @property
     def is_fit(self) -> bool:
@@ -119,6 +128,18 @@ class Reports(_predictor_ranges.Ranges):
             confidence=confidence,
         )
 
+    def fallback_report(
+        self, *, confidence: float = 0.95
+    ) -> _fallback_report.FallbackReport:
+        """Shows how much accuracy the backup model for missing inputs costs.
+
+        Both models forecast the same past dates with everything else equal.
+
+        Args:
+            confidence: Level of the range around the extra error.
+        """
+        return _fallback_report.build(self._config, self._state, confidence)
+
     def failed_models(self) -> pd.DataFrame:
         """Lists skipped validation candidates and the model errors raised."""
         return errors.report(self._state.failures)
@@ -165,6 +186,7 @@ class Reports(_predictor_ranges.Ranges):
             self._config, self._state, history, future, models=models
         )
 
+    @_backup_model.covered
     def predict(
         self,
         future: DataSource | None = None,
@@ -175,9 +197,14 @@ class Reports(_predictor_ranges.Ranges):
 
         Include known_at and each selected covariate for its target date.
         Values must have been published strictly before the current origin.
+        With missing_inputs, the fallback column marks the forecasts from
+        the backup model.
         """
+        fit = self._state
         source = None if future is None else read_data(future)
-        return self._state.predict(source, model)
+        grid = functools.partial(_short_series.grid, fit)
+        with _missing_inputs.explained(self._config, source, grid):
+            return fit.predict(source, model)
 
     def evaluate(
         self,

@@ -2,13 +2,12 @@
 """Answers questions with a fitted algorithm, whichever way it was made."""
 
 import dataclasses
-from pathlib import Path
-from typing import Any, Self
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast import objects
+from falak_ml.forecast import _saved
 from falak_ml.recommend import _catalog
 from falak_ml.recommend import _context
 from falak_ml.recommend import _log
@@ -26,7 +25,7 @@ class Fitted:
     notes: list[str]
 
 
-class Served:
+class Served(_saved.Saved):
     """Recommends, explains, saves and loads."""
 
     check_task = "recommend"  # The checks that checks.check_model runs.
@@ -123,21 +122,5 @@ class Served:
             {"item": context.log.items[best], "similarity": values[best]}
         )
 
-    def save(self, path: str | Path) -> None:
-        """Stores the fitted algorithm with its events in one file."""
-        self._state  # pylint: disable=pointless-statement
-        objects.save_object(self, path)
-
-    @classmethod
-    def load(cls, path: str | Path, *, trusted: bool = False) -> Self:
-        """Opens a saved algorithm.
-
-        Args:
-            path: File written by save.
-            trusted: Confirms that you trust whoever wrote the file, as it
-                holds Python objects that can run code.
-        """
-        result = objects.load_object(path, trusted=trusted)
-        if not isinstance(result, cls):
-            raise ValueError(f"Expected a saved {cls.__name__}")
-        return result
+    def _ready(self) -> object:
+        return self._state

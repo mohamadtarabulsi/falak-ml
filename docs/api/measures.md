@@ -7,6 +7,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 
 | Name | Purpose |
 | --- | --- |
+| [`AdjustmentLog`](../../src/falak_ml/forecast/adjustments.py#L68) | Remembers who changed a forecast, when, from what to what, and why. |
 | [`AfterCosts`](../../src/falak_ml/forecast/after_costs.py#L20) | Trading results of each model on the same prices. |
 | [`aggregate_alerts`](../../src/falak_ml/forecast/alerts.py#L78) | Votes across a fixed set of series, including absent voters. |
 | [`AlertReport`](../../src/falak_ml/forecast/alert_evaluation.py#L44) | Window-level metrics and combined alerts covering reviewed incidents. |
@@ -65,6 +66,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`interval_scores`](../../src/falak_ml/forecast/wis.py#L56) | Computes the weighted interval score (WIS) at each origin and lead. |
 | [`intervals`](../../src/falak_ml/forecast/scoring.py#L152) | Calibrates symmetric intervals from previously released forecast errors. |
 | [`JointDetector`](../../src/falak_ml/forecast/incidents.py#L85) | A frozen multivariate distance and its held-out calibration scores. |
+| [`ModelTrial`](../../src/falak_ml/forecast/model_trial.py#L19) | Runs a new model beside the live one and says when to switch. |
 | [`neural_shap_values`](../../src/falak_ml/forecast/neural_shap.py#L78) | Attributes a neural point forecast to its observed and planned inputs. |
 | [`NoChangeReport`](../../src/falak_ml/forecast/no_change.py#L20) | Paired comparisons of every model with an unchanged value. |
 | [`paired_losses`](../../src/falak_ml/forecast/loss_tests.py#L88) | Pairs each model against a benchmark at every origin and lead. |
@@ -98,7 +100,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`shapley`](../../src/falak_ml/forecast/shapley.py#L173) | Explains individual forecasts using groups of input observations. |
 | [`stationarity`](../../src/falak_ml/forecast/diagnostics.py#L129) | Runs augmented Dickey-Fuller and KPSS tests side by side. |
 | [`tolerance_curve`](../../src/falak_ml/forecast/tolerance.py#L69) | Reports the fraction of predictions within each error tolerance. |
-| [`TrialLog`](../../src/falak_ml/forecast/trial_log.py#L62) | An append-only file that counts what you tried on your data. |
+| [`TrialLog`](../../src/falak_ml/forecast/trial_log.py#L44) | An append-only file that counts what you tried on your data. |
 | [`TrustReport`](../../src/falak_ml/forecast/trust.py#L37) | Results of the checks that a forecast should survive before use. |
 | [`validated_classifier`](../../src/falak_ml/forecast/classifier_validation.py#L24) | Reserves the last eligible forecast origins for inner validation. |
 | [`weighted_scores`](../../src/falak_ml/forecast/weighted.py#L129) | Compares models on paired forecasts from possibly staggered series. |
@@ -110,6 +112,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 
 | Method or property | Purpose |
 | --- | --- |
+| [`AdjustmentLog.apply`](../../src/falak_ml/forecast/adjustments.py#L116) | Logs changes and returns the forecast with every change applied. |
+| [`AdjustmentLog.changes`](../../src/falak_ml/forecast/adjustments.py#L105) | Returns every change in order, with the time it was logged. |
+| [`AdjustmentLog.report`](../../src/falak_ml/forecast/adjustments.py#L221) | Compares every change with the outcome and the untouched forecast. |
 | [`AfterCosts.decimals`](../../src/falak_ml/forecast/after_costs.py#L36) | Returns a model's net returns for compute_dsr and compute_pbo. |
 | [`AnomalyMonitor.residuals`](../../src/falak_ml/forecast/monitor.py#L142) | Returns post-fit forecasts with released outcomes by component. |
 | [`AnomalyMonitor.score`](../../src/falak_ml/forecast/monitor.py#L158) | Scores post-fit origins and abstains on incomplete windows. |
@@ -134,16 +139,22 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ForecastExplorer.selected`](../../src/falak_ml/forecast/explorer.py#L143) | Returns the selected forecast date in UTC. |
 | [`ForecastExplorer.summary`](../../src/falak_ml/forecast/explorer.py#L138) | Returns scores per component and mean width over forecast dates. |
 | [`JointDetector.score`](../../src/falak_ml/forecast/incidents.py#L98) | Scores later windows, using the latest release of all inputs. |
+| [`ModelTrial.forecasts`](../../src/falak_ml/forecast/model_trial.py#L196) | Returns every logged forecast with its outcome, if known. |
+| [`ModelTrial.observe`](../../src/falak_ml/forecast/model_trial.py#L166) | Logs outcomes for models that run elsewhere. |
+| [`ModelTrial.predict`](../../src/falak_ml/forecast/model_trial.py#L93) | Forecasts with both models, logs both and returns the live one. |
+| [`ModelTrial.record`](../../src/falak_ml/forecast/model_trial.py#L152) | Logs the forecasts of models that run elsewhere. |
+| [`ModelTrial.report`](../../src/falak_ml/forecast/model_trial.py#L203) | Says whether to switch, keep the live model or wait. |
+| [`ModelTrial.update`](../../src/falak_ml/forecast/model_trial.py#L125) | Passes released outcomes to both models and to the log. |
 | [`Predictability.report`](../../src/falak_ml/forecast/can_predict.py#L57) | Answers in a few sentences, for all series and for odd ones. |
 | [`ResidualDiagnostics.plot`](../../src/falak_ml/forecast/error_diagnostics.py#L158) | Plots one complete, varying stream with the diagnostics extra. |
 | [`ResidualReport.to_components`](../../src/falak_ml/forecast/historical_errors.py#L146) | Returns one aligned residual or score series per component. |
-| [`TrialLog.add`](../../src/falak_ml/forecast/trial_log.py#L134) | Records something you tried outside the library. |
-| [`TrialLog.count`](../../src/falak_ml/forecast/trial_log.py#L160) | Counts distinct choices that could have been the final one. |
-| [`TrialLog.deflated_sharpe`](../../src/falak_ml/forecast/trial_log.py#L196) | Estimates the chance that returns reflect more than luck. |
-| [`TrialLog.overfitting`](../../src/falak_ml/forecast/trial_log.py#L227) | Estimates how often the best recorded strategy was just lucky. |
-| [`TrialLog.periods_needed`](../../src/falak_ml/forecast/trial_log.py#L208) | Estimates the history needed before deflated_sharpe is convincing. |
-| [`TrialLog.returns`](../../src/falak_ml/forecast/trial_log.py#L177) | Aligns the recorded net returns on the dates they share. |
-| [`TrialLog.table`](../../src/falak_ml/forecast/trial_log.py#L154) | Lists the entries in the order they were recorded. |
+| [`TrialLog.add`](../../src/falak_ml/forecast/trial_log.py#L75) | Records something you tried outside the library. |
+| [`TrialLog.count`](../../src/falak_ml/forecast/trial_log.py#L101) | Counts distinct choices that could have been the final one. |
+| [`TrialLog.deflated_sharpe`](../../src/falak_ml/forecast/trial_log.py#L137) | Estimates the chance that returns reflect more than luck. |
+| [`TrialLog.overfitting`](../../src/falak_ml/forecast/trial_log.py#L168) | Estimates how often the best recorded strategy was just lucky. |
+| [`TrialLog.periods_needed`](../../src/falak_ml/forecast/trial_log.py#L149) | Estimates the history needed before deflated_sharpe is convincing. |
+| [`TrialLog.returns`](../../src/falak_ml/forecast/trial_log.py#L118) | Aligns the recorded net returns on the dates they share. |
+| [`TrialLog.table`](../../src/falak_ml/forecast/trial_log.py#L95) | Lists the entries in the order they were recorded. |
 | [`TrustReport.failures`](../../src/falak_ml/forecast/trust.py#L48) | Names of the failed checks. |
 | [`TrustReport.passed`](../../src/falak_ml/forecast/trust.py#L55) | Whether no check failed and at least one ran. |
 | [`WhatIf.report`](../../src/falak_ml/forecast/what_if.py#L51) | Answers the question of each scenario in a few sentences. |

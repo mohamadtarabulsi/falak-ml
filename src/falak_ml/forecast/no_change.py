@@ -91,7 +91,7 @@ def _pairs(rows, name, metric):
     return pairs.assign(gap=pairs["loss"] - pairs["reference_loss"])
 
 
-def _compare(rows, confidence):
+def summarize(rows, confidence):
     """Summarizes the losses of one model at every forecast date."""
     table = rows.groupby("origin", as_index=False, observed=True).agg(
         ds=("ds", "max"),
@@ -129,7 +129,7 @@ def _compare(rows, confidence):
     return result
 
 
-def _adjust(table, confidence):
+def decide(table, confidence):
     """Corrects p-values for the number of models before naming winners."""
     tested = table["p_value"].notna()
     table["p_holm"] = np.nan
@@ -229,11 +229,11 @@ def compare_no_change(
         rows = rows[rows["model"].isin([*models, name])]
     pairs = _pairs(rows, name, metric)
     table = pd.DataFrame(
-        {"model": model, **_compare(group, float(confidence))}
+        {"model": model, **summarize(group, float(confidence))}
         for model, group in pairs.groupby("model", observed=True, sort=False)
     )
     table = table.sort_values("loss", kind="stable", ignore_index=True)
-    _adjust(table, float(confidence))
+    decide(table, float(confidence))
     order = [*table.columns.drop("status"), "status"]
     table = table[order]
     winners = table.loc[table["status"] == "better", "model"]

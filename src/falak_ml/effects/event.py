@@ -11,7 +11,7 @@ from falak_ml.effects import _estimates
 from falak_ml.effects import _event_reports
 from falak_ml.effects import _event_runs
 from falak_ml.effects import _panels
-from falak_ml.effects import _saved
+from falak_ml.forecast import _saved
 from falak_ml.forecast import data as sources
 
 _PLACES = 60

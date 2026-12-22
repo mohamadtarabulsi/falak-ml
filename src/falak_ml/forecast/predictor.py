@@ -6,23 +6,20 @@ import copy
 import dataclasses
 from pathlib import Path
 
-from falak_ml.forecast import _budget, _ended, _origins, _row_loss
+from falak_ml.forecast import _backup_model, _budget, _ended, _lead_weights
+from falak_ml.forecast import _missing_inputs, _origins, _row_loss
 from falak_ml.forecast import _horizon_features as horizon_features
-from falak_ml.forecast import _input_leaks, _integer_steps
-from falak_ml.forecast import _lead_weights
+from falak_ml.forecast import _input_leaks, _integer_steps, _predictor_features
 from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_checks as checks
-from falak_ml.forecast import _predictor_features
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_minimum as minimum
 from falak_ml.forecast import _predictor_plan as plan
-from falak_ml.forecast import _predictor_io, _predictor_reports
-from falak_ml.forecast import _processors
+from falak_ml.forecast import _predictor_io, _predictor_reports, _processors
 from falak_ml.forecast import _predictor_quantiles, _validation, objects
 from falak_ml.forecast import _predictor_updates as updates
-from falak_ml.forecast import _ragged, _series_split, _short_gaps
-from falak_ml.forecast import _short_series
+from falak_ml.forecast import _ragged, _series_split, _short_gaps, _short_series
 from falak_ml.forecast import _predictor_validation as splits
 from falak_ml.forecast.data import DataSource
 
@@ -60,6 +57,7 @@ class Predictor(
         min_history: int = 0,
         keep_ended: bool = False,
         metric_period: int | None = None,
+        missing_inputs: str | abc.Sequence[str] = "raise",
     ):
         """Declares the forecast grid, input roles and selection objective.
 
@@ -89,6 +87,9 @@ class Predictor(
                 such as delisted stocks, and score them in the windows they
                 reached. They get no forecast. See ended_series.
             metric_period: Rows per season for mase and rmsse.
+            missing_inputs: "fallback" also trains a model without the known
+                inputs, for future rows where one is missing. Or list the
+                inputs that can be missing. "raise" stops with an error.
         """
         horizon = _validation.positive(horizon, "horizon")
         known = _ragged.names(known)
@@ -115,6 +116,7 @@ class Predictor(
             start,
             _short_series.minimum(min_history),
             _ended.enabled(keep_ended),
+            _missing_inputs.choose(missing_inputs, known),
         )
         self._fit: fitting.Fit | None = None
 
@@ -151,11 +153,6 @@ class Predictor(
         predictor = cls(horizon, freq=freq, past=past, **options)
         _integer_steps.check(predictor._config, source)
         return predictor
-
-    @property
-    def input_schema(self) -> dict[str, object]:
-        """Returns a detached copy of the calendar and input declarations."""
-        return self._config.features()
 
     def candidates(
         self,
@@ -200,6 +197,7 @@ class Predictor(
         )
         return candidates
 
+    @_backup_model.paired
     def fit(
         self,
         data: DataSource,
@@ -323,6 +321,7 @@ class Predictor(
         self._fit = dataclasses.replace(state, short=apart.short)
         return self
 
+    @_backup_model.paired
     def fit_single(
         self,
         data: DataSource,
@@ -376,7 +375,12 @@ class Predictor(
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, checkpoints=(), trusted: bool = False
+        cls,
+        path: str | Path,
+        *,
+        checkpoints=(),
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> "Predictor":
         """Restores a saved predictor.
 
@@ -384,7 +388,9 @@ class Predictor(
             path: File written by Predictor.save.
             checkpoints: Recipes for local checkpoints used by its models.
             trusted: Open a file with Python objects, which can run code.
+            sha256: From forecast.file_sha256. Refuses any other file.
         """
+        del sha256  # Checked by the decorator.
         if objects.stored(path):
             return objects.restored(path, cls, trusted)
         config, fit = _predictor_io.load(path, checkpoints=checkpoints)

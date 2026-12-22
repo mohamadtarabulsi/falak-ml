@@ -15,6 +15,7 @@ import pandas as pd
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _neural_panel as pooled
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _remote
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.neural import FittedNeural, _Neural, neural
@@ -198,6 +199,7 @@ def _restore(session):
     return ONNXForecaster(recipe, fields, cutoff, horizon, session)
 
 
+@_remote.reads
 def load_onnx(path: str | os.PathLike) -> ONNXForecaster:
     """Loads a trusted Falak ONNX file with its release and feature checks."""
     return _restore(_session(Path(path).read_bytes()))

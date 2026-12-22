@@ -11,6 +11,8 @@ from sklearn import preprocessing
 from falak_ml.forecast import _booster_archive
 from falak_ml.forecast import _lightgbm_recipe
 from falak_ml.forecast import _sklearn_archive
+from falak_ml.forecast._predictor_local import LocalMember
+from falak_ml.forecast._predictor_neural import NeuralMember
 from falak_ml.forecast.regression import _Regression
 
 _TYPES = {
@@ -24,6 +26,26 @@ _TYPES = {
         ensemble.ExtraTreesRegressor,
     )
 }
+
+
+def describe(recipe, member) -> dict:
+    """Records how to rebuild the recipe of a fitted member."""
+    if isinstance(member, NeuralMember):
+        fitted = member.network.recipe
+        if (
+            fitted.custom_encoder is not None
+            or fitted.custom_decoder is not None
+        ):
+            raise ValueError(
+                "Custom Transformer blocks require FittedNeural.save"
+            )
+        # The neural archive includes the complete training recipe.
+        # pylint: disable-next=protected-access
+        return {"name": "neural", "reserved": sorted(member._reserved)}
+    if isinstance(member, LocalMember):
+        # pylint: disable-next=protected-access
+        return {"name": "local", "reserved": sorted(member._reserved)}
+    return encode(recipe)
 
 
 def encode(recipe: _Regression) -> dict:

@@ -182,7 +182,7 @@ def _has(frame: pd.DataFrame, name: str | abc.Sequence[str]) -> bool:
     return set(names).issubset(frame.columns)
 
 
-def _one_table(frame, chosen, notes):
+def one_table(frame, chosen, notes):
     """Reads forecasts and outcomes that stand side by side."""
     found = _past_columns.find(frame, chosen, ("date", "actual", "forecast"))
     notes.append(_told(found, "the table"))
@@ -296,7 +296,7 @@ def check_forecasts(
     notes: list[str] = []
     frame = _loaded(forecasts)
     if actuals is None:
-        table, known, found = _one_table(frame, chosen, notes)
+        table, known, found = one_table(frame, chosen, notes)
     else:
         other = _loaded(actuals)
         table, known, found = _two_tables(frame, other, chosen, notes)

@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: SUL-1.0
 """Adaptive coverage, clipping, state restoration and feedback tests."""
 
+import bisect
 import dataclasses
 import decimal
 
+import numpy as np
 import pytest
 
 from falak_ml.conformal import grid_aci
@@ -21,13 +23,66 @@ def test_integral_feedback() -> None:
     assert control.update(0.9) == decimal.Decimal(".096")
     for _ in range(100):
         control.update(0)
-    assert control.aci_alpha == control.alpha_lower
-    for _ in range(1200):
-        control.update(1)
-    assert control.aci_alpha == control.alpha_upper
+    assert control.aci_alpha == decimal.Decimal("-.354")
     control.reset()
     assert control.aci_alpha == decimal.Decimal(".1")
     assert control.n_updates == 0
+
+
+def test_requested_bounds_hold_the_level() -> None:
+    """Bounds apply to the running total as well as to the level."""
+    low, high = decimal.Decimal(".001"), decimal.Decimal(".5")
+    control = online_aci.OnlineACI(alpha_lower=low, alpha_upper=high)
+    for _ in range(100):
+        control.update(0)
+    assert control.aci_alpha == low
+    assert control.update(1) == decimal.Decimal(".0015")
+    for _ in range(1200):
+        control.update(1)
+    assert control.aci_alpha == high
+    with pytest.raises(ValueError, match="bounds"):
+        online_aci.OnlineACI(alpha_lower=high, alpha_upper=low)
+
+
+def test_threshold_leaves_the_scores_with_the_level() -> None:
+    """A level beyond zero or one gives a range with everything or nothing."""
+    scores = [decimal.Decimal(value) for value in range(1, 20)]
+    control = online_aci.OnlineACI(gamma=decimal.Decimal(1))
+    assert control.threshold(scores) == 18
+    assert control.threshold(scores[:8]) == decimal.Decimal("Infinity")
+    assert control.update(0) < 0
+    assert control.threshold(scores) == decimal.Decimal("Infinity")
+    for _ in range(20):
+        control.update(1)
+    assert control.aci_alpha > 1
+    assert control.threshold(scores) == decimal.Decimal("-Infinity")
+
+
+def _misses(control: online_aci.OnlineACI) -> float:
+    """Returns the share of misses while errors grow by 0.5% per step."""
+    sizes = np.exp(0.005 * np.arange(2100))
+    errors = np.abs(np.random.default_rng(0).normal(size=2100)) * sizes
+    values = [decimal.Decimal(repr(float(value))) for value in errors]
+    past, missed = sorted(values[:100]), 0
+    for value in values[100:]:
+        inside = value <= control.threshold(past)
+        missed += not inside
+        control.update(int(inside))
+        bisect.insort(past, value)
+    return missed / 2000
+
+
+def test_steady_drift_needs_an_unbounded_level() -> None:
+    """Bounds that keep ranges finite lose the promised share of misses."""
+    gain = decimal.Decimal(".05")
+    free = online_aci.OnlineACI(gamma=gain)
+    bounded = online_aci.OnlineACI(
+        gamma=gain,
+        alpha_lower=decimal.Decimal(".001"),
+        alpha_upper=decimal.Decimal(".5"),
+    )
+    assert abs(_misses(free) - 0.1) < 0.005
+    assert _misses(bounded) > 0.18
 
 
 def test_pid_window_and_restore() -> None:

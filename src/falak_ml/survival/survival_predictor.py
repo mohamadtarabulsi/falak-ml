@@ -3,15 +3,14 @@
 
 from collections import abc
 import dataclasses
-from pathlib import Path
 from typing import Any
 import warnings
 
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _saved
 from falak_ml.forecast import data as sources
-from falak_ml.forecast import objects
 from falak_ml.survival import _clocks
 from falak_ml.survival import _curves
 from falak_ml.survival import _fitting
@@ -26,7 +25,7 @@ from falak_ml.tables import _training
 _BATCH = 10_000
 
 
-class SurvivalPredictor:
+class SurvivalPredictor(_saved.Saved):
     """Compares models on held-out rows and predicts with the best mix.
 
     Each row is one customer, machine or other case, with the time it was
@@ -378,23 +377,5 @@ class SurvivalPredictor:
         """Explains the result in plain sentences."""
         return _survival_reports.explain(self._fitted, self._clock.words)
 
-    def save(self, path: str | Path) -> None:
-        """Stores the fitted predictor in one file."""
-        _ = self._fitted  # Raises before the first fit.
-        objects.save_object(self, path)
-
-    @classmethod
-    def load(
-        cls, path: str | Path, *, trusted: bool = False
-    ) -> "SurvivalPredictor":
-        """Opens a saved predictor.
-
-        Args:
-            path: File written by save.
-            trusted: Confirms that you trust whoever wrote the file, as it
-                holds Python objects that can run code.
-        """
-        result = objects.load_object(path, trusted=trusted)
-        if not isinstance(result, cls):
-            raise ValueError("Expected a saved SurvivalPredictor")
-        return result
+    def _ready(self) -> object:
+        return self._fitted

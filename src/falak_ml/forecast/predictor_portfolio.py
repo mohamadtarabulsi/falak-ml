@@ -26,6 +26,7 @@ from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_search
 from falak_ml.forecast import _predictor_validation as splits
 from falak_ml.forecast import _refit_schedule
+from falak_ml.forecast import _short_series
 from falak_ml.forecast import _validation
 from falak_ml.forecast import tuning
 from falak_ml.forecast._auto_search import auto_search, FamilySearch
@@ -160,6 +161,7 @@ def tune_portfolio(
     """
     if not isinstance(predictor, Predictor):
         raise TypeError("Expected a Predictor template")
+    _short_series.reject(predictor, "tune_portfolio", ("missing_inputs",))
     if (
         not isinstance(seed, (int, np.integer))
         or isinstance(seed, (bool, np.timedelta64))

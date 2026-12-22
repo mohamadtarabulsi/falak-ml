@@ -13,6 +13,8 @@ from typing import Self
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _remote
+
 _MAGIC = b"FALAKCMP"
 _HEADER = struct.Struct("<8sI")
 _DIGEST = hashlib.sha256().digest_size
@@ -256,6 +258,7 @@ class ArchiveMixin:
         _write(Path(path), metadata, arrays)
 
     @classmethod
+    @_remote.reads
     def load(cls, path: str | Path) -> Self:
         """Reads a Components archive and validates each axis and release.
 

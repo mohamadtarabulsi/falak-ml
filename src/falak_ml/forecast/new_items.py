@@ -3,7 +3,6 @@
 
 from collections import abc
 import dataclasses
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -13,8 +12,8 @@ from falak_ml.forecast import _launch_models as launch_models
 from falak_ml.forecast import _launch_outlook as launch_outlook
 from falak_ml.forecast import _launch_report as launch_report
 from falak_ml.forecast import _launch_test as launch_test
+from falak_ml.forecast import _saved
 from falak_ml.forecast import _validation
-from falak_ml.forecast import objects
 from falak_ml.forecast.data import DataSource
 from falak_ml.tables import _answers
 from falak_ml.tables import _columns
@@ -22,7 +21,7 @@ from falak_ml.tables import _table_leaks
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
-class NewItemForecast:
+class NewItemForecast(_saved.Saved):
     """Forecasts of new products.
 
     Attributes:
@@ -120,26 +119,6 @@ class NewItemForecast:
         return launch_outlook.paths(
             planner.shop, self._outlooks, planner.horizon
         )
-
-    def save(self, path: str | Path) -> None:
-        """Stores the forecasts and what predict needs in one file."""
-        objects.save_object(self, path)
-
-    @classmethod
-    def load(
-        cls, path: str | Path, *, trusted: bool = False
-    ) -> "NewItemForecast":
-        """Opens saved forecasts.
-
-        Args:
-            path: File written by save.
-            trusted: Confirms that you trust whoever wrote the file, as it
-                holds Python objects that can run code.
-        """
-        result = objects.load_object(path, trusted=trusted)
-        if not isinstance(result, cls):
-            raise ValueError("Expected a saved NewItemForecast")
-        return result
 
 
 def _check_leaks(shop, columns, length: int) -> None:

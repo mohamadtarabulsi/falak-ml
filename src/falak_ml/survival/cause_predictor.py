@@ -2,14 +2,13 @@
 """Predicts which of several things happens first, and when."""
 
 from collections import abc
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _saved
 from falak_ml.forecast import data as sources
-from falak_ml.forecast import objects
 from falak_ml.survival import _reading
 from falak_ml.survival import survival_predictor
 
@@ -42,7 +41,7 @@ def shares(curves: np.ndarray) -> np.ndarray:
     return np.cumsum(part * ended, axis=2)
 
 
-class CausePredictor:
+class CausePredictor(_saved.Saved):
     """Fits one SurvivalPredictor per cause and combines their chances.
 
     Use it if a row can end for several reasons, such as a machine that
@@ -191,23 +190,5 @@ class CausePredictor:
             parts.append(f"{cause}\n{model.report()}")
         return "\n\n".join(parts)
 
-    def save(self, path: str | Path) -> None:
-        """Stores the fitted predictor with its models in one file."""
-        self._fitted  # pylint: disable=pointless-statement
-        objects.save_object(self, path)
-
-    @classmethod
-    def load(
-        cls, path: str | Path, *, trusted: bool = False
-    ) -> "CausePredictor":
-        """Opens a saved predictor.
-
-        Args:
-            path: File written by save.
-            trusted: Confirms that you trust whoever wrote the file, as it
-                holds Python objects that can run code.
-        """
-        result = objects.load_object(path, trusted=trusted)
-        if not isinstance(result, cls):
-            raise ValueError("Expected a saved CausePredictor")
-        return result
+    def _ready(self) -> object:
+        return self._fitted

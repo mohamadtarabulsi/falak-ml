@@ -5,6 +5,7 @@ from collections import abc
 
 import pandas as pd
 
+from falak_ml.forecast import _backup_model
 from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_panel as panel
 from falak_ml.forecast import _transfer_intervals
@@ -68,6 +69,7 @@ class Ranges:
             clip_quantile=clip_quantile,
         )
 
+    @_backup_model.covered
     def predict_quantiles(
         self,
         future: DataSource | None = None,
@@ -86,6 +88,7 @@ class Ranges:
         points = self.predict(future, model=model)
         return calibration.quantiles(self._state, points, by, quantiles)
 
+    @_backup_model.covered
     def predict_intervals(
         self,
         future: DataSource | None = None,

@@ -5,6 +5,7 @@ from falak_ml.forecast._auto_search import auto_search
 from falak_ml.forecast._choice import Choice
 from falak_ml.forecast._input_leaks import LeakageWarning
 from falak_ml.forecast._balanced import Ranking
+from falak_ml.forecast._remote import file_sha256
 from falak_ml.forecast.adapt import finetune_chronos
 from falak_ml.forecast.adapt import finetuned_chronos_model
 from falak_ml.forecast.automatic import AutoForecast, auto_forecast
@@ -114,6 +115,7 @@ __all__ = [
     "compact_predictor",
     "compare",
     "export_onnx",
+    "file_sha256",
     "finetune_chronos",
     "finetune_patchtstfm",
     "finetune_t0",
