@@ -6,10 +6,12 @@ import dataclasses
 
 import pandas as pd
 
+from falak_ml.forecast import _count_forecasts
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _regression_window as window
 from falak_ml.forecast._recursive_quantiles import Recursive
+from falak_ml.forecast.count_regression import _Counts, _validate
 from falak_ml.forecast.forest_distribution import _Forecast
 from falak_ml.forecast.panel import _RESERVED
 from falak_ml.forecast.probabilistic import _QuantileRegression
@@ -20,6 +22,8 @@ from falak_ml.forecast.regression_cv import (
     _Inputs,
 )
 from falak_ml.forecast.transforms import _Transform
+
+_COUNTS = (_Counts, _count_forecasts.Recipe)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -54,7 +58,7 @@ class Training:
             raise ValueError("Expected predictor training inputs")
         if isinstance(self.recipe, (_QuantileRegression, Recursive)):
             models = self.recipe.models
-        elif isinstance(self.recipe, _Forecast):
+        elif isinstance(self.recipe, (_Forecast, *_COUNTS)):
             models = (self.recipe.model,)
         elif isinstance(self.recipe, Calibrated):
             model = self.recipe.model
@@ -64,7 +68,7 @@ class Training:
         if not models or any(not isinstance(m, _Regression) for m in models):
             raise ValueError(
                 "sample_weight and known_by_horizon require a quantile "
-                "regression, forest or calibrated regression model"
+                "regression, forest, count or calibrated regression model"
             )
         for model in models:
             plan = horizon_features.normalize(
@@ -112,7 +116,7 @@ class Training:
             recipe = dataclasses.replace(
                 self.recipe, model=bind_model(self.recipe.model)
             )
-        elif isinstance(self.recipe, (_Forecast, Recursive)):
+        elif isinstance(self.recipe, (_Forecast, Recursive, *_COUNTS)):
             recipe = _ReleasedDistribution(self.recipe, inputs, roles)
         else:
             recipe = dataclasses.replace(
@@ -144,11 +148,13 @@ class _Released:
 class _ReleasedDistribution:
     """Uses the point regression fold's training and future input rules."""
 
-    recipe: _Forecast | Recursive
+    recipe: _Forecast | Recursive | _Counts | _count_forecasts.Recipe
     inputs: _Inputs
     roles: window.Roles
 
     def __call__(self, history, future, *, freq):
+        if isinstance(self.recipe, _COUNTS):
+            _validate(history)
         history, future = history.copy(), future.copy()
         steps = future["ds"].nunique()
         plan = self.inputs.future(future, steps)

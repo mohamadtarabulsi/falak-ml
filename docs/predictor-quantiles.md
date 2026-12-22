@@ -364,9 +364,10 @@ The same training inputs apply during validation, calibration, prediction
 and refresh. Saving the result preserves the column names and lead choices.
 Supply the corresponding columns when passing new history.
 
-Direct and stacked `quantile_regression`, `forest_quantiles` and calibrated
-`regression` recipes support both settings. Recursive `quantile_regression`,
-`forest_samples` and calibrated recursive regressions support weights alone.
+Direct and stacked `quantile_regression`, `forest_quantiles`, calibrated
+`regression` recipes and the count quantiles, including `preset="counts"`,
+support both settings. Recursive `quantile_regression`, `forest_samples`,
+count samples and calibrated recursive regressions support weights alone.
 At each origin recursive quantile regressors use the target row's weight
 for every one-step fit. Simulated paths then contribute equally to the
 later forecast quantiles.

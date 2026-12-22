@@ -119,3 +119,68 @@ def test_limit_count_design_width_before_rebuilding():
     spec["parameters"]["lags"] = list(range(1, 4098))
     with pytest.raises(ValueError, match="Too many count features"):
         recipes.decode(spec, (0.5,))
+
+
+_LEVELS = (0.1, 0.35, 0.5, 0.65, 0.9, 0.97)
+_LAWS = [
+    forecast.poisson_quantiles(_LEVELS),
+    forecast.hurdle_quantiles(_LEVELS),
+    forecast.negative_binomial_quantiles(_LEVELS),
+]
+
+
+def _forecasts(data, recipe, **inputs):
+    """Fits one law and arranges its forecasts by series, date and level."""
+    result = forecast.Predictor(2, **inputs).fit_quantiles(
+        data, {"law": recipe}, windows=2, quantiles=_LEVELS, ensemble=False
+    )
+    keys = ["unique_id", "ds", "quantile"]
+    return result.predict_quantiles().set_index(keys)["prediction"]
+
+
+@pytest.mark.parametrize("recipe", _LAWS)
+def test_weight_two_counts_a_series_twice(recipe):
+    """Weights reach each part of a law, including unequal histories."""
+    data = _demand()
+    first = data["unique_id"] == "first"
+    twin = data[first].assign(unique_id="twin")
+    expected = _forecasts(pd.concat([data, twin]), recipe).drop("twin")
+    weighted = data.assign(cost=np.where(first, 2.0, 1.0))
+    actual = _forecasts(weighted, recipe, sample_weight="cost")
+    pd.testing.assert_series_equal(actual, expected)
+    lone = data.assign(cost=np.where(first, 1.0, 0.0))
+    assert not actual.equals(_forecasts(lone, recipe, sample_weight="cost"))
+    broken = weighted.assign(y=data["y"] + 0.5)
+    with pytest.raises(ValueError, match="nonnegative integer counts"):
+        _forecasts(broken, recipe, sample_weight="cost")
+
+
+def test_equal_weights_draw_the_same_paths():
+    """Recursive draws take the weights of the one-day-ahead examples."""
+    data = _demand().assign(cost=3.0)
+    recipe = forecast.poisson_samples(samples=40, seed=2)
+    expected = _forecasts(data.drop(columns="cost"), recipe)
+    actual = _forecasts(data, recipe, sample_weight="cost")
+    pd.testing.assert_series_equal(actual, expected)
+
+
+@pytest.mark.parametrize("recipe", _LAWS)
+def test_input_published_for_one_lead_only(recipe):
+    """The second day forecasts as if the event column did not exist."""
+    data = _demand()
+    days = data["ds"].drop_duplicates()
+    data["event"] = (data["ds"].dt.day % 3 == 0).astype(float)
+    data["known_at"] = data["ds"] - pd.Timedelta(9, "D")
+    data["y"] += 3 * data["event"]
+    held = data["ds"] > days.max() - pd.Timedelta(2, "D")
+    data.loc[held, "y"] = np.nan
+    absent = data.loc[~held, ["unique_id", "ds", "y"]]
+    none = _forecasts(absent, recipe).unstack("ds")
+    everywhere = _forecasts(data, recipe, known=["event"]).unstack("ds")
+    data.loc[data["ds"] == days.max(), "event"] = np.nan
+    plan = dict(known=["event"], known_by_horizon={2: []})
+    actual = _forecasts(data, recipe, **plan).unstack("ds")
+    first, second = actual.columns
+    pd.testing.assert_series_equal(actual[first], everywhere[first])
+    pd.testing.assert_series_equal(actual[second], none[second])
+    assert not none[first].equals(everywhere[first])

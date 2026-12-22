@@ -88,25 +88,17 @@ def _sample_paths(
 
 
 def _simulate(
-    model: _Regression,
-    history: pd.DataFrame,
-    future: pd.DataFrame,
-    freq: str,
-    samples: int,
-    seed: int,
+    model: _Regression, panel: _Window, samples: int, seed: int
 ) -> np.ndarray:
     """Fits one Poisson rate model across all released training blocks."""
-    panel = model.prepare(history, future, freq)
     rate = _pooled.batch(panel.groups, (1,)).fit(model.estimator)
-    predictions = _sample_paths(
+    return _sample_paths(
         panel,
         model.spec,
         samples,
         seed,
         lambda design, rng: rng.poisson(rate.predict(design)),
     )
-    order = np.argsort(panel.keys.index.to_numpy())
-    return predictions.reshape(len(future), samples)[order]
 
 
 def _validate(history: pd.DataFrame) -> None:
@@ -139,23 +131,27 @@ class _Counts(ForecasterBase):
         _validate(history)
         if self.levels is None:
             return self.model(history, future, freq=freq)
+        return self.predict(self.model.prepare(history, future, freq), future)
+
+    def predict(self, panel: _Window, future: pd.DataFrame) -> pd.DataFrame:
+        """Evaluates a prepared panel, including predictor-specific inputs."""
         if self.seed is None:
-            means = self.model(history, future, freq=freq)["prediction"]
-            predictions = stats.poisson.ppf(
-                self.levels, means.to_numpy()[:, None]
-            )
+            # pylint: disable-next=protected-access
+            means = self.model._forecast(panel)
+            predictions = stats.poisson.ppf(self.levels, means[:, :, None])
             if not np.isfinite(predictions).all():
                 raise ValueError("Poisson quantiles must be finite")
             label = "quantile"
         else:
             predictions = _simulate(
-                self.model, history, future, freq, len(self.levels), self.seed
+                self.model, panel, len(self.levels), self.seed
             )
             label = "sample"
         rows = _distributions.expand(
             future[["unique_id", "ds"]], label, self.levels
         )
-        rows["prediction"] = predictions.ravel()
+        order = np.argsort(panel.keys.index.to_numpy())
+        rows["prediction"] = predictions.reshape(len(future), -1)[order].ravel()
         return rows
 
 

@@ -74,6 +74,13 @@ cost 32.0
 The rule that made these data gives 29 units a week on average. Without
 weights the forecast repeats the faulty records and comes out too low.
 
+`fit_quantiles` takes the same column and returns the range around it:
+
+```python
+ranges = predictor.fit_quantiles(sales, preset="counts", windows=2)
+print(ranges.predict_quantiles(model="hurdle").head(3))
+```
+
 The weights reach every part of the three models: the mean, the chance of a
 sale, the size of a sale and the estimated variance. A row of weight 2 counts
 like two equal rows. Rows of weight 0 are left out of training, but their
@@ -83,6 +90,10 @@ model finds the chance of a sale with a logistic regression whose penalty is
 fixed, so multiplying every weight by 1000 also weakens that penalty. Your own
 estimators must accept `sample_weight`. See
 [training weights](forecast-inputs.md) for the rules on the column.
+
+`fit_quantiles` can also keep a known input out of the days for which it is
+not published yet. See [inputs by
+lead](predictor-quantiles.md#weight-training-rows-and-choose-inputs-by-lead).
 
 ## Choose the forecast
 

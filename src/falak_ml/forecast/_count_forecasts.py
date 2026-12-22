@@ -93,11 +93,18 @@ class Recipe:
     ) -> pd.DataFrame:
         """Fits the conditional models on each new history."""
         _validate(history)
+        return self.predict(self.model.prepare(history, future, freq), future)
+
+    @property
+    def model(self) -> _Regression:
+        """The training design that the law is fitted to."""
         strategy = "direct" if self.seed is None else "recursive"
-        model = _Regression(
+        return _Regression(
             self.train, self.spec, strategy, self.calendar, False
         )
-        data = model.prepare(history, future, freq)
+
+    def predict(self, data: _Window, future: pd.DataFrame) -> pd.DataFrame:
+        """Evaluates a prepared panel, including predictor-specific inputs."""
         if self.seed is None:
             values = self._direct(data)
             label = "quantile"
