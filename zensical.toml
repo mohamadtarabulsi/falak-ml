@@ -4,7 +4,7 @@
 
 [project.theme]
 logo = "logo.svg"
-favicon = "logo.svg"
+favicon = "favicon.svg"
 # System fonts. Any other value loads them from Google.
 font = false
 features = [

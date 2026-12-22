@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Falak">
+  <g stroke="#F4EFE6" stroke-width="1.5" fill="none" stroke-linecap="round">
+    <circle cx="32" cy="32" r="26"></circle>
+    <line x1="58.000" y1="32.000" x2="56.200" y2="32.000" stroke-width="1.5"></line>
+    <line x1="56.937" y1="38.730" x2="55.197" y2="38.264" stroke-width="1.05"></line>
+    <line x1="55.547" y1="45.142" x2="53.954" y2="44.222" stroke-width="1.05"></line>
+    <line x1="50.499" y1="50.499" x2="49.265" y2="49.265" stroke-width="1.05"></line>
+    <line x1="45.142" y1="55.547" x2="44.222" y2="53.954" stroke-width="1.05"></line>
+    <line x1="38.730" y1="56.937" x2="38.264" y2="55.197" stroke-width="1.05"></line>
+    <line x1="32.000" y1="58.000" x2="32.000" y2="54.500" stroke-width="1.5"></line>
+    <line x1="25.270" y1="56.937" x2="25.736" y2="55.197" stroke-width="1.05"></line>
+    <line x1="18.858" y1="55.547" x2="19.778" y2="53.954" stroke-width="1.05"></line>
+    <line x1="13.501" y1="50.499" x2="14.735" y2="49.265" stroke-width="1.05"></line>
+    <line x1="8.453" y1="45.142" x2="10.046" y2="44.222" stroke-width="1.05"></line>
+    <line x1="7.063" y1="38.730" x2="8.803" y2="38.264" stroke-width="1.05"></line>
+    <line x1="6.000" y1="32.000" x2="9.500" y2="32.000" stroke-width="1.5"></line>
+    <line x1="7.063" y1="25.270" x2="8.803" y2="25.736" stroke-width="1.05"></line>
+    <line x1="8.453" y1="18.858" x2="10.046" y2="19.778" stroke-width="1.05"></line>
+    <line x1="13.501" y1="13.501" x2="14.735" y2="14.735" stroke-width="1.05"></line>
+    <line x1="18.858" y1="8.453" x2="19.778" y2="10.046" stroke-width="1.05"></line>
+    <line x1="25.270" y1="7.063" x2="25.736" y2="8.803" stroke-width="1.05"></line>
+    <line x1="32.000" y1="6.000" x2="32.000" y2="9.500" stroke-width="1.5"></line>
+    <line x1="38.730" y1="7.063" x2="38.264" y2="8.803" stroke-width="1.05"></line>
+    <line x1="45.142" y1="8.453" x2="44.222" y2="10.046" stroke-width="1.05"></line>
+    <line x1="50.499" y1="13.501" x2="49.265" y2="14.735" stroke-width="1.05"></line>
+    <line x1="55.547" y1="18.858" x2="53.954" y2="19.778" stroke-width="1.05"></line>
+    <line x1="56.937" y1="25.270" x2="55.197" y2="25.736" stroke-width="1.05"></line>
+    <circle cx="32" cy="32" r="17" stroke-width="1.35"></circle>
+    <circle cx="32" cy="32" r="8" stroke-width="1.35"></circle>
+  </g>
+  <line x1="6" y1="24" x2="58" y2="24" stroke="#F4EFE6" stroke-width="1.5" stroke-linecap="round"></line>
+  <line x1="32" y1="6" x2="32" y2="58" stroke="#F4EFE6" stroke-width="0.9" stroke-linecap="round" stroke-dasharray="0.5 2.4" opacity="0.55"></line>
+  <circle cx="26.34" cy="26.34" r="2.1" fill="#D9B477"></circle>
+  <line x1="15" y1="36" x2="38" y2="36" stroke="#F4EFE6" stroke-width="1.275" stroke-linecap="round"></line>
+</svg>

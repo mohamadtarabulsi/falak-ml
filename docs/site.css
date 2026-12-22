@@ -1,4 +1,4 @@
-/* The green of the logo. It stays readable on the tint of the selected page,
+/* A green that fits the brass of the logo. It stays readable on the tint of the selected page,
    where the default blue does not. */
 [data-md-color-scheme="default"][data-md-color-primary] {
   --md-typeset-a-color: #006d58;
@@ -11,6 +11,10 @@
   --md-accent-fg-color: #5fd0ae;
   --md-accent-fg-color--transparent: #5fd0ae1a;
   --md-accent-bg-color: #0b0c0e;
+}
+
+[data-md-color-scheme="slate"] .md-logo img {
+  content: url("logo-dark.svg");
 }
 
 /* Phones have no pointer to reveal the copy button with. */

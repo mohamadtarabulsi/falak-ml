@@ -183,6 +183,7 @@ def _repository(root: Path, page: str) -> None:
             "docs/README.md": "# Docs\n\n## Fit & use\n\n[Easy](easy.md)\n",
             "docs/easy.md": page,
             "docs/logo.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
+            "docs/favicon.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
             "docs/site.css": "",
         },
     )
