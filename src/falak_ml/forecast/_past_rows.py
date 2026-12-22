@@ -49,19 +49,22 @@ def _day(date: pd.Timestamp) -> str:
 
 
 def read_forecasts(
-    frame: pd.DataFrame, found: columns.Columns, notes: list[str]
+    frame: pd.DataFrame,
+    found: columns.Columns,
+    notes: list[str],
+    written: pd.Series,
 ) -> pd.DataFrame:
     """Reads one row per forecast, melting several forecast columns."""
     names = found.names
     table = pd.DataFrame(
         {
             "item": columns.labels(frame, found.items),
-            "ds": columns.dates(frame, names["date"], notes),
+            "ds": columns.dates(frame, names["date"], notes, written),
         }
     )
     for part in ("made", "available"):
         if part in names:
-            table[part] = columns.dates(frame, names[part], notes)
+            table[part] = columns.dates(frame, names[part], notes, written)
     for part in ("actual", "ahead", "lower", "upper", "price"):
         if part in names:
             table[part] = columns.numbers(frame, names[part], notes)
@@ -82,19 +85,24 @@ def read_forecasts(
 
 
 def read_actuals(
-    frame: pd.DataFrame, found: columns.Columns, notes: list[str]
+    frame: pd.DataFrame,
+    found: columns.Columns,
+    notes: list[str],
+    written: pd.Series,
 ) -> pd.DataFrame:
     """Reads one row per outcome from a table of its own."""
     names = found.names
     table = pd.DataFrame(
         {
             "item": columns.labels(frame, found.items),
-            "ds": columns.dates(frame, names["date"], notes),
+            "ds": columns.dates(frame, names["date"], notes, written),
             "actual": columns.numbers(frame, names["actual"], notes),
         }
     )
     if "available" in names:
-        table["available"] = columns.dates(frame, names["available"], notes)
+        table["available"] = columns.dates(
+            frame, names["available"], notes, written
+        )
     if "price" in names:
         table["price"] = columns.numbers(frame, names["price"], notes)
     return table

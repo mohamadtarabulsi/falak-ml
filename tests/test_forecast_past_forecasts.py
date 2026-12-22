@@ -460,3 +460,20 @@ def test_backtests_of_the_library_can_be_checked():
     )
     miss = (rows["prediction"] - rows["actual"]).abs().mean()
     assert result.table["mae"].iat[0] == pytest.approx(miss)
+
+
+def test_a_few_dates_are_read_like_all_the_others():
+    """Alone, 01/07 to 07/07 could also be the seventh of seven months."""
+    days = pd.date_range("2025-05-01", "2025-08-31")
+    sales = pd.DataFrame({"Date": days, "Actual": np.arange(len(days)) * 3.0})
+    week = pd.date_range("2025-07-01", "2025-07-07")
+    plan = sales[sales["Date"].isin(week)].assign(Made=days[60])
+    plan["Forecast"] = plan["Actual"] + 4
+    for table in (plan, sales):
+        table["Date"] = table["Date"].dt.strftime("%d/%m/%Y")
+    plan["Made"] = plan["Made"].dt.strftime("%d/%m/%Y")
+    for tables in ((plan,), (plan.drop(columns=["Actual", "Made"]), sales)):
+        result = check_forecasts(*tables)
+        assert result.rows["ds"].tolist() == list(week)
+        assert result.rows["error"].eq(4).all()
+        assert "Read 07/07/2025 in Date as 2025-07-07" in result.report()

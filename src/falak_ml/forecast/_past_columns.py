@@ -2,6 +2,7 @@
 """Finds the columns of a forecast file and reads them as numbers and dates."""
 
 from collections import abc
+import contextlib
 import dataclasses
 import re
 
@@ -269,16 +270,57 @@ def labels(frame: pd.DataFrame, names: tuple[str, ...]) -> pd.Series:
     return joined
 
 
-def dates(frame: pd.DataFrame, name: str, notes: list[str]) -> pd.Series:
-    """Reads a column of dates, leaving blanks missing."""
-    values = frame[name]
-    blank = values.isna() | values.astype(str).str.strip().eq("")
+def _filled(values: pd.Series) -> pd.Series:
+    """Leaves out blank cells."""
+    return values[~_messy_text.is_blank(values)]
+
+
+def _is_text(values: pd.Series) -> bool:
+    return values.dtype.kind == "O"
+
+
+def written(*tables: tuple[pd.DataFrame, Columns]) -> pd.Series:
+    """Collects all dates that are text, to tell the day from the month."""
+    found = [
+        frame[columns.names[part]]
+        for frame, columns in tables
+        for part in ("date", "made", "available")
+        if part in columns.names
+    ]
+    text = [_filled(column) for column in found if _is_text(column)]
+    return pd.concat(text) if text else pd.Series(dtype=object)
+
+
+def _read(given: pd.Series, others: pd.Series) -> tuple[pd.Series, str | None]:
+    """Reads dates in the format of all others, or else in their own."""
+    if _is_text(given):
+        others = others[~others.isin(given)]
+        every = pd.concat([others, given]).rename(given.name)
+        with contextlib.suppress(ValueError):
+            stamps, note = _messy_text.dates(every)
+            return stamps.iloc[len(others) :], note
+    return _messy_text.dates(given)
+
+
+def dates(
+    frame: pd.DataFrame, name: str, notes: list[str], others: pd.Series
+) -> pd.Series:
+    """Reads a column of dates, leaving blanks missing.
+
+    Args:
+        frame: Table with the column.
+        name: Column to read.
+        notes: Receives a sentence if the format was a guess.
+        others: Dates from written. A few dates such as 01/07/2025 can be read
+            in two ways, and these settle it if they are written alike.
+    """
+    given = _filled(frame[name])
     result = pd.Series(pd.NaT, frame.index, dtype="datetime64[ns]")
-    if (~blank).any():
-        stamps, note = _messy_text.dates(values[~blank])
+    if len(given):
+        stamps, note = _read(given, others)
         if stamps.dt.tz is not None:
             stamps = stamps.dt.tz_convert(None)
-        result[~blank] = stamps.astype("datetime64[ns]")
+        result[given.index] = stamps.astype("datetime64[ns]")
         notes += [note] if note else []
     return result
 

@@ -187,7 +187,8 @@ def one_table(frame, chosen, notes):
     """Reads forecasts and outcomes that stand side by side."""
     found = _past_columns.find(frame, chosen, ("date", "actual", "forecast"))
     notes.append(_told(found, "the table"))
-    table = _past_rows.read_forecasts(frame, found, notes)
+    written = _past_columns.written((frame, found))
+    table = _past_rows.read_forecasts(frame, found, notes, written)
     return table, _past_rows.outcomes(table), found.level
 
 
@@ -212,8 +213,9 @@ def _two_tables(frame, other, chosen, notes):
     truth = dataclasses.replace(truth, items=others)
     notes.append(_told(found, "the forecasts"))
     notes.append(_told(truth, "the actuals"))
-    table = _past_rows.read_forecasts(frame, found, notes)
-    known = _past_rows.read_actuals(other, truth, notes)
+    written = _past_columns.written((frame, found), (other, truth))
+    table = _past_rows.read_forecasts(frame, found, notes, written)
+    known = _past_rows.read_actuals(other, truth, notes, written)
     return table, known, found.level
 
 
