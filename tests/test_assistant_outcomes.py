@@ -14,12 +14,6 @@ def fixture_quick(monkeypatch):
     prediction_work.only_linear(monkeypatch)
 
 
-def _reading(found):
-    """Returns the part of the report on how the answers were read."""
-    report = found["from_file"]["report"]
-    return report.partition("What was read differently:\n")[2]
-
-
 def test_spellings_of_one_answer_are_one_answer(tmp_path):
     frame = prediction_work.customers()
     truth = frame["Left"].copy()
@@ -29,7 +23,7 @@ def test_spellings_of_one_answer_are_one_answer(tmp_path):
     found = prediction_work.predict(tmp_path, frame, "Left")
     report = found["from_file"]["report"]
     assert "Predicts which of 2 classes Left is: No, Yes." in report
-    assert _reading(found) == (
+    assert prediction_work.notes(found) == (
         "- Left has different spellings of the same answer. NO and n count as "
         "No, Y and yes count as Yes"
     )

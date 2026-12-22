@@ -26,33 +26,34 @@ def _deliveries(count=200):
     return frame
 
 
-def _checks(found):
-    """Returns the part of the report that asks the user to check something."""
-    _, _, text = found["from_file"]["report"].partition("Please check:\n")
-    return text.partition("\n\n")[0]
-
-
 def test_an_input_known_only_later_is_named(tmp_path):
     frame = _deliveries()
     frame["Days"] = frame["Days"].astype(object).where(frame.index < 160, "n/a")
     found = prediction_work.predict(tmp_path, frame, "Late")
-    assert _checks(found) == (
+    assert prediction_work.checks(found) == (
         "- Days is blank in all 40 rows to predict, but filled in most rows "
         "with an answer. The score is too good for them. Run again with Days "
         "in ignore"
     )
     found = prediction_work.predict(tmp_path, frame, "Late", ignore=["Days"])
-    assert not _checks(found)
+    assert not prediction_work.checks(found)
     # A few gaps on both sides are nothing special.
     frame["Days"] = _deliveries()["Days"].mask(frame.index % 4 == 1)
-    assert not _checks(prediction_work.predict(tmp_path, frame, "Late"))
+    assert not prediction_work.checks(
+        prediction_work.predict(tmp_path, frame, "Late")
+    )
     frame.loc[161:, "Days"] = np.nan
     found = prediction_work.predict(tmp_path, frame, "Late")
-    assert "Days is blank in 39 of 40 rows to predict" in _checks(found)
+    assert (
+        "Days is blank in 39 of 40 rows to predict"
+        in prediction_work.checks(found)
+    )
     # One gap can be chance if other rows have gaps as well.
     frame.loc[161:, "Late"] = "no"
     frame.loc[160, "Days"] = np.nan
-    assert not _checks(prediction_work.predict(tmp_path, frame, "Late"))
+    assert not prediction_work.checks(
+        prediction_work.predict(tmp_path, frame, "Late")
+    )
 
 
 def _split(frame):
@@ -123,14 +124,6 @@ def test_columns_that_are_no_inputs_may_be_ignored(tmp_path):
     assert [row[0] for row in rows] == ["Distance"]
 
 
-def _notes(found):
-    """Returns the part of the report on rows that were left out."""
-    report = found["from_file"]["report"]
-    return report.partition("What was read differently:\n")[2].partition(
-        "\n\n"
-    )[0]
-
-
 @pytest.mark.parametrize("apart", [True, False])
 def test_blank_rows_and_totals_are_no_customers(tmp_path, apart):
     """Spreadsheets often end with both."""
@@ -145,9 +138,9 @@ def test_blank_rows_and_totals_are_no_customers(tmp_path, apart):
         known, new = pd.concat([frame, end]), None
     found = prediction_work.predict(tmp_path, known, "Late", new=new)
     assert len(prediction_work.saved(found)) == 40
-    assert "- 2 blank rows were left out" in _notes(found)
+    assert "- 2 blank rows were left out" in prediction_work.notes(found)
     total = "- The last row was left out, since it holds the word Total:"
-    assert (total in _notes(found)) == (not apart)
+    assert (total in prediction_work.notes(found)) == (not apart)
 
 
 def test_a_company_called_total_is_a_customer(tmp_path):
@@ -157,4 +150,28 @@ def test_a_company_called_total_is_a_customer(tmp_path):
     found = prediction_work.predict(
         tmp_path, frame.assign(Client=names), "Late"
     )
-    assert len(prediction_work.saved(found)) == 40 and not _notes(found)
+    assert len(
+        prediction_work.saved(found)
+    ) == 40 and not prediction_work.notes(found)
+
+
+def test_answers_in_the_rows_to_predict_are_kept(tmp_path):
+    known, new = _split(_deliveries())
+    new["LATE"] = ["yes"] * 10 + ["?"] * 5 + [""] * 25
+    found = prediction_work.predict(tmp_path, known, "Late", new)
+    assert prediction_work.notes(found) == (
+        "- 10 of the 40 rows to predict already had an answer in Late. The "
+        "column is kept beside the predictions"
+    )
+    filled = prediction_work.saved(found)
+    assert filled["Late"].fillna("").tolist() == new["LATE"].tolist()
+    assert filled["predicted Late"].notna().all()
+    # A column that only waits for its answers says nothing.
+    new["LATE"] = ""
+    known.loc[:6, "Late"] = ""
+    found = prediction_work.predict(tmp_path, known, "Late", new)
+    assert "Late" not in prediction_work.saved(found)
+    assert prediction_work.notes(found) == (
+        "- The first table has rows without an answer (7). To predict them "
+        "too, run again without new_rows and new_sheet"
+    )

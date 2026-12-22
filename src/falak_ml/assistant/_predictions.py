@@ -101,7 +101,16 @@ def _new(
             f"another table{other}"
         )
     rows = _open_rows.renamed(rows, frame)
-    return rows.drop(columns=target, errors="ignore"), notes
+    done = 0
+    if target in rows:
+        done = (~_outcomes.waits(rows[target])).sum()
+    if not done:
+        return rows.drop(columns=target, errors="ignore"), notes
+    note = (
+        f"{done:,} of the {len(rows):,} rows to predict already had an answer "
+        f"in {target}. The column is kept beside the predictions"
+    )
+    return rows, [*notes, note]
 
 
 def _chances(
@@ -237,6 +246,12 @@ def predict(
     known, waiting, marks = _outcomes.apart(frame, target)
     notes = [*left, marks]
     if new_rows or new_sheet:
+        if len(waiting):
+            notes.append(
+                f"The first table has rows without an answer ({len(waiting):,})"
+                ". To predict them too, run again without new_rows and "
+                "new_sheet"
+            )
         waiting, more = _new(new_rows or source, new_sheet, frame, target)
         notes += more
     known[target], task, forms = _outcomes.typed(known[target])

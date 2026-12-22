@@ -15,6 +15,19 @@ _YES = {"yes", "y", "true"}
 _NO = {"no", "n", "false"}
 
 
+def _text(answers: pd.Series) -> pd.Series:
+    """Writes answers as text, which is empty in blank cells."""
+    return answers.astype(str).str.strip().mask(answers.isna(), "")
+
+
+def waits(answers: pd.Series) -> pd.Series:
+    """Finds rows without an answer, also those with a mark such as ?."""
+    text = _text(answers)
+    # Beside +, as in the result of a blood test, - is an answer.
+    marks = _OPEN.difference("-–—") if text.eq("+").any() else _OPEN
+    return text.str.lower().isin(marks)
+
+
 def apart(
     frame: pd.DataFrame, target: str
 ) -> tuple[pd.DataFrame, pd.DataFrame, str | None]:
@@ -23,16 +36,14 @@ def apart(
     Returns:
         Both kinds of rows, and a note on marks such as ? for no answer.
     """
-    text = frame[target].astype(str).str.strip().mask(frame[target].isna(), "")
-    # Beside +, as in the result of a blood test, - is an answer.
-    marks = _OPEN.difference("-–—") if text.eq("+").any() else _OPEN
-    waits = text.str.lower().isin(marks)
-    if (~waits).sum() < _FEWEST:
+    blank = waits(frame[target])
+    if (~blank).sum() < _FEWEST:
         raise ValueError(
-            f"Only {(~waits).sum()} rows have a value in {target!r}. At least "
+            f"Only {(~blank).sum()} rows have a value in {target!r}. At least "
             f"{_FEWEST} are needed to learn from"
         )
-    marked, note = text[waits & text.ne("")], None
+    text, note = _text(frame[target]), None
+    marked = text[blank & text.ne("")]
     if len(marked):
         used = " or ".join(marked.unique())
         note = (
@@ -41,7 +52,7 @@ def apart(
             "another word"
         )
     known, waiting = (
-        frame[rows].reset_index(drop=True) for rows in (~waits, waits)
+        frame[rows].reset_index(drop=True) for rows in (~blank, blank)
     )
     return known, waiting.drop(columns=target), note
 

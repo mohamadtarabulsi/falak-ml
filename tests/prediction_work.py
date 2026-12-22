@@ -78,3 +78,19 @@ def saved(found, **options):
     """Opens the predictions as the user would."""
     folder = pathlib.Path(found["from_file"]["folder"])
     return pd.read_csv(folder / "predictions.csv", **options)
+
+
+def _section(found, title):
+    """Returns the lines under a title of the report."""
+    _, _, text = found["from_file"]["report"].partition(f"{title}:\n")
+    return text.partition("\n\n")[0]
+
+
+def checks(found):
+    """Returns what the report asks the user to check."""
+    return _section(found, "Please check")
+
+
+def notes(found):
+    """Returns what the report says about reading the table."""
+    return _section(found, "What was read differently")
