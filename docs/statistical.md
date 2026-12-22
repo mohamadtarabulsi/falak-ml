@@ -89,6 +89,8 @@ uses annual, monthly and weekly candidates, in that order. Automatic
 alignment keeps the entire history if no suitable cycle is found. An
 explicit calendar match needs at least four observations after alignment.
 Use `["weekday", "hour"]` for an hourly series with a weekly cycle.
+Longer steps such as `2h` or `15min` look for the same cycles. Version 0.7
+didn't align them, and `legacy=True` keeps it that way.
 
 `harmonics` counts nonzero frequencies. The mean is always kept.
 Use `detrend=True` for a line, `trend="poly", trend_poly_degree=2` for

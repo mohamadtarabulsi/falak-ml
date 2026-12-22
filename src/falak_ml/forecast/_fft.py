@@ -4,6 +4,7 @@
 # Changes: vectorized phase alignment, FFT autocorrelation and trend fitting.
 """Calendar alignment and trend fitting for real Fourier forecasts."""
 
+import math
 from typing import Any
 
 import numpy as np
@@ -66,7 +67,7 @@ def _seasonal(acf: np.ndarray, lag: int, margin: int, budget: int) -> bool:
     score = acf[left:right].mean()
     if score <= 0:
         return False
-    better = np.count_nonzero(acf[lag // 4 : left] > score)
+    better = np.count_nonzero(acf[max(1, lag // 4) : left] > score)
     better += np.count_nonzero(acf[right : lag * 5 // 4 + 1] > score)
     return better <= budget
 
@@ -74,7 +75,7 @@ def _seasonal(acf: np.ndarray, lag: int, margin: int, budget: int) -> bool:
 def _infer(values: np.ndarray, freq: pd.DateOffset) -> tuple[str, ...]:
     """Tests long cycles first, using one zero-padded FFT for all candidates."""
     candidates = _CANDIDATES.get(type(freq), ())
-    if not candidates or freq.n != 1 or np.ptp(values) == 0:
+    if not candidates or np.ptp(values) == 0:
         return ()
     centered = values - values.mean()
     centered /= np.max(np.abs(centered))
@@ -83,7 +84,12 @@ def _infer(values: np.ndarray, freq: pd.DateOffset) -> tuple[str, ...]:
     covariance = np.fft.irfft(np.abs(spectrum) ** 2, n=size)[: len(values)]
     acf = covariance / covariance[0]
     for lag, margin, budget, fields in candidates:
-        if len(values) >= lag * 1.25 and _seasonal(acf, lag, margin, budget):
+        # A day takes 12 steps of two hours. A week takes 7 steps of two days.
+        lag //= math.gcd(lag, freq.n)
+        margin, budget = margin // freq.n, budget // freq.n
+        # Steps of whole cycles, such as 60 days, need no alignment.
+        enough = lag > 1 and len(values) >= lag * 1.25
+        if enough and _seasonal(acf, lag, margin, budget):
             return fields
     return ()
 
@@ -180,8 +186,13 @@ def forecast(
     trend: str | None = None,
     trend_poly_degree: int = 3,
     required_matches: str | tuple[str, ...] = (),
+    legacy: bool = True,
 ) -> np.ndarray:
     """Fits a full-history trend before aligning the residual spectrum."""
+    if required_matches == "auto" and legacy and dates.freq.n != 1:
+        # Version 0.7 never aligned a grid such as 2h or 15min. Models pickled
+        # by it pass no setting.
+        required_matches = ()
     if trend:
         line = _curve(values, horizon, trend, trend_poly_degree)
     if line is None:

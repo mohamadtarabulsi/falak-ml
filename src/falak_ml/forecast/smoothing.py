@@ -46,6 +46,7 @@ _ADDED = {
     "auto_ets": {"forms": "all", "max_history": None},
     "auto_ets_samples": {"forms": "all", "max_history": None},
     "auto_theta": {"max_history": None, "legacy": True},
+    "fft": {"legacy": True},
     "four_theta": {"legacy": True},
     "select_four_theta": {"legacy": True},
     "theta_quantiles": {"max_history": None, "legacy": True},
@@ -208,6 +209,7 @@ def upgrade(descriptor: dict) -> dict:
 
     Automatic ETS models compared all forms, and all models read all rows.
     Theta models left the ends of the history out of the season.
+    Fourier models looked for a cycle only on grids with a step of one.
     """
     name, parameters = descriptor["name"], descriptor["parameters"]
     if name == "local_fallback" and parameters["model"]["name"] != name:

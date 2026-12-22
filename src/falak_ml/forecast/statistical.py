@@ -35,6 +35,7 @@ _DEFAULTS = {
         "trend": None,
         "trend_poly_degree": 3,
         "required_matches": (),
+        "legacy": False,
     },
 }
 METHODS = tuple(_DEFAULTS)
@@ -52,9 +53,9 @@ def _parameter(name: str, value: Any) -> Any:
         raise ValueError("FFT trend must be 'poly', 'exp' or None")
     if name in ("period", "window", "harmonics", "trend_poly_degree"):
         return _validation.positive(value, name)
-    if name == "detrend":
+    if name in ("detrend", "legacy"):
         if not isinstance(value, bool):
-            raise TypeError("detrend must be a boolean")
+            raise TypeError(f"{name} must be a boolean")
         return value
     if (
         not isinstance(value, numbers.Real)
@@ -260,14 +261,15 @@ def statistical_model(method: str, **options: Any) -> Forecaster:
             season unless you pass them. Its alpha alone ignores seasons.
             FFT supports harmonics, detrend, trend ("poly" or "exp"),
             trend_poly_degree and required_matches (calendar fields or
-            "auto" for inferred seasonal alignment).
+            "auto" for inferred seasonal alignment). legacy=True limits
+            "auto" to grids with a step of one, as in version 0.7.
 
     Returns:
         A callable for run, backtest or predict that uses only past targets.
 
     Raises:
         ValueError: For an unknown method or invalid parameter value.
-        TypeError: For an unsupported option or nonboolean detrend flag.
+        TypeError: For an unsupported option or flag that is not a boolean.
     """
     if not isinstance(method, str) or method not in _DEFAULTS:
         raise ValueError(f"Unknown statistical model {method!r}.")

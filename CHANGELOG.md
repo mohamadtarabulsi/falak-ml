@@ -146,6 +146,9 @@
 - `forecast.model("theta")` now fits its smoothing rate and looks for a season
   of up to 24 values, or uses the `period` you give it. `alpha` alone still
   gives the model of version 0.7, for example `alpha=0.3`.
+- `fft` with `required_matches="auto"` now also finds daily, weekly and yearly
+  cycles on grids such as 2h, 15min or 2D. Before, it silently did nothing
+  there. `legacy=True` keeps the forecasts of version 0.7.
 
 ## 0.7.0
 
