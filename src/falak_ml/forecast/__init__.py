@@ -3,6 +3,7 @@
 
 import typing
 
+from falak_ml import _installed
 from falak_ml import _lazy_names
 from falak_ml.forecast import _sources
 

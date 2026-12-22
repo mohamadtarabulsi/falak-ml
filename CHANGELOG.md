@@ -160,6 +160,7 @@
 - `check_model` loads the tasks survival, recommend, groups and effects by
   itself and names the predictor each one needs.
 - Opening a file saved by a later version now says which version it needs.
+- Importing a part of Falak ML without pandas now gives the install command.
 
 ## 0.7.0
 

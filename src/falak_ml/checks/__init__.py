@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Check a finished model without training or changing it."""
 
+from falak_ml import _installed
 from falak_ml.checks import _catalog
 from falak_ml.checks._case import Case
 from falak_ml.checks._registry import checks
