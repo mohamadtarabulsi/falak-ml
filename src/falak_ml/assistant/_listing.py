@@ -81,6 +81,8 @@ def files(folders: list[str]) -> dict:
     found = {entry.path: entry for entries in seen for entry in entries}
     names = ["path", "kind", "bytes", "changed"]
     table = pd.DataFrame(_rows(found.values()), columns=names)
+    # Windows reads these too, and nobody takes them for signs such as \n.
+    table["path"] = table["path"].astype(str).str.replace(os.sep, "/")
     answer = {
         "from_file": {
             "folders": [

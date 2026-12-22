@@ -29,7 +29,14 @@ def test_a_table_is_listed_however_deep_it_lies(tmp_path):
     assert _listed(tmp_path) == [
         (os.path.join("Company/2026/Q1/North/Shop/Till", "sales.csv"), "table")
     ]
-    assert "next" not in _listing.files([str(tmp_path)])
+    found = _listing.files([str(tmp_path)])
+    assert "next" not in found
+    # Its path has the same signs on every computer, and leads back to it.
+    path = found["from_file"]["files"]["rows"][0][0]
+    assert path == (place / "sales.csv").as_posix()
+    assert access.Access([tmp_path]).table(path) == str(
+        (place / "sales.csv").resolve()
+    )
 
 
 def test_photos_and_other_folders_leave_room_for_every_table(
@@ -46,7 +53,7 @@ def test_photos_and_other_folders_leave_room_for_every_table(
     _write(tmp_path / "a", *(f"{i}.csv" for i in range(10)))
     found = _listing.files(list(map(str, folders)))
     assert "stopped after 5" in found["next"]
-    assert str(tmp_path / "b" / "stock.csv") in str(found["from_file"])
+    assert (tmp_path / "b" / "stock.csv").as_posix() in str(found["from_file"])
 
 
 def test_settings_of_programs_do_not_push_tables_off_the_list(tmp_path):
