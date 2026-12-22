@@ -157,6 +157,16 @@ def test_file_text_becomes_numbers_unless_digits_would_be_lost():
     assert _columns.inspect(zips, {})[0].role == "category"
 
 
+def test_many_codes_with_leading_zeros_stay_codes():
+    codes = [f"{code:05}" for code in range(1067, 1097)]
+    frame = pd.DataFrame({"zip": codes * 10, "item": range(1000, 1300)})
+    frame["item"] = "0" + frame["item"].astype(str)
+    found = {item.name: item for item in _columns.inspect(frame, {})}
+    assert (found["zip"].role, found["zip"].note) == ("category", "")
+    assert found["item"].role == "ignored"
+    assert found["item"].note == "has a different value in every row"
+
+
 def test_only_the_answer_is_read_as_an_amount_at_once():
     """An input keeps its text, so that a mixed column stays one category."""
     text = ["$1,250.50", "(3)", " 40 "]

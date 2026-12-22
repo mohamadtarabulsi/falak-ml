@@ -226,10 +226,12 @@ def _mixed(given: pd.Series) -> str:
     if parts[1].nunique() <= _FEW_UNITS:
         numbers = parts[0].fillna(given)
     found = read_numbers(numbers)
-    if found.notna().mean() <= 0.5 or found.nunique() <= _MANY:
+    words = given[read_numbers(given).isna()]
+    # Codes such as 07030 are all numbers, but stay words.
+    few = found.notna().mean() <= 0.5 or found.nunique() <= _MANY
+    if few or words.empty:
         return ""
-    word = given[read_numbers(given).isna()].iloc[0]
-    return f"holds many numbers, but also words such as {word!r}"
+    return f"holds many numbers, but also words such as {words.iloc[0]!r}"
 
 
 def _words(name: str, values: pd.Series) -> Column:
