@@ -14,6 +14,8 @@ import warnings
 
 import pandas as pd
 
+from falak_ml.forecast import _shared
+
 _EXCEL = (".xlsx", ".xlsm")
 _LINES = (".jsonl", ".ndjson")
 # What programs put between the fields of a line, the usual one first.
@@ -94,22 +96,30 @@ def _separator(stream: TextIO, usual: str) -> str:
 
 
 def _delimited(stream: TextIO, usual: str) -> pd.DataFrame:
-    """Preserves text IDs such as 001 and NA and checks row widths."""
+    """Preserves text IDs such as 001 and NA and checks row widths.
+
+    If blank lines lie between the rows, attrs hold the place of each row in
+    the file as row_numbers, so that a message can name it.
+    """
     separator = _separator(stream, usual)
     rows = csv.reader(stream, strict=True, delimiter=separator)
     try:
         columns = next(rows, [])
-        records = []
-        for row in rows:
+        records, places = [], []
+        for place, row in enumerate(rows):
             # A blank line could only be a missing value in a single column.
             if not row and len(columns) > 1:
                 continue
             if len(row) != len(columns):
                 raise ValueError(f"Wrong field count on line {rows.line_num}")
             records.append(row)
+            places.append(place)
     except csv.Error as error:
         raise ValueError(f"Invalid CSV on line {rows.line_num}") from error
-    return pd.DataFrame(records, columns=columns)
+    table = pd.DataFrame(records, columns=columns)
+    if places and places[-1] >= len(places):
+        table.attrs["row_numbers"] = _shared.Shared(places)
+    return table
 
 
 def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

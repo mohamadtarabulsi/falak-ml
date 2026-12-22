@@ -179,6 +179,15 @@ def counted(frame: pd.DataFrame, target: str | list[str]) -> pd.DataFrame:
     return frame.assign(**{roles.COUNT: 1})
 
 
+def _numbered(frame: pd.DataFrame) -> pd.DataFrame:
+    """Numbers the rows as in their file, for messages that name a row."""
+    frame = frame.reset_index(drop=True)
+    places = frame.attrs.pop("row_numbers", ())
+    if places and len(places) == len(frame):
+        frame.index = list(places)
+    return frame
+
+
 def shape(
     frame: pd.DataFrame,
     date: str | list[str],
@@ -199,7 +208,7 @@ def shape(
         with an impossible date stays, but is blank, so that clean_data leaves
         it out.
     """
-    frame = frame.reset_index(drop=True)
+    frame = _numbered(frame)
     empty = text.empty_rows(frame)
     lost, notes = _nameless(frame, series, empty)
     empty |= lost

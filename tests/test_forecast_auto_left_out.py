@@ -113,6 +113,20 @@ def test_a_date_many_years_off_is_left_out(typed, words):
     assert rows["ds"].min() == pd.Timestamp("2025-01-01")
 
 
+@pytest.mark.parametrize("blank", ["", ","])
+def test_blank_lines_of_a_file_count_as_rows(blank, tmp_path):
+    table = _shops(shops=("Center",)).drop(columns="Store")
+    lines = table.to_csv(index=False).splitlines()
+    lines[11:11], lines[51:51] = [blank] * 2, [blank]
+    path = tmp_path / "sales.csv"
+    path.write_text("\n".join([*lines, "Total,10000", "", ""]))
+    read = read_data(path)
+    with pytest.raises(ValueError, match="holds 'Total' in row 104 below"):
+        _read(read)
+    days = read[read["Date"] != "Total"]
+    assert _read(days)[0]["y"].tolist() == table["Price"].tolist()
+
+
 @pytest.mark.parametrize(
     ("freq", "row", "years"), [("D", 200, 10), ("D", 299, 2), ("MS", 299, 9)]
 )
