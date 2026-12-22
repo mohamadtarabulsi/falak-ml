@@ -91,7 +91,7 @@ def test_several_outcomes_of_one_day_are_combined():
     sales = _sales("2025-03-31")
     plan = _plan(pd.date_range("2025-03-01", periods=20), "Date", 60.0)
     twice = pd.concat([sales.assign(Till=till) for till in (1, 2)])
-    with pytest.raises(ValueError, match='pass combine="sum"'):
+    with pytest.raises(ValueError, match='Pass combine="sum"'):
         check_forecasts(plan, twice.assign(Sold=np.arange(len(twice))))
     once = check_forecasts(plan, sales).rows["actual"]
     both = check_forecasts(plan, twice, combine="sum").rows["actual"]

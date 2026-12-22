@@ -93,3 +93,40 @@ def test_equal_sales_are_counted_and_told():
     copies = int(sales.duplicated().sum())
     assert copies > 9
     assert _told(check, f"Counted {copies} rows of the actuals although")
+
+
+def test_equal_rows_without_combine_are_told():
+    sales = _sales()
+    plan = sales.rename(columns={"Units": "Forecast"})
+    again = pd.concat([sales, sales.head(5)])
+    check = check_forecasts(plan, again)
+    assert check.table.loc[0, "mae"] == 0
+    assert _told(check, "Left out 5 rows of the actuals with the same item")
+
+
+def test_corrected_outcome_is_the_one_beside_the_latest_forecast():
+    months = pd.date_range("2024-01-01", periods=12, freq="MS")
+    truth = _RNG.integers(900, 1100, 12).astype(float)
+    parts = [
+        pd.DataFrame({"Month": months, "Lead": lead, "Forecast": truth + lead})
+        for lead in (1, 2, 3)
+    ]
+    log = pd.concat([part.assign(Actual=truth) for part in parts])
+    log = log.reset_index(drop=True)
+    # The value of the third month was 7 too low until its last forecast.
+    log.loc[(log["Month"] == months[2]) & (log["Lead"] > 1), "Actual"] -= 7
+    check = check_forecasts(log)
+    rows = check.rows
+    assert (rows["error"] == rows["ahead"]).all()
+    assert _told(check, "The actual value of 1 date differs")
+
+
+def test_message_for_several_outcomes_fits_the_tables():
+    sales = _sales().rename(columns={"SKU": "Line"})
+    log = sales.rename(columns={"Units": "Actual"}).assign(Forecast=8)
+    with pytest.raises(ValueError, match="Name the column that tells them ap"):
+        check_forecasts(log)
+    plan = sales.groupby("Date", as_index=False)["Units"].sum()
+    plan = plan.rename(columns={"Units": "Forecast"})
+    with pytest.raises(ValueError, match='such as .* Pass combine="sum"'):
+        check_forecasts(plan, sales[["Date", "Units"]])

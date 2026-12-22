@@ -108,24 +108,6 @@ def read_actuals(
     return table
 
 
-def outcomes(table: pd.DataFrame) -> pd.DataFrame:
-    """Keeps one outcome per item and period, or says which ones clash."""
-    kept = ["item", "ds", "actual"]
-    kept += [name for name in ("available", "price") if name in table]
-    known = table[kept].dropna(subset=["ds", "actual"])
-    known = known.drop_duplicates(["item", "ds", "actual"])
-    clash = known.duplicated(["item", "ds"], keep=False)
-    if clash.any():
-        item, ds = known.loc[clash, ["item", "ds"]].iloc[0]
-        raise ValueError(
-            f"{item} has several actual values for {_day(ds)}. Put the "
-            'actuals in a second table and pass combine="sum" to add them up'
-        )
-    if known.empty:
-        raise ValueError("No row has both a date and an actual value")
-    return known.reset_index(drop=True)
-
-
 def _complete(table: pd.DataFrame, notes: list[str]) -> pd.DataFrame:
     """Leaves out rows without a date or a forecast."""
     needed = ["ds", "forecast"]

@@ -190,7 +190,7 @@ def one_table(frame, chosen, notes):
     notes.append(_told(found, "the table"))
     written = _past_columns.written((frame, found))
     table = _past_rows.read_forecasts(frame, found, notes, written)
-    return table, _past_rows.outcomes(table), found
+    return table, _past_twice.outcomes(table, notes), found
 
 
 def _sides(frame, other, chosen):
@@ -328,7 +328,7 @@ def check_forecasts(
         known, freq = _past_combine.fit(
             table, known, found.names["date"], freq, combine, notes
         )
-        known = _past_rows.outcomes(known)
+        known = _past_twice.outcomes(known, notes)
     past = _past_rows.prepare(
         table,
         known,

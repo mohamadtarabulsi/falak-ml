@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _past_columns
+from falak_ml.forecast._past_words import amount
 from falak_ml.forecast._past_words import plural
 
 _TOTAL = "(?:grand )?totals?|all|sum|overall|gesamt"
@@ -18,6 +19,7 @@ _SHOWN = 5
 _CHANCE = 0.01
 # Rows that weigh as much as the variety of values in how likely copies are.
 _PRIOR = 10
+_KEYS = ["item", "ds"]
 
 
 def _labels(rows: pd.DataFrame, keys: list[str], name: str) -> pd.DataFrame:
@@ -143,3 +145,75 @@ def once(
             "exported twice"
         )
     return known.drop(index=filled.index[~kept])
+
+
+def _corrected(table: pd.DataFrame, known: pd.DataFrame, notes: list[str]):
+    """Keeps the value of the latest forecast where outcomes were corrected.
+
+    Returns:
+        The outcomes, unchanged if forecasts of one moment have different ones.
+    """
+    if "made" not in table and "ahead" not in table:
+        return known
+    order = table["made"] if "made" in table else -table["ahead"]
+    order = order.loc[known.index]
+    if known.assign(order=order).duplicated([*_KEYS, "order"]).any():
+        return known
+    known = known.loc[order.sort_values(kind="stable").index]
+    old = known.duplicated(_KEYS, keep="last")
+    count = plural(len(known[old].drop_duplicates(_KEYS)), "date")
+    notes.append(
+        f"The actual value of {count} differs between forecasts made at "
+        "different times. Used the one beside the latest forecast"
+    )
+    return known[~old].sort_index()
+
+
+def _check_clash(known: pd.DataFrame, apart: bool) -> None:
+    """Stops if one item and date has different outcomes."""
+    clash = known[known.duplicated(_KEYS, keep=False)]
+    if clash.empty:
+        return
+    item, ds = clash[_KEYS].iloc[0]
+    same = clash[(clash["item"] == item) & (clash["ds"] == ds)]
+    first, second = same["actual"].iloc[:2]
+    advice = (
+        'Pass combine="sum" to add them up, as for sales, or combine="mean" '
+        'or "last"'
+        if apart
+        else "Name the column that tells them apart, such as the store, with "
+        "item="
+    )
+    raise ValueError(
+        f"{item} has several actual values for {ds:%Y-%m-%d}, such as "
+        f"{amount(first)} and {amount(second)}. {advice}"
+    )
+
+
+def outcomes(table: pd.DataFrame, notes: list[str]) -> pd.DataFrame:
+    """Keeps one outcome per item and date, or says which ones clash.
+
+    Args:
+        table: Outcomes with item, ds and actual, and the forecasts beside
+            them if they are in the same table.
+        notes: Receives a sentence if some outcomes are left out.
+    """
+    kept = [*_KEYS, "actual"]
+    kept += [name for name in ("available", "price") if name in table]
+    known = table[kept].dropna(subset=["ds", "actual"])
+    if known.empty:
+        raise ValueError("No row has both a date and an actual value")
+    apart = "forecast" not in table
+    again = known.duplicated([*_KEYS, "actual"])
+    known = known[~again]
+    if not apart and known.duplicated(_KEYS).any():
+        known = _corrected(table, known, notes)
+    _check_clash(known, apart)
+    if apart and again.any() and "available" not in table:
+        count = plural(int(again.sum()), "row")
+        notes.append(
+            f"Left out {count} of the actuals with the same item, date and "
+            'value as another one. Pass combine="sum" if each row is a sale '
+            "of its own"
+        )
+    return known.reset_index(drop=True)
