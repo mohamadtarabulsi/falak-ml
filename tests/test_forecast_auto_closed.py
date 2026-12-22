@@ -173,7 +173,9 @@ def test_a_closed_day_gets_no_forecast_and_a_note(tmp_path):
     assert f"Left out - There is {_NOTE}" in text
     assert "have no value" not in text
     folder = result.save(tmp_path / "run")
-    saved = pd.read_csv(folder / "forecast.csv", parse_dates=["Date"])
+    saved = pd.read_csv(folder / "forecast.csv").astype(
+        {"Date": "datetime64[ns]"}
+    )
     pd.testing.assert_frame_equal(saved, table.reset_index(drop=True))
     again = advanced(data, folder / "settings.json")
     pd.testing.assert_frame_equal(again.forecast, table)

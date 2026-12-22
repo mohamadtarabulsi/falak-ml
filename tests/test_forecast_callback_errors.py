@@ -13,6 +13,8 @@ BEFORE = "before_predict must preserve index and columns. It "
 AFTER = "after_predict must preserve index. It "
 TABLE = "_predict must preserve keys, row order and columns. It "
 
+_TEXT = pd.Series([""]).dtype
+
 
 def _history():
     dates = pd.date_range("2024-01-01", periods=30)
@@ -76,7 +78,7 @@ def _blank(values):
         (
             lambda y: y.astype(str),
             "Expected numeric after_predict with shape (2,). The values "
-            "have dtype object",
+            f"have dtype {_TEXT}",
         ),
     ],
 )

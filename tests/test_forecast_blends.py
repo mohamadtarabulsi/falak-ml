@@ -214,7 +214,8 @@ def test_invalid_runs(run):
         (lambda f: f.assign(actual=f.prediction), "outcomes"),
         (
             lambda f: f.assign(
-                available_at=f.ds + (f.model == "low") * np.timedelta64(1, "D")
+                available_at=f.ds
+                + (f.model == "low").astype(int) * np.timedelta64(1, "D")
             ),
             "release times",
         ),

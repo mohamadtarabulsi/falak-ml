@@ -169,7 +169,7 @@ def test_messages_name_the_column_and_the_series():
 @pytest.mark.parametrize("bad", [None, " ", "other", 0.1])
 def test_group_labels(bad):
     data = _data()
-    data.loc[0, "store"] = bad
+    data["store"] = [bad, *data["store"].iloc[1:]]
     with pytest.raises(ValueError, match="labels"):
         grouped_lag_features(
             data, groupby=["store"], lag_transforms={1: [lt.ExpandingMean()]}

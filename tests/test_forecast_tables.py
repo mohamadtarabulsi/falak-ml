@@ -94,15 +94,17 @@ def test_workbook_cells_keep_their_types(tmp_path):
     frame.to_excel(path, index=False)
     table = forecast.read_data(path)
     pd.testing.assert_frame_equal(table, frame, check_dtype=False)
-    assert table.dtypes.astype(str).to_dict() == {
-        "unique_id": "object",
-        "ds": "datetime64[ns]",
+    text = str(pd.Series([""]).dtype)  # It is object in pandas 2.
+    kinds = table.dtypes.astype(str)
+    assert kinds.pop("ds").startswith("datetime64[")
+    assert kinds.to_dict() == {
+        "unique_id": text,
         "y": "int64",
-        "code": "object",
+        "code": text,
         "price": "float64",
         "sold": "object",
     }
-    assert table["sold"].astype(str).tolist()[-2:] == ["10", "nan"]
+    assert [str(value) for value in table["sold"][-2:]] == ["10", "nan"]
 
 
 def test_workbook_names_are_text(tmp_path):
