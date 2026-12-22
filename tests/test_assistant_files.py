@@ -218,6 +218,10 @@ def test_a_pipe_that_takes_the_place_of_a_file_holds_up_nobody(tmp_path):
         "https://10.0.0.1/a.csv",
         "https://169.254.169.254/latest",
         "https://[::1]/a.csv",
+        "https://224.0.0.1/a.csv",
+        # 127.0.0.1, as networks with new addresses write it.
+        "https://[64:ff9b::7f00:1]/a.csv",
+        "https://[2002:7f00:1::]/a.csv",
     ],
 )
 def test_downloads_never_reach_the_local_network(url, tmp_path):

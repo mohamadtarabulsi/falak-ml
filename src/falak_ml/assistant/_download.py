@@ -15,6 +15,17 @@ _BLOCK = 1 << 20
 # Letters of an address that have a meaning there, as requests keeps them.
 _KEPT = "!#$%&'()*+,/:;=?@[]~"
 _PAGES = (b"<!doctype html", b"<html")
+# Some networks reach old addresses through new ones that end with them.
+_TRANSLATED = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _is_public(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Tells whether an address belongs to the open internet."""
+    if address in _TRANSLATED:
+        address = ipaddress.IPv4Address(address.packed[-4:])
+    inside = getattr(address, "sixtofour", None)
+    address = inside or address
+    return address.is_global and not address.is_multicast
 
 
 def _check(url: str) -> None:
@@ -33,7 +44,7 @@ def _check(url: str) -> None:
         found = []
     for entry in found:
         address = ipaddress.ip_address(entry[4][0].partition("%")[0])
-        if not address.is_global:
+        if not _is_public(address):
             raise ValueError(f"{parts.hostname} is not a public address")
 
 
