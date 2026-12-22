@@ -54,6 +54,13 @@ def test_settings_of_programs_do_not_push_tables_off_the_list(tmp_path):
     assert _listed(tmp_path)[0] == ("sales.csv", "table")
 
 
+def test_the_mark_of_an_open_workbook_is_not_a_table(tmp_path):
+    # Excel keeps such a file beside a workbook as long as it is open.
+    _write(tmp_path, "sales.xlsx", "~$sales.xlsx", "~backup.csv")
+    names = {name for name, _ in _listed(tmp_path)}
+    assert names == {"sales.xlsx", "~backup.csv"}
+
+
 def test_folders_inside_each_other_list_a_table_once(tmp_path):
     _write(tmp_path / "sales", "s.csv")
     _write(tmp_path / ".data", "x.csv")

@@ -119,7 +119,10 @@ class Access:
     def _near(self, name: str) -> pathlib.Path:
         """Finds a name in the folders without a look at anything outside."""
         _check(name)
-        given = pathlib.Path(name).expanduser()
+        given = pathlib.Path(name)
+        # A file can be named ~backup.csv. Only ~/ and ~name/ are folders.
+        if str(given) == "~" or len(given.parts) > 1:
+            given = given.expanduser()
         options = [os.path.normpath(folder / given) for folder in self.folders]
         near = [
             path for path in map(pathlib.Path, options) if self._holds(path)

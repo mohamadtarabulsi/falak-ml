@@ -46,6 +46,18 @@ def test_paths_outside_are_refused_and_never_opened(allowed, name):
         allowed.table(name)
 
 
+def test_a_name_can_start_with_a_tilde(place, allowed, monkeypatch):
+    path = place / "sales" / "~backup.csv"
+    path.write_text("a\n")
+    # A user of this name, whose folder is not allowed.
+    monkeypatch.setattr(os.path, "expanduser", lambda _: str(place / "secret"))
+    assert allowed.table("~backup.csv") == str(path)
+    monkeypatch.undo()
+    monkeypatch.setenv("HOME", str(place))
+    monkeypatch.setenv("USERPROFILE", str(place))
+    assert allowed.table("~/stock/stock.csv") == allowed.table("stock.csv")
+
+
 def test_a_similar_folder_name_is_not_inside(place, allowed):
     (place / "sales-old").mkdir()
     (place / "sales-old" / "old.csv").write_text("a\n")

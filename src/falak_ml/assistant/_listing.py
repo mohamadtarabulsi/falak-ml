@@ -22,7 +22,9 @@ def _wanted(entry: os.DirEntry) -> bool:
     """Tells folders and tables from hidden files, links and all the rest."""
     # Only Windows has junctions, and only newer versions of Python see them.
     junction = getattr(entry, "is_junction", bool)
-    if entry.name.startswith(".") or entry.is_symlink() or junction():
+    # Excel keeps a file such as ~$sales.xlsx beside an open workbook.
+    unseen = entry.name.startswith((".", "~$"))
+    if unseen or entry.is_symlink() or junction():
         return False
     return entry.is_dir() or access.suffix(entry.name) in access.READABLE
 
