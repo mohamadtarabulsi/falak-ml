@@ -5,7 +5,27 @@ import numpy as np
 import pandas as pd
 from sklearn import model_selection
 
+from falak_ml.forecast import _messy_text
+from falak_ml.tables import _columns
+
 Split = tuple[np.ndarray, np.ndarray]
+
+
+def _moments(times: pd.Series) -> pd.Series:
+    """Reads dates in text, which letters would put in the wrong order."""
+    texts = times.dtype == object or isinstance(times.dtype, pd.StringDtype)
+    found = _columns.read_dates(times) if texts else times
+    odd = times[found.isna()]
+    if odd.empty:
+        return found
+    held = f"holds {odd.iloc[0]!r}, which is no date,"
+    if _messy_text.is_blank(odd[:1]).all():
+        held = "is blank"
+    rows = "1 row" if len(odd) == 1 else f"{len(odd):,} rows"
+    raise ValueError(
+        f"Expected a time in every row. {times.name} {held} in {rows}. Write "
+        "dates like 2025-01-31, and leave out rows without one"
+    )
 
 
 def _ordered(times: pd.Series, folds: int) -> list[Split]:
@@ -77,9 +97,7 @@ def split(
     if times is not None:
         if groups is not None:
             raise ValueError("Choose either group or time")
-        if times.isna().any():
-            raise ValueError("Expected a time in every row")
-        return _ordered(times, folds)
+        return _ordered(_moments(times), folds)
     if groups is not None:
         return _grouped(answers, classes, folds, groups)
     folds = _count(answers, classes, folds)
