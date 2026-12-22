@@ -112,6 +112,22 @@ def test_lists_in_the_cells_of_a_table_are_shown(tmp_path):
     assert "new" in shown["examples"]
 
 
+@pytest.mark.parametrize(
+    "days, words",
+    [
+        (3, "A history of 3 days is too short for a forecast."),
+        (10, "The history is long enough for a horizon of up to 3 days."),
+    ],
+)
+def test_a_look_says_how_far_a_forecast_can_go(days, words, tmp_path):
+    path = tmp_path / "sales.csv"
+    dates = pd.date_range("2026-01-01", periods=days)
+    table = pd.DataFrame({"Date": dates, "Sales": range(2, days + 2)})
+    table.to_csv(path, index=False)
+    report = _look.look(str(path), None, None)["from_file"]["report"]
+    assert words in report.splitlines()
+
+
 def test_an_answer_names_the_table_that_was_read(book):
     assert _look.look(book, None, None)["from_file"]["file"] == book
     options = {"target": None, "date": None, "series": None}

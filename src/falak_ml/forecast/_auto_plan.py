@@ -235,6 +235,18 @@ def past_dates(usual: int, series: int, horizon: int, season: int) -> Dates:
     return Dates(base, room, windows, ranges)
 
 
+def reach(usual: int) -> int:
+    """Returns the longest horizon that so many periods have a test for."""
+    return usual // 3 if usual > _TRAINING else 0
+
+
+def usual_length(data: pd.DataFrame, freq: str | int) -> tuple[int, int]:
+    """Counts the periods of a rather short series, and the series."""
+    table = _auto_history.measure(data, freq).table
+    length = table["end"].max() - table["start"] + 1
+    return int(length.quantile(0.25)), len(table)
+
+
 def tests(
     plan: Plan, data: pd.DataFrame, source: pd.DataFrame | None = None
 ) -> None:
@@ -251,16 +263,14 @@ def tests(
     freq, season = plan.values["freq"], plan.values["season"]
     # A later run of the same settings can have a longer month ahead.
     horizon = _auto_horizon.count(plan.values["horizon"], freq)
-    table = _auto_history.measure(data, freq).table
-    length = table["end"].max() - table["start"] + 1
-    usual = int(length.quantile(0.25))
-    dates = past_dates(usual, len(table), horizon, season)
+    usual, count = usual_length(data, freq)
+    dates = past_dates(usual, count, horizon, season)
     if usual < dates.base + horizon:
         problem = (
             f"{usual} periods of history are too few to test a forecast of "
-            f"{horizon}. Pass a horizon of at most {usual // 3}"
+            f"{horizon}. Pass a horizon of at most {reach(usual)}"
         )
-        if usual <= _TRAINING:
+        if not reach(usual):
             problem = (
                 f"{usual} periods of history are too few to test a forecast. "
                 f"At least {_TRAINING + 1} are needed, even for a horizon of 1"

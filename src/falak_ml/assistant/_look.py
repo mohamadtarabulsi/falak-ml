@@ -12,6 +12,7 @@ from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _auto_report
 from falak_ml.forecast import cleaning
 from falak_ml.forecast._cleaning_work import day
+from falak_ml.forecast._plain_words import unit
 from falak_ml.tables import _columns
 
 _EXAMPLES = 3
@@ -72,6 +73,20 @@ def _dates(clean: cleaning.CleanData) -> list[str]:
     return lines
 
 
+def _reach(plan: _auto_plan.Plan, data: pd.DataFrame) -> str:
+    """Says how far ahead a forecast can look."""
+    plan.put("horizon", 1, "the shortest")
+    freq = plan.values["freq"]
+    data = _auto_plan.history(plan, data, False)
+    usual, _ = _auto_plan.usual_length(data, freq)
+    most = _auto_plan.reach(usual)
+    if not most:
+        days = f"{usual} {unit(usual, freq)}"
+        return f"A history of {days} is too short for a forecast."
+    days = f"{most:,} {unit(most, freq)}"
+    return f"The history is long enough for a horizon of up to {days}."
+
+
 def _roles(plan: _auto_plan.Plan) -> list[str]:
     """Says which columns a forecast would use, and why."""
     titles = {
@@ -108,6 +123,7 @@ def _plan(
     clean, skipped = _auto_plan.rows(plan, frame)
     count = clean.data["unique_id"].nunique()
     lines = [*_roles(plan), f"{count:,} series.", *_dates(clean)]
+    lines.append(_reach(plan, clean.data))
     counts = clean.changes.groupby("reason", sort=False).size()
     problems = [
         f"{count:,} x {reason}. A forecast repairs this."
