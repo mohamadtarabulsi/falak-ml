@@ -3,7 +3,7 @@
 Use `forecast.lag_features` to turn one or more regular time series into a
 training table and one prediction row per series. Falak computes all series
 together with NumPy and pandas. Install the forecasting extra with
-`pip install ".[forecast]"`.
+`pip install "falak-ml[forecast]"`.
 
 ## Predict the next day's rentals
 
@@ -189,7 +189,7 @@ calculations concurrently. The default uses one thread. Time both settings
 on your own panel because extra workers cost memory and can take longer.
 
 To reproduce a local comparison, run `python benchmarks/lag_features.py`
-from the repository root after installing `pip install -e ".[forecast]"`.
+from the repository root after installing `pip install "falak-ml[forecast]"`.
 It checks all nine features against a per-series pandas loop on 128 series
 of 1,024 days, including the extra prediction row. It then prints median
 wall-clock times over five calls per method. The reference uses a sorted

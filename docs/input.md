@@ -97,11 +97,11 @@ print(forecast.predict(observations, horizon=2))
 
 ## Parquet, Arrow and Polars
 
-Run `python -m pip install ".[columnar]"`. Pass a Parquet or Arrow IPC file
-(Feather V2), PyArrow Table or RecordBatch, or a Polars DataFrame or LazyFrame
-directly. These
-inputs are materialized in memory before fitting. For large inputs, filter
-or aggregate upstream, for example with a Polars lazy query.
+Run `python -m pip install "falak-ml[columnar]"`. Pass a Parquet or Arrow IPC
+file (Feather V2), PyArrow Table or RecordBatch, or a Polars DataFrame or
+LazyFrame directly. These inputs are materialized in memory before fitting.
+For large inputs, filter or aggregate upstream, for example with a Polars lazy
+query.
 
 ```python
 import pathlib

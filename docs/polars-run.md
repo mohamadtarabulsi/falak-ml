@@ -1,6 +1,6 @@
 # Forecast and validate from Polars
 
-Run `python -m pip install ".[columnar]"`. Run this example
+Run `python -m pip install "falak-ml[columnar]"`. Run this example
 from the repository root to compare two regressors on three historical
 forecast dates, then predict the next three days for each store.
 

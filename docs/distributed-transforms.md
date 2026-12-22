@@ -25,7 +25,7 @@ to zero.
 
 ## Compare, refresh and serve offline
 
-Install `.[pooled]`. Save the block as a Python file and run it from
+Install `falak-ml[pooled]`. Save the block as a Python file and run it from
 the repository root. It holds out the last week for a worker-side
 refresh, saves a checkpoint and checks the forecasts after the cluster
 has stopped.

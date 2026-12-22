@@ -6,7 +6,7 @@ new forecasts against the saved values before changing model settings.
 
 The forecasting package runs independently of Darts, MLForecast and
 AutoGluon. If you used the earlier `darts` or `mlforecast` extras,
-install `.[forecast]` for the native models. The optional
+install `falak-ml[forecast]` for the native models. The optional
 [reference models](../benchmarks/reference_models.py) live in the source
 checkout. Reproduce a [matched regression](compare-global.md) in a separate
 environment with `uv sync --locked --group benchmarks --extra forecast`.
@@ -19,7 +19,7 @@ environment with `uv sync --locked --group benchmarks --extra forecast`.
 | MLForecast fit and predict | Recreate the lag matrix with [lag features](lags.md) and compare [pooled regression](global.md) on the same cutoffs. |
 | AutoGluon TimeSeriesPredictor | Choose the horizon, fit a [Predictor](predictor.md) and save it for use on new observations. |
 
-For a minimal baseline, install `.[forecast]` from the repository root
+For a minimal baseline, install `falak-ml[forecast]`
 and run the following on the included daily data.
 
 ```python

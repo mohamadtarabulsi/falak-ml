@@ -5,7 +5,7 @@ contributes to the squared-error objective. For example, give weekend
 observations extra weight if missed weekend demand costs more. The column
 is used during training only. No weights are needed to predict.
 
-Install `.[pooled]` on the client and workers. Save this example as a
+Install `falak-ml[pooled]` on the client and workers. Save this example as a
 Python file in the repository root and run it from there.
 
 ```python

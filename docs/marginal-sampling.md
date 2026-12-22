@@ -1,8 +1,8 @@
 # Sample a forecast before residuals are available
 
 Use a model's own intervals to estimate the probability of exceeding a
-threshold on a particular day. Run `python -m pip install ".[statsforecast]"`
-for this example.
+threshold on a particular day. Run
+`python -m pip install "falak-ml[statsforecast]"` for this example.
 
 ```python
 import pandas as pd

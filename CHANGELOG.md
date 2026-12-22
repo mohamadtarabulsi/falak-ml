@@ -11,6 +11,8 @@
 - Rows without an answer no longer stop [table predictions](docs/tables.md) or
   count as a class of their own. `TablePredictor.fit` leaves them out and says
   how many. `falak-ml table` predicts them if there is no `--new`.
+- The guides install from PyPI, and say [where to get the files they
+  read](docs/install.md#files-that-the-guides-read).
 
 ## 0.7.0
 

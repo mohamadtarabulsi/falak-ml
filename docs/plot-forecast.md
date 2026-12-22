@@ -9,7 +9,7 @@ Install the plotting dependencies and run the [saved predictor
 example](../examples/plot_forecast.py) from the repository root.
 
 ```sh
-python -m pip install ".[diagnostics]"
+python -m pip install "falak-ml[diagnostics]"
 python examples/plot_forecast.py --output forecast.png
 ```
 

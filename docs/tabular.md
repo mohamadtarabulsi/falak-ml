@@ -3,7 +3,7 @@
 `forecast.auto_tabular` compares regressors on the same rolling windows,
 selects a blend and refits the models on the full training panel. It returns
 a [Predictor](predictor.md) you can use for forecasting, evaluation and
-updates. Run `python -m pip install ".[forecast]"` to run this example.
+updates. Run `python -m pip install "falak-ml[forecast]"` to run this example.
 
 ## Forecast two stores
 

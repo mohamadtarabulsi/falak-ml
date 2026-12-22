@@ -4,10 +4,10 @@ Use [Datadog's Toto 2.0](https://github.com/DataDog/toto/tree/main/toto2)
 to forecast each series separately or model related series together. Falak
 uses the official `toto-2` package for the network and handles dated inputs,
 release cutoffs, batching, fine-tuning and scoring. Install the optional
-dependency on Python 3.12 or newer from a source checkout.
+dependency on Python 3.12 or newer.
 
 ```bash
-python -m pip install -e ".[toto]"
+python -m pip install "falak-ml[toto]"
 ```
 
 ## Compare independent and joint forecasts

@@ -2,7 +2,7 @@
 
 Suppose stocking too little costs three times as much per unit as stocking
 too much. Compare linear and ridge forecasts of daily orders using that cost.
-Run `python -m pip install ".[columnar,platform]"` to run both examples.
+Run `python -m pip install "falak-ml[columnar,platform]"` to run both examples.
 
 ```python
 import polars as pl

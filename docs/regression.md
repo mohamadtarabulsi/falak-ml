@@ -7,7 +7,7 @@ on daily store sales. Forecasts come back in the original units for each store.
 
 ## Compare three strategies on the same dates
 
-Install the forecast extra with `python -m pip install ".[forecast]"` from
+Install the forecast extra with `python -m pip install "falak-ml[forecast]"` from
 the repository root. This example generates two stores, 120 days of sales
 and seven days of scheduled promotions. Replace `data` with your DataFrame
 or a CSV path using the same columns.

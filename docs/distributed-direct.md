@@ -11,8 +11,8 @@ Use `horizon=7` for seven daily models. The default strategy remains
 
 ## Hold out a week and predict offline
 
-Install `python -m pip install ".[pooled]"` from this checkout. Save the
-script below and run it from the repository root. It inspects eligible
+Install `python -m pip install "falak-ml[pooled]"`. Save the script
+below and run it from the repository root. It inspects eligible
 training counts, fits two LightGBM models on two workers and loads them
 after the cluster stops. For [XGBoost](distributed-xgboost.md), use a
 `DaskXGBRegressor` with a supported objective as the estimator. Both engines

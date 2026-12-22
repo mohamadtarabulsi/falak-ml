@@ -4,7 +4,7 @@ Use a configured [StatsForecast estimator](https://nixtlaverse.nixtla.io/statsfo
 on each series in a panel. Falak prepares the history available at each
 forecast date, calls the estimator's one-shot `forecast` method and scores the
 returned predictions. From a source checkout, install the optional dependency
-with `python -m pip install -e ".[statsforecast]"`.
+with `python -m pip install "falak-ml[statsforecast]"`.
 
 To keep model parameters between forecasts, see
 [reuse a fitted statistical model](statsforecast-fit.md).

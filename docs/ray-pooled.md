@@ -9,7 +9,7 @@ backtest per series, see [Ray per series](ray.md).
 
 ## Train on two workers and predict offline
 
-Run `python -m pip install ".[ray]"` in the same Python environment
+Run `python -m pip install "falak-ml[ray]"` in the same Python environment
 on every node. This example starts a local Ray runtime. On a cluster, reuse
 your existing connection and replace the generator with references to
 pandas DataFrames from your own tasks.

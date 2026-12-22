@@ -2,7 +2,7 @@
 
 [TiRex 2](https://huggingface.co/NX-AI/TiRex-2) accepts multiple targets
 and covariates. Install the CPU or CUDA build of PyTorch for your machine
-and run `pip install ".[tirex2]"`. The first call downloads
+and run `pip install "falak-ml[tirex2]"`. The first call downloads
 the [pinned configuration and safetensors](https://huggingface.co/NX-AI/TiRex-2/tree/352636173653592b6dceb3fbeee9224ca97952a9)
 and reuses the network across windows.
 
@@ -78,7 +78,7 @@ print(predictor.leaderboard())
 
 ## Use the original TiRex
 
-Run `python -m pip install ".[tirex]"` and review the
+Run `python -m pip install "falak-ml[tirex]"` and review the
 [original weights license](https://huggingface.co/NX-AI/TiRex/blob/43ebaaff068c1390785c387b3e5178df3f4c92ca/LICENSE).
 Use the following only if your use qualifies. This version forecasts
 each series separately and accepts no covariates.

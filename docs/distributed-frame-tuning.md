@@ -5,7 +5,7 @@ driver. It partitions by series once and reuses those worker shards for
 validation and the later holdout. Predictions stay on the workers. Only
 the winning recipe is fitted on the held-out dates.
 
-Install `.[pooled]` on the workers and client, then run this file from
+Install `falak-ml[pooled]` on the workers and client, then run this file from
 the repository root. The example reserves the final forecast origin
 for testing. It compares two tree sizes on earlier dates and refits
 the winner on all available history for deployment.

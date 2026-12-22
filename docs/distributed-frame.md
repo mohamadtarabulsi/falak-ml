@@ -5,7 +5,7 @@ cluster. Both the training panel and future feature rows can stay on
 workers. The fitted model uses the same [portable checkpoint](distributed-fit.md)
 as `fit_distributed`.
 
-Install `.[pooled]` on the client and workers. Save this example as a
+Install `falak-ml[pooled]` on the client and workers. Save this example as a
 Python file and run it from the repository root. It creates a weekend
 indicator that was known in advance, fits through March 30, then adds a
 week of observations from a second batch. For a shared dataset, replace
