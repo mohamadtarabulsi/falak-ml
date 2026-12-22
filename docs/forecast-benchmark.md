@@ -22,10 +22,10 @@ difference is under 1%, which is a tie.
 
 Mostly from one pretrained model. `best` prefers [Chronos-3 small](chronos.md)
 and only leaves it when past tests favor another model or a blend. AutoGluon
-1.6.4 uses the older Chronos-2. We ran Chronos-3 small alone on 38 of the
-tasks. Its error was 13.0% lower than that of the better AutoGluon preset,
+1.6.4 uses the older Chronos-2. We ran Chronos-3 small alone on 39 of the
+tasks. Its error was 12.7% lower than that of the better AutoGluon preset,
 and it won 31. The other models, the tests and the blending in `best` took off
-another 1.7%, and `best` beat Chronos-3 alone on 26 of the 38. A future
+another 1.7%, and `best` beat Chronos-3 alone on 27 of the 39. A future
 AutoGluon with the same model could close most of the gap.
 
 ## Where Falak ML loses
