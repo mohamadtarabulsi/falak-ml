@@ -3,6 +3,7 @@
 
 import numpy as np
 import pytest
+from sklearn.linear_model import Ridge
 
 from falak_ml import forecast
 from falak_ml.forecast import polars_alignment
@@ -184,8 +185,8 @@ def test_reusable_design_checks_both_feature_and_label_releases(strategy):
 
 @pytest.mark.parametrize("strategy", ["direct", "stacked", "recursive"])
 @pytest.mark.parametrize("scale", [False, True])
-def test_short_histories_are_named(strategy, scale):
-    """Say which series and feature a forecast lacks, and from which date."""
+def test_late_series_skip_the_windows_before_their_start(strategy, scale):
+    """The other windows and the final forecast still cover them."""
     ages = {"a": 0, "b": 30, "c": 50}
     data = pl.concat(
         pl.DataFrame(
@@ -200,14 +201,90 @@ def test_short_histories_are_named(strategy, scale):
     options = {"freq": 1, "strategy": strategy, "scale": scale}
     options |= {"horizon": 2, "lags": (1, 7), "step": 4}
     for windows, message in {
-        2: "c has no lag7 for the forecast from 54",
-        4: "c has no observations for the forecast from 46",
-        7: "c has no observations for the forecast from 34, and 1 more",
-        9: "b has no observations for the forecast from 26, and 1 more",
+        2: r"c \(1 of 2 windows\)",
+        4: r"c \(3 of 4 windows\)",
+        7: r"b \(1 of 7 windows\), c \(6 of 7 windows\)",
     }.items():
-        with pytest.raises(ValueError, match=f"history for.*{message}"):
-            forecast.polars_run(data, windows=windows, **options)
+        with pytest.warns(UserWarning, match=message):
+            run = forecast.polars_run(data, windows=windows, **options)
+        seen = run.backtest.group_by("unique_id").agg(pl.col("ds").n_unique())
+        assert dict(seen.rows())["c"] == 2
+        assert dict(seen.rows())["a"] == 2 * windows
+        assert run.future.height == 6
     assert forecast.polars_run(data, windows=1, **options).future.height == 6
+
+
+def _shops(newest):
+    """Two old shops and one with only a few days of sales."""
+    ages = {"a": 0, "b": 0, "new": 60 - newest}
+    return pl.concat(
+        pl.DataFrame(
+            {
+                "unique_id": name,
+                "ds": range(start, 60),
+                "y": [float(day * day % 7) for day in range(start, 60)],
+            }
+        )
+        for name, start in ages.items()
+    )
+
+
+def test_a_series_too_short_for_any_forecast_is_named():
+    """fit_polars stops, or goes on without the series if asked to."""
+    options = {"freq": 1, "horizon": 2, "lags": (1, 7)}
+    with pytest.raises(ValueError, match="new has no lag7.*short=.skip"):
+        forecast.fit_polars(_shops(3), **options)
+    with pytest.warns(UserWarning, match="No forecast for.*: new"):
+        fitted = forecast.fit_polars(_shops(3), short="skip", **options)
+    alone = _shops(3).filter(pl.col("unique_id") != "new")
+    expected = forecast.fit_polars(alone, **options).predict()
+    assert fitted.predict().equals(expected)
+    with pytest.raises(ValueError, match="short must be"):
+        forecast.fit_polars(alone, short="drop", **options)
+
+
+@pytest.mark.parametrize("extra", [{}, {"differences": 7}, {"scale": True}])
+@pytest.mark.parametrize("refit", [True, False])
+def test_a_comparison_goes_on_without_a_short_series(extra, refit):
+    """Other series keep the forecasts that they have alone."""
+    options = {"freq": 1, "horizon": 2, "lags": (1, 7), "windows": 4, **extra}
+    alone = _shops(3).filter(pl.col("unique_id") != "new")
+    expected = forecast.polars_cv(alone, refit=refit, **options)
+    with pytest.warns(UserWarning, match=r"new \(4 of 4 windows\)"):
+        actual = forecast.polars_cv(_shops(3), refit=refit, **options)
+    assert actual.equals(expected)
+
+
+def test_a_frozen_scale_covers_the_series_of_its_fit():
+    """A series without a learned scale waits for the next fit."""
+    options = {"freq": 1, "horizon": 2, "lags": (1, 7), "windows": 4}
+    options |= {"scale": True, "freeze_scale": True, "refit": False}
+    with pytest.warns(UserWarning, match=r"new \(4 of 4 windows\)"):
+        rows = forecast.polars_cv(_shops(13), **options)
+    assert rows["unique_id"].unique().sort().to_list() == ["a", "b"]
+
+
+def test_candidates_are_scored_on_the_rows_they_share():
+    """Longer lags leave a late series out of more windows for everyone."""
+    models = {"short": Ridge(), "long": Ridge()}
+    lags = {"short": {"lags": (1,)}, "long": {"lags": (1, 14)}}
+    with pytest.warns(UserWarning, match="Series that start late"):
+        result = forecast.tune_polars(
+            _shops(17),
+            models,
+            configurations=lags,
+            freq=1,
+            horizon=2,
+            windows=5,
+        )
+    assert result.leaderboard["n"].to_list() == [22, 22]
+    keys = ["origin", "unique_id", "ds"]
+    short, long = (
+        result.backtest.filter(pl.col("model") == name).select(keys)
+        for name in models
+    )
+    assert short.equals(long)
+    assert result.fitted.predict()["unique_id"].n_unique() == 3
 
 
 def test_late_values_are_named():

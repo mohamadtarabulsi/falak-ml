@@ -32,6 +32,7 @@ _SHARED = {
     "fit_kwargs",
     "keep_last_n",
     "fitted",
+    "short",
 }
 
 

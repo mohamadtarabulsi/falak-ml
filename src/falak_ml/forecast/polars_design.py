@@ -12,6 +12,7 @@ import numpy as np
 from falak_ml.forecast import (
     _forest_steps,
     _horizon_features,
+    _polars_starts,
     polars_alignment,
     _pooled,
     _validation,
@@ -113,16 +114,43 @@ class Design:
         for lead in (1,) if recursive else self.plan.training_leads:
             yield lead, self._training(origin, lead)
 
-    def at(self, origin: int, previous: PolarsFitted | None) -> PolarsFitted:
+    def started(
+        self, origin: int, previous: PolarsFitted | None = None
+    ) -> Design:
+        """Leave out late series without the inputs for a forecast at origin."""
+        # Skipped refits must use the exact fitted transformations.
+        plan, stats = self.plan, None
+        if previous is not None:
+            # pylint: disable-next=protected-access
+            plan, stats = previous._plan, previous.frozen_scale
+        features = self.features
+        if features is None:
+            history = _history(plan, self.panel, origin)
+            if plan.targets.active:
+                history = _polars_starts.enough(plan.targets, history, stats)
+                history = plan.transform(history, origin, stats)[0]
+            columns = [*plan.history, "step", "release"]
+            instant = self.panel.instant(origin)
+            features = plan.features(history.select(columns), origin, instant)
+        return _polars_starts.ready(self, origin, features)
+
+    def at(
+        self,
+        origin: int,
+        previous: PolarsFitted | None,
+        *,
+        partial: bool = False,
+    ) -> PolarsFitted:
         """Advance all predictors, refitting only on selected origins."""
         if previous is None:
-            return self.fit(origin)
+            return self.fit(origin, partial=partial)
+        design = self.started(origin, previous) if partial else self
         current = polars_state.state(
             # Skipped refits must use the exact fitted transformations.
             previous._plan,  # pylint: disable=protected-access
-            self.panel,
+            design.panel,
             origin,
-            self.features,
+            design.features,
             stats=previous.frozen_scale,
         )
         return dataclasses.replace(previous, _state=current)
@@ -161,9 +189,15 @@ class Design:
         *,
         retain: bool = False,
         keep_last_n: int | None = None,
+        partial: bool = False,
     ) -> PolarsFitted:
-        """Fit only on issued features and labels released before origin."""
+        """Fit only on issued features and labels released before origin.
+
+        With partial, series that start too late for this origin stay out.
+        """
         design = self.resolve(origin)
+        if partial:
+            design = design.started(origin)
         return design.train(
             *design.inputs(origin), retain=retain, keep_last_n=keep_last_n
         )

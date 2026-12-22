@@ -190,9 +190,9 @@ def short(features: pl.DataFrame, origin: int, names: pl.Series) -> ValueError:
         text += f", and {more} more series lack values"
     return ValueError(
         f"Unreleased or insufficient history for features. {text}. If a "
-        "series starts late, use fewer windows or shorter lags or leave it "
-        "out. If its values are published late, use only lags longer than "
-        "the delay and no past columns"
+        "series starts late, use shorter lags or leave it out, which "
+        "fit_polars does with short='skip'. If its values are published "
+        "late, use only lags longer than the delay and no past columns"
     )
 
 

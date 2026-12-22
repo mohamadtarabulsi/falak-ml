@@ -7,6 +7,7 @@ from collections import abc
 from typing import Any
 
 from falak_ml.forecast import (
+    _polars_starts,
     lag_transforms as lt,
     polars_design,
     polars_group,
@@ -55,6 +56,7 @@ def fit_polars(
     sample_weight: str | None = None,
     fitted: bool = False,
     fit_kwargs: polars_options.FitOptions | None = None,
+    short: str = "raise",
 ) -> PolarsFitted:
     """Fit panel regressions for the next horizon without a backtest.
 
@@ -118,6 +120,9 @@ def fit_polars(
         fitted: Retain original-scale training predictions in fitted_values().
         fit_kwargs: Scalar fit options keyed by model name. Supply weights
             through sample_weight for alignment with each target row.
+        short: What to do with a series that starts too late to fill every
+            input of its forecast. "raise" stops with its name. "skip" goes
+            on without it and warns which series have no forecast.
 
     Returns:
         Fitted estimators with a predict method for future covariate plans.
@@ -159,6 +164,6 @@ def fit_polars(
         sample_weight=sample_weight,
         fit_kwargs=fit_kwargs,
     )
-    return design.fit(
-        design.panel.count, retain=fitted, keep_last_n=keep_last_n
+    return _polars_starts.deploy(
+        design, short, retain=fitted, keep_last_n=keep_last_n
     )

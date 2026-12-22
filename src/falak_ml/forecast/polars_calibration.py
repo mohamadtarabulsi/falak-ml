@@ -11,6 +11,7 @@ from typing import Any, Self, TYPE_CHECKING
 from falak_ml.forecast import objects, polars_horizon, polars_partial
 from falak_ml.forecast import polars_design, polars_group, polars_options
 from falak_ml.forecast import _polars_recalibrate, _polars_transfer
+from falak_ml.forecast import _polars_starts
 from falak_ml.forecast import _validation, polars_input, polars_scores
 from falak_ml.forecast import lag_transforms as lt
 from falak_ml.forecast.polars_cv import rolling_predictions
@@ -132,11 +133,14 @@ def calibrate_polars(
     )
     count = design.panel.count
     if refit is False:
+        late = _polars_starts.late(design.panel)
         final = dataclasses.replace(
-            design.at(count, last), _keep_last_n=keep_last_n
+            design.at(count, last, partial=bool(late)),
+            _keep_last_n=keep_last_n,
         )
+        _polars_starts.announce(late, final)
     else:
-        final = design.fit(count, keep_last_n=keep_last_n)
+        final = _polars_starts.deploy(design, keep_last_n=keep_last_n)
     return _calibrated(
         backtest, final, windows, step, level, calibration_window, asymmetric
     )

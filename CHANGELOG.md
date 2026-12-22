@@ -236,6 +236,10 @@
 - Known inputs need no `known_at` any more when they were planned ahead, such as
   holidays or prices. Without it they count as known before the first date of
   the table. With it, Falak still refuses inputs that came too late.
+- `polars_cv`, `polars_run`, `tune_polars` and `auto_polars` no longer stop at a
+  series that starts late. It stays out of the windows before it has enough
+  history, and a warning names it. `fit_polars(short="skip")` does the same for
+  the final fit.
 
 ## 0.7.0
 

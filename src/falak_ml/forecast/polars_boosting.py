@@ -13,6 +13,7 @@ import pandas as pd
 from sklearn import base
 
 from falak_ml.forecast import (
+    _polars_starts,
     _boosting_engines as engines,
     _boosting_rounds,
     _boosting_score,
@@ -195,10 +196,13 @@ def _select(
 ) -> tuple[int, pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame | None]:
     """Retain the earliest best round and discard fold learners before refit."""
     lib = _library("polars")
+    late = _polars_starts.late(design.panel)
     folds = [
-        _Fold(design.fit(origin), _outcomes(design, origin))
+        _Fold(design.fit(origin, partial=bool(late)), _outcomes(design, origin))
         for origin in origins
     ]
+    # pylint: disable-next=protected-access
+    _polars_starts.report(late, [f.fitted._state.features for f in folds])
     selected, history, details, predictions, retained = _boosting_stages.search(
         folds, options, plan
     )
@@ -299,6 +303,7 @@ def fit_polars_boosted_cv(
     inputs = arguments.arguments
     retain = inputs.pop("fitted")
     keep_last_n = inputs.pop("keep_last_n")
+    short = inputs.pop("short")
     if inputs.pop("fit_kwargs") is not None:
         raise ValueError("Synchronized boosting does not support fit_kwargs")
     design = polars_design.prepare(**inputs)
@@ -327,8 +332,8 @@ def fit_polars_boosted_cv(
     final = dataclasses.replace(
         design, models={engine: _Stage(options, selected)}
     )
-    fitted = final.fit(
-        design.panel.count, retain=retain, keep_last_n=keep_last_n
+    fitted = _polars_starts.deploy(
+        final, short, retain=retain, keep_last_n=keep_last_n
     )
     return PolarsBoostingCV(
         fitted, selected, history, folds, predictions, retained

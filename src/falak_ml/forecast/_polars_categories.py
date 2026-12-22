@@ -312,7 +312,12 @@ class Folds:
         return schema, schema.arguments(self._raw, self._options, self._leads)
 
     def fit(
-        self, origin: int, *, retain: bool, keep_last_n: int | None = None
+        self,
+        origin: int,
+        *,
+        retain: bool,
+        keep_last_n: int | None = None,
+        partial: bool = False,
     ) -> PolarsFitted:
         """Build the ordinary Polars design with this origin's indicators."""
         schema, arguments = self.arguments(origin)
@@ -320,15 +325,24 @@ class Folds:
         bound.apply_defaults()
         params = bound.arguments
         params.pop("fitted")
+        params.pop("short")
         if params.pop("keep_last_n") is not None:
             raise ValueError("keep_last_n only applies to the final fit")
         self._design = polars_design.prepare(**params, validation_gap=self._gap)
-        model = self._design.fit(origin, retain=retain, keep_last_n=keep_last_n)
+        model = self._design.fit(
+            origin, retain=retain, keep_last_n=keep_last_n, partial=partial
+        )
         self.schema = schema
         return model
 
-    def at(self, origin: int, previous: PolarsFitted | None) -> PolarsFitted:
+    def at(
+        self,
+        origin: int,
+        previous: PolarsFitted | None,
+        *,
+        partial: bool = False,
+    ) -> PolarsFitted:
         """Retain the original design and vocabulary between refits."""
         if previous is None or self._design is None:
-            return self.fit(origin, retain=False)
-        return self._design.at(origin, previous)
+            return self.fit(origin, retain=False, partial=partial)
+        return self._design.at(origin, previous, partial=partial)
