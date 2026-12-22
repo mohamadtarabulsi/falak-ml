@@ -65,3 +65,29 @@ def test_a_week_that_starts_on_sunday_is_not_over_on_monday():
     ending = table.rename(columns={"Week starting": "Week ending"})
     with pytest.raises(ValueError, match="none of them is a forecast"):
         check_forecasts(ending)
+
+
+def test_weeks_do_not_fit_into_months():
+    sales = _sales()
+    week = sales["Date"] - pd.to_timedelta(sales["Date"].dt.dayofweek, unit="D")
+    weeks = sales.groupby(week)["Sales"].sum().reset_index()
+    months = sales.groupby(sales["Date"].dt.to_period("M"))["Sales"].sum()
+    months = pd.DataFrame(
+        {"Month": months.index.to_timestamp(), "Forecast": months.to_numpy()}
+    )[3:]
+    result = check_forecasts(months, weeks, combine="sum")
+    assert "Each week of the actuals counts in the month of" in str(result)
+    # The perfect forecast is off by no more than a week, as the note says.
+    assert 0 < result.rows["error"].abs().max() <= weeks["Sales"].max()
+    exact = check_forecasts(months, sales, combine="sum")
+    assert exact.rows["error"].eq(0).all()
+    assert "Each week" not in str(exact)
+    # Months fit into quarters.
+    quarters = months.groupby(months["Month"].dt.to_period("Q")).sum
+    quarters = quarters(numeric_only=True)[:-1].reset_index()
+    quarters["Month"] = quarters["Month"].dt.to_timestamp()
+    quarters = quarters.rename(columns={"Month": "Quarter"})
+    known = months.rename(columns={"Forecast": "Sales"})
+    result = check_forecasts(quarters, known, combine="sum")
+    assert result.rows["error"].eq(0).all()
+    assert "Each" not in str(result)

@@ -98,7 +98,8 @@ def _by_period(
         f"{calendar.unit}, by {way}"
     )
     if calendar.unit in ("week", "period") and len(result):
-        note += f". {calendar.example(result['place'].iloc[-1])}"
+        last = result["place"].iloc[-1]
+        note += f". {calendar.example(last)}"
     notes.append(note)
     if not full.all():
         notes.append(_partial(known[~full], calendar))
@@ -112,6 +113,7 @@ def _by_period(
 def _combined(forecasts, known, name, freq: str, way: str, notes):
     """Gives each period of the forecasts one outcome made of many."""
     known = known.sort_values("ds", kind="stable")
+    own = _past_detail.calendar(known)
     if _frequencies.spacing(freq) >= _DAY:
         known = known.assign(ds=known["ds"].dt.normalize())
     rows = forecasts[["item", "ds"]].dropna()
@@ -120,6 +122,13 @@ def _combined(forecasts, known, name, freq: str, way: str, notes):
     result = _by_period(known, calendar, way, notes)
     if way == "sum":
         _count_zeros(forecasts, result, calendar.unit, notes)
+    unit = calendar.unit
+    if str(own).startswith("W") and unit in ("month", "quarter", "year"):
+        notes.append(
+            f"Each week of the actuals counts in the {unit} of its date, "
+            f"although some weeks lie in two {unit}s. That alone can move a "
+            f"{unit} by up to a week, so use daily actuals if you have them"
+        )
     return result
 
 
