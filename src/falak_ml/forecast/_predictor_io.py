@@ -231,6 +231,7 @@ def read_manifest(bundle):
         raise ValueError("Unknown or incomplete predictor archive")
     config = _config(data["config"])
     history = config.normalize(_frame(data["history"]))
+    config = _row_loss.completed(config, history)
     origin = _calendar(history["ds"].max(), 2, config.freq)[-1]
     if not isinstance(entries, list) or any(
         not isinstance(row, list)

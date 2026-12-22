@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: SUL-1.0
 """Predictors on whole-number time steps."""
 
+import json
+import zipfile
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from falak_ml import forecast
+
+_DAY = pd.Timedelta(1, "D")
 
 
 def _panel(start=5, step=2, count=40, names=("a", "b")):
@@ -100,6 +105,44 @@ def test_update_transfer_and_archive(tmp_path):
     moved = predictor.transfer(_panel(101, names=("c",)))
     assert moved.predict()["ds"].tolist() == [181, 183, 185]
     assert predictor.predict()["ds"].min() == 85
+
+
+@pytest.mark.parametrize("metric", ["mase", "rmsse"])
+def test_scaled_metrics_match_dates_and_reopen(tmp_path, metric):
+    data = _panel(start=0, step=1)
+    dated = data.assign(ds=pd.Timestamp("2025-01-01") + data["ds"].mul(_DAY))
+    steps = forecast.Predictor(3, freq=1, metric=metric, metric_period=7)
+    steps.fit(data, preset="fast", exclude=["seasonal"], windows=2)
+    dates = forecast.Predictor(3, metric=metric).fit(
+        dated, steps.candidates(data, preset="fast"), windows=2
+    )
+    board = steps.leaderboard()
+    pd.testing.assert_frame_equal(board, dates.leaderboard())
+    path = tmp_path / "steps.falak"
+    steps.save(path, data_only=True)
+    loaded = forecast.Predictor.load(path)
+    pd.testing.assert_frame_equal(loaded.leaderboard(), board)
+    older = tmp_path / "older.falak"
+    with zipfile.ZipFile(path) as bundle, zipfile.ZipFile(older, "w") as copy:
+        for name in bundle.namelist():
+            content = bundle.read(name)
+            if name == "predictor.json":
+                manifest = json.loads(content)
+                del manifest["config"]["objective"]["scales"]
+                content = json.dumps(manifest)
+            copy.writestr(name, content)
+    loaded = forecast.Predictor.load(older)
+    pd.testing.assert_frame_equal(loaded.leaderboard(), board)
+    # Ten times larger series have ten times larger errors and scales.
+    names = {"a": "c", "b": "d"}
+    larger = data.assign(y=data["y"] * 10).replace({"unique_id": names})
+    moved = steps.transfer(larger)
+    scores = steps.evaluate(_next(40, step=1))
+    larger = _next(40, step=1, names=("c", "d"))
+    larger["y"] *= 10
+    assert moved.evaluate(larger).loc[0, metric] == pytest.approx(
+        scores.loc[0, metric]
+    )
 
 
 def test_infers_steps_and_reads_text(tmp_path):

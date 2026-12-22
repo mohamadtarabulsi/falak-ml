@@ -163,6 +163,8 @@
 - Importing a part of Falak ML without pandas now gives the install command.
 - `StaggeredPredictor` files ranked by `mase` or `rmsse` open again, also those
   saved earlier.
+- `Predictor` with `freq=1` and `mase` or `rmsse` can show its leaderboard,
+  evaluate, and be saved and opened again.
 
 ## 0.7.0
 
