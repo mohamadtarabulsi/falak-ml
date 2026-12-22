@@ -6,8 +6,16 @@ import pandas as pd
 import pytest
 
 from falak_ml.forecast import _auto_plan
+from falak_ml.forecast import auto
 
 _DAY = pd.Timedelta(1, "D")
+_QUICK = {
+    "preset": None,
+    "models": ["seasonal"],
+    "trust": "none",
+    "windows": 2,
+    "calibration_windows": 4,
+}
 
 
 def _read(table):
@@ -61,3 +69,34 @@ def test_a_list_of_sales_still_adds_up_and_fills_empty_weeks():
     plan, rows = _read(table[table["Date"] != mondays[20]])
     assert (plan.values["combine"], plan.values["empty"]) == ("sum", 0)
     assert rows["y"].tolist() == [15] * 3 + [10] * 9 + [5] * 8 + [0] + [5] * 19
+
+
+@pytest.mark.parametrize("hour", [0, 9])
+def test_a_shop_that_opens_on_three_weekdays(hour):
+    dates = pd.date_range("2026-01-05", periods=17 * 7)
+    dates = dates[dates.dayofweek.isin([0, 2, 4])]
+    table = _values(dates + pd.Timedelta(hour, "h"))
+    table["Sales"] += 50 * (dates.dayofweek == 4)
+    # One holiday, and one special Saturday.
+    table.loc[20, "Date"] += _DAY
+    result = auto(
+        table.drop(30),
+        "2 weeks",
+        quality="fast",
+        pretrained=False,
+        change=_QUICK,
+    )
+    assert result.settings.freq == "D"
+    ahead = pd.date_range("2026-05-04", periods=14)
+    ahead = ahead[ahead.dayofweek.isin([0, 2, 4])]
+    assert list(result.forecast["Date"]) == list(ahead)
+    truth = 100 + 50 * (ahead.dayofweek == 4)
+    np.testing.assert_allclose(result.forecast["forecast"], truth, atol=5)
+
+
+def test_dates_of_no_calendar_say_which_setting_helps():
+    for days in (2, 10):
+        dates = pd.date_range("2026-01-05", periods=60, freq=f"{days}D")
+        message = f"usually {days} days apart, .* Set freq to D for daily dates"
+        with pytest.raises(ValueError, match=message):
+            _read(_values(dates))

@@ -14,6 +14,10 @@ _WEEKDAYS = "MON TUE WED THU FRI SAT SUN".split()
 _FEWEST = 5
 # Share of equal steps that makes timestamps a calendar.
 _REGULAR = 0.5
+# Most weekdays of a shop that is never open on two days in a row, and the share
+# of its usual rows that any other weekday may have.
+_FEW_WEEKDAYS = 4
+_RARE = 1 / 6
 _LOOSE = {range(28, 32): "MS", range(89, 93): "QS-JAN", range(365, 367): "YS"}
 
 
@@ -73,17 +77,37 @@ def usual(ds: pd.Series, codes: np.ndarray) -> str:
         return f"W-{_WEEKDAYS[int(week.argmax())]}"
     name = _long(dates, gap.days)
     if name is None:
+        space = f"{gap.days} days" if gap % _DAY == pd.Timedelta(0) else gap
         raise ValueError(
-            f"Rows are usually {gap} apart, which matches no calendar. "
-            "Pass freq, or dates at the start of each period"
+            f"Rows are usually {space} apart, which matches no calendar. Set "
+            "freq to D for daily dates, or write the first date of each period"
         )
     return name
+
+
+def _few_weekdays(ds: pd.Series, codes: np.ndarray) -> bool:
+    """Tells whether most series keep to some weekdays, such as Mondays."""
+    seen = pd.crosstab(codes, ds.dt.dayofweek)
+    most = seen.max(axis=1)
+    kept = seen.gt(_RARE * most, axis=0).sum(axis=1)
+    return bool(((most > 1) & (kept <= _FEW_WEEKDAYS)).mean() > 0.5)
+
+
+def _long_fallback(dates: pd.DatetimeIndex, gap: pd.Timedelta) -> str | None:
+    """Names a period of a week or more if dates are off its calendar."""
+    if gap == 7 * _DAY:
+        return "W-SUN" if dates.dayofweek.nunique() > 1 else None
+    for days, name in _LOOSE.items():
+        if gap.days in days and _long(dates, gap.days) is None:
+            return name
+    return None
 
 
 def fallback(ds: pd.Series, codes: np.ndarray) -> str | None:
     """Names the periods to combine rows into if they follow no calendar.
 
-    Orders come at any moment, and some monthly files use the 15th.
+    Orders come at any moment, some monthly files use the 15th, and some shops
+    open on a few weekdays only.
 
     Returns:
         A pandas frequency string, or None if the rows follow a calendar.
@@ -95,13 +119,9 @@ def fallback(ds: pd.Series, codes: np.ndarray) -> str | None:
     gap = gaps.mode().iloc[0]
     if gap < _DAY:
         return "D" if (gaps == gap).mean() < _REGULAR else None
-    dates = pd.DatetimeIndex(ds.unique())
-    if gap == 7 * _DAY:
-        return "W-SUN" if dates.dayofweek.nunique() > 1 else None
-    for days, name in _LOOSE.items():
-        if gap.days in days and _long(dates, gap.days) is None:
-            return name
-    return None
+    if _DAY < gap < 7 * _DAY:
+        return "D" if _few_weekdays(ds, codes) else None
+    return _long_fallback(pd.DatetimeIndex(ds.unique()), gap)
 
 
 def cycle(freq: str | int) -> int:
