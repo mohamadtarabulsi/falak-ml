@@ -110,3 +110,32 @@ def test_a_repeated_date_is_not_reported_as_a_gap(call):
     assert "2 rows for west on 2025-01-11" in message
     assert "Keep one row per date" in message
     assert "gap" not in message
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda data: forecast.fit_regression(data, horizon=3),
+        lambda data: forecast.Predictor(3).fit(data, windows=2),
+        lambda data: forecast.StaggeredPredictor(forecast.Predictor(3)).fit(
+            data, windows=2
+        ),
+    ],
+)
+def test_late_values_point_to_delayed_forecasts(call):
+    """A normal reporting delay has functions of its own."""
+    data = _history()
+    late = data.assign(available_at=data["ds"] + pd.Timedelta(33, "h"))
+    with pytest.raises(ValueError, match="ds <= available_at") as error:
+        call(late)
+    message = str(error.value)
+    assert "east has y for 2025-03-01 00:00:00" in message
+    assert "available_at 2025-03-02 09:00:00" in message
+    assert "forecast starts at 2025-03-02 00:00:00" in message
+    assert "forecast.fit_delayed" in message
+    fitted = forecast.fit_delayed(late, origin="2025-03-02", horizon=3)
+    assert len(fitted.predict()) == 6
+    early = data["ds"].mask(data["ds"] == "2025-01-05", pd.Timestamp(0))
+    with pytest.raises(ValueError, match="ds <= available_at") as error:
+        call(data.assign(available_at=early))
+    assert "east has y for 2025-01-05 00:00:00" in str(error.value)

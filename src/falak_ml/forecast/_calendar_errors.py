@@ -94,6 +94,36 @@ def blank(frame: pd.DataFrame) -> ValueError:
     )
 
 
+def released(
+    frame: pd.DataFrame, origin: pd.Timestamp | pd.Series = pd.Timestamp.max
+) -> None:
+    """Requires every y between its own date and the start of the forecast.
+
+    Args:
+        frame: Rows with unique_id, ds and available_at.
+        origin: Start of the forecast, or one start per row. Omit it if later
+            values may still be pending.
+    """
+    early = frame["available_at"] < frame["ds"]
+    late = frame["available_at"] >= origin
+    if not (early | late).any():
+        return
+    wrong = early if early.any() else late
+    rows = frame.assign(origin=origin)[wrong].sort_values(["ds", "unique_id"])
+    row = rows.iloc[0]
+    message = (
+        f"Expected ds <= available_at < origin. {row.unique_id} has y for "
+        f"{row.ds} with available_at {row.available_at}"
+    )
+    if not early.any():
+        message += (
+            f", and the forecast starts at {row.origin}. forecast.fit_delayed "
+            "and forecast.backtest_staggered forecast while recent values are "
+            "still missing"
+        )
+    raise ValueError(message)
+
+
 def uneven(frame: pd.DataFrame) -> ValueError:
     """Separates repeated dates and different ends from other gaps."""
     if frame.duplicated(_KEYS).any():

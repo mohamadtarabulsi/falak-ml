@@ -11,6 +11,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast import objects
@@ -38,8 +39,8 @@ def _panels(data, config, pool):
         sample_weight=config.sample_weight,
     )
     ends = frame.groupby("unique_id", sort=False).tail(1)
-    if (ends["released_at"] >= ends["origin"]).any():
-        raise ValueError("History must be available before each ID's origin")
+    starts = frame.groupby("unique_id", sort=False)["origin"].transform("max")
+    _calendar_errors.released(frame, starts)
     for origin, rows in ends.groupby("origin", sort=True):
         targets = tuple(rows["unique_id"])
         ready = frame["origin"].eq(origin) & frame["released_at"].lt(origin)

@@ -106,9 +106,8 @@ class Schema:
         self._released(frame, dates[-1])
         if "available_at" in source:
             releases = _timestamps(source.loc[frame.index, "available_at"])
-            if (releases < frame["ds"]).any() or (releases >= dates[-1]).any():
-                raise ValueError("Expected ds <= available_at < origin")
             frame["available_at"] = releases
+            _calendar_errors.released(frame, dates[-1])
         if (
             fixed
             and (
@@ -224,8 +223,7 @@ def checked_history(
     frame["n_train"] = grouped.cumcount() + 1
     if "available_at" in source:
         frame["available_at"] = _timestamps(source["available_at"])
-        if (frame["available_at"] < frame["ds"]).any():
-            raise ValueError("Expected ds <= available_at")
+        _calendar_errors.released(frame)
     else:
         frame["available_at"] = frame["origin"] - pd.Timedelta(1, "ns")
     # A late release blocks the rest of that ID's history until it arrives.

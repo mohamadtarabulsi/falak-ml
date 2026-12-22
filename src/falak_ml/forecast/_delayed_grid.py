@@ -90,8 +90,7 @@ def _released(data, origin, freq, previous, known):
         source = pd.concat([held, source[~again]], ignore_index=True)
     if (source["ds"] >= origin).any():
         raise ValueError("History dates must be strictly before origin")
-    if (source["available_at"] < source["ds"]).any():
-        raise ValueError("Expected ds <= available_at")
+    _calendar_errors.released(source)
     source = source.sort_values(["unique_id", "ds", "available_at"])
     first = source.drop_duplicates(["unique_id", "ds"])
     grouped = first.groupby("unique_id", sort=False)
