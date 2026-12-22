@@ -189,3 +189,25 @@ def test_ranks_distribution_medians():
         _data(), models, windows=2, rank_by="point", ensemble=False
     )
     assert result.leaderboard.mase.is_monotonic_increasing
+
+
+@pytest.mark.parametrize(
+    ("result", "found"),
+    [
+        (lambda rows: 1.5, "1.5"),
+        (lambda rows: None, "None"),
+        (lambda rows: _shortage(rows).iloc[1:], r"shape \(41,\)"),
+        (lambda rows: _shortage(rows).to_frame(), r"shape \(42, 1\)"),
+    ],
+)
+def test_names_the_shape_a_function_should_return(result, found):
+    """Covers an average, a forgotten return, a lost row and a table."""
+    message = rf"one number per row: loss gave {found}.*shape \(42,\)"
+    with pytest.raises(ValueError, match=message):
+        _fit(result)
+    predictor, _, _ = _fit("mae")
+    message = message.replace("loss", "cost")
+    with pytest.raises(ValueError, match=message):
+        forecast.predictor_leaderboard(
+            predictor, extra_metrics={"cost": result}
+        )

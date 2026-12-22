@@ -30,11 +30,18 @@ def mean(rows: pd.DataFrame, horizon_weight, name: str, loss: Loss) -> float:
     active = _lead_weights.supported(rows, horizon_weight)
     weights = _lead_weights.row_weights(active, horizon_weight)
     values = loss(active.copy())
+    shape, expected = np.shape(values), (len(active),)
+    if shape != expected:
+        found = f"shape {shape}" if shape else values
+        raise ValueError(
+            f"Return one number per row: {name} gave {found} instead of"
+            f" shape {expected}"
+        )
     if isinstance(values, pd.Series) and not values.index.equals(active.index):
         raise ValueError(f"Expected matching index from {name}")
     if np.asarray(values).dtype.kind == "b":
         values = np.asanyarray(values).astype(float)
-    values = _arrays.numeric(values, (len(active),), name)
+    values = _arrays.numeric(values, expected, name)
     scale = max(np.abs(values).max(), 1.0)
     return float(_lead_weights.mean(values / scale, weights) * scale)
 
