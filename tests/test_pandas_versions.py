@@ -19,12 +19,27 @@ from falak_ml.checks import _score_checks
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _trial_settings
+from falak_ml.forecast import _tuning_study
 from falak_ml.forecast import published
 from falak_ml.forecast import scoring
 from falak_ml.survival import _reading
 from falak_ml.tables import _columns
 
 _DAYS = pd.date_range("2024-01-01", periods=4, unit="ns")
+
+
+def _table():
+    """One column of every type that a data file can bring."""
+    return pd.DataFrame(
+        {
+            "shop": ["north", "south", None],
+            "ds": pd.to_datetime(["2024-01-01", "2024-01-02", None]),
+            "zone": pd.to_datetime(["2024-01-01", None, None], utc=True),
+            "units": [1.0, np.nan, 3.0],
+            "open": [True, False, True],
+        }
+    )
 
 
 @pytest.mark.parametrize("freq", ["D", "24h", "1440min"])
@@ -168,3 +183,18 @@ def test_equally_common_labels_stay_in_the_order_of_the_rows():
     ]
     counts = _columns.common(pd.Series([*labels, labels[7]]))
     assert counts.index.tolist() == [labels[7], *labels[:7], *labels[8:]]
+
+
+def test_a_trial_log_recognizes_its_data_after_an_upgrade():
+    # Written with pandas 2.3.
+    table = _table()
+    assert _trial_settings.frame(table).startswith("690dcf50258891bd")
+    assert _trial_settings.frame(table["ds"]).startswith("d60a58aee2c685dd")
+    assert _trial_settings.frame(table["shop"]).startswith("4c5de490aeca8753")
+
+
+def test_a_stored_search_recognizes_its_data_after_an_upgrade():
+    # Written with pandas 2.3.
+    rows = pd.DataFrame({"unique_id": ["a", "b"], "ds": _DAYS[:2], "y": 1.0})
+    signature = _tuning_study._signature(rows, (), None)
+    assert signature.startswith("807b86cc21400918")

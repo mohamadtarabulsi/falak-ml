@@ -10,6 +10,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _trial_settings
 from falak_ml.forecast._auto_search import FamilySearch
 
 _SIGNATURE = "falak_validation_v1"
@@ -60,7 +61,7 @@ def _signature(frame, context, boundary):
         frame = past
     metadata = (
         tuple(frame.columns),
-        tuple(frame.dtypes.astype(str)),
+        _trial_settings.kinds(frame),
         boundary,
         tuple(_identity(value) for value in context),
     )
