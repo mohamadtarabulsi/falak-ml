@@ -53,9 +53,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`hub_model`](../../src/falak_ml/forecast/hub.py#L152) | Selects a published pretrained model for a predictor or comparison. |
 | [`incremental_regression`](../../src/falak_ml/forecast/partial_updates.py#L295) | Copies fitted state to support partial updates and new series. |
 | [`IncrementalRegression`](../../src/falak_ml/forecast/partial_updates.py#L126) | Tracks a lag state and forecast origin per ID with shared fixed weights. |
-| [`layered_ensemble`](../../src/falak_ml/forecast/layered_points.py#L224) | Learns a two-stage point ensemble with a held-out leaderboard. |
+| [`layered_ensemble`](../../src/falak_ml/forecast/layered_points.py#L225) | Learns a two-stage point ensemble with a held-out leaderboard. |
 | [`layered_quantiles`](../../src/falak_ml/forecast/layered.py#L166) | Fits a two-layer quantile combination and scores a reserved tail. |
-| [`LayeredEnsemble`](../../src/falak_ml/forecast/layered_points.py#L58) | A frozen blend with evidence for each learning stage. |
+| [`LayeredEnsemble`](../../src/falak_ml/forecast/layered_points.py#L59) | A frozen blend with evidence for each learning stage. |
 | [`LayeredQuantiles`](../../src/falak_ml/forecast/layered.py#L76) | Frozen two-stage ensemble, validation schedule and independent scores. |
 | [`LeakageWarning`](../../src/falak_ml/forecast/_input_leaks.py#L34) | An input matches answers that were not available at its known time. |
 | [`learning_rate_test`](../../src/falak_ml/forecast/learning_rate.py#L109) | Probes learning rates using training windows only. |
@@ -152,9 +152,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`IncrementalRegression.predict`](../../src/falak_ml/forecast/partial_updates.py#L247) | Predicts with the latest released history of each selected series. |
 | [`IncrementalRegression.snapshot`](../../src/falak_ml/forecast/partial_updates.py#L159) | Returns an independent forecaster for IDs at a common origin. |
 | [`IncrementalRegression.update`](../../src/falak_ml/forecast/partial_updates.py#L169) | Appends active observations and optionally starts new series. |
-| [`LayeredEnsemble.apply`](../../src/falak_ml/forecast/layered_points.py#L103) | Blends new candidate forecasts at one origin without retraining. |
-| [`LayeredEnsemble.load`](../../src/falak_ml/forecast/layered_points.py#L93) | Validates the archive and restores the ensemble without refitting. |
-| [`LayeredEnsemble.save`](../../src/falak_ml/forecast/layered_points.py#L87) | Writes a checked archive with frozen parameters and reports. |
+| [`LayeredEnsemble.apply`](../../src/falak_ml/forecast/layered_points.py#L104) | Blends new candidate forecasts at one origin without retraining. |
+| [`LayeredEnsemble.load`](../../src/falak_ml/forecast/layered_points.py#L94) | Validates the archive and restores the ensemble without refitting. |
+| [`LayeredEnsemble.save`](../../src/falak_ml/forecast/layered_points.py#L88) | Writes a checked archive with frozen parameters and reports. |
 | [`LayeredQuantiles.apply`](../../src/falak_ml/forecast/layered.py#L117) | Applies both layers to new base forecasts at or after cutoff. |
 | [`LayeredQuantiles.load`](../../src/falak_ml/forecast/layered.py#L107) | Validates the archive and restores the ensemble without refitting. |
 | [`LayeredQuantiles.save`](../../src/falak_ml/forecast/layered.py#L101) | Writes a checked archive with frozen parameters and reports. |

@@ -26,7 +26,7 @@ print(result.fits[result.fits.origin == result.cutoff])
 ```
 
 In the bundled example, ridge alone made the smallest mean absolute error
-(3.19), ahead of the stack (4.21), weekly repetition (4.23) and the last
+(3.19), ahead of the stack (4.23), weekly repetition (4.23) and the last
 observation (9.96). All four were scored on the same 48 target rows,
 including the stack's first four origins with equal weights. Compare scores
 before deciding which model to deploy.
@@ -37,6 +37,14 @@ candidates' arithmetic mean. A standardized ridge regression predicts this
 correction, which is added to the mean. Supply a cloneable scikit-learn
 regressor with `estimator=` to change the learner. Include preprocessing in
 its pipeline so that each fit estimates its own transformations.
+
+Series of very different size can share one fit. Each series is divided by
+its own size before the regression, and its correction is multiplied back.
+The size is the larger of two averages over the rows released so far: how far
+the candidates move from the last observation, and how far their mean misses.
+It works for values around or below zero, and a change of units in one series
+does not move the forecasts of the others. A new series in `apply` uses the
+size of its own forecasts.
 
 The correction can take the forecast outside the candidates' range. For a
 convex combination of point forecasts, see [learned weights](blends.md).

@@ -17,6 +17,7 @@ from falak_ml.forecast import _blends_grid
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _pooled_quantiles
 from falak_ml.forecast import _quantile_trees
+from falak_ml.forecast import _sized
 from falak_ml.forecast import _validation
 from falak_ml.forecast import automatic
 from falak_ml.forecast import distribution
@@ -30,6 +31,7 @@ _TREES = {
 }
 _Fit: TypeAlias = (
     base.BaseEstimator
+    | _sized.Sized
     | np.ndarray
     | _quantile_trees.QuantileTrees
     | _pooled_quantiles.PooledQuantiles
@@ -68,8 +70,11 @@ def fit_learner(
                 return stack_quantiles.fit(
                     points, actual, levels, sample_weight
                 )
-            inputs = points - rows["reference"].to_numpy()[:, None]
-            return base.clone(estimator).fit(inputs, actual - _center(points))
+            reference = rows["reference"].to_numpy()
+            changes = points - reference[:, None]
+            errors = actual - _center(points)
+            ids = rows["unique_id"].to_numpy()
+            return _sized.fit(estimator, changes, errors, ids, reference)
     except FloatingPointError as error:
         raise ValueError("Stack training exceeds float64") from error
 
@@ -88,10 +93,15 @@ def predict_learner(
     center = _center(points)
     if fitted is None:
         return center
-    reference = panel.rows["reference"].to_numpy()[positions]
+    rows = panel.rows.iloc[positions]
     try:
         with np.errstate(over="raise", invalid="raise"):
-            correction = fitted.predict(points - reference[:, None])
+            changes = points - rows["reference"].to_numpy()[:, None]
+            if isinstance(fitted, _sized.Sized):
+                ids = rows["unique_id"].to_numpy()
+                return center + fitted.predict(changes, ids)
+            # Fits from older files saw every series in its own units.
+            correction = fitted.predict(changes)
             return center + _arrays.numeric(
                 correction, center.shape, "correction"
             )
@@ -263,6 +273,8 @@ def stack(
         estimator: Cloneable regressor, defaulting to standardized ridge.
             Features are each model's predicted change from the reference.
             The response is the actual minus the mean candidate prediction.
+            Both are divided by the size of their series, measured on the
+            released rows, so that large and small series count alike.
         by: Subset of ("unique_id", "horizon"). Use () for a shared learner.
         min_samples: Released forecast rows required per group before fitting.
         candidates: Model names in feature order. Defaults to alphabetical

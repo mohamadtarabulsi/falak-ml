@@ -5,6 +5,7 @@ import dataclasses
 import functools
 
 import numpy as np
+import pandas as pd
 from sklearn import linear_model
 from sklearn import pipeline
 from sklearn import preprocessing
@@ -12,14 +13,25 @@ from sklearn import preprocessing
 from falak_ml.forecast import _balanced
 from falak_ml.forecast import _layered_archive as archive
 from falak_ml.forecast import _objective
+from falak_ml.forecast import _sized
 from falak_ml.forecast.persistence_schema import _fields
 from falak_ml.forecast.persistence_schema import _sequence
 
 
 def _encode(group):
     """Extracts learned arrays from the fixed scaler and ridge learner."""
-    scaler, ridge = group.ridge
+    learner = group.ridge
+    sizes = {}
+    if isinstance(learner, _sized.Sized):
+        sizes = {
+            "series": learner.sizes.index.tolist(),
+            "sizes": learner.sizes.tolist(),
+            "unit": float(learner.unit),
+        }
+        learner = learner.estimator
+    scaler, ridge = learner
     return {
+        **sizes,
         "mean": scaler.mean_.tolist(),
         "scale": scaler.scale_.tolist(),
         "variance": scaler.var_.tolist(),
@@ -45,9 +57,21 @@ def _votes(items, width):
     return np.array(values, dtype=np.int64)
 
 
+def _restore(learner, payload):
+    """Restores the size of each series, which older files did not use."""
+    series = _sequence(payload["series"])
+    sizes = archive.vector(payload["sizes"], len(series))
+    unit = archive.number(payload["unit"])
+    if len(set(series)) != len(series) or (sizes < 0).any() or unit <= 0:
+        raise ValueError("Invalid series sizes")
+    return _sized.Sized(learner, pd.Series(sizes, index=series), unit)
+
+
 def _decode(group, payload, width, full):
     """Repairs no invalid metadata and never creates user-selected classes."""
-    _fields(payload, "mean scale variance count coefficient bias first second")
+    names = "mean scale variance count coefficient bias first second"
+    sized = "unit" in payload
+    _fields(payload, names + " series sizes unit" * sized)
     scaler = preprocessing.StandardScaler()
     ridge = linear_model.Ridge(solver="svd")
     scaler.mean_ = archive.vector(payload["mean"], width)
@@ -66,8 +90,9 @@ def _decode(group, payload, width, full):
     ridge.coef_ = archive.vector(payload["coefficient"], width)
     ridge.intercept_ = archive.number(payload["bias"])
     ridge.n_features_in_ = width
+    learner = pipeline.make_pipeline(scaler, ridge)
     return group(
-        pipeline.make_pipeline(scaler, ridge),
+        _restore(learner, payload) if sized else learner,
         _votes(payload["first"], width),
         _votes(payload["second"], full),
     )

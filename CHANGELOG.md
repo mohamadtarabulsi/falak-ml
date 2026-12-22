@@ -119,6 +119,10 @@
 - A new guide, docs/from-autogluon.md, names the Falak call for every time
   series model, ensemble and preset of AutoGluon 1.6.4, for the common arguments
   and methods, and for the basics of TabularPredictor.
+- `forecast.stack` and the ridge layer of `layered_ensemble` now divide every
+  series by its own past size before the regression and multiply the correction
+  back. Large series no longer decide the correction of small ones, and models
+  saved earlier forecast as before.
 
 ## 0.7.0
 
