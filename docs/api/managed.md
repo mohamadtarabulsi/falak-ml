@@ -14,7 +14,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`auto_search`](../../src/falak_ml/forecast/_auto_search.py#L170) | Creates a balanced search over tabular estimators and input features. |
 | [`AutoForecast`](../../src/falak_ml/forecast/automatic.py#L25) | A selected forecast and its performance after selection. |
 | [`AutoResult`](../../src/falak_ml/forecast/autopilot.py#L26) | A forecast with everything that led to it. |
-| [`backtest`](../../src/falak_ml/forecast/runner.py#L261) | Scores historical origins only, with the same inputs as run. |
+| [`backtest`](../../src/falak_ml/forecast/runner.py#L278) | Scores historical origins only, with the same inputs as run. |
 | [`backtest_joint_classification`](../../src/falak_ml/forecast/joint_classification.py#L211) | Refits at successive origins with a fixed state domain. |
 | [`backtest_staggered`](../../src/falak_ml/forecast/staggered.py#L271) | Backtests pooled forecasts at selected dates or rolling origins. |
 | [`batch_size_test`](../../src/falak_ml/forecast/batch_size.py#L137) | Tests minibatch sizes on release-filtered neural training windows. |
@@ -48,7 +48,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedRegression`](../../src/falak_ml/forecast/_fitted_model.py#L30) | Forecasts with fixed weights and advances lags as observations arrive. |
 | [`forecast_new_items`](../../src/falak_ml/forecast/new_items.py#L134) | Forecasts new products from how earlier ones started. |
 | [`forecast_with_short_items`](../../src/falak_ml/forecast/short_items.py#L71) | Fits a pooled regression and keeps items with too little history. |
-| [`grid`](../../src/falak_ml/forecast/tuning.py#L84) | Builds a named model for each combination of factory arguments. |
+| [`grid`](../../src/falak_ml/forecast/tuning.py#L82) | Builds a named model for each combination of factory arguments. |
 | [`GroupedPanel`](../../src/falak_ml/forecast/grouped_panel.py#L108) | Grouped observations returned by read_grouped. |
 | [`hub_model`](../../src/falak_ml/forecast/hub.py#L93) | Selects a published pretrained model for a predictor or comparison. |
 | [`incremental_regression`](../../src/falak_ml/forecast/partial_updates.py#L294) | Copies fitted state to support partial updates and new series. |
@@ -78,7 +78,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`order_plan`](../../src/falak_ml/forecast/orders.py#L88) | Turns a demand forecast into an order for each item. |
 | [`OrderPlan`](../../src/falak_ml/forecast/orders.py#L26) | What to order today, item by item. |
 | [`PortfolioResult`](../../src/falak_ml/forecast/predictor_portfolio.py#L37) | A fitted blend and the earlier trial evidence used to select members. |
-| [`predict`](../../src/falak_ml/forecast/runner.py#L307) | Returns next-horizon point forecasts without historical evaluation. |
+| [`predict`](../../src/falak_ml/forecast/runner.py#L324) | Returns next-horizon point forecasts without historical evaluation. |
 | [`predict_from_store`](../../src/falak_ml/forecast/neural_store.py#L208) | Yields forecasts one history at a time with usual release checks. |
 | [`predict_staggered`](../../src/falak_ml/forecast/staggered.py#L212) | Forecasts beyond each series' own endpoint using pooled training. |
 | [`Predictor`](../../src/falak_ml/forecast/predictor.py#L27) | Train, compare, deploy and refresh a collection of pooled models. |
@@ -94,7 +94,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`refresh_predictor`](../../src/falak_ml/forecast/predictor_refresh.py#L14) | Selects fresh ensemble weights and refits the completed candidates. |
 | [`replay_predictor`](../../src/falak_ml/forecast/predictor_replay.py#L109) | Replays a fitted predictor across later forecast origins. |
 | [`Run`](../../src/falak_ml/forecast/runner.py#L28) | Historical predictions, their aggregate scores and next-period forecasts. |
-| [`run`](../../src/falak_ml/forecast/runner.py#L186) | Compares forecasters and predicts the next horizon with the same rules. |
+| [`run`](../../src/falak_ml/forecast/runner.py#L202) | Compares forecasters and predicts the next horizon with the same rules. |
 | [`run_independent`](../../src/falak_ml/forecast/independent.py#L90) | Compares local forecasts on series with different dates or frequencies. |
 | [`save_object`](../../src/falak_ml/forecast/objects.py#L60) | Saves any Python object, including your own classes and functions. |
 | [`save_regression`](../../src/falak_ml/forecast/persistence.py#L300) | Saves a fitted forecaster for prediction, updates and transfer. |
@@ -105,10 +105,10 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`SignalLimits`](../../src/falak_ml/forecast/limits.py#L125) | Frozen limits for individual series at a common cutoff and lead. |
 | [`StaggeredPredictor`](../../src/falak_ml/forecast/staggered_predictor.py#L104) | Trains a separate predictor at every distinct final forecast origin. |
 | [`TrainingBudget`](../../src/falak_ml/forecast/training_budget.py#L17) | Limits the size of each estimator's training design. |
-| [`tune`](../../src/falak_ml/forecast/tuning.py#L198) | Selects a single model, then refits it at each held-out origin. |
+| [`tune`](../../src/falak_ml/forecast/tuning.py#L188) | Selects a single model, then refits it at each held-out origin. |
 | [`tune_portfolio`](../../src/falak_ml/forecast/predictor_portfolio.py#L107) | Tunes separate model families before fitting a validation blend. |
 | [`tune_predictor`](../../src/falak_ml/forecast/predictor_tuning.py#L97) | Tunes recipes using the template's feature roles and loss. |
-| [`TuningResult`](../../src/falak_ml/forecast/tuning.py#L30) | Model selection and performance on later forecast origins. |
+| [`TuningResult`](../../src/falak_ml/forecast/tuning.py#L28) | Model selection and performance on later forecast origins. |
 
 ## Methods and properties
 
@@ -254,4 +254,4 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StaggeredPredictor.predict_quantiles`](../../src/falak_ml/forecast/staggered_predictor.py#L268) | Calibrates quantiles with errors available at each issue date. |
 | [`StaggeredPredictor.save`](../../src/falak_ml/forecast/staggered_predictor.py#L304) | Saves all fitted groups together using data-only member archives. |
 | [`StaggeredPredictor.validation_predictions`](../../src/falak_ml/forecast/staggered_predictor.py#L224) | Returns the rolling forecasts used for selection at each date. |
-| [`TuningResult.best_params`](../../src/falak_ml/forecast/tuning.py#L60) | Returns the winning settings when recorded. |
+| [`TuningResult.best_params`](../../src/falak_ml/forecast/tuning.py#L58) | Returns the winning settings when recorded. |

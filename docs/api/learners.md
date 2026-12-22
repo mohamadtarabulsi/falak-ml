@@ -28,7 +28,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`chronos_quantiles`](../../src/falak_ml/forecast/chronos.py#L184) | Builds a zero-shot quantile forecaster with lazy checkpoint loading. |
 | [`classification_scores`](../../src/falak_ml/forecast/classification_metrics.py#L174) | Scores predicted labels and probabilities by model. |
 | [`decomposable`](../../src/falak_ml/forecast/decomposable.py#L238) | Builds a regularized piecewise trend with dated seasonal effects. |
-| [`defaults`](../../src/falak_ml/forecast/baselines.py#L47) | Builds seasonal, ridge and randomized tree forecasts for one cycle. |
+| [`defaults`](../../src/falak_ml/forecast/baselines.py#L63) | Builds seasonal, ridge and randomized tree forecasts for one cycle. |
 | [`demand_model`](../../src/falak_ml/forecast/demand.py#L113) | Builds an adaptive forecast for daily nonnegative counts. |
 | [`distributed_model`](../../src/falak_ml/forecast/pooled.py#L332) | Builds a pooled regressor trained across Dask worker processes. |
 | [`ets`](../../src/falak_ml/forecast/smoothing.py#L96) | Fits an error, trend and seasonal innovations model. |
@@ -103,7 +103,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`run_classification`](../../src/falak_ml/forecast/classification.py#L178) | Backtests and refits direct multiclass forecasts at each origin. |
 | [`sample_quantiles`](../../src/falak_ml/forecast/joint.py#L70) | Converts each model's paths to linearly interpolated marginal quantiles. |
 | [`sarimax`](../../src/falak_ml/forecast/state_space.py#L200) | Fits one maximum-likelihood SARIMAX model per series. |
-| [`seasonal`](../../src/falak_ml/forecast/baselines.py#L13) | Repeats the last observed cycle independently for each series. |
+| [`seasonal`](../../src/falak_ml/forecast/baselines.py#L14) | Repeats the last observed cycle independently for each series. |
 | [`select_four_theta`](../../src/falak_ml/forecast/theta_selection.py#L216) | Selects a FourTheta model per series, using rolling forecasts by default. |
 | [`state_space_arima`](../../src/falak_ml/forecast/state_space.py#L262) | Fits local statsmodels ARIMA with trend terms in the regression. |
 | [`state_space_quantiles`](../../src/falak_ml/forecast/state_space.py#L330) | Returns marginal Gaussian quantiles conditional on fitted parameters. |

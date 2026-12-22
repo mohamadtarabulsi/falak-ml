@@ -185,7 +185,7 @@ def test_checks_overrides_and_models(mixed, options, message):
 
 def test_rejects_inconsistent_default_names(monkeypatch, mixed):
     lineups = iter([_LAST, {"other": forecast.seasonal(1)}])
-    monkeypatch.setattr(baselines, "defaults", lambda: next(lineups))
+    monkeypatch.setattr(baselines, "defaults", lambda season: next(lineups))
     with pytest.raises(ValueError, match="Inconsistent model names"):
         run_independent(
             mixed, frequencies={"NA": "W-SUN"}, horizon=1, windows=1

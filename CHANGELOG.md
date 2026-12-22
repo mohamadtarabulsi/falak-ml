@@ -130,6 +130,8 @@
 - `Predictor.fit_quantiles` works with gaps (`max_gap`), new series
   (`min_history`), series that stopped (`keep_ended`) and whole-number steps
   (`freq=1`).
+- `run`, `tune` and their default models take the usual season from the
+  calendar, such as 12 for months and 24 for hours, instead of always 7.
 
 ## 0.6.0
 

@@ -18,8 +18,6 @@ from falak_ml.forecast import _tuning_loss
 from falak_ml.forecast import _tuning_study
 from falak_ml.forecast import _tuning_trials
 from falak_ml.forecast import _validation
-from falak_ml.forecast import baselines
-from falak_ml.forecast import direction as classification
 from falak_ml.forecast import panel
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast import runner
@@ -187,14 +185,6 @@ def _check_loss(loss: Any, objective: _objective.Objective) -> None:
         )
 
 
-def _defaults(directional: bool) -> dict[str, abc.Callable]:
-    """Add a classifier when candidates are ranked by direction."""
-    models = baselines.defaults()
-    if directional:
-        models["classifier"] = classification.direction_model()
-    return models
-
-
 def tune(
     data: DataSource,
     models: abc.Mapping[str, abc.Callable] | None = None,
@@ -355,7 +345,12 @@ def tune(
         )
     else:
         if models is None:
-            models = _defaults(objective.track)
+            origins = _output.schedule(
+                prepared, horizon, windows, step, False, holdout
+            )
+            models = runner.usual_models(
+                prepared, origins[0], horizon, max_history, objective.track
+            )
         parameters = models.settings() if isinstance(models, _Grid) else {}
         models = _output.lineup(models)
         ranking = budget.evaluate(models, validate, failures=failures)

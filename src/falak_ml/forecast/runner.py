@@ -97,6 +97,21 @@ def forecast_windows(
     ]
 
 
+def usual_models(
+    data: panel.Panel,
+    origin: pd.Timestamp,
+    horizon: int,
+    max_history: int | None,
+    direction: bool,
+) -> dict[str, abc.Callable]:
+    """Builds the default models for the calendar and the earliest forecast."""
+    past, _ = data.window(origin, horizon, max_history=max_history)
+    models = baselines.usual(data.freq, past["ds"].nunique())
+    if direction:
+        models["classifier"] = directional.direction_model()
+    return models
+
+
 def evaluate(
     data: panel.Panel,
     models: _Models | None,
@@ -119,12 +134,6 @@ def evaluate(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Evaluates a prepared panel, optionally reserving the last windows."""
     objective = _objective.Objective(direction, metric, direction_penalty)
-    if objective.track and models is None:
-        models = baselines.defaults()
-        models["classifier"] = directional.direction_model()
-    lineup = _output.lineup(models)
-    if objective.track and ensemble and "vote" in lineup:
-        raise ValueError("vote is reserved when directional voting is enabled")
     if not isinstance(ensemble, bool) or not isinstance(select, bool):
         raise ValueError("ensemble and select must be booleans")
     if level is None and calibration_window is not None:
@@ -135,6 +144,13 @@ def evaluate(
             step = horizon
         horizon += output_chunk_shift
     origins = _output.schedule(data, horizon, windows, step, live, skip)
+    if models is None:
+        models = usual_models(
+            data, origins[0], horizon, max_history, objective.track
+        )
+    lineup = _output.lineup(models)
+    if objective.track and ensemble and "vote" in lineup:
+        raise ValueError("vote is reserved when directional voting is enabled")
     grids, matrices = zip(
         *visit(
             data,
@@ -210,7 +226,8 @@ def run(
         data: Table or data path with ds, y and optional unique_id,
             available_at, numeric future covariates and known_at.
         models: Named callables accepting history, future and keyword freq.
-            Defaults to seasonal, ridge and forest. Each call must fit afresh.
+            Defaults to seasonal, ridge and forest for the usual season of
+            freq, such as 24 hours. Each call must fit afresh.
         horizon: Number of scored periods starting at each origin.
         windows: Number of historical origins, ending at the last full horizon.
         step: Distance between historical origins. Defaults to horizon.

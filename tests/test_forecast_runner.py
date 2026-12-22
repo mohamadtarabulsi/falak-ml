@@ -284,6 +284,67 @@ def test_invalid_plan(kwargs):
         forecast.run(_data(), **options)
 
 
+def _cycle(freq, period, count):
+    """Repeats a cycle on a rising line without noise."""
+    dates = pd.date_range("2024-01-01", periods=count, freq=freq)
+    steps = np.arange(count)
+    return pd.DataFrame({"ds": dates, "y": 100.0 + 10 * (steps % period == 1)})
+
+
+@pytest.mark.parametrize(
+    "freq,period,count",
+    [("h", 24, 80), ("B", 5, 20), ("QS", 4, 20), ("MS", 12, 40)],
+)
+def test_default_models_use_the_season_of_the_calendar(freq, period, count):
+    data = _cycle(freq, period, count)
+    options = {"horizon": 3, "freq": freq, "windows": 2}
+    result = forecast.run(data, **options)
+    past = result.backtest.query("model == 'seasonal'")
+    np.testing.assert_array_equal(past["prediction"], past["actual"])
+    future = result.future.query("model == 'seasonal'")["prediction"]
+    # The next steps continue the cycle.
+    expected = 100.0 + 10 * (np.arange(count, count + 3) % period == 1)
+    np.testing.assert_array_equal(future, expected)
+    pd.testing.assert_frame_equal(
+        result.backtest,
+        forecast.run(data, forecast.defaults(period), **options).backtest,
+    )
+    best = forecast.tune(data, holdout=1, **options)
+    assert "seasonal" in set(best.validation["model"])
+    assert best.validation["mae"].min() == 0
+
+
+def test_default_models_without_two_cycles_or_a_season():
+    options = {"horizon": 2, "windows": 2}
+    weekly = _cycle("W-SUN", 4, 30)
+    last = forecast.predict(weekly, horizon=2, freq="W-SUN")
+    last = last.query("model == 'seasonal'")["prediction"]
+    assert (last == weekly["y"].iloc[-1]).all()
+    # One value has no rolling mean, so the regressions keep a longer window.
+    assert forecast.defaults(1)["ridge"].spec.windows == (7,)
+    # Hourly data needs 48 hours before the first forecast at row 46.
+    for count, season in ((51, 7), (52, 24)):
+        data = _cycle("h", 24, count)
+        pd.testing.assert_frame_equal(
+            forecast.backtest(data, freq="h", **options),
+            forecast.backtest(
+                data, forecast.defaults(season), freq="h", **options
+            ),
+        )
+    short = _cycle("h", 24, 80)
+    pd.testing.assert_frame_equal(
+        forecast.predict(short, horizon=2, freq="h", max_history=30),
+        forecast.predict(
+            short, forecast.defaults(7), horizon=2, freq="h", max_history=30
+        ),
+    )
+    daily = _data(12)
+    pd.testing.assert_frame_equal(
+        forecast.backtest(daily, **options),
+        forecast.backtest(daily, forecast.defaults(7), **options),
+    )
+
+
 def test_insufficient_history_and_overflow():
     with pytest.raises(ValueError, match="seasonal"):
         forecast.predict(_data(3), {"week": forecast.seasonal()}, horizon=1)

@@ -7,6 +7,7 @@ import pandas as pd
 from sklearn import ensemble
 
 from falak_ml.forecast import _validation
+from falak_ml.forecast.calendar_lags import seasonal_period
 from falak_ml.forecast.regression import regression
 
 
@@ -44,15 +45,35 @@ def seasonal(period: int = 7) -> abc.Callable:
     return repeat
 
 
+def usual(freq: str, rows: int) -> dict[str, abc.Callable]:
+    """Builds the default models for the usual season of a calendar.
+
+    Args:
+        freq: Frequency of the panel, such as "h" for a daily cycle.
+        rows: Periods before the first forecast. A longer season than a week
+            needs two full cycles there. Otherwise the season is 7 periods.
+    """
+    try:
+        season = seasonal_period(freq)
+    except ValueError:
+        season = 1
+    return defaults(season if season <= max(7, rows // 2) else 7)
+
+
 def defaults(season: int = 7) -> dict[str, abc.Callable]:
-    """Builds seasonal, ridge and randomized tree forecasts for one cycle."""
+    """Builds seasonal, ridge and randomized tree forecasts for one cycle.
+
+    A season of 1 repeats the last value. The regressions then summarize the
+    last 7 values.
+    """
     baseline = seasonal(season)
     lags = tuple(sorted({1, 2, season}))
+    window = 7 if season == 1 else season
     forest = ensemble.ExtraTreesRegressor(
         n_estimators=64, min_samples_leaf=2, random_state=42, n_jobs=1
     )
     return {
         "seasonal": baseline,
-        "ridge": regression(lags=lags, windows=(season,)),
-        "forest": regression(forest, lags=lags, windows=(season,)),
+        "ridge": regression(lags=lags, windows=(window,)),
+        "forest": regression(forest, lags=lags, windows=(window,)),
     }
