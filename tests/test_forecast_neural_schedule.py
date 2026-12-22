@@ -233,9 +233,14 @@ def test_scheduled_onnx(panel, tmp_path):
     )
 
 
-@pytest.mark.parametrize(
-    "callbacks", [None, [3], "stop", [lambda _: 1], [lambda _: np.bool_(False)]]
-)
+def test_numpy_booleans_from_callbacks(panel):
+    """A comparison of NumPy numbers answers like one of Python numbers."""
+    recipe = forecast.neural(context=4, epochs=3)
+    model = recipe.fit(panel, callbacks=[lambda e: np.float64(e.epoch) < 2])
+    assert model.training.epochs_run == 2
+
+
+@pytest.mark.parametrize("callbacks", [None, [3], "stop", [lambda _: 1]])
 def test_invalid_observers(panel, callbacks):
     with pytest.raises(ValueError, match="callback"):
         forecast.neural(context=4, epochs=1).fit(panel, callbacks=callbacks)

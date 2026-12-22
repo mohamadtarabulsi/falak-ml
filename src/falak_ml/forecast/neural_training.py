@@ -98,6 +98,8 @@ def notify(callbacks: Callbacks, event: Epoch) -> bool:
     stopped = False
     for callback in callbacks:
         response = callback(event)
+        if isinstance(response, np.bool_):
+            response = bool(response)
         if response is False:
             stopped = True
         elif response is not None and response is not True:
