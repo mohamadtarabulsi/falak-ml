@@ -279,6 +279,20 @@ def test_libraries_stay_off_the_network(web, tmp_path, runs):
     assert len(set(places)) == 1
 
 
+@pytest.mark.parametrize("chosen, used", [(None, "PASSIVE"), ("ACTIVE",) * 2])
+def test_waiting_threads_leave_the_processor_to_others(
+    chosen, used, tmp_path, runs, monkeypatch
+):
+    if chosen:
+        monkeypatch.setenv("OMP_WAIT_POLICY", chosen)
+    else:
+        monkeypatch.delenv("OMP_WAIT_POLICY", raising=False)
+    notes = tmp_path / "notes.json"
+    run = runs.start("look", {"notes": str(notes), "answer": {}}, long=False)
+    assert run.done.wait(10)
+    assert _facts(notes)["variables"]["OMP_WAIT_POLICY"] == used
+
+
 def test_a_module_beside_the_table_is_never_run(tmp_path, monkeypatch):
     marker = tmp_path / "ran"
     for name in ("pandas", "json", "falak_ml"):

@@ -64,7 +64,8 @@ def _environment(folder: str, web: bool) -> dict[str, str]:
     added["HF_HUB_DISABLE_TELEMETRY"] = "1"
     if not web:
         added |= {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
-    return {**os.environ, **added}
+    # Threads that wait must not hold up other programs on a busy computer.
+    return {"OMP_WAIT_POLICY": "PASSIVE", **os.environ, **added}
 
 
 class Run:
