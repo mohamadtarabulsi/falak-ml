@@ -31,7 +31,7 @@ _NOTHING = (
 )
 # The word "none" can be an answer, such as a product without a defect.
 # pylint: disable-next=protected-access
-_OPEN = {*_messy_text._BLANK, "#n/a", "n.a."} - {"none"}
+_OPEN = {*_messy_text._BLANK, *"–—", "#n/a", "n.a."} - {"none"}
 _FEWEST = 20
 _LEVEL = 0.8
 
@@ -47,18 +47,21 @@ def _apart(
     if target not in frame:
         raise ValueError(f"No column {target!r} in {list(frame)}")
     text = frame[target].astype(str).str.strip().mask(frame[target].isna(), "")
-    waits = text.str.lower().isin(_OPEN)
+    # Beside +, as in the result of a blood test, - is an answer.
+    marks = _OPEN.difference("-–—") if text.eq("+").any() else _OPEN
+    waits = text.str.lower().isin(marks)
     if (~waits).sum() < _FEWEST:
         raise ValueError(
             f"Only {(~waits).sum()} rows have a value in {target!r}. At least "
             f"{_FEWEST} are needed to learn from"
         )
-    marks, note = text[waits & text.ne("")], None
-    if len(marks):
-        used = ", ".join(marks.unique())
+    marked, note = text[waits & text.ne("")], None
+    if len(marked):
+        used = " or ".join(marked.unique())
         note = (
-            f"{len(marks):,} rows hold {used} in {target}, which counts as no "
-            "answer"
+            f"In {len(marked):,} of {len(frame):,} rows, {target} is {used}, "
+            "which counts as no answer. If it is an answer, replace it by "
+            "another word"
         )
     known, waiting = (
         frame[rows].reset_index(drop=True) for rows in (~waits, waits)
@@ -73,10 +76,11 @@ def _new(
     rows = _files.read(source, sheet)
     if rows.equals(frame):
         sheets = _files.sheets(source)
-        other = f" or, in new_sheet, one of {sheets}" if sheets else ""
+        other = f" or, in new_sheet, another of {sheets}" if sheets else ""
         raise ValueError(
-            "new_rows holds the same rows as file. Leave it out to predict the "
-            f"rows without {target!r}, or name another table{other}"
+            "The rows to predict are the same as the rows of file. Leave out "
+            f"new_rows and new_sheet to fill the blanks in {target!r}, or name "
+            f"another table{other}"
         )
     return rows.drop(columns=target, errors="ignore")
 
@@ -86,13 +90,14 @@ def _named(answers: pd.Series) -> pd.Series:
     names = answers.astype(str).str.strip()
     counts = names.value_counts()
     if counts.iat[-1] < 2:
-        text = names[_columns.read_numbers(names).isna().idxmax()]
+        odd = _columns.read_numbers(names).isna() | names.str.match(r"0\d")
         raise ValueError(
-            f"{names.name} holds text such as {_words.plain(text)!r}, so its "
-            "answers are learned as words, and each word must be in at least "
-            f"two rows. {_words.plain(counts.index[-1])!r} is in one. Ask the "
-            "user to clear the cells with text if the answers are numbers, or "
-            "those with rare words if not"
+            "Answers must be numbers, or words that are in at least two rows "
+            f"each. {names.name} holds {_words.plain(names[odd.idxmax()])!r}, "
+            "which is not read as a number, and "
+            f"{_words.plain(counts.index[-1])!r}, which is in one row only. "
+            "Ask the user to correct or clear such cells, and to write dates "
+            "as a number of days"
         )
     # Categories stay words, also where some of them are digits.
     return names.astype("category")
@@ -105,12 +110,16 @@ def _typed(answers: pd.Series) -> tuple[pd.Series, str | None, str | None]:
         The answers, the task if it is clear from amounts such as $1,250, and
         a note if the format of the numbers was a guess.
     """
+    # Some files give 1.0 instead of 1 if another cell is blank.
+    answers = _messy_text.whole(answers)
     plain = _columns.convert(answers.to_frame()).iloc[:, 0]
     if pd.api.types.is_numeric_dtype(plain) and plain.notna().all():
         return plain, None, None
     if _messy_text.looks_numeric(answers):
         amounts, _, note = _messy_text.numbers(answers)
-        if amounts.notna().all():
+        # A few amounts, such as 5% and 19%, are a choice between them.
+        few = amounts.nunique() < max(3, min(20, len(amounts) / 20))
+        if amounts.notna().all() and not few:
             return amounts, "regression", note
     return _named(answers), None, None
 

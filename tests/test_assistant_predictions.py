@@ -153,21 +153,20 @@ def _houses(write):
     return frame, price[100:]
 
 
-def _saved(found):
+def _saved(found, **options):
     """Opens the predictions as the user would."""
-    return pd.read_csv(
-        pathlib.Path(found["from_file"]["folder"]) / "predictions.csv"
-    )
+    folder = pathlib.Path(found["from_file"]["folder"])
+    return pd.read_csv(folder / "predictions.csv", **options)
 
 
 @pytest.mark.parametrize(
     "write, unit, near",
     [
         (lambda price: f"${price:,.0f}", 1, 9_000),
-        (lambda price: f"${round(price, -5):,.0f}", 1, 15_000),
+        (lambda price: f"${round(price, -4):,.0f}", 1, 15_000),
         (lambda price: f"{price / 1e4:.2f} %".replace(".", ","), 1e4, 9_000),
     ],
-    ids=["dollars", "few different prices", "percent with a comma"],
+    ids=["dollars", "rounded prices", "percent with a comma"],
 )
 @pytest.mark.usefixtures("quick")
 def test_amounts_are_predicted_as_numbers(tmp_path, write, unit, near):
@@ -180,28 +179,86 @@ def test_amounts_are_predicted_as_numbers(tmp_path, write, unit, near):
     assert np.abs(guess - price).mean() < near
 
 
-def test_a_word_among_amounts_is_named(tmp_path):
-    frame, _ = _houses(lambda price: f"({price:,.0f})")
-    frame.loc[7, "Price"] = "on request"
-    with pytest.raises(ValueError, match="Price holds text .* 'on request'"):
+@pytest.mark.usefixtures("quick")
+def test_points_can_separate_thousands(tmp_path):
+    """A rent of 850 € beside one of 1.250 € shows what the point means."""
+    frame, price = _houses(lambda price: f"{price / 150:,.0f} €")
+    frame["Price"] = frame["Price"].str.replace(",", ".")
+    found = _predict(tmp_path, frame, "Price")
+    note = "- Read Price with points between thousands, as in 1.250"
+    assert note in found["from_file"]["report"]
+    guess = _saved(found)["predicted Price"]
+    assert np.abs(guess - price / 150).mean() < 60
+
+
+@pytest.mark.parametrize(
+    "write, odd",
+    [
+        (lambda price: f"({price:,.0f})", "on request"),
+        (lambda price: f"{9 * price:,.2f}".translate({44: ".", 46: ","}), "VB"),
+        (lambda price: f"{price:.0f}", "07030"),
+    ],
+    ids=["brackets", "millions with a comma", "code"],
+)
+def test_the_cell_that_is_no_number_is_named(tmp_path, write, odd):
+    frame, _ = _houses(write)
+    frame.loc[7, "Price"] = odd
+    rule = "Answers must be numbers, or words that are in at least two rows"
+    with pytest.raises(ValueError, match=f"{rule} each. Price holds '{odd}',"):
         _predict(tmp_path, frame, "Price")
+
+
+def test_dates_are_no_answers(tmp_path):
+    frame, _ = _houses(lambda price: pd.Timestamp(int(price), unit="h"))
+    match = "Price holds '19.*-.*', which .* write dates as a number of days"
+    with pytest.raises(ValueError, match=match):
+        _predict(tmp_path, frame, "Price")
+
+
+@pytest.mark.usefixtures("quick")
+@pytest.mark.parametrize("kind", ["json", "parquet"])
+def test_whole_numbers_stay_whole_beside_blanks(tmp_path, kind):
+    frame = _customers()
+    truth = frame["Left"].eq("yes")
+    frame["Left"] = truth.astype(float).where(frame.index < 120)
+    path = tmp_path / f"customers.{kind}"
+    if kind == "json":
+        frame.to_json(path, orient="records")
+    else:
+        frame.to_parquet(path)
+    found = _learn(path, "Left")
+    report = found["from_file"]["report"]
+    assert "Predicts which of 2 classes Left is: 0, 1." in report
+    right = _saved(found)["predicted Left"] == truth[120:].to_numpy()
+    assert right.mean() > 0.7
 
 
 @pytest.mark.usefixtures("quick")
 def test_marks_for_unknown_answers_are_open(tmp_path):
     frame = _customers()
     truth = frame["Left"].copy()
-    frame.loc[120:, "Left"] = np.resize(["?", "N/A", "#N/A", "-", " "], 30)
+    frame.loc[120:, "Left"] = np.resize(["?", "N/A", "#N/A", "-", "—", ""], 30)
     found = _predict(tmp_path, frame, "Left")
     report = found["from_file"]["report"]
     assert "Predicts which of 2 classes Left is: no, yes." in report
-    assert "- 24 rows hold ?, N/A, #N/A, - in Left, which counts as" in report
+    marks = "Left is ? or N/A or #N/A or - or —, which counts as no answer."
+    assert f"- In 25 of 150 rows, {marks}" in report
     guess = _saved(found)["predicted Left"]
     assert (guess == truth[120:].to_numpy()).mean() > 0.7
 
 
 @pytest.mark.usefixtures("quick")
-@pytest.mark.parametrize("yes, no", [("2", "none"), ("07030", "10115")])
+@pytest.mark.parametrize(
+    "yes, no",
+    [
+        ("2", "none"),
+        ("+", "-"),
+        ("+", "–"),
+        ("5%", "19%"),
+        ("060 01", "810 00"),
+        ("07030", "10115"),
+    ],
+)
 def test_words_and_codes_that_can_be_answers_are_learned(tmp_path, yes, no):
     frame = _customers()
     truth = frame["Left"].map({"yes": yes, "no": no})
@@ -210,8 +267,7 @@ def test_words_and_codes_that_can_be_answers_are_learned(tmp_path, yes, no):
     classes = ", ".join(sorted([yes, no]))
     report = found["from_file"]["report"]
     assert f"Predicts which of 2 classes Left is: {classes}." in report
-    folder = pathlib.Path(found["from_file"]["folder"])
-    guess = pd.read_csv(folder / "predictions.csv", dtype=str)["predicted Left"]
+    guess = _saved(found, dtype=str)["predicted Left"]
     assert (guess == truth[120:].to_numpy()).mean() > 0.7
 
 
@@ -255,11 +311,11 @@ def test_new_rows_can_be_on_another_sheet(book, named):
 
 def test_training_rows_are_not_new_rows(book):
     path, _ = book
-    with pytest.raises(ValueError, match="same rows .*'Past', 'Now'"):
+    with pytest.raises(ValueError, match="the same as .*'Past', 'Now'"):
         _learn(path, "Left", sheet="Past", new_sheet="Past")
     frame = _customers()
     itself = str(path.parent / "customers.csv")
-    with pytest.raises(ValueError, match="same rows .* name another table$"):
+    with pytest.raises(ValueError, match="the same as .* name another table$"):
         _predict(path.parent, frame, "Left", new_rows=itself)
 
 
