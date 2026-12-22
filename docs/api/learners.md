@@ -36,7 +36,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_boosted_regression`](../../src/falak_ml/forecast/boosting.py#L213) | Fits tree boosters with chronological validation and native categories. |
 | [`fit_classification`](../../src/falak_ml/forecast/fitted_classification.py#L135) | Fits one pooled probability classifier per scored lead. |
 | [`fit_grouped_regression`](../../src/falak_ml/forecast/grouped_regression.py#L206) | Learn a pooled model with arbitrary combinations of grouping scopes. |
-| [`fit_harmonic`](../../src/falak_ml/forecast/harmonic.py#L186) | Fit one complete, regularly spaced sequence of released observations. |
+| [`fit_harmonic`](../../src/falak_ml/forecast/harmonic.py#L197) | Fit one complete, regularly spaced sequence of released observations. |
 | [`fit_joint_classification`](../../src/falak_ml/forecast/joint_classification.py#L183) | Learns conditional probabilities over legal combinations. |
 | [`fit_multivariate_classification`](../../src/falak_ml/forecast/multivariate_classification.py#L246) | Fits conditional classifiers to a panel of jointly released vectors. |
 | [`fit_n4sid`](../../src/falak_ml/forecast/n4sid.py#L158) | Identifies a discrete-time state-space system on a regular time grid. |
@@ -51,7 +51,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedStatsForecast`](../../src/falak_ml/forecast/statsforecast_fit.py#L27) | Holds independent local fits from fit_statsforecast(). |
 | [`four_theta`](../../src/falak_ml/forecast/four_theta.py#L191) | Builds a generalized four Theta model for each released series. |
 | [`grouped_backtest`](../../src/falak_ml/forecast/grouped_regression.py#L264) | Refit at successive origins and retain forecasts and realized outcomes. |
-| [`harmonic`](../../src/falak_ml/forecast/harmonic.py#L215) | Build a local multiple-seasonality exponential smoothing model. |
+| [`harmonic`](../../src/falak_ml/forecast/harmonic.py#L227) | Build a local multiple-seasonality exponential smoothing model. |
 | [`holt_winters`](../../src/falak_ml/forecast/winter.py#L114) | Build a per-series Holt-Winters point model. |
 | [`holt_winters_samples`](../../src/falak_ml/forecast/winter.py#L162) | Simulate Holt-Winters trajectories from the last observed state. |
 | [`hurdle_model`](../../src/falak_ml/forecast/hurdle.py#L47) | Forecasts expected demand from separate occurrence and size regressions. |

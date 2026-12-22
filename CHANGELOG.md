@@ -96,6 +96,10 @@
 - Prophet with country= or holidays= now stops with a clear message when the
   dates have a time zone other than UTC, because Falak reads them in UTC and
   holidays could land on the wrong day. The message says how to remove the zone.
+- forecast.harmonic and fit_harmonic now try up to 10 frequencies per cycle
+  instead of 3, which lowers the error on hourly and half-hourly data with sharp
+  peaks. Pass max_harmonics=3 for the old behaviour. Saved predictors keep their
+  setting.
 
 ## 0.7.0
 

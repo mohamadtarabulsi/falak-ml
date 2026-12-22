@@ -149,10 +149,10 @@ def _npts(fields):
 
 
 def _harmonic(fields):
-    periods, maximum, trends = fields["settings"]
+    periods, limits, trends = fields["settings"]
     return dict(
         periods=periods,
-        max_harmonics=maximum,
+        max_harmonics=limits[0] if len(limits) == 1 else None,
         trend=trends[0] if len(trends) == 1 else "auto",
     )
 
