@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+import functools
 import math
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ from falak_ml.forecast import _objective
 from falak_ml.forecast import _validation
 from falak_ml.forecast import distributed_cv
 from falak_ml.forecast import distributed_frame_cv as cv
+from falak_ml.forecast import distributed_tuning
 from falak_ml.forecast import scoring
 from falak_ml.forecast.fitted import _training_leads
 from falak_ml.forecast.pooled import _Pooled
@@ -123,11 +125,16 @@ def _validate(
     max_history: int | None,
     objective: _objective.Objective,
     checkpoint_dir: str | os.PathLike[str] | None,
+    steady: abc.Callable[[abc.Callable[[], Any]], tuple[Any, bool]],
 ) -> tuple[pd.DataFrame, tuple[str, ...]]:
     """Shares folds by default or checkpoints one candidate at a time."""
+
+    def run(candidates: dict, ranking: _objective.Objective) -> pd.DataFrame:
+        rows = cv._run(plan, candidates, schedule, interval, max_history)
+        return _score(rows, candidates, ranking, cutoff)
+
     if checkpoint_dir is None:
-        rows = cv._run(plan, plan.lineup, schedule, interval, max_history)
-        return _score(rows, plan.lineup, objective, cutoff), ()
+        return steady(functools.partial(run, plan.lineup, objective))[0], ()
 
     trials = _distributed_trial_cache.trials(
         Path(checkpoint_dir), plan, schedule, cutoff, interval, max_history
@@ -139,10 +146,10 @@ def _validate(
         summary = trial.read()
         if summary is None:
             candidate = {name: plan.lineup[name]}
-            rows = cv._run(plan, candidate, schedule, interval, max_history)
-            board = _score(rows, candidate, complete, cutoff)
+            board, kept = steady(functools.partial(run, candidate, complete))
             summary = board.to_dict("records")[0]
-            trial.write(summary)
+            if kept:
+                trial.write(summary)
         else:
             resumed.append(name)
         records.append(_record(name, [{name: summary}], objective))
@@ -219,6 +226,10 @@ def tune_distributed_frame(
     )
     items = list(plan.schedule.items())
     cutoff = items[windows][0]
+    client = next(iter(plan.lineup.values())).client
+    steady = functools.partial(
+        distributed_tuning._steady, client, distributed_tuning._threads(client)
+    )
     validation, resumed = _validate(
         plan,
         dict(items[:windows]),
@@ -227,11 +238,13 @@ def tune_distributed_frame(
         max_history,
         objective,
         checkpoint_dir,
+        steady,
     )
     name = validation["model"].iat[0]
     best = {name: plan.lineup[name]}
-    predictions = cv._run(
-        plan, best, dict(items[windows:]), interval, max_history
+    block = dict(items[windows:])
+    predictions, _ = steady(
+        lambda: cv._run(plan, best, block, interval, max_history)
     )
     return FrameTuningResult(
         name,

@@ -123,6 +123,9 @@ client. Each completed forecast is written atomically on the **client**.
 An interruption midway through a fit requires repeating that fit. Completed
 forecasts survive process restarts. Falak checks dimensions, a checksum
 and finite values before reuse. Incomplete or invalid records are rebuilt.
+Fewer workers can choose other trees. A forecast made while a worker was
+replaced is therefore made once more. If a worker left for good or joined,
+the forecast counts for that search but is not saved.
 
 The cache key covers the visible training history, historical release
 metadata, forecast dates and known inputs, model settings, software versions,

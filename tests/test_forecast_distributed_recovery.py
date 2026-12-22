@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Tests distributed search interruption, final fit recovery and deployment."""
 
+import time
 from unittest import mock
 
 import numpy as np
@@ -145,6 +146,33 @@ def test_failed_search_then_final_fit_retry(cluster, client, tmp_path):
             pd.testing.assert_frame_equal(recovered.fitted.predict(), expected)
     offline = load_distributed(first.model_path)
     pd.testing.assert_frame_equal(offline.predict(), expected)
+
+
+def test_forecasts_from_other_workers_are_not_saved(cluster, client, tmp_path):
+    """A second worker joins in the validation fold and leaves at the end."""
+    models = {"model": _model(client)}
+    model_type = type(models["model"])
+    predict = model_type.__call__
+
+    def join(model, *args, **kwargs):
+        forecasts = predict(model, *args, **kwargs)
+        cluster.scale(2)
+        client.wait_for_workers(2, timeout=30)
+        return forecasts
+
+    try:
+        with mock.patch.object(model_type, "__call__", join):
+            other = _run(tmp_path, models)
+    finally:
+        cluster.scale(1)
+        while len(client.nthreads()) > 1:
+            time.sleep(0.05)
+    assert other.model_path.is_file()
+    assert not any(tmp_path.glob("*.fvpred"))
+    # The model file belongs to the result. A later search trains its own.
+    again = _run(tmp_path, models)
+    assert again.model_path != other.model_path
+    assert _run(tmp_path, models).model_path == again.model_path
 
 
 @pytest.mark.parametrize("xgboost", [False, True])

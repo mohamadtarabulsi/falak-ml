@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+import functools
 import hashlib
 import importlib
 from importlib import metadata
@@ -16,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml import _output as files
+from falak_ml.forecast import _distributed_ranks
 from falak_ml.forecast import _distributed_xgboost as xgb
 from falak_ml.forecast import _output
 from falak_ml.forecast import panel
@@ -66,6 +68,31 @@ def _encode(data: Any) -> bytes:
     ).encode("ascii")
 
 
+def _threads(client: Any) -> list[int]:
+    """Lists the thread counts that LightGBM trees depend on."""
+    return sorted(client.nthreads().values())
+
+
+def _steady(
+    client: Any, threads: list[int], job: abc.Callable[[], Any]
+) -> tuple[Any, bool]:
+    """Runs a job and tells if the workers named in its key did all of it.
+
+    Fewer workers can choose other trees. A job that saw a worker stop runs
+    again once it is replaced. Without a replacement the result still counts,
+    but a saved score would come back later as if the whole cluster had
+    produced it.
+    """
+    before = client.nthreads()
+    result = job()
+    if client.nthreads() != before:
+        before = _distributed_ranks.restored(client, len(threads))
+        if sorted(before.values()) == threads:
+            result = job()
+    kept = sorted(before.values()) == threads and client.nthreads() == before
+    return result, kept
+
+
 def _configuration(model: _Pooled, versions: dict) -> bytes:
     """Fingerprints training settings independently of scheduler addresses."""
     if type(model) is not _Pooled:
@@ -95,7 +122,7 @@ def _configuration(model: _Pooled, versions: dict) -> bytes:
             + ("-log1p" if model.log1p else "")
             + (f"-diff{model.differences}" if model.differences else ""),
             versions,
-            sorted(model.client.nthreads().values()),
+            _threads(model.client),
             model.partitions,
             model.calendar,
             dataclasses.asdict(model.spec),
@@ -175,6 +202,7 @@ class _Candidate:
     model: _Pooled
     configuration: bytes
     directory: Path
+    threads: list[int]
 
     def __call__(
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
@@ -184,9 +212,14 @@ class _Candidate:
         path = self.directory / f"{key.hex()}.fvpred"
         values = _read(path, key, len(grid))
         if values is None:
-            forecasts = self.model(history, future, freq=freq)
+            forecasts, kept = _steady(
+                self.model.client,
+                self.threads,
+                functools.partial(self.model, history, future, freq=freq),
+            )
             values = _output.aligned(grid, forecasts)
-            _write(path, key, values)
+            if kept:
+                _write(path, key, values)
         return grid.assign(prediction=values)
 
     def fit(
@@ -216,9 +249,20 @@ class _Candidate:
             except (FileNotFoundError, ValueError):
                 continue
 
-        fitted = fit_distributed(
-            rows, model, freq=series.freq, known=series.known, horizon=horizon
+        fitted, kept = _steady(
+            model.client,
+            self.threads,
+            lambda: fit_distributed(
+                rows,
+                model,
+                freq=series.freq,
+                known=series.known,
+                horizon=horizon,
+            ),
         )
+        if not kept:
+            # The file is still the result, but no later run looks for it.
+            key = hashlib.sha256(key).digest()
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             staging = Path(temporary) / "model"
             fitted.save(staging, data_only=True)
@@ -285,7 +329,12 @@ def tune_distributed(
     _dependencies()
     versions = {name: metadata.version(name) for name in _PACKAGES}
     cached = {
-        name: _Candidate(model, _configuration(model, versions), directory)
+        name: _Candidate(
+            model,
+            _configuration(model, versions),
+            directory,
+            _threads(model.client),
+        )
         for name, model in lineup.items()
     }
     directory.mkdir(parents=True, exist_ok=True)

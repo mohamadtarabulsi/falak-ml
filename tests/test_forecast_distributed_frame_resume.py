@@ -2,11 +2,13 @@
 """Recovery of completed trials across Dask clusters and ranking changes."""
 
 import contextlib
+import time
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import _distributed_ranks as ranks
 from falak_ml.forecast import distributed_frame_cv as cv
 from falak_ml.forecast.distributed_frame_tuning import (
     tune_distributed_frame,
@@ -130,6 +132,59 @@ def test_restart_on_new_workers(monkeypatch, tmp_path):
         assert again.holdout["mae"].iat[0] > result.holdout["mae"].iat[0]
         held_out = client.compute(again.predictions).result()
         assert held_out["actual"].max() >= 100
+
+
+def test_scores_from_other_workers_are_not_saved(monkeypatch, tmp_path):
+    """A worker leaves in the first trial and is missing in the second."""
+    run = cv._run  # pylint: disable=protected-access
+    data = _panel()
+    with _cluster() as client:
+
+        def leave(*args):
+            rows = run(*args)
+            if len(client.nthreads()) == 2:
+                client.retire_workers([min(client.nthreads())])
+            return rows
+
+        monkeypatch.setattr(cv, "_run", leave)
+        monkeypatch.setattr(ranks, "_RETURN", 0.0)
+        result = _search(data, _models(client), tmp_path)
+        assert len(client.nthreads()) == 1
+        assert set(result.validation["model"]) == {"small", "large"}
+        assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("saved", [True, False])
+def test_replaced_worker_repeats_the_step(monkeypatch, tmp_path, saved):
+    """Gives the uninterrupted answer when a worker is replaced."""
+    run = cv._run  # pylint: disable=protected-access
+    data = _panel()
+    calls = []
+    folder = tmp_path if saved else None
+    monkeypatch.setattr(ranks, "_RETURN", 600.0)
+    with _cluster() as client:
+        expected = _search(data, _models(client), None)
+
+        def replace(plan, lineup, *args):
+            rows = run(plan, lineup, *args)
+            calls.append(tuple(lineup))
+            if len(calls) % 2:
+                client.cluster.scale(1)
+                while len(client.nthreads()) > 1:
+                    time.sleep(0.05)
+                client.cluster.scale(2)
+            return rows
+
+        monkeypatch.setattr(cv, "_run", replace)
+        result = _search(data, _models(client), folder)
+        steps = [("small",), ("large",)] if saved else [("small", "large")]
+        steps.append((expected.best_model,))
+        assert calls == [step for step in steps for _ in range(2)]
+        assert len(list(tmp_path.iterdir())) == 2 * saved
+        for name in ("validation", "holdout"):
+            pd.testing.assert_frame_equal(
+                getattr(result, name), getattr(expected, name)
+            )
 
 
 def test_invalidations(monkeypatch, tmp_path):

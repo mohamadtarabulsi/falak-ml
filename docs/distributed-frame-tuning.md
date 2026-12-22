@@ -82,6 +82,14 @@ errors. An interrupted candidate starts again at its first validation fold.
 Missing or corrupt entries trigger a fresh fit. `result.resumed` lists
 the candidate names whose scores came from disk.
 
+A stopped worker does not end the search. The interrupted fit starts again,
+as [described here](distributed-frame.md#when-a-worker-stops). If a worker
+was replaced during a candidate or during the held-out block, that step runs
+once more, because fewer workers can choose slightly different trees. The
+answer is then the same as without the failure. If no replacement comes
+within a minute, the scores count for this search but are not saved. They
+must not come back later as scores of the full cluster.
+
 Workers perform an extra pass over validation windows to check release
 times and fingerprint the inputs. Cache keys cover the candidate name
 and recipe, package versions, worker thread counts, shard layout, fold
