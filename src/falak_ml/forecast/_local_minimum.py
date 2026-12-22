@@ -134,6 +134,13 @@ def neural(recipe) -> int:
     )
 
 
+def _searched(validation: int | None) -> Requirement:
+    """Adds the observations that an ARIMA search reserves, if any."""
+    if validation is None:
+        return Requirement(3)
+    return Requirement(2, windows=1, width=validation, check_known=True)
+
+
 def resolve(
     name: str, recipe, options: dict, *, series: int = 2, known: int = 0
 ) -> Requirement | None:
@@ -143,9 +150,7 @@ def resolve(
             return Requirement(1)
         return Requirement(1, windows=recipe.windows, step=recipe.step)
     if name == "auto_arima":
-        return Requirement(
-            2, windows=1, width=options["validation"], check_known=True
-        )
+        return _searched(options["validation"])
     if name == "auto_mfles":
         search = recipe.search
         return Requirement(

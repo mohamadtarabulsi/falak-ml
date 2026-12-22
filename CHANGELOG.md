@@ -64,6 +64,11 @@
   The mean scaled error on half-hourly electricity demand falls from 1.01 to
   0.29. `mfles` has a new setting `level_after` and accepts
   `fourier_order=None`, and saved models keep their forecasts.
+- `auto_arima` and its quantile and sample versions now fit 18 common models to
+  the whole history and keep the one with the lowest AICc. The mean scaled error
+  on random M4 series falls from 1.12 to 0.95 for monthly and from 1.29 to 1.16
+  for quarterly data. Set `validation` to choose on reserved observations as
+  before; saved models keep their forecasts.
 
 ## 0.7.0
 

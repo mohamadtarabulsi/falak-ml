@@ -99,7 +99,7 @@ def _smoothing(method):
 
 def _arima(candidates, max_iter, validation):
     """Distinguishes a single ARIMA specification from the automatic grid."""
-    if validation:
+    if len(candidates) > 1:
         return "auto_arima", {
             "period": candidates[-1].season[-1] or None,
             "max_iter": max_iter,

@@ -125,7 +125,7 @@ from falak_ml import forecast
 
 models = {
     "weekly": forecast.arima((1, 0, 1), seasonal_order=(0, 1, 0, 7)),
-    "search": forecast.auto_arima(period=7, validation=14),
+    "search": forecast.auto_arima(period=7),
 }
 print(forecast.predict("examples/daily.csv", models, horizon=7))
 ```
@@ -136,20 +136,30 @@ at zero. Partial correlations constrain the AR and MA polynomials. The
 forecast includes any gap between the last observation and the origin.
 Pass only covariates known in advance, such as a published holiday schedule.
 
-`auto_arima` reserves the last `validation` released observations of each
-series, ranks a small set of models by multi-step MAE, then refits the winner
-on all released observations. Candidates include a random walk with or
-without drift, a mean, AR(1), AR(2), MA(1), ARMA(1,1), ARIMA(0,1,1) and
-ARIMA(1,1,0). Specifying `period` adds seasonal differences with and without
-drift, seasonal AR(1) and seasonal IMA(1,1). Orders requiring more history
-than the selection prefix provides are skipped. Use `forecast.tune` for
-custom order grids and a final holdout.
+`auto_arima` fits a list of common models to the released history of each
+series and keeps the one with the lowest corrected Akaike information
+criterion (AICc). The list has a random walk and a mean, AR(1), AR(2),
+ARMA(1,1), ARIMA(0,1,1), ARIMA(0,1,2), ARIMA(1,1,1) and ARIMA(2,1,2). Specifying
+`period` adds seasonal differences alone and together with a moving level or
+an AR(1), and seasonal AR(1) and ARMA(1,1). A model that needs more than half
+of the history for its lags is left out. Use `forecast.tune` for custom
+order grids and a final holdout.
 
-The search replays publication times at the start of the validation tail.
-If a target was still unpublished then, the training prefix ends before
-that row. Each candidate forecasts across the gap, but only the validation
-tail contributes to its score. Known inputs up to the end of the tail must
-have been published strictly before the inner origin.
+AutoARIMA in [StatsForecast](statsforecast-models.md) is about as accurate and
+takes longer. On randomly picked series of the M4 competition the mean absolute
+scaled error of `auto_arima` against AutoARIMA is 1.16 against 1.18 for 240
+quarterly series, 0.95 against 0.98 for 240 monthly ones and 1.10 against
+1.11 for 120 daily ones.
+
+Set `validation` to choose by forecast errors instead. Falak then reserves so
+many released observations of each series, ranks 13 simpler models by their
+multi-step MAE and refits the winner on all released observations. This was
+better for hourly series with less than three days of history. The search
+replays publication times at the start of the validation tail. If a target
+was still unpublished then, the training prefix ends before that row. Each
+candidate forecasts across the gap, but only the validation tail contributes
+to its score. Known inputs up to the end of the tail must have been published
+strictly before the inner origin.
 
 With `backtest` or `Predictor`, provide `available_at` for delayed targets
 and `known_at` for regressors. If you call the model directly, attach
@@ -166,8 +176,8 @@ predictions = model(history, inputs, freq="D")
 ```
 
 Without `forecast_releases`, direct calls assume each target was published
-on its observation date. Direct calls with regressors require
-`forecast_known_at`. Supply only future values known at the outer origin.
+on its observation date. Direct calls with regressors and `validation`
+require `forecast_known_at`. Supply only future values known at the outer origin.
 If the first future dates bridge a publication gap, set
 `future.attrs["forecast_origin"]` to the first date you will score.
 Otherwise the first future date is the forecast origin.

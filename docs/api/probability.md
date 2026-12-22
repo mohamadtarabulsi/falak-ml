@@ -12,7 +12,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`arima_quantiles`](../../src/falak_ml/forecast/arima_distribution.py#L161) | Returns marginal Gaussian quantiles for fixed native ARIMA orders. |
 | [`arima_samples`](../../src/falak_ml/forecast/arima_distribution.py#L129) | Builds dependent paths for each series using a fixed ARIMA order. |
 | [`asymmetric_intervals`](../../src/falak_ml/forecast/asymmetric.py#L78) | Estimates two signed residual quantiles from earlier releases. |
-| [`auto_arima_quantiles`](../../src/falak_ml/forecast/arima_distribution.py#L204) | Returns Gaussian quantiles after native auto_arima order selection. |
+| [`auto_arima_quantiles`](../../src/falak_ml/forecast/arima_distribution.py#L203) | Returns Gaussian quantiles after native auto_arima order selection. |
 | [`auto_arima_samples`](../../src/falak_ml/forecast/arima_distribution.py#L182) | Returns paths from a selected and refitted native ARIMA per series. |
 | [`auto_ces_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L133) | Simulates paths through the complex states selected by auto_ces. |
 | [`auto_ets_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L108) | Selects one ETS structure per series then simulates as in ets_samples. |

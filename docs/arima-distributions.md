@@ -35,7 +35,7 @@ data.loc[data.index[-7:], "y"] = np.nan
 
 bands = {
     "fixed": forecast.arima_quantiles((0, 1, 1)),
-    "selected": forecast.auto_arima_quantiles(period=7, validation=7),
+    "selected": forecast.auto_arima_quantiles(period=7),
 }
 history = forecast.probabilistic(
     data, bands, known=("promo",), horizon=7, windows=4
@@ -49,12 +49,11 @@ illustrate the workflow. Use more origins to estimate coverage reliably.
 
 The fixed model accepts the same `order`, `seasonal_order`, `constant`
 and `max_iter` as `arima`. The automatic versions select an order per
-series by mean absolute error over the last `validation` released targets,
-then refit on all released targets at each origin. The search, fit and
-Gaussian median match `auto_arima` for the same inputs. Both the backtest
-and the inner order search replay target and regressor publication times.
-See [automatic ARIMA](statistical.md) for the metadata needed on direct
-calls with regressors.
+series at each origin. The search, fit and Gaussian median match `auto_arima`
+for the same inputs. The backtest replays target and regressor publication
+times, and so does the search when you set `validation`. See
+[automatic ARIMA](statistical.md#arima-with-future-inputs) for the search and
+for the metadata needed on direct calls with regressors.
 
 ## Estimate the total for next week
 
