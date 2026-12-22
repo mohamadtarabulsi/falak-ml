@@ -30,7 +30,7 @@ print(result.future.head())
 
 On the bundled two-series example, each model forecast 42 held-out daily
 values across three weekly windows. Mean absolute error in the original
-units was 3.318 for Exp, 3.339 for FourTheta, 3.398 for AutoTheta and
+units was 3.331 for Exp, 3.363 for FourTheta, 3.429 for AutoTheta and
 4.167 for the weekly baseline. Use more origins and a separate final
 holdout when choosing a model for your own data.
 
@@ -44,6 +44,8 @@ holdout when choosing a model for your own data.
   Falak divides by a seasonal profile for positive histories and subtracts
   a profile when the series contains zeros or negative values.
   Use `seasonality="additive"` to always subtract.
+- The profile uses the whole history. `legacy=True` leaves out the first
+  and last half cycle, as [version 0.7 did](theta.md).
 - `theta=0` extrapolates the trend. `theta=1` applies simple exponential
   smoothing alone. The default `theta=2` gives the trend and smoothed
   line equal weight.

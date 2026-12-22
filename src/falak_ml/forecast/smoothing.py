@@ -45,9 +45,11 @@ _FORMS = {
 _ADDED = {
     "auto_ets": {"forms": "all", "max_history": None},
     "auto_ets_samples": {"forms": "all", "max_history": None},
-    "auto_theta": {"max_history": None},
-    "theta_quantiles": {"max_history": None},
-    "theta_samples": {"max_history": None},
+    "auto_theta": {"max_history": None, "legacy": True},
+    "four_theta": {"legacy": True},
+    "select_four_theta": {"legacy": True},
+    "theta_quantiles": {"max_history": None, "legacy": True},
+    "theta_samples": {"max_history": None, "legacy": True},
 }
 
 
@@ -205,6 +207,7 @@ def upgrade(descriptor: dict) -> dict:
     """Adds the settings that models saved by 0.6.0 do not have yet.
 
     Automatic ETS models compared all forms, and all models read all rows.
+    Theta models left the ends of the history out of the season.
     """
     name, parameters = descriptor["name"], descriptor["parameters"]
     if name == "local_fallback" and parameters["model"]["name"] != name:

@@ -109,6 +109,8 @@ class _FourThetaSearch(ForecasterBase):
     metric: str
     normalize: bool
     alpha: float | None
+    # Searches pickled by version 0.7 have no such field.
+    legacy: bool = True
 
     def _evaluate(self, values, horizon, cuts, settings):
         """Fits each inner prefix and refits on the entire outer history."""
@@ -117,6 +119,7 @@ class _FourThetaSearch(ForecasterBase):
             period=self.period,
             normalize=self.normalize,
             alpha=self.alpha,
+            legacy=self.legacy,
         )
         errors = []
         with np.errstate(over="raise", invalid="raise", divide="raise"):
@@ -174,6 +177,7 @@ class _FourThetaSearch(ForecasterBase):
                         period=self.period,
                         normalize=self.normalize,
                         alpha=self.alpha,
+                        legacy=self.legacy,
                         fitted=True,
                     )
                 fits.append(best[: len(values)])
@@ -223,6 +227,7 @@ def select_four_theta(
     metric: str = "mae",
     normalize: bool = True,
     alpha: float | None = None,
+    legacy: bool = False,
 ) -> _FourThetaSearch:
     """Selects a FourTheta model per series, using rolling forecasts by default.
 
@@ -236,6 +241,7 @@ def select_four_theta(
         metric: "mae" or "rmse", pooled over validation or fitted errors.
         normalize: Rescale each training prefix before fitting.
         alpha: Fixed smoothing rate or None to fit on each training prefix.
+        legacy: Estimate the season as version 0.7 did, see four_theta.
 
     Returns:
         A point forecaster with scores and fitted_values methods, both taking
@@ -248,7 +254,7 @@ def select_four_theta(
         ValueError: Invalid grid, smoothing or window options, insufficient
             released history at prediction time, or no valid model.
     """
-    four_theta(period=period, normalize=normalize, alpha=alpha)
+    four_theta(period=period, normalize=normalize, alpha=alpha, legacy=legacy)
     if (
         not isinstance(thetas, (abc.Sequence, np.ndarray))
         or isinstance(thetas, np.ndarray)
@@ -268,5 +274,5 @@ def select_four_theta(
     if step is not None:
         step = _validation.positive(step, "step")
     return _FourThetaSearch(
-        grid, period, windows, step, metric, normalize, alpha
+        grid, period, windows, step, metric, normalize, alpha, legacy
     )

@@ -118,7 +118,12 @@ normalizes values before squaring and raises an error for a zero scale.
 [FourTheta fit](https://github.com/unit8co/darts/blob/0.48.1/darts/models/forecasting/theta.py#L320-L414)
 and [model selection](https://github.com/unit8co/darts/blob/0.48.1/darts/models/forecasting/theta.py#L455-L522).
 Falak blends positive components in log space, checks the release calendar
-and offers RMSE alongside rolling validation.
+and offers RMSE alongside rolling validation. It divides by the largest
+absolute value instead of the mean, fits the smoothing rate itself and gives
+the ends of the history less weight in the seasonal effects if they scatter
+more. Its line through the last cycle of the trend follows the idea of
+[`extrapolate_trend`](https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.seasonal_decompose.html)
+in statsmodels, which Darts uses. No statsmodels code is included.
 
 `src/falak_ml/forecast/classical.py` adapts
 [Prophet.predict_raw](https://github.com/unit8co/darts/blob/0.48.1/darts/models/forecasting/prophet_model.py)

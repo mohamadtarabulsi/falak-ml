@@ -49,11 +49,20 @@ and a bounded local search cover smoothing coefficients from 0.0001 to
 With `period > 1` and at least two cycles, the default adjustment activates
 when the lag-period autocorrelation exceeds a one-sided 95% Bartlett
 threshold. Set `seasonality=True` to force adjustment on a nonconstant
-history with at least two cycles, or `False` to disable it. Seasonal effects
-come from phase averages relative to a centered moving average.
+history with at least two cycles, or `False` to disable it.
 Multiplicative adjustment requires positive values. Other histories use
 additive adjustment. To always use additive effects, pass
 `decomposition="additive"`.
+
+A seasonal effect is the average gap between the values at one position in
+the cycle and a moving average over one cycle. That average needs half a
+cycle on each side. A straight line through its nearest cycle continues it to
+both ends of the history, so the oldest and newest values count too. If the
+values at an end lie further from the line than usual, that end counts less.
+
+`legacy=True` leaves out both ends, like version 0.7 and the Theta
+models of StatsForecast. Predictors saved by version 0.7 keep doing that and
+forecast the same as before.
 
 `ThetaFit.interval` propagates independent Gaussian innovations through the
 level and any dynamic trend updates, using the fitted MSE as innovation

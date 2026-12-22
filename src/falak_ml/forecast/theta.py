@@ -11,6 +11,7 @@ from scipy import optimize, signal, special
 
 from falak_ml.forecast._types import Forecaster
 from falak_ml import _arrays
+from falak_ml.forecast import _theta_season
 from falak_ml.forecast import _validation
 from falak_ml.forecast._sample_panel import Sampling
 from falak_ml.forecast.smoothing import _local
@@ -18,7 +19,7 @@ from falak_ml.forecast.smoothing import _local
 _MODELS = ("STM", "DSTM", "OTM", "DOTM")
 
 
-def _check(period, model, decomposition, seasonality, max_history):
+def _check(period, model, decomposition, seasonality, max_history, legacy):
     """Validates settings before the first forecast origin."""
     period = _validation.positive(period, "period")
     if model is not None and model not in _MODELS:
@@ -27,6 +28,8 @@ def _check(period, model, decomposition, seasonality, max_history):
         raise ValueError("Expected additive or multiplicative decomposition")
     if seasonality is not None and not isinstance(seasonality, bool):
         raise ValueError("seasonality must be a bool or None")
+    if not isinstance(legacy, bool):
+        raise ValueError("legacy must be a bool")
     if period == 1 and seasonality:
         raise ValueError("Forced seasonality requires period >= 2")
     if max_history is not None:
@@ -34,51 +37,6 @@ def _check(period, model, decomposition, seasonality, max_history):
         if max_history < 4:
             raise ValueError("max_history must be at least 4")
     return period, max_history
-
-
-def _significant(values, period):
-    """Checks lag-period autocorrelation against a Bartlett approximation."""
-    centered = values - np.mean(values)
-    products = signal.correlate(centered, centered)[len(values) - 1 :]
-    acf = products[1 : period + 1] / products[0]
-    tolerance = np.sqrt((1 + 2 * np.sum(acf[:-1] ** 2)) / len(values))
-    return acf[-1] > special.ndtri(0.95) * tolerance
-
-
-def _adjust(values, period, decomposition, seasonality):
-    """Removes a centered moving-average seasonal profile if requested."""
-    if seasonality and len(values) < 2 * period:
-        raise ValueError("Forced seasonality needs at least two cycles")
-    if (
-        period == 1
-        or seasonality is False
-        or len(values) < 2 * period
-        or np.ptp(values) == 0
-        or (seasonality is None and not _significant(values, period))
-    ):
-        return values, np.zeros(1), False
-
-    weights = np.ones(period) / period
-    if period % 2 == 0:
-        weights = np.convolve(weights, [0.5, 0.5])
-    trend = signal.convolve(values, weights, mode="valid")
-    index = np.arange(len(values))
-    middle = index[period // 2 : -(period // 2)]
-    multiplicative = (
-        decomposition == "multiplicative"
-        and values.min() > 0
-        and trend.min() > 0
-    )
-    deviations = (
-        values[middle] / trend if multiplicative else values[middle] - trend
-    )
-    phase = middle % period
-    effect = np.bincount(phase, deviations) / np.bincount(phase)
-    if multiplicative:
-        effect /= effect.mean()
-        return values / effect[index % period], effect, True
-    effect -= effect.mean()
-    return values - effect[index % period], effect, False
 
 
 def _lines(values):
@@ -282,6 +240,7 @@ def fit_theta(
     decomposition: str = "multiplicative",
     seasonality: bool | None = None,
     max_history: int | None = None,
+    legacy: bool = False,
 ) -> ThetaFit:
     """Fits a Theta model to one regularly sampled released history.
 
@@ -293,12 +252,14 @@ def fit_theta(
             nonpositive data, multiplicative falls back to additive.
         seasonality: Force, disable or automatically test seasonal adjustment.
         max_history: Most observations to learn from, the latest ones.
+        legacy: Estimate the season as version 0.7 did, without the first
+            and last half cycle. Models saved by it open with True.
 
     Returns:
         Fitted parameters and forecasts for the smallest conditional MSE.
     """
     period, max_history = _check(
-        period, model, decomposition, seasonality, max_history
+        period, model, decomposition, seasonality, max_history, legacy
     )
     shape = np.shape(values)
     if len(shape) != 1 or shape[0] < 4:
@@ -307,8 +268,8 @@ def fit_theta(
     if max_history is not None:
         values = values[-max_history:]
     scale = float(np.max(np.abs(values))) or 1.0
-    adjusted, effect, multiply = _adjust(
-        values / scale, period, decomposition, seasonality
+    adjusted, effect, multiply = _theta_season.adjust(
+        values / scale, period, decomposition, seasonality, legacy
     )
     lines = _lines(adjusted)
     if np.ptp(adjusted) == 0:
@@ -346,6 +307,7 @@ def auto_theta(
     decomposition: str = "multiplicative",
     seasonality: bool | None = None,
     max_history: int | None = None,
+    legacy: bool = False,
 ) -> Forecaster:
     """Fits Theta per series at each origin in predict, run or backtest.
 
@@ -353,7 +315,7 @@ def auto_theta(
     variants using each series' released observations.
     """
     period, max_history = _check(
-        period, model, decomposition, seasonality, max_history
+        period, model, decomposition, seasonality, max_history, legacy
     )
 
     def forecast(series, horizon):
@@ -365,6 +327,7 @@ def auto_theta(
             decomposition=decomposition,
             seasonality=seasonality,
             max_history=max_history,
+            legacy=legacy,
         ).predict(horizon)
 
     return _local(forecast)

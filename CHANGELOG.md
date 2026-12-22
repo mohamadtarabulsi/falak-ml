@@ -139,6 +139,10 @@
   dates.
 - Predictors saved by 0.6.0 with `local_fallback` around `auto_theta` or
   `auto_ets` open again.
+- Theta and FourTheta models now use the first and last half cycle when they
+  estimate the season, which helps most with short histories. `legacy=True`
+  keeps the forecasts of version 0.7, and saved predictors load with it by
+  themselves.
 
 ## 0.7.0
 

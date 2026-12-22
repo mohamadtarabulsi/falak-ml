@@ -13,10 +13,10 @@ from scipy import optimize, signal
 from falak_ml import _arrays
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _per_series
+from falak_ml.forecast import _theta_season
 from falak_ml.forecast import _validation
 from falak_ml.forecast.seasonality import check_seasonality
 from falak_ml.forecast.smoothing import _local
-from falak_ml.forecast.theta import _adjust
 
 
 def _number(value, name):
@@ -163,6 +163,7 @@ def _predict(
     trend,
     normalize,
     alpha,
+    legacy,
     *,
     fitted=False,
 ):
@@ -171,8 +172,8 @@ def _predict(
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             scale = (np.max(np.abs(values)) or 1.0) if normalize else 1.0
-            adjusted, effects, ratios = _adjust(
-                values / scale, cycle, seasonality, cycle > 1
+            adjusted, effects, ratios = _theta_season.adjust(
+                values / scale, cycle, seasonality, cycle > 1, legacy
             )
             base = _combine(
                 adjusted, horizon, theta, combination, trend, alpha, fitted
@@ -197,6 +198,7 @@ def four_theta(
     trend: str = "linear",
     normalize: bool = True,
     alpha: float | None = None,
+    legacy: bool = False,
 ) -> Forecaster:
     """Builds a generalized four Theta model for each released series.
 
@@ -212,6 +214,8 @@ def four_theta(
         normalize: Rescale each history before fitting and restore its units.
         alpha: Level smoothing rate in [0, 1]. None estimates the rate
             by minimizing one-step squared errors on the second line.
+        legacy: Estimate the season as version 0.7 did, without the first
+            and last half cycle. Models saved by it open with True.
 
     Returns:
         A forecaster for run or backtest. Each series is fitted separately.
@@ -232,6 +236,8 @@ def four_theta(
         raise ValueError("Unknown trend")
     if not isinstance(normalize, bool):
         raise ValueError("normalize must be a bool")
+    if not isinstance(legacy, bool):
+        raise ValueError("legacy must be a bool")
     if alpha is not None:
         alpha = _number(alpha, "alpha")
         if alpha > 1:
@@ -249,6 +255,7 @@ def four_theta(
             trend,
             normalize,
             alpha,
+            legacy,
         )
 
     return _local(predict)
