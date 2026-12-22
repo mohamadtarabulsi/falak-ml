@@ -5,10 +5,12 @@ from collections import abc
 
 import pandas as pd
 
+from falak_ml.assistant import _outcomes
 from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
 from falak_ml.forecast import _messy_text
 from falak_ml.tables import _columns
+from falak_ml.tables import _new_rows
 
 # Share of blank rows to predict from which an input counts as missing there.
 _BLANK = 0.9
@@ -65,45 +67,16 @@ def check_names(
         )
 
 
-def _signed(values: pd.Series) -> bool:
-    """Returns whether a column has percent signs."""
-    return bool(values.astype(str).str.contains("%", regex=False).any())
-
-
-def _shares(item: _columns.Column, values: pd.Series) -> bool:
-    """Returns whether numbers look like 0.15 instead of 15%."""
-    numbers = _columns.read(item, values).dropna()
-    return bool(numbers.abs().le(1).all() and numbers.mod(1).ne(0).any())
-
-
-def alike(
-    known: pd.DataFrame,
-    rows: pd.DataFrame,
-    columns: abc.Iterable[_columns.Column],
-) -> tuple[pd.DataFrame, list[str]]:
-    """Writes percentages in the rows to predict like the other rows.
-
-    CSV files hold 15%, and files from Excel 0.15 for the same cell.
-
-    Returns:
-        The rows to predict, and what to say about them.
-    """
-    changed, notes = rows.copy(deep=False), []
-    for item in columns:
-        if item.role != "number":
-            continue
-        name, signed = item.name, _signed(known[item.name])
-        plain, other = (rows, known) if signed else (known, rows)
-        if not _signed(other[name]) or _signed(plain[name]):
-            continue
-        if _shares(item, plain[name]) and not _shares(item, other[name]):
-            numbers = _columns.read(item, rows[name])
-            changed[name] = numbers * 100 if signed else numbers / 100
-            notes.append(
-                f"{_words.plain(name, 60)} has percent signs in one table "
-                "only. 0.15 in the other counts as 15%"
-            )
-    return changed, notes
+def rescaled(
+    rows: pd.DataFrame, columns: abc.Iterable[_columns.Column]
+) -> list[str]:
+    """Names inputs with percent signs in one of two tables only."""
+    found = [
+        _new_rows.percent(item, rows[item.name], _words.plain(item.name, 60))
+        for item in columns
+        if item.role == "number"
+    ]
+    return [note for note in found if note]
 
 
 def _later(name: str, known: pd.Series, rows: pd.Series) -> str | None:
@@ -175,6 +148,18 @@ def _outside(
     )
 
 
+def _unclear(
+    item: _columns.Column, known: pd.Series, rows: pd.Series
+) -> str | None:
+    """Finds new text that the rows with an answer don't explain."""
+    name = _words.plain(item.name, 60)
+    text = not pd.api.types.is_numeric_dtype(known)
+    if text and known.astype(str).str.contains("[.,]").any():
+        return None
+    example = _new_rows.thousands(item, rows)
+    return example and _outcomes.pointed([f"{example} in {name}"])
+
+
 def doubts(
     known: pd.DataFrame,
     rows: pd.DataFrame,
@@ -195,5 +180,6 @@ def doubts(
                 _later(item.name, past, new),
                 _unread(item, past, new),
                 _outside(item, past, new),
+                _unclear(item, past, new),
             ]
     return [note for note in found if note]

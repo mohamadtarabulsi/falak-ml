@@ -21,6 +21,7 @@ from falak_ml.tables import _importance
 from falak_ml.tables import _lineup
 from falak_ml.tables import _media_read
 from falak_ml.tables import _media_tables
+from falak_ml.tables import _new_rows
 from falak_ml.tables import _reports
 from falak_ml.tables import _training
 from falak_ml.tables import media_settings
@@ -248,11 +249,13 @@ class TablePredictor(_saved.Saved):
     def _predicted(self, data: sources.DataSource) -> np.ndarray:
         """Averages the chosen models over new rows."""
         state = self._state
-        frame = _columns.convert(sources.read_data(data), known=state.columns)
+        rows = sources.read_data(data)
+        frame = _columns.convert(rows, known=state.columns)
         used = _used(state.columns)
         missing = [name for name in used if name not in frame]
         if missing:
             raise ValueError(f"Missing columns: {missing}")
+        _new_rows.warn(state.columns, rows, 3)
         return _training.average(
             state.parts, self._seen(frame, data), state.answers, state.weights
         )

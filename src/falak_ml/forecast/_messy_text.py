@@ -8,6 +8,8 @@ import textwrap
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _text_style
+
 # Kinds of columns that may hold numbers, also as loose objects or as text.
 KINDS = set(
     "string integer floating decimal mixed mixed-integer "
@@ -35,7 +37,6 @@ _SAME = {
     "kč": "czk",
     "brl": "r$",
 }
-_THOUSANDS = r"[+-]?[1-9]\d{0,2}(?:\.\d{3})+"
 _DAYS = (
     "%m/%d/%Y",
     "%d/%m/%Y",
@@ -114,7 +115,7 @@ def _grouped(text: pd.Series, given: pd.Series) -> bool:
 
     With points only, the sign of euros behind the numbers has to say so.
     """
-    long = text.str.fullmatch(_THOUSANDS)
+    long = text.str.fullmatch(_text_style.THOUSANDS)
     if not long.any():
         return False
     short = text[~long]
@@ -161,7 +162,7 @@ def maybe_thousands(values: pd.Series) -> str | None:
     given = values[~is_blank(values)]
     text = _plain(given)
     pointed = text[text.str.contains(".", regex=False)]
-    if pointed.empty or not pointed.str.fullmatch(_THOUSANDS).all():
+    if pointed.empty or not pointed.str.fullmatch(_text_style.THOUSANDS).all():
         return None
     return None if _style(text, given) else str(pointed.iloc[0])
 

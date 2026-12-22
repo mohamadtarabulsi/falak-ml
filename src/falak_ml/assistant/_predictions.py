@@ -3,6 +3,7 @@
 
 from collections import abc
 import pathlib
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -14,6 +15,7 @@ from falak_ml.assistant import _outcomes
 from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
 from falak_ml.tables import _columns
+from falak_ml.tables import _new_rows
 
 FILES = {
     "predictions.csv": "the rows without an answer, with their predictions",
@@ -286,11 +288,13 @@ def predict(
     }
     words = None
     if len(waiting):
-        rows, more = _open_rows.alike(known, waiting, columns)
-        notes += more
-        added, words = _answer(predictor, rows, known[target])
+        notes += _open_rows.rescaled(waiting, columns)
+        with warnings.catch_warnings():
+            # The report says the same as these warnings.
+            warnings.filterwarnings("ignore", _new_rows.CHECK)
+            added, words = _answer(predictor, waiting, known[target])
         frames["predictions.csv"] = waiting.assign(**added)
-        doubts += _open_rows.doubts(known, rows, columns)
+        doubts += _open_rows.doubts(known, waiting, columns)
     report = _report(predictor, doubts, [*notes, *forms])
     done = _files.save(
         folder, lambda path: _write(path, predictor, report, frames), said

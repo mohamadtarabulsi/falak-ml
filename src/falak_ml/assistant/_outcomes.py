@@ -8,6 +8,7 @@ from falak_ml.assistant import _words
 from falak_ml.forecast import _messy_text
 from falak_ml.tables import _columns
 from falak_ml.tables import _media_cells
+from falak_ml.tables import _written
 
 # The word "none" can be an answer, such as a product without a defect.
 # pylint: disable-next=protected-access
@@ -37,7 +38,7 @@ def _amounts(names: pd.Series) -> pd.Series | None:
         Numbers, missing for other text and for codes such as 07030, or
         nothing if the answers are words.
     """
-    plain = _columns.without(names, _columns.unit(names))
+    plain = _written.without(names, _written.unit(names))
     found = _columns.read_numbers(plain).mask(names.str.match(r"0\d"))
     many = found.nunique() > _MANY and found.notna().mean() > 0.5
     return found if many else None
@@ -177,7 +178,7 @@ def _numbers(names: pd.Series, unit: str) -> tuple[pd.Series, list[str]]:
     Returns:
         Numbers, all missing if some answers are words, and notes.
     """
-    plain = _columns.without(names, unit)
+    plain = _written.without(names, unit)
     if not _messy_text.looks_numeric(plain):
         return pd.Series(np.nan, names.index, name=names.name), []
     amounts, _, note = _messy_text.numbers(plain)
@@ -200,7 +201,7 @@ def typed(answers: pd.Series) -> tuple[pd.Series, str | None, list[str]]:
     if pd.api.types.is_numeric_dtype(plain) and plain.notna().all():
         return plain, None, []
     names = answers.astype(str).str.strip()
-    for unit in dict.fromkeys(["", _columns.unit(names)]):
+    for unit in dict.fromkeys(["", _written.unit(names)]):
         amounts, notes = _numbers(names, unit)
         # A few amounts, such as 5% and 19%, are a choice between them.
         few = amounts.nunique() < max(3, min(20, len(amounts) / 20))
@@ -208,6 +209,15 @@ def typed(answers: pd.Series) -> tuple[pd.Series, str | None, list[str]]:
             return amounts, "regression", notes
     names, notes = _named(names)
     return names, None, notes
+
+
+def pointed(examples: list[str]) -> str:
+    """Says how numbers such as 1.250 were read."""
+    listed = ", ".join(examples[:3])
+    return (
+        f"The point in numbers such as {listed} was read as a decimal point. "
+        "If it separates thousands, remove it"
+    )
 
 
 def doubts(given: pd.DataFrame, answers: pd.Series) -> list[str]:
@@ -237,9 +247,5 @@ def doubts(given: pd.DataFrame, answers: pd.Series) -> list[str]:
                 "read as if they were the same. Write all in one currency"
             )
     if unclear:
-        listed = ", ".join(unclear[:3])
-        found.append(
-            f"The point in numbers such as {listed} was read as a decimal "
-            "point. If it separates thousands, remove it"
-        )
+        found.append(pointed(unclear))
     return found

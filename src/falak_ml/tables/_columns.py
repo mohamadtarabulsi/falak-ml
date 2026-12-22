@@ -3,13 +3,14 @@
 
 from collections import abc
 import dataclasses
-import re
 
 import pandas as pd
 
 from falak_ml.forecast import _messy_text
+from falak_ml.forecast import _text_style
 from falak_ml.tables import _media_cells
 from falak_ml.tables import _media_texts
+from falak_ml.tables import _written
 
 # Results are ordered by role in this order.
 ROLES = (
@@ -27,8 +28,6 @@ BLANK = _media_cells.BLANK
 _SAMPLE = 1000
 # Words that say no more than a blank among numbers.
 UNKNOWN = {"unknown", "not known", "missing", "pending", "tbd"}
-# A number and one word behind it, such as 118.3 m2 or 45min.
-_WITH_UNIT = r"^([+-]?\d[\d.,'’]*)\s*([^\W\d_][^\s_]*)$"
 # Different numbers and units from which a column of words looks like a mistake.
 _MANY = 20
 _FEW_UNITS = 5
@@ -45,15 +44,19 @@ class Column:
         role: How the models use it.
         note: What is worth telling the user.
         swapped: Whether text has the day before the month, or a comma as the
-            decimal sign. New rows are read in the same way.
+            decimal sign. New rows are read in the same way, unless their own
+            text is clear. None if the training rows don't show it.
         unit: Word behind the numbers, which is left out when they are read.
+        percent: Whether training rows hold 15% (True) or shares such as 0.15
+            (False). None if new rows are not to be changed.
     """
 
     name: str
     role: str
     note: str = ""
-    swapped: bool = False
+    swapped: bool | None = False
     unit: str = ""
+    percent: bool | None = None
 
 
 def _trimmed(values: pd.Series) -> pd.Series:
@@ -189,20 +192,6 @@ def _sentences(given: pd.Series) -> bool:
     return given.str.count(r"\s+").mean() >= 3
 
 
-def unit(given: pd.Series) -> str:
-    """Returns the most common word behind numbers, such as kg, if any."""
-    words = given.str.extract(_WITH_UNIT)[1].mode()
-    return "" if words.empty else str(words.iat[0])
-
-
-def without(values: pd.Series, word: str) -> pd.Series:
-    """Removes the unit behind the numbers of a column."""
-    if not word or pd.api.types.is_numeric_dtype(values):
-        return values
-    text = values.astype("string").str.strip()
-    return text.str.replace(rf"\s*{re.escape(word)}$", "", regex=True)
-
-
 def _amounts(name: str, filled: pd.Series) -> Column | None:
     """Recognizes numbers in text, also with a unit or some unknown ones."""
     unknown = filled.str.lower().isin(UNKNOWN)
@@ -211,8 +200,8 @@ def _amounts(name: str, filled: pd.Series) -> Column | None:
         word = filled[unknown].iloc[0]
         note += f", words such as {word} count as blank"
     filled = filled.mask(unknown)
-    for word in dict.fromkeys(["", unit(filled.dropna())]):
-        numbers = without(filled, word)
+    for word in dict.fromkeys(["", _written.unit(filled.dropna())]):
+        numbers = _written.without(filled, word)
         if not _padded(numbers) and _parsed(numbers, read_numbers):
             behind = f", {word} stands behind the numbers" if word else ""
             return Column(name, "number", note + behind, unit=word)
@@ -221,7 +210,7 @@ def _amounts(name: str, filled: pd.Series) -> Column | None:
 
 def _mixed(given: pd.Series) -> str:
     """Says if most cells of a column of words are many different numbers."""
-    parts = given.str.extract(_WITH_UNIT)
+    parts = given.str.extract(_written.WITH_UNIT)
     numbers = given
     if parts[1].nunique() <= _FEW_UNITS:
         numbers = parts[0].fillna(given)
@@ -275,22 +264,46 @@ def _role(name: str, values: pd.Series, files: bool) -> Column:
 
 def _chosen(name: str, role: str, values: pd.Series) -> Column:
     """Reads a column as the user wants, also numbers with a unit."""
-    word = unit(plain_text(values).dropna()) if role == "number" else ""
+    word = (
+        _written.unit(plain_text(values).dropna()) if role == "number" else ""
+    )
     return Column(name, role, "set by you", unit=word)
 
 
+def _shown(item: Column, values: pd.Series) -> bool:
+    """Returns whether a column shows how it writes numbers or dates."""
+    if item.role == "date":
+        return True
+    if pd.api.types.is_numeric_dtype(values):
+        return bool(read_numbers(values).dropna().mod(1).ne(0).any())
+    return bool(values.astype(str).str.contains("[.,]").any())
+
+
+def _percent(item: Column, values: pd.Series) -> bool | None:
+    """Tells 15% from 0.15, but 0.5% and 50 could be either."""
+    signed = _written.signed(values)
+    shares = _written.shares(read(item, values))
+    return None if signed == shares else signed
+
+
 def _noticed(item: Column, values: pd.Series) -> Column:
-    """Keeps the order of day and month, or the decimal sign, of text."""
-    if item.role == "date" and _messy_text.day_first(values):
+    """Keeps how numbers or dates are written, to read new rows alike."""
+    if item.role == "date":
+        swapped = _messy_text.day_first(values)
         note = "the day comes before the month"
-    elif item.role == "number" and _messy_text.decimal_comma(
-        without(values, item.unit)
-    ):
+    elif item.role == "number":
+        swapped = _messy_text.decimal_comma(_written.without(values, item.unit))
         note = "a comma is the decimal sign and a point separates thousands"
     else:
         return item
-    note = ", ".join(filter(None, [item.note, note]))
-    return dataclasses.replace(item, note=note, swapped=True)
+    if swapped:
+        note = ", ".join(filter(None, [item.note, note]))
+        item = dataclasses.replace(item, note=note, swapped=True)
+    elif not _shown(item, values):
+        item = dataclasses.replace(item, swapped=None)
+    if item.role == "date":
+        return item
+    return dataclasses.replace(item, percent=_percent(item, values))
 
 
 def inspect(
@@ -321,8 +334,45 @@ def inspect(
     return tuple(columns)
 
 
+def swaps(item: Column, values: pd.Series) -> bool:
+    """Tells whether to read a comma as decimal sign, or the day first.
+
+    The text decides if it is clear, such as 37,6, and otherwise the
+     training rows do.
+    """
+    if item.role == "date":
+        return bool(item.swapped)
+    if pd.api.types.is_numeric_dtype(values):
+        return False
+    values = _written.without(values, item.unit)
+    clear = _text_style.decimal_comma(_messy_text.bare(_trimmed(values)))
+    if clear is None and item.swapped is None:
+        clear = _messy_text.decimal_comma(values)
+    return bool(item.swapped if clear is None else clear)
+
+
+def _numbers(item: Column, values: pd.Series) -> pd.Series:
+    """Reads numbers as they are written."""
+    return read_numbers(
+        _written.without(values, item.unit), swaps(item, values)
+    )
+
+
+def rescales(item: Column, values: pd.Series) -> bool:
+    """Tells whether only the training rows or only these have percent signs.
+
+    CSV files hold 15%, and files from Excel 0.15 for the same cell.
+    """
+    if item.percent in (None, _written.signed(values)):
+        return False
+    return _written.shares(_numbers(item, values)) == item.percent
+
+
 def read(item: Column, values: pd.Series) -> pd.Series:
     """Reads a column of numbers or dates like the training rows."""
     if item.role == "date":
-        return read_dates(values, item.swapped)
-    return read_numbers(without(values, item.unit), item.swapped)
+        return read_dates(values, swaps(item, values))
+    numbers = _numbers(item, values)
+    if rescales(item, values):
+        return numbers * 100 if item.percent else numbers / 100
+    return numbers
