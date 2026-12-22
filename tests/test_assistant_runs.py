@@ -328,27 +328,21 @@ def test_no_command_is_made_up_for_another_package():
 
 
 @pytest.mark.skipif(os.name == "nt", reason="uses POSIX process groups")
-def test_a_worker_ends_when_its_server_is_gone(tmp_path):
-    command = [sys.executable, "-m", "falak_ml.assistant._worker"]
+def test_a_worker_ends_when_its_server_is_gone():
+    # The real worker with a task that takes a long time.
+    code = (
+        "import time; from falak_ml.assistant import _listing, _worker; "
+        "_listing.files = lambda folders: time.sleep(60); "
+        "_worker.main(_worker._Channel())"
+    )
     with subprocess.Popen(
-        command,
+        [sys.executable, "-c", code],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
         start_new_session=True,
     ) as worker:
-        # A file that nobody writes to keeps the worker busy.
-        endless = tmp_path / "report.txt"
-        os.mkfifo(endless)
-        request = {
-            "task": "open",
-            "arguments": {
-                "files": {"report.txt": str(endless)},
-                "file": "report.txt",
-                "only": None,
-                "start": 0,
-            },
-        }
+        request = {"task": "list", "arguments": {"folders": []}}
         worker.stdin.write(json.dumps(request) + "\n")
         worker.stdin.flush()
         assert "stage" in json.loads(worker.stdout.readline())

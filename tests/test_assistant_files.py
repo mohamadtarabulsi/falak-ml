@@ -189,6 +189,25 @@ def test_a_link_that_appears_while_a_run_waits_is_refused(tmp_path):
     assert len(list(secret.iterdir())) == 2
 
 
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="Windows lacks pipes")
+def test_a_pipe_that_takes_the_place_of_a_file_holds_up_nobody(tmp_path):
+    """Whoever opens a pipe waits for its other end, maybe forever."""
+    for name in ("sales.csv", "report.txt", "settings.json"):
+        os.mkfifo(tmp_path / name)
+    table, report = (str(tmp_path / n) for n in ("sales.csv", "report.txt"))
+    calls = (
+        lambda: _files.read(table),
+        lambda: _files.sheets(table.replace(".csv", ".xlsx")),
+        lambda: _results.show({"report.txt": report}, "report.txt", None, 0),
+        lambda: _files.unmoved(str(tmp_path / "settings.json")),
+    )
+    for call in calls:
+        with pytest.raises(ValueError, match="moved or replaced. Start again"):
+            call()
+    # The folder for a result need not exist yet.
+    assert _files.unmoved(str(tmp_path / "new" / "deep"))
+
+
 @pytest.mark.parametrize(
     "url",
     [

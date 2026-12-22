@@ -19,9 +19,9 @@ _NEXT = (
 
 def _text(path: str) -> str:
     """Reads a report or a settings file."""
-    _sizes.check(pathlib.Path(_files.unmoved(path)))
-    with open(path, encoding="utf-8", errors="replace") as stream:
-        return _words.lines(stream.read())
+    with _files.local(path) as place:
+        _sizes.check(place)
+        return _words.lines(place.read_text("utf-8", errors="replace"))
 
 
 def _matching(rows, only: abc.Mapping[str, str]):

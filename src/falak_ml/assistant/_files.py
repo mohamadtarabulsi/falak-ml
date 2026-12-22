@@ -19,24 +19,32 @@ from falak_ml.assistant import access
 from falak_ml.forecast import data as sources
 
 
-def unmoved(path: str) -> str:
-    """Refuses a path that has become a link since access approved it.
+def _moved(path: str) -> ValueError:
+    return ValueError(f"{path} was moved or replaced. Start again")
 
-    A run can wait for minutes before it opens its files.
+
+def unmoved(path: str) -> str:
+    """Refuses a path that has changed its kind since access approved it.
+
+    A run can wait for minutes before it opens its files. By then a link could
+    lead elsewhere, and a pipe in place of a file would block the run forever.
 
     Raises:
-        ValueError: If the path now leads somewhere else.
+        ValueError: If the path leads somewhere else or to no file or folder.
     """
-    if os.path.realpath(path) != path:
-        raise ValueError(f"{path} was moved or replaced. Start again")
+    known = not os.path.exists(path) or os.path.isfile(path)
+    if os.path.realpath(path) != path or not (known or os.path.isdir(path)):
+        raise _moved(path)
     return path
 
 
 @contextlib.contextmanager
-def _local(source: str) -> abc.Iterator[pathlib.Path]:
+def local(source: str) -> abc.Iterator[pathlib.Path]:
     """Yields the file itself, or a temporary copy of a web address."""
     if not source.startswith("https://"):
         path = pathlib.Path(unmoved(source))
+        if not path.is_file():
+            raise _moved(source)
         try:
             yield path
         except PermissionError as error:
@@ -84,7 +92,7 @@ def read(source: str, sheet: str | None = None) -> pd.DataFrame:
     Raises:
         ValueError: If the table can't be read or has no such sheet.
     """
-    with _local(source) as path, _sizes.limited():
+    with local(source) as path, _sizes.limited():
         _sizes.check(path)
         name = _chosen(sheet, path) if sheet else 0
         return sources.read_data(path, sheet=name)
@@ -94,7 +102,7 @@ def sheets(source: str) -> list[str]:
     """Names the sheets of an Excel file. Other files have none."""
     if access.suffix(source) not in _sizes.EXCEL:
         return []
-    with _local(source) as path:
+    with local(source) as path:
         _sizes.check(path)
         return _names(path)
 
