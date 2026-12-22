@@ -36,7 +36,6 @@ _STOCK_WORDS = _STOCK | set(
 )
 # The target that counts rows, such as visits or tickets, in place of a column.
 COUNT = "rows"
-_TEXT = {"string", "mixed", "mixed-integer", "decimal"}
 _SAMPLE = 200
 # Rows that a series needs on average, so that order numbers are none.
 FEWEST = 5
@@ -77,9 +76,10 @@ def _rank(name: str, known: list[str]) -> int:
 
 def typed(values: pd.Series) -> pd.Series:
     """Reads numbers stored as text, but keeps codes such as 007."""
-    if pd.api.types.infer_dtype(values, skipna=True) not in _TEXT:
+    if pd.api.types.infer_dtype(values, skipna=True) not in text.KINDS:
         return values
-    if values.astype(str).str.match(r"\s*[+-]?0\d").any():
+    ready = pd.api.types.is_numeric_dtype(values)
+    if not ready and values.astype(str).str.match(r"\s*[+-]?0\d").any():
         return values
     try:
         numbers = text.numbers(values)[0]
@@ -181,7 +181,9 @@ def _target(
     frame: pd.DataFrame, date: list[str], used: list[str]
 ) -> tuple[str, str]:
     """Finds the only number, or the one with the most telling name."""
-    names = _amounts(frame.drop(columns=[*date, *filter(None, used)]))
+    frame = frame.dropna(axis=1, how="all")
+    used = {*date, *filter(None, used)}
+    names = _amounts(frame.drop(columns=used.intersection(frame)))
     if len(names) == 1:
         return names[0], "is the only column of numbers"
     named = sorted(names, key=lambda name: _rank(name, _TARGETS))

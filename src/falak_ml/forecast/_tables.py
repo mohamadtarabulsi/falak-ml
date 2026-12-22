@@ -110,7 +110,7 @@ def _records(rows: Any) -> pd.DataFrame:
 def _workbook(path: pathlib.Path, sheet: str | int) -> pd.DataFrame:
     """Reads one sheet and keeps text cells such as 001 as text."""
     library("openpyxl", "excel")
-    return pd.read_excel(
+    table = pd.read_excel(
         path,
         sheet_name=sheet,
         dtype=object,
@@ -118,6 +118,7 @@ def _workbook(path: pathlib.Path, sheet: str | int) -> pd.DataFrame:
         na_values=[""],
         engine="openpyxl",
     )
+    return table.infer_objects()
 
 
 def _encoding(path: pathlib.Path, opener: abc.Callable) -> str:

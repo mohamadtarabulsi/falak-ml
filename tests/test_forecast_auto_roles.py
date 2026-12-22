@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml import forecast
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _column_roles as roles
 
@@ -143,3 +144,99 @@ def test_units_left_are_not_the_target():
     days = pd.date_range("2026-01-01", periods=20)
     frame = pd.DataFrame({"day": days, "bread": 5, "stock": [0, 4] * 10})
     assert roles.find(frame).target == "bread"
+
+
+@pytest.mark.parametrize("blank", [None, np.nan, pd.NA])
+def test_loose_numbers_count_as_numbers(blank):
+    """Databases and files with blanks give columns without a type."""
+    frame = _table(Note=None).astype(object)
+    frame.loc[35:, "Units Sold"] = blank
+    found = roles.find(frame)
+    assert (found.date, found.target) == ("Order Date", "Units Sold")
+    frame.loc[3, "Unit Price"] = blank
+    names = {"Order Date": "ds", "Units Sold": "y"}
+    clean = forecast.clean_data(frame, columns=names)
+    price = pd.to_numeric(frame["Unit Price"], errors="coerce")
+    assert clean.data["Unit Price"].tolist()[4:] == price.tolist()[4:]
+    assert np.isnan(clean.data["Unit Price"][3])
+
+
+def test_columns_without_entries_are_no_target():
+    frame = _table(Left=None, Right="", Unit=np.nan)
+    frame = frame.drop(columns="Unit Price").rename(columns={"Units Sold": "a"})
+    assert roles.find(frame).target == "a"
+
+
+def _shop(days=100, ahead=7):
+    """Sales that a promotion raises and a price above 5 lowers."""
+    rng = np.random.default_rng(0)
+    parts = []
+    for store, size in (("007", 200), ("008", 400)):
+        dates = pd.date_range("2026-01-01", periods=days + ahead)
+        promo = (rng.random(len(dates)) < 0.2).astype(int)
+        price = (4 + 2 * rng.random(len(dates))).round(2)
+        sales = (
+            size + 90 * promo - 60 * (price - 5) + 30 * (dates.dayofweek > 4)
+        )
+        part = {"Date": dates, "Store": store, "Sales": sales.round()}
+        part = pd.DataFrame({**part, "Promotion": promo, "Price": price})
+        parts.append(part)
+    frame = pd.concat(parts, ignore_index=True)
+    truth = frame.loc[frame["Date"] >= dates[days], "Sales"].to_numpy()
+    whole = {"Sales": "Int64", "Promotion": "Int64"}
+    frame = frame.astype(whole).sort_values("Date", kind="stable")
+    frame.loc[frame["Date"] >= dates[days], "Sales"] = pd.NA
+    frame.loc[50, "Promotion"] = pd.NA
+    return frame, truth
+
+
+def _saved(frame, path):
+    """Writes the table the way pandas does by default."""
+    if path.suffix == ".json":
+        text = frame.assign(Date=frame["Date"].astype(str))
+        text.to_json(path, orient="records")
+    else:
+        kind = {".csv": "csv", ".xlsx": "excel", ".parquet": "parquet"}
+        getattr(frame, f"to_{kind[path.suffix]}")(path, index=False)
+    return path
+
+
+def _auto(source, **options):
+    change = {"preset": None, "models": ["seasonal", "ridge"], "trust": "none"}
+    return forecast.auto(
+        source, 7, quality="fast", pretrained=False, change=change, **options
+    )
+
+
+@pytest.fixture(name="plain", scope="module")
+def fixture_plain(tmp_path_factory):
+    """The answer for a text file, which is right."""
+    frame, truth = _shop()
+    folder = tmp_path_factory.mktemp("shop")
+    result = _auto(_saved(frame, folder / "shop.csv"))
+    assert result.settings.target == "Sales"
+    assert result.settings.known == ["Promotion", "Price"]
+    np.testing.assert_allclose(result.forecast["forecast"], truth, rtol=0.02)
+    return result
+
+
+@pytest.mark.parametrize(
+    ("suffix", "library"),
+    [("xlsx", "openpyxl"), ("json", "json"), ("parquet", "pyarrow")],
+)
+def test_every_format_gives_the_same_answer(tmp_path, plain, suffix, library):
+    pytest.importorskip(library)
+    result = _auto(_saved(_shop()[0], tmp_path / f"shop.{suffix}"))
+    assert result.settings == plain.settings
+    assert result.notes == plain.notes
+    pd.testing.assert_frame_equal(result.choices, plain.choices)
+    pd.testing.assert_frame_equal(result.forecast, plain.forecast)
+    pd.testing.assert_frame_equal(
+        result.clean.data, plain.clean.data, check_dtype=False
+    )
+    # Typed columns don't have to say that they were read as numbers.
+    said, expected = (
+        [line for line in str(each).splitlines() if "Read " not in line]
+        for each in (result, plain)
+    )
+    assert said == expected

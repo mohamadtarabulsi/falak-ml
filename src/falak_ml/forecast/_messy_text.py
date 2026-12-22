@@ -6,6 +6,11 @@ import itertools
 import numpy as np
 import pandas as pd
 
+# Kinds of columns that may hold numbers, also as loose objects or as text.
+KINDS = set(
+    "string integer floating decimal mixed mixed-integer "
+    "mixed-integer-float".split()
+)
 _BLANK = {"", "na", "n/a", "nan", "nat", "null", "none", "-", "--", ".", "?"}
 _COMMA = (
     r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?|[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?"
@@ -87,9 +92,12 @@ def numbers(values: pd.Series) -> tuple[pd.Series, np.ndarray, str | None]:
 
 
 def looks_numeric(values: pd.Series) -> bool:
-    """Tells formatted numbers from labels, such as store codes like 007."""
+    """Tells formatted numbers from labels, such as store codes like 007.
+
+    A column that already has a type for numbers needs no reading.
+    """
     kind = pd.api.types.infer_dtype(values, skipna=True)
-    if kind not in {"string", "mixed", "mixed-integer", "decimal"}:
+    if kind not in KINDS or pd.api.types.is_numeric_dtype(values):
         return False
     text = _plain(values.dropna())
     text = text[~text.isin(_BLANK)]

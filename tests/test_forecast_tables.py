@@ -83,6 +83,24 @@ def test_workbook(tmp_path):
     assert "note" in forecast.read_data(path)
 
 
+def test_workbook_cells_keep_their_types(tmp_path):
+    """Numbers are ready to use, also beside blanks, and codes stay text."""
+    pytest.importorskip("openpyxl")
+    path = tmp_path / "sales.xlsx"
+    frame = _frame().assign(code="007", price=2.5, sold=[*range(11), None])
+    frame.to_excel(path, index=False)
+    table = forecast.read_data(path)
+    pd.testing.assert_frame_equal(table, frame, check_dtype=False)
+    assert table.dtypes.astype(str).to_dict() == {
+        "unique_id": "object",
+        "ds": "datetime64[ns]",
+        "y": "int64",
+        "code": "object",
+        "price": "float64",
+        "sold": "float64",
+    }
+
+
 def test_cloud_paths():
     """Archives, object files and tables work with storage URLs."""
     storage = pytest.importorskip("fsspec").filesystem("memory")
