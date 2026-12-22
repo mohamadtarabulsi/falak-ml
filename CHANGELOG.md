@@ -102,6 +102,10 @@
   model you can choose from `tables.media_models()`, keeps copies of a file on
   one side of each test and drops columns that don't help. `falak-ml table`
   trains and predicts from files. Fit predictors saved with 0.6.0 again.
+- Ranges of recursive quantile regressions no longer stop at the outer fitted
+  quantiles, so an 80% range keeps its width at later steps. On a process with
+  a known answer it now holds 79% instead of 74%. Series that were never
+  negative stay at zero or above.
 
 ## 0.6.0
 

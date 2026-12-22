@@ -71,12 +71,12 @@ are sorted to prevent crossing.
 Recursive forecasts require two or more levels. The first step from
 the last published target uses the fitted quantiles directly. Later steps
 summarize simulated values. Each step and series draws independent
-probabilities for each path. Values interpolate linearly between fitted
-quantiles and clip to the outer estimates in the tails. Use a denser grid
-including extreme levels when the tails matter. More paths reduce
-sampling noise but retain the same clipping. Defaults are 512 paths per
-series and seed zero. The sampling model does not estimate joint shocks
-across series.
+probabilities for each path. Values between and beyond the fitted quantiles
+follow a normal curve drawn through them, so ranges keep widening as they
+should. For a series that was never negative, draws stop at zero. Use a denser
+grid with extreme levels when the tails matter. More paths reduce sampling
+noise. Defaults are 512 paths per series and seed zero. The sampling model
+does not estimate joint shocks across series.
 
 ## Account for publication delays
 

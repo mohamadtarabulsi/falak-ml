@@ -91,7 +91,6 @@ def _training(
     )
     if releases is None and known_at is None:
         return _pooled.Training(values, origins, known)
-
     times = history[["unique_id", "ds"]].reset_index(drop=True)
     if releases is not None:
         times["available_at"] = releases
@@ -131,7 +130,6 @@ def _aligned_inputs(
     frame, schema = _observed.attach(history)
     if schema is None:
         return training, inputs
-
     frame = frame.sort_values(["unique_id", "ds"])
     raw = frame[list(schema.past)].to_numpy(dtype=float)
     past = raw.reshape(size, count, len(schema.past))[:, -origins.shape[1] :]
@@ -159,6 +157,7 @@ class _Window:
     running: _Array
     center: _Array
     scale: _Array
+    floor: _Array
     keys: pd.DataFrame
 
 
@@ -210,6 +209,7 @@ def _window(model, blocks, schema, future) -> _Window:
         context.running,
         context.center,
         context.scale,
+        _global_design.floors(blocks),
         future[["unique_id", "ds"]].copy(),
     )
 
@@ -256,6 +256,7 @@ class _Regression:
             pooled_features.initialize(self.spec, values),
             center,
             divisor,
+            _pooled.floor(panel.targets, center, divisor),
             panel.keys,
         )
 
@@ -270,8 +271,7 @@ class _Regression:
                 predictions = predictions * panel.scale + panel.center
         if not np.isfinite(predictions).all():
             raise ValueError("Rescaled predictions must be finite.")
-        panel.keys["prediction"] = predictions.ravel()
-        return panel.keys.sort_index()
+        return panel.keys.assign(prediction=predictions.ravel()).sort_index()
 
     def _forecast(self, panel: _Window) -> _Array:
         """Aligns past features with labels and known inputs at each lead."""

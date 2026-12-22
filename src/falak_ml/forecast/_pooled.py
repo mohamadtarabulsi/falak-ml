@@ -28,6 +28,12 @@ def standardize(values: _Array) -> tuple[_Array, _Array, _Array]:
     return targets, center, scale
 
 
+def floor(values: _Array, center: _Array, scale: _Array) -> _Array:
+    """Finds zero in model units for each series that was never negative."""
+    zero = (-center / scale)[:, 0]
+    return np.where(values.min(axis=1) < 0, -np.inf, zero)
+
+
 @dataclasses.dataclass(frozen=True)
 class Training:
     """Stores inputs for series of equal length, indexed by ID and time."""

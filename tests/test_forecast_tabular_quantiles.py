@@ -4,6 +4,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 from sklearn import base, ensemble
 
 from falak_ml import forecast
@@ -37,7 +38,7 @@ class _Innovation(base.RegressorMixin, base.BaseEstimator):
         return design[:, 0] + 4 * (self.level - 0.5)
 
 
-def _recipe(strategy="recursive", factory=_Innovation, **options):
+def _recipe(strategy="recursive", factory=_Innovation, scale=False, **options):
     return forecast.quantile_regression(
         _LEVELS,
         estimator_factory=factory,
@@ -46,20 +47,25 @@ def _recipe(strategy="recursive", factory=_Innovation, **options):
         windows=(),
         ewm=(),
         calendar=False,
-        scale=False,
+        scale=scale,
         **options,
     )
 
 
+def _innovations(rng, shape):
+    """Normal shocks whose quartiles are minus one and one."""
+    return stats.norm.ppf(rng.random(shape)) / stats.norm.ppf(0.75)
+
+
 def test_recursive_paths_match_independent_random_walk():
-    """Each path feeds its own draw back, including a clipped tail."""
+    """Each path feeds its own draw back, tails included."""
     data = _data()
     paths = 2000
     seed = 29
     models = {"walk": _recipe(paths=paths, seed=seed)}
     result = forecast.probabilistic(data, models, horizon=5)
     rng = np.random.default_rng(seed)
-    draws = np.interp(rng.random((5, paths)), _LEVELS, (-1, 1))
+    draws = _innovations(rng, (5, paths))
     cumulative = draws.cumsum(axis=0)
     expected = np.quantile(cumulative, _LEVELS, axis=1).T
     expected[0] = (-1.0, 1.0)
@@ -69,6 +75,40 @@ def test_recursive_paths_match_independent_random_walk():
     pd.testing.assert_frame_equal(
         result, forecast.probabilistic(data, models, horizon=5)
     )
+
+
+def test_recursive_ranges_widen_like_a_normal_random_walk():
+    """The spread after h steps is the one-step spread times root h."""
+    result = forecast.probabilistic(
+        _data(), {"walk": _recipe(paths=20000)}, horizon=9
+    )
+    wide = result.pivot(
+        index="horizon", columns="quantile", values="prediction"
+    )
+    width = wide[0.75] - wide[0.25]
+    np.testing.assert_allclose(width, 2 * np.sqrt(width.index), rtol=0.03)
+
+
+@pytest.mark.parametrize("scale,floor", [(False, 0), (True, -1)])
+@pytest.mark.parametrize("later", [0, 5])
+def test_paths_stop_at_zero_only_if_the_series_was_never_below(
+    scale, floor, later
+):
+    """The floor is each series' own zero, in the units of the model."""
+    seen = []
+
+    class _Wide(_Innovation):
+        def predict(self, design):
+            seen.append(design[:, 0].copy())
+            return np.full(len(design), 3 * (self.level - 0.25))
+
+    count = _data().assign(y=[0.0, 1.0] * 20)
+    tide = count[later * 2 :].assign(unique_id="tide", y=count.y - 1)
+    model = _recipe(factory=_Wide, scale=scale, paths=200)
+    forecast.probabilistic(pd.concat([count, tide]), {"wide": model}, horizon=2)
+    lowest = seen[-1].reshape(2, -1).min(axis=1)
+    assert lowest[0] == floor
+    assert lowest[1] < floor - 0.5
 
 
 def test_each_series_and_path_advances_rolling_features_separately():
@@ -102,7 +142,7 @@ def test_each_series_and_path_advances_rolling_features_separately():
             smooth = (smooth + observations) / 2
         mean = samples[:, :, -3:].mean(axis=2)
         peak = samples[:, :, -2:].max(axis=2)
-        jitter = np.interp(rng.random((2, 7)), _LEVELS, (-1, 1))
+        jitter = _innovations(rng, (2, 7))
         draws = (mean + peak + smooth) / 3 + jitter
         if step in (2, 4):
             expected.append(np.quantile(draws, _LEVELS, axis=1).T)

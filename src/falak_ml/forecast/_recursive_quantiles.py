@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy import special
 
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _pooled
@@ -16,19 +17,30 @@ from falak_ml.forecast.regression import (
     _Window,
 )
 
+_SMALLEST = np.finfo(float).tiny
+
 
 def _draw(
-    conditional: np.ndarray, levels: np.ndarray, rng: np.random.Generator
+    conditional: np.ndarray,
+    scores: np.ndarray,
+    floor: np.ndarray,
+    rng: np.random.Generator,
 ) -> np.ndarray:
-    """Inverts each row's piecewise linear quantile function independently."""
+    """Draws one value per row from its fitted quantiles.
+
+    Quantiles are joined by straight lines over normal scores, and the two
+    outer lines go on into the tails. A normal distribution is recovered
+    exactly. Stopping at the outer quantiles instead would take a fifth of
+    the draws of a 10% to 90% grid too close to the middle, at every step.
+    """
     rows = np.arange(len(conditional))
-    probability = rng.random(len(rows)).clip(levels[0], levels[-1])
-    upper = np.searchsorted(levels, probability).clip(1, len(levels) - 1)
+    score = special.ndtri(rng.random(len(rows)).clip(_SMALLEST))
+    upper = np.searchsorted(scores, score).clip(1, len(scores) - 1)
     lower = upper - 1
-    weight = (probability - levels[lower]) / (levels[upper] - levels[lower])
-    return (1 - weight) * conditional[rows, lower] + weight * conditional[
-        rows, upper
-    ]
+    weight = (score - scores[lower]) / (scores[upper] - scores[lower])
+    draws = (1 - weight) * conditional[rows, lower]
+    draws += weight * conditional[rows, upper]
+    return np.maximum(draws, np.minimum(floor, conditional[:, 0]))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -69,9 +81,7 @@ class Recursive:
             _pooled.train(panel.groups, model.estimator, (1,))[0]
             for model in self.models
         ]
-        predictions = self._simulate(
-            fitted, panel.tail, panel.last, panel.inputs
-        )
+        predictions = self._simulate(fitted, panel)
         if self.model.scale:
             with np.errstate(over="ignore", invalid="ignore"):
                 predictions = (
@@ -88,15 +98,12 @@ class Recursive:
         rows["prediction"] = predictions.reshape(len(future), -1)[order].ravel()
         return rows
 
-    def _simulate(
-        self,
-        fitted: list[Any],
-        values: np.ndarray,
-        last: np.ndarray,
-        known: np.ndarray,
-    ) -> np.ndarray:
+    def _simulate(self, fitted: list[Any], panel: _Window) -> np.ndarray:
         """Advances target features separately for each sampled trajectory."""
+        values, last, known = panel.tail, panel.last, panel.inputs
         size, horizon, _ = known.shape
+        scores = special.ndtri(self.levels)
+        floor = np.repeat(panel.floor, self.paths)
         spec = self.model.spec
         predictions = np.empty((size, horizon, len(self.levels)))
         rng = np.random.default_rng(self.seed)
@@ -118,7 +125,7 @@ class Recursive:
                 conditional = np.repeat(conditional, self.paths, axis=0)
                 last = np.repeat(last, self.paths, axis=0)
                 tail = np.repeat(values[:, -spec.width :], self.paths, axis=0)
-            draws = _draw(conditional, self.levels, rng)
+            draws = _draw(conditional, scores, floor, rng)
             if step:
                 predictions[:, step] = np.quantile(
                     draws.reshape(size, self.paths), self.levels, axis=1

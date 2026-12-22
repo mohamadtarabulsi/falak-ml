@@ -190,6 +190,13 @@ def context(
     )
 
 
+def floors(groups: list[Block]) -> _Array:
+    """Returns the lowest value to simulate per series, in ID order."""
+    order = np.argsort(np.concatenate([g.positions for g in groups]))
+    rows = [_pooled.floor(g.original, g.center, g.scale) for g in groups]
+    return np.concatenate(rows)[order]
+
+
 def feature_names(
     model: _Regression, schema: _ragged.Schema
 ) -> tuple[str, ...]:
