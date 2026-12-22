@@ -44,15 +44,31 @@ def gather(parts: list[Picks]) -> Picks:
     return Picks(*map(np.concatenate, zip(*parts)))
 
 
+def _first_best(table: np.ndarray, most: int) -> np.ndarray:
+    """Finds the best places of each row, in the order of the columns.
+
+    Of equal scores the first ones win. A partition alone would pick others on
+    another kind of processor.
+    """
+    best = np.argpartition(-table, most - 1, axis=1)[:, :most]
+    values = np.take_along_axis(table, best, axis=1)
+    last = values.min(axis=1, keepdims=True)
+    more = (table == last).sum(axis=1) > (values == last).sum(axis=1)
+    # Nobody sees scores of zero or less.
+    for row in np.flatnonzero(more & (last[:, 0] > 0)):
+        good = np.flatnonzero(table[row] >= last[row])
+        order = np.argsort(-table[row, good], kind="stable")
+        best[row] = good[order[:most]]
+    return np.sort(best, axis=1)
+
+
 def _best(table: np.ndarray, limits: np.ndarray, first: int = 0) -> Picks:
     """Orders the best scores of each row of a full table."""
     most = min(int(limits.max(initial=0)), table.shape[1])
     if not most:
         return gather([])
     if most < table.shape[1]:
-        best = np.argpartition(-table, most - 1, axis=1)[:, :most]
-        # Equal scores keep the order in which items first appeared.
-        best.sort(axis=1)
+        best = _first_best(table, most)
     else:
         best = np.tile(np.arange(most), (len(table), 1))
     values = np.take_along_axis(table, best, axis=1)
@@ -108,11 +124,21 @@ class Linked:
 def keep_strongest(
     table: sparse.csr_matrix, limits: np.ndarray | int
 ) -> sparse.csr_matrix:
-    """Drops all but the largest values of each row, in place."""
+    """Drops all but the largest values of each row, in place.
+
+    Of equal values those in the first columns stay, on every processor.
+    """
     limits = np.broadcast_to(limits, table.shape[0])
     for row in np.flatnonzero(np.diff(table.indptr) > limits):
-        values = table.data[table.indptr[row] : table.indptr[row + 1]]
-        values[np.argpartition(-values, limits[row])[limits[row] :]] = 0
+        own = slice(table.indptr[row], table.indptr[row + 1])
+        values = table.data[own]
+        # The largest value that has to go.
+        cut = -np.partition(-values, limits[row])[limits[row]]
+        tied = np.flatnonzero(values == cut)
+        tied = tied[np.argsort(table.indices[own][tied])]
+        room = limits[row] - np.count_nonzero(values > cut)
+        values[values < cut] = 0
+        values[tied[room:]] = 0
     table.eliminate_zeros()
     return table
 

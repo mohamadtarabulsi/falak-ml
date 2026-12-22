@@ -194,26 +194,45 @@ def test_best_lists_match_sorting(kind, monkeypatch):
         assert list(picks.item[picks.row == row]) == slow[:limit]
 
 
+@pytest.mark.parametrize("kind", ["full", "sparse"])
+def test_of_equal_scores_the_first_items_win_on_every_computer(kind):
+    rng = np.random.default_rng(4)
+    table = rng.integers(0, 4, (60, 300)).astype(np.float32)
+    limits = rng.integers(0, 200, 60)
+    if kind == "full":
+        # pylint: disable-next=protected-access
+        picks = _scores._best(table, limits)
+    else:
+        # A product of sparse tables has no order within its rows.
+        eye = sparse.eye_array(300, dtype=np.float32, format="csr")
+        mixed = (sparse.csr_matrix(table[:, ::-1]) @ eye[::-1]).tocsr()
+        picks = _scores.Linked(mixed).top(limits)
+    for row, limit in enumerate(limits):
+        slow = np.argsort(-table[row], kind="stable")[:limit]
+        slow = slow[table[row, slow] > 0]
+        np.testing.assert_array_equal(picks.item[picks.row == row], slow)
+
+
 def test_customers_alike_match_a_slow_loop():
     context = _context_of(count=250, customers=40)
     sets = [{item for item, _ in one} for one in _histories(context.log)]
     slow = np.zeros(context.log.shape)
+    clear = np.ones(len(sets), dtype=bool)
     for mine, chosen in enumerate(sets):
         closest = sorted(
-            (
-                (len(chosen & sets[other]) / math.sqrt(len(chosen)), other)
-                for other in range(len(sets))
-                if other != mine and chosen & sets[other]
-            ),
-            key=lambda pair: -pair[0] / math.sqrt(len(sets[pair[1]])),
+            # Rounded, because 2 / sqrt(8) is not quite 1 / sqrt(2).
+            (-round(len(chosen & one) / math.sqrt(len(one)), 9), other)
+            for other, one in enumerate(sets)
+            if other != mine and chosen & one
         )
-        for shared, other in closest[:7]:
-            for item in sets[other]:
-                slow[mine, item] += shared / math.sqrt(len(sets[other]))
+        for close, other in closest[:7]:
+            slow[mine, [*sets[other]]] -= close / math.sqrt(len(chosen))
+        # Rounding decides between equal customers with sets of other sizes.
+        edge = [len(sets[k]) for close, k in closest if close == closest[6][0]]
+        clear[mine] = len(set(edge)) == 1
     fast = _full(context, _alike.Alike(most=7))
-    # Ties at the seventh place can go either way.
-    close = np.isclose(fast, slow, rtol=1e-4).all(axis=1)
-    assert close.mean() > 0.6
+    assert clear.mean() > 0.6
+    np.testing.assert_allclose(fast[clear], slow[clear], rtol=1e-4)
     everyone = _full(context, _alike.Alike(most=1_000))
     np.testing.assert_allclose(
         everyone[0],
