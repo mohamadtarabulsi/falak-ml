@@ -2,7 +2,10 @@
 """Fit independent regressors on one pooled training matrix at a time."""
 
 from collections import abc
+import contextlib
 import dataclasses
+import functools
+import itertools
 from typing import Any, TYPE_CHECKING
 
 import numpy as np
@@ -10,8 +13,10 @@ import pandas as pd
 from sklearn import base
 
 from falak_ml.forecast import _global_design as design
+from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _recursive_fitted
+from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _validation
 from falak_ml.forecast import polars_options
 from falak_ml.forecast.regression import (
@@ -152,15 +157,56 @@ def train(
         model = dataclasses.replace(recipe, estimator=estimator)
         states[name] = Training(model, options.get(name, {}))
     shared = len(states) > 1
-    for batch in batches:
-        for state in states.values():
-            learner = batch.fit(
-                state.model.estimator,
-                preserve=shared or bool(steps),
-                fit_kwargs=state.options,
-            )
+    preserve = shared or bool(steps)
+    for batch, learners in _learn(batches, states, preserve):
+        for state, learner in zip(states.values(), learners, strict=True):
             state.learners.append(learner)
             state.counts.append(len(batch.targets))
             if steps:
                 state.record(batch, groups, ids, steps, shared)
     return states
+
+
+def _fits(
+    batch: _pooled.Batch, states: dict[str, Training], preserve: bool
+) -> list[functools.partial]:
+    """Prepares one fit per learner on the same batch."""
+    return [
+        functools.partial(
+            batch.fit,
+            state.model.estimator,
+            preserve=preserve,
+            fit_kwargs=state.options,
+        )
+        for state in states.values()
+    ]
+
+
+def _learn(
+    batches: abc.Iterator[_pooled.Batch],
+    states: dict[str, Training],
+    preserve: bool,
+) -> abc.Iterator[tuple[_pooled.Batch, list[Any]]]:
+    """Fits every learner on each batch, in other processes if that helps."""
+    seconds = sum(
+        _model_costs.one_fit(state.model.estimator) for state in states.values()
+    )
+    first = next(batches)
+    batches = itertools.chain([first], batches)
+    if seconds and len(first.targets) <= _model_costs.ROWS:
+        batches = list(batches)
+        calls = [c for b in batches for c in _fits(b, states, preserve)]
+        ahead = _side_by_side.ahead(calls, seconds * len(batches))
+        if ahead is not None:
+            yield from _collect(ahead, batches, len(states))
+            return
+    for batch in batches:
+        yield batch, [call() for call in _fits(batch, states, preserve)]
+
+
+def _collect(ahead, batches, count):
+    """Returns the learners of other processes to their batches."""
+    with contextlib.closing(ahead):
+        for index, batch in enumerate(batches):
+            span = range(index * count, (index + 1) * count)
+            yield batch, [ahead.take(position)[0] for position in span]

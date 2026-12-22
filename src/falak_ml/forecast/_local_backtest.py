@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Score local recipes on the same released windows as pooled predictors."""
 
+import functools
+
 import pandas as pd
 
 from falak_ml.forecast import _alike
@@ -10,6 +12,7 @@ from falak_ml.forecast import _origins
 from falak_ml.forecast import _output
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _short_gaps
+from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast.panel import _check_rows
@@ -79,10 +82,10 @@ def _panels(frame, requests, schema, freq, model, ended=False):
         yield series, requests.loc[requests["unique_id"] == names[0], "origin"]
 
 
-def backtest(
+def plan(
     history, model, *, horizon, freq, known, windows, step, cutoffs
-) -> pd.DataFrame:
-    """Generates local predictor validation rows for rolling or named origins.
+) -> _side_by_side.Plan:
+    """Splits local predictor validation into one call per date and panel.
 
     Independent fits bridge each reporting delay separately. Joint fits stop
     at the last common released prefix and bridge any remaining dates.
@@ -94,14 +97,32 @@ def backtest(
     if _short_gaps.FILLED in history:
         frame[_short_gaps.FILLED] = history[_short_gaps.FILLED].to_numpy()
     requests = _origins.schedule(frame, horizon, count, step, cutoffs)
-    name = _local_recipes.label(model)
-    parts = [
-        _forecast(series, model, origin, horizon)
+    calls = [
+        functools.partial(_forecast, series, model, origin, horizon)
         for series, dates in _split(
             frame, requests, schema, freq, model, cutoffs
         )
         for origin in dates
     ]
+    name = _local_recipes.label(model)
+    return _side_by_side.Plan(calls, functools.partial(_finish, frame, name))
+
+
+def backtest(history, model, **options) -> pd.DataFrame:
+    """Generates local predictor validation rows for rolling or named origins.
+
+    Args:
+        history: Normalized predictor rows.
+        model: Local recipe.
+        **options: The remaining arguments of plan.
+    """
+    return plan(history, model, **options).run()
+
+
+def _finish(
+    frame: pd.DataFrame, name: str, parts: list[pd.DataFrame]
+) -> pd.DataFrame:
+    """Sorts the columns and attaches realized labels after scoring."""
     result = pd.concat(parts, ignore_index=True)
     result = result[
         [

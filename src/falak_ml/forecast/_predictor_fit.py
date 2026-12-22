@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Compare model families on identical released windows before refitting."""
 
+import contextlib
 import dataclasses
 import functools
 import time
@@ -15,23 +16,21 @@ from falak_ml.forecast import _choice
 from falak_ml.forecast import _ended
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _lineup_rows
-from falak_ml.forecast import _local_backtest
 from falak_ml.forecast import _objective
-from falak_ml.forecast import _origins
 from falak_ml.forecast import _predictor_members
 from falak_ml.forecast import _predictor_plan as plan
 from falak_ml.forecast import _preferred
 from falak_ml.forecast import _progress
 from falak_ml.forecast import _predictor_stages as layers
+from falak_ml.forecast import _ragged
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _short_series
 from falak_ml.forecast import _target_choice
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _validation_runs
 from falak_ml.forecast import automatic
-from falak_ml.forecast import staggered
-from falak_ml.forecast import trial_log
 from falak_ml.forecast._predictor_local import LocalMember, needs_panel
 from falak_ml.forecast._predictor_neural import NeuralMember
 from falak_ml.forecast.fitted import FittedRegression
@@ -77,7 +76,7 @@ class Config:
         """Completes short gaps, then returns valid rows and their schema."""
         if self.max_gap:
             data = _short_gaps.complete(data, self)
-        frame, schema = staggered.checked_history(
+        frame, schema = _ragged.checked_history(
             data,
             self.freq,
             self.known,
@@ -222,39 +221,9 @@ def _backtests(
     refit=True,
 ):
     """Evaluates each recipe using only the releases at each origin."""
-    frames = []
-    for name, model in _progress.each(lineup, stage):
-        start = time.perf_counter()
-        if not isinstance(model, (_Regression, _Neural)):
-            method = _local_backtest.backtest
-            features = dict(freq=config.freq, known=config.known)
-        else:
-            method, features = staggered.backtest_staggered, config.features()
-            features["refit"] = refit
-        predicted = method(
-            history,
-            model,
-            horizon=config.horizon,
-            windows=windows,
-            step=step,
-            cutoffs=cutoffs,
-            **features,
-        )
-        if timings is not None:
-            # A model that was tried with two targets spent the time of both.
-            spent = timings.setdefault(name, {})
-            spent[stage] = spent.get(stage, 0) + time.perf_counter() - start
-        frames.append(predicted.assign(model=name))
-    rows = pd.concat(frames, ignore_index=True)
-    if isinstance(cutoffs, _origins.Requests):
-        # Some series ended before the last lead, which has no outcome.
-        rows = rows.dropna(subset="actual", ignore_index=True)
-    rows = _short_gaps.scored(rows, history)
-    options = config.features() | {"horizon": config.horizon}
-    # A calendar grows with the data without changing what was tried.
-    options.pop("freq")
-    trial_log.record("predictor", lineup, history, rows, **options)
-    return rows
+    runs = _validation_runs.Runs(config, history, windows, step, cutoffs, refit)
+    with contextlib.closing(runs):
+        return runs.score(lineup, timings, stage)
 
 
 def compare(
@@ -300,18 +269,30 @@ def compare(
         windows = step = None
     prefer = _preferred.settle(prefer, candidates, preset, stages, weights)
     timings = {}
-    replay = functools.partial(
-        _backtests, config, prefix, timings=timings, refit=validation_refit
+    runs = _validation_runs.Runs(
+        config, prefix, windows, step, cutoffs, validation_refit
     )
-    validate = functools.partial(replay, windows, step, cutoffs=cutoffs)
+    validate = functools.partial(runs.score, timings=timings)
     objective = config.objective
     if models is None and preset is None and stages is None:
-        past = functools.partial(replay, None, None)
+        past = functools.partial(
+            _backtests,
+            config,
+            prefix,
+            None,
+            None,
+            timings=timings,
+            refit=validation_refit,
+        )
         validate = _target_choice.Choice(validate, past, objective, candidates)
     failures = errors.policy(on_error)
-    rows = budget.evaluate(
-        candidates, validate, objective.leaderboard, failures=failures
-    )
+    with contextlib.closing(runs):
+        if not budget.limited:
+            # Nothing can end this comparison early, so no work is wasted.
+            runs.start(candidates)
+        rows = budget.evaluate(
+            candidates, validate, objective.leaderboard, failures=failures
+        )
     rows, counts, records = layers.select(rows, size, objective, stages)
     blending = _preferred.Blending(layers.select, combine, objective, size)
     counts, choice = _preferred.settled(rows, counts, prefer, weights, blending)

@@ -3,6 +3,8 @@
 
 from collections import abc
 import dataclasses
+import functools
+import itertools
 
 import pandas as pd
 
@@ -11,6 +13,7 @@ from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _origins
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _staggered_training as training_grids
 from falak_ml.forecast import _validation
 from falak_ml.forecast._ragged import checked_history
@@ -125,7 +128,45 @@ def _forecast(predictor, gap, future, origin, latest):
     return result
 
 
-def _run(
+def _predict_dates(
+    frame, schema, dates, model, horizon, features, sample_weight, refit
+):
+    """Forecasts from consecutive origins that can share fitted models."""
+    cadence = _refit_schedule.Schedule(refit)
+    parts = []
+    for requests in dates:
+        cadence.start()
+        parts.extend(
+            _predict_date(
+                frame,
+                schema,
+                requests,
+                model,
+                horizon,
+                features,
+                sample_weight,
+                cadence,
+            )
+        )
+    return parts
+
+
+def _recipe(model) -> _Regression | _Neural:
+    """Returns a recipe that can forecast from each series' own endpoint."""
+    if model is None:
+        return regression()
+    if not isinstance(model, (_Regression, _Neural)):
+        raise TypeError(
+            "Expected a forecast.regression or forecast.neural model"
+        )
+    if isinstance(model, _Neural) and model.output_chunk_shift:
+        raise ValueError(
+            "Staggered forecasts cannot use neural output_chunk_shift"
+        )
+    return model
+
+
+def plan(
     data,
     model,
     horizon,
@@ -142,19 +183,10 @@ def _run(
     step=None,
     cutoffs=None,
     refit=True,
-):
-    """Coordinates all forecasts and attaches realized labels after scoring."""
-    if model is None:
-        model = regression()
-    if not isinstance(model, (_Regression, _Neural)):
-        raise TypeError(
-            "Expected a forecast.regression or forecast.neural model"
-        )
+) -> _side_by_side.Plan:
+    """Splits all forecasts into calls that do not depend on each other."""
+    model = _recipe(model)
     if isinstance(model, _Neural):
-        if model.output_chunk_shift:
-            raise ValueError(
-                "Staggered forecasts cannot use neural output_chunk_shift"
-            )
         known = tuple(sorted(_ragged.names(known)))
     horizon = _validation.positive(horizon, "horizon")
     step = horizon if step is None else _validation.positive(step, "step")
@@ -167,13 +199,13 @@ def _run(
         past,
         sample_weight=sample_weight,
     )
-    plan = horizon_features.normalize(
+    selection = horizon_features.normalize(
         known_by_horizon,
         schema.known,
         range(1, horizon + 1),
         "neural" if isinstance(model, _Neural) else model.strategy,
     )
-    schema = dataclasses.replace(schema, known_by_horizon=plan)
+    schema = dataclasses.replace(schema, known_by_horizon=selection)
     schedule = _origins.schedule(frame, horizon, windows, step, cutoffs)
     features = _features(frame, schema, schedule, horizon, windows, future)
     if isinstance(model, _Regression):
@@ -181,26 +213,31 @@ def _run(
         released = frame[frame["released_at"] < schedule["origin"].min()]
         names = input_scales.choose(model, released, schema)
         model = dataclasses.replace(model, scale_inputs=names)
-    parts = []
-    cadence = _refit_schedule.Schedule(refit)
-    for _, requests in schedule.groupby("origin"):
-        cadence.start()
-        parts.extend(
-            _predict_date(
-                frame,
-                schema,
-                requests,
-                model,
-                horizon,
-                features,
-                sample_weight,
-                cadence,
-            )
+    dates = [requests for _, requests in schedule.groupby("origin")]
+    calls = [
+        functools.partial(
+            _predict_dates,
+            frame,
+            schema,
+            block,
+            model,
+            horizon,
+            features,
+            sample_weight,
+            refit,
         )
-    result = pd.concat(parts, ignore_index=True)
-    result["model"] = (
-        model.architecture if isinstance(model, _Neural) else "regression"
+        for block in _refit_schedule.blocks(dates, refit)
+    ]
+    label = model.architecture if isinstance(model, _Neural) else "regression"
+    return _side_by_side.Plan(
+        calls, functools.partial(_finish, frame, label, windows)
     )
+
+
+def _finish(frame, label, windows, results):
+    """Joins the forecasts and attaches realized labels after scoring."""
+    result = pd.concat(itertools.chain(*results), ignore_index=True)
+    result["model"] = label
     if windows:
         actuals = frame[[*_KEYS, "y", "available_at"]].rename(
             columns={"y": "actual"}
@@ -253,7 +290,7 @@ def predict_staggered(
         ValueError: For invalid inputs or too few eligible training rows.
         TypeError: For invalid model or column specifications.
     """
-    return _run(
+    return plan(
         data,
         model,
         horizon,
@@ -265,7 +302,7 @@ def predict_staggered(
         future=future,
         sample_weight=sample_weight,
         known_by_horizon=known_by_horizon,
-    )
+    ).run()
 
 
 def backtest_staggered(
@@ -296,7 +333,7 @@ def backtest_staggered(
     The returned forecasts include actual and available_at for evaluation
     with scores or release-aware downstream processing.
     """
-    return _run(
+    return plan(
         data,
         model,
         horizon,
@@ -311,4 +348,4 @@ def backtest_staggered(
         step=step,
         sample_weight=sample_weight,
         known_by_horizon=known_by_horizon,
-    )
+    ).run()

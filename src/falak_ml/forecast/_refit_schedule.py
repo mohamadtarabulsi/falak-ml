@@ -11,6 +11,12 @@ def interval(refit, name="refit"):
     return _validation.positive(refit, name)
 
 
+def blocks(origins: list, refit: bool | int) -> list[list]:
+    """Splits ordered origins so that no block needs fits of another one."""
+    size = interval(refit) or len(origins)
+    return [origins[i : i + size] for i in range(0, len(origins), size)]
+
+
 class Schedule:
     """Keeps only estimators from the last scheduled issue date."""
 

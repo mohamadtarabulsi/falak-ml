@@ -17,10 +17,10 @@ from sklearn import preprocessing
 from falak_ml import forecast
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _objective
-from falak_ml.forecast import _predictor_fit
 from falak_ml.forecast import _predictor_models
 from falak_ml.forecast import _target_change
 from falak_ml.forecast import _target_choice
+from falak_ml.forecast import _validation_runs
 from falak_ml.forecast import persistence_schema
 
 
@@ -298,7 +298,7 @@ def test_stages_and_single_windows_keep_levels():
 def test_time_of_both_targets_is_reported(monkeypatch):
     ticks = iter(range(10_000))
     clock = types.SimpleNamespace(perf_counter=lambda: next(ticks))
-    monkeypatch.setattr(_predictor_fit, "time", clock)
+    monkeypatch.setattr(_validation_runs, "time", clock)
     predictor = _fit(_panel(2.0, ids=3))
     # pylint: disable-next=protected-access
     timings = predictor._fit.timings
