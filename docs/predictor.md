@@ -371,6 +371,8 @@ updates the lag context while keeping the fitted coefficients and trees.
 validation results, votes and calibration errors stay fixed in both cases.
 To repeat selection and calibration after new data arrives, run `fit` on
 the enlarged training history.
+For a late series, a new one or a corrected value see
+[late, new and corrected data](predictor-panel.md#late-new-and-corrected-data).
 
 `update` takes only the new rows. If you receive the whole table every time,
 call `restored.predict_panel(table)` instead. The forecasts are the same and

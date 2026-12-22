@@ -13,6 +13,7 @@ from falak_ml.forecast import _ragged
 from falak_ml.forecast import _series_split
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _short_series
+from falak_ml.forecast import _update_errors
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.panel import _calendar
 
@@ -70,23 +71,6 @@ def start(config, fit, history: DataSource, calibrate: bool) -> fitting.Fit:
     return dataclasses.replace(fit, short=apart.short, ended=apart.ended)
 
 
-def _check_next(fit: fitting.Fit, rows: pd.DataFrame) -> None:
-    """Names the dates or series that keep new rows from fitting on."""
-    known, given = set(fit.history["unique_id"]), set(rows["unique_id"])
-    for text, names in (
-        ("Updates need rows for every series. None for", known - given),
-        ("Updates must hold the fitted series, not", given - known),
-    ):
-        if names:
-            shown = ", ".join(sorted(names)[:3])
-            more = f" and {len(names) - 3} more" if len(names) > 3 else ""
-            raise ValueError(f"{text} {shown}{more}")
-    origin = fit.first.origin
-    first = rows.sort_values("ds").drop_duplicates("unique_id")
-    if (first["ds"] != origin).any():
-        raise _short_gaps.misplaced(first[first["ds"] != origin], origin)
-
-
 def advance(
     config: fitting.Config,
     fit: fitting.Fit,
@@ -101,10 +85,11 @@ def advance(
         )
     else:
         new = config.normalize(data)
+    panel = _short_series.panel(fit)
+    _update_errors.check(new, panel, fit.ended, fit.first.origin)
     short = fit.short
     if short is not None:
         new, short = short.advance(new)
-    _check_next(fit, new)
     members = {
         name: copy.copy(member).update(new)
         for name, member in fit.members.items()

@@ -8,6 +8,7 @@ from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _predictor_presets
 from falak_ml.forecast import _shared
+from falak_ml.forecast import _update_errors
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
@@ -235,18 +236,6 @@ def complete(data: DataSource, config) -> pd.DataFrame:
     return result
 
 
-def misplaced(rows: pd.DataFrame, origin: pd.Timestamp) -> ValueError:
-    """Says where new rows start instead, and what to do with older ones."""
-    name, first = rows.sort_values("ds").iloc[0][["unique_id", "ds"]]
-    advice = "Add the rows in between"
-    if first < origin:
-        advice = "Leave out the rows before, or pass all to predict_panel"
-    return ValueError(
-        f"Updates must start at {origin}, not {first} (series {name}). "
-        f"{advice}"
-    )
-
-
 def append(
     history: pd.DataFrame, data: DataSource, config, origin: pd.Timestamp
 ) -> pd.DataFrame:
@@ -254,7 +243,10 @@ def append(
     source = read_data(data).reset_index(drop=True).copy(deep=False)
     frame = _normalize(source, ())
     if (frame["ds"] < origin).any():
-        raise misplaced(frame, origin)
+        ids = history["unique_id"].unique()
+        raise _update_errors.mismatch(
+            frame, ids, origin, _update_errors.PREDICTOR
+        )
     source[_KEYS] = frame[_KEYS]
     if "available_at" in source:
         source["available_at"] = _released(source, frame["y"].notna())

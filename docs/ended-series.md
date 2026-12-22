@@ -50,7 +50,8 @@ you called `fit`. The stored file includes the ended rows, so `refit_full`
 still learns from them.
 
 If an `update` has no rows for a series, that series has ended. Pass
-`refit=True` to train the models again on everything seen so far.
+`refit=True` to train the models again on everything seen so far. To forecast
+a series that starts again, call `fit` on all rows.
 
 A model that forecasts all series jointly, such as `varima` or your own
 function, can't score a series that stopped. `LivePredictor`,

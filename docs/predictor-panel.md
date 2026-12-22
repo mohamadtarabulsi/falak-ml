@@ -128,3 +128,46 @@ predictor's origin. The template checks the calendar and release times.
 Prediction also checks transfer support, frozen categories and model-specific
 history requirements. Training weights are unnecessary for prediction. The
 predictor retains its original state for later calls.
+
+## Late, new and corrected data
+
+`Predictor.update` needs the next rows of every fitted series. When a store
+reports late, a new one opens or an old value changes, pass the complete
+histories to `predict_panel` instead. The trained weights and votes stay as
+they are.
+
+- **Corrected values.** Pass the corrected histories.
+- **New series.** Add its history to the table. It needs enough rows for the
+  lags of each model you request.
+- **Late series.** Histories in one call must end together. Call
+  `predict_panel` once per final date, as below. After the late rows arrive,
+  call `update` with that day for every series.
+
+Store b has not reported its latest day here, so its forecast starts one day
+earlier than that of store a.
+
+```python
+arrived = pd.DataFrame(
+    {"unique_id": ["a"], "ds": [predictor.origin], "y": [0.1]}
+)
+table = pd.concat([train, arrived], ignore_index=True)
+ends = table.groupby("unique_id")["ds"].transform("max")
+forecasts = pd.concat(
+    [predictor.predict_panel(rows) for _, rows in table.groupby(ends)]
+)
+print(forecasts.groupby("unique_id")["origin"].first())
+```
+
+`predict_panel` stores nothing. Keep the full table yourself and pass it each
+time. `predict` and `update` go on from the stored history, so a corrected
+value or a new series only becomes part of the predictor when you call `fit`
+again. These cases also need a new fit:
+
+- a series whose last row is older than the predictor's own history,
+- a series that ended under `keep_ended=True` and starts again.
+
+With `max_gap`, both `update` and `predict_panel` fill late rows within that
+limit. If the real value arrives after `update` filled it, treat it as a
+corrected value. For a single model from `fit_regression`,
+[`incremental_regression`](partial-updates.md) keeps late and new series, and
+[`replace_history`](replace-history.md) keeps corrections.

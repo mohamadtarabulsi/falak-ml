@@ -12,7 +12,8 @@ from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _polars_bands
 from falak_ml.forecast import _prediction_hooks as hooks
-from falak_ml.forecast import _ragged, _retained, _row_errors, _validation
+from falak_ml.forecast import _ragged, _retained, _row_errors
+from falak_ml.forecast import _update_errors, _validation
 from falak_ml.forecast import pooled_features
 from falak_ml.forecast import transfer as _transfer
 from falak_ml.forecast._polars_bands import Levels
@@ -365,7 +366,7 @@ class FittedRegression:
             (self._ids, dates[:-1]), names=_KEYS
         )
         if not pd.MultiIndex.from_frame(frame[_KEYS]).equals(expected):
-            raise ValueError("Expected consecutive updates for every fitted ID")
+            raise _update_errors.mismatch(frame, self._ids, self.origin)
         state = self._context
         targets = frame["y"].to_numpy().reshape(size, steps)
         final = frame.iloc[steps - 1 :: steps]

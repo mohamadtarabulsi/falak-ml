@@ -12,9 +12,9 @@ import pandas as pd
 from falak_ml.forecast import _fitted_levels
 from falak_ml.forecast import _polars_bands
 from falak_ml.forecast import _prediction_hooks as hooks
-from falak_ml.forecast import _target_power
-from falak_ml.forecast import _target_steps
+from falak_ml.forecast import _target_power, _target_steps
 from falak_ml.forecast import _transformed_feedback as feedback
+from falak_ml.forecast import _update_errors
 from falak_ml.forecast import _validation
 from falak_ml.forecast import transforms
 from falak_ml.forecast._fitted_model import FittedRegression
@@ -250,7 +250,7 @@ class TransformedRegression:
         # pylint: disable=protected-access
         groups = frame.groupby("unique_id", sort=False)
         if set(groups.indices) != set(self._states):
-            raise ValueError("Expected updates for every fitted ID")
+            raise _update_errors.mismatch(frame, self._states, self.origin)
         states = {}
         last = {}
         values = np.empty(len(frame))
