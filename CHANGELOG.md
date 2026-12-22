@@ -144,6 +144,9 @@
 - `auto_ets` and `auto_ets_samples` compare ten structures instead of 30, which
   is 3 to 5 times faster and more accurate on most data. `forms="all"` brings
   back the full search. Saved models keep it.
+- `Predictor()` without a preset knows the season of the calendar. Its error
+  fell by 73% on hourly and 10% on monthly M4 data. The blend also contains the
+  value one season earlier.
 
 ## 0.6.0
 

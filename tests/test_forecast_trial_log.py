@@ -77,7 +77,8 @@ def test_records_predictors_searches_and_polars(log):
     prices = _prices()
     with log:
         forecast.Predictor(2, freq="B").fit(prices, windows=3)
-        assert set(log.table().model) == {"ridge", "extra_trees", "naive"}
+        names = {"ridge", "extra_trees", "naive", "seasonal"}
+        assert set(log.table().model) == names
         mae = log.table().set_index("model").mae
         naive = _backtest(prices, {"naive": forecast.seasonal(1)})
         error = (naive.actual - naive.prediction).abs().mean()

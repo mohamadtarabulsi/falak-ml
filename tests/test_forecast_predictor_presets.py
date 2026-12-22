@@ -57,6 +57,44 @@ def test_defaults_support_short_history(length, expected):
     assert len(fit.predict()) == 3
 
 
+def _hours(length, seed=0):
+    """Draws an hourly series with a daily cycle."""
+    hours = np.arange(length)
+    noise = np.random.default_rng(seed).normal(0, 0.5, length)
+    dates = pd.date_range("2025-01-01", periods=length, freq="h")
+    # The peak at 8 PM is as short as a single hour.
+    peak = 10.0 * (hours % 24 == 20)
+    return pd.DataFrame({"ds": dates, "y": 50 + peak + noise})
+
+
+@pytest.mark.parametrize(
+    ("length", "expected"), [(54, (1, 2, 7)), (55, (1, 2, 7, 24))]
+)
+def test_defaults_look_back_one_season_after_two_full_ones(length, expected):
+    # Two windows of three hours leave 48 or 49 rows for the first model.
+    data = _hours(length).assign(unique_id="a")
+    lineup = forecast.Predictor(3, freq="h").candidates(data, windows=2)
+    assert set(lineup) == _FAST | {"extra_trees"}
+    for name in ("ridge", "extra_trees"):
+        assert lineup[name].spec.lags == expected
+    future = data[["unique_id", "ds"]].tail(3)
+    future["ds"] += pd.Timedelta(hours=3)
+    repeated = lineup["seasonal"](data, future, freq="h")["prediction"]
+    assert repeated.to_list() == data["y"].iloc[-24:-21].to_list()
+
+
+def test_defaults_ignore_a_season_that_the_history_cannot_show():
+    lineup = forecast.Predictor(3, freq="h").candidates(_hours(20), windows=2)
+    assert set(lineup) == {"ridge", "extra_trees", "naive"}
+    # Weekly data has no usual season.
+    weeks = _history(60).assign(
+        ds=pd.date_range("2024-01-07", periods=60, freq="W")
+    )
+    lineup = forecast.Predictor(3, freq="W").candidates(weeks, windows=2)
+    assert set(lineup) == {"ridge", "extra_trees", "naive"}
+    assert lineup["ridge"].spec.lags == (1, 2, 7)
+
+
 def test_calibration_rows_do_not_inflate_usable_history():
     fit = forecast.Predictor(3).fit(
         _history(15), preset="fast", windows=2, calibration_windows=1
@@ -161,8 +199,8 @@ def test_predictor_filters_custom_models_before_any_fit():
     data = _history()
     models = predictor.candidates(data, windows=2)
     predictor.fit(data, models=models, windows=2, exclude=["extra_trees"])
-    assert set(predictor.model_names) == {"ridge", "naive", "ensemble"}
-    assert set(models) == {"ridge", "extra_trees", "naive"}
+    assert set(models) == _FAST | {"extra_trees"}
+    assert set(predictor.model_names) == _FAST | {"ensemble"}
     with pytest.raises(ValueError, match="every available"):
         predictor.fit(data, models=models, windows=2, exclude=list(models))
     assert len(predictor.predict()) == 3

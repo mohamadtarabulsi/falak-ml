@@ -96,16 +96,17 @@ def test_explicit_cache_and_close(archive, monkeypatch):
     reads = _watch(monkeypatch)
     with PredictorStore(archive) as store:
         assert store.persist(["ridge", "ridge"]) == ("ridge",)
-        assert store.persist(None) == ("extra_trees", "naive")
-        assert store.persisted_models == ("ridge", "extra_trees", "naive")
+        others = ("extra_trees", "naive", "seasonal")
+        assert store.persist(None) == others
+        assert store.persisted_models == ("ridge", *others)
         store.predict()
         store.predict(model="ridge")
-        assert reads == ["0.model", "1.model", "2.model"]
+        assert reads == ["0.model", "1.model", "2.model", "3.model"]
         assert store.unpersist("ridge") == ("ridge",)
         assert not store.unpersist("ridge")
         store.predict(model="ridge")
         assert reads[-1] == "0.model"
-        assert store.unpersist() == ("extra_trees", "naive")
+        assert store.unpersist() == others
         for invalid in (["ridge", "typo"], 42, [], [False], "auto"):
             with pytest.raises(ValueError):
                 store.persist(invalid)

@@ -191,6 +191,15 @@ def _published(config, preset, choices, history, cutoffs):
     return choices
 
 
+def _usual(config, minimum, limit, period):
+    """Builds the candidates of a fit without a preset."""
+    # With two full cycles, one of them is left to learn from.
+    cycle = period if limit >= 2 * period else 1
+    models = config.defaults(**_options(config, limit, cycle))
+    # Prices are hard to beat with anything but their last value.
+    return models | _locals(config, minimum, period, "fast")
+
+
 def recipes(config, history, windows, step, cutoffs, preset, *, later=()):
     """Selects candidates without inspecting validation scores or targets."""
     if preset is not None and (
@@ -222,12 +231,10 @@ def recipes(config, history, windows, step, cutoffs, preset, *, later=()):
             multi = min(multi, capacity)
     stacked = bool(config.past or config.known_by_horizon)
     limit = multi - config.horizon if stacked else minimum - 1
-    if preset is None and limit >= 1:
-        models = config.defaults(**_options(config, limit, 1))
-        # Prices are hard to beat with anything but their last value.
-        return models | _locals(config, minimum, 1, "fast")
-
     period = season(config.freq)
+    if preset is None and limit >= 1:
+        return _usual(config, minimum, limit, period)
+
     choices = _locals(config, minimum, period, preset or "fast")
     if limit < 1:
         if not choices or preset == "neural":

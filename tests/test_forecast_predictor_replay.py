@@ -73,7 +73,7 @@ def test_overlapping_windows_match_manual_updates_after_restore(
     before = model.predict()
     rows = replay_predictor(model, path, step=1)
     pd.testing.assert_frame_equal(before, model.predict())
-    assert len(rows) == 6 * 3 * 2 * 4
+    assert len(rows) == 6 * 3 * 2 * 5
     assert rows.origin.is_monotonic_increasing
     for origin, block in rows.groupby("origin"):
         assert origin == model.origin

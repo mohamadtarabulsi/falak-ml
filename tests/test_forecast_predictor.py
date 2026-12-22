@@ -46,7 +46,8 @@ def test_selection_matches_saved_members_and_future_observations(tmp_path):
     train, obs = _split()
     model = forecast.Predictor(3, metric="mae", direction_penalty=2)
     assert model.fit(train, windows=2) is model
-    assert model.model_names == ("ridge", "extra_trees", "naive", "ensemble")
+    names = ("ridge", "extra_trees", "naive", "seasonal", "ensemble")
+    assert model.model_names == names
     assert model.search_report is None
     assert model.origin == obs.ds.min()
     assert sum(model.weights.values()) == pytest.approx(1)
@@ -56,7 +57,7 @@ def test_selection_matches_saved_members_and_future_observations(tmp_path):
     )
     np.testing.assert_allclose(model.predict().prediction, expected)
     validation = model.validation_predictions()
-    assert len(validation) == 2 * 2 * 3 * 4
+    assert len(validation) == 2 * 2 * 3 * 5
     validation["prediction"] = np.nan
     assert model.validation_predictions().prediction.notna().all()
     initial = model.leaderboard()
@@ -134,7 +135,7 @@ def test_replay_features_and_budget(tmp_path):
     model.save(path)
     restored = forecast.Predictor.load(path)
     assert model.search_report == restored.search_report
-    assert model.search_report.completed == 3
+    assert model.search_report.completed == 4
     future = actual[["unique_id", "ds", "ads", "known_at"]]
     pd.testing.assert_frame_equal(
         model.predict(future), restored.predict(future.iloc[::-1])

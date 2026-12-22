@@ -39,7 +39,8 @@ def test_summary_measures_members_and_follows_leaderboard(trained, tmp_path):
     entries = summary.set_index("model")
     for name, weight in trained.weights.items():
         assert entries.at[name, "weight"] == weight
-        strategy = "local" if name == "naive" else "recursive"
+        local = name in ("naive", "seasonal")
+        strategy = "local" if local else "recursive"
         assert entries.at[name, "strategy"] == strategy
         durations = entries.loc[name, _TIMES].to_numpy(float)
         assert np.isfinite(durations).all() and (durations >= 0).all()
