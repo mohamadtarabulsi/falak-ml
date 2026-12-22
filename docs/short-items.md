@@ -77,7 +77,8 @@ assert ridge["method"].tolist() == ["fitted", "fitted", "baseline"]
 print(predictor.short_series)
 ```
 
-A fitted model forecasts a short series that covers its lags. Otherwise a
+A fitted model forecasts a short series that covers its lags. A
+[network](neural.md) needs `context` rows. Otherwise a
 baseline repeats the last complete cycle, or the last value if there is none.
 `short_series` lists the method for each series and model. A label that was
 absent from training also uses the baseline.

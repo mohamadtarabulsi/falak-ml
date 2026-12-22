@@ -125,6 +125,32 @@ def test_max_gap_trains_the_network_on_carried_values(tmp_path, weight):
     )
 
 
+def test_network_forecasts_a_short_series_that_fills_its_context():
+    """Training needs a target block as well, a forecast only the context."""
+    recipe = forecast.neural(
+        context=5, block_size=3, hidden_size=4, epochs=1, validation_windows=1
+    )
+    data = pd.concat(
+        [
+            _series(),
+            _series("five", 9).tail(5),
+            _series("four", 3).tail(4),
+        ],
+        ignore_index=True,
+    )
+    predictor = forecast.Predictor(2, min_history=30).fit(
+        data, {"n": recipe}, windows=2
+    )
+    routes = predictor.short_series.set_index("unique_id")["method"]
+    assert routes.to_dict() == {"five": "fitted", "four": "baseline"}
+    issued = predictor.predict().set_index("unique_id")["prediction"]
+    network = recipe.fit(data[data["unique_id"] == "train"])
+    five = data[data["unique_id"] == "five"]
+    np.testing.assert_allclose(
+        issued["five"], network.predict(five, horizon=2)["prediction"]
+    )
+
+
 def test_unordered_known_features_are_restorable(tmp_path):
     rows = pd.concat(
         [_series().iloc[4:], _series("east", 7)], ignore_index=True

@@ -108,6 +108,15 @@ def baseline(rows: pd.DataFrame, config) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
+def _needed(recipe, config) -> int:
+    """Counts the rows with which a fitted model can forecast a series."""
+    if isinstance(recipe, _Neural):
+        # Its weights are fixed, so it reads the context and trains no more.
+        return recipe.context
+    need = _predictor_minimum.requirement(recipe, 1, len(config.known))
+    return need.rows(config.horizon)
+
+
 def _covered(member, recipe, rows: pd.DataFrame, config) -> list[str]:
     """Finds series with enough rows and only labels seen in training."""
     pooled = isinstance(recipe, (_Regression, _Neural))
@@ -115,8 +124,7 @@ def _covered(member, recipe, rows: pd.DataFrame, config) -> list[str]:
         return []
     groups = rows.groupby("unique_id")
     sizes = groups.size()
-    need = _predictor_minimum.requirement(recipe, 1, len(config.known))
-    enough = sizes >= need.rows(config.horizon)
+    enough = sizes >= _needed(recipe, config)
     if pooled and config.categorical:
         labels = groups[list(config.categorical)].first()
         network = getattr(member, "network", None)
