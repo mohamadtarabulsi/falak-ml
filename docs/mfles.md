@@ -60,7 +60,7 @@ positive series. The winner is refit using the full released prefix.
 
 ## What each round fits
 
-The model follows the [MFLES approach described by Tyler Blume](https://deepseekpro.org/guide/time-series-forecasting-with-mfles/).
+The model follows [MFLES by Tyler Blume](https://github.com/tblume1992/MFLES).
 Falak starts with the median and retains each update only if it lowers the
 training loss. Each pass fits the remaining errors in this order.
 
