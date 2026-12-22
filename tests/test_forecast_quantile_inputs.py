@@ -215,3 +215,12 @@ def test_recursive_forest_mask():
         predictor.fit_quantiles(
             _data(), {"paths": forecast.forest_samples(**_LAGS)}, windows=1
         )
+
+
+def test_missing_plan_is_located():
+    """A forecast date without a row is not reported as a wrong ID."""
+    data = _data().dropna(subset=["y"])
+    with pytest.raises(ValueError, match="promo is empty for .* on 20"):
+        forecast.Predictor(2, **_INPUTS).fit_quantiles(
+            data, {"native": _native("direct")}, windows=1, quantiles=(0.5,)
+        )

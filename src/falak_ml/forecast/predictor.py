@@ -71,8 +71,8 @@ class Predictor(
             static: Numeric features constant within each ID.
             categorical: Categorical features constant within each ID.
             sample_weight: Optional column of nonnegative training weights.
-            known_by_horizon: Subsets of known inputs by forecast horizon.
-                Requires direct or stacked models.
+            known_by_horizon: Known inputs by lead, for direct or stacked
+                models. docs/horizon-features.md carries late values on.
             metric: "balanced", a Ranking, "mae", "rmse", "wape", "smape",
                 "mape", "mase", "rmsse", "rmsle", "wcd" or a function from
                 one model's forecast rows to a loss per row.

@@ -180,7 +180,7 @@ def test_no_eligible_targets():
             "sample_weight",
         ),
         ({"known_by_horizon": {3: ()}}, "Unfitted lead"),
-        ({"known_by_horizon": {1: ("meter",)}}, "distinct subset"),
+        ({"known_by_horizon": {1: ("meter",)}}, "not in known"),
         ({"past": ("z",)}, "distinct"),
         ({"sample_weight": "meter"}, "separate"),
         ({"sample_weight": "missing"}, "separate"),

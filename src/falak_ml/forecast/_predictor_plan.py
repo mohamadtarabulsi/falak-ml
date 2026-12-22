@@ -33,6 +33,28 @@ def refused(config, recipe):
     return None
 
 
+def _check(config, name, recipe):
+    """Rejects a candidate that would ignore an input it was given."""
+    if isinstance(recipe, _Neural):
+        if recipe.output_chunk_shift:
+            raise ValueError("Predictor cannot use neural output_chunk_shift")
+        if config.known_by_horizon:
+            raise ValueError("Neural candidates cannot use known_by_horizon")
+    elif isinstance(recipe, _Regression):
+        if config.known_by_horizon and recipe.strategy == "recursive":
+            raise ValueError(
+                f"{name!r} is recursive and cannot use known_by_horizon. "
+                "Make it a direct or stacked regression"
+            )
+    else:
+        option = refused(config, recipe)
+        if option is not None:
+            raise ValueError(
+                f"Local candidates cannot use {option}. Remove {name!r} or "
+                "replace it with a direct or stacked regression"
+            )
+
+
 def lineup(config, models):
     """Checks each recipe against the requested feature roles."""
     candidates = {
@@ -42,20 +64,7 @@ def lineup(config, models):
         for name, item in _output.lineup(models).items()
     }
     for name, item in candidates.items():
-        if isinstance(item, _Neural) and item.output_chunk_shift:
-            raise ValueError("Predictor cannot use neural output_chunk_shift")
-        if isinstance(item, _Regression | _Neural):
-            continue
-        option = refused(config, item)
-        if option is not None:
-            raise ValueError(
-                f"Local candidates cannot use {option}. Remove {name!r} or "
-                "replace it with a direct or stacked regression"
-            )
-    if config.known_by_horizon and any(
-        isinstance(item, _Neural) for item in candidates.values()
-    ):
-        raise ValueError("Neural candidates cannot use known_by_horizon")
+        _check(config, name, item)
     return candidates
 
 

@@ -84,7 +84,10 @@ class _Inputs:
             fields.append(self.sample_weight)
         columns = [key for key in self.source if key in fields]
         rows = self.source.reindex(index=keys, columns=columns)
-        return rows.reset_index(drop=True)
+        # A missing row keeps its key, so that errors can name it.
+        return rows.reset_index(drop=True).assign(
+            **{key: frame[key].to_numpy() for key in _KEYS}
+        )
 
     def training(
         self, history: pd.DataFrame, origin: pd.Timestamp

@@ -48,7 +48,8 @@ print(scores[["origin", "horizon", "prediction", "actual"]])
   all `known` columns. An empty list suppresses them all on that horizon.
   Every selected value must have been released strictly before issue time.
   Supply complete known features in training history, since a date can serve
-  different horizons across origins.
+  different horizons across origins. For inputs published at different times,
+  see [different features by horizon](horizon-features.md).
 - Use direct or stacked regressions for horizon-specific inputs. With this
   option the default Predictor candidates use stacked regression. Staggered
   neural forecasts support training weights and use the same set of known

@@ -106,8 +106,10 @@ def test_only_required_columns_and_cells_are_checked():
     assert len(fitted.predict(future=grid)) == len(grid)
     with pytest.raises(ValueError, match="one row"):
         fitted.predict(future=grid.iloc[:-1])
-    grid.loc[grid.ds > fitted.origin, "promotion"] = np.nan
-    with pytest.raises(ValueError, match="finite"):
+    late = grid.ds > fitted.origin
+    grid.loc[late & grid.unique_id.eq("shop-b"), "promotion"] = np.nan
+    message = "promotion is empty for shop-b on 2024-02-08"
+    with pytest.raises(ValueError, match=message):
         fitted.predict(future=grid)
 
 
@@ -139,28 +141,6 @@ def test_default_leads_use_all_features_and_round_trip(tmp_path, strategy):
     )
 
 
-@pytest.mark.parametrize(
-    ("selection", "error"),
-    [
-        ([], TypeError),
-        ({2: []}, ValueError),
-        ({1: "price"}, TypeError),
-        ({1: ["price", "price"]}, ValueError),
-        ({1: ["weather"]}, ValueError),
-    ],
-)
-def test_invalid_lead_plan(selection, error):
-    with pytest.raises(error):
-        _fit(selection)
-
-
-def test_reject_recursive_feature_masks():
-    with pytest.raises(ValueError, match="direct or stacked"):
-        forecast.fit_regression(
-            _history(), known=["price"], known_by_horizon={1: []}
-        )
-
-
 def test_archive_checks_leads_against_fitted_model():
     description = json.loads(json.dumps(persistence_schema.describe(_fit({}))))
     assert "known_by_horizon" not in description["schema"]
@@ -168,3 +148,51 @@ def test_archive_checks_leads_against_fitted_model():
         description["schema"]["known_by_horizon"] = plan
         with pytest.raises(ValueError):
             persistence_schema.parse(description)
+
+
+@pytest.mark.parametrize(
+    "selection,error,message",
+    [
+        ({9: []}, ValueError, "horizon: 9. The model forecasts leads 1, 3$"),
+        ({1: ["color"]}, ValueError, r"\[1\] names 'color', .* not in known"),
+        ({1: "price"}, TypeError, r"\[1\] must be a list of column names"),
+        ({1: ["price", "price"]}, ValueError, r"\[1\] repeats a column"),
+        (["price"], TypeError, "must map leads"),
+    ],
+)
+def test_messages_quote_the_wrong_choice(selection, error, message):
+    """Each refusal says which lead and which column to change."""
+    with pytest.raises(error, match=message):
+        _fit(selection)
+
+
+def test_recursive_models_are_named():
+    """One recursive candidate among several is easy to find."""
+    with pytest.raises(ValueError, match="direct or stacked"):
+        forecast.fit_regression(
+            _history(), horizon=3, known=["price"], known_by_horizon={3: []}
+        )
+    data = _history(4)
+    data["y"] = np.random.default_rng(0).normal(size=len(data))
+    options = dict(known=["price", "promotion"], known_by_horizon={3: []})
+    models = {"fast": _spec(), "slow": _spec("recursive")}
+    with pytest.raises(ValueError, match="'slow' is recursive"):
+        forecast.Predictor(3, **options).fit(data, models, windows=1)
+    with pytest.raises(ValueError, match="Name the inputs in known"):
+        forecast.Predictor(3, known_by_horizon={3: []})
+
+
+def test_leads_without_examples_name_the_cause():
+    """Late inputs and short histories need different remedies."""
+    with pytest.raises(ValueError, match="known_at .* 2 periods before"):
+        forecast.fit_regression(
+            _history(1), _spec(), horizon=[1, 3], known=["price"]
+        )
+    short = _history(4).groupby("unique_id").tail(3)
+    with pytest.raises(ValueError, match="lead 3. Supply a longer history"):
+        forecast.fit_regression(short, _spec(), horizon=[1, 3], known=["price"])
+    late = _history(4)
+    late["available_at"] = late["ds"] + pd.Timedelta(1, "D")
+    late["available_at"] = late["available_at"].clip(upper=late["ds"].max())
+    with pytest.raises(ValueError, match="lead 1.*available_at"):
+        forecast.fit_regression(late, _spec(), horizon=[1, 3], known=["price"])
