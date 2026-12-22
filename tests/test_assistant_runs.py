@@ -165,6 +165,17 @@ def test_a_run_that_ends_early_leaves_no_half_result(runs, tmp_path, number):
     assert not draft.exists() and (tmp_path / "other").exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="uses POSIX process groups")
+def test_a_mac_refuses_to_signal_programs_that_have_ended(runs, monkeypatch):
+    def refuse(group, number):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(_runs.os, "killpg", refuse)
+    run = runs.start("look", {"answer": {"x": 1}}, long=False)
+    assert run.gone.wait(10)
+    assert (run.result, run.error) == ({"x": 1}, None)
+
+
 def test_the_server_waits_for_the_end_of_its_files(runs, tmp_path):
     notes = tmp_path / "notes.json"
     order = {"notes": str(notes), "answer": {}}
@@ -321,4 +332,5 @@ def test_a_worker_ends_when_its_server_is_gone(tmp_path):
         time.sleep(1)
         assert worker.poll() is None
         worker.stdin.close()
-        assert worker.wait(10) == -signal.SIGTERM
+        # macOS may deliver the signal only after the worker has left by itself.
+        assert worker.wait(10) in (-signal.SIGTERM, 1)

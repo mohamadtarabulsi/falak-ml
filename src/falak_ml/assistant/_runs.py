@@ -40,7 +40,8 @@ def _signal(process: subprocess.Popen, number: int) -> None:
         return
     try:
         os.killpg(process.pid, number)
-    except ProcessLookupError:
+    # macOS answers so if all of them have already ended.
+    except (ProcessLookupError, PermissionError):
         pass
 
 
