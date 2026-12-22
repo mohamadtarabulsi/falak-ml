@@ -113,8 +113,12 @@ print(weekly)
 
 `empty=0` writes a zero for a period without any order. Without it the period
 counts as missing. So do the last few periods of a store that has orders nearly
-every time and ends before the others, as its report is probably late. When adding up, a first or last period that the file only
-covers in part is left out.
+every time and ends before the others, as its report is probably late. When adding up,
+a first or last period that the file only covers in part is left out.
+
+A week is named by its last day, here Sunday, and `W-SAT` ends it on Saturday.
+`MS` names a month by its first day and `ME` by its last. The printed report
+says so if each date is a last day.
 
 ## Does it use the future?
 

@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _plain_words as plain
 from falak_ml.forecast._cleaning_work import day
 from falak_ml.forecast.calendar_lags import seasonal_period
 
@@ -153,6 +154,17 @@ def label(ds: pd.Series, freq: str) -> pd.Series:
     days = ds.dt.normalize()
     move = offset.rollforward if ends(freq) else offset.rollback
     return days.map({day: move(day) for day in days.unique()})
+
+
+def closing(ds: pd.Series, labels: pd.Series, freq: str) -> list[str]:
+    """Says which days a date stands for, if it is the last one of them."""
+    if not ends(freq) or (labels == ds.dt.normalize()).all():
+        return []
+    name, days = plain.unit(1, freq), ""
+    if name == "week":
+        last = labels.iloc[0]
+        days = f", {(last + _DAY).day_name()} to {last.day_name()}"
+    return [f"Each date is the last day of its {name}{days}"]
 
 
 def running(now: pd.Timestamp, freq: str) -> pd.Timestamp:

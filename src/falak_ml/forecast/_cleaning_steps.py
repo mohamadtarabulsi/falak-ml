@@ -136,6 +136,7 @@ def _reduce(work: Work, freq, method: str) -> str:
             f"Combined {len(frame):,} rows into {len(result):,} ({freq}) "
             f"by {method}"
         )
+    work.notes += calendar.closing(raw, labels, freq)
     first, last = labels.min(), labels.max()
     for outer, date, word in ((cut[0], first, "first"), (cut[1], last, "last")):
         if outer:
