@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 from typing import Any
+import uuid
 
 import pandas as pd
 
@@ -72,11 +73,14 @@ def _write(
     """Writes canonical history once, excluding unused input columns."""
     if previous is not None:
         frame = pd.concat([previous, frame], ignore_index=True)
-    # Dask runs this again if the worker stops, also after the file is there.
-    pending = path.with_suffix(".tmp")
-    frame.to_parquet(pending, engine="pyarrow", index=False)
-    digest = _digest(pending)
-    pending.replace(path)
+    # Dask runs this again if it loses a worker, which may still be writing.
+    pending = path.with_name(f"{path.stem}-{uuid.uuid4().hex}.tmp")
+    try:
+        frame.to_parquet(pending, engine="pyarrow", index=False)
+        digest = _digest(pending)
+        pending.replace(path)
+    finally:
+        pending.unlink(missing_ok=True)
     return digest
 
 
