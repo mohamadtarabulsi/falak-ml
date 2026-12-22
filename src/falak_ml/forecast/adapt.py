@@ -108,8 +108,12 @@ def _train(
     folder: pathlib.Path,
     eligible: np.ndarray | None,
     selection: _checkpoint_validation.Selection | None,
-) -> pathlib.Path:
-    """Fits weights in a private staging area, without optimizer saves."""
+) -> tuple[pathlib.Path, list[float]]:
+    """Fits weights in a private staging area, without optimizer saves.
+
+    Returns:
+        The folder of the weights and the training loss of every step.
+    """
     inputs = _adapt_targets.examples(window, settings)
     choices = _adapt_targets.training_choices(
         eligible, selection, window.horizon
@@ -145,27 +149,11 @@ def _train(
             and selection is None
             and settings.lora_rank is None
         ):
-            fitted = base.fit(
-                inputs,
-                prediction_length=window.horizon,
-                context_length=min(
-                    base.model_context_length,
-                    window.targets.shape[1] - window.horizon,
-                ),
-                num_steps=settings.steps,
-                batch_size=settings.batch_size,
-                learning_rate=settings.learning_rate,
-                output_dir=folder,
-                seed=settings.seed,
-                data_seed=settings.seed,
-                disable_tqdm=True,
-                remove_printer_callback=True,
-                optim="adamw_torch",
-                tf32=False,
-                bf16=False,
+            fitted, losses = _adapt_targets.provider_fit(
+                base, inputs, window.horizon, settings, folder
             )
         else:
-            fitted = _adapt_targets.fit(
+            fitted, losses = _adapt_targets.fit(
                 torch,
                 base,
                 family,
@@ -183,7 +171,7 @@ def _train(
             raise ValueError("Training produced non-finite weights.")
     staged = folder / "finetuned-ckpt"
     _chronos_source.inspect_checkpoint(staged)
-    return staged
+    return staged, losses
 
 
 def _save(
@@ -210,7 +198,7 @@ def _save(
     )
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as folder:
-        staged = _train(
+        staged, losses = _train(
             window, settings, pathlib.Path(folder), eligible, selection
         )
         manifest = dict(
@@ -223,6 +211,7 @@ def _save(
             periods=window.targets.shape[1],
             series=window.targets.shape[0],
             prediction_length=window.horizon,
+            losses=losses,
             known=(
                 list(future.drop(columns=["unique_id", "ds"]))
                 if settings.covariates

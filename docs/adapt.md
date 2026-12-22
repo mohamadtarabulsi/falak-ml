@@ -84,8 +84,10 @@ print(rows[rows.ds >= origin].pivot(
 Use a fresh output directory. Keep `config.json`, `model.safetensors`
 and `falak_fit.json` together. The manifest records the base checkpoint,
 revision, settings, history dates, origin, features and forecast length
-including the reporting gap. Use `chronos_model(path, covariates=True)`
-for a saved median forecaster. Pass local checkpoints as `pathlib.Path`.
+including the reporting gap. `losses` holds the training loss of every step,
+so you can see whether it still falls. Use
+`chronos_model(path, covariates=True)` for a saved median forecaster. Pass
+local checkpoints as `pathlib.Path`.
 
 ## Train related series together
 

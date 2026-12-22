@@ -2,6 +2,7 @@
 """Compares all four Chronos families with the provider on real networks."""
 
 import importlib
+import json
 import pathlib
 from unittest import mock
 
@@ -356,7 +357,7 @@ def _reference_step(family: str, source: pathlib.Path, horizon: int):
     loss.backward()
     _TORCH.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
     optimizer.step()
-    return model
+    return model, loss.item()
 
 
 @pytest.mark.parametrize(
@@ -386,7 +387,9 @@ def test_target_only_update(tmp_path, family, horizon) -> None:
         batch_size=1,
         learning_rate=1e-3,
     )
-    expected = _reference_step(family, source, horizon)
+    expected, loss = _reference_step(family, source, horizon)
+    record = json.loads((result / "falak_fit.json").read_text("utf-8"))
+    assert record["losses"] == pytest.approx([loss])
     actual = type(network).from_pretrained(result, use_safetensors=True)
     changed = False
     for initial, target, value in zip(

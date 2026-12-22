@@ -87,6 +87,40 @@ def test_merged_checkpoint(tmp_path: pathlib.Path, family: str) -> None:
     assert manifest["lora_rank"] == 2
 
 
+@pytest.mark.parametrize("known", [(), ("price",)])
+def test_losses_of_both_trainers(tmp_path: pathlib.Path, known) -> None:
+    """Amazon's trainer reports the same loss for the same first window."""
+    source = tmp_path / "base"
+    with _TORCH.random.fork_rng(devices=[]):
+        _TORCH.manual_seed(21)
+        cases.tiny_network("2").save_pretrained(source)
+    # Twice the horizon leaves one window, so both trainers start with it.
+    history, future = cases.example_panel()
+    history = history[history["unique_id"] == "a"].tail(6)
+    data = pd.concat([history, future.head(3).assign(y=-1.0)])
+    data["known_at"] = data["ds"].min()
+    losses = []
+    for rank in (None, 1):
+        fitted = adapt.finetune_chronos(
+            data if known else data.drop(columns=["price", "known_at"]),
+            tmp_path / f"rank-{rank}",
+            checkpoint=source,
+            freq="MS",
+            horizon=3,
+            origin=future["ds"].min(),
+            known=known,
+            lora_rank=rank,
+            learning_rate=0.01,
+            steps=3,
+            batch_size=2,
+        )
+        record = json.loads((fitted / "falak_fit.json").read_text("utf-8"))
+        losses.append(record["losses"])
+    assert len(losses[0]) == len(losses[1]) == 3
+    assert losses[0][0] == pytest.approx(losses[1][0], rel=1e-5)
+    assert losses[0][2] < losses[0][0]
+
+
 @pytest.mark.parametrize("rank", [True, 0, -2, 1.5])
 def test_invalid_rank(rank) -> None:
     """Rejects invalid rank at forecast configuration time."""

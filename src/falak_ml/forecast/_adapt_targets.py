@@ -3,6 +3,7 @@
 
 from collections import abc
 import contextlib
+import importlib
 import math
 import pathlib
 import random
@@ -199,6 +200,48 @@ def _token_loss(torch: Any, base: Any, history: Any, labels: Any) -> Any:
     ).loss
 
 
+def provider_fit(
+    base: Any,
+    inputs: list[dict[str, Any]],
+    horizon: int,
+    settings: Any,
+    folder: pathlib.Path,
+) -> tuple[Any, list[float]]:
+    """Trains Chronos-2 with Amazon's own method and linear schedule."""
+    transformers = importlib.import_module("transformers")
+    channels = 1 + len(inputs[0].get("past_covariates", {}))
+    losses = []
+
+    class _Losses(transformers.TrainerCallback):
+        """Keeps the loss of every step as an average over the targets."""
+
+        def on_log(self, *_, logs=None, **__):
+            if "loss" in logs:
+                losses.append(logs["loss"] * channels)
+
+    fitted = base.fit(
+        inputs,
+        prediction_length=horizon,
+        context_length=min(
+            base.model_context_length, len(inputs[0]["target"]) - horizon
+        ),
+        num_steps=settings.steps,
+        batch_size=settings.batch_size,
+        learning_rate=settings.learning_rate,
+        output_dir=folder,
+        seed=settings.seed,
+        data_seed=settings.seed,
+        disable_tqdm=True,
+        remove_printer_callback=True,
+        callbacks=[_Losses()],
+        logging_steps=1,
+        optim="adamw_torch",
+        tf32=False,
+        bf16=False,
+    )
+    return fitted, losses
+
+
 def fit(
     torch: Any,
     base: Any,
@@ -209,7 +252,7 @@ def fit(
     folder: pathlib.Path,
     choices: tuple[np.ndarray, ...] | None,
     selection: _checkpoint_validation.Selection | None,
-) -> Any:
+) -> tuple[Any, list[float]]:
     """Trains a fresh pipeline and saves just its config and safe weights."""
     is_t5 = family == "ChronosPipeline"
     network = base.model.model if is_t5 else base.model
@@ -260,6 +303,7 @@ def fit(
         return selection.observe(mean, parameters)
 
     evaluate()
+    losses = []
     for _ in range(settings.steps):
         history, labels, channels = _batch(
             torch,
@@ -281,6 +325,7 @@ def fit(
             parameters, max_norm=1.0, error_if_nonfinite=True
         )
         optimizer.step()
+        losses.append(loss.item())
         if evaluate():
             break
     if selection is not None:
@@ -289,4 +334,4 @@ def fit(
     if merge is not None:
         merge()
     network.save_pretrained(folder / "finetuned-ckpt", safe_serialization=True)
-    return base
+    return base, losses
