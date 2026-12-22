@@ -83,7 +83,7 @@ small as noise.
 
 If nothing beats always guessing the average, the report says not to use the
 model. It says the same if the gain is so small that it can be chance: smaller
-than its standard error over the rows.
+than 1.65 times its standard error over the rows.
 
 ## Choose how long to train
 

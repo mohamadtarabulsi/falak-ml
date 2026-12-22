@@ -46,8 +46,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--goal", help="action to recommend for")
     parser.add_argument(
         "--repeat",
-        action="store_true",
-        help="also show items a customer already bought",
+        action=argparse.BooleanOptionalAction,
+        help="show items a customer already bought (default: if most of the "
+        "latest choices are such items)",
     )
 
 

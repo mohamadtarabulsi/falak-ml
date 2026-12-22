@@ -13,20 +13,27 @@ _LONGEST_DAYS = 56
 # then got narrow ranges that missed it.
 _STEPS = 21
 _NEVER = 1e6
+# How steep the first bit of spend is: 1 is an ordinary leveling curve, 0.5
+# rises like a square root. Sales can hardly tell them apart where a channel
+# was never switched off, and leaving out the steep ones made ranges miss.
+_BENDS = {1.0: 0.5, 0.75: 0.25, 0.5: 0.25}
 
 
 @dataclasses.dataclass(frozen=True)
 class Shapes:
-    """Every pair of delay and saturation that a channel may have.
+    """Every mix of delay and saturation that a channel may have.
 
     Attributes:
         decay: Share of the effect that carries over to the next period.
         half: Spend with half of the full effect, relative to usual spend.
-        weight: Log of how likely each pair is before seeing data.
+        bend: Steepness of the first bit of spend, from 0.5 to 1. Lower is
+            steeper.
+        weight: Log of how likely each mix is before seeing data.
     """
 
     decay: np.ndarray
     half: np.ndarray
+    bend: np.ndarray
     weight: np.ndarray
 
     def __len__(self) -> int:
@@ -45,16 +52,27 @@ def shapes(days: float, curved: bool = True, delayed: bool = True) -> Shapes:
     if delayed:
         lives = np.geomspace(0.4, max(_LONGEST_DAYS / days, 2.0), _STEPS)
         decays = np.append(0.0, 0.5 ** (1 / lives))
-    halves = np.array([_NEVER])
-    weights = np.zeros(1)
+    halves, weights = np.array([_NEVER]), np.zeros(1)
+    bends = {1.0: 1.0}
     if curved:
+        bends = _BENDS
         halves = np.append(np.geomspace(0.2, 10, _STEPS), _NEVER)
         weights = -0.5 * np.log(halves / 2) ** 2
         weights[-1] = np.log(np.exp(weights[:-1]).sum() / 4)
-    grid = np.meshgrid(decays, halves, indexing="ij")
+    grid = np.meshgrid(decays, list(bends), halves, indexing="ij")
+    likely = np.add.outer(np.log(list(bends.values())), weights)
     return Shapes(
-        grid[0].ravel(), grid[1].ravel(), np.tile(weights, len(decays))
+        decay=grid[0].ravel(),
+        half=grid[2].ravel(),
+        bend=grid[1].ravel(),
+        weight=np.tile(likely.ravel(), len(decays)),
     )
+
+
+def reached(spend: np.ndarray, half, bend) -> np.ndarray:
+    """Returns which share of the full effect some spend reaches."""
+    felt = spend**bend
+    return felt / (felt + half**bend)
 
 
 def carried(spend: np.ndarray, decay: float) -> np.ndarray:
@@ -80,8 +98,10 @@ def responses(spend: np.ndarray, options: Shapes) -> np.ndarray:
     level = usual(spend)
     return np.column_stack(
         [
-            paths[decay] / (paths[decay] + half * level)
-            for decay, half in zip(options.decay, options.half)
+            reached(paths[decay], half * level, bend)
+            for decay, half, bend in zip(
+                options.decay, options.half, options.bend
+            )
         ]
     )
 
