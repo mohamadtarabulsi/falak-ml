@@ -16,6 +16,8 @@ from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _state_space_fit as fitting
 from falak_ml.forecast import _validation
 
+_Lags = int | abc.Sequence[int]
+
 
 def _integer(value: int, name: str) -> int:
     """Validates nonnegative counts, including orders and random seeds."""
@@ -28,10 +30,24 @@ def _integer(value: int, name: str) -> int:
     return int(value)
 
 
-def _orders(order: tuple[int, ...], size: int) -> tuple[int, ...]:
+def _term(term: _Lags) -> fitting.Term:
+    """Checks a highest lag, or sorts the lags of a list."""
+    if not isinstance(term, (list, tuple, range)):
+        return _integer(term, "order")
+    lags = sorted(_validation.positive(lag, "Each chosen lag") for lag in term)
+    if not lags or len(set(lags)) < len(lags):
+        raise ValueError("List distinct lags, or pass 0 for none.")
+    return tuple(lags)
+
+
+def _orders(order: tuple, size: int, *, chosen: bool = False) -> tuple:
+    """Checks each term. ARIMA terms p and q may be lists of chosen lags."""
     if not isinstance(order, tuple) or len(order) != size:
         raise ValueError(f"Expected an order tuple with {size} integers.")
-    return tuple(_integer(term, "order") for term in order)
+    return tuple(
+        _term(term) if chosen and place in (0, 2) else _integer(term, "order")
+        for place, term in enumerate(order)
+    )
 
 
 def _integrated_errors(forecast: Any) -> np.ndarray:
@@ -100,11 +116,11 @@ class _Output:
 class _StateSpace(ForecasterBase):
     """Stores configuration only. Every call fits from scratch."""
 
-    order: tuple[int, ...]
+    order: tuple[fitting.Term, ...]
     trend: fitting.Trend
     covariates: bool
     maxiter: int
-    seasonal: tuple[int, ...] = ()
+    seasonal: tuple[fitting.Term, ...] = ()
     difference: int = 0
     regression: bool = False
     output: _Output = _Output()
@@ -120,19 +136,15 @@ class _StateSpace(ForecasterBase):
     def _fit(self, target: np.ndarray, known: np.ndarray | None) -> Any:
         """Checks usable history and the rank of the regression inputs."""
         width = target.shape[1]
-        history = len(target)
         if self.seasonal:
-            ar, diff, ma = self.order
-            sar, sdiff, sma, period = self.seasonal
-            lags = max(ar + period * sar, ma + period * sma)
-            history -= diff + sdiff * period
+            lags = fitting.burn(self.order, self.seasonal)
         else:
             lags = max(self.order) * width
         columns = [] if known is None else [known]
         time = np.arange(1, len(target) + 1, dtype=float)
         columns.extend(time**power for power in fitting.degrees(self.trend))
         design = np.column_stack([target, *columns])
-        if history <= lags + design.shape[1] + 1:
+        if len(target) <= lags + design.shape[1] + 1:
             raise ValueError("Insufficient history for state-space orders.")
         if (np.ptp(target, axis=0) == 0).any() or (
             np.linalg.matrix_rank(design) < design.shape[1]
@@ -209,9 +221,9 @@ class _StateSpace(ForecasterBase):
 
 
 def sarimax(
-    order: tuple[int, int, int] = (1, 0, 0),
+    order: tuple[_Lags, int, _Lags] = (1, 0, 0),
     *,
-    seasonal_order: tuple[int, int, int, int] = (0, 0, 0, 0),
+    seasonal_order: tuple[_Lags, int, _Lags, int] = (0, 0, 0, 0),
     trend: str = "c",
     covariates: bool = False,
     maxiter: int = 100,
@@ -220,6 +232,8 @@ def sarimax(
 
     Args:
         order: Autoregressive order, differences and moving-average order.
+            Pass a list instead of an order to use only those lags, as in
+            ([1, 12], 1, 0).
         seasonal_order: Seasonal terms followed by observations per cycle.
         trend: No trend (n), intercept (c), linear time (t), or both (ct).
         covariates: Regress on the supplied known features for each series.
@@ -229,8 +243,8 @@ def sarimax(
     Returns:
         A point forecaster for the runner and state-space distribution helpers.
     """
-    orders = _orders(order, 3)
-    seasonal = _orders(seasonal_order, 4)
+    orders = _orders(order, 3, chosen=True)
+    seasonal = _orders(seasonal_order, 4, chosen=True)
     if seasonal[3] == 1 or (seasonal[3] == 0 and any(seasonal[:3])):
         raise ValueError("Seasonal terms need a period of at least two.")
     return _StateSpace(orders, trend, covariates, maxiter, seasonal=seasonal)
@@ -273,9 +287,9 @@ def varmax(
 
 
 def state_space_arima(
-    order: tuple[int, int, int] = (1, 0, 0),
+    order: tuple[_Lags, int, _Lags] = (1, 0, 0),
     *,
-    seasonal_order: tuple[int, int, int, int] = (0, 0, 0, 0),
+    seasonal_order: tuple[_Lags, int, _Lags, int] = (0, 0, 0, 0),
     trend: str | abc.Sequence[int] | None = None,
     covariates: bool = False,
     maxiter: int = 50,
@@ -284,6 +298,8 @@ def state_space_arima(
 
     Args:
         order: Autoregressive order, differences and moving-average order.
+            Pass a list instead of an order to use only those lags, as in
+            ([1, 12], 1, 0).
         seasonal_order: Seasonal terms followed by observations per cycle.
         trend: n, c, t, ct or binary flags for successive powers of time
             from zero. Defaults to a constant unless differencing is used.

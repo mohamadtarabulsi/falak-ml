@@ -108,9 +108,7 @@ def state(recipe, series: int = 2, known: int = 1) -> int:
     """Counts burn-in, target columns, trend and exogenous terms."""
     width = 1 if recipe.seasonal else series
     if recipe.seasonal:
-        ar, diff, ma = recipe.order
-        sar, sdiff, sma, period = recipe.seasonal
-        burn = diff + sdiff * period + max(ar + period * sar, ma + period * sma)
+        burn = _state_space_fit.burn(recipe.order, recipe.seasonal)
     else:
         burn = max(recipe.order) * width + recipe.difference
     trend = len(_state_space_fit.degrees(recipe.trend))

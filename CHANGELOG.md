@@ -44,6 +44,8 @@
 - Option names of other libraries, such as season_length, K or p, now get an
   error that names the Falak option. Passing lags=12 or negative lags to
   regression now shows what to write instead.
+- state_space_arima and sarimax accept a list of lags, for example order=([1,
+  12], 1, 0) for last month and the same month last year.
 
 ## 0.7.0
 

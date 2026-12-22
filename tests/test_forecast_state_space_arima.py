@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.forecast import _local_minimum
 from falak_ml.forecast import state_space as ss
 
 
@@ -14,7 +15,7 @@ def _panel(values: np.ndarray) -> pd.DataFrame:
     dates = pd.date_range("2025-03-01", periods=count)
     return pd.DataFrame(
         {
-            "unique_id": np.repeat(["A", "B"][:width], count),
+            "unique_id": np.repeat(list("ABC")[:width], count),
             "ds": np.tile(dates, width),
             "y": values.T.ravel(),
         }
@@ -211,3 +212,100 @@ def test_deterministic_terms() -> None:
         ss.state_space_varima(allow_mixed=1)
     with pytest.raises(ValueError, match="trend"):
         ss.varmax(trend=(1, 1))
+
+
+_CHOSEN = [
+    (([12, 1], 1, 0), (0, 0, 0, 0)),
+    (((3,), 0, [1, 4]), (0, 0, 0, 0)),
+    ((0, 1, 1), (0, 0, [2], 6)),
+]
+
+
+@pytest.mark.parametrize(("order", "seasonal"), _CHOSEN)
+def test_chosen_lags_match_statsmodels(order, seasonal) -> None:
+    arima = pytest.importorskip("statsmodels.tsa.arima.model")
+    sarimax = pytest.importorskip("statsmodels.tsa.statespace.sarimax")
+    shocks = np.random.default_rng(5).normal(size=(150, 1))
+    values = 30 + shocks + 0.6 * np.roll(shocks, 12, axis=0)
+    if order[1]:
+        values = np.cumsum(values - 30, axis=0)
+    data = _panel(values)
+    options = {"seasonal_order": seasonal}
+    models = {
+        "arima": ss.state_space_arima(order, **options),
+        "sarimax": ss.sarimax(order, trend="n", **options),
+    }
+    rows = forecast.predict(data, models, horizon=14)
+    references = {
+        "arima": arima.ARIMA(values, order=order, **options).fit(),
+        "sarimax": sarimax.SARIMAX(values, order=order, **options).fit(disp=0),
+    }
+    for name, reference in references.items():
+        np.testing.assert_allclose(
+            rows.loc[rows["model"] == name, "prediction"],
+            reference.forecast(14),
+            rtol=1e-6,
+        )
+
+
+def test_chosen_lags_survive_saving_and_find_a_planted_cycle(tmp_path) -> None:
+    pytest.importorskip("statsmodels")
+    values = np.random.default_rng(9).normal(size=(120, 1))
+    for index in range(7, 120):
+        values[index] += 0.9 * values[index - 7]
+    data = _panel(values)
+    models = {
+        "chosen": ss.state_space_arima(([1, 7], 0, 0)),
+        "short": ss.state_space_arima((2, 0, 0)),
+    }
+    predictor = forecast.Predictor(7).fit(data, models=models, windows=4)
+    board = predictor.leaderboard().set_index("model")
+    assert board.loc["chosen", "mae"] < 0.8 * board.loc["short", "mae"]
+    predictor.save(tmp_path / "model")
+    loaded = forecast.Predictor.load(tmp_path / "model")
+    pd.testing.assert_frame_equal(loaded.predict(), predictor.predict())
+
+
+@pytest.mark.filterwarnings("ignore:Non-invertible starting MA")
+def test_chosen_lags_do_not_run_away() -> None:
+    """On these random walks, statsmodels alone goes as far as 1e26."""
+    pytest.importorskip("statsmodels")
+    walks = [
+        100 + np.random.default_rng(seed).normal(size=90).cumsum()
+        for seed in (2, 3, 12)
+    ]
+    models = {
+        "arima": ss.state_space_arima(([1, 7], 1, 1)),
+        "sarimax": ss.sarimax(([1, 7], 1, 1), trend="n"),
+    }
+    rows = forecast.predict(_panel(np.stack(walks, axis=1)), models, horizon=14)
+    last = np.tile(np.repeat([walk[-1] for walk in walks], 14), 2)
+    assert np.abs(rows["prediction"] - last).max() < 5
+
+
+def test_chosen_lags_need_history_for_the_largest() -> None:
+    """A list of lags uses up as much history as the full order."""
+    for order in [(12, 1, 0), ([1, 12], 1, 0), (0, 1, [12])]:
+        model = ss.state_space_arima(order)
+        assert _local_minimum.state(model) == 16
+        short = _panel(np.random.default_rng(3).normal(size=(15, 1)))
+        with pytest.raises(ValueError, match="Insufficient history"):
+            forecast.predict(short, {"model": model}, horizon=1)
+
+
+@pytest.mark.parametrize(
+    ("order", "message"),
+    [
+        (([1, 1], 0, 0), "distinct lags"),
+        (([], 0, 0), "distinct lags"),
+        (([0, 1], 0, 0), "positive integer"),
+        (([1.5], 0, 0), "positive integer"),
+        ((1, [1], 0), "nonnegative integer"),
+        (("1", 0, 0), "nonnegative integer"),
+    ],
+)
+def test_invalid_chosen_lags(order, message) -> None:
+    with pytest.raises(ValueError, match=message):
+        ss.state_space_arima(order)
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        ss.state_space_varima(([1, 2], 0, 0))

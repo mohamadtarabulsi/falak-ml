@@ -102,13 +102,13 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`RegressionBacktest`](../../src/falak_ml/forecast/regression_cv.py#L32) | Keeps out-of-sample predictions separate from training diagnostics. |
 | [`run_classification`](../../src/falak_ml/forecast/classification.py#L178) | Backtests and refits direct multiclass forecasts at each origin. |
 | [`sample_quantiles`](../../src/falak_ml/forecast/joint.py#L70) | Converts each model's paths to linearly interpolated marginal quantiles. |
-| [`sarimax`](../../src/falak_ml/forecast/state_space.py#L211) | Fits one maximum-likelihood SARIMAX model per series. |
+| [`sarimax`](../../src/falak_ml/forecast/state_space.py#L223) | Fits one maximum-likelihood SARIMAX model per series. |
 | [`seasonal`](../../src/falak_ml/forecast/baselines.py#L13) | Repeats the last observed cycle independently for each series. |
 | [`select_four_theta`](../../src/falak_ml/forecast/theta_selection.py#L217) | Selects a FourTheta model per series, using rolling forecasts by default. |
-| [`state_space_arima`](../../src/falak_ml/forecast/state_space.py#L275) | Fits local statsmodels ARIMA with trend terms in the regression. |
-| [`state_space_quantiles`](../../src/falak_ml/forecast/state_space.py#L345) | Returns marginal Gaussian quantiles conditional on fitted parameters. |
-| [`state_space_samples`](../../src/falak_ml/forecast/state_space.py#L358) | Simulates paths from the forecast origin through the entire horizon. |
-| [`state_space_varima`](../../src/falak_ml/forecast/state_space.py#L307) | Fits a joint VARMAX on levels or changes and forecasts levels. |
+| [`state_space_arima`](../../src/falak_ml/forecast/state_space.py#L289) | Fits local statsmodels ARIMA with trend terms in the regression. |
+| [`state_space_quantiles`](../../src/falak_ml/forecast/state_space.py#L361) | Returns marginal Gaussian quantiles conditional on fitted parameters. |
+| [`state_space_samples`](../../src/falak_ml/forecast/state_space.py#L374) | Simulates paths from the forecast origin through the entire horizon. |
+| [`state_space_varima`](../../src/falak_ml/forecast/state_space.py#L323) | Fits a joint VARMAX on levels or changes and forecasts levels. |
 | [`statistical_model`](../../src/falak_ml/forecast/statistical.py#L232) | Builds a local statistical forecaster for each series. |
 | [`statsforecast_model`](../../src/falak_ml/forecast/statsforecast_models.py#L149) | Fits a StatsForecast model per series and returns its point forecast. |
 | [`statsforecast_quantiles`](../../src/falak_ml/forecast/statsforecast_models.py#L165) | Returns native central interval endpoints as quantile forecasts. |
@@ -133,7 +133,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`TrainingOptions`](../../src/falak_ml/forecast/neural_training.py#L208) | Overrides PyTorch training components for one fit or fine-tuning run. |
 | [`varima`](../../src/falak_ml/forecast/vector.py#L299) | Fits one joint vector ARIMA to two or more named, aligned series. |
 | [`varima_samples`](../../src/falak_ml/forecast/vector.py#L322) | Simulates joint paths from fitted vector autoregressive dynamics. |
-| [`varmax`](../../src/falak_ml/forecast/state_space.py#L239) | Fits all series jointly with an unrestricted innovation covariance. |
+| [`varmax`](../../src/falak_ml/forecast/state_space.py#L253) | Fits all series jointly with an unrestricted innovation covariance. |
 | [`vecm`](../../src/falak_ml/forecast/error_correction.py#L189) | Fits a vector error correction model on each released training panel. |
 | [`vecm_quantiles`](../../src/falak_ml/forecast/error_correction.py#L228) | Computes Gaussian marginal quantiles via VECM impulse responses. |
 | [`vecm_samples`](../../src/falak_ml/forecast/error_correction.py#L209) | Simulates joint Gaussian paths through a fitted VECM. |

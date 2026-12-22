@@ -64,6 +64,7 @@ accumulates through the gap as well.
   AR(1) without regressors, the long-run mean is the intercept divided
   by one minus the AR coefficient. Statsmodels ARIMA instead treats a
   constant as a regression term, so the fitted constants can differ.
+  To use [only some lags](#pick-single-lags), put them in a list.
 * [VARMAX](https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.varmax.VARMAX.html)
   fits at least two aligned series together. Choose pure VAR `(p, 0)` or
   pure VMA `(0, q)` by default. With
@@ -164,6 +165,53 @@ All cases used `p=1` and `q=0`. The regression tests allow small numerical
 variation across platforms. This comparison covers conditional means.
 Simulated paths can differ because of the state and random draws used to
 start each simulation.
+
+## Pick single lags
+
+Monthly sales often depend on last month and on the same month last year.
+A full AR(12) estimates the ten lags in between as well. Put the lags that
+you want in a list instead. `sarimax` takes lists too, and so do the
+seasonal orders, where a lag counts whole cycles.
+
+```python
+import numpy as np
+import pandas as pd
+
+from falak_ml import forecast
+
+rng = np.random.default_rng(4)
+steps = rng.normal(size=132)
+for month in range(12, 132):
+    steps[month] += 0.8 * steps[month - 12] - 0.3 * steps[month - 1]
+sales = pd.DataFrame(
+    {
+        "unique_id": "shop",
+        "ds": pd.date_range("2015-01-01", periods=132, freq="MS"),
+        "y": 200 + np.cumsum(steps),
+    }
+)
+models = {
+    "two_lags": forecast.state_space_arima(([1, 12], 1, 0)),
+    "last_month": forecast.state_space_arima((1, 1, 0)),
+}
+result = forecast.run(sales, models, horizon=6, windows=4, freq="MS")
+print(result.leaderboard[["model", "mae"]].round(2))
+```
+
+```text
+        model   mae
+0    two_lags  1.52
+1        auto  1.65
+2    ensemble  1.75
+3  last_month  2.25
+```
+
+`([1, 12], 1, 0)` gives the same forecasts as statsmodels and as
+`ARIMA(p=[1, 12], d=1, q=0)` in Darts, with one exception. Statsmodels keeps
+a full order stable, but with single lags its search can end at a model that
+grows without limit. Falak then fits again with `enforce_stationarity=False`.
+In 116 fits on 29 daily and monthly series, statsmodels alone gave 13
+forecasts far outside the data and 13 errors. Falak gave neither.
 
 ## Interpret uncertainty
 
