@@ -205,7 +205,7 @@ def plan(fitted, history, horizon):
     ends = grouped["origin"].max()
     origin = ends.max()
     if origin <= fitted.cutoff:
-        raise ValueError("Prediction must follow the training cutoff")
+        raise _neural_history.early(origin, fitted.cutoff)
     _neural_history.cutoff(frame, schema, origin)
     context = fitted.recipe.context
     sizes = grouped.size()
@@ -271,12 +271,12 @@ def _batches(frame, keys, origin, schema, recipe, future):
         yield grid, origin
 
 
-def predict(fitted, history, horizon, future, inference):
-    """Returns complete future rows, excluding the intermediate bridge."""
+def predict(fitted, history, horizon, future, inference, bridge=False):
+    """Returns complete future rows, with the bridge to them if requested."""
     forecasts = []
     for grid, origin in prediction(fitted, history, horizon, future):
         frame = inference(grid)
-        forecasts.append(frame[frame["ds"] >= origin])
+        forecasts.append(frame if bridge else frame[frame["ds"] >= origin])
     return pd.concat(forecasts, ignore_index=True).sort_values(
         _KEYS, ignore_index=True
     )

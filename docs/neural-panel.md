@@ -49,6 +49,12 @@ future table includes eight rows to cover those steps. The returned
 forecast includes six rows, January 13 through 15 for each series. A
 large gap increases computation and compounds recursive forecast errors.
 
+Pass `bridge=True` to `predict` to also get January 11 and 12 for B. Each
+series then starts on the day after its own last row, and
+`result.groupby("unique_id").head(3)` holds three days per series. The
+network has seen dates after January 10 from A, so score such a forecast
+on data that is later than all of the training rows.
+
 ## Choose the input columns
 
 - `known` contains numeric schedules such as promotions. Supply the full

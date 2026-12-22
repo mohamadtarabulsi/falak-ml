@@ -76,9 +76,23 @@ class FittedNeural(
         *,
         horizon: int,
         future: DataSource | None = None,
+        bridge: bool = False,
     ) -> pd.DataFrame:
-        """Predicts from a common issue date with optional known features."""
-        return self._forecast(history, horizon, future, _backend().predict)
+        """Predicts from a common issue date with optional known features.
+
+        Args:
+            history: Recent rows of the series to forecast.
+            horizon: Periods after the latest last date of any series.
+            future: Known features for the rows of future_frame.
+            bridge: Also return the dates between the end of a series that
+                stopped early and the common issue date.
+
+        Returns:
+            One prediction per series and date.
+        """
+        return self._forecast(
+            history, horizon, future, bridge, _backend().predict
+        )
 
     def prediction_dataset(
         self,
@@ -129,13 +143,14 @@ class FittedNeural(
 
         return dataset.predict(self, inference, batch_size)
 
-    def _forecast(self, history, horizon, future, inference, **kwargs):
+    def _forecast(self, history, horizon, future, bridge, inference, **kwargs):
         return pooled.predict(
             self,
             history,
             horizon,
             future,
             lambda grid: inference(self.recipe, self._network, grid, **kwargs),
+            bridge,
         )
 
     def predict_parameters(
@@ -144,12 +159,18 @@ class FittedNeural(
         *,
         horizon: int,
         future: DataSource | None = None,
+        bridge: bool = False,
     ) -> pd.DataFrame:
         """Returns conditional parameters along the point forecast path."""
         if self.recipe.likelihood in (None, "quantile"):
             raise ValueError("Train with a parametric likelihood")
         return self._forecast(
-            history, horizon, future, _backend().predict, parameters=True
+            history,
+            horizon,
+            future,
+            bridge,
+            _backend().predict,
+            parameters=True,
         )
 
     def predict_quantiles(
@@ -158,11 +179,14 @@ class FittedNeural(
         *,
         horizon: int,
         future: DataSource | None = None,
+        bridge: bool = False,
     ) -> pd.DataFrame:
         """Returns trained conditional quantiles along the median trajectory."""
         if self.recipe.likelihood != "quantile":
             raise ValueError("Train with likelihood='quantile'")
-        return self._forecast(history, horizon, future, _backend().quantiles)
+        return self._forecast(
+            history, horizon, future, bridge, _backend().quantiles
+        )
 
     def __call__(
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
@@ -195,6 +219,7 @@ class FittedNeural(
         num_samples: int = 1000,
         quantiles: abc.Sequence[float] | None = None,
         seed: int = 0,
+        bridge: bool = False,
     ) -> pd.DataFrame:
         """Simulates trajectories or marginal quantiles at a shared origin."""
         if self.recipe.likelihood is None and not self.recipe.dropout:
@@ -206,6 +231,7 @@ class FittedNeural(
             horizon,
             future,
             sampler.batches(_backend(), self.recipe, self._network),
+            bridge,
         )
 
     def report(

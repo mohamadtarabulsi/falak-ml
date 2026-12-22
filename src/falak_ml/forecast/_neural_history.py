@@ -111,6 +111,16 @@ def check_ends(frame: pd.DataFrame) -> None:
         )
 
 
+def early(origin: pd.Timestamp, latest: pd.Timestamp) -> ValueError:
+    """Explains a history that stops before the end of training."""
+    return ValueError(
+        "Prediction must follow the training cutoff. This history leads to "
+        f"a forecast from {origin}, and training used values released up to "
+        f"{latest}. Pass the latest rows of every series, including the one "
+        "that ends last"
+    )
+
+
 def unread(sizes: pd.Series, context: int) -> ValueError:
     """Names the series that are shorter than the network's input."""
     short = sizes[sizes < context].sort_values(kind="stable")
