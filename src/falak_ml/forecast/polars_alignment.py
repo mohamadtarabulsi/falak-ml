@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections import abc
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -92,6 +93,13 @@ def with_slot(
     return combined[order]
 
 
+def _narrow(mask: pl.Series, keep: pl.Series) -> pl.Series:
+    """Keep only some of the rows that a mask selects."""
+    chosen = mask.to_numpy(writable=True)
+    chosen[chosen] = keep.to_numpy()
+    return _library("polars").Series(chosen)
+
+
 def training(
     features: pl.DataFrame,
     frame: pl.DataFrame,
@@ -99,28 +107,47 @@ def training(
     origin: int,
     lead: int,
     max_history: int | None,
+    names: abc.Sequence[str] = (),
 ) -> pl.DataFrame:
-    """Pair issued rows to their targets and check the full key alignment."""
+    """Pair issued rows to their targets and check the full key alignment.
+
+    Rows need a released target and a value for each name in the features.
+    """
     engine = _library("polars")
     start = 0 if max_history is None else max(0, origin - max_history)
     step = engine.col("step")
     delta = lead - 1
-    rows = features.filter((step >= start) & (step < origin - delta))
-    target = frame.select("unique_id", "step", *selected).filter(
-        (step >= start) & (step < origin)
-    )
+    origins = features.select(
+        (step >= start) & (step < origin - delta)
+    ).to_series()
+    due = (step >= start + delta) & (step < origin)
     if delta:
-        # Drop each series' first delta targets. Shifting an ID across a
-        # boundary must not pair a late-starting ID with its predecessor.
-        key = engine.col("unique_id")
-        target = target.filter(key == key.shift(delta))
-    if not rows["unique_id"].equals(target["unique_id"]) or not (
-        rows["step"] + delta
-    ).equals(target["step"]):
-        raise ValueError("Training features and targets are misaligned")
-    return rows.hstack(target.select(selected)).filter(
+        # Drop each series' first delta targets. Steps are consecutive and
+        # all series share their last step, so a row that is delta steps
+        # older belongs to the same series.
+        due &= step - step.shift(delta) == delta
+    due = frame.select(due.fill_null(False)).to_series()
+    ready = frame.select(
         (engine.col("release") <= origin) & engine.col("y").is_not_null()
     )
+    keep = ready.to_series().filter(due)
+    if len(keep) == origins.sum():
+        required = [name for name in names if name in features.columns]
+        if required:
+            known = features.select(
+                engine.all_horizontal(engine.col(*required).is_not_null())
+            )
+            keep &= known.to_series().filter(origins)
+        # Copy the wide tables once, after all conditions are known.
+        rows = features.filter(_narrow(origins, keep))
+        target = frame.select("unique_id", "step", *selected).filter(
+            _narrow(due, keep)
+        )
+        if rows["unique_id"].equals(target["unique_id"]) and (
+            rows["step"] + delta
+        ).equals(target["step"]):
+            return rows.hstack(target.select(selected))
+    raise ValueError("Training features and targets are misaligned")
 
 
 def on_grid(values: pl.DataFrame, grid: pl.DataFrame) -> pl.DataFrame:

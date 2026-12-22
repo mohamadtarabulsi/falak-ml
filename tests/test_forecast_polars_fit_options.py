@@ -6,7 +6,7 @@ import pytest
 from sklearn import base, pipeline
 
 from falak_ml import forecast
-from falak_ml.forecast import _candidate_errors as errors
+from falak_ml.forecast import _candidate_errors as errors, _pooled
 
 pl = pytest.importorskip("polars")
 
@@ -65,6 +65,35 @@ def test_fit_options_and_weights_are_isolated():
         for name, shift in (("first", 2.25), ("second", -3)):
             row = rows.filter(model=name, horizon=lead)
             assert row["prediction"].item() == pytest.approx(mean + shift)
+
+
+@pytest.mark.parametrize("fitted", [False, True])
+def test_inputs_are_copied_only_for_a_later_reader(monkeypatch, fitted):
+    """The last estimator may write to the only copy of its inputs."""
+    copies = []
+    original = _pooled.Batch.fit
+
+    def fit(batch, estimator, *, preserve, **options):
+        copies.append(preserve)
+        return original(batch, estimator, preserve=preserve, **options)
+
+    monkeypatch.setattr(_pooled.Batch, "fit", fit)
+    data = _panel().with_columns(pl.col("y", "weight").cast(pl.Float64))
+    before = data.clone()
+    model = forecast.fit_polars(
+        data,
+        {"first": _Level(), "last": _Level()},
+        horizon=2,
+        lags=[1],
+        freq=1,
+        sample_weight="weight",
+        fit_kwargs={name: {"mutate": True} for name in ("first", "last")},
+        fitted=fitted,
+    )
+    assert copies == [True, fitted] * 2
+    assert data.equals(before)
+    by_name = model.predict().partition_by("model", include_key=False)
+    assert by_name[0].equals(by_name[1])
 
 
 def test_fit_options_reach_each_refit():

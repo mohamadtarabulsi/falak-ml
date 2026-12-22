@@ -88,6 +88,29 @@ def test_training_matches_keyed_join(lead, max_history):
             )
 
 
+@pytest.mark.parametrize("lead", [1, 3])
+def test_training_leaves_out_rows_with_missing_features(lead):
+    """Drop such rows together with late labels, and keep the pairs."""
+    frame = (
+        _panel()
+        .sort("unique_id", "ds")
+        .with_columns(step=pl.col("ds"), release=pl.col("ds") + 2)
+    )
+    value = pl.col("y").cast(pl.Float64)
+    features = frame.select(
+        "unique_id",
+        "step",
+        used=pl.when(pl.col("y") % 3 > 0).then(value),
+        other=pl.when(pl.col("y") % 5 > 0).then(value),
+    )
+    args = (features, frame, ["y", "release"], 18, lead, None)
+    actual = polars_alignment.training(*args, ("used", "later"))
+    expected = polars_alignment.training(*args).drop_nulls("used")
+    assert actual.height < polars_alignment.training(*args).height
+    assert actual["other"].null_count()
+    testing.assert_frame_equal(actual, expected)
+
+
 @pytest.mark.parametrize("steps", [[1, 1, 3], [1, 2], [1, 3]])
 def test_common_end_rejects_duplicates_gaps_and_early_stops(steps):
     """Missing and duplicated rows cannot cancel one another out."""

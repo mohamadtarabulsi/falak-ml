@@ -80,7 +80,9 @@ def load(
         frame = frame.collect()
     if not empty and frame.is_empty():
         raise ValueError("Expected nonempty data")
-    return frame
+    # Files arrive in blocks. Join them once here, or every later filter
+    # and window would have to copy the blocks again.
+    return frame.rechunk()
 
 
 def flags(values: pl.Series) -> pl.Series:

@@ -156,6 +156,10 @@ def test_polars_sources(tmp_path):
         assert table["unique_id"].to_list() == frame["unique_id"].tolist()
     with pytest.raises(ValueError, match="Unknown table format"):
         module.load(tmp_path / "a.txt")
+    blocks = polars.concat([polars.from_pandas(frame)] * 3, rechunk=False)
+    assert blocks.n_chunks() == 3
+    table = module.load(blocks)
+    assert table.equals(blocks) and table.n_chunks() == 1
 
 
 def test_missing_backend(monkeypatch):

@@ -67,8 +67,8 @@ class Design:
     def _training(self, origin: int, lead: int) -> pl.DataFrame:
         """Align historical inputs with the lead's released target rows."""
         engine = _library("polars")
-        selected = ["y", "release", *self.plan.fields.known]
-        selected.extend(["known_at"] if self.plan.fields.known else [])
+        known = self.plan.fields.known
+        selected = ["y", "release", *known, *(["known_at"] if known else [])]
         if self.sample_weight is not None:
             selected.append(self.sample_weight)
         rows = polars_alignment.training(
@@ -78,19 +78,15 @@ class Design:
             origin,
             lead,
             self.plan.max_history,
+            self.names,
         )
-        if self.plan.fields.known:
+        if known:
             rows = self.plan.mask(rows, lead=lead)
-            if dict(self.plan.known_by_horizon).get(
-                lead, self.plan.fields.known
-            ):
-                rows = polars_alignment.planned(
-                    rows, self.plan.fields.known, lead
-                )
+            if dict(self.plan.known_by_horizon).get(lead, known):
+                rows = polars_alignment.planned(rows, known, lead)
         if self.plan.lags.partitions and rows.height:
             history = _history(self.plan, self.panel, origin)
-            rows = self.plan.lags.match(history, rows)
-        rows = rows.drop_nulls(self.names)
+            rows = self.plan.lags.match(history, rows).drop_nulls(self.names)
         if rows.is_empty():
             raise ValueError(f"No released training examples at lead {lead}")
         if self.calendar is not None:
@@ -200,17 +196,19 @@ class Design:
                     raise ValueError(
                         "Total sample_weight exceeds numeric range"
                     )
-                weights = column.to_numpy()
+                weights = column.to_numpy(writable=True)
             batch = _pooled.Batch(
-                train.select(names).to_numpy(),
-                train["y"].to_numpy(),
+                train.select(names).to_numpy(order="c", writable=True),
+                train["y"].to_numpy(writable=True),
                 [],
                 weights,
             )
+            *_, last = self.models
             for name, estimator in self.models.items():
                 fitted[name][lead] = batch.fit(
                     estimator,
-                    preserve=True,
+                    # Nothing reads the arrays after the last estimator.
+                    preserve=retain or name != last,
                     fit_kwargs=self.fit_kwargs.get(name),
                 )
                 if retain:
