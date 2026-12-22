@@ -114,13 +114,20 @@ def bias_share(rows: pd.DataFrame) -> float:
     return summed / total if total > 0 else np.nan
 
 
-def balance(rows: pd.DataFrame) -> Line:
-    """Checks whether forecasts are too high or too low on average."""
+def balance(rows: pd.DataFrame, priced: bool = False) -> Line:
+    """Checks whether forecasts are too high or too low on average.
+
+    Args:
+        rows: Forecasts of one forecaster.
+        priced: Whether errors count in money. Many cheap units can be too
+            high while the few expensive ones are too low.
+    """
     check = "Neither too high nor too low on average"
     share = bias_share(rows)
-    side = "high" if rows["error"].mean() > 0 else "low"
-    mean = abs(rows["error"].mean())
-    finding = f"They are too {side} by {amount(mean)} on average"
+    lean = (rows["error"] * rows["weight"]).mean()
+    side = "high" if lean > 0 else "low"
+    money = " in money" if priced else ""
+    finding = f"They are too {side} by {amount(abs(lean))}{money} on average"
     if np.isfinite(share):
         finding += f", {abs(share):.1%} of the actual total"
     status = steady(rows, rows["error"] * rows["weight"])["status"]
@@ -232,10 +239,11 @@ def trend(rows: pd.DataFrame) -> Line:
     count = rows["origin"].nunique()
     if count < _FEWEST:
         dates = plural(count, "forecast date")
+        verb = "is" if count == 1 else "are"
         return Line(
             check,
             UNKNOWN,
-            f"{dates} are too few to compare.",
+            f"{dates} {verb} too few to compare.",
             f"Check again with {_FEWEST} or more forecast dates.",
         )
     # Errors can grow because sales do, and shares can grow because sales
@@ -304,5 +312,5 @@ def judge(
     if season > 1:
         step = pd.Timedelta(np.median(np.diff(dates)))
         lines.append(beats(guesses["season"], plain.season_ago(season, step)))
-    lines += [balance(rows), ranges(rows, past.level), trend(rows)]
+    lines += [balance(rows, past.priced), ranges(rows, past.level), trend(rows)]
     return [line for line in lines if line is not None]
