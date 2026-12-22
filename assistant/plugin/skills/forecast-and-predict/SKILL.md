@@ -22,7 +22,7 @@ Work in this order.
    `forecast_with_settings` replaces one choice and keeps the others.
 4. **Report the score beside the simple guess.** "Missed by 8% on past dates,
    27% less than repeating last week." If Falak did not beat the simple guess,
-   say that before anything else.
+   or the report names the average of the past, say that before anything else.
 5. **Give the range,** not only the middle value, with the share of real values
    it should hold, and the folder with the files.
 

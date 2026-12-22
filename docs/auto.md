@@ -82,7 +82,8 @@ sales-forecast/settings.json and pass it to advanced.
 - **The first lines** say how far off the forecast usually is. It was tested on
   past dates, with only what was known then. "Repeating last week" means copying
   its values, and for monthly rows it is last year. If the forecast is not
-  better than that, use the copy.
+  better than that, use the copy. If the average of the past does about as
+  well, the report says so. The table then holds little that a model can learn.
 - **What was done** gives each choice and its reason. Check that the date, the
   column to forecast and the series are what you meant.
 - **Left out** lists columns that did not help or that gave the answer away, and

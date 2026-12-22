@@ -16,6 +16,8 @@ from falak_ml.forecast._column_roles import many
 
 _WIDTH = 79
 _SHOWN = 6
+# Up to here, a lead over the average of the past is common for pure noise.
+_LUCK = 0.1
 _KINDS = {
     "naive": "last value again",
     "ridge": "linear",
@@ -70,6 +72,34 @@ def _compared(rows: pd.DataFrame, words: str, squared: bool = False) -> str:
     return f"{start} is {abs(gain):.0%} {side} than {words}."
 
 
+def _averaged(rows: pd.DataFrame, history: pd.DataFrame) -> pd.DataFrame:
+    """Replaces the last value by the average of all values up to then."""
+    groups = history.groupby("unique_id")["y"]
+    usual = groups.cumsum() / (groups.cumcount() + 1)
+    known = history[["unique_id"]].assign(
+        train_end=history["ds"], reference=usual
+    )
+    return rows.drop(columns="reference").merge(known)
+
+
+def _pattern(rows: pd.DataFrame, squared: bool) -> str:
+    """Says when the average of the past does about as well as the models."""
+    miss = _error(rows, "prediction", squared) if len(rows) else 0.0
+    if not miss:
+        return ""
+    more = _error(rows, "reference", squared) / miss - 1
+    if more > _LUCK:
+        return ""
+    if abs(more) < 0.005:
+        size, advice = "as much", "there is hardly a pattern to learn"
+    elif more > 0:
+        size = f"only {more:.0%} more"
+        advice = "there is hardly a pattern to learn"
+    else:
+        size, advice = f"{-more:.0%} less", "use that instead"
+    return f" The average of the past misses by {size}, so {advice}."
+
+
 def _accuracy(result) -> list[str]:
     """Sums up the forecasts of past dates."""
     # The report reads the same evidence as the trust report.
@@ -93,10 +123,11 @@ def _accuracy(result) -> list[str]:
         # pylint: disable-next=protected-access
         guess = checks._season_ago(rows, state.history, season)
     text += _compared(guess, words)
-    if result.settings.metric.startswith("r"):
+    squared = result.settings.metric.startswith("r")
+    if squared:
         # The models were ranked by squares, which suits rare sales.
         text += _compared(guess, words, squared=True)
-    return _wrap(text)
+    return _wrap(text + _pattern(_averaged(rows, state.history), squared))
 
 
 def _mix(result) -> str:
@@ -106,7 +137,8 @@ def _mix(result) -> str:
     )
     freq = result.settings.freq
     season = 1 if isinstance(freq, int) else presets.season(freq)
-    kinds = {**_KINDS, "seasonal": f"{plain.season_ago(season, freq)} again"}
+    ago = plain.season_ago(season, freq).removeprefix("the ")
+    kinds = {**_KINDS, "seasonal": f"{ago} again"}
     parts = [
         (
             f"{name} ({kinds[name]}) {share:.0%}"

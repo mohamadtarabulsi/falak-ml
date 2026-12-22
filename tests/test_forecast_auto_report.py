@@ -133,3 +133,57 @@ def test_notes_name_the_columns_of_the_table(tmp_path):
     for text, target in ((look, "Umsatz"), (both, "Umsatz, Kosten")):
         assert "Read 01.03.2026 in Tag as 2026-03-01" in text
         assert f"Read {target} with a decimal comma" in text
+
+
+def _around(level, season=0, noise=10, seed=0, days=300, stores=2):
+    """Noise around a level, with a weekly pattern of the given size."""
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range("2026-01-01", periods=days)
+    week = season * np.sin(dates.dayofweek * 2 * np.pi / 7)
+    parts = [
+        pd.DataFrame(
+            {
+                "Date": dates,
+                "Store": f"s{size}",
+                "Sales": size * (level + week + rng.normal(0, noise, days)),
+            }
+        )
+        for size in range(1, stores + 1)
+    ]
+    return pd.concat(parts, ignore_index=True)
+
+
+@pytest.mark.parametrize("seed", [0, 1])
+def test_noise_does_not_read_like_a_success(seed):
+    text = _words(_run(_around(100, seed=seed), 7, models=["seasonal", "ets"]))
+    # Any average misses less than last week does, which is no skill.
+    assert "% less than repeating last week. The average of the past" in text
+    assert "a pattern to learn" in text or "so use that instead" in text
+
+
+def test_a_pattern_needs_no_word_on_the_average():
+    for season in (15, 60):
+        data = _around(100, season=season)
+        text = _words(_run(data, 7, models=["seasonal", "ridge"]))
+        assert "less than repeating last week. What was done" in text
+
+
+def test_a_forecast_worse_than_the_average_says_so():
+    data = _around(100)
+    result = _run(data, 7)
+    rows = result.predictor.validation_predictions()
+    rows = pd.concat([rows, result.predictor.calibration_predictions()])
+    rows = rows[rows["model"] == "ensemble"]
+    sales = data.set_index(["Store", "Date"])["Sales"]
+    # The average of everything that was known on each past date.
+    usual = [
+        sales[row.unique_id][: row.origin - pd.Timedelta(1, "D")].mean()
+        for row in rows.itertuples()
+    ]
+    miss = (rows["actual"] - rows["prediction"]).abs().mean()
+    less = 1 - (rows["actual"] - usual).abs().mean() / miss
+    assert less > 0.2
+    assert (
+        "That is the same as repeating last week. The average of the past "
+        f"misses by {less:.0%} less, so use that instead." in _words(result)
+    )
