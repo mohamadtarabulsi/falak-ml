@@ -207,6 +207,15 @@ def _foreign(guess, real, given, options) -> past_forecasts.ForecastCheck:
     return past_forecasts.check_forecasts(guess, real, **chosen, **options)
 
 
+def _real(
+    source: str, actuals: str | None, sheet: str | None
+) -> pd.DataFrame | None:
+    """Reads the real values if they are not beside the forecasts."""
+    if actuals or sheet:
+        return _files.read(actuals or source, sheet)
+    return None
+
+
 def _summary(result: past_forecasts.ForecastCheck) -> dict[str, Any]:
     """Shows the report, the items with most error and the largest misses."""
     report = _words.for_tools(result.report())
@@ -233,6 +242,7 @@ def check(
     columns: abc.Mapping[str, str | list[str]] | None,
     options: abc.Mapping[str, Any],
     sheet: str | None,
+    actuals_sheet: str | None,
     folder: str,
     said: abc.Callable[..., None],
 ) -> dict:
@@ -245,12 +255,17 @@ def check(
         columns: Names of the columns that can't be found by themselves.
         options: Other options of check_forecasts, for foreign forecasts. None
             means that the user did not choose.
-        sheet: Excel sheet with the real values.
+        sheet: Excel sheet with the forecasts.
+        actuals_sheet: Excel sheet with the real values, of the file with the
+            forecasts if there is no other one.
         folder: New folder for the results.
         said: Receives the current step.
     """
-    guess = _files.read(source, None if actuals else sheet)
-    real = _files.read(actuals, sheet) if actuals else None
+    if settings:
+        # A forecast has no sheets, so the name is one of the real values.
+        sheet, actuals_sheet = None, actuals_sheet or sheet
+    guess = _files.read(source, sheet)
+    real = _real(source, actuals, actuals_sheet)
     said("Comparing the forecasts with what happened")
     answer = {"files": FILES}
     options = {

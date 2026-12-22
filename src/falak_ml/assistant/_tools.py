@@ -298,6 +298,7 @@ class Tools:
             options.text("Share that the ranges promise to hold, such as 0.8"),
         ] = None,
         sheet: options.Sheet = None,
+        actuals_sheet: options.ActualsSheet = None,
         output: options.Output = None,
     ) -> types.CallToolResult:
         """Compare past forecasts with what happened since.
@@ -327,6 +328,7 @@ class Tools:
                 "columns": columns,
                 "options": chosen,
                 "sheet": sheet,
+                "actuals_sheet": actuals_sheet,
                 "folder": self._access.new_folder(output, source, "check"),
             }
 

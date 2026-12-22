@@ -36,6 +36,9 @@ def _check(folder, forecasts, actuals=None, settings=None, **given):
     """Asks for a check and returns the answer with the saved rows."""
     folder.mkdir(exist_ok=True)
     chosen = dict.fromkeys(["combine", "freq", "ahead", "level"])
+    sheets = {
+        name: given.pop(name, None) for name in ("sheet", "actuals_sheet")
+    }
     chosen |= {name: given.pop(name) for name in list(given) if name in chosen}
     answer = _past.check(
         _file(folder, "forecasts.csv", forecasts),
@@ -43,7 +46,7 @@ def _check(folder, forecasts, actuals=None, settings=None, **given):
         settings and str(settings),
         columns=given or None,
         options=chosen,
-        sheet=None,
+        **sheets,
         folder=str(folder / "check"),
         said=work.silent,
     )
@@ -325,6 +328,28 @@ def test_every_series_is_forecast_from_the_last_common_date(run, tmp_path):
     # The table alone does not say when the forecast was made.
     answer, _ = _check(tmp_path / "alone", folder / "forecast.csv", later)
     assert "Pass the folder of that forecast" in answer["next"]
+
+
+def test_forecasts_and_real_values_can_be_on_sheets(tmp_path):
+    days = work.sales(60)
+    book, sales = tmp_path / "plans.xlsx", tmp_path / "sales.csv"
+    with pd.ExcelWriter(book) as writer:
+        for name, factor in (("Lena", 1.5), ("Omar", 1.0)):
+            plan = days.assign(Plan=days["Sales"] * factor)
+            plan = plan.drop(columns="Sales").tail(20)
+            plan.to_excel(writer, sheet_name=name, index=False)
+        days.to_excel(writer, sheet_name="Sales", index=False)
+    days.to_csv(sales, index=False)
+    for name, factor in (("Lena", 1.5), ("omar", 1.0)):
+        for real, sheet in ((sales, None), (book, "Sales"), (None, "Sales")):
+            _, rows = _check(
+                tmp_path / f"{name} {real and real.suffix}",
+                book,
+                real,
+                sheet=name,
+                actuals_sheet=sheet,
+            )
+            assert np.allclose(rows["forecast"], factor * rows["actual"])
 
 
 def _judge(folder, frame, horizon="2 weeks", **options):

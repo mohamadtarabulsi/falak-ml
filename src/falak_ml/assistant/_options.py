@@ -16,6 +16,13 @@ File = Annotated[
     str, text("Path of a table: CSV, TSV, Excel, JSON, Parquet or Feather")
 ]
 Sheet = Annotated[str | None, text("Excel sheet, if not the first one")]
+ActualsSheet = Annotated[
+    str | None,
+    text(
+        "Excel sheet of actuals, or of forecasts if the real values are on "
+        "another sheet there"
+    ),
+]
 Output = Annotated[
     str | None,
     text(
