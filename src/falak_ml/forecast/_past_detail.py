@@ -23,6 +23,8 @@ _WEEKDAYS = "MON TUE WED THU FRI SAT SUN".split()
 # Share of dates on a calendar, and of equal steps, that makes it theirs.
 _MOST = 0.8
 _REGULAR = 0.6
+# Equal steps of a number of days without a name, such as ten, that show it.
+_REPEATED = 5
 # Share of outcomes that can lie between two forecasts by mistake.
 _FEW = 0.2
 
@@ -42,6 +44,24 @@ def _gaps(rows: pd.DataFrame) -> pd.Series:
     return rows.groupby("item")["ds"].diff().dropna()
 
 
+def _together(rows: pd.DataFrame) -> pd.Timedelta:
+    """Returns the usual distance between the dates of all items."""
+    dates = rows["ds"].dropna().drop_duplicates().sort_values()
+    return dates.diff().mode().iloc[0]
+
+
+def _steps(rows: pd.DataFrame, usual: pd.Timedelta) -> str | None:
+    """Names steps of several days, such as two weeks or ten days.
+
+    A few dates that are ten days apart can be single days instead.
+    """
+    if usual % _DAY != pd.Timedelta(0):
+        return None
+    repeated = rows["ds"].nunique() > _REPEATED and _together(rows) == usual
+    weeks = usual % (7 * _DAY) == pd.Timedelta(0)
+    return f"{usual.days}D" if weeks or repeated else None
+
+
 def calendar(rows: pd.DataFrame) -> str | None:
     """Names the calendar on which most dates of a table fall, if any."""
     rows = _days(rows)
@@ -56,8 +76,7 @@ def calendar(rows: pd.DataFrame) -> str | None:
         codes = pd.factorize(rows["item"])[0]
         freq = _calendar_guess.usual(rows["ds"], codes)
     except ValueError:
-        weeks = usual % (7 * _DAY) == pd.Timedelta(0) and often >= _MOST
-        return f"{usual.days}D" if weeks else None
+        return _steps(rows, usual) if often >= _MOST else None
     if usual <= _DAY:
         # Forecasts for working days only are still for single days.
         return "D" if freq == "B" else freq
@@ -218,13 +237,49 @@ def _add_actuals(known, freq: str | None, step, own, theirs) -> str:
         'combine="mean", "last" or "first"'
     )
     if freq is None:
-        text += ", and as freq the calendar of the forecasts"
+        text += ', and as freq the length of a period, such as "2MS"'
     if finer:
         text += (
             f'. Pass freq="{own}" if each forecast is only for the '
             f"{_period(theirs)} of its date"
         )
     return text
+
+
+def _measure(known: pd.DataFrame) -> tuple[str | None, pd.Timedelta]:
+    """Names the calendar of the outcomes and measures one period.
+
+    No distance stands for outcomes that come at any time.
+    """
+    own = calendar(known)
+    if own is not None:
+        return own, _frequencies.spacing(own)
+    return None, _length(known) or pd.Timedelta(0)
+
+
+def loose(forecasts: pd.DataFrame, known: pd.DataFrame) -> str | None:
+    """Tells how to add up outcomes if the forecasts follow no calendar.
+
+    Args:
+        forecasts: Columns item and ds of every forecast.
+        known: Outcomes with item, ds and actual.
+
+    Returns:
+        "D" if the items take turns on consecutive days, or None if both
+        tables have the same dates, such as paydays.
+
+    Raises:
+        ValueError: If the length of a period is unknown.
+    """
+    if _together(forecasts) <= _DAY:
+        return "D"
+    step = _gaps(_days(forecasts)).median()
+    if known.empty or _is_finer(forecasts, known, None, step):
+        raise ValueError(
+            'Pass freq, such as "D" for single days, "W-MON" or "MS", since '
+            "the dates of the forecasts follow no calendar"
+        )
+    return None
 
 
 def check(
@@ -247,9 +302,7 @@ def check(
     step = _length(forecasts) if freq is None else _frequencies.spacing(freq)
     if step is None or known.empty:
         return
-    own = calendar(known)
-    # No distance stands for outcomes that come at any time.
-    theirs = pd.Timedelta(0) if own is None else _frequencies.spacing(own)
+    own, theirs = _measure(known)
     if theirs >= 2 * step and not given:
         raise ValueError(_add_forecasts(freq, step, theirs))
     if combine is not None or not _is_finer(forecasts, known, freq, step):

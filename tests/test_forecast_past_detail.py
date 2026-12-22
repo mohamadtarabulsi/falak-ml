@@ -178,3 +178,51 @@ def test_weeks_with_other_names_can_be_matched():
         check_forecasts(plan, known)
     result = check_forecasts(plan, known, combine="sum")
     assert result.rows["error"].eq(0).all()
+
+
+def test_pay_of_several_people_adds_up_on_each_payday():
+    dates = pd.date_range("2021-01-01", periods=40, freq="MS")
+    dates += pd.Timedelta(14, "D")
+    parts = [
+        pd.DataFrame({"Day": dates, "Name": name, "Pay": size + np.arange(40)})
+        for name, size in (("Ann", 60), ("Bo", 70))
+    ]
+    real = pd.concat(parts)
+    total = real.groupby("Day")["Pay"].sum()
+    plan = total.tail(10).rename("Forecast").reset_index()
+    result = check_forecasts(plan, real, combine="sum")
+    assert result.rows["error"].eq(0).all() and len(result.rows) == 10
+    # The simple guess is the pay of the month before, not of an empty day.
+    assert result.rows["last"].tolist() == total.iloc[-11:-1].tolist()
+    other = plan.assign(Day=plan["Day"] + pd.Timedelta(5, "D"))
+    with pytest.raises(ValueError, match="Pass freq.* follow no calendar"):
+        check_forecasts(other, real, combine="sum")
+
+
+def test_forecasts_of_stores_that_take_turns_are_for_single_days():
+    dates = pd.date_range("2025-06-01", periods=60)
+    parts = [
+        pd.DataFrame({"Date": dates, "Store": name, "Sales": size})
+        for name, size in (("N", 5.0), ("N", 6.0), ("S", 9.0))
+    ]
+    orders = pd.concat(parts)
+    plan = pd.DataFrame({"Date": dates, "Store": ["N", "S"] * 30})
+    plan["Forecast"] = plan["Store"].map({"N": 11, "S": 9})
+    plan = plan.tail(20)
+    result = check_forecasts(plan, orders, combine="sum")
+    assert result.rows["error"].eq(0).all() and len(result.rows) == 20
+
+
+@pytest.mark.parametrize("freq", ["10D", "2MS"])
+def test_steps_without_a_name_are_no_single_days(freq):
+    dates = pd.date_range("2025-01-01", periods=365)
+    days = pd.DataFrame({"Date": dates, "Sales": 1.0 + np.arange(365)})
+    totals = days.resample(freq, on="Date")["Sales"].sum().reset_index()
+    plan = totals.rename(columns={"Sales": "Forecast"})
+    with pytest.raises(ValueError, match='actuals one per day.*freq="D"'):
+        check_forecasts(plan, days)
+    # The other way round, single days would meet the totals.
+    with pytest.raises(ValueError, match="Add up the forecasts of each"):
+        check_forecasts(days.rename(columns={"Sales": "Forecast"}), totals)
+    result = check_forecasts(plan[1:-1], days, combine="sum", freq=freq)
+    assert result.rows["error"].eq(0).all()

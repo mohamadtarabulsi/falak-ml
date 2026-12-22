@@ -39,11 +39,11 @@ def check_split(
         )
 
 
-def _reduce(known: pd.DataFrame, way: str) -> pd.DataFrame:
+def _reduce(known: pd.DataFrame, keys: list, way: str) -> pd.DataFrame:
     """Turns all outcomes of an item and a period into one."""
     how = {"actual": way, "available": "max", "price": "mean"}
     how = {name: rule for name, rule in how.items() if name in known}
-    return known.groupby(["code", "place"]).agg(how).reset_index()
+    return known.groupby(keys).agg(how).reset_index()
 
 
 def _with_zeros(result: pd.DataFrame, covered: np.ndarray) -> pd.DataFrame:
@@ -109,7 +109,7 @@ def _by_period(
     known = known.assign(code=items.get_indexer(known["item"]), place=place)
     known = known[known["actual"].notna() & (place < len(calendar.dates))]
     full = covered[known["code"], known["place"]]
-    result = _reduce(known[full], way)
+    result = _reduce(known[full], ["code", "place"], way)
     note = (
         f"Combined {int(full.sum()):,} actuals into {len(result):,}, one per "
         f"{calendar.unit}, by {way}"
@@ -124,6 +124,18 @@ def _by_period(
         result = _with_zeros(result, covered)
     result["item"] = items[result.pop("code")]
     result["ds"] = calendar.dates[result.pop("place")]
+    return result
+
+
+def _by_date(known: pd.DataFrame, way: str, notes: list[str]) -> pd.DataFrame:
+    """Reduces the outcomes of each item and date to one."""
+    known = known.sort_values("ds", kind="stable")
+    keys = [known["item"], known["ds"].dt.normalize()]
+    result = _reduce(known, keys, way)
+    notes.append(
+        f"Combined {len(known):,} actuals into {len(result):,}, one per date, "
+        f"by {way}"
+    )
     return result
 
 
@@ -192,9 +204,7 @@ def fit(
     _past_detail.check(forecasts, filled, own, given=given, combine=combine)
     if combine is None:
         return _by_day(known, own), freq
-    if own is None or filled.empty:
-        raise ValueError(
-            'Pass freq, such as "W-MON" or "MS", since the dates of the '
-            "forecasts follow no calendar"
-        )
+    own = own or _past_detail.loose(forecasts, filled)
+    if own is None:
+        return _by_date(filled, combine, notes), freq
     return _combined(forecasts, known, name, own, combine, notes), freq
