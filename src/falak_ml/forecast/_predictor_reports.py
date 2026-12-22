@@ -8,6 +8,7 @@ import functools
 import pandas as pd
 
 from falak_ml.forecast import _backup_model
+from falak_ml.forecast import _brief_board
 from falak_ml.forecast import _budget
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _choice
@@ -107,11 +108,22 @@ class Reports(_predictor_ranges.Ranges):
         """Returns the selection boundaries and votes of each fitted stage."""
         return pd.DataFrame(copy.deepcopy(self._state.stages))
 
-    def leaderboard(self) -> pd.DataFrame:
-        """Ranks validation forecasts on the evaluation block."""
-        if self._state.validation.empty:
+    def leaderboard(self, *, brief: bool = False) -> pd.DataFrame:
+        """Ranks validation forecasts on the evaluation block.
+
+        Args:
+            brief: Show only the loss that ranks the models, total_bias and
+                status. total_bias is the sum of all errors as a share of the
+                sum of all outcomes, so -0.03 means 3% too low in total.
+                status is tied when the past dates cannot tell a model from
+                the best one with 95% confidence, worse when they can and
+                too_few with fewer than 8 dates.
+        """
+        rows, objective = self._state.validation, self._config.objective
+        if rows.empty:
             return pd.DataFrame(columns=["model"])
-        return self._config.objective.leaderboard(self._state.validation)
+        board = objective.leaderboard(rows)
+        return _brief_board.shorten(board, rows, objective) if brief else board
 
     def compare_no_change(
         self, *, target: str = "level", confidence: float = 0.95

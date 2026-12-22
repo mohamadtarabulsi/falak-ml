@@ -217,9 +217,11 @@ class StaggeredPredictor:
         """Reports fitted members, weights and timings by issue date."""
         return self._report(Predictor.fit_summary)
 
-    def leaderboard(self) -> pd.DataFrame:
+    def leaderboard(self, *, brief: bool = False) -> pd.DataFrame:
         """Ranks candidates within each group, including any donor series."""
-        return self._report(Predictor.leaderboard)
+        return self._report(
+            lambda predictor: predictor.leaderboard(brief=brief)
+        )
 
     def validation_predictions(self) -> pd.DataFrame:
         """Returns the rolling forecasts used for selection at each date."""

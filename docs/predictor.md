@@ -56,6 +56,17 @@ stages, including those in older archives.
 `evaluate(test)` scores the next horizon and leaves the predictor unchanged.
 Call `validation_predictions()` to inspect individual predictions and targets.
 
+### See which models are tied
+
+`predictor.leaderboard(brief=True)` keeps the loss that ranks the models and
+adds two columns. `status` is `tied` when the past dates cannot tell a model
+from the best one with 95% confidence, and `worse` when they can. All series
+on one date count as one observation, because they share the same shocks. With
+fewer than 8 dates it says `too_few`, so use more `windows`. `total_bias` is
+the sum of all errors divided by the sum of all outcomes. A value of -0.03
+means the forecasts are 3% too low in total, which matters when you order
+stock for many products. When models are tied, take the simpler or faster one.
+
 ### Read why a mix was chosen, or set your own
 
 `print(predictor.choice)` says in a sentence or two why these weights were

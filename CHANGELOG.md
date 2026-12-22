@@ -137,6 +137,8 @@
 - [Test your own features for later data](docs/input-leaks.md) with
   `forecast.check_features`. It changes the future, computes the features again
   and lists each one that moved.
+- `leaderboard(brief=True)` shows which models are tied with the best one and
+  how far off the total is.
 
 ## 0.6.0
 
