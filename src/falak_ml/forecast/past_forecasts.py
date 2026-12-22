@@ -12,6 +12,7 @@ from falak_ml.forecast import _past_checks
 from falak_ml.forecast import _past_columns
 from falak_ml.forecast import _past_combine
 from falak_ml.forecast import _past_dates
+from falak_ml.forecast import _past_pair
 from falak_ml.forecast import _past_report
 from falak_ml.forecast import _past_rows
 from falak_ml.forecast import _past_twice
@@ -198,71 +199,13 @@ def _result(past: _past_rows.Past, price: str | None) -> ForecastCheck:
     return dataclasses.replace(result, _text=tuple(text))
 
 
-def _told(found: _past_columns.Columns, table: str) -> str:
-    """Says which column was read as what."""
-    parts = [f"{name!r} as {part}" for part, name in found.names.items()]
-    if found.items:
-        parts.append(f"{_past_words.listed(map(repr, found.items))} as item")
-    read = ", ".join(parts)
-    return f"In {table}, read {read}"
-
-
-def _has(frame: pd.DataFrame, name: str | abc.Sequence[str]) -> bool:
-    names = [name] if isinstance(name, str) else name
-    return set(names).issubset(frame.columns)
-
-
 def one_table(frame, chosen, notes):
     """Reads forecasts and outcomes that stand side by side."""
     found = _past_columns.find(frame, chosen, ("date", "actual", "forecast"))
-    notes.append(_told(found, "the table"))
+    notes.append(_past_columns.told(found, "the table"))
     written = _past_dates.written((frame, found.names))
     table = _past_rows.read_forecasts(frame, found, notes, written)
     return table, _past_twice.outcomes(table, notes), found
-
-
-def _sides(frame, other, chosen):
-    """Splits the chosen names between the table of forecasts and the other."""
-    second = {
-        key: name
-        for key, name in chosen.items()
-        if key == "actual"
-        or key in ("date", "item", "price")
-        and _has(other, name)
-    }
-    first = {
-        key: name
-        for key, name in chosen.items()
-        if key not in second or key != "actual" and _has(frame, name)
-    }
-    return first, second
-
-
-def _two_tables(frame, other, chosen, notes, combine):
-    """Reads forecasts and outcomes that come in separate tables."""
-    first, second = _sides(frame, other, chosen)
-    found = _past_columns.find(frame, first, ("date", "forecast"))
-    truth = _past_columns.find(other, second, ("date", "actual"))
-    items, others = _past_columns.shared(found.items, truth.items)
-    found = dataclasses.replace(found, items=items)
-    split = [name for name in truth.items if name not in others]
-    truth = dataclasses.replace(truth, items=others)
-    notes.append(_told(found, "the forecasts"))
-    notes.append(_told(truth, "the actuals"))
-    dated = _past_dates.settle(frame, found.names, other, truth.names, notes)
-    other = _past_dates.settle(other, truth.names, frame, found.names, notes)
-    frame = dated
-    written = _past_dates.written((frame, found.names), (other, truth.names))
-    table = _past_rows.read_forecasts(frame, found, notes, written)
-    known = _past_rows.read_actuals(other, truth, notes, written)
-    loose = {key: name for key, name in second.items() if key != "item"}
-    parts = _past_columns.find(other, loose, ()).items
-    parts = [name for name in parts if name not in others]
-    known = _past_twice.without_parts(known, other[parts], notes)
-    _past_combine.check_split(known, split, combine)
-    if combine is not None:
-        known = _past_twice.once(known, other, notes)
-    return table, known, found
 
 
 def _loaded(data: DataSource) -> pd.DataFrame:
@@ -276,7 +219,7 @@ def _loaded(data: DataSource) -> pd.DataFrame:
 def _read(frame, actuals, chosen, notes, combine):
     """Reads the forecasts and the outcomes from one table or from two."""
     if actuals is not None:
-        return _two_tables(frame, _loaded(actuals), chosen, notes, combine)
+        return _past_pair.read(frame, _loaded(actuals), chosen, notes, combine)
     if combine is not None:
         raise ValueError("Combining needs the actuals in a second table")
     return one_table(frame, chosen, notes)

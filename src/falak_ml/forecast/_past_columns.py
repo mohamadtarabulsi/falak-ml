@@ -10,6 +10,7 @@ import pandas as pd
 
 from falak_ml.forecast import _cleaning_work
 from falak_ml.forecast import _messy_text
+from falak_ml.forecast import _past_words
 
 _THING = (
     "unique id|item|sku|product|article|material|part|store|shop|site|location"
@@ -75,6 +76,17 @@ class Columns:
     names: dict[str, str | abc.Sequence[str]]
     items: tuple[str, ...]
     level: float | None = None
+
+
+def told(found: Columns, table: str) -> str:
+    """Says which column of a table was read as what."""
+    parts = [
+        f"{_past_words.listed(map(repr, many))} as {part}"
+        for part, name in {**found.names, "item": found.items}.items()
+        if (many := [name] if isinstance(name, str) else name)
+    ]
+    read = ", ".join(parts)
+    return f"In {table}, read {read}"
 
 
 def _plain(name: object) -> str:

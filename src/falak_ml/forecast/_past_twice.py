@@ -49,7 +49,7 @@ def _total(rows: pd.DataFrame, keys: list[str], name: str) -> str | None:
 
 
 def without_parts(
-    known: pd.DataFrame, split: pd.DataFrame, notes: list[str]
+    known: pd.DataFrame, split: pd.DataFrame, notes: list[str], what: str
 ) -> pd.DataFrame:
     """Keeps only the total where a table has it beside its parts.
 
@@ -58,6 +58,7 @@ def without_parts(
         split: Columns that name the parts, such as the products of a store,
             for the same rows.
         notes: Receives a sentence about each total.
+        what: Word for the rows, such as actuals.
 
     Returns:
         The outcomes to add up.
@@ -78,7 +79,7 @@ def without_parts(
         whole = total.groupby([rows[key] for key in keys]).transform("any")
         rows = rows[total | ~whole]
         notes.append(
-            f"Used only the actuals whose {name} is {label}, since they are "
+            f"Used only the {what} whose {name} is {label}, since they are "
             "the sum of the others"
         )
     return known.loc[rows.index]
