@@ -303,3 +303,12 @@ def test_bad_options_and_coverage():
         fit_polars(data, {}, horizon=2)
     with pytest.raises(ValueError, match="supported freq"):
         fit_polars(data, horizon=2, freq="X")
+
+
+@pytest.mark.parametrize(
+    "models", [[linear_model.Ridge()], linear_model.Ridge(), {}]
+)
+def test_models_need_names(models):
+    """Show how to name a model that comes alone or in a list."""
+    with pytest.raises(ValueError, match=r"example \{'ridge': Ridge\(\)\}"):
+        fit_polars(_series(), models, horizon=1)

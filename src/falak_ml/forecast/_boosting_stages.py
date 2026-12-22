@@ -78,6 +78,17 @@ class Policy:
         return decision is not None and not decision
 
 
+def _custom(metric, series_metric):
+    """Resolve a callable or a metric that needs the series IDs."""
+    if series_metric is None:
+        if metric in ("mape", "rmse"):
+            raise ValueError(f"Pass series_metric={metric!r}, not metric")
+        return metric if callable(metric) else None
+    if not isinstance(metric, str) or metric != "mae":
+        raise ValueError("Use either metric or series_metric")
+    return _boosting_series.SeriesLoss(series_metric)
+
+
 def policy(
     *,
     windows,
@@ -93,11 +104,7 @@ def policy(
     series_metric=None,
 ) -> Policy:
     """Check the evaluation plan before training any fold."""
-    custom = metric if callable(metric) else None
-    if series_metric is not None:
-        if not isinstance(metric, str) or metric != "mae":
-            raise ValueError("Use either metric or series_metric")
-        custom = _boosting_series.SeriesLoss(series_metric)
+    custom = _custom(metric, series_metric)
     if custom is not None and (direction or direction_penalty is not None):
         raise ValueError("Custom metrics cannot use direction options")
     if (

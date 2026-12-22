@@ -44,7 +44,10 @@ def resolve_models(models: Models | None) -> dict[str, Any]:
             for name, model in models.items()
         )
     ):
-        raise ValueError("models must map names to regressors")
+        raise ValueError(
+            "models must map names to regressors, for example "
+            "{'ridge': Ridge()}"
+        )
     return dict(models)
 
 

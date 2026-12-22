@@ -110,10 +110,10 @@ def _exact(texts: pl.Series, floats: pl.Series) -> bool:
     return all(decimal.Decimal(raw) == number for raw, number in pairs)
 
 
-def _numbers(values: pl.Series) -> pl.Series:
+def _numbers(values: pl.Series, hint: str = "") -> pl.Series:
     """Accept finite binary64 values, rejecting integer loss or underflow."""
     engine = _library("polars")
-    message = f"{values.name} requires finite numeric values"
+    message = f"{values.name} requires finite numeric values{hint}"
     values = polars_source.flags(values)
     if values.dtype.is_decimal():
         # Text keeps every digit for the checks below.
@@ -138,6 +138,11 @@ def _numbers(values: pl.Series) -> pl.Series:
     if not exact:
         raise ValueError(f"{values.name} loses precision as float64")
     return floats
+
+
+def _covariate(values: pl.Series) -> pl.Series:
+    """Read numbers and say what to do with a column of labels."""
+    return _numbers(values, _polars_errors.labels(values))
 
 
 def training_weights(values: pl.Series, lead: int) -> pl.Series:
@@ -236,7 +241,7 @@ def _history(
     frame = frame.with_columns(
         _numbers(frame["y"]),
         released.alias("available_at"),
-        *(_numbers(frame[key]) for key in fields.extra),
+        *(_covariate(frame[key]) for key in fields.extra),
     )
     for key in fields.extra:
         if (observed & frame[key].is_null()).any():
@@ -299,7 +304,7 @@ def read(
     if frame["ds"].null_count():
         raise ValueError("Missing ds timestamps")
     frame = frame.with_columns(
-        _polars_errors.column(_numbers, frame, key) for key in known
+        _polars_errors.column(_covariate, frame, key) for key in known
     )
     if known:
         frame = frame.with_columns(_times(frame["known_at"], freq))

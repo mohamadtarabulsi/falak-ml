@@ -39,6 +39,18 @@ def source(name: str) -> str:
     return re.sub(r"^_cat_(.+)_\d+$", r"\1", name)
 
 
+def labels(values: pl.Series) -> str:
+    """Points a covariate with text to the option for labels."""
+    engine = _library("polars")
+    text = (engine.String, engine.Categorical, engine.Enum)
+    if values.dtype.base_type() not in text:
+        return ""
+    return (
+        ". For labels, list the column in categorical too, an option of "
+        "fit_categorical_polars, polars_run and tune_polars"
+    )
+
+
 def complete(frame: pl.DataFrame, known: tuple[str, ...]) -> None:
     """Requires every selected known value and its publication time."""
     engine = _library("polars")

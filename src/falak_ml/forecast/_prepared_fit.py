@@ -144,9 +144,7 @@ def train(
     steps: int,
 ) -> dict[str, Training]:
     """Check the complete lineup before materializing any training rows."""
-    if models is None:
-        raise ValueError("models must map names to regressors")
-    lineup = polars_options.resolve_models(models)
+    lineup = polars_options.resolve_models({} if models is None else models)
     options = polars_options.fit_options(lineup, fit_kwargs)
     states = {}
     for name, estimator in lineup.items():

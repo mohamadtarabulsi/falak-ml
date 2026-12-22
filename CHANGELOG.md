@@ -32,6 +32,9 @@
 - The Polars functions now warn once when a series is too short, or published
   too late, to give a training row. The warning counts these series and names
   the first five. Forecasts do not change.
+- Three error messages now name the next step: text columns point to
+  categorical, metric="mape" or "rmse" in boosted cross-validation points to
+  series_metric, and models without names get an example of the mapping.
 
 ## 0.7.0
 
