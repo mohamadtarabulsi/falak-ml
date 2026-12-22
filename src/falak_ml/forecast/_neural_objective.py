@@ -11,6 +11,7 @@ from torch import nn
 from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_embedding
 from falak_ml.forecast import _neural_likelihood as likelihood
+from falak_ml.forecast import _neural_scaling
 from falak_ml.forecast import _neural_windows as windows
 
 
@@ -107,7 +108,7 @@ def loss_for(
     )
     history, future, center, scale = inputs_for(
         targets[:, :context],
-        known,
+        _neural_scaling.apply(network, known),
         original_units,
         network.layout,
         isinstance(network, (likelihood.DeepAR, likelihood.WaveNet)),

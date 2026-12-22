@@ -27,6 +27,7 @@ class _Checks:
     labels: dict = dataclasses.field(default_factory=dict)
     fixed: dict = dataclasses.field(default_factory=dict)
     rows: dict = dataclasses.field(default_factory=dict)
+    inputs: dict = dataclasses.field(default_factory=dict)
 
     def inspect(self, recipe, sample, held_out, hashes):
         """Checks issue times against the global training boundary."""
@@ -48,6 +49,7 @@ class _Checks:
             self.train_end = max(
                 self.train_end, sample._cutoff, frame["ds"].iat[-1]
             )
+            self._collect(sample)
         values = tuple(frame[name].iat[0] for name in schema.static)
         values += tuple(levels[0] for _, levels in schema.vocabulary)
         if self.fixed.setdefault(key, values) != values:
@@ -55,6 +57,23 @@ class _Checks:
         for ds, digest in zip(frame["ds"], hashes, strict=True):
             if self.rows.setdefault((key, ds), digest) != digest:
                 raise ValueError("Inconsistent overlapping window rows")
+
+    def _collect(self, sample):
+        """Keeps numeric inputs of dates that no earlier window has shown."""
+        schema = sample._schema
+        if not (schema.known or schema.past or schema.static):
+            return
+        key = sample._frame["unique_id"].iat[0]
+        seen = self.inputs.setdefault(key, {})
+        rows = zip(sample._frame["ds"], sample._grid.known[0], strict=True)
+        seen |= {ds: row.copy() for ds, row in rows if ds not in seen}
+
+    def series(self) -> list[np.ndarray]:
+        """Returns the distinct training inputs of each series in order."""
+        return [
+            np.stack([self.inputs[key][ds] for ds in sorted(self.inputs[key])])
+            for key in sorted(self.inputs)
+        ]
 
     def validate(self, recipe):
         """Checks held-out block counts for all training series."""
@@ -248,6 +267,7 @@ class Batches:
             self.digests.append(digest)
             self.cutoff = max(self.cutoff, sample._cutoff)
         checks.validate(model)
+        self.inputs = checks.series()
         self.categories = None
         if self.schema.vocabulary:
             # Validation is restricted to the same IDs and labels as training.
@@ -314,6 +334,12 @@ class Batches:
             *(self._example(index) for index in positions), strict=True
         )
         return torch.stack(values), torch.stack(channels)
+
+    def rows(self, grid) -> list[np.ndarray]:
+        """Hands over the inputs read while checking the training windows."""
+        del grid
+        rows, self.inputs = self.inputs, []
+        return rows
 
     def gather(self, indices, context, shift):
         """Loads the requested shuffled training positions."""

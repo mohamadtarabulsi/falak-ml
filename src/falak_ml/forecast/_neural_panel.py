@@ -87,25 +87,18 @@ def _encode(frame, schema):
         frame[key] = codes
 
 
-def _compress(values):
-    """Preserves constant or binary channels without panel-wide fitting."""
-    return np.sign(values) * np.log1p(np.abs(values))
-
-
 def _channels(frame, schema, calendar, observed):
+    """Joins the inputs in their own units. The network scales them."""
     parts = [frame[list(schema.known)].to_numpy(dtype=float)]
     if calendar:
         parts.append(cycles(pd.DatetimeIndex(frame["ds"])))
     if schema.past:
         if observed:
             past = frame[list(schema.past)].to_numpy(dtype=float)
-            parts.extend([_compress(past), np.ones(len(frame))])
+            parts.extend([past, np.ones(len(frame))])
         else:
             parts.append(np.zeros((len(frame), len(schema.past) + 1)))
-    fixed = schema.fixed(frame)
-    size = len(schema.static)
-    fixed[:, :size] = _compress(fixed[:, :size])
-    return np.column_stack([*parts, fixed])
+    return np.column_stack([*parts, schema.fixed(frame)])
 
 
 def _training_grid(frame, schema, calendar, sample_weight=None, after=None):

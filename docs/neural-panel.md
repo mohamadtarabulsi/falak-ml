@@ -57,9 +57,20 @@ large gap increases computation and compounds recursive forecast errors.
   mask distinguishes a real zero from a missing future observation. The
   decoder receives no observed values from the prediction period.
 - `static` and `categorical` describe each series. Repeat the same value
-  on every history row. Numeric static and past columns use a signed
-  log transform. Categorical columns default to one-hot encoding and reject
-  unseen levels. Use attributes known before the forecast origin.
+  on every history row. Categorical columns default to one-hot encoding and
+  reject unseen levels. Use attributes known before the forecast origin.
+
+Leave numeric columns in their own units. The fit measures the level and
+the spread of each one on the training rows and stores both with the
+weights. Forecasts are the same for prices in cents and in dollars, or
+after adding a constant to a column, up to rounding. All series share the
+scale of a column. A `known` value counts by its distance from the mean
+over the context. Repeat the usual price of a store as a `static` column
+if its level matters.
+
+A column that never changes in the training rows has no effect on
+forecasts, whatever its later values are. [Fine-tune](neural-transfer.md)
+or refit the model once the column has changed.
 
 `fitted.save("network.npz")` and `forecast.load_neural("network.npz")`
 preserve the network, channel order and vocabulary. Call `fitted.predict`

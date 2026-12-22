@@ -85,6 +85,11 @@ def _exercises():
     )
     tuned = parallel.fine_tune(panel, training_options=options)
     _compare(parallel.fine_tune(panel), tuned, panel)
+    # Every rank sees the same transform of the same past-only inputs.
+    visits = panel.assign(visits=900 + np.cos(panel.index))
+    serial = recipe.fit(visits, past=["visits"])
+    parallel = recipe.fit(visits, past=["visits"], training_options=options)
+    _compare(serial, parallel, visits)
 
 
 def _stores(rank, folder):

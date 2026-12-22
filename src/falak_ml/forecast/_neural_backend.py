@@ -20,6 +20,7 @@ from falak_ml.forecast import _neural_embedding
 from falak_ml.forecast import _neural_likelihood as likelihood
 from falak_ml.forecast import _neural_dropout
 from falak_ml.forecast import _neural_extensions
+from falak_ml.forecast import _neural_scaling
 from falak_ml.forecast._neural_objective import forecast_inputs as _inputs
 from falak_ml.forecast._neural_objective import loss_for as _loss
 from falak_ml.forecast import _neural_collective
@@ -40,6 +41,7 @@ _INIT_LOCK = threading.Lock()
 def _initialize(
     recipe: _Neural,
     grid: features.Panel,
+    rows: list[np.ndarray],
     initial: nn.Module | None,
     trainable: tuple[str, ...] | None,
 ) -> nn.Module:
@@ -52,8 +54,7 @@ def _initialize(
             getattr(grid, "categories", ()),
             getattr(grid, "layout", (0, 0)),
         ).float()
-    if initial is not None:
-        network.load_state_dict(initial.state_dict())
+    _neural_scaling.prepare(network, recipe, grid, rows, initial)
     if trainable is not None:
         names = frozenset(trainable)
         for name, parameter in network.named_parameters():
@@ -113,7 +114,8 @@ def train(
     team = _neural_collective.active()
     if team is not None:
         team.check(recipe, device)
-    network = _initialize(recipe, grid, initial, trainable).to(device)
+    rows = batches.rows(grid)
+    network = _initialize(recipe, grid, rows, initial, trainable).to(device)
     held_out = None if probe else weighting.validation(grid, validation)
     parts = _neural_extensions.configure(recipe, network, training_options)
     generator = torch.Generator(device="cpu").manual_seed(recipe.seed)
@@ -236,7 +238,7 @@ def _rollout(
         raise ValueError(f"Prediction needs {context} periods per series")
     result = targets.new_empty((len(targets), context + horizon))
     result[:, :context] = targets[:, -context:]
-    known = known[:, -result.shape[1] :]
+    known = _neural_scaling.apply(network, known[:, -result.shape[1] :])
     if network.layout[0]:
         # Later recursive blocks must never see withheld observations.
         known = known.clone()
@@ -342,27 +344,25 @@ def restore(
     categories: tuple[tuple[str, int], ...] = (),
 ) -> nn.Module:
     """Checks weight names and shapes on a model without parameter storage."""
+    width = n_known + 7 * recipe.calendar + sum(layout)
     with torch.device("meta"):
-        network = _make(
-            recipe,
-            n_known + 7 * recipe.calendar + sum(layout),
-            categories,
-            layout,
-        )
+        network = _make(recipe, width, categories, layout)
     network.layout = layout
+    columns = _neural_scaling.Columns.locate(recipe, width, categories, layout)
+    _neural_scaling.attach(network, columns, arrays.files)
     state = network.state_dict()
     if sorted(arrays.files) != sorted([*state, "metadata"]):
         raise ValueError("Unexpected parameters")
     weights = {}
     for name, param in state.items():
-        values = arrays[name]
+        values = torch.from_numpy(arrays[name])
         if (
-            values.dtype != np.float32
-            or values.shape != tuple(param.shape)
-            or not np.isfinite(values).all()
+            values.dtype != param.dtype
+            or values.shape != param.shape
+            or not torch.isfinite(values).all()
         ):
             raise ValueError(f"Invalid weights for {name}")
-        weights[name] = torch.from_numpy(values)
+        weights[name] = values
     network.load_state_dict(weights, assign=True)
     return network.eval().requires_grad_(False)
 

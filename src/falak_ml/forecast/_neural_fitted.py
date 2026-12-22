@@ -51,6 +51,14 @@ class FittedNeural(
     training: windows.Training | None = None
     _fields: _ragged.Schema | None = None
 
+    def __setstate__(self, state):
+        """Opens object files from before networks scaled their inputs."""
+        # pylint: disable-next=import-outside-toplevel
+        from falak_ml.forecast import _neural_scaling
+
+        self.__dict__.update(state)
+        _neural_scaling.adopt(self._network, self.recipe, self.fields)
+
     @property
     def fields(self) -> _ragged.Schema:
         """Returns the fitted order of known, past and static inputs."""

@@ -20,7 +20,7 @@ from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.neural import FittedNeural, _Neural, neural
 
-_VERSION = 1
+_VERSION = 2
 _METADATA = "falak_ml"
 
 
@@ -45,6 +45,17 @@ def _session(payload):
 
 def _width(fields, recipe):
     return len(fields.known) + 7 * recipe.calendar + sum(pooled.layout(fields))
+
+
+def _signed_log(values, fields):
+    """Prepares past and static inputs for a graph that does not scale them."""
+    values = values.copy()
+    fixed = values.shape[2] - pooled.layout(fields)[1]
+    past = slice(fixed - 1 - len(fields.past), fixed - 1)
+    for part in (past, slice(fixed, fixed + len(fields.static))):
+        raw = values[:, :, part]
+        values[:, :, part] = np.sign(raw) * np.log1p(np.abs(raw))
+    return values
 
 
 def _supported(recipe):
@@ -114,6 +125,7 @@ class ONNXForecaster:
     cutoff: pd.Timestamp
     horizon: int
     session: object = dataclasses.field(repr=False)
+    _version: int = dataclasses.field(default=_VERSION, repr=False)
 
     def future_frame(self, history: DataSource) -> pd.DataFrame:
         """Lists all required future keys for histories with a common end."""
@@ -143,7 +155,10 @@ class ONNXForecaster:
             raise ValueError("ONNX requires matching series end dates")
         inputs = {"targets": grid.targets}
         if grid.known.shape[2]:
-            inputs["covariates"] = grid.known
+            known = grid.known
+            if self._version == 1:
+                known = _signed_log(known, self.fields)
+            inputs["covariates"] = known
         output = "quantiles" if quantiles else "prediction"
         values = self.session.run([output], inputs)[0]
         if not np.isfinite(values).all():
@@ -175,7 +190,8 @@ def _restore(session):
     try:
         raw = session.get_modelmeta().custom_metadata_map[_METADATA]
         meta = json.loads(raw)
-        fields, cutoff = pooled.metadata(meta, _VERSION)
+        version = 1 if meta["version"] == 1 else _VERSION
+        fields, cutoff = pooled.metadata(meta, version)
         recipe = neural(**meta["recipe"])
         _supported(recipe)
         horizon = _validation.positive(meta["horizon"], "horizon")
@@ -196,7 +212,7 @@ def _restore(session):
         OverflowError,
     ) as error:
         raise ValueError("Invalid Falak ONNX metadata or schema") from error
-    return ONNXForecaster(recipe, fields, cutoff, horizon, session)
+    return ONNXForecaster(recipe, fields, cutoff, horizon, session, version)
 
 
 @_remote.reads

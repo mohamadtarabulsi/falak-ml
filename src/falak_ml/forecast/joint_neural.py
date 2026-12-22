@@ -126,6 +126,14 @@ class FittedJointNeural(windows.RollMixin, ForecasterBase):
     training: windows.Training
     _network: object = dataclasses.field(repr=False)
 
+    def __setstate__(self, state):
+        """Opens object files from before networks scaled their inputs."""
+        # pylint: disable-next=import-outside-toplevel
+        from falak_ml.forecast import _neural_scaling
+
+        self.__dict__.update(state)
+        _neural_scaling.adopt(self._network, self.recipe, self.schema.fields)
+
     @property
     def cutoff(self) -> pd.Timestamp:
         """Returns the last release used for fitting or model selection."""
@@ -273,17 +281,7 @@ class FittedJointNeural(windows.RollMixin, ForecasterBase):
         if not allow_new_targets and schema.targets != self.schema.targets:
             raise ValueError("Target IDs must match or set allow_new_targets")
         if recipe.validation_windows:
-            splits = windows.splits(
-                frame,
-                recipe.validation_windows,
-                recipe.block_size,
-                bool(fields.known),
-            )
-            dates = frame["ds"].drop_duplicates().sort_values()
-            if self.cutoff >= dates.iloc[splits[0][1]]:
-                raise ValueError(
-                    "Validation origins must follow the prior cutoff"
-                )
+            datasets.check_split(frame, recipe, bool(fields.known), self.cutoff)
         state = [schema.signature, self.cutoff.isoformat(), new_only]
         network, training = _backend().train(
             recipe,

@@ -75,7 +75,8 @@ Indexing one example returns copies of CPU tensors before model scaling.
 
 Channel order is known inputs, optional calendar terms, observed-only
 channels with their flag, numeric static features and one-hot categories.
-Numeric static and observed-only channels use signed log compression.
+Numeric channels keep their original units. The network scales them with
+the level and spread of its training rows.
 A PyTorch loader can consume these samples for custom experiments.
 `fit_from_dataset` takes the prepared Falak dataset directly and manages
 shuffling, minibatches and held-out scoring. Recipes can change architecture

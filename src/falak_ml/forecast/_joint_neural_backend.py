@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import torch
 from torch import nn
@@ -17,6 +19,7 @@ from falak_ml.forecast import _joint_neural_weights
 from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_factory
 from falak_ml.forecast import _neural_resume
+from falak_ml.forecast import _neural_scaling
 from falak_ml.forecast import _neural_steps
 from falak_ml.forecast import _neural_windows as windows
 from falak_ml.forecast._neural_objective import hold_level
@@ -73,6 +76,12 @@ def _matrices(recipe, grid):
             )
             offset += columns
     return torch.from_numpy(grid.targets.T), torch.from_numpy(known), names
+
+
+def _scaled(model, grid):
+    """Applies one transform per column, shared by all targets."""
+    known = _neural_scaling.apply(model, torch.from_numpy(grid.known))
+    return dataclasses.replace(grid, known=known.numpy())
 
 
 def _hide_past(model, known, count):
@@ -284,9 +293,10 @@ def train(
             targets.size(1),
             known.size(1),
             getattr(grid, "layout", (0, 0)),
-        ).to(device)
-        if initial is not None:
-            model.load_state_dict(initial.state_dict())
+        )
+    rows = [values[:stop] for values in grid.known]
+    _neural_scaling.prepare(model, recipe, grid, rows, initial)
+    model.to(device)
     optimizer = (
         torch.optim.AdamW if recipe.optimizer == "adamw" else torch.optim.Adam
     )(
@@ -307,6 +317,7 @@ def train(
         time_limit,
     )
     session.claim()
+    known = _matrices(recipe, _scaled(model, grid))[1]
     offsets = torch.arange(width, device="cpu")
 
     def objective(starts):
@@ -330,7 +341,7 @@ def train(
 
 def predict(recipe, model, grid):
     """Returns direct locations, recursively extending beyond one block."""
-    targets, known, _ = _matrices(recipe, grid)
+    targets, known, _ = _matrices(recipe, _scaled(model, grid))
     values = _rollout(recipe, model, targets, known)[0].T
     frame = grid.keys.assign(prediction=values.numpy().ravel())
     return frame.sort_index().reset_index(drop=True)
@@ -338,7 +349,7 @@ def predict(recipe, model, grid):
 
 def parameters(recipe, model, grid):
     """Labels per-lead marginal and cross-target moments in original units."""
-    targets, known, _ = _matrices(recipe, grid)
+    targets, known, _ = _matrices(recipe, _scaled(model, grid))
     moments = []
     locations = _rollout(recipe, model, targets, known, moments=moments)
     covariance = torch.cat([pair[0] for pair in moments]).numpy()
@@ -361,7 +372,7 @@ def parameters(recipe, model, grid):
 
 def simulate(recipe, model, grid, count, seed):
     """Draws bounded batches of vector trajectories keyed by sample number."""
-    targets, known, _ = _matrices(recipe, grid)
+    targets, known, _ = _matrices(recipe, _scaled(model, grid))
     generator = torch.Generator(device="cpu").manual_seed(seed)
     draws = np.empty((len(grid.keys), count))
     for start in range(0, count, recipe.batch_size):

@@ -10,6 +10,7 @@ from torch import nn
 
 from falak_ml.forecast import _neural_embedding
 from falak_ml.forecast import _neural_likelihood as likelihood
+from falak_ml.forecast import _neural_scaling
 from falak_ml.forecast._neural_backend import _inputs, _rollout
 
 
@@ -25,12 +26,13 @@ class _Graph(nn.Module):
         self.horizon = horizon
 
     def _mask(self, targets, covariates):
-        """Hides unreleased observations from every recursive block."""
+        """Scales inputs and hides unreleased ones from recursive blocks."""
         context = self.recipe.context
         if covariates is None:
             return targets.new_zeros(
                 (targets.shape[0], context + self.horizon, 0)
             )
+        covariates = _neural_scaling.apply(self.network, covariates)
         observed, fixed = self.network.layout
         if not observed:
             return covariates

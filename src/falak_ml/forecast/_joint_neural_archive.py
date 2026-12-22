@@ -19,6 +19,7 @@ from falak_ml.forecast import _joint_neural_backend as backend
 from falak_ml.forecast import _joint_neural_data as datasets
 from falak_ml.forecast import _neural_panel as pooled
 from falak_ml.forecast import _neural_files
+from falak_ml.forecast import _neural_scaling
 from falak_ml.forecast import _neural_windows as windows
 
 
@@ -140,18 +141,21 @@ def _restore(recipe, schema, arrays):
     )
     with torch.device("meta"):
         model = backend.network(recipe, size, features, layout)
+    columns = _neural_scaling.Columns.of(recipe, schema.fields)
+    _neural_scaling.attach(model, columns, arrays)
     expected = model.state_dict()
     if arrays.keys() != expected.keys():
         raise ValueError("Invalid parameter names")
     weights = {}
     for key, array in arrays.items():
+        value = torch.from_numpy(array)
         if (
-            array.shape != tuple(expected[key].shape)
-            or array.dtype != np.float32
-            or not np.isfinite(array).all()
+            value.shape != expected[key].shape
+            or value.dtype != expected[key].dtype
+            or not torch.isfinite(value).all()
         ):
             raise ValueError("Invalid weights")
-        weights[key] = torch.from_numpy(array)
+        weights[key] = value
     model.load_state_dict(weights, assign=True)
     return model.eval().requires_grad_(False)
 

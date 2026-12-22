@@ -20,6 +20,7 @@ from torch import nn
 from falak_ml.forecast import _neural_dropout
 from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_files as files
+from falak_ml.forecast import _neural_scaling
 from falak_ml.forecast import _neural_signature as signatures
 from falak_ml.forecast import _neural_state as states
 from falak_ml.forecast import _neural_windows as windows
@@ -287,7 +288,7 @@ class Session:
         self.generator.set_state(
             states.tensor(archive, "generator", self.generator.get_state())
         )
-        state = self.network.state_dict()
+        state = _neural_scaling.stored(self.network, archive.files)
         for key, value in state.items():
             state[key] = states.tensor(archive, "last." + key, value)
             if self.scores:

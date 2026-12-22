@@ -63,6 +63,17 @@ class WindowBatches:
         known = known.unfold(1, length, 1).transpose(2, 3)
         return cls(targets, known, validation, valid, weights)
 
+    def rows(self, grid) -> list[np.ndarray]:
+        """Returns the inputs of each series up to the first held-out date."""
+        series, windows, length = self.targets.shape
+        count = grid.targets.shape[1]
+        lengths = getattr(grid, "lengths", np.full(series, count))
+        stop = windows + length - 1
+        return [
+            values[count - size : stop]
+            for values, size in zip(grid.known, lengths, strict=True)
+        ]
+
     def subset(self, recipe, grid, positions: np.ndarray) -> WindowBatches:
         """Recomputes target weights over just the selected occurrences."""
         mask = np.zeros(self.targets.shape[:2], dtype=bool)

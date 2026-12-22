@@ -83,10 +83,13 @@ forecast origin.
 Supply enough consecutive data for each series to form a complete window
 of `context + block_size` observations. The saved model contains learned
 weights and a feature schema. Supply historical context on each call.
-Target scaling is recomputed from each window's own context. The original
-frequency, feature order, categorical levels and output distribution carry
-over. A new ID can reuse a fitted region. To learn new category levels,
-fit a fresh recipe with the expanded vocabulary.
+Target scaling is recomputed from each window's own context. Numeric side
+inputs keep the level and spread measured in the first fit, so the learned
+weights keep their meaning. A column that had never changed before is
+measured on the update. The original frequency, feature order, categorical
+levels and output distribution carry over. A new ID can reuse a fitted
+region. To learn new category levels, fit a fresh recipe with the expanded
+vocabulary.
 
 Each update records its own diagnostics in `updated.training`. Validation
 is off by default. To select an epoch, provide histories ending on a common

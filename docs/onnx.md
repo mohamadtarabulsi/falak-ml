@@ -113,10 +113,15 @@ channels in this order.
    (Monday is zero, weekday divided by seven) and year (elapsed days
    including fractional day divided by days in year). Include the sines
    of the three fractions times 2π, then the cosines, then a weekend flag.
-3. If present, past-only values transformed with `sign(x) * log1p(abs(x))`
-   and one availability flag. Use one for observed rows and zero for future
-   rows. Fill future past-only values with zero.
-4. Numeric static values with the same signed logarithm, followed by one-hot
-   categories in vocabulary order. Repeat static channels at every date.
+3. If present, past-only values and one availability flag. Use one for
+   observed rows and zero for future rows. Fill future past-only values
+   with zero.
+4. Numeric static values, followed by one-hot categories in vocabulary
+   order. Repeat static channels at every date.
+
+Pass numeric inputs in the units of the training data. A graph with
+`"version": 1` in its metadata comes from an earlier release. It expects
+past-only and numeric static values as `sign(x) * log1p(abs(x))`.
+`load_onnx` prepares the inputs of both versions.
 
 The graph applies per-window normalization and inverse target scaling.

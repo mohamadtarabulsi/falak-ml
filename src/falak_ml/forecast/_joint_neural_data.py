@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _neural_panel as pooled
+from falak_ml.forecast import _neural_windows as windows
 from falak_ml.forecast import _observed, _ragged
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
@@ -197,6 +198,18 @@ def training(
         fields.vocabulary,
     )
     return grid, frame, schema
+
+
+def check_split(
+    frame: pd.DataFrame, recipe, scheduled: bool, cutoff: pd.Timestamp
+) -> None:
+    """Rejects validation dates that an earlier fit has already seen."""
+    splits = windows.splits(
+        frame, recipe.validation_windows, recipe.block_size, scheduled
+    )
+    dates = frame["ds"].drop_duplicates().sort_values()
+    if cutoff >= dates.iloc[splits[0][1]]:
+        raise ValueError("Validation origins must follow the prior cutoff")
 
 
 def runner_grid(history, future, freq, calendar, fields=None):
