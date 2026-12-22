@@ -150,6 +150,8 @@ def timesfm3_quantiles(
         functools.partial(_infer, joint=joint),
         quantiles,
         device,
+        # Padding a shorter history changes its independent forecast.
+        starts=joint,
     )
 
 

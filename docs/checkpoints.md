@@ -57,6 +57,17 @@ least 32 observations in every series.
 Recipes for the same model ID, commit and device share one copy of the
 weights in memory, such as a median and a quantile recipe.
 
+## Inputs that a pretrained model reads
+
+| Name | Known in advance | Series in one call |
+| --- | --- | --- |
+| `t0`, `tirex2` | Yes | Any first dates |
+| `timesfm3` | Yes | Equal lengths. With `joint=True` any first dates |
+| `tirex` | No | Any first dates |
+| `patchtstfm` | No | Equal lengths |
+
+Where a call needs equal lengths, Falak makes one call per length.
+
 ## Save a predictor that uses local model weights
 
 Keep the checkpoint directory alongside your deployment, because the archive

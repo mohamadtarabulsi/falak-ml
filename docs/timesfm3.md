@@ -14,8 +14,9 @@ covers Google's separately licensed 2.5 checkpoint.
 
 Use a CSV with `unique_id`, `ds` and `y` on a shared daily calendar. This
 example also reads a promotion flag available for every historical and future
-date. Include a row for each of the next seven days with `y` left blank.
-Only include promotions already scheduled at the forecast origin.
+date, and `known_at`, the time at which each promotion was scheduled. Include
+a row for each of the next seven days with `y` left blank. Only include
+promotions already scheduled at the forecast origin.
 
 ```python
 from falak_ml.forecast import run, seasonal, timesfm3_model
@@ -40,6 +41,8 @@ Ten series with two covariates each use 30. With the default `joint=False`,
 each series and its own covariates get a separate query. Use `batch_size` to
 control how many queries run together. The default device is CPU.
 Set `device="cuda"` for an available CUDA device.
+
+The model reads the latest 15,360 observations.
 
 ## Inspect the checkpoint's own quantiles
 

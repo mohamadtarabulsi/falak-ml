@@ -115,7 +115,11 @@ def distribution(
 ) -> abc.Callable[..., pd.DataFrame]:
     """Restores the requested quantile columns in future row order."""
     return _checkpoint_forecast.predictors(
-        functools.partial(_restore, path, device), _infer, quantiles, device
+        functools.partial(_restore, path, device),
+        _infer,
+        quantiles,
+        device,
+        starts=True,
     )
 
 

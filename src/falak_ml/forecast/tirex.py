@@ -114,6 +114,14 @@ def _first(
     return np.sort(forecasts, axis=2)[:, :, columns]
 
 
+def _variates(torch: Any, matrix: np.ndarray) -> Any:
+    """Stacks the columns of all series as variates over time."""
+    if not matrix.shape[2]:
+        return None
+    rows = matrix.transpose(0, 2, 1).reshape(-1, matrix.shape[1])
+    return torch.tensor(rows, dtype=torch.float32)
+
+
 def _second(
     loaded: tuple[Any, Any, Any, list[float]],
     panel: _regression_features.Panel,
@@ -131,23 +139,18 @@ def _second(
             f"TiRex 2 forecasts at most {limit} steps, but {panel.horizon} "
             "were requested. A reporting delay counts as extra steps."
         )
-    features = panel.known.transpose(0, 2, 1)
-    width = len(panel.targets) if joint else 1
+    count = len(panel.targets)
+    width = count if joint else 1
     queries = []
-    for start in range(0, len(panel.targets), width):
-        group = slice(start, start + width)
-        known = None
-        if features.shape[1]:
-            known = torch.tensor(
-                np.concatenate(features[group]), dtype=torch.float32
-            )
-        queries.append(
-            provider.TimeseriesType(
-                target=torch.tensor(panel.targets[group], dtype=torch.float32),
-                past_covariates=None,
-                future_covariates=known,
-            )
+    for first in range(0, count, width):
+        group = slice(first, first + width)
+        # A series starts at its own first date, not at that of the panel.
+        begin = np.isfinite(panel.targets[group]).any(axis=0).argmax()
+        target, known = (
+            _variates(torch, matrix[group, begin:])
+            for matrix in (panel.targets[..., None], panel.known)
         )
+        queries.append(provider.TimeseriesType(target, None, known))
     output = model.forecast(
         queries,
         prediction_length=panel.horizon,
@@ -199,6 +202,7 @@ def tirex_quantiles(
         functools.partial(_first, batch_size=batch_size),
         quantiles,
         device,
+        starts=True,
     )
 
 
@@ -258,6 +262,7 @@ def tirex2_quantiles(
         functools.partial(_second, joint=joint, batch_size=batch_size),
         quantiles,
         device,
+        starts=True,
     )
 
 

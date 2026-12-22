@@ -27,11 +27,11 @@ def _source(family: str, tmp_path: pathlib.Path) -> pathlib.Path:
         provider = pytest.importorskip("tirex2")
         torch = pytest.importorskip("torch")
         tensors = pytest.importorskip("safetensors.torch")
-        config = getattr(helper, "_config")()
+        config = helper.second_config()
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(45)
             network = provider.TiRex2(**config, device="cpu")
-            getattr(helper, "_initialize")(torch, network)
+            helper.initialize(torch, network)
         path = folder / "config.json"
         path.write_text(json.dumps(config), encoding="utf-8")
         tensors.save_file(network.state_dict(), folder / "model.safetensors")

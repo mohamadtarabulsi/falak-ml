@@ -15,7 +15,7 @@ from falak_ml.forecast import refine
 from falak_ml.forecast import tirex
 
 
-def _initialize(torch: Any, network: Any) -> None:
+def initialize(torch: Any, network: Any) -> None:
     """Fills parameters that the provider reserves for checkpoint loading."""
     # Seeding alone leaves some recurrent weights allocated with torch.empty.
     for parameter in network.parameters():
@@ -92,7 +92,7 @@ def _original(tmp_path: pathlib.Path) -> tuple[Any, dict, pathlib.Path, Any]:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(45)
         network = provider.TiRexZero("torch", **params).eval()
-        _initialize(torch, network)
+        initialize(torch, network)
     path = tmp_path / "model.ckpt"
     torch.save(
         {"hyper_parameters": params, "state_dict": network.state_dict()}, path
@@ -140,7 +140,7 @@ def test_original(tmp_path: pathlib.Path) -> None:
         tirex.tirex_model(**opts)(history, future, freq="D")
 
 
-def _config() -> dict:
+def second_config() -> dict:
     """Defines a single small TiRex 2 block."""
     return dict(
         num_blocks=1,
@@ -189,11 +189,11 @@ def test_second(tmp_path: pathlib.Path, joint: bool, known: bool) -> None:
     provider = pytest.importorskip("tirex2")
     torch = pytest.importorskip("torch")
     tensors = pytest.importorskip("safetensors.torch")
-    config = _config()
+    config = second_config()
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(45)
         network = provider.TiRex2(**config, device="cpu")
-        _initialize(torch, network)
+        initialize(torch, network)
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config), encoding="utf-8")
     tensors.save_file(network.state_dict(), tmp_path / "model.safetensors")

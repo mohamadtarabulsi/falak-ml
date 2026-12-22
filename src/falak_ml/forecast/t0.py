@@ -68,6 +68,8 @@ def _infer(
             horizon=panel.horizon,
             quantile_levels=sorted(levels.tolist()),
             future_covariates=known[batch] if known.shape[1] else None,
+            # Without it, the empty dates before a start count as missing.
+            trim_leading_missing=True,
         )
         results.append(forecast.quantiles.cpu().numpy())
     values = np.concatenate(results)
@@ -111,6 +113,7 @@ def t0_quantiles(
         functools.partial(_infer, batch_size=batch_size, joint=joint),
         quantiles,
         device,
+        starts=True,
     )
 
 

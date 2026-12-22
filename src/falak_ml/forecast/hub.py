@@ -144,11 +144,11 @@ class HubModel(ForecasterBase):
         """Forecasts all series in one call, downloading weights if needed."""
         if len(self._names) > 1 and history["unique_id"].nunique() > 1:
             return self._spread(history, future, freq)
-        if self.name == "chronos" or self.joint:
-            return self._predict(history, future, freq=freq)
-        return _checkpoint_forecast.by_length(
-            self._predict, history, future, freq
-        )
+        if self.name == "toto" and not self.joint:
+            return _checkpoint_forecast.by_length(
+                self._predict, history, future, freq
+            )
+        return self._predict(history, future, freq=freq)
 
 
 def hub_model(

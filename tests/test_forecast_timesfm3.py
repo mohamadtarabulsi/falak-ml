@@ -103,8 +103,7 @@ def test_metadata(tmp_path: pathlib.Path) -> None:
             point(history, future, freq="D")
 
 
-@pytest.fixture(name="checkpoint")
-def _checkpoint(tmp_path: pathlib.Path) -> pathlib.Path:
+def offline_model(tmp_path: pathlib.Path) -> None:
     """Saves random local parameters using the provider's own architecture."""
     provider = pytest.importorskip("timesfm3")
     torch = pytest.importorskip("torch")
@@ -136,6 +135,11 @@ def _checkpoint(tmp_path: pathlib.Path) -> pathlib.Path:
             ),
         )
         model.save_pretrained(tmp_path)
+
+
+@pytest.fixture(name="checkpoint")
+def _checkpoint(tmp_path: pathlib.Path) -> pathlib.Path:
+    offline_model(tmp_path)
     return tmp_path
 
 

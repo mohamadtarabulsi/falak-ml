@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _chronos_source
 from falak_ml.forecast import _pretrained_presets
 from falak_ml.forecast import _local_recipes
@@ -196,8 +197,7 @@ def test_groups_equal_lengths():
         },
         index=[5, 3, 1, 0, 2, 4],
     )
-    module = hub._checkpoint_forecast  # pylint: disable=protected-access
-    result = module.by_length(model, data, future, "D")
+    result = _checkpoint_forecast.by_length(model, data, future, "D")
     assert sorted(calls) == [[4], [6, 6]]
     assert result.index.equals(future.index)
     assert result["prediction"].tolist() == [103.0, 5.0, 205.0] * 2

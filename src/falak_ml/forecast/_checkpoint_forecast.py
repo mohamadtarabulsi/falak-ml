@@ -126,8 +126,19 @@ def predictors(
     ],
     quantiles: abc.Sequence[float],
     device: str,
+    *,
+    starts: bool = False,
 ) -> abc.Callable[..., pd.DataFrame]:
-    """Caches inference weights and maps aligned panel predictions to keys."""
+    """Caches inference weights and maps panel predictions to keys.
+
+    Args:
+        loader: Loads the network on its first use.
+        infer: Forecasts each series, lead and level from the panel.
+        quantiles: Requested probabilities in output order.
+        device: Either "cpu" or "cuda".
+        starts: Whether one call takes series with different first dates, as
+            NaN before each start. Otherwise it runs once per history length.
+    """
     levels = _validation.levels(quantiles)
     if levels is None:
         raise ValueError("Quantiles are required.")
@@ -135,11 +146,13 @@ def predictors(
         raise ValueError("Expected device 'cpu' or 'cuda'.")
     load = _pretrained_weights.Weights(loader)
 
-    def predict(
+    def forecast(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Produces the requested quantiles per key, including bridge dates."""
-        panel = _regression_features.make_panel(history, future, freq, False)
+        panel = _regression_features.padded_panel(
+            history, future, freq, use_known=True
+        )
         values = infer(load(), panel, levels)
         expected = (len(panel.targets), panel.horizon, len(levels))
         if values.shape != expected or not np.isfinite(values).all():
@@ -152,6 +165,14 @@ def predictors(
         result["quantile"] = np.tile(levels, len(future))
         result["prediction"] = ordered.ravel()
         return result
+
+    def predict(
+        history: pd.DataFrame, future: pd.DataFrame, *, freq: str
+    ) -> pd.DataFrame:
+        """Runs series of different lengths apart if the network needs it."""
+        if starts:
+            return forecast(history, future, freq=freq)
+        return by_length(forecast, history, future, freq)
 
     return predict
 
