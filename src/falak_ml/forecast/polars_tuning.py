@@ -229,7 +229,8 @@ def tune_polars(
             maximum requested lead. Zero excludes a lead from scoring.
         configurations: Per-candidate feature or transform options, such
             as lags, strategy, differences and scaling.
-        categorical: String or integer fields from known, past or static.
+        categorical: Fields from known, past or static that hold strings,
+            integers or true and false.
             Every refit learns their labels from the rows released by then.
         max_categories: Allowed distinct labels per categorical field.
         time_limit: Soft evaluation budget in seconds. Finish the current

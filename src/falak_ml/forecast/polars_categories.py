@@ -214,7 +214,8 @@ def fit_categorical_polars(
         data: Polars panel, lazy input, CSV or Parquet path.
         models: Named regression estimators. Defaults to ridge.
         horizon: Maximum lead or sparse increasing leads.
-        categorical: String or integer fields in known, past or static.
+        categorical: Fields in known, past or static that hold strings,
+            integers or true and false.
         max_categories: Allowed distinct published labels per field.
         **options: Additional fit_polars arguments, including covariate roles.
 

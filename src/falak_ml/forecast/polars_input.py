@@ -217,10 +217,13 @@ def check_groups(frame: pl.DataFrame, fields: Columns) -> pl.DataFrame:
             .group_by("unique_id")
             .agg(engine.col(*fixed).n_unique())
         )
-        if any(changed[key].max() > 1 for key in fixed):
-            raise ValueError(
-                "Each static value or group must be constant per series"
-            )
+        for key in fixed:
+            ids = changed.filter(engine.col(key) > 1)["unique_id"]
+            if len(ids):
+                raise ValueError(
+                    "Each static value or group must be constant per series. "
+                    f"{key} changes within {ids.min()}"
+                )
     return frame
 
 

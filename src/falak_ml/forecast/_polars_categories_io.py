@@ -40,7 +40,9 @@ def restore_schema(metadata: dict, model: PolarsFitted) -> Schema:
         fields.groups,
     )
     schema = Schema(
-        source, tuple((name, tuple(labels)) for name, labels in levels.items())
+        source,
+        tuple((name, tuple(labels)) for name, labels in levels.items()),
+        bool(model._plan.known_by_horizon),
     )
     for role in ("known", "past", "static"):
         if schema.expand(getattr(source, role)) != getattr(fields, role):

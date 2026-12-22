@@ -38,7 +38,10 @@ def load(
         else:
             raise ValueError(f"Unknown table format {suffix!r}")
     if not isinstance(source, (engine.DataFrame, engine.LazyFrame)):
-        raise TypeError("Expected Polars data or the path of a table")
+        raise TypeError(
+            "Expected Polars data or the path of a table. Convert a pandas "
+            "table with polars.from_pandas first"
+        )
     schema = source.collect_schema()
     if selected is None:
         selected = list(schema)

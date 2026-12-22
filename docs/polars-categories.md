@@ -54,8 +54,12 @@ with TemporaryDirectory() as directory:
     assert restored.predict(future).equals(predictions)
 ```
 
-Labels can be strings, integer codes, Polars categoricals or enums. Codes
-are compared as strings. Each field gets one indicator per observed label
+Labels can be strings, integer codes, true and false, Polars categoricals or
+enums. Codes are compared as strings. A missing label raises an error that
+names the first series and date, because a gap could mean that no promotion
+ran or that nobody recorded it. Fill it with a label of your own, such as
+`none`. Rows of the plan need no past labels, and leads that ignore the plan
+need no planned labels. Each field gets one indicator per observed label
 and a separate indicator for unseen labels such as `clearance`. The model
 has no fitted effect for that new promotion until a refit. Unseen static
 labels on transfer raise an error. Static values must stay constant within
@@ -102,6 +106,10 @@ assert reloaded.categories == run.fitted.categories
 assert reloaded.predict().equals(result.future)
 assert reloaded.predict(future, level=0.8).height == 2
 ```
+
+For series of different size, pass `scale=True`. The models then learn the
+effect of a label relative to how much each series usually varies. For daily
+sales, averages of recent weeks such as `rolling=(7, 28)` often help too.
 
 Every model sees the vocabulary learned at that fold's refit. Scores and
 weights at each date use only results released before it. The deployed

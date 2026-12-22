@@ -100,7 +100,11 @@ class CategoricalEnsemble:
 
     def _encode(self, history: polars_input.Source) -> pl.DataFrame:
         fields = self._schema.fields
-        return self._schema.encode(history, fields.known + fields.extra)
+        return self._schema.encode(
+            history,
+            fields.known + fields.extra,
+            planned=self.model._calibration is not None,
+        )
 
     def recalibrate(
         self,

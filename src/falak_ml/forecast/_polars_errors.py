@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections import abc
+import re
 from typing import TYPE_CHECKING
 
 import pandas as pd
@@ -33,6 +34,11 @@ def column(
         raise _row_errors.unreadable(error, table[name], table) from error
 
 
+def source(name: str) -> str:
+    """Returns the label column behind an indicator such as _cat_promo_0."""
+    return re.sub(r"^_cat_(.+)_\d+$", r"\1", name)
+
+
 def complete(frame: pl.DataFrame, known: tuple[str, ...]) -> None:
     """Requires every selected known value and its publication time."""
     engine = _library("polars")
@@ -40,7 +46,7 @@ def complete(frame: pl.DataFrame, known: tuple[str, ...]) -> None:
         blank = frame.filter(engine.col(name).is_null())
         if blank.height:
             raise ValueError(
-                f"Missing known or known_at values. No {name} for "
+                f"Missing known or known_at values. No {source(name)} for "
                 f"{_row_errors.rows(_table(blank.select(_KEYS)))}"
             )
 

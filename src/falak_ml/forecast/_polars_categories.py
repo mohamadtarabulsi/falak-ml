@@ -10,6 +10,7 @@ from typing import Any, TYPE_CHECKING
 
 from falak_ml.forecast import (
     _horizon_features,
+    _polars_labels,
     _validation,
     polars_design,
     polars_input,
@@ -25,19 +26,14 @@ if TYPE_CHECKING:
     from falak_ml.forecast.polars_fitted import PolarsFitted
 
 
-def _labels(values: pl.Series) -> pl.Series:
-    engine = _library("polars")
-    if not values.dtype.is_integer() and values.dtype.base_type() not in (
-        engine.String,
-        engine.Enum,
-        engine.Categorical,
-        engine.Null,
-    ):
-        raise ValueError("Categorical labels require strings or integers")
-    values = values.cast(engine.String)
-    if (values.str.strip_chars() == "").any():
-        raise ValueError("Expected nonempty categorical labels")
-    return values
+def _published(frame: pl.DataFrame, freq: str | int) -> pl.Series:
+    if "known_at" not in frame:
+        raise ValueError(
+            "Missing known_at. Add the date on which each planned label was "
+            "published, which must be before its ds"
+        )
+    # pylint: disable-next=protected-access
+    return polars_input._times(frame["known_at"], freq)
 
 
 def split(
@@ -74,12 +70,10 @@ def split(
     columns = [
         polars_input.identifiers(raw),
         polars_input._times(raw["ds"], freq),
-        *(_labels(raw[key]) for key in names),
+        *(_polars_labels.read(raw, key) for key in names),
     ]
     if fields.known and not numeric.known:
-        if "known_at" not in raw:
-            raise ValueError("Missing known_at")
-        columns.append(polars_input._times(raw["known_at"], freq))
+        columns.append(_published(raw, freq))
         names += ("known_at",)
     return raw.with_columns(columns), numeric, names
 
@@ -96,10 +90,15 @@ def attach(
 
 @dataclasses.dataclass(frozen=True)
 class Schema:
-    """Original roles and one indicator per fitted level plus unseen."""
+    """Original roles and one indicator per fitted level plus unseen.
+
+    With partial, some leads ignore planned columns, so a plan may leave
+    labels out.
+    """
 
     fields: polars_input.Columns
     entries: tuple[tuple[str, tuple[str, ...]], ...]
+    partial: bool = False
 
     def __post_init__(self) -> None:
         names = set()
@@ -107,9 +106,16 @@ class Schema:
             if (
                 not isinstance(key, str)
                 or key not in self.fields.known + self.fields.extra
-                or key in names
             ):
-                raise ValueError("Expected distinct categorical covariates")
+                raise ValueError(
+                    "Expected distinct categorical covariates. Also list "
+                    f"{key!r} in known, past or static"
+                )
+            if key in names:
+                raise ValueError(
+                    "Expected distinct categorical covariates. "
+                    f"{key!r} is listed twice"
+                )
             names.add(key)
             if any(
                 not isinstance(label, str) or not label.strip()
@@ -139,31 +145,53 @@ class Schema:
         keys: tuple[str, ...],
         *,
         check_static: bool = True,
+        planned: bool = True,
     ) -> pl.DataFrame:
-        """Transform fields without treating labels as selectors."""
+        """Transform fields without treating labels as selectors.
+
+        Set planned to False for history that may omit scheduled labels.
+        """
         frame = polars_source.load(data)
+        entries = [entry for entry in self.entries if entry[0] in keys]
+        used = {key for key, _ in entries}
+        if set(self.expand(used)).intersection(frame.columns):
+            raise ValueError("Categorical indicator name collision")
+        optional = () if planned else self.fields.known
+        missing = used.difference(frame.columns)
+        if required := missing.difference(optional):
+            raise ValueError(f"Missing columns {sorted(required)}")
         indicators = []
-        removed = []
-        for key, levels in self.entries:
-            if key not in keys:
-                continue
-            block = self.expand((key,))
-            if set(block).intersection(frame.columns):
-                raise ValueError("Categorical indicator name collision")
-            if key not in frame:
-                continue
-            removed.append(key)
-            labels = _labels(frame[key])
-            known = labels.is_in(list(levels))
-            if check_static and key in self.fields.static and (~known).any():
-                raise ValueError(f"Unseen static category in {key}")
-            engine = _library("polars")
-            for label, name in zip(levels, block[:-1]):
-                indicators.append(
-                    (labels == label).cast(engine.Float64).alias(name)
-                )
-            indicators.append((~known).cast(engine.Float64).alias(block[-1]))
-        return frame.drop(removed).with_columns(indicators)
+        for key, levels in entries:
+            if key not in optional:
+                self.complete(frame, key)
+            if key not in missing:
+                indicators.extend(self._block(frame, key, levels, check_static))
+        return frame.drop(used - missing).with_columns(indicators)
+
+    def _block(
+        self,
+        frame: pl.DataFrame,
+        key: str,
+        levels: tuple[str, ...],
+        check_static: bool,
+    ) -> list[pl.Series]:
+        """Indicate each fitted label, then any label that wasn't fitted."""
+        labels = _polars_labels.read(frame, key)
+        if check_static and key in self.fields.static:
+            _polars_labels.fixed(frame, key, labels, levels)
+        values = [labels == label for label in levels]
+        values.append(~labels.is_in(list(levels)))
+        numeric = _library("polars").Float64
+        return [
+            value.cast(numeric).alias(name)
+            for value, name in zip(values, self.expand((key,)), strict=True)
+        ]
+
+    def complete(self, frame: pl.DataFrame, key: str) -> None:
+        """Require labels in every row that a model reads."""
+        planned = key in self.fields.known
+        if (planned and not self.partial) or (not planned and "y" in frame):
+            _polars_labels.complete(frame, key, planned)
 
     def arguments(
         self,
@@ -216,7 +244,11 @@ class Folds:
             options.get("sample_weight"),
         )
         self._keys = tuple(categorical)
-        Schema(self._fields, tuple((key, ()) for key in self._keys))
+        self._roles = Schema(
+            self._fields,
+            tuple((key, ()) for key in self._keys),
+            bool(options.get("known_by_horizon")),
+        )
         self._cap = _validation.positive(max_categories, "max_categories")
         self._gap = gap
         self.models = polars_options.resolve_models(models)
@@ -239,14 +271,12 @@ class Folds:
                 self._raw["ds"], freq
             ),  # pylint: disable=protected-access
         ).sort("unique_id", "ds")
-        columns = [_labels(parsed[key]) for key in self._keys]
+        columns = [_polars_labels.read(parsed, key) for key in self._keys]
         if set(self._keys).intersection(self._fields.known):
-            if "known_at" not in parsed:
-                raise ValueError("Missing known_at")
-            columns.append(
-                polars_input._times(parsed["known_at"], freq)
-            )  # pylint: disable=protected-access
+            columns.append(_published(parsed, freq))
         self._samples = self.panel.frame.with_columns(columns)
+        for key in self._keys:
+            self._roles.complete(self._samples, key)
         static = tuple(key for key in self._keys if key in self._fields.static)
         polars_input.check_groups(
             self._samples, polars_input.Columns(static=static)
@@ -282,9 +312,12 @@ class Folds:
                 )
             levels = source[key].drop_nulls().unique()
             if len(levels) > self._cap:
-                raise ValueError(f"{key} exceeds max_categories={self._cap}")
+                raise ValueError(
+                    f"{key} exceeds max_categories={self._cap} with "
+                    f"{len(levels)} labels. Raise the limit to keep them all"
+                )
             entries.append((key, tuple(sorted(levels.to_list()))))
-        schema = Schema(self._fields, tuple(entries))
+        schema = Schema(self._fields, tuple(entries), self._roles.partial)
         return schema, schema.arguments(self._raw, self._options, self._leads)
 
     def fit(
