@@ -18,6 +18,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 - [Recommendations](#recommendations)
 - [Cause and effect](#cause-and-effect)
 - [Groups of customers, products and series](#groups-of-customers-products-and-series)
+- [Prices of options](#prices-of-options)
 - [Use by an assistant](#use-by-an-assistant)
 
 ## Data, features and time-ordered labels
@@ -449,19 +450,27 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`groups.group_finder.GroupFinder.columns`](../../src/falak_ml/groups/group_finder.py#L268) | Shows how each column was read and why any was left out. |
 | [`groups.group_finder.GroupFinder.report`](../../src/falak_ml/groups/group_finder.py#L272) | Explains the groups and how far to trust them. |
 
+## Prices of options
+
+| Name | Purpose |
+| --- | --- |
+| [`markets.option_chain.OptionChain`](../../src/falak_ml/markets/option_chain.py#L23) | What option prices imply. |
+| [`markets.option_chain.OptionChain.report`](../../src/falak_ml/markets/option_chain.py#L45) | Explains the prices in plain sentences. |
+| [`markets.option_chain.read_options`](../../src/falak_ml/markets/option_chain.py#L260) | Finds the volatility, Greeks and expected moves in option prices. |
+
 ## Use by an assistant
 
 | Name | Purpose |
 | --- | --- |
-| [`assistant.access.suffix`](../../src/falak_ml/assistant/access.py#L45) | Returns the ending that tells the format of a file, without .gz. |
-| [`assistant.access.closed`](../../src/falak_ml/assistant/access.py#L53) | Explains that the system does not let Falak open a file. |
-| [`assistant.access.is_result`](../../src/falak_ml/assistant/access.py#L78) | Tells a folder that a run wrote from others that hold a report. |
-| [`assistant.access.Access`](../../src/falak_ml/assistant/access.py#L124) | Folders that a connected program may use. Everything else is refused. |
-| [`assistant.access.Access.path`](../../src/falak_ml/assistant/access.py#L240) | Returns the real location of a path inside the allowed folders. |
-| [`assistant.access.Access.table`](../../src/falak_ml/assistant/access.py#L261) | Returns the file with a table, or its web address. |
-| [`assistant.access.Access.settings`](../../src/falak_ml/assistant/access.py#L290) | Returns a settings file, named itself or by its result folder. |
-| [`assistant.access.Access.results`](../../src/falak_ml/assistant/access.py#L306) | Finds the files of an earlier run by their names. |
-| [`assistant.access.Access.forecast`](../../src/falak_ml/assistant/access.py#L330) | Returns the table with a forecast and, if there are any, settings. |
-| [`assistant.access.Access.new_folder`](../../src/falak_ml/assistant/access.py#L366) | Names the folder for the results of a run. |
+| [`assistant.access.suffix`](../../src/falak_ml/assistant/access.py#L46) | Returns the ending that tells the format of a file, without .gz. |
+| [`assistant.access.closed`](../../src/falak_ml/assistant/access.py#L54) | Explains that the system does not let Falak open a file. |
+| [`assistant.access.is_result`](../../src/falak_ml/assistant/access.py#L79) | Tells a folder that a run wrote from others that hold a report. |
+| [`assistant.access.Access`](../../src/falak_ml/assistant/access.py#L125) | Folders that a connected program may use. Everything else is refused. |
+| [`assistant.access.Access.path`](../../src/falak_ml/assistant/access.py#L241) | Returns the real location of a path inside the allowed folders. |
+| [`assistant.access.Access.table`](../../src/falak_ml/assistant/access.py#L262) | Returns the file with a table, or its web address. |
+| [`assistant.access.Access.settings`](../../src/falak_ml/assistant/access.py#L291) | Returns a settings file, named itself or by its result folder. |
+| [`assistant.access.Access.results`](../../src/falak_ml/assistant/access.py#L307) | Finds the files of an earlier run by their names. |
+| [`assistant.access.Access.forecast`](../../src/falak_ml/assistant/access.py#L331) | Returns the table with a forecast and, if there are any, settings. |
+| [`assistant.access.Access.new_folder`](../../src/falak_ml/assistant/access.py#L367) | Names the folder for the results of a run. |
 | [`assistant.server.create_server`](../../src/falak_ml/assistant/server.py#L91) | Builds the server with all its tools. |
 | [`assistant.server.serve`](../../src/falak_ml/assistant/server.py#L158) | Runs the server until the connected program closes it. |

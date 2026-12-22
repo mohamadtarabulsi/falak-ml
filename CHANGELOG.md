@@ -12,6 +12,9 @@
   trades, daily results or the value of an account after everything you tried.
 - [Honest chances](docs/check-chances.md): `falak-ml check-chances` compares
   prices of prediction markets, scores or forecasts with what happened.
+- [Option chains](docs/option-chains.md): `falak-ml options` reads volatility,
+  Greeks, expected moves and quotes that contradict each other from the prices
+  of any vendor. It uses our library Falak Options.
 - [Table predictions](docs/tables.md#inputs-that-are-known-too-late) question
   inputs that may only be filled in after the answer, and show the score without
   them. With `time`, they leave out [inputs that stopped

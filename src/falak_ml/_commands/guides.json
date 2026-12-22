@@ -172,7 +172,7 @@
  "check-strategy": [
   "Find out if a trading strategy is skill or luck",
   "Try enough ideas on old prices and one of them looks brilliant by luck. This tells you how likely that is, from a file with your results.",
-  "What the file can hold. In Python. How it decides. What it can't see. Check a strategy. Give it your trades or daily results. Is it skill or luck?. Skill or luck. Test the\n  trades themselves"
+  "What the file can hold. In Python. How it decides. What it can't see. Check a strategy. Give it your trades or daily results. Is it skill or luck?. Skill or luck. Test the\n  trades themselves. skill or luck"
  ],
  "checkpoints": [
   "Use pretrained models in a predictor",
@@ -1058,6 +1058,11 @@
   "Release and operating checks",
   "Start from a clean checkout of the release tag. Use Python 3.11 for the full checks. Repeat the build and tests with Python 3.12 in a separate environment. The lock file pins the audit environment. Installing the library alone lets the package resolver choose compatible dependencies.",
   "Reproduce a release. Approve a use case. Respond to a failure. Prepare a GitHub release. Verify provenance and repeat the build. Publish the verified files to PyPI. Release checks. operations. release checks"
+ ],
+ "option-chains": [
+  "Read what option prices expect",
+  "Prices of options say how far the market expects a price to move, how much people pay for insurance against a fall, and which quotes must be wrong.",
+  "In Python. What the numbers mean. Limits. Give it an option chain. Option chains. Read an option chain. What do they expect?"
  ],
  "optional-models": [
   "Train an XGBoost, LightGBM or PyTorch classifier",

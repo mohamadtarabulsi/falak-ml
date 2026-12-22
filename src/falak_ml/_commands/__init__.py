@@ -19,6 +19,7 @@ MODULES = {
     "check-model": "check_model",
     "check-strategy": "check_strategy",
     "check-chances": "check_chances",
+    "options": "options",
     "model-trial": "model_trial",
     "order-plan": "order_plan",
     "use": "use",

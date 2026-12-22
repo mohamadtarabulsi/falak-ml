@@ -76,6 +76,7 @@ _SECTIONS = {
     "Recommendations": "recommend",
     "Cause and effect": "effects",
     "Groups of customers, products and series": "groups",
+    "Prices of options": "markets",
     "Use by an assistant": "assistant",
 }
 

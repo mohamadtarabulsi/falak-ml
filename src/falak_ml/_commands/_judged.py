@@ -8,6 +8,7 @@ from falak_ml._commands import _guesses
 from falak_ml.forecast import _past_columns
 from falak_ml.forecast import _past_subject
 from falak_ml.forecast import _profits
+from falak_ml.markets import _chain_columns
 from falak_ml.tables import chances
 
 
@@ -72,6 +73,17 @@ def _chances(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
     ]
 
 
+def _options(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
+    """Recognizes the prices of options."""
+    if not _chain_columns.recognized(frame):
+        return []
+    command = ("options", file)
+    if not {"moment", "traded"} & _chain_columns.names(frame).keys():
+        day = _asking.Blank("When were these prices quoted?", "text", "")
+        command = (*command, "--on", day)
+    return [_asking.Question("What do these option prices expect?", command)]
+
+
 def questions(
     frame: pd.DataFrame, typed: pd.DataFrame, file: str
 ) -> list[_asking.Question]:
@@ -83,6 +95,7 @@ def questions(
         file: Path of the table.
     """
     return [
+        *_options(frame, file),
         *_strategy(frame, file),
         *_chances(frame, file),
         *_forecasts(frame, typed, file),

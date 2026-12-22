@@ -286,6 +286,7 @@ Use your browser's Find command to search by topic or filename.
 - [Prophet, BATS and TBATS](classical.md) · `classical.md`
 - [Put in your data and get a finished model](start.md) · `start.md`
 - [Rank Polars forecasts by value and direction](polars-ranking.md) · `polars-ranking.md`
+- [Read what option prices expect](option-chains.md) · `option-chains.md`
 - [Recalibrate quantiles at each forecast origin](recalibration.md) · `recalibration.md`
 - [Recommend what each customer should see next](recommend.md) · `recommend.md`
 - [Record and replay a walk-forward evaluation](experiments.md) · `experiments.md`

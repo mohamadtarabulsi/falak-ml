@@ -223,6 +223,7 @@ forecasting dependencies.
 | [Ray](ray-pooled.md) or [Spark](spark-pooled.md) | `ray` or `spark` (Spark also needs Java) |
 | [Tables without dates](tables.md) | `tables`, or `table-models` for pretrained models |
 | [Photos](photos-and-documents.md) or [documents and long texts](photos-and-documents.md) as inputs | `images`, `documents` or `sentences` |
+| [Option chains](option-chains.md) | `options` |
 | [Recommendations](recommend.md) | `recommend`, or `recommend-order` for models that read the order of purchases |
 | [Export a network](onnx.md) or [track experiments](mlflow.md) | `onnx` or `mlflow` |
 

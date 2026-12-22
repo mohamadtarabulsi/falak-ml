@@ -47,6 +47,7 @@ _ROLES = {
     "groups": (),
     "strategy": ("results",),
     "chances": ("chance", "happened"),
+    "chain": (),
 }
 _FLAGS = {
     "--target": "answer",
@@ -111,7 +112,13 @@ def _values(kind: str, count: int, rng: np.random.Generator):
     days = pd.Timestamp("2025-01-01") + pd.to_timedelta(
         rng.integers(0, 500 * 86_400, count), unit="s"
     )
+    strikes = 500 + 5 * np.arange(count)
     makers = {
+        "occ": lambda: [
+            f"SPY260116{side}{1000 * strike:08d}"
+            for strike in strikes
+            for side in "CP"
+        ][:count],
         "r": lambda: rng.normal(0.02, 1, count).round(4),
         "p": lambda: rng.uniform(0.02, 0.98, count).round(3),
         "q": lambda: rng.integers(2, 99, count),
@@ -172,6 +179,7 @@ def _kind(command: tuple) -> str:
         "model-trial": "trial",
         "check-strategy": "strategy",
         "check-chances": "chances",
+        "options": "chain",
         "can-predict": "auto",
     }
     if command[0] == "effect":

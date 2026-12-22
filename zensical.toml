@@ -398,6 +398,7 @@ nav = [
     "check-chances.md",
     "check-forecasts.md",
     "check-strategy.md",
+    "option-chains.md",
     "excel-report.md",
     { "Explain a forecast" = [
       "what-if.md",

@@ -1,7 +1,7 @@
 # Column names of well-known tables, with the answer that an expert would give.
 # name | what fits first | columns as name:values=role
 # Values: id unique number, key unique text, d date, n number, iK whole number
-# below K, cK one of K words, yn, b 0 or 1, t text, y year.
+# below K, cK one of K words, yn, b 0 or 1, t text, y year, occ option code.
 # Roles: answer, late (known only after the answer), date, target, series,
 # time, event, treated, result, channel, sales, customer, item, when,
 # forecast, actual, live, new. alt marks a second good answer.
@@ -130,7 +130,7 @@ coin_candles | auto | open_time:h=date open:n high:n low:n close:n=target volume
 order_book | auto | ts:h=date bid_price:n bid_size:n ask_price:n ask_size:n mid_price:n=target
 funding_rates | auto | fundingTime:h=date symbol:s5=series fundingRate:r=target markPrice:n=alt
 futures_curve | auto | date:d=date contract:s6=series settle:n=target volume:n=alt open_interest:n
-option_chain | table groups | contractSymbol:key strike:n lastPrice:n=alt bid:n ask:n volume:n openInterest:n impliedVolatility:n=answer inTheMoney:b
+option_chain | chain | contractSymbol:occ strike:n lastPrice:n=alt bid:n ask:n volume:n openInterest:n impliedVolatility:n inTheMoney:b
 earnings | check | report_date:d ticker:c40 eps_estimate:n=forecast eps_actual:n=actual
 releases | check | release_date:d indicator:c8 consensus:n=forecast actual:n=actual
 # --- no answer, only rows to understand

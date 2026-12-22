@@ -34,6 +34,10 @@ QUESTIONS = {
         "check-chances",
         "Are chances honest? Prediction market prices or scores",
     ),
+    "options": (
+        "option-chains",
+        "What do option prices expect? Volatility, Greeks, dealers",
+    ),
     "model-trial": ("model-trial", "Should a new model replace the old one?"),
     "use": ("saved-models", "Open a saved model and predict new rows"),
     "serve": ("assistant", "Let Claude or ChatGPT do all of this"),
