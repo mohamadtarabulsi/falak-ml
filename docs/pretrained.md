@@ -25,6 +25,13 @@ regularized linear map with a fixed seed. Run `python tools/pretrain.py`
 from the repository root to rebuild the two JSON files. Floating-point
 rounding can vary by numerical library.
 
+Use them on daily or slower data only. A window of 28 hours covers little more
+than one day. On the hourly series of the public
+[M4 data](https://github.com/Mcompetitions/M4-methods), 48 steps ahead, the mean
+scaled error (MASE) was 9.6 for `balanced` and 11.9 for `weekly`, against 1.2
+for repeating the last 24 hours. Both models therefore warn when the calendar
+is faster than daily, and no automatic preset includes them.
+
 These projections give a quick point of comparison when compute or data
 is limited. Check the leaderboard on a reserved period from your own
 series before choosing one.

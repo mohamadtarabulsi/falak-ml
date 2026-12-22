@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: SUL-1.0
 """Test the packaged projections with multiple prediction blocks."""
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.forecast import _predictor_presets
+from falak_ml.forecast import automatic
+from falak_ml.forecast.pretrained import _Projection
 
 
 def _series(values: np.ndarray) -> pd.DataFrame:
@@ -58,6 +63,46 @@ def test_unavailable_tail() -> None:
     pd.testing.assert_frame_equal(
         expected, forecast.predict(frame, model, horizon=3)
     )
+
+
+@pytest.mark.parametrize("freq", ["h", "30min", "6h", "bh"])
+def test_warns_when_steps_are_faster_than_daily(freq: str) -> None:
+    dates = pd.date_range("2024-01-01 09:00", periods=60, freq=freq)
+    frame = pd.DataFrame({"ds": dates, "y": np.arange(60.0)})
+    with pytest.warns(UserWarning, match="faster than daily.*seasonal"):
+        forecast.predict(
+            frame, {"fixed": forecast.pretrained()}, horizon=2, freq=freq
+        )
+
+
+@pytest.mark.parametrize("freq", ["24h", "D", "B", "W", "MS"])
+def test_daily_or_slower_steps_do_not_warn(freq: str) -> None:
+    dates = pd.date_range("2024-01-01", periods=60, freq=freq)
+    frame = pd.DataFrame({"ds": dates, "y": np.arange(60.0)})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forecast.predict(
+            frame, {"fixed": forecast.pretrained()}, horizon=2, freq=freq
+        )
+
+
+def test_no_automatic_lineup_uses_the_projections() -> None:
+    dates = pd.date_range("2024-01-01", periods=200, freq="h")
+    history = pd.DataFrame({"unique_id": "a", "ds": dates, "y": 1.0})
+    history["available_at"] = dates
+    config = forecast.Predictor(2, freq="h")._config
+    lineups = [
+        automatic._presets(name, 24, True)
+        for name in ("fast", "balanced", "comprehensive")
+    ]
+    lineups += [
+        _predictor_presets.recipes(config, history, 2, None, None, name)
+        for name in _predictor_presets._NAMES
+        if name not in _predictor_presets._BASES
+    ]
+    models = [model for lineup in lineups for model in lineup.values()]
+    assert len(models) > 20
+    assert not any(isinstance(model, _Projection) for model in models)
 
 
 def test_reject_invalid_input() -> None:

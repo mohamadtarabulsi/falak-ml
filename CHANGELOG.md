@@ -124,6 +124,8 @@
 - `crps` of sample forecasts and `energy` scores use the fair formula, so a
   model is no longer punished for drawing few samples. Scores are slightly
   lower than in 0.6.0.
+- The shipped linear models `balanced` and `weekly` warn when the data is
+  faster than daily, where they do badly.
 
 ## 0.6.0
 
