@@ -224,7 +224,8 @@ def test_numbers_that_could_mean_something_else_are_pointed_out():
             "Cost": ["$5", "7 €", "CHF 9"],
         }
     )
-    assert _outcomes.doubts(frame, pd.Series([1, 2, 3], name="Left")) == [
+    left = pd.Series([1, 2, 3], name="Left")
+    assert _outcomes.doubts(frame, left, frame[:0]) == [
         "Cost holds amounts in $ and € and CHF, which were read as if they "
         "were the same. Write all in one currency",
         "The point in numbers such as 1.250 in Bonus was read as a decimal "

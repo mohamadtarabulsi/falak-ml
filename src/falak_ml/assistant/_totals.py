@@ -75,8 +75,7 @@ def _sizes(rows: pd.DataFrame, names: abc.Iterable[str]) -> list[str]:
     """
     found = []
     for name in names:
-        unit = _written.unit(rows[name].dropna().astype(str))
-        numbers = _columns.read_numbers(_written.without(rows[name], unit))
+        numbers = _columns.read_numbers(_written.plain(rows[name]))
         number, above = numbers.iloc[-1], numbers.iloc[:-1].dropna()
         if pd.isna(number) or above.empty:
             continue

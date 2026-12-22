@@ -68,16 +68,16 @@ def test_a_total_among_the_rows_is_pointed_out():
     price = _flats()["Price"].dropna().astype(float)
     given = pd.concat([price, pd.Series([price.sum()]), price + 7])
     given = pd.concat([given, price * 1.5]).rename("Price")
-    assert not _outcomes.doubts(given.to_frame(), given)
+    assert not _outcomes.doubts(given.to_frame(), given, pd.DataFrame())
     given.iloc[40] = given.sum()
-    (found,) = _outcomes.doubts(given.to_frame(), given)
+    (found,) = _outcomes.doubts(given.to_frame(), given, pd.DataFrame())
     assert found == (
         f"One Price, {given.max():,.0f}, is as large as all others together. "
         "If its row holds a total, remove it and run again"
     )
     # Three failures in many tests are no total.
     failures = pd.Series([0] * 60 + [1, 1, 2], name="Failures")
-    assert not _outcomes.doubts(failures.to_frame(), failures)
+    assert not _outcomes.doubts(failures.to_frame(), failures, pd.DataFrame())
 
 
 def test_a_total_that_would_spoil_the_model(tmp_path):

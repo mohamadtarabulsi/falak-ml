@@ -23,6 +23,13 @@ def without(values: pd.Series, word: str) -> pd.Series:
     return text.str.replace(rf"\s*{re.escape(word)}$", "", regex=True)
 
 
+def plain(values: pd.Series) -> pd.Series:
+    """Removes the most common unit of a column, if it has one."""
+    if pd.api.types.is_numeric_dtype(values):
+        return values
+    return without(values, unit(values.dropna().astype(str)))
+
+
 def signed(values: pd.Series) -> bool:
     """Returns whether a column has percent signs."""
     if pd.api.types.is_numeric_dtype(values):

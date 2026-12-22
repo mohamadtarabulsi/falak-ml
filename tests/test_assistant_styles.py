@@ -89,3 +89,41 @@ def test_a_point_that_nothing_explains_is_pointed_out(tmp_path, known, named):
         if named
         else ""
     )
+
+
+@pytest.mark.parametrize("unit", ["", " kg", " EUR"])
+def test_thousands_are_asked_about_with_a_unit_too(tmp_path, unit):
+    """All machines weigh more than a ton, so no number shows the thousands."""
+    rng = np.random.default_rng(5)
+    power = rng.uniform(5, 60, 130).round(1)
+    weight = (2000 + 130 * power + rng.normal(0, 150, 130)).round()
+    written = [f"{x:,.0f}{unit}".replace(",", ".") for x in weight]
+    frame = pd.DataFrame({"Power": power, "Weight": written})
+    frame.loc[100:, "Weight"] = ""
+    note = (
+        f"- The point in numbers such as {written[0].split()[0]} in Weight was "
+        "read as a decimal point. If it separates thousands, remove it"
+    )
+    found = prediction_work.predict(tmp_path, frame, "Weight")
+    assert prediction_work.checks(found) == note
+    # It is the same for an input.
+    frame["Weight"] = written
+    frame["Power"] = frame["Power"].astype(object).where(frame.index < 100, "")
+    found = prediction_work.predict(tmp_path, frame, "Power")
+    assert prediction_work.checks(found) == note
+
+
+def test_another_currency_in_the_new_rows_is_pointed_out(tmp_path):
+    rng = np.random.default_rng(5)
+    paid = rng.uniform(5, 60, 130).round()
+    frame = pd.DataFrame({"Paid": [f"€{x:.0f}" for x in paid], "Kind": 1})
+    frame["Fee"] = 3 * paid + rng.normal(0, 9, 130)
+    known, new = frame[:100], frame[100:].drop(columns="Fee")
+    found = prediction_work.predict(tmp_path, known, "Fee", new)
+    assert not prediction_work.checks(found)
+    new["Paid"] = new["Paid"].str.replace("€", "HUF ")
+    found = prediction_work.predict(tmp_path, known, "Fee", new)
+    assert prediction_work.checks(found) == (
+        "- Paid holds amounts in € and HUF, which were read as if they were "
+        "the same. Write all in one currency"
+    )

@@ -189,6 +189,8 @@
 - Predictions for a spreadsheet leave out a total with any usual word in seven
   languages, also with a note below it. A company called Total stays, and so
   does a real last row whose number happens to be the sum of the others.
+- A note asks about numbers such as `1.250 kg`, which can mean one or a
+  thousand, and about another currency in the new rows.
 
 ## 0.7.0
 

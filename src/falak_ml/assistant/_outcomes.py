@@ -34,7 +34,7 @@ def _amounts(names: pd.Series) -> pd.Series | None:
         Numbers, missing for other text and for codes such as 07030, or
         nothing if the answers are words.
     """
-    plain = _written.without(names, _written.unit(names))
+    plain = _written.plain(names)
     found = _columns.read_numbers(plain).mask(names.str.match(r"0\d"))
     many = found.nunique() > _MANY and found.notna().mean() > 0.5
     return found if many else None
@@ -206,14 +206,29 @@ def pointed(examples: list[str]) -> str:
     )
 
 
-def doubts(given: pd.DataFrame, answers: pd.Series) -> list[str]:
+def _money(name: str, *tables: pd.DataFrame) -> str:
+    """Lists the currencies of a column in several tables."""
+    found = [
+        sign
+        for rows in tables
+        if name in rows
+        for sign in _messy_text.currencies(rows[name])
+    ]
+    return " and ".join(dict.fromkeys(found))
+
+
+def doubts(
+    given: pd.DataFrame, answers: pd.Series, rows: pd.DataFrame
+) -> list[str]:
     """Lists what the user has to check about the way cells were read.
 
     Args:
         given: Rows with an answer as they are in the file.
         answers: The answers as they were read.
+        rows: Rows to predict.
     """
     found = _outweighs(answers)
+    inputs = rows.drop(columns=answers.name, errors="ignore")
     later = answers[answers.astype(str).str.casefold().isin(_LATER)]
     if len(later):
         words = " or ".join(later.unique())
@@ -224,9 +239,9 @@ def doubts(given: pd.DataFrame, answers: pd.Series) -> list[str]:
     unclear = []
     for name in given:
         shown = _words.plain(name, 60)
-        if example := _messy_text.maybe_thousands(given[name]):
+        if example := _messy_text.maybe_thousands(_written.plain(given[name])):
             unclear.append(f"{example} in {shown}")
-        money = " and ".join(_messy_text.currencies(given[name]))
+        money = _money(name, given, inputs)
         if " and " in money:
             found.append(
                 f"{shown} holds amounts in {money}, which were "

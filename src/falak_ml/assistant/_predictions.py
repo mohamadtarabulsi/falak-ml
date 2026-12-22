@@ -267,7 +267,7 @@ def predict(
     doubts = _copies.doubt(known)
     given = known.drop(columns=list(roles))
     known[target], task, forms = _outcomes.typed(known[target])
-    doubts += _outcomes.doubts(given, known[target])
+    doubts += _outcomes.doubts(given, known[target], waiting)
     columns = _inputs(known, (target, group), roles)
     _open_rows.check_names(waiting, columns)
     said("Testing models on rows they have not seen")
