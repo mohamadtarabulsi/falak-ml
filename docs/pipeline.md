@@ -78,9 +78,10 @@ can apply the same parameters to new IDs.
 - `"standard"`, `"robust"` and `"minmax"` use the corresponding scikit-learn
   scalers. `global_fit=True` weights each training row equally.
 - `"boxcox"` requires positive values. The default estimates a power per
-  column between −2 and 2 after division by its geometric mean. Supply
+  column between 0 and 2 after division by its geometric mean. Supply
   `power=0` for a natural logarithm or another finite fixed power to operate
-  directly on the original units. An invalid inverse raises an error.
+  directly on the original units. A result below the range of the power
+  becomes zero and one above it raises an error.
 - Pass a cloneable scikit-learn transformer for custom preprocessing.
   It must return a finite dense numeric matrix with unchanged shape and
   row order. Use a separate step for the target. Target steps must implement

@@ -222,8 +222,12 @@ def test_rejects_bad_steps_and_columns():
     fitted = pipe.fit(one)
     with pytest.raises(ValueError, match="positive"):
         fitted.transform(one.assign(y=0))
+    lowest = fitted.inverse_predictions(one.assign(prediction=-2.0))
+    assert lowest["prediction"].eq(0).all()
     with pytest.raises(ValueError, match="inverse domain"):
-        fitted.inverse_predictions(one.assign(prediction=-2))
+        PanelPipeline(PanelStep("boxcox", power=-1)).fit(
+            one
+        ).inverse_predictions(one.assign(prediction=2.0))
     with pytest.raises(ValueError, match="complete numeric"):
         fitted.transform(one.assign(y=np.nan))
     with pytest.raises(ValueError, match="Missing transform"):

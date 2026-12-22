@@ -88,6 +88,27 @@ def test_round_trip_supports_subsets_transfer_and_advancing_state(
     _same(original, forecast.load_regression(path))
 
 
+@pytest.mark.parametrize("smallest", [1e-9, 1e-20])
+def test_tiny_target_among_the_anchors_needs_no_trust(tmp_path, smallest):
+    frame = _sales()
+    frame.loc[len(frame) - 2, "y"] = smallest
+    recipe = forecast.transform(
+        forecast.regression(lags=(1, 7)), boxcox=True, differences=7
+    )
+    fitted = forecast.fit_regression(frame, recipe, horizon=7)
+    path = tmp_path / "tiny"
+    forecast.save_regression(fitted, path)
+    _same(fitted, forecast.load_regression(path))
+
+
+def test_anchor_below_every_target_rejected(tmp_path):
+    path = tmp_path / "below"
+    forecast.save_regression(_trained(boxcox=True, differences=7), path)
+    _alter(path, "transform.states.a.anchors", [[-1e6] * 6 + [1]])
+    with pytest.raises(ValueError, match="target anchor"):
+        forecast.load_regression(path)
+
+
 def test_tree_forecasts_survive_restore_and_are_served_in_original_units(
     tmp_path,
 ):

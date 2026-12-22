@@ -195,6 +195,9 @@ def _check_reference(
     if state.anchors:
         if state.power is not None:
             state.power.restore(state.anchors[0])
+            # Targets far below the rest may round to the lowest level itself.
+            if np.any(state.power.exponent * state.anchors[0] < -1 - 1e-12):
+                raise ValueError("Invalid Box-Cox target anchor")
         if state.log1p and np.any(np.expm1(state.anchors[0]) <= -1):
             raise ValueError("Invalid log target anchor")
         expected = state.anchors[0][-1]

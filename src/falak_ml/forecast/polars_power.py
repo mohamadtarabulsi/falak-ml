@@ -36,11 +36,7 @@ def restore(values: np.ndarray, stats: pl.DataFrame) -> np.ndarray:
     unit = stats["unit"].to_numpy()
     if values.ndim == 3:
         exponent, unit = exponent[:, None], unit[:, None]
-    with np.errstate(over="ignore", invalid="ignore"):
-        result = special.inv_boxcox(values, exponent) * unit
-    if not np.isfinite(result).all() or (result <= 0).any():
-        raise ValueError("Prediction outside the Box-Cox inverse domain")
-    return result
+    return _target_power.restore(values, exponent, unit)
 
 
 def forward(values: np.ndarray, stats: pl.DataFrame) -> np.ndarray:
@@ -51,8 +47,9 @@ def forward(values: np.ndarray, stats: pl.DataFrame) -> np.ndarray:
         result = special.boxcox(
             values / stats["unit"].to_numpy(), stats["exponent"].to_numpy()
         )
-    if not np.allclose(restore(result, stats), values, rtol=1e-6, atol=0):
-        raise ValueError("Box-Cox loses precision for this target range")
+    _target_power.check(
+        restore(result, stats), values, stats["unit"].to_numpy()
+    )
     return result
 
 

@@ -95,8 +95,9 @@ held-out windows.
 
 For strictly positive data, use `boxcox=True`. Falak divides each series
 by its geometric mean, fits a [Box-Cox power](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.boxcox.html)
-in [−2, 2] by profile likelihood and rejects predictions outside the inverse
-domain. A constant series uses power one.
+in [0, 2] by profile likelihood. A constant series uses power one. Negative
+powers are left out because they have a largest value: a growing series would
+soon have no forecast. A forecast below the range of the power becomes zero.
 
 For one mapping shared across all series, supply a cloneable scikit-learn
 transformer with `fit`, `transform` and `inverse_transform`. Each fold gets

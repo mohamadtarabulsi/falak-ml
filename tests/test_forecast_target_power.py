@@ -4,6 +4,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn import linear_model
 from sklearn import preprocessing
 
 from falak_ml import forecast
@@ -34,6 +35,71 @@ def test_boxcox():
     model = forecast.transform(check, boxcox=True)
     result = forecast.predict(_panel(), {"m": model}, horizon=5)
     np.testing.assert_allclose(result.prediction, result.reference)
+
+
+def _walks(count):
+    steps = np.random.default_rng([0, 4]).normal(0.01, 0.1, (count, 30))
+    return pd.DataFrame(
+        {
+            "unique_id": np.repeat([f"s{i:02}" for i in range(count)], 30),
+            "ds": np.tile(pd.date_range("2024-01-01", periods=30), count),
+            "y": 50 * np.exp(steps.cumsum(axis=1)).ravel(),
+        }
+    )
+
+
+@pytest.mark.parametrize("library", ["pandas", "polars"])
+def test_growth_beyond_every_observation(library):
+    """A power never bounds how far a forecast can rise."""
+    regression = linear_model.LinearRegression()
+    data = _walks(20)
+    if library == "pandas":
+        recipe = forecast.regression(
+            regression, lags=(1, 2, 7), windows=(), ewm=(), calendar=False
+        )
+        recipe = forecast.transform(recipe, boxcox=True, differences=1)
+        rows = forecast.fit_regression(data, recipe, horizon=14).predict()
+    else:
+        engine = pytest.importorskip("polars")
+        rows = forecast.fit_polars(
+            engine.from_pandas(data),
+            {"line": regression},
+            horizon=14,
+            freq="D",
+            lags=(1, 2, 7),
+            boxcox=True,
+            differences=1,
+        ).predict()
+    values = np.asarray(rows["prediction"], dtype=float)
+    assert np.isfinite(values).all() and (values > 0).all()
+
+
+def test_forecasts_below_zero_stop_at_zero():
+    """A falling line crosses zero, where the values of a power end."""
+    data = _panel()
+    data["y"] = np.tile(np.linspace(100, 4, 40), 2)
+    drift = forecast.transform(
+        lambda history, future, *, freq: future.assign(
+            prediction=history.groupby("unique_id")["y"].last().mean()
+            - 0.2 * (future.groupby("unique_id").cumcount() + 1)
+        ),
+        boxcox=True,
+    )
+    path = forecast.predict(data, {"m": drift}, horizon=9, freq="D")
+    values = path["prediction"].to_numpy().reshape(2, 9)
+    assert (np.diff(values, axis=1) <= 0).all()
+    assert (values[:, 0] > 0).all() and (values[:, -1] == 0).all()
+
+
+def test_a_tiny_observation_keeps_the_others_exact():
+    """One value a million times smaller must not stop the whole table."""
+    data = _panel()
+    data.loc[data["unique_id"].eq("b"), "y"] = 100 + np.arange(40.0)
+    data.loc[60, "y"] = 1e-9
+    model = forecast.transform(forecast.model("naive"), boxcox=True)
+    rows = forecast.predict(data, {"m": model}, horizon=1)
+    expected = data.groupby("unique_id")["y"].last()
+    np.testing.assert_allclose(rows["prediction"], expected)
 
 
 def test_fold_global_transform():
@@ -99,8 +165,6 @@ def test_bad_values():
     model = forecast.transform(invalid, boxcox=True)
     with pytest.raises(ValueError, match="positive"):
         forecast.predict(_panel().assign(y=0.0), {"m": model}, horizon=1)
-    with pytest.raises(ValueError, match="inverse domain"):
-        forecast.predict(_panel(), {"m": model}, horizon=1)
     model = forecast.transform(
         invalid,
         global_transformer=preprocessing.FunctionTransformer(

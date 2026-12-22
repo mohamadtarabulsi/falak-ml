@@ -177,6 +177,20 @@ def test_invalid_domains():
         fit_polars(_data(), log1p=True, **options)
     with pytest.raises(ValueError, match="positive"):
         fit_polars(_data(factor=0), **options)
-    model = fit_polars(_data().with_columns(y=1), _constant(-2), **options)
+    model = fit_polars(
+        _data().with_columns(y=1e300), _constant(1e200), **options
+    )
     with pytest.raises(ValueError, match="inverse domain"):
         model.predict()
+
+
+def test_forecast_below_the_range():
+    """Return zero where the values of a power end."""
+    model = fit_polars(
+        _data().with_columns(y=1),
+        _constant(-2),
+        horizon=1,
+        freq=1,
+        boxcox=True,
+    )
+    assert model.predict()["prediction"].to_list() == [0.0]

@@ -25,11 +25,26 @@ class Power:
     unit: float
 
     def restore(self, values: np.ndarray) -> np.ndarray:
-        """Rejects extrapolations outside the inverse transform's domain."""
-        levels = special.inv_boxcox(values, self.exponent) * self.unit
-        if not np.isfinite(levels).all() or np.any(levels <= 0):
-            raise ValueError("Prediction outside the Box-Cox inverse domain")
-        return levels
+        """Returns the values on their original scale."""
+        return restore(values, self.exponent, self.unit)
+
+
+def restore(values: np.ndarray, exponent: Any, unit: Any) -> np.ndarray:
+    """Undoes a power. Forecasts below its range become zero, their limit."""
+    scaled = exponent * values
+    with np.errstate(all="ignore"):
+        levels = special.inv_boxcox(values, exponent) * unit
+    levels = np.where(np.greater(exponent, 0) & (scaled <= -1), 0.0, levels)
+    if not np.isfinite(levels).all():
+        raise ValueError("Prediction outside the Box-Cox inverse domain")
+    return levels
+
+
+def check(levels: np.ndarray, values: np.ndarray, unit: Any) -> None:
+    """Rejects a power that can't give the targets back."""
+    # Values far below the typical one may lose digits that do not matter.
+    if not (np.abs(levels - values) <= 1e-6 * np.maximum(values, unit)).all():
+        raise ValueError("Box-Cox loses precision for this target range")
 
 
 def box_cox(values: np.ndarray) -> tuple[np.ndarray, Power]:
@@ -46,15 +61,15 @@ def box_cox(values: np.ndarray) -> tuple[np.ndarray, Power]:
     def variance(exponent):
         return np.var(special.boxcox(normalized, exponent))
 
+    # A negative power has a largest value, which a forecast can exceed.
     optimum = optimize.minimize_scalar(
-        variance, bounds=(-2, 2), method="bounded"
+        variance, bounds=(0, 2), method="bounded"
     )
     if not optimum.success:
         raise ValueError("Box-Cox estimation failed")
     power = Power(optimum.x, unit)
     result = special.boxcox(normalized, power.exponent)
-    if not np.allclose(power.restore(result), values, rtol=1e-6, atol=0):
-        raise ValueError("Box-Cox loses precision for this target range")
+    check(power.restore(result), values, unit)
     return result, power
 
 

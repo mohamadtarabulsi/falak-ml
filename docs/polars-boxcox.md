@@ -46,7 +46,7 @@ with TemporaryDirectory() as folder:
 ```
 
 Falak divides each series by its geometric mean and estimates the exponent
-by maximizing the Gaussian profile likelihood on the interval [-2, 2].
+by maximizing the Gaussian profile likelihood on the interval [0, 2].
 It applies the power before differencing and scaling. Prediction, fitted
 values and the `after_predict` callback use the original units.
 
@@ -57,6 +57,6 @@ Transfer learns them once from the destination history. Saving a supported
 estimator preserves this choice and its frozen state.
 
 Use strictly positive targets. Choose at most one of `boxcox` and `log1p`.
-Falak rejects predictions outside the inverse power's domain and nonpositive
-callback values used for recursion. A back-transformed point forecast may
-differ from the conditional mean on the original scale.
+A prediction below the range of the power becomes zero. Falak rejects
+nonpositive callback values used for recursion. A back-transformed point
+forecast may differ from the conditional mean on the original scale.
