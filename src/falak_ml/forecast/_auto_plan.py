@@ -36,6 +36,8 @@ _OUTCOMES = 60
 # Fewest rows to learn from before the first past date.
 _TRAINING = 4
 _MOSTLY_ZERO = 0.5
+# Share of outcomes that a range should hold.
+LEVEL = 0.8
 # Models made for demand that comes now and then.
 _SPARSE = ["croston_sba", "tsb", "imapa"]
 _ADDED = set(
@@ -352,7 +354,7 @@ def models(
     plan.put("preset", *preset_for(quality, count, published))
     plan.put("weights", {}, "the best mix on past dates is used")
     _goal(plan, data.dropna(subset="y"))
-    plan.put("level", 0.8, "holds 8 of 10 outcomes")
+    plan.put("level", LEVEL, "holds 8 of 10 outcomes")
     plan.put("time_limit", None, "no limit")
     full = quality == CHECKED
     plan.put(

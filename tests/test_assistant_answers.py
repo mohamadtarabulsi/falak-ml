@@ -59,3 +59,36 @@ def test_both_tools_take_another_horizon_in_words(run, tmp_path):
     )["from_file"]
     assert first["report"].startswith("Sales, 2026-05-01 to 2026-05-14")
     assert again["forecast"] == first["forecast"]
+
+
+def test_the_answer_says_how_sure_the_range_is(run, tmp_path):
+    share = "{} of the real values should land between low and high"
+    text = run["files"]["forecast.csv"]
+    assert share.format("About 80%") in text and "never add them up" in text
+    assert "Range" not in run["from_file"]["report"]
+    wide = _again(run, tmp_path, changes={"level": 0.975})
+    assert share.format("About 97.5%") in wide["files"]["forecast.csv"]
+    line = "- Range: for about 97.5% of the real values (you chose it)"
+    assert line in wide["from_file"]["report"]
+    none = _again(run, tmp_path, changes={"calibration_windows": 0})
+    text = none["files"]["forecast.csv"]
+    assert "low and high are empty" in text and "%" not in text
+
+
+def test_every_series_gets_its_total(run, tmp_path):
+    found = run["from_file"]
+    rows = pd.DataFrame(found["forecast"]["rows"]).groupby(0)[2].sum()
+    totals = found["forecast_by_series"]
+    assert totals["columns"][:3] == ["Store", "mean", "sum"]
+    # The second store sells about twice as much, so it comes first.
+    assert [row[0] for row in totals["rows"]] == ["south", "north"]
+    for store, mean, total, *_ in totals["rows"]:
+        assert total == pytest.approx(rows[store], abs=0.1)
+        assert mean == pytest.approx(rows[store] / 7, abs=0.1)
+    single = work.sales(stores=["north"]).drop(columns="Store")
+    found = work.forecast(tmp_path, single)["from_file"]
+    totals = found["forecast_by_series"]
+    assert totals["columns"] == ["mean", "sum", "min", "max"]
+    assert totals["rows"][0][1] == pytest.approx(rows["north"], rel=0.02)
+    day = _again(run, tmp_path, changes={"horizon": 1})["from_file"]
+    assert len(day["forecast"]["rows"]) == 2 and "forecast_by_series" not in day

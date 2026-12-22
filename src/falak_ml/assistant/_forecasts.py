@@ -16,7 +16,6 @@ from falak_ml.forecast import autopilot
 from falak_ml.forecast import settings as saved
 
 FILES = {
-    "forecast.csv": "one row per series and date with forecast, low and high",
     "report.txt": "the report, and the trust report with every check",
     "settings.json": "every choice, to repeat or edit the run",
     "changes.csv": "each repaired value, before and after",
@@ -29,22 +28,37 @@ _NEXT = (
 _MOST_SERIES = 25
 
 
+def _files_of(settings: saved.Settings) -> dict[str, str]:
+    """Explains each file, and how sure the range is."""
+    if settings.calibration_windows:
+        words = (
+            f"About {_auto_report.level(settings)} of the real values should "
+            "land between low and high. These are for one date each, so never "
+            "add them up"
+        )
+    else:
+        words = "low and high are empty, as the history is too short for them"
+    return {"forecast.csv": f"one row per series and date. {words}", **FILES}
+
+
 def by_series(rows: pd.DataFrame) -> pd.DataFrame | None:
-    """Sums up a long forecast with one line per series."""
+    """Adds up the dates of each series, if there are several."""
     # The last columns are the date, the forecast and its range.
-    labels = list(rows.columns[:-4])
-    if not labels:
+    *labels, date = rows.columns[:-3]
+    if rows[date].nunique() < 2:
         return None
-    groups = rows.groupby(labels, sort=False, dropna=False)["forecast"]
-    table = groups.agg(["mean", "sum", "min", "max"]).reset_index()
+    keys = labels or rows[date].notna()
+    groups = rows.groupby(keys, sort=False, dropna=False)["forecast"]
+    table = groups.agg(["mean", "sum", "min", "max"])
+    table = table.reset_index(drop=not labels)
     return table.sort_values("sum", ascending=False, ignore_index=True)
 
 
 def shown(rows: pd.DataFrame, start: int = 0) -> dict[str, Any]:
-    """Copies the forecast, or a part of it with a line per series."""
+    """Copies the forecast, or a part of it, with a line per series."""
     found = {"forecast": _texts.table(rows, start=start)}
     whole = by_series(rows)
-    if whole is not None and len(rows) > len(found["forecast"]["rows"]):
+    if whole is not None:
         found["forecast_by_series"] = _texts.table(whole, _MOST_SERIES)
     return found
 
@@ -57,7 +71,7 @@ def _finish(result: autopilot.AutoResult, wanted: str, said) -> dict:
     # Saving comes last, so that a stopped run has saved nothing.
     folder = _files.save(wanted, result.save, said)
     return {
-        "files": FILES,
+        "files": _files_of(result.settings),
         "next": _NEXT,
         "from_file": {"folder": folder, **parts},
     }

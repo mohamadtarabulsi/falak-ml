@@ -109,4 +109,5 @@ def test_the_skill_and_the_guide_name_real_tools(tools):
     assert tools <= set(re.findall(r"`(\w+)`", guide))
     options = {"quality", "changes", "ignore"}
     words = {"running", "fast", "balanced", "best", "not_shown", "from_file"}
+    words |= {"forecast_by_series", "low", "high"}
     assert set(re.findall(r"`(\w+)`", text)) <= tools | options | words

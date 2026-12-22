@@ -26,7 +26,7 @@ def test_a_forecast_answers_with_report_table_and_files(run):
     table = found["forecast"]
     assert table["columns"] == ["Store", "Date", "forecast", "low", "high"]
     assert len(table["rows"]) == 14 and "note" not in table
-    assert "forecast_by_series" not in found
+    assert len(found["forecast_by_series"]["rows"]) == 2
     folder = pathlib.Path(found["folder"])
     assert {path.name for path in folder.iterdir()} == set(run["files"])
 

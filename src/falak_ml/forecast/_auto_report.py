@@ -7,6 +7,7 @@ import textwrap
 import pandas as pd
 
 from falak_ml.forecast import _auto_dates
+from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _plain_words as plain
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _trust_checks as checks
@@ -118,6 +119,11 @@ def _mix(result) -> str:
     return "Models used: " + ", ".join(parts)
 
 
+def level(settings) -> str:
+    """Writes the share of outcomes that a range should hold."""
+    return f"{100 * settings.level:.4g}%"
+
+
 def _choices(result) -> list[str]:
     """Lists the choices that matter for reading the forecast."""
     chosen = result.settings
@@ -141,6 +147,10 @@ def _choices(result) -> list[str]:
                 # A text column has one input per word, such as color=red.
                 value = ", ".join(dict.fromkeys(v.split("=")[0] for v in value))
             lines.append(f"{title}: {value} ({reasons[name]})")
+    if chosen.calibration_windows and chosen.level != _auto_plan.LEVEL:
+        reason = reasons["level"]
+        text = f"Range: for about {level(chosen)} of the real values"
+        lines.append(f"{text} ({reason})")
     lines.append(_mix(result))
     return lines
 
