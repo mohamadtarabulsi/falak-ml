@@ -6,6 +6,7 @@ import pathlib
 import sqlite3
 from unittest import mock
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -76,6 +77,48 @@ def test_arrow_precision() -> None:
         forecast.prepare(table)
     with pytest.raises(ValueError, match="distinct"):
         forecast.read_data(table.rename_columns(["y", "y"]))
+
+
+def test_arrow_dates_in_pandas() -> None:
+    """Dates from read_parquet(dtype_backend="pyarrow") work everywhere."""
+    pytest.importorskip("pyarrow")
+    frame = _frame().assign(ds=lambda rows: rows["ds"].dt.floor("s"))
+    arrow = frame.astype({"ds": "timestamp[us][pyarrow]"})
+    models = {"naive": forecast.model("naive")}
+    for call in (forecast.run, forecast.backtest):
+        want, got = (
+            call(table, models, horizon=2, windows=2, freq="D")
+            for table in (frame, arrow)
+        )
+        if call is forecast.run:
+            want, got = want.future, got.future
+        pd.testing.assert_frame_equal(got, want)
+    local = arrow["ds"].dt.tz_localize("America/New_York")
+    read = forecast.read_data(arrow.assign(ds=local))["ds"]
+    assert str(read.dt.tz) == "America/New_York"
+    assert not isinstance(read.dtype, pd.ArrowDtype)
+
+
+def test_arrow_numbers_in_pandas() -> None:
+    """Numbers come back exact, and tools that round them work."""
+    pytest.importorskip("pyarrow")
+    large = 2**53 + 1
+    blank = pd.DataFrame({"id": [large, None], "size": [1.5, None]})
+    blank["id"] = pd.array([large, None], "int64[pyarrow]")
+    read = forecast.read_data(blank.astype({"size": "double[pyarrow]"}))
+    assert read["id"].dtype == "Int64" and read["id"][0] == large
+    assert read["size"].dtype == float and read["size"].isna()[1]
+    twice = pd.concat([read, blank[["id"]]], axis=1)
+    with pytest.raises(ValueError, match="distinct"):
+        forecast.read_data(twice)
+    dates = pd.date_range("2025-01-01", periods=70)
+    frame = pd.DataFrame({"ds": dates, "y": np.arange(70) % 7 + 1.5})
+    arrow = frame.astype({"y": "double[pyarrow]"})
+    want, got = (
+        forecast.can_predict(table, horizon=7, times=False)
+        for table in (frame, arrow)
+    )
+    pd.testing.assert_frame_equal(got.table, want.table)
 
 
 def test_query() -> None:

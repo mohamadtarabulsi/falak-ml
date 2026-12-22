@@ -38,6 +38,33 @@ def arrow_frame(table: Any) -> pd.DataFrame:
     return table.to_pandas(integer_object_nulls=True, ignore_metadata=True)
 
 
+def _plain_kind(values: pd.Series) -> object:
+    """Returns the usual type for an Arrow column of dates or numbers."""
+    kind = values.dtype
+    if pd.api.types.is_datetime64_any_dtype(kind):
+        return kind.pyarrow_dtype.to_pandas_dtype()
+    if kind.kind in "iu" and values.hasnans:
+        return "Int64" if kind.kind == "i" else "UInt64"
+    return kind.numpy_dtype if kind.kind in "iuf" else kind
+
+
+def plain(frame: pd.DataFrame) -> pd.DataFrame:
+    """Stores dates and numbers in Arrow columns the way pandas usually does.
+
+    pandas can't join or compare the two kinds of dates, or take the remainder
+    of the other kind of numbers. Reading a Parquet file with
+    dtype_backend="pyarrow" makes the other kind.
+    """
+    if not frame.columns.is_unique:
+        return frame
+    kinds = {
+        name: _plain_kind(frame[name])
+        for name, kind in frame.dtypes.items()
+        if isinstance(kind, pd.ArrowDtype)
+    }
+    return frame.astype(kinds) if kinds else frame
+
+
 def missing(names: abc.Iterable[str], columns: abc.Iterable) -> str:
     """Says which columns a table lacks and how to name the main two."""
     message = f"Missing columns: {sorted(names)}"

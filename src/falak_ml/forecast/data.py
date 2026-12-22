@@ -21,7 +21,7 @@ DataSource: TypeAlias = (
 def _load(data: DataSource, sheet: str | int) -> pd.DataFrame:
     """Converts files and supported in-memory tables into pandas."""
     if isinstance(data, pd.DataFrame):
-        return data
+        return _tables.plain(data)
     if _remote.is_url(data):
         with _remote.reading(data) as path:
             return _tables.read(path, sheet)
