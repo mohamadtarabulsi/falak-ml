@@ -35,7 +35,7 @@ class Codec:
                 continue
             if name not in result:
                 raise ValueError(f"Missing categorical feature {name}")
-            codes = pd.Categorical(result[name], categories=levels).codes
+            codes = _ragged.coded(result[name], levels)
             codes = codes.astype(np.int64) + 1
             # Pandas considers True, 1.0 and 1 equal for some index types.
             if not isinstance(levels[0], str):

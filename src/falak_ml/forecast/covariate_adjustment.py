@@ -16,6 +16,7 @@ from falak_ml.forecast import _distributions
 from falak_ml.forecast import _observed
 from falak_ml.forecast import _output
 from falak_ml.forecast import _pooled
+from falak_ml.forecast import _ragged
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _zones
@@ -39,7 +40,7 @@ def _design(history: pd.DataFrame, panel: features.Panel) -> np.ndarray:
             observed.sort_values(_KEYS).iloc[:: panel.targets.shape[1]].copy()
         )
         for name, levels in schema.vocabulary:
-            fixed[name] = pd.Categorical(fixed[name], categories=levels).codes
+            fixed[name] = _ragged.coded(fixed[name], levels)
         static = schema.fixed(fixed)
         rows = np.broadcast_to(
             static[:, None], (*values.shape[:2], static.shape[1])

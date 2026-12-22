@@ -7,7 +7,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 
 | Name | Purpose |
 | --- | --- |
-| [`adjust_covariates`](../../src/falak_ml/forecast/covariate_adjustment.py#L130) | Forecast residuals after regressing on known and static inputs. |
+| [`adjust_covariates`](../../src/falak_ml/forecast/covariate_adjustment.py#L131) | Forecast residuals after regressing on known and static inputs. |
 | [`aggregate_samples`](../../src/falak_ml/forecast/sample_hierarchy.py#L65) | Sums member values within each sample, origin and lead. |
 | [`arima_quantiles`](../../src/falak_ml/forecast/arima_distribution.py#L161) | Returns marginal Gaussian quantiles for fixed native ARIMA orders. |
 | [`arima_samples`](../../src/falak_ml/forecast/arima_distribution.py#L129) | Builds dependent paths for each series using a fixed ARIMA order. |

@@ -130,7 +130,7 @@ def _aligned_inputs(
     past = raw.reshape(size, count, len(schema.past))[:, -origins.shape[1] :]
     fixed = frame.iloc[::count].copy()
     for name, levels in schema.vocabulary:
-        fixed[name] = pd.Categorical(fixed[name], categories=levels).codes
+        fixed[name] = _ragged.coded(fixed[name], levels)
     static = schema.fixed(fixed)
     group = dataclasses.replace(training, past=past, static=static)
     # Hold the last publication fixed through the bridge and future steps.
@@ -165,7 +165,7 @@ def _unequal(model, history, future, freq) -> _Window:
     frame, schema = input_scales.prepare(model, frame, schema)
     future = input_scales.extend(schema, future)
     for name, levels in schema.vocabulary:
-        frame[name] = pd.Categorical(frame[name], categories=levels).codes
+        frame[name] = _ragged.coded(frame[name], levels)
     releases, known_at = _regression_releases.checked(
         history, future, use_known=bool(schema.known)
     )

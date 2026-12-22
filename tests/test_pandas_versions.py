@@ -7,11 +7,13 @@ expected values here hold for both.
 
 import warnings
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from falak_ml import forecast
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _ragged
 
 _DAYS = pd.date_range("2024-01-01", periods=4, unit="ns")
 
@@ -60,3 +62,12 @@ def test_calendar_columns_use_names_that_pandas_keeps():
             sales, features=("weekday", "dayofyear"), encoding="continuous"
         )
     assert result.frame["time_dayofyear"].is_monotonic_increasing
+
+
+def test_an_unknown_label_gets_no_code_and_no_warning():
+    labels = pd.Series(["south", "north", "east"])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        codes = _ragged.coded(labels, ["north", "south"])
+    assert codes.tolist() == [1, 0, -1]
+    assert codes.dtype == np.int8
