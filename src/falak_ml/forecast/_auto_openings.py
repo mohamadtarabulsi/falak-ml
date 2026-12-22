@@ -29,9 +29,12 @@ def _since(data: pd.DataFrame) -> pd.DataFrame:
     rows["weekday"] = rows["ds"].dt.dayofweek
     span = rows.groupby("unique_id")["ds"]
     first, last = span.transform("min"), span.transform("max")
-    before = rows.groupby(["unique_id", "weekday"])["ds"].shift().fillna(first)
+    weekday = rows.groupby(["unique_id", "weekday"])["ds"]
+    before = weekday.shift().fillna(first)
     recent = rows["ds"] > last - opening.RECENT
-    new = rows[recent & (rows["ds"] - before > _PAUSE)]
+    # Sundays before Christmas come back every year, so they are not new.
+    rare = weekday.cumcount() < weekday.cumcount(ascending=False) + 1
+    new = rows[recent & rare & (rows["ds"] - before > _PAUSE)]
     if new.empty:
         return new
     # The latest pause is the one that a habit ended.

@@ -153,6 +153,27 @@ def test_other_calendars_keep_all_rows(keep):
     assert openings.cut(rows, "D", 7)[0] is rows
 
 
+@pytest.mark.parametrize(
+    "months, periods", [((4, 5, 6), 850), ((12,), 1106)], ids=["spring", "end"]
+)
+def test_weekdays_that_come_back_every_year_keep_all_rows(months, periods):
+    rows = _rows(
+        lambda dates: (dates.dayofweek < 6) | np.isin(dates.month, months),
+        periods=periods,
+    )
+    kept, notes, doubts = openings.cut(rows, "D", 7)
+    assert (len(kept), notes, doubts) == (len(rows), [], [])
+
+
+def test_a_single_sunday_long_ago_is_no_habit():
+    rows, _, first = _shops(6)
+    once = pd.DataFrame({"Date": [pd.Timestamp("2025-03-02")], "Store": "A"})
+    rows = pd.concat([once.assign(Sales=70.0), rows]).sort_values("Date")
+    rows = rows.set_axis(["ds", "unique_id", "y"], axis=1)
+    kept, notes, _ = openings.cut(rows, "D", 7)
+    assert kept["ds"].min() == first and "only since" in notes[0]
+
+
 def test_longer_hours_keep_all_rows():
     rows = _rows(
         lambda d: (d.hour > 8) & (d.hour < 18 + 2 * (d >= "2025-03-01")),
