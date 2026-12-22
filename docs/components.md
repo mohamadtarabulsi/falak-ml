@@ -82,11 +82,24 @@ releases for training. Keep the static table for models that accept it.
 
 ## Slice, align and append observations
 
-Use an integer for a zero-based position, a fraction for a share of the
-range from first to last position, or a UTC timestamp. Fractions round
-down. In a calendar gap, both split methods put the earlier observation on
-the left and the next on the right. An exact match goes on the right for
-`split_before` and on the left for `split_after`.
+Square brackets take rows or components. A slice of positions leaves out its
+end, as in a list. A slice of dates includes both ends. A date without a time
+means midnight UTC, unlike in pandas, so add the time to keep the last day of
+hourly data. A single string is always a component name.
+
+```python
+assert sales["2025-01-02":"2025-01-03"].dates.equals(days[1:3])
+assert sales[1:3] == sales["2025-01-02":"2025-01-03"]
+assert sales[-1].dates[0] == days[3]
+assert sales[["south", "north"]].components == ("south", "north")
+assert "2025-01-03" in sales
+```
+
+The methods below take an integer for a zero-based position, a fraction for
+a share of the range from first to last position, or a UTC timestamp.
+Fractions round down. In a calendar gap, both split methods put the earlier
+observation on the left and the next on the right. An exact match goes on
+the right for `split_before` and on the left for `split_after`.
 
 ```python
 past, later = sales.split_before("2025-01-03")

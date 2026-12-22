@@ -10,6 +10,7 @@ import numpy.typing as npt
 import pandas as pd
 
 from falak_ml import _arrays
+from falak_ml.forecast._component_frames import _listed
 from falak_ml.forecast.panel import _series_ids, _timestamps
 
 
@@ -24,10 +25,18 @@ def _positions(labels, keys):
         pd.api.types.is_list_like(keys)
     ):
         raise ValueError("Expected a sequence of component labels")
-    ids = _series_ids(pd.DataFrame({"unique_id": list(keys)}))
+    keys = list(keys)
+    if not keys:
+        raise ValueError("Expected one or more component labels")
+    ids = _series_ids(pd.DataFrame({"unique_id": keys}))
     positions = pd.Index(labels).get_indexer(ids)
-    if ids.duplicated().any() or (positions < 0).any():
-        raise ValueError("Expected distinct, existing component labels")
+    if (positions < 0).any():
+        raise ValueError(
+            f"No component named {_listed(ids[positions < 0].tolist())}. "
+            f"The labels are {_listed(labels)}"
+        )
+    if ids.duplicated().any():
+        raise ValueError("Expected distinct component labels")
     return positions
 
 

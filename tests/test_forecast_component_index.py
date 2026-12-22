@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Observation boundaries on irregular histories with delayed releases."""
 
+import datetime
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -152,3 +154,82 @@ def test_drop_rejects_empty_results_and_nonboolean_switches():
             method(edge)
         with pytest.raises(ValueError, match="keep_point"):
             method(edge, "no")
+
+
+@pytest.mark.parametrize(
+    ("key", "rows"),
+    [
+        (slice(1, 3), [1, 2]),
+        (slice(None, None, 2), [0, 2, 4]),
+        (slice(-2, None), [3, 4]),
+        (slice(np.int64(3)), [0, 1, 2]),
+        (slice("2025-01-02", "2025-01-06"), [1, 2]),
+        (slice(None, pd.Timestamp("2025-01-06")), [0, 1, 2]),
+        (slice(np.datetime64("2025-01-07"), None), [3, 4]),
+        (-1, [4]),
+        (np.int32(0), [0]),
+        (pd.Timestamp("2025-01-06"), [2]),
+        (datetime.date(2025, 1, 7), [3]),
+    ],
+)
+def test_brackets_take_rows_with_their_metadata(key, rows):
+    """Positions exclude the end as in a list, dates include both ends."""
+    series = _paths()
+    part = series[key]
+    assert part.dates.equals(series.dates[rows])
+    np.testing.assert_array_equal(part.to_array(), series.to_array()[rows])
+    pd.testing.assert_frame_equal(
+        part.available_at, series.available_at.iloc[rows]
+    )
+    pd.testing.assert_frame_equal(part.static, series.static)
+
+
+def test_brackets_take_components_by_name():
+    """A string is always a name, even if it looks like a date."""
+    series = _paths()
+    _same(series["west"], series.select(components=["west"]))
+    _same(series[["west", "east"]], series.select(components=["west", "east"]))
+    dates = ["2025-01-01", "2025-01-02"]
+    dated = Components([[1, 2], [3, 4]], dates=dates, components=dates)
+    assert dated["2025-01-02"].to_array().ravel().tolist() == [2, 4]
+
+
+def test_brackets_reject_missing_rows_and_names():
+    series = _paths()
+    for key in (slice(5, 9), slice("2026", None), pd.Timestamp("2025-01-02")):
+        with pytest.raises(ValueError, match="timestamps"):
+            _ = series[key]
+    for key in ("north", ["east", "north"]):
+        with pytest.raises(ValueError, match="north. The labels are east, w"):
+            _ = series[key]
+    for key in ([], True, None, 1.5):
+        with pytest.raises(ValueError, match="component"):
+            _ = series[key]
+    with pytest.raises(IndexError):
+        _ = series[5]
+    with pytest.raises(ValueError, match="step"):
+        _ = series["2025-01-01"::2]
+    with pytest.raises(ValueError):
+        _ = series[3:"2025-01-06"]
+
+
+def test_date_without_a_time_means_midnight():
+    dates = pd.date_range("2025-01-01", periods=72, freq="h")
+    hourly = Components(np.arange(72.0), dates=dates)
+    assert len(hourly["2025-01-01":"2025-01-02"]) == 25
+    assert len(hourly["2025-01-01":"2025-01-02T23:00"]) == 48
+    with pytest.raises(ValueError, match="complete ISO timestamps"):
+        _ = hourly["2025-01":"2025-02"]
+
+
+def test_membership_uses_utc_and_arrays_keep_every_axis():
+    series = _paths()
+    assert "2025-01-05" in series
+    assert pd.Timestamp("2025-01-04 19:00", tz="America/New_York") in series
+    assert "2025-01-05T00:00:01" not in series
+    np.testing.assert_array_equal(np.asarray(series), series.to_array())
+    assert np.asarray(series, dtype="float32").dtype == np.float32
+    with pytest.raises(ValueError, match="copy"):
+        np.array(series, copy=False)
+    np.asarray(series)[0] = 7
+    assert series.to_array()[0, 0, 0] == 0

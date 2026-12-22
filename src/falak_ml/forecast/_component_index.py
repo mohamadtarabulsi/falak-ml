@@ -2,12 +2,13 @@
 # Adapted from Darts 0.48.1, darts/timeseries.py (Copyright 2019 Unit8 SA).
 """Resolve observation positions and slice labeled paths with their releases."""
 
+import datetime
 from typing import Any, Self
 
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast._component_ops import _stamp
+from falak_ml.forecast._component_ops import _positions, _stamp
 from falak_ml.forecast._validation import positive
 
 _AXES = ("time", "component", "sample")
@@ -27,12 +28,62 @@ def _dimension(axis):
     raise ValueError(f"axis must be one of {_AXES} or its position")
 
 
+def _positional(key):
+    """Tells a range of rows from a range of dates."""
+    return all(
+        end is None
+        or (isinstance(end, (int, np.integer)) and not isinstance(end, bool))
+        for end in (key.start, key.stop)
+    )
+
+
 class IndexMixin:
     """Date and position operations on possibly irregular histories."""
 
     def __len__(self) -> int:
         """Returns the number of timestamps, independent of sample count."""
         return len(self._dates)
+
+    def __contains__(self, date: Any) -> bool:
+        """Tells whether an observation has exactly this UTC timestamp."""
+        return _stamp(date) in self._dates
+
+    def __array__(self, dtype=None, copy=None) -> np.ndarray:
+        """Exports the values, so NumPy never walks through the rows."""
+        if copy is False:
+            raise ValueError("The values are only available as a copy")
+        return np.array(self._values, dtype=dtype)
+
+    def __getitem__(self, key: Any) -> Self:
+        """Selects components by name, or rows by position or date.
+
+        Args:
+            key: A name or list of names, a zero-based position, a timestamp
+                object or a slice. A slice of positions excludes its end, as
+                in a list. A slice of dates or date strings includes both
+                ends and needs no exact matches. A date without a time means
+                midnight UTC.
+
+        Returns:
+            A nonempty subset in the requested order with its metadata.
+        """
+        rows, columns, draws = map(np.arange, self.shape)
+        if isinstance(key, slice):
+            if not _positional(key):
+                if key.step is not None:
+                    raise ValueError("A slice of dates takes no step")
+                return self.select(start=key.start, end=key.stop)
+            rows = rows[key]
+        elif isinstance(key, (int, np.integer)) and not isinstance(key, bool):
+            rows = rows[[key]]
+        elif isinstance(key, (datetime.date, np.datetime64)):
+            rows = np.flatnonzero(self._dates == _stamp(key))
+        else:
+            names = [key] if isinstance(key, str) else key
+            columns = _positions(self.components, names)
+        if rows.size == 0:
+            raise ValueError("No timestamps in the requested range")
+        return self._take(rows, columns, draws)
 
     def get_index_at_point(self, point: Any, after: bool = True) -> int:
         """Finds an observation by position, fraction or UTC timestamp.
