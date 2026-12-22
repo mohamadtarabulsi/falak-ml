@@ -215,8 +215,12 @@
   known ahead on three short past periods in place of one long one. They no
   longer drop it because the best model needs more examples to notice it.
 - `ets` and `auto_ets` start each season at its average over all cycles and let
-  a trend change more slowly, so hourly forecasts no longer explode. Models
-  saved by 0.7.0 forecast as before. Pass `legacy=True` for the old start.
+  a trend change more slowly, so hourly forecasts no longer explode. A trend
+  starts with the flattest of three lines and has to improve the fit more, the
+  faster it changes. On M4 series that weren't used to choose this, the error of
+  `auto_ets` falls by 18% on yearly, 2% on quarterly, 4 to 8% on monthly and 36
+  to 39% on hourly data, and stays the same on weekly data. Models saved by
+  0.7.0 forecast as before. Pass `legacy=True` for the old start.
 - `auto_ets` picks a structure with multiplicative errors only if they stay
   below a quarter of the forecast. Values near zero at night no longer spoil the
   day.

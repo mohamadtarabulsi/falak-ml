@@ -24,12 +24,13 @@ _WIDEST = 0.25
 _FORMS = {
     # Two forms for each of four kinds of series, with or without a trend and a
     # season, from https://arxiv.org/abs/2102.13209. The additive trends that
-    # never flatten are added because hourly series often need them.
+    # never flatten are added because hourly and yearly series often need them.
     "common": (
         ("ANN", False),
         ("MNN", False),
         ("AAN", False),
         ("AAN", True),
+        ("MAN", False),
         ("MAN", True),
         ("ANA", False),
         ("MNM", False),
@@ -87,21 +88,23 @@ def _search(
     """Returns the rollout, coefficients and path with the best criterion.
 
     A model whose relative errors have a standard deviation above widest only
-    wins if there is no other.
+    wins if there is no other. A fourth item of a candidate, a function of its
+    coefficients, adds to its criterion.
     """
     best, selected = (True, math.inf), None
     size = len(values) - skip
-    for update, initial, bounds in candidates:
+    for update, initial, bounds, *costs in candidates:
         # All models score exactly the same observations. Initialization is
         # deterministic. Include innovation variance in the parameter count.
         count = len(initial) + 1
         penalty = 2 * count * size / max(1, size - count - 1)
 
-        def objective(params, *, rollout=update):
+        def objective(params, *, rollout=update, extra=tuple(costs)):
             """Rejects paths that overflow or cross a positive boundary."""
             try:
                 loss, adjustment, _ = rollout(values, params.tolist(), 0, skip)
                 score = size * math.log(max(loss / size, 1e-20)) + adjustment
+                score += sum(cost(params) for cost in extra)
             except (ArithmeticError, ValueError):
                 return _INVALID
             return score if math.isfinite(score) else _INVALID
@@ -137,7 +140,7 @@ def _slower(candidates: abc.Iterable) -> abc.Iterator[tuple]:
     The states of a multiplicative model must stay above zero. Without any
     change they are those of a cycle of positive values.
     """
-    for update, initial, bounds in candidates:
+    for update, initial, bounds, _ in candidates:
         lowest = [low for low, _ in bounds]
         for share in (1, 0.3, 0.1, 0.03, 0.01, 0):
             rates = np.maximum(share * np.asarray(initial), lowest)
@@ -175,7 +178,8 @@ def _fit(
             values, horizon, _slower(candidates), skip, _WIDEST
         )
     else:
-        selected = _search(values, horizon, candidates, skip, math.inf)
+        plain = (candidate[:3] for candidate in candidates)
+        selected = _search(values, horizon, plain, skip, math.inf)
     if selected is None:
         raise _per_series.NoFitError("No valid smoothing model.")
     update, params, future = selected
@@ -207,8 +211,8 @@ def ets(
         period: Cycle length for a seasonal model. Supply at least two cycles.
         damped: Whether to estimate a trend damping coefficient.
         legacy: Whether to estimate as version 0.7.0 did, with the states of
-            the first cycle and a trend that may change within a cycle. Models
-            saved by 0.7.0 open with True.
+            the first cycle and a trend that may change within a cycle, at any
+            rate. Models saved by 0.7.0 open with True.
 
     Returns:
         A callable for predict, run and backtest.
@@ -263,9 +267,9 @@ def auto_ets(
 
     Args:
         period: Cycle length. One disables seasonal structures.
-        forms: "common" compares ten structures that cover series with and
+        forms: "common" compares eleven structures that cover series with and
             without a trend or a season. "all" compares all 30, which takes
-            three to six times as long and is rarely more accurate.
+            two to five times as long and is rarely more accurate.
         max_history: Most periods to learn from, the latest ones of each
             series. The time grows with them, while old ones matter little.
         legacy: Whether to estimate each structure as version 0.7.0 did, see
@@ -296,6 +300,12 @@ def upgrade(descriptor: dict) -> dict:
     return dict(descriptor, parameters=missing | parameters)
 
 
+def _structures(forms: str, legacy: bool) -> list[tuple[str, bool]]:
+    """Leaves out the common structure that version 0.7.0 did not compare."""
+    skipped = ("MAN", False) if legacy and forms == "common" else None
+    return [form for form in _FORMS[forms] if form != skipped]
+
+
 def _ets_fit(
     period: int, forms: str, max_history: int | None, legacy: bool
 ) -> abc.Callable:
@@ -314,7 +324,7 @@ def _ets_fit(
         seasonal = period > 1 and len(series) >= 2 * period
         candidates = (
             _innovations.ets_candidate(code, period, damped)
-            for code, damped in _FORMS[forms]
+            for code, damped in _structures(forms, legacy)
             if (positive or "M" not in code) and (seasonal or code[2] == "N")
         )
         return _fit(

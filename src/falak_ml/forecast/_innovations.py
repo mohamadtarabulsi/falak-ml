@@ -8,6 +8,9 @@ import numpy as np
 
 # Simulated paths of positive data stop at this share of the lowest value.
 _LOWEST = 0.01
+# What a trend rate of one adds to the criterion. A fast rate fits a short
+# series well and then extends its last steps far into the future.
+_TREND_COST = 8
 
 
 def _positive(states, floor):
@@ -72,9 +75,10 @@ def average_start(
 ) -> tuple[float, float, list[float]]:
     """Sets the first level, slope and seasonal states from many observations.
 
-    Each season is an average over all cycles. A trend starts with the flatter
-    of two lines, through all observations and through the first two cycles or
-    ten observations. It starts flat if one line rises and the other falls.
+    Each season is an average over all cycles. A trend starts with the flattest
+    of three lines: through all observations, the first and the last fifth. A
+    fifth means at least ten observations and two cycles. The trend starts flat
+    unless all three lines rise or all three fall.
     """
     data = np.asarray(values)
     factors = _seasons(data, period, season)
@@ -82,10 +86,12 @@ def average_start(
     data = data / factors[phase] if season == "M" else data - factors[phase]
     if trend == "N":
         return float(data[: len(factors)].mean()), 0.0, factors.tolist()
-    first = data[: max(10, 2 * period)]
+    width = max(10, 2 * period, len(data) // 5)
+    first = data[:width]
     # The first ten hours of a day may rise steeply without any trend.
-    slopes = _slope(first), _slope(data)
-    slope = min(slopes, key=abs) if slopes[0] * slopes[1] > 0 else 0.0
+    slopes = [_slope(part) for part in (first, data, data[-width:])]
+    agree = min(slopes) > 0 or max(slopes) < 0
+    slope = min(slopes, key=abs) if agree else 0.0
     # The states describe the step before the first observation.
     level = float(first.mean() - slope * (len(first) + 1) / 2)
     return level, 1 + slope / level if trend == "M" else slope, factors.tolist()
@@ -98,6 +104,10 @@ def ets_candidate(code: str, period: int, damped: bool) -> tuple:
     error there. A simulated path stops just above zero instead and goes on.
     Pass start, a function of the trend and season, to replace the states of
     the first cycle. The trend then takes at least one cycle to adapt.
+
+    Returns:
+        The rollout, the first coefficients, their bounds and what to add to
+        the criterion when start is passed, as a function of the coefficients.
     """
     error, trend, season = code
     width = period if season != "N" else 1
@@ -106,6 +116,11 @@ def ets_candidate(code: str, period: int, damped: bool) -> tuple:
     if damped:
         initial.append(0.94)
         bounds.append((0.8, 0.9999))
+
+    def cost(params):
+        """Counts the averaged seasons as estimates and slows the trend."""
+        rate = params[1] if trend != "N" else 0.0
+        return 2 * (width - 1) + _TREND_COST * rate
 
     def rollout(values, params, horizon, skip=0, *, draw=None, start=None):
         """Filters the observations then propagates zero or sampled shocks."""
@@ -163,7 +178,7 @@ def ets_candidate(code: str, period: int, damped: bool) -> tuple:
                 factors[slot] += gamma * (target - factor)
         return loss, adjustment, future
 
-    return rollout, initial, bounds
+    return rollout, initial, bounds, cost
 
 
 def complex_candidate(kind: str, period: int) -> tuple:

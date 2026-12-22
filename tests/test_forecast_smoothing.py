@@ -60,7 +60,7 @@ def test_additive_trend():
 
 def test_known_innovations():
     """Hand-calculated smoothing errors fix the sign and order of updates."""
-    rollout, _, _ = _innovations.ets_candidate("AAN", 1, False)
+    rollout = _innovations.ets_candidate("AAN", 1, False)[0]
     # Levels 2, 3, 5.25 and slopes 0, 0.5, 1.375.
     loss, correction, points = rollout([2, 4, 7], [0.5, 0.5], 2)
     assert loss == 4 + 3.5**2
@@ -125,8 +125,8 @@ def _searched(monkeypatch):
 @pytest.mark.parametrize(
     ("low", "period", "common", "count"),
     [
-        (1, 4, "ANN MNN AAN AANd MANd ANA MNM AAA AAAd MAMd", 30),
-        (1, 1, "ANN MNN AAN AANd MANd", 10),
+        (1, 4, "ANN MNN AAN AANd MAN MANd ANA MNM AAA AAAd MAMd", 30),
+        (1, 1, "ANN MNN AAN AANd MAN MANd", 10),
         (-1, 4, "ANN AAN AANd ANA AAA AAAd", 6),
         (0, 1, "ANN AAN AANd", 3),
     ],
@@ -178,7 +178,7 @@ def test_score_excludes_initial_cycle():
         _innovations.ets_candidate("ANN", 1, False),
         _innovations.complex_candidate("none", 1),
     ):
-        rollout, params, _ = candidate
+        rollout, params = candidate[:2]
         _, _, one = rollout([10, 20], params, 1)
         loss, _, _ = rollout([10, 20, one[0] + 5], params, 0, skip=2)
         assert loss == pytest.approx(25)

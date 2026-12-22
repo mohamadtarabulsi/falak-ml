@@ -60,18 +60,22 @@ def test_start_recovers_planted_states():
 
 @pytest.mark.parametrize(
     ("later", "flatter"),
-    [(0.5, "all"), (2.0, "first"), (-3.0, None)],
+    [(0.5, "last"), (2.0, "first"), (-3.0, None)],
 )
-def test_trend_starts_with_the_flatter_line(later, flatter):
-    """The first ten values and all values must agree on a trend."""
+def test_trend_starts_with_the_flattest_line(later, flatter):
+    """The first ten, the last ten and all values must agree on a trend."""
     time = np.arange(1, 31)
     values = 100 + time + (later - 1) * np.maximum(time - 10, 0)
     values = values + np.random.default_rng(0).normal(0, 0.1, 30)
     lines = {
         "first": np.polyfit(time[:10], values[:10], 1)[0],
         "all": np.polyfit(time, values, 1)[0],
+        "last": np.polyfit(time[-10:], values[-10:], 1)[0],
         None: 0.0,
     }
+    assert flatter is None or abs(lines[flatter]) == min(
+        abs(lines[name]) for name in ("first", "all", "last")
+    )
     slope = lines[flatter]
     # Every line starts from the middle of the first ten values.
     level = values[:10].mean() - 5.5 * slope
@@ -83,7 +87,7 @@ def test_trend_starts_with_the_flatter_line(later, flatter):
 
 def test_trend_needs_a_cycle_to_adapt():
     """The trend rate is a share of one season, checked by hand."""
-    rollout, _, _ = _innovations.ets_candidate("AAN", 2, False)
+    rollout = _innovations.ets_candidate("AAN", 2, False)[0]
     loss, _, points = rollout(
         [2, 4, 7], [0.5, 0.5], 2, start=lambda *_: (2.0, 0.0, [0.0])
     )
@@ -199,6 +203,46 @@ def test_slower_rates_stay_in_bounds():
     np.testing.assert_allclose(rates[0], [0.4, 0.1, 0.1, 0.94])
     np.testing.assert_allclose(rates[-1], [0.0001, 0.0001, 0.0001, 0.8])
     assert (np.diff(rates, axis=0) <= 0).all()
+
+
+def test_long_history_widens_the_first_line():
+    """The first fifth of 100 values counts, not only the first ten."""
+    values = np.r_[np.zeros(10), np.arange(1.0, 91)]
+    _, slope, _ = _innovations.average_start(values.tolist(), 1, "A", "N")
+    assert slope == pytest.approx(np.polyfit(np.arange(20), values[:20], 1)[0])
+
+
+def test_costs_of_averages_and_trends():
+    """Averaged seasons count as estimates, and a fast trend costs more."""
+    params = np.array([0.4, 0.5, 0.1])
+    costs = {
+        code: _innovations.ets_candidate(code, 4, False)[3](params)
+        for code in ("ANN", "AAN", "ANA", "AAA")
+    }
+    assert costs == {"ANN": 0, "AAN": 4, "ANA": 6, "AAA": 10}
+
+
+@pytest.mark.parametrize("seed", range(1, 6))
+def test_last_jump_is_no_trend(seed):
+    """Two fast years after 18 with a growth of one don't last forever."""
+    noise = np.random.default_rng(seed).normal(0, 0.5, 20)
+    values = 100 + np.arange(20) + noise
+    values[-2:] += [2, 5]
+    growth = {}
+    for legacy in (False, True):
+        result = _future(forecast.ets(legacy=legacy), values, 6)
+        growth[legacy] = (result[-1] - values[-1]) / 6
+    assert growth[False] == pytest.approx(1, abs=0.2)
+    assert growth[True] > 2.4
+
+
+def test_weekday_noise_is_no_season():
+    """Averages over four noisy weeks aren't a weekly pattern."""
+    chosen = []
+    for seed in range(20):
+        values = np.random.default_rng(seed).normal(100, 5, 28)
+        chosen.append(np.ptp(_future(forecast.auto_ets(period=7), values, 7)))
+    assert sum(width < 0.5 for width in chosen) >= 15
 
 
 def test_steep_start_still_fits():
