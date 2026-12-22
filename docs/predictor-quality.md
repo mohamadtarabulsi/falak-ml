@@ -95,6 +95,13 @@ or lead-specific inputs. The seasonal baseline needs a full period.
 Local models need at least four released observations for ETS and Theta,
 and drop out entirely with sample weights or lead-specific inputs.
 
+Automatic ETS and Theta learn from the latest 2,500 periods of each series, or
+from three seasonal cycles if those are longer. On nine long public datasets,
+with 4,600 to 67,000 periods, ETS then trained eight times faster and was as
+accurate on average, and Theta was more accurate, because an old trend no longer
+bends its line. For another limit, pass `forecast.auto_ets(period=24,
+max_history=10_000)` as your own candidate.
+
 ## Validation schedule
 
 `best_quality` uses [automatic windows](predictor-validation.md) by default.

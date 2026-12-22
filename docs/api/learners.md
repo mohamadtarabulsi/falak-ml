@@ -13,11 +13,11 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`allocate_samples`](../../src/falak_ml/forecast/allocate.py#L216) | Allocates each joint scenario independently with forecast proportions. |
 | [`arima`](../../src/falak_ml/forecast/arima.py#L249) | Fits a separate multiplicative seasonal ARIMA to each series. |
 | [`auto_arima`](../../src/falak_ml/forecast/arima.py#L284) | Selects a parsimonious ARIMA by historical multi-step absolute error. |
-| [`auto_ces`](../../src/falak_ml/forecast/smoothing.py#L220) | Selects nonseasonal, simple, partial or full complex smoothing. |
-| [`auto_ets`](../../src/falak_ml/forecast/smoothing.py#L171) | Selects the lowest penalized likelihood ETS structure per series. |
+| [`auto_ces`](../../src/falak_ml/forecast/smoothing.py#L237) | Selects nonseasonal, simple, partial or full complex smoothing. |
+| [`auto_ets`](../../src/falak_ml/forecast/smoothing.py#L180) | Selects the lowest penalized likelihood ETS structure per series. |
 | [`auto_mfles`](../../src/falak_ml/forecast/mfles.py#L243) | Selects MFLES settings separately per series at each outer origin. |
 | [`auto_tabular`](../../src/falak_ml/forecast/tabular.py#L135) | Selects and refits pooled regressors using rolling validation. |
-| [`auto_theta`](../../src/falak_ml/forecast/theta.py#L332) | Fits Theta per series at each origin in predict, run or backtest. |
+| [`auto_theta`](../../src/falak_ml/forecast/theta.py#L342) | Fits Theta per series at each origin in predict, run or backtest. |
 | [`backtest_class_paths`](../../src/falak_ml/forecast/fitted_classification.py#L213) | Refits at each historical origin, using fit_classification options. |
 | [`backtest_classification`](../../src/falak_ml/forecast/classification.py#L268) | Returns only the historical rows of run_classification. |
 | [`backtest_multivariate_classification`](../../src/falak_ml/forecast/multivariate_classification.py#L281) | Refits at each origin and returns backtest_class_paths tables by target. |
@@ -31,7 +31,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`defaults`](../../src/falak_ml/forecast/baselines.py#L62) | Builds seasonal, ridge and randomized tree forecasts for one cycle. |
 | [`demand_model`](../../src/falak_ml/forecast/demand.py#L114) | Builds an adaptive forecast for daily nonnegative counts. |
 | [`distributed_model`](../../src/falak_ml/forecast/pooled.py#L333) | Builds a pooled regressor trained across Dask worker processes. |
-| [`ets`](../../src/falak_ml/forecast/smoothing.py#L121) | Fits an error, trend and seasonal innovations model. |
+| [`ets`](../../src/falak_ml/forecast/smoothing.py#L130) | Fits an error, trend and seasonal innovations model. |
 | [`fit_boosted_cv`](../../src/falak_ml/forecast/boosting_cv.py#L222) | Selects a common round across rolling windows and refits from scratch. |
 | [`fit_boosted_regression`](../../src/falak_ml/forecast/boosting.py#L213) | Fits tree boosters with chronological validation and native categories. |
 | [`fit_classification`](../../src/falak_ml/forecast/fitted_classification.py#L135) | Fits one pooled probability classifier per scored lead. |
@@ -41,7 +41,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_multivariate_classification`](../../src/falak_ml/forecast/multivariate_classification.py#L246) | Fits conditional classifiers to a panel of jointly released vectors. |
 | [`fit_n4sid`](../../src/falak_ml/forecast/n4sid.py#L158) | Identifies a discrete-time state-space system on a regular time grid. |
 | [`fit_statsforecast`](../../src/falak_ml/forecast/statsforecast_fit.py#L119) | Fits a StatsForecast estimator per series on a shared released prefix. |
-| [`fit_theta`](../../src/falak_ml/forecast/theta.py#L273) | Fits a Theta model to one regularly sampled released history. |
+| [`fit_theta`](../../src/falak_ml/forecast/theta.py#L277) | Fits a Theta model to one regularly sampled released history. |
 | [`FittedClassification`](../../src/falak_ml/forecast/fitted_classification.py#L52) | A fixed-origin classifier for repeated evaluation of known scenarios. |
 | [`FittedGroupedRegression`](../../src/falak_ml/forecast/grouped_regression.py#L48) | Pooled model with immutable weights and replaceable panel history. |
 | [`FittedJointClassification`](../../src/falak_ml/forecast/joint_classification.py#L127) | One classifier over legal states shared by all target components. |
@@ -117,7 +117,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`t0_quantiles`](../../src/falak_ml/forecast/t0.py#L80) | Builds a T0 quantile forecaster with optional future covariates. |
 | [`tabular_models`](../../src/falak_ml/forecast/tabular.py#L70) | Builds ordered candidates for Predictor.fit or backtesting. |
 | [`tbats`](../../src/falak_ml/forecast/classical.py#L375) | Build a trigonometric seasonal forecaster from the tbats package. |
-| [`ThetaFit`](../../src/falak_ml/forecast/theta.py#L135) | A fitted univariate model with states on the deseasonalized scale. |
+| [`ThetaFit`](../../src/falak_ml/forecast/theta.py#L139) | A fitted univariate model with states on the deseasonalized scale. |
 | [`timesfm3_model`](../../src/falak_ml/forecast/timesfm3.py#L156) | Uses the timesfm3_quantiles options to forecast the median. |
 | [`timesfm3_quantiles`](../../src/falak_ml/forecast/timesfm3.py#L110) | Builds a TimesFM 3 forecaster for ordered quantile levels. |
 | [`timesfm_model`](../../src/falak_ml/forecast/timesfm.py#L216) | Builds a median forecaster for run() with timesfm_quantiles options. |
@@ -203,8 +203,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`N4SIDFit.covariance`](../../src/falak_ml/forecast/n4sid.py#L107) | Returns joint covariance with axes time, series, time, series. |
 | [`N4SIDFit.predict`](../../src/falak_ml/forecast/n4sid.py#L87) | Returns means (time, series) and covariance (time, series, series). |
 | [`N4SIDFit.sample`](../../src/falak_ml/forecast/n4sid.py#L123) | Simulates joint paths with axes sample, time, series. |
-| [`ThetaFit.covariance`](../../src/falak_ml/forecast/theta.py#L230) | Returns the conditional covariance between all pairs of leads. |
-| [`ThetaFit.interval`](../../src/falak_ml/forecast/theta.py#L262) | Returns pointwise Gaussian bounds given fitted parameters. |
-| [`ThetaFit.predict`](../../src/falak_ml/forecast/theta.py#L211) | Forecasts the next horizon observations in the original units. |
-| [`ThetaFit.quantiles`](../../src/falak_ml/forecast/theta.py#L248) | Returns Gaussian marginal quantiles shaped (horizon, levels). |
-| [`ThetaFit.sample`](../../src/falak_ml/forecast/theta.py#L215) | Draws conditional Gaussian paths shaped (horizon, num_samples). |
+| [`ThetaFit.covariance`](../../src/falak_ml/forecast/theta.py#L234) | Returns the conditional covariance between all pairs of leads. |
+| [`ThetaFit.interval`](../../src/falak_ml/forecast/theta.py#L266) | Returns pointwise Gaussian bounds given fitted parameters. |
+| [`ThetaFit.predict`](../../src/falak_ml/forecast/theta.py#L215) | Forecasts the next horizon observations in the original units. |
+| [`ThetaFit.quantiles`](../../src/falak_ml/forecast/theta.py#L252) | Returns Gaussian marginal quantiles shaped (horizon, levels). |
+| [`ThetaFit.sample`](../../src/falak_ml/forecast/theta.py#L219) | Draws conditional Gaussian paths shaped (horizon, num_samples). |

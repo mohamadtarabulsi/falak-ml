@@ -40,6 +40,10 @@ _NAMES = (
     *_BASES,
 )
 
+# Most periods that a model of one series learns from in a preset. More of them
+# take long and rarely help, because a level and a season change over time.
+_LOCAL_ROWS = 2_500
+
 
 class NoAvailableModels(ValueError):
     """No candidate remains at these origins after applying history limits."""
@@ -66,6 +70,11 @@ def season(freq):
     except ValueError:
         # The panel supports more offset types than the period dictionary.
         return 1
+
+
+def local_rows(period: int) -> int:
+    """Returns the latest periods that models of one series learn from."""
+    return max(_LOCAL_ROWS, 3 * period)
 
 
 def _released(frame: pd.DataFrame, requests: pd.DataFrame) -> pd.Series:
@@ -121,15 +130,17 @@ def _locals(config, minimum, period, preset):
         choices["seasonal"] = catalog.model("seasonal", period=period)
     if minimum < 4 or preset == "fast":
         return choices
+    recent = local_rows(period)
+    theta = dict(period=period, decomposition="additive", max_history=recent)
     if preset == "medium_quality":
         choices["ets"] = catalog.model("ets")
-        choices["theta"] = catalog.model(
-            "auto_theta", model="STM", period=period, decomposition="additive"
-        )
+        choices["theta"] = catalog.model("auto_theta", model="STM", **theta)
     elif preset in _HIGH:
-        choices["auto_ets"] = catalog.model("auto_ets", period=period)
+        choices["auto_ets"] = catalog.model(
+            "auto_ets", period=period, max_history=recent
+        )
         choices["dynamic_theta"] = catalog.model(
-            "auto_theta", model="DOTM", period=period, decomposition="additive"
+            "auto_theta", model="DOTM", **theta
         )
     else:
         choices["auto_theta"] = catalog.model(

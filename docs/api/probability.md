@@ -14,7 +14,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`asymmetric_intervals`](../../src/falak_ml/forecast/asymmetric.py#L78) | Estimates two signed residual quantiles from earlier releases. |
 | [`auto_arima_quantiles`](../../src/falak_ml/forecast/arima_distribution.py#L204) | Returns Gaussian quantiles after native auto_arima order selection. |
 | [`auto_arima_samples`](../../src/falak_ml/forecast/arima_distribution.py#L182) | Returns paths from a selected and refitted native ARIMA per series. |
-| [`auto_ces_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L125) | Simulates paths through the complex states selected by auto_ces. |
+| [`auto_ces_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L133) | Simulates paths through the complex states selected by auto_ces. |
 | [`auto_ets_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L108) | Selects one ETS structure per series then simulates as in ets_samples. |
 | [`auto_quantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L176) | Compares native quantiles and sampled paths on rolling origins. |
 | [`AutoQuantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L29) | Quantile selection evidence and recipe for subsequent forecast dates. |
@@ -66,8 +66,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Stack`](../../src/falak_ml/forecast/stack.py#L111) | Rolling forecast results with a frozen learner for each group. |
 | [`stack`](../../src/falak_ml/forecast/stack.py#L250) | Learns corrections to the mean of out-of-sample point predictions. |
 | [`statsforecast_samples`](../../src/falak_ml/forecast/marginal_sampling.py#L98) | Sample a StatsForecast estimator's native intervals without residuals. |
-| [`theta_quantiles`](../../src/falak_ml/forecast/theta_distribution.py#L73) | Computes exact conditional Gaussian quantiles for probabilistic. |
-| [`theta_samples`](../../src/falak_ml/forecast/theta_distribution.py#L30) | Simulates full paths for probabilistic, including any reporting gap. |
+| [`theta_quantiles`](../../src/falak_ml/forecast/theta_distribution.py#L78) | Computes exact conditional Gaussian quantiles for probabilistic. |
+| [`theta_samples`](../../src/falak_ml/forecast/theta_distribution.py#L33) | Simulates full paths for probabilistic, including any reporting gap. |
 | [`trajectory_intervals`](../../src/falak_ml/forecast/trajectory.py#L107) | Uses historical maximum errors to calibrate a band for all leads. |
 | [`trajectory_scores`](../../src/falak_ml/forecast/trajectory.py#L190) | Measures simultaneous and marginal coverage on the same trajectories. |
 

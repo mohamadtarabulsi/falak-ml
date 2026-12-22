@@ -18,7 +18,7 @@ from falak_ml.forecast.smoothing import _local
 _MODELS = ("STM", "DSTM", "OTM", "DOTM")
 
 
-def _check(period, model, decomposition, seasonality):
+def _check(period, model, decomposition, seasonality, max_history):
     """Validates settings before the first forecast origin."""
     period = _validation.positive(period, "period")
     if model is not None and model not in _MODELS:
@@ -29,7 +29,11 @@ def _check(period, model, decomposition, seasonality):
         raise ValueError("seasonality must be a bool or None")
     if period == 1 and seasonality:
         raise ValueError("Forced seasonality requires period >= 2")
-    return period
+    if max_history is not None:
+        max_history = _validation.positive(max_history, "max_history")
+        if max_history < 4:
+            raise ValueError("max_history must be at least 4")
+    return period, max_history
 
 
 def _significant(values, period):
@@ -277,6 +281,7 @@ def fit_theta(
     model: str | None = None,
     decomposition: str = "multiplicative",
     seasonality: bool | None = None,
+    max_history: int | None = None,
 ) -> ThetaFit:
     """Fits a Theta model to one regularly sampled released history.
 
@@ -287,15 +292,20 @@ def fit_theta(
         decomposition: Additive or multiplicative seasonal adjustment. For
             nonpositive data, multiplicative falls back to additive.
         seasonality: Force, disable or automatically test seasonal adjustment.
+        max_history: Most observations to learn from, the latest ones.
 
     Returns:
         Fitted parameters and forecasts for the smallest conditional MSE.
     """
-    period = _check(period, model, decomposition, seasonality)
+    period, max_history = _check(
+        period, model, decomposition, seasonality, max_history
+    )
     shape = np.shape(values)
     if len(shape) != 1 or shape[0] < 4:
         raise ValueError("Expected a univariate history of length >= 4")
     values = _arrays.numeric(values, shape)
+    if max_history is not None:
+        values = values[-max_history:]
     scale = float(np.max(np.abs(values))) or 1.0
     adjusted, effect, multiply = _adjust(
         values / scale, period, decomposition, seasonality
@@ -335,13 +345,16 @@ def auto_theta(
     model: str | None = None,
     decomposition: str = "multiplicative",
     seasonality: bool | None = None,
+    max_history: int | None = None,
 ) -> Forecaster:
     """Fits Theta per series at each origin in predict, run or backtest.
 
     The arguments follow fit_theta. Leave model unset to compare all four
     variants using each series' released observations.
     """
-    period = _check(period, model, decomposition, seasonality)
+    period, max_history = _check(
+        period, model, decomposition, seasonality, max_history
+    )
 
     def forecast(series, horizon):
         """Selects and fits from this window alone."""
@@ -351,6 +364,7 @@ def auto_theta(
             model=model,
             decomposition=decomposition,
             seasonality=seasonality,
+            max_history=max_history,
         ).predict(horizon)
 
     return _local(forecast)

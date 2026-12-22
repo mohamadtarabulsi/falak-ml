@@ -15,15 +15,18 @@ from falak_ml.forecast._sample_panel import Sampling
 from falak_ml.forecast.theta import _check, fit_theta
 
 
-def _fit(period, model, decomposition, seasonality):
+def _fit(period, model, decomposition, seasonality, max_history):
     """Validates settings before a backtest starts."""
-    period = _check(period, model, decomposition, seasonality)
+    period, max_history = _check(
+        period, model, decomposition, seasonality, max_history
+    )
     return functools.partial(
         fit_theta,
         period=period,
         model=model,
         decomposition=decomposition,
         seasonality=seasonality,
+        max_history=max_history,
     )
 
 
@@ -33,6 +36,7 @@ def theta_samples(
     model: str | None = None,
     decomposition: str = "multiplicative",
     seasonality: bool | None = None,
+    max_history: int | None = None,
     num_samples: int = 500,
     seed: int = 0,
 ) -> Forecaster:
@@ -43,6 +47,7 @@ def theta_samples(
         model: STM, OTM, DSTM, DOTM or None to select at each forecast origin.
         decomposition: Seasonal adjustment as in fit_theta.
         seasonality: Force, disable or automatically test for seasonality.
+        max_history: Most periods of each series to learn from, the latest ones.
         num_samples: Number of paths per series.
         seed: Nonnegative seed for the first series in sorted ID order.
 
@@ -51,7 +56,7 @@ def theta_samples(
         the same trajectory through time. Successive series receive seeds
         incremented by one. Only released target history affects the fit.
     """
-    fit = _fit(period, model, decomposition, seasonality)
+    fit = _fit(period, model, decomposition, seasonality, max_history)
     spec = Sampling.create(num_samples, None, seed)
 
     def predict(
@@ -76,6 +81,7 @@ def theta_quantiles(
     model: str | None = None,
     decomposition: str = "multiplicative",
     seasonality: bool | None = None,
+    max_history: int | None = None,
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
 ) -> Forecaster:
     """Computes exact conditional Gaussian quantiles for probabilistic.
@@ -85,7 +91,7 @@ def theta_quantiles(
     from future innovations, conditional on the fitted parameters. Each
     series uses its own released targets.
     """
-    fit = _fit(period, model, decomposition, seasonality)
+    fit = _fit(period, model, decomposition, seasonality, max_history)
     levels = _validation.levels(quantiles)
     if levels is None:
         raise ValueError("Expected quantiles.")

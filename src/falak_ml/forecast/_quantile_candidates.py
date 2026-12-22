@@ -129,10 +129,16 @@ def _pretrained(preset, levels, options, data):
         method: baseline_quantiles(method, period=season, quantiles=levels)
     }
     if preset in ("pretrained_ensemble", "best"):
+        recent = _predictor_presets.local_rows(period)
         models["theta"] = theta_quantiles(
-            period=period, decomposition="additive", quantiles=levels
+            period=period,
+            decomposition="additive",
+            max_history=recent,
+            quantiles=levels,
         )
-        models["ets"] = auto_ets_samples(period=period, quantiles=levels)
+        models["ets"] = auto_ets_samples(
+            period=period, max_history=recent, quantiles=levels
+        )
         # A model per lead takes hours for the next 288 periods of five minutes.
         few = max(options["horizon"]) <= _LEADS
         models |= _boosted(levels, ("direct" if few else "stacked",))

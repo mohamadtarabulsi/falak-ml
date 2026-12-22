@@ -40,6 +40,15 @@ _FORMS = {
     ),
 }
 
+# Settings that are newer than 0.6.0, with what models did before.
+_ADDED = {
+    "auto_ets": {"forms": "all", "max_history": None},
+    "auto_ets_samples": {"forms": "all", "max_history": None},
+    "auto_theta": {"max_history": None},
+    "theta_quantiles": {"max_history": None},
+    "theta_samples": {"max_history": None},
+}
+
 
 def _local(method: abc.Callable) -> Forecaster:
     """Fits one local model per series and advances through any release gap."""
@@ -168,7 +177,9 @@ def _fixed_fit(code: str, period: int, damped: bool) -> abc.Callable:
     return fit
 
 
-def auto_ets(*, period: int = 1, forms: str = "common") -> Forecaster:
+def auto_ets(
+    *, period: int = 1, forms: str = "common", max_history: int | None = None
+) -> Forecaster:
     """Selects the lowest penalized likelihood ETS structure per series.
 
     Args:
@@ -176,33 +187,39 @@ def auto_ets(*, period: int = 1, forms: str = "common") -> Forecaster:
         forms: "common" compares ten structures that cover series with and
             without a trend or a season. "all" compares all 30, which takes
             three to six times as long and is rarely more accurate.
+        max_history: Most periods to learn from, the latest ones of each
+            series. The time grows with them, while old ones matter little.
 
     Returns:
         A callable for predict, run and backtest.
     """
-    return _local(_ets_fit(period, forms))
+    return _local(_ets_fit(period, forms, max_history))
 
 
 def upgrade(descriptor: dict) -> dict:
-    """Reads automatic ETS models saved by 0.6.0, which compared all forms."""
+    """Adds the settings that models saved by 0.6.0 do not have yet.
+
+    Automatic ETS models compared all forms, and all models read all rows.
+    """
     parameters = descriptor["parameters"]
-    if (
-        descriptor["name"] in ("auto_ets", "auto_ets_samples")
-        and isinstance(parameters, dict)
-        and "forms" not in parameters
-    ):
-        return dict(descriptor, parameters=dict(parameters, forms="all"))
-    return descriptor
+    missing = _ADDED.get(str(descriptor["name"]))
+    if missing is None or not isinstance(parameters, dict):
+        return descriptor
+    return dict(descriptor, parameters=missing | parameters)
 
 
-def _ets_fit(period: int, forms: str) -> abc.Callable:
+def _ets_fit(period: int, forms: str, max_history: int | None) -> abc.Callable:
     """Builds the shared automatic ETS fitter."""
     period = _validation.positive(period, "period")
     if not isinstance(forms, str) or forms not in _FORMS:
         raise ValueError('forms must be "common" or "all".')
+    if max_history is not None:
+        max_history = _validation.positive(max_history, "max_history")
 
     def fit(series, horizon, *, draw=None):
         """Uses multiplicative terms only for strictly positive observations."""
+        if max_history is not None:
+            series = series[-max_history:]
         positive = series.min() > 0
         seasonal = period > 1 and len(series) >= 2 * period
         candidates = (

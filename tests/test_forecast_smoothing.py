@@ -165,6 +165,7 @@ def test_old_recipes_keep_the_full_search(searched):
     assert _local_recipes.encode(recipe)["parameters"] == {
         "period": 4,
         "forms": "all",
+        "max_history": None,
     }
     _future(recipe, np.arange(1, 25))
     assert len(searched) == 30
