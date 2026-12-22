@@ -4,6 +4,8 @@
 from collections import abc
 from typing import Any
 
+import numpy as np
+
 _REFUSED = {
     name: advice
     for advice, names in {
@@ -66,7 +68,13 @@ def checked(engine: str, params: Any) -> dict[str, Any]:
         name = refused[0]
         raise ValueError(f"params can't set {name!r}. {_REFUSED[name]}")
     names = _NAMES[engine]
-    result = {names.get(name, name): value for name, value in params.items()}
+    # Files with plain numbers and text can't hold NumPy numbers.
+    result = {
+        names.get(name, name): (
+            value.item() if isinstance(value, np.generic) else value
+        )
+        for name, value in params.items()
+    }
     if len(result) != len(params):
         raise ValueError("params sets the same parameter under two names")
     if result.get("force_row_wise"):

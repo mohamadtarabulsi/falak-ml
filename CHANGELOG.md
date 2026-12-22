@@ -132,6 +132,8 @@
   `{"num_leaves": 63, "min_data_in_leaf": 20}`. Names that Falak controls, such
   as the objective or the number of rounds, raise an error that says what to use
   instead.
+- `boosted_joint`, `boosted_quantiles` and `boosted_samples` accept the same
+  `params`, and their files keep them.
 
 ## 0.7.0
 

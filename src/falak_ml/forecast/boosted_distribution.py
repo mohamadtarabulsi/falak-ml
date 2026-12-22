@@ -19,6 +19,16 @@ from falak_ml.forecast._boosting_engines import Settings
 from falak_ml.forecast._tree_tables import Forest
 from falak_ml.forecast.regression import _Regression, regression
 
+# Saved trees follow from the arguments rounds, depth and quantiles.
+_FIXED = {
+    "booster",
+    "depth",
+    "grow_policy",
+    "max_depth",
+    "num_parallel_tree",
+    "quantile_alpha",
+}
+
 
 @dataclasses.dataclass(frozen=True)
 class BoostedDistribution:
@@ -189,6 +199,7 @@ def boosted_joint(
     depth: int = 6,
     learning_rate: float = 0.05,
     seed: int = 0,
+    params: abc.Mapping[str, Any] | None = None,
     lags: abc.Sequence[int] = (1, 2, 7),
     windows: abc.Sequence[int] = (7,),
     ewm: abc.Sequence[float] = (0.3,),
@@ -205,6 +216,9 @@ def boosted_joint(
         depth: Maximum tree depth.
         learning_rate: Boosting step size in (0, 1].
         seed: Nonnegative integer for estimator randomness.
+        params: More training parameters by the names of the engine, such as
+            {"l2_leaf_reg": 10} for CatBoost or {"min_child_weight": 5} for
+            XGBoost. They replace the defaults.
         lags: Historical target lags at each origin.
         windows: Window lengths for target rolling means and deviations.
         ewm: Smoothing factors for exponentially weighted target means.
@@ -233,7 +247,14 @@ def boosted_joint(
         seed,
         devices=devices,
         device=device,
+        params=params,
     )
+    fixed = sorted(_FIXED & options.params.keys())
+    if fixed:
+        raise ValueError(
+            f"params can't set {fixed[0]!r} here. The arguments rounds, depth "
+            "and quantiles decide the size of the trees"
+        )
     model = regression(
         strategy="stacked",
         scale=scale,

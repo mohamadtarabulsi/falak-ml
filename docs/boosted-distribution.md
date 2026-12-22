@@ -140,6 +140,12 @@ requires the chosen engine. Loading and inference use Falak and NumPy
 without a native model loader or pickle. Use artifacts from a trusted
 producer since the format cannot verify model provenance.
 
+All three recipes accept more training parameters by their name in the
+engine, for example `params={"l2_leaf_reg": 10}` for CatBoost or
+`params={"min_child_weight": 5}` for XGBoost. The file keeps them. Set the
+number, depth and outputs of the trees with `rounds`, `depth` and
+`quantiles`, since the limits below depend on them.
+
 Reusable fits allow up to 256 rounds, depth eight, 128 outputs, 4,096
 features, 10,000 draws and 1,024 steps including the bridge. The worst-case
 expanded tree count is capped at 1.5 million nodes and each serialized

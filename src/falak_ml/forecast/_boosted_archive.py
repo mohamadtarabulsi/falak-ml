@@ -66,6 +66,8 @@ def _settings(recipe):
         )
         if recipe.draws is not None:
             result.update(samples=int(recipe.draws))
+    if options.params:
+        result["params"] = options.params
     return result
 
 
