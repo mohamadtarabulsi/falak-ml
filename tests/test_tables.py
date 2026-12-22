@@ -246,8 +246,27 @@ def test_time_tests_later_rows_and_then_trains_on_all():
     assert model.held_out_predictions()["row"].tolist() == list(range(30, 120))
     line = _Numeric().fit(data[["area", "noise"]], data["price"])
     np.testing.assert_allclose(model.predict(data), line.predict(data))
-    with pytest.raises(ValueError, match="fit has not seen"):
-        model.importance(data)
+
+
+def test_time_judges_the_inputs_on_the_latest_rows():
+    """In the latest rows the noise works the other way round."""
+    data = _homes(240).assign(sold=np.arange(240)[::-1])
+    data["price"] += 40.0 * data["noise"] * np.where(data["sold"] < 180, 1, -1)
+    model = tables.TablePredictor("price", time="sold")
+    model.fit(data, {"line": _Numeric()}, folds=3, n_jobs=1)
+    table = model.importance(data).set_index("input")["importance"]
+    assert table["area"] > 50 and table["noise"] < -1
+    new = _homes(100, seed=4).assign(sold=240)
+    assert model.importance(new)["input"].iat[0] == "area"
+
+
+def test_equal_latest_answers_are_judged_with_earlier_ones():
+    data = _churn(240).assign(day=np.arange(240))
+    data.loc[170:, "left"] = "no"
+    model = tables.TablePredictor("left", time="day", metric="roc_auc")
+    model.fit(data, preset="fast", folds=3, n_jobs=1)
+    table = model.importance(data).set_index("input")["importance"]
+    assert table["calls"] > 0.02 and table["months"] > 0.02
 
 
 def test_saved_predictor_gives_the_same_answers(tmp_path):

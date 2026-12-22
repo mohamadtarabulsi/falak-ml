@@ -56,6 +56,23 @@ class Results:
     seconds: dict[str, float]
     failures: dict[str, str]
 
+    def latest(self, actual: np.ndarray) -> dict[int, Part]:
+        """Returns the models tested on the last block of rows in time.
+
+        Earlier blocks are added while all answers are the same, since some
+        scores need two.
+
+        Args:
+            actual: Encoded answer of each held-out row.
+        """
+        places = range(len(self.parts))
+        enough = [
+            place
+            for place in places
+            if len(np.unique(actual[self.folds >= place])) > 1
+        ]
+        return {place: self.parts[place] for place in places[max(enough) :]}
+
 
 def _train(model, answers, train, targets, test):
     """Fits one model on one fold and predicts its held-out rows."""

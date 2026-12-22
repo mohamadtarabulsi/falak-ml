@@ -26,11 +26,15 @@ from falak_ml.tables import media_settings
 
 @dataclasses.dataclass(frozen=True, eq=False)
 class _State:
-    """Everything a fitted predictor needs, replaced as a whole."""
+    """Everything a fitted predictor needs, replaced as a whole.
+
+    The judges are models by the test block that they have not seen.
+    """
 
     answers: _answers.Answers
     columns: tuple[_columns.Column, ...]
     parts: list[_training.Part]
+    judges: dict[int, _training.Part]
     weights: dict[str, float]
     board: pd.DataFrame
     held: pd.DataFrame
@@ -203,7 +207,9 @@ class TablePredictor(_saved.Saved):
             weights = _blend.choose(answers, actual, candidates)
         board["weight"] = board["model"].map(weights).fillna(0.0)
         parts = results.parts
+        judges = dict(enumerate(parts))
         if self._time is not None:
+            judges = results.latest(actual)
             # Averaging folds would favor models that saw only early rows.
             parts = [table.refit({name: lineup[name] for name in weights})]
         held = _reports.held(answers, actual, scored[best], results)
@@ -211,6 +217,7 @@ class TablePredictor(_saved.Saved):
             answers,
             table.columns,
             parts,
+            judges,
             weights,
             board,
             held,
@@ -318,7 +325,8 @@ class TablePredictor(_saved.Saved):
 
         Args:
             data: Training table, where each row is judged by models that
-                were not trained on it, or other rows with known answers.
+                were not trained on it, or other rows with known answers. If
+                time is set, only the latest training rows are judged.
             repeats: Shuffles per input.
 
         Returns:
@@ -344,15 +352,12 @@ class TablePredictor(_saved.Saved):
 
     def _judges(self, frame: pd.DataFrame):
         """Pairs rows with models that have not been trained on them."""
-        parts, held = self._state.parts, self._state.held
-        trained = self._fit_rows(frame)
-        if not trained:
-            return [(parts, np.arange(len(frame)))]
-        if len(parts) == 1:
-            raise ValueError("With time set, pass rows that fit has not seen")
+        if not self._fit_rows(frame):
+            return [(self._state.parts, np.arange(len(frame)))]
+        held = self._state.held
         return [
             ([part], held.loc[held["fold"] == fold, "row"].to_numpy())
-            for fold, part in enumerate(parts)
+            for fold, part in self._state.judges.items()
         ]
 
     def _fit_rows(self, frame: pd.DataFrame) -> bool:
