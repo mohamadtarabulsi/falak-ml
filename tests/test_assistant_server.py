@@ -353,6 +353,7 @@ def test_the_other_tools_answer_as_well(shop):
     homes = pd.DataFrame({"Size": rng.uniform(40, 200, 200)})
     homes["Price"] = 3 * homes["Size"] + rng.normal(0, 5, 200)
     homes["Tax"] = homes["Price"] * 0.1  # Known only after the sale.
+    homes["Garden"] = homes["Size"] / 2
     homes.loc[:59, "Price"] = None
     homes.to_csv(shop / "homes.csv", index=False)
     past = pd.read_csv(shop / "sales.csv", parse_dates=["Date"])
@@ -365,16 +366,25 @@ def test_the_other_tools_answer_as_well(shop):
             assert not answer.is_error, answer.content[0].text
             return answer.structured_content
 
-        judged = await ask("can_predict", file="sales.csv", horizon="1 week")
+        # One name or a number is as good as a list or a text.
+        look = await ask(
+            "look_at_file", file="sales.csv", date="Date", series="Product"
+        )
+        assert "each: Product (you chose it)" in look["from_file"]["report"]
+        judged = await ask(
+            "can_predict", file="sales.csv", horizon=7, series="Product"
+        )
         assert len(judged["from_file"]["by_series"]["rows"]) == 2
         homes = {"file": "homes.csv", "target": "price", "quality": "fast"}
-        prices = await ask("predict_column", **homes)
+        prices = await ask("predict_column", ignore="Garden", **homes)
+        assert "Garden (ignored): set" in prices["from_file"]["report"]
         assert "of 60 are here" in prices["not_shown"]["predictions"]
         assert "Tax" in " ".join(prices["from_file"]["warnings"])
         first = await ask(
             "forecast_file",
             file="sales.csv",
-            horizon="1 week",
+            horizon=7,
+            series="Product",
             changes=assistant_client.QUICK,
         )
         folder = first["from_file"]["folder"]

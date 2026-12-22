@@ -9,8 +9,8 @@ license: SUL-1.0
 Work in this order.
 
 1. **Look first.** Call `look_at_file`. Check that it found the right date,
-   target and series columns. If the table can mean two things, ask the user
-   one question. Do not guess in silence.
+   target and series columns, and name them if not. If the table can mean two
+   things, ask the user one question. Do not guess in silence.
    `can_predict` says within seconds whether a forecast can beat a simple guess.
    Use it when the user doubts that, or before a long run.
 2. **Run it.** `forecast_file` for values over time, `predict_column` for
@@ -19,7 +19,8 @@ Work in this order.
    `running`, tell the user and call `wait_for_run`.
 3. **Say what was assumed.** Name the columns used, the rows repaired and
    anything under "Left out". Ask whether that is right. `changes` in
-   `forecast_with_settings` replaces one choice and keeps the others.
+   `forecast_with_settings` replaces one choice, such as the horizon, and keeps
+   the others.
 4. **Report the score beside the simple guess.** "Missed by 8% on past dates,
    27% less than repeating last week." If Falak did not beat the simple guess,
    or the report names the average of the past, say that before anything else.

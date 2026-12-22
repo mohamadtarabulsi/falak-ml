@@ -4,9 +4,10 @@
 from typing import Annotated, Any, Literal
 
 import pydantic
+from pydantic import fields
 
 
-def text(description: str) -> pydantic.fields.FieldInfo:
+def text(description: str) -> fields.FieldInfo:
     """Explains an option to the assistant."""
     return pydantic.Field(description=description)
 
@@ -23,7 +24,11 @@ Output = Annotated[
     ),
 ]
 Horizon = Annotated[
-    str, text('How far ahead, such as "4 weeks", "3 months" or "30" rows')
+    str | int,
+    text(
+        "How far ahead of the last date with a value: a time such as "
+        '"4 weeks" or "3 months", or a number of periods'
+    ),
 ]
 Target = Annotated[
     str | list[str] | None,
@@ -34,11 +39,15 @@ Date = Annotated[
     text("Column with the dates, or the year, month and day columns"),
 ]
 Series = Annotated[
-    list[str] | None,
+    str | list[str] | None,
     text(
         "Columns that name a series, such as store and product. An empty list "
         "means a single series. Found by itself if left out"
     ),
+]
+Ignore = Annotated[
+    str | list[str] | None,
+    text("Columns to leave out, such as those known only later"),
 ]
 Quality = Annotated[
     Literal["fast", "balanced", "best"],
@@ -48,8 +57,16 @@ Changes = Annotated[
     dict[str, Any] | None,
     text(
         "Settings to replace, named as in settings.json. Examples: "
-        '{"level": 0.95} for wider ranges, {"lowest": 0} for values that '
-        'can\'t be negative, {"combine": "mean"} to average rows of one period'
+        '{"freq": "weekly"} for one value per week, {"level": 0.95} for wider '
+        'ranges, {"lowest": 0} for values that can\'t be negative, '
+        '{"combine": "mean"} to average rows of one period'
+    ),
+]
+Edits = Annotated[
+    dict[str, Any] | None,
+    text(
+        'Settings to replace, such as {"horizon": "4 weeks"} or '
+        '{"level": 0.95}. Another freq needs forecast_file'
     ),
 ]
 Run = Annotated[str, text("The run of an answer with status running")]

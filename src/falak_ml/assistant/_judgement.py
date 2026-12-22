@@ -16,11 +16,11 @@ _COLUMNS = ["unique_id", "verdict", "gain", "reference", "rows", "more_rows"]
 # pylint: disable-next=too-many-arguments
 def judge(
     source: str,
-    horizon: str,
+    horizon: str | int,
     *,
     target: str | list[str] | None,
     date: str | list[str] | None,
-    series: list[str] | None,
+    series: str | list[str] | None,
     sheet: str | None,
     said: abc.Callable[..., None],
 ) -> dict:

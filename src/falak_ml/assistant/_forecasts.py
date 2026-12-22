@@ -108,11 +108,11 @@ def _named(
 # pylint: disable-next=too-many-arguments
 def forecast(
     source: str,
-    horizon: str,
+    horizon: str | int,
     *,
     target: str | list[str] | None,
     date: str | list[str] | None,
-    series: list[str] | None,
+    series: str | list[str] | None,
     quality: str,
     changes: abc.Mapping[str, Any] | None,
     sheet: str | None,

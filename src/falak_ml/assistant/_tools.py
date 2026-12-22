@@ -52,13 +52,15 @@ class Tools:
             context, "list", lambda: {"folders": self._folders}, long=False
         )
 
+    # Each option is one choice of the user.
+    # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     async def look_at_file(
         self,
         context: mcpserver.Context,
         file: options.File,
-        target: Annotated[
-            str | None, options.text("Column to forecast, if it is not obvious")
-        ] = None,
+        target: options.Target = None,
+        date: options.Date = None,
+        series: options.Series = None,
         sheet: options.Sheet = None,
     ) -> types.CallToolResult:
         """Describe a table without training anything. Call this first.
@@ -72,12 +74,13 @@ class Tools:
             lambda: {
                 "source": self._access.table(file),
                 "target": target,
+                "date": date,
+                "series": series,
                 "sheet": sheet,
             },
             long=False,
         )
 
-    # Each option is one choice of the user.
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     async def can_predict(
         self,
@@ -156,14 +159,14 @@ class Tools:
                 "The settings.json of an earlier forecast, or its folder"
             ),
         ],
-        changes: options.Changes = None,
+        changes: options.Edits = None,
         sheet: options.Sheet = None,
         output: options.Output = None,
     ) -> types.CallToolResult:
         """Forecast again with the exact settings of an earlier forecast.
 
-        Use it when new rows have arrived, or to change one choice and keep
-        the others.
+        Use it when new rows have arrived, or to change one choice, such as the
+        horizon, and keep the others.
         """
 
         def prepare() -> dict[str, Any]:
@@ -191,12 +194,7 @@ class Tools:
                 "where target is blank are predicted"
             ),
         ] = None,
-        ignore: Annotated[
-            list[str] | None,
-            options.text(
-                "Columns to leave out, such as those known only later"
-            ),
-        ] = None,
+        ignore: options.Ignore = None,
         group: Annotated[
             str | None,
             options.text(
@@ -244,7 +242,7 @@ class Tools:
                 "target": target,
                 "new_rows": new_rows and self._access.table(new_rows),
                 "new_sheet": new_sheet,
-                "ignore": ignore,
+                "ignore": [ignore] if isinstance(ignore, str) else ignore,
                 "group": group,
                 "time": time,
                 "metric": metric,

@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: SUL-1.0
 """What an assistant reads after a forecast, and when one can't be made."""
 
+import json
 import pathlib
+import re
 
 import pandas as pd
 import pytest
 
 from falak_ml.assistant import _forecasts
+from falak_ml.assistant import _look
+from falak_ml.forecast import autopilot
 from tests import assistant_work as work
 
 
@@ -92,3 +96,39 @@ def test_every_series_gets_its_total(run, tmp_path):
     assert totals["rows"][0][1] == pytest.approx(rows["north"], rel=0.02)
     day = _again(run, tmp_path, changes={"horizon": 1})["from_file"]
     assert len(day["forecast"]["rows"]) == 2 and "forecast_by_series" not in day
+
+
+def test_a_look_can_try_other_columns(tmp_path):
+    table = work.sales(60)
+    table["Delivered"] = table["Date"] + pd.Timedelta(3, "D")
+    table["Shift"] = "early"
+    path = tmp_path / "sales.csv"
+    table.to_csv(path, index=False)
+
+    def report(**options):
+        found = _look.look(str(path), None, None, **options)
+        return found["from_file"]["report"]
+
+    text = report()
+    assert "Dates: Date (" in text and "each: Store (" in text
+    text = report(date="delivered", series="shift")
+    assert "Dates: Delivered (you chose it)." in text
+    assert "One forecast for each: Shift (you chose it)." in text
+    assert "from 2026-01-04 to 2026-03-04." in text
+    assert "One series (you chose it)." in report(series=[])
+
+
+def test_the_examples_for_changes_are_true():
+    options = pytest.importorskip("falak_ml.assistant._options")
+    seen = {}
+    for option in (options.Changes, options.Edits):
+        text = option.__metadata__[0].description
+        for example in re.findall(r"\{.*?\}", text):
+            seen.update(json.loads(example))
+    data = work.sales(80, stores=["north"])
+    settings = autopilot.auto(
+        data, "1 week", pretrained=False, change={**work.QUICK, **seen}
+    ).settings
+    assert settings.level > 0.8 and settings.freq == "W-SUN"
+    assert settings.horizon == 4 and settings.combine == "mean"
+    assert settings.lowest == 0

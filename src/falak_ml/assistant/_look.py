@@ -90,15 +90,18 @@ def _roles(plan: _auto_plan.Plan) -> list[str]:
 
 
 def _plan(
-    frame: pd.DataFrame, target: str | None
+    frame: pd.DataFrame, named: dict[str, str | list[str]]
 ) -> tuple[list[str], list[str]]:
     """Tries the choices of an automatic forecast without training.
+
+    Args:
+        frame: Source table.
+        named: Columns that the user named, by their role.
 
     Returns:
         What a forecast would use, and the problems in the rows.
     """
-    fixed = {} if target is None else {"target": target}
-    plan = _auto_plan.Plan(fixed=fixed)
+    plan = _auto_plan.Plan(fixed=named)
     clean, skipped = _auto_plan.rows(plan, frame)
     count = clean.data["unique_id"].nunique()
     lines = [*_roles(plan), f"{count:,} series.", *_dates(clean)]
@@ -126,15 +129,26 @@ def _advice(source: str, sheet: str | None, columns: pd.DataFrame) -> list[str]:
     return [line for line in lines if line]
 
 
-def look(source: str, target: str | None, sheet: str | None) -> dict:
+def look(
+    source: str,
+    target: str | list[str] | None,
+    sheet: str | None,
+    *,
+    date: str | list[str] | None = None,
+    series: str | list[str] | None = None,
+) -> dict:
     """Reads a table and tells what a forecast would make of it."""
     frame = _files.read(source, sheet)
     lines = [f"{len(frame):,} rows and {frame.shape[1]:,} columns."]
     problems, question = [], None
-    if target is not None:
-        target = _words.match(target, frame)
+    named = {"target": target, "date": date, "series": series}
+    named = {
+        role: _words.named(names, frame)
+        for role, names in named.items()
+        if names is not None
+    }
     try:
-        found, problems = _plan(frame, target)
+        found, problems = _plan(frame, named)
         lines += found
     except ValueError as error:
         question = str(error)
