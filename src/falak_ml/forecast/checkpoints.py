@@ -27,6 +27,7 @@ _FACTORIES = {
     "toto1": catalog.toto1_model,
 }
 NAMES = frozenset(_FACTORIES)
+_LICENSE = "acknowledge_license"
 
 
 def _fingerprint(name, folder):
@@ -54,6 +55,14 @@ def _fingerprint(name, folder):
 def _canonical(value):
     """Distinguishes Boolean, integer and floating point settings."""
     return json.dumps(value, allow_nan=False, sort_keys=True)
+
+
+def _identity(settings):
+    """Leaves out the license answer, which older archives store as False."""
+    options = settings.get("options")
+    if isinstance(options, dict):
+        options = {k: v for k, v in options.items() if k != _LICENSE}
+    return _canonical({**settings, "options": options})
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -138,8 +147,8 @@ def resolve(
         if (
             isinstance(recipe, Checkpoint)
             and descriptor["name"] == recipe.name
-            and _canonical(descriptor["parameters"])
-            == _canonical(recipe.descriptor())
+            and _identity(descriptor["parameters"])
+            == _identity(recipe.descriptor())
         ):
             recipe.verify()
             return recipe

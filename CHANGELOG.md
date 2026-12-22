@@ -6,6 +6,10 @@
   rows for a test. That series gets [a forecast without a
   test](docs/staggered-predictor.md) and a warning. The error of
   `Predictor.fit_quantiles` now names the short series and `min_history`.
+- TimesFM 3 now asks for acknowledge_license=True for a local folder too, as it
+  did for the download, because Google's license covers local copies. The
+  TimesFM 3 and TiRex guides say who may use the weights and which model to take
+  for commercial work.
 
 ## 0.7.0
 

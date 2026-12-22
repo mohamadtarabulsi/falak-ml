@@ -118,7 +118,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`tabular_models`](../../src/falak_ml/forecast/tabular.py#L70) | Builds ordered candidates for Predictor.fit or backtesting. |
 | [`tbats`](../../src/falak_ml/forecast/classical.py#L375) | Build a trigonometric seasonal forecaster from the tbats package. |
 | [`ThetaFit`](../../src/falak_ml/forecast/theta.py#L139) | A fitted univariate model with states on the deseasonalized scale. |
-| [`timesfm3_model`](../../src/falak_ml/forecast/timesfm3.py#L157) | Uses the timesfm3_quantiles options to forecast the median. |
+| [`timesfm3_model`](../../src/falak_ml/forecast/timesfm3.py#L158) | Uses the timesfm3_quantiles options to forecast the median. |
 | [`timesfm3_quantiles`](../../src/falak_ml/forecast/timesfm3.py#L109) | Builds a TimesFM 3 forecaster for ordered quantile levels. |
 | [`timesfm_model`](../../src/falak_ml/forecast/timesfm.py#L216) | Builds a median forecaster for run() with timesfm_quantiles options. |
 | [`timesfm_quantiles`](../../src/falak_ml/forecast/timesfm.py#L157) | Builds a zero-shot quantile forecaster for dense, aligned panels. |

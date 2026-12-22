@@ -15,6 +15,8 @@ from falak_ml.forecast import _refine_heads
 from falak_ml.forecast import refine
 from falak_ml.forecast import timesfm3
 
+_LOCAL = {"checkpoint": pathlib.Path("."), "acknowledge_license": True}
+
 
 def _panel(horizon: int = 3) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Creates two series on a shared grid with one known feature."""
@@ -41,13 +43,14 @@ def _panel(horizon: int = 3) -> tuple[pd.DataFrame, pd.DataFrame]:
     [
         ({}, "acknowledge_license"),
         ({"acknowledge_license": 1}, "acknowledge_license"),
+        ({"checkpoint": pathlib.Path(".")}, "acknowledge_license"),
         ({"checkpoint": "other/repo"}, "pathlib.Path"),
         ({"revision": "main"}, "commit"),
         ({"checkpoint": pathlib.Path("."), "revision": "a" * 40}, "local"),
-        ({"checkpoint": pathlib.Path("."), "quantiles": None}, "required"),
-        ({"checkpoint": pathlib.Path("."), "joint": 1}, "boolean"),
-        ({"checkpoint": pathlib.Path("."), "device": "gpu"}, "device"),
-        ({"checkpoint": pathlib.Path("."), "batch_size": 0}, "positive"),
+        ({**_LOCAL, "quantiles": None}, "required"),
+        ({**_LOCAL, "joint": 1}, "boolean"),
+        ({**_LOCAL, "device": "gpu"}, "device"),
+        ({**_LOCAL, "batch_size": 0}, "positive"),
     ],
 )
 def test_settings(options: dict, message: str) -> None:
@@ -192,7 +195,11 @@ def test_native_reference(
         )
     levels = (0.9, 0.1, 0.5)
     predict = timesfm3.timesfm3_quantiles(
-        checkpoint, quantiles=levels, joint=joint, batch_size=1
+        checkpoint,
+        quantiles=levels,
+        acknowledge_license=True,
+        joint=joint,
+        batch_size=1,
     )
     actual = predict(history.iloc[::-1], future, freq="D")
     assert actual["quantile"].tolist() == list(levels) * len(future)
@@ -200,7 +207,9 @@ def test_native_reference(
         actual.prediction,
         expected[:, :, [8, 0, 4]].reshape(-1, 3)[::-1].ravel(),
     )
-    point = timesfm3.timesfm3_model(checkpoint, joint=joint, batch_size=1)
+    point = timesfm3.timesfm3_model(
+        checkpoint, acknowledge_license=True, joint=joint, batch_size=1
+    )
     result = point(history, future, freq="D")
     pd.testing.assert_frame_equal(
         result.drop(columns="prediction"), future[["unique_id", "ds"]]
@@ -214,16 +223,16 @@ def test_limit_and_shape(checkpoint: pathlib.Path) -> None:
     """Checks trained levels, model width, output shape and finiteness."""
     history, future = _panel()
     with pytest.raises(ValueError, match="checkpoint grid"):
-        timesfm3.timesfm3_quantiles(checkpoint, quantiles=(0.51,))(
-            history, future, freq="D"
-        )
+        timesfm3.timesfm3_quantiles(
+            checkpoint, quantiles=(0.51,), acknowledge_license=True
+        )(history, future, freq="D")
     features = {f"x{i}": i for i in range(15)}
     with pytest.raises(ValueError, match="variates"):
-        timesfm3.timesfm3_model(checkpoint, joint=True)(
-            history.assign(**features), future.assign(**features), freq="D"
-        )
+        timesfm3.timesfm3_model(
+            checkpoint, acknowledge_license=True, joint=True
+        )(history.assign(**features), future.assign(**features), freq="D")
     provider = pytest.importorskip("timesfm3")
-    point = timesfm3.timesfm3_model(checkpoint)
+    point = timesfm3.timesfm3_model(checkpoint, acknowledge_license=True)
     with mock.patch.object(
         provider.TimesFM3Forecaster, "predict_batch"
     ) as call:
@@ -243,7 +252,9 @@ def test_mismatched_weights(checkpoint: pathlib.Path) -> None:
     state["extra"] = next(iter(state.values())).clone()
     tensors.save_file(state, weights)
     with pytest.raises(ValueError, match="Weights do not match"):
-        timesfm3.timesfm3_model(checkpoint)(*_panel(), freq="D")
+        timesfm3.timesfm3_model(checkpoint, acknowledge_license=True)(
+            *_panel(), freq="D"
+        )
 
 
 def test_refine_local_only(tmp_path: pathlib.Path) -> None:
@@ -282,9 +293,9 @@ def test_refine_head(checkpoint: pathlib.Path, scope: str) -> None:
         )
         point = refine.finetuned_model(fit)
         predicted = point(history, future, freq="D")
-        original = timesfm3.timesfm3_model(checkpoint)(
-            history, future, freq="D"
-        )
+        original = timesfm3.timesfm3_model(
+            checkpoint, acknowledge_license=True
+        )(history, future, freq="D")
         quantiles = refine.finetuned_quantiles(fit)(history, future, freq="D")
     before = archive.load_file(checkpoint / "model.safetensors")
     after = archive.load_file(fit / "weights" / "model.safetensors")

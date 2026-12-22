@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Opens saved checkpoint fits as forecasters."""
 
+import functools
 import os
 import pathlib
 from typing import Any
@@ -28,7 +29,11 @@ _PREDICTORS = {
     ),
     "t0": (t0.t0_model, t0.t0_quantiles),
     "timesfm": (timesfm.timesfm_model, timesfm.timesfm_quantiles),
-    "timesfm3": (timesfm3.timesfm3_model, timesfm3.timesfm3_quantiles),
+    # The trainer has already asked for the license acknowledgement.
+    "timesfm3": tuple(
+        functools.partial(factory, acknowledge_license=True)
+        for factory in (timesfm3.timesfm3_model, timesfm3.timesfm3_quantiles)
+    ),
     "tirex": (_refine_tirex.point, _refine_tirex.distribution),
     "tirex2": (tirex.tirex2_model, tirex.tirex2_quantiles),
     "toto": (toto.toto_model, toto.toto_quantiles),

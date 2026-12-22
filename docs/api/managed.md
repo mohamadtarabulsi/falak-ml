@@ -21,7 +21,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`BatchSizeTest`](../../src/falak_ml/forecast/batch_size.py#L24) | Resource diagnostics for candidate minibatch sizes. |
 | [`Blend`](../../src/falak_ml/forecast/blends.py#L26) | Rolling estimates of ensemble performance and frozen final weights. |
 | [`blend`](../../src/falak_ml/forecast/blends.py#L146) | Combines complete runs with expanding, release-aware validation. |
-| [`checkpoint_model`](../../src/falak_ml/forecast/checkpoints.py#L97) | Binds a local foundation model for forecasting and predictor archives. |
+| [`checkpoint_model`](../../src/falak_ml/forecast/checkpoints.py#L106) | Binds a local foundation model for forecasting and predictor archives. |
 | [`Choice`](../../src/falak_ml/forecast/_choice.py#L16) | The evidence behind the deployed weights. Print it to read the reason. |
 | [`compact_predictor`](../../src/falak_ml/forecast/predictor_compact.py#L11) | Keeps ensemble members and any requested alternatives without refitting. |
 | [`compare`](../../src/falak_ml/forecast/compare.py#L112) | Estimates paired error gaps with a circular moving-block bootstrap. |

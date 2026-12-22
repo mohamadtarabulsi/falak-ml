@@ -4,11 +4,17 @@ Use Google's [PyTorch package](https://github.com/google-research/timesfm)
 to forecast a panel together or each series separately. Install from a
 checkout with `python -m pip install -e ".[timesfm3]"`.
 
-Read the [checkpoint license](https://huggingface.co/google/timesfm-3.0-pytorch)
-before requesting the weights. Google restricts use of this checkpoint to
-noncommercial, nonproduction purposes. Only set `acknowledge_license=True`
-after confirming that your use qualifies. The [TimesFM 2.5 guide](timesfm.md)
-covers Google's separately licensed 2.5 checkpoint.
+## Check that you may use the weights
+
+Google's [license](https://huggingface.co/google/timesfm-3.0-pytorch/blob/main/LICENSE)
+allows testing, evaluation and research that is not tied to commercial gain.
+It forbids commercial and production use, also of the forecasts: you may not
+base business decisions or work for clients on them. You may not pass on the
+weights. If your use qualifies, set `acknowledge_license=True`.
+
+For commercial use, take [TimesFM 2.5](timesfm.md), whose weights are under
+the Apache License 2.0, or
+[TimesFM 3 in BigQuery](https://cloud.google.com/bigquery/docs/timesfm-model#licensing).
 
 ## Compare median forecasts
 
@@ -70,17 +76,18 @@ The first call fetches `config.json` and `model.safetensors` from a
 [pinned revision](https://huggingface.co/google/timesfm-3.0-pytorch/tree/297aa8f81ab7e152fa70c00de64e2da596d50572).
 Pass a full commit hash as `revision` to select another revision, or a trusted
 `pathlib.Path` as `checkpoint` for a local directory with the same files.
-The checkpoint license also applies to local copies. Reuse the callable to
-keep the model in memory. Record the revision, device, forecast origin and
-series grouping with each comparison. A historical split cannot rule out
-overlap with pretraining data.
+The license also applies to a local copy, so set `acknowledge_license=True`
+there too. Reuse the callable to keep the model in memory. Record the
+revision, device, forecast origin and series grouping with each comparison. A
+historical split cannot rule out overlap with pretraining data.
 
 ## Train the output head on local history
 
-Use a local checkpoint directory only after checking the
-[research license](https://huggingface.co/google/timesfm-3.0-pytorch/blob/main/LICENSE).
-Keep the same terms with the derived weights. This example reserves the
-last 28 daily observations for four weekly forecasts.
+Training needs a local copy of the checkpoint. The
+[license](#check-that-you-may-use-the-weights) also covers the weights that
+you train from it. Do not pass them on to anyone, and do not use them or
+their forecasts commercially or in production. This example reserves the last
+28 daily observations for four weekly forecasts.
 
 ```python
 from pathlib import Path
@@ -106,9 +113,10 @@ fit = finetune_timesfm3(
     origin=panel.dates[-28],
     steps=10,
 )
+original = timesfm3_model(base, acknowledge_license=True)
 result = run(
     data,
-    {"base": timesfm3_model(base), "fitted": finetuned_model(fit)},
+    {"base": original, "fitted": finetuned_model(fit)},
     horizon=7,
     windows=4,
     step=7,
