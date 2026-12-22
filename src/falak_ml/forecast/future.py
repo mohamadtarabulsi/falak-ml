@@ -9,14 +9,15 @@ import pandas as pd
 
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import (
     Panel,
     _RESERVED,
     _calendar,
+    _column,
     _normalize,
-    _numbers,
     _timestamps,
 )
 
@@ -142,11 +143,18 @@ def _complete(rows, keys, names) -> np.ndarray:
         if not present.any():
             continue
         if name == "known_at":
-            releases = _timestamps(values[present])
-            if (releases >= rows.loc[present, "unique_id"].map(origins)).any():
-                raise ValueError("known_at must be strictly before origin")
+            releases = _column(
+                values[present], rows.loc[present, _KEYS], _timestamps
+            )
+            first = rows.loc[present, "unique_id"].map(origins)
+            late = releases[releases >= first]
+            if len(late):
+                raise _row_errors.late(
+                    rows.loc[late.index, _KEYS].assign(known_at=late),
+                    first[late.index],
+                )
         else:
-            _numbers(values[present])
+            _column(values[present], rows.loc[present, _KEYS])
     return complete
 
 
@@ -198,9 +206,9 @@ def missing_future(
     required = pd.MultiIndex.from_frame(plan.keys)
     supplied = pd.MultiIndex.from_frame(normalized[_KEYS])
     if supplied.has_duplicates or not supplied.isin(required).all():
-        raise ValueError("Duplicate or unexpected future keys")
-    complete = _complete(
-        rows.assign(unique_id=normalized["unique_id"]), plan.keys, names
-    )
+        raise _row_errors.mismatch(
+            normalized, plan.keys, "forecast.future_frame"
+        )
+    complete = _complete(rows.assign(**normalized[_KEYS]), plan.keys, names)
     missing = ~required.isin(supplied[complete])
     return plan.keys.loc[missing].reset_index(drop=True)

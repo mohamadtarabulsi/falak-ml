@@ -193,8 +193,8 @@ def test_empty_and_sparse():
         ({"promo": "nan"}, "finite"),
         ({"known_at": "tomorrow"}, "timestamp"),
         ({"y": 1}, "without y"),
-        ({"ds": "2025-02-11"}, "unexpected"),
-        ({"unique_id": "B"}, "unexpected"),
+        ({"ds": "2025-02-11"}, "1 day later than needed"),
+        ({"unique_id": "B"}, "No forecast for series B"),
     ],
 )
 def test_invalid_separate_future(bad, pattern):
@@ -209,7 +209,7 @@ def test_invalid_schema_and_overlapping_rows():
     """Rejects ambiguous keys, reserved fields and feature misspellings."""
     history = _history()
     rows = future_frame(history, 1)
-    with pytest.raises(ValueError, match="Duplicate"):
+    with pytest.raises(ValueError, match="More than one row for A on 2025"):
         missing_future(history, pd.concat([rows, rows]), horizon=1)
     with pytest.raises(ValueError, match="Missing future"):
         missing_future(history, rows, horizon=1, known=["promo"])

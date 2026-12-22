@@ -13,6 +13,7 @@ from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _origins
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _staggered_training as training_grids
 from falak_ml.forecast import _validation
@@ -30,7 +31,7 @@ def _features(frame, schema, schedule, horizon, windows, future):
     cols = [*_KEYS, *schema.known, "known_at"]
     if future is None:
         if schema.known and not windows:
-            raise ValueError("Expected future rows with known features")
+            raise _row_errors.absent(schema.known)
         return frame[cols] if schema.known else None
     source = read_data(future).reset_index(drop=True)
     if "y" in source:
@@ -44,12 +45,15 @@ def _features(frame, schema, schedule, horizon, windows, future):
                 schedule["unique_id"], schedule["origin"], strict=True
             )
             for date in _calendar(start, horizon, schema.freq)
-        ]
+        ],
+        names=_KEYS,
     )
     if not expected.equals(
         pd.MultiIndex.from_frame(extra.sort_values(_KEYS)[_KEYS])
     ):
-        raise ValueError("Expected exactly one row per future ID and date")
+        raise _row_errors.mismatch(
+            extra, expected.to_frame(index=False), "forecast.future_frame"
+        )
     if not schema.known:
         return None
     if schema.known_by_horizon:

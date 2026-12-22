@@ -171,10 +171,10 @@ def test_inputs_that_must_not_be_missing_still_stop_the_forecast(fitted):
     future = _future()
     future.loc[[4, 6], "temp"] = np.nan
     message = (
-        r"temp requires finite numeric values. Missing or published too late: "
-        r"temp in 2 of 12 future rows, first b on 2025-04-30. Fill in "
-        r'the values, or create the predictor with missing_inputs="fallback" '
-        r"to forecast such rows with a second model"
+        r"temp requires finite numeric values.* Missing or unreadable for b on "
+        r"2025-04-30 and 2025-05-02. Missing or published too late: temp in 2 "
+        r"of 12 future rows. Fill in the values, or create the predictor with "
+        r'missing_inputs="fallback" to forecast such rows with a second model'
     )
     for name in ("both", "main", "backup"):
         with pytest.raises(ValueError, match=message):
@@ -191,7 +191,7 @@ def test_inputs_that_must_not_be_missing_still_stop_the_forecast(fitted):
         (lambda rows: _late(rows, _START), "before origin. .* in 1 of 12"),
         (lambda rows: rows.drop(columns="promo"), "'promo'.*: promo in 12 of"),
         (lambda rows: rows.assign(y=1), "without y$"),
-        (lambda rows: rows.assign(promo="yes"), "finite numeric values$"),
+        (lambda rows: rows.assign(promo="yes"), "values.*'yes'(?!.*fallback)"),
     ],
 )
 def test_without_a_backup_the_error_names_the_rows(fitted, change, message):
@@ -339,7 +339,9 @@ def test_integer_steps_find_the_same_gaps():
     assert result.loc[result["fallback"], "ds"].tolist() == [122]
     plain = forecast.Predictor(4, freq=1, known=["promo"], metric="mae")
     plain.fit(train, _models(), windows=2)
-    with pytest.raises(ValueError, match="1 of 12 future rows, first b on 122"):
+    with pytest.raises(
+        ValueError, match="row for b on 122.* 1 of 12 future rows"
+    ):
         plain.predict(future.drop(index=6))
 
 

@@ -13,6 +13,7 @@ from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _output
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _side_by_side
@@ -193,7 +194,7 @@ class LocalMember:
         result = self.make_future_dataframe(steps)
         if future is None:
             if self.known:
-                raise ValueError("Expected future rows with known features")
+                raise _row_errors.absent(self.known)
             inputs = result
         else:
             inputs = self._schema.future(future, result, self.origin)

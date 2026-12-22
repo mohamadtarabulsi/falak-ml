@@ -89,7 +89,7 @@ def test_future_grid_validation(fitted):
     """Errors in one side of a mixed panel must remain visible."""
     mixed = pd.concat([_series("a"), _series("z")], ignore_index=True)
     future = fitted.make_future_dataframe(mixed)
-    with pytest.raises(ValueError, match="Future IDs"):
+    with pytest.raises(ValueError, match="No row for z on 2023-03-02 to"):
         fitted.predict_panel(mixed, future.assign(unique_id="a"))
     with pytest.raises(ValueError, match="cannot contain"):
         fitted.predict_panel(mixed, future.assign(y=0.0))

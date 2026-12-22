@@ -9,7 +9,8 @@ import re
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast import _frequencies, _validation
+from falak_ml.forecast import _frequencies, _row_errors, _validation
+from falak_ml.forecast._panel_ids import series_ids as _series_ids
 from falak_ml.forecast._panel_numbers import numeric_column as _numbers
 from falak_ml.forecast._shared import times as _times
 from falak_ml.forecast.data import DataSource, read_data
@@ -25,19 +26,24 @@ _RESERVED = frozenset(
 )
 
 
+def _iso(value: object) -> bool:
+    """Tells whether a value can only be read as one date."""
+    if isinstance(value, str):
+        return re.match(r"^\d{4}-?\d{2}-?\d{2}", value) is not None
+    return isinstance(value, (datetime.date, np.datetime64))
+
+
 def _timestamps(values: pd.Series) -> pd.Series:
     """Parses ISO timestamps and removes the zone after conversion to UTC."""
     message = f"{values.name} requires complete ISO timestamps"
     typed = pd.api.types.is_datetime64_any_dtype(values)
-    if not typed and not all(
-        isinstance(value, (datetime.date, np.datetime64))
-        or isinstance(value, str)
-        and re.match(r"^\d{4}-?\d{2}-?\d{2}", value)
-        for value in values
-    ):
+    odd = [] if typed else [value for value in values if not _iso(value)]
+    if odd:
         if values.name == "ds" and pd.api.types.is_integer_dtype(values.dtype):
             message += ". For integer steps pass freq=1 to Predictor "
             message += "or convert them with forecast.StepIndex"
+        elif values.name == "ds":
+            message += f" such as 2025-01-31, not {odd[0]!r}"
         raise ValueError(message)
     try:
         # Parsing an existing datetime array can box every timestamp.
@@ -54,33 +60,6 @@ def _timestamps(values: pd.Series) -> pd.Series:
     if stamps.isna().any():
         raise ValueError(message)
     return stamps
-
-
-def _series_ids(data: pd.DataFrame) -> pd.Series | str:
-    """Prevents missing IDs and collisions when converting IDs to text."""
-    if "unique_id" not in data:
-        return "series"
-    ids = data["unique_id"]
-    if isinstance(ids.dtype, pd.CategoricalDtype):
-        ids = ids.astype(object)
-    kind = pd.api.types.infer_dtype(ids, skipna=False)
-    if kind not in {"string", "integer"} or (
-        isinstance(ids.dtype, pd.api.extensions.ExtensionDtype)
-        and ids.isna().any()
-    ):
-        raise ValueError("unique_id must contain only strings or only integers")
-    text = ids if kind == "string" and ids.dtype == object else ids.astype(str)
-    # Dense blocks need one string check per run of equal labels. Avoid a
-    # full change scan for unsorted or date-major input.
-    labels = text.to_numpy()
-    if len(labels) > 1 and labels[0] == labels[1]:
-        labels = labels[np.r_[True, labels[1:] != labels[:-1]]]
-    if any(
-        not key or key.strip() != key or not key.isprintable()
-        for key in pd.unique(labels)
-    ):
-        raise ValueError("Expected nonempty unique_id without outer whitespace")
-    return text
 
 
 def _calendar(start: pd.Timestamp, count: int, freq: str) -> pd.DatetimeIndex:
@@ -130,8 +109,12 @@ def _check_rows(
     frame: pd.DataFrame, freq: str, allow_unequal_starts: bool = False
 ) -> pd.DatetimeIndex:
     """Checks both each series' calendar and alignment across series."""
-    if frame.duplicated(_KEYS).any():
-        raise ValueError("Duplicate (unique_id, ds) observations")
+    repeated = frame.duplicated(_KEYS)
+    if repeated.any():
+        raise ValueError(
+            "Duplicate (unique_id, ds) observations: "
+            f"{_row_errors.rows(frame[repeated])}"
+        )
     dates = pd.DatetimeIndex(frame["ds"].unique()).sort_values()
     calendar = _calendar(dates[0], len(dates) + 1, freq)
     if allow_unequal_starts:
@@ -141,13 +124,16 @@ def _check_rows(
         expected = (len(dates) - dates.get_indexer(starts)).sum()
         if not dates.equals(calendar[:-1]) or len(frame) != expected:
             raise ValueError(
-                f"Each series needs a dense calendar at {freq} and common end"
+                f"Each series needs a dense calendar at {freq} and common "
+                "end. "
+                + _row_errors.broken(frame, calendar[:-1], together=False)
             )
     elif not dates.equals(calendar[:-1]) or frame["unique_id"].nunique() * len(
         dates
     ) != len(frame):
         raise ValueError(
-            f"Every series needs the same dense calendar at {freq}"
+            f"Every series needs the same dense calendar at {freq}. "
+            + _row_errors.broken(frame, calendar[:-1], together=True)
         )
     return calendar
 
@@ -272,14 +258,20 @@ class Panel:
         selected = self._rows["ds"].between(dates[0], dates[-1])
         future = self._rows.loc[selected, columns]
         if len(future) != len(dates) * self._rows["unique_id"].nunique():
-            raise ValueError(
-                "Missing known covariates through forecast horizon"
-            )
-        if (history["known_at"] >= origin).any() or (
-            future["known_at"] >= origin
-        ).any():
-            raise ValueError("known_at must be strictly before origin")
+            raise _row_errors.short(origin, dates[-1], self._rows["ds"].max())
+        for rows in (future, history):
+            late = rows["known_at"] >= origin
+            if late.any():
+                raise _row_errors.late(rows[late], origin)
         return future
+
+
+def _column(values: pd.Series, keys, read=_numbers) -> pd.Series:
+    """Reads a column and names the rows that stop it."""
+    try:
+        return read(values)
+    except ValueError as error:
+        raise _row_errors.unreadable(error, values, keys) from error
 
 
 def _normalize(
@@ -309,11 +301,11 @@ def _normalize(
     columns = {
         "unique_id": _series_ids(data),
         "ds": _timestamps(data["ds"]),
-        "y": _numbers(data["y"]),
-        **{key: _numbers(data[key]) for key in columns_requested},
     }
+    for key in ("y", *columns_requested):
+        columns[key] = _column(data[key], columns)
     if known:
-        columns["known_at"] = _timestamps(data["known_at"])
+        columns["known_at"] = _column(data["known_at"], columns, _timestamps)
     return pd.DataFrame(columns)
 
 
@@ -369,7 +361,10 @@ def prepare(
     if not complete:
         size = frame.loc[observed, "ds"].nunique()
         if not size or not observed.equals(frame["ds"] < calendar[size]):
-            raise ValueError("Each series needs a common nonempty prefix of y")
+            raise ValueError(
+                "Each series needs a common nonempty prefix of y. "
+                + _row_errors.unlabeled(frame)
+            )
     if common_start is not None and common_start >= calendar[size]:
         raise ValueError("Each series needs a nonempty observed history")
     if ordered and complete and "available_at" not in data:

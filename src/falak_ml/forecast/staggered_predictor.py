@@ -15,11 +15,11 @@ from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast import objects
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_validation as splits
-from falak_ml.forecast import _ragged, _short_series
+from falak_ml.forecast import _ragged, _row_errors, _short_series
 from falak_ml.forecast import _staggered_archive
 from falak_ml.forecast._predictor_local import needs_panel
 from falak_ml.forecast.data import DataSource, read_data
-from falak_ml.forecast.panel import _series_ids, _timestamps
+from falak_ml.forecast.panel import _normalize, _series_ids, _timestamps
 from falak_ml.forecast.predictor import Predictor
 
 
@@ -246,7 +246,10 @@ class StaggeredPredictor:
             source = source.assign(unique_id=_series_ids(source))
             expected = {key for ids in groups for key in ids}
             if set(source["unique_id"]) != expected:
-                raise ValueError("Future IDs must match the fitted target IDs")
+                raise _row_errors.mismatch(
+                    _normalize(source.assign(y=0.0), ()),
+                    self.make_future_dataframe(),
+                )
         parts = []
         for ids, predictor in groups.items():
             active = _active(predictor, ids)

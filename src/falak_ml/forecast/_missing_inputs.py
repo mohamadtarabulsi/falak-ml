@@ -174,12 +174,12 @@ def explained(config, source: pd.DataFrame | None, grid: abc.Callable):
             raise
         names = [name for name in config.known if lost[name].any()]
         listed = ", ".join(names or config.known)
+        text = str(error).removesuffix(".")  # It names the rows already.
         raise ValueError(
-            f"{error}. Missing or published too late: {listed} in "
-            f"{every.sum()} of {len(dates)} future rows, first "
-            f"{tables.first(dates[every])}. Fill in the values, or create the "
-            'predictor with missing_inputs="fallback" to forecast such rows '
-            "with a second model"
+            f"{text}. Missing or published too late: {listed} in "
+            f"{every.sum()} of {len(dates)} future rows. Fill in the values, "
+            'or create the predictor with missing_inputs="fallback" to '
+            "forecast such rows with a second model"
         ) from error
 
 

@@ -136,7 +136,7 @@ def test_future_checked_per_group_and_restored(tmp_path):
     pd.testing.assert_frame_equal(
         restored.predict(future.sample(frac=1, random_state=1)), point
     )
-    with pytest.raises(ValueError, match="Future IDs"):
+    with pytest.raises(ValueError, match="No row for "):
         fit.predict(future.iloc[2:])
     future.loc[0, "known_at"] = future.loc[0, "ds"]
     with pytest.raises(ValueError, match="known_at|published|known"):

@@ -257,9 +257,9 @@ def test_update_accepts_a_new_batch_of_unreleased_labels():
 def test_invalid_inputs_and_unseen_categories():
     reg = grouped.fit_grouped_regression(_history(), groups=[_PROMO], horizon=2)
     future = _future()
-    with pytest.raises(ValueError, match="before the origin"):
+    with pytest.raises(ValueError, match="before origin"):
         reg.predict(future=future.assign(known_at=_DATE[10]))
-    with pytest.raises(ValueError, match="expected IDs"):
+    with pytest.raises(ValueError, match="No row for "):
         reg.predict(future=future.iloc[1:])
     with pytest.raises(ValueError, match="blank"):
         reg.predict(future=future.assign(y=1))

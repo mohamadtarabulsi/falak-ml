@@ -39,6 +39,7 @@ A zero is a supplied value. A missing key, a genuine null or a blank CSV field
 puts the date on the list once. With `known` set, every selected numeric field
 and the row's `known_at` count. Malformed numbers, invalid timestamps, missing
 columns on a nonempty table, duplicate keys and unexpected dates raise errors.
+The [message](#read-the-message-for-a-wrong-plan) names the series and dates.
 Every supplied release must be **strictly before the first forecast date** of
 its series, even on later leads. This check covers the submitted future inputs.
 The runner checks historical releases again at each backtest origin.
@@ -59,6 +60,37 @@ If a value can't arrive in time, [keep a backup model ready](missing-inputs.md).
   Both helpers accept the same sources as `forecast.read_data`. Returned keys
   are always string IDs and timezone-naive UTC timestamps. When no ID is
   supplied, the default name is `series`.
+
+## Read the message for a wrong plan
+
+`missing_future`, `forecast.run` and every `predict` check the same things. A
+wrong plan stops with the series and dates to repair, before any model runs.
+
+```python
+wrong = plan.assign(ds=plan["ds"] + pd.Timedelta(hours=6))
+try:
+    forecast.missing_future(history, wrong, horizon=2, known=["promo"])
+except ValueError as error:
+    print(error)
+# Expected exactly one row per future ID and date. Every ds of store-7 is
+# 6 hours later than needed. store-7 starts on 2025-02-10 06:00:00, but its
+# first forecast date is 2025-02-10. Dates with a time zone count in UTC.
+# Remove the zone with ds.dt.tz_localize(None) if your dates are plain calendar
+# days.
+```
+
+| Mistake in the plan | What the message tells you |
+| --- | --- |
+| A missing or repeated row | The series and dates without a row or with several |
+| A date outside the forecast | The series, the date and the range the forecast covers |
+| Every date shifted | By how much, with the first date you sent and the one needed |
+| An unknown series | Its name, some names the forecast covers, and lost leading zeros |
+| A blank or a word in a number column | The column, series, date and value |
+| A value published too late | Its `known_at` and the first forecast date |
+
+A plan for the whole year has more dates than the forecast needs. Cut it down
+with `dates.merge(year, how="left")`, where `dates` comes from `future_frame` or
+`make_future_dataframe`. Integer IDs match text IDs with the same digits.
 
 ## Different endpoints
 

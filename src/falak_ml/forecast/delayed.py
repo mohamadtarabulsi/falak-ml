@@ -10,10 +10,11 @@ from falak_ml.forecast import _delayed_grid
 from falak_ml.forecast import _delayed_io
 from falak_ml.forecast import _horizon_features
 from falak_ml.forecast import _origins
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import objects
 from falak_ml.forecast import staggered
 from falak_ml.forecast.data import DataSource, read_data
-from falak_ml.forecast.panel import _series_ids
+from falak_ml.forecast.panel import _normalize, _series_ids
 from falak_ml.forecast.regression import _Regression, regression
 
 
@@ -81,8 +82,9 @@ class DelayedPredictor:
             future = read_data(future).reset_index(drop=True)
             future["unique_id"] = _series_ids(future)
             if set(future["unique_id"]) != set(grid.bridges.index):
-                raise ValueError(
-                    "Expected future rows for exactly the fitted IDs"
+                raise _row_errors.mismatch(
+                    _normalize(future.assign(y=0.0), ()),
+                    self.make_future_dataframe(),
                 )
         parts = []
         for gap, member in state.members.items():

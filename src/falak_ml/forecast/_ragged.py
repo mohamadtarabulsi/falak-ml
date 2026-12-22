@@ -9,6 +9,7 @@ import pandas as pd
 
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _sample_weights
 from falak_ml.forecast import data as inputs
 from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
@@ -97,8 +98,7 @@ class Schema:
         ends = np.repeat(lengths.cumsum(), lengths)
         if not np.array_equal(frame["ds"], dates[index - ends - 1]):
             raise _calendar_errors.uneven(frame)
-        if self.known and (frame["known_at"] >= dates[-1]).any():
-            raise ValueError("known_at must be strictly before origin")
+        self._released(frame, dates[-1])
         if "available_at" in source:
             releases = _timestamps(source.loc[frame.index, "available_at"])
             if (releases < frame["ds"]).any() or (releases >= dates[-1]).any():
@@ -116,6 +116,13 @@ class Schema:
             raise ValueError("Static features must be constant within each ID")
         return frame.reset_index(drop=True)
 
+    def _released(self, frame: pd.DataFrame, origin: pd.Timestamp) -> None:
+        """Requires publication of every selected feature before origin."""
+        if self.known:
+            late = frame["known_at"] >= origin
+            if late.any():
+                raise _row_errors.late(frame[late], origin)
+
     def future(
         self,
         data: inputs.DataSource,
@@ -127,6 +134,8 @@ class Schema:
         source = inputs.read_data(data).reset_index(drop=True)
         if "y" in source:
             raise ValueError("Expected distinct future columns without y")
+        if source.empty:
+            raise _row_errors.mismatch(expected[:0], expected)
         if self.known_by_horizon:
             frame = horizon_features.future(
                 source, expected, self.known, self.known_by_horizon, leads
@@ -135,9 +144,8 @@ class Schema:
             frame = _normalize(source.assign(y=0.0), self.known)
         frame = frame.sort_values(_KEYS, ignore_index=True)
         if not frame[_KEYS].equals(expected):
-            raise ValueError("Expected exactly one row per future ID and date")
-        if self.known and (frame["known_at"] >= origin).any():
-            raise ValueError("known_at must be strictly before origin")
+            raise _row_errors.mismatch(frame, expected)
+        self._released(frame, origin)
         return frame
 
     def keys(
@@ -151,7 +159,7 @@ class Schema:
         supplied = pd.MultiIndex.from_frame(frame[_KEYS])
         required = pd.MultiIndex.from_frame(expected)
         if not supplied.is_unique or not supplied.isin(required).all():
-            raise ValueError("Duplicate or unexpected future keys")
+            raise _row_errors.mismatch(frame, expected)
         return expected.loc[~required.isin(supplied)].reset_index(drop=True)
 
 

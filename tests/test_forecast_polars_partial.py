@@ -156,7 +156,7 @@ def test_known_at_per_origin(tmp_path):
     invalid = values.with_columns(known_at=pl.lit(40))
     with pytest.raises(ValueError, match="strictly before"):
         stream.predict(invalid)
-    with pytest.raises(ValueError, match="selected IDs"):
+    with pytest.raises(ValueError, match="No forecast for series b, c"):
         stream.predict(values, ids=["a"])
     expected = stream.predict(values.lazy())
     path = tmp_path / "known.falak"

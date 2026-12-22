@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, TypeAlias
 
 from falak_ml.forecast import (
     _polars_calendar,
+    _polars_errors,
     polars_alignment,
     polars_grid,
     polars_source,
@@ -296,19 +297,16 @@ def read(
         )
     if checkpoint and "available_at" not in frame:
         raise ValueError("Checkpoint requires original available_at")
-    frame = frame.with_columns(
-        identifiers(frame),
-        _times(frame["ds"], freq),
-        *(_numbers(frame[key]) for key in known),
-    )
+    frame = frame.with_columns(identifiers(frame), _times(frame["ds"], freq))
     if frame["ds"].null_count():
         raise ValueError("Missing ds timestamps")
+    frame = frame.with_columns(
+        _polars_errors.column(_numbers, frame, key) for key in known
+    )
     if known:
         frame = frame.with_columns(_times(frame["known_at"], freq))
-        if not allow_missing and any(
-            frame[key].null_count() for key in (*known, "known_at")
-        ):
-            raise ValueError("Missing known or known_at values")
+        if not allow_missing:
+            _polars_errors.complete(frame, known)
     if not future:
         frame = _history(frame, fields, freq)
     return polars_alignment.ordered(frame)
@@ -343,7 +341,11 @@ def _uniform(start: int, length: int, freq: str | int) -> pl.Series:
 
 
 def calendar(
-    dates: pl.Series, count: int, horizon: int, freq: str | int
+    dates: pl.Series,
+    count: int,
+    horizon: int,
+    freq: str | int,
+    frame: pl.DataFrame | None = None,
 ) -> pl.Series:
     """Construct a regular grid in UTC or integer ticks."""
     engine = _library("polars")
@@ -355,8 +357,12 @@ def calendar(
     else:
         ticks = schedule.grid(start, length)
         grid = engine.Series("ds", ticks, engine.Int64).cast(dates.dtype)
-    if not grid.head(len(dates)).equals(dates):
-        raise ValueError("Expected a regular calendar matching freq")
+    regular = grid.head(len(dates))
+    if not regular.equals(dates):
+        error = ValueError("Expected a regular calendar matching freq")
+        if frame is None:
+            raise error
+        raise _polars_errors.misaligned(error, frame, regular)
     return grid
 
 
@@ -367,13 +373,16 @@ def align(frame: pl.DataFrame, freq: str | int, horizon: int) -> Panel:
     if layout is None:
         dates = frame["ds"].unique().sort()
         step = dates.search_sorted(frame["ds"]).cast(engine.Int64)
-        count = polars_alignment.common_end(
-            frame["unique_id"], step, frame["y"].is_not_null(), len(dates)
-        )
+        try:
+            count = polars_alignment.common_end(
+                frame["unique_id"], step, frame["y"].is_not_null(), len(dates)
+            )
+        except ValueError as error:
+            raise _polars_errors.misaligned(error, frame) from error
     else:
         dates, step = layout
         count = len(dates)
-    grid = calendar(dates, count, horizon, freq)
+    grid = calendar(dates, count, horizon, freq, frame)
     # The same publication delay may cross different numbers of months.
     uniform = layout is not None and _polars_calendar.parse(freq) is None
     release = polars_grid.releases(

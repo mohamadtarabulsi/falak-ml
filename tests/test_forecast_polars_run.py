@@ -119,8 +119,12 @@ def test_fitted_plans():
     assert not fitted.predict(changed).equals(expected)
     with pytest.raises(ValueError, match="known_at"):
         fitted.predict(plan.with_columns(known_at=pl.lit(_day(14))))
-    for invalid in (None, plan.head(1), pl.concat([plan, plan])):
-        with pytest.raises(ValueError, match="fitted grid"):
+    for invalid, message in (
+        (None, "append these rows to the data with an empty y"),
+        (plan.head(1), "No row for 002 on 2025-01-15"),
+        (pl.concat([plan, plan]), "More than one row for 002 on 2025-01-15"),
+    ):
+        with pytest.raises(ValueError, match=message):
             fitted.predict(invalid)
 
 
@@ -268,7 +272,7 @@ def test_bad_options_and_coverage():
             fit_polars(data, horizon=1, known=known)
     with pytest.raises(ValueError, match="Missing columns"):
         fit_polars(data.drop("known_at"), horizon=2, known=("promotion",))
-    with pytest.raises(ValueError, match="fitted grid"):
+    with pytest.raises(ValueError, match="append these rows"):
         polars_run(data, horizon=1, windows=1, known=("promotion",))
     with pytest.raises(ValueError, match="requires selected"):
         fit_polars(data, horizon=1).predict(data)

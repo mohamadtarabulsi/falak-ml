@@ -12,6 +12,7 @@ import pandas as pd
 
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _predictor_minimum
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _validation
 from falak_ml.forecast.calendar_lags import seasonal_period
 from falak_ml.forecast.data import DataSource, read_data
@@ -181,7 +182,7 @@ class ShortSeries:
         """Requires inputs for the baseline series as well."""
         keys = _normalize(future.assign(y=0.0), ())[_KEYS]
         if not keys.sort_values(_KEYS, ignore_index=True).equals(self.grid()):
-            raise ValueError("Expected exactly one row per future ID and date")
+            raise _row_errors.mismatch(keys, self.grid())
 
 
 def panel(fit) -> pd.DataFrame:

@@ -100,9 +100,9 @@ def test_extension_with_known_features():
     assert fit.predict(future.reverse(), horizon=leads).equals(
         reference.tail(1)
     )
-    with pytest.raises(ValueError, match="grid"):
+    with pytest.raises(ValueError, match="columns unique_id, ds, promo"):
         fit.predict(horizon=leads)
-    with pytest.raises(ValueError, match="grid"):
+    with pytest.raises(ValueError, match="No row for series on"):
         fit.predict(future.tail(1), horizon=leads)
     with pytest.raises(ValueError, match="strictly before"):
         fit.predict(

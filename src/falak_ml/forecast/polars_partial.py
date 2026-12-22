@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from falak_ml.forecast import objects
 from falak_ml.forecast import (
+    _polars_errors,
     polars_callbacks,
     polars_horizon,
     polars_input,
@@ -248,11 +249,13 @@ class IncrementalPolars:
                 plan.freq,
                 future=True,
                 allow_missing=bool(plan.known_by_horizon),
+                empty=True,
             )
             if set(future["unique_id"]) != {
                 key for model in models for key in _ids(model)
             }:
-                raise ValueError("Expected future rows for the selected IDs")
+                needed = self.make_future_dataframe(ids=ids, horizon=horizon)
+                raise _polars_errors.mismatch(future, needed)
         predictions = []
         for model in models:
             values = None

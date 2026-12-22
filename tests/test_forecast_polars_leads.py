@@ -83,7 +83,8 @@ def test_sparse_plans(strategy):
     assert polars_run(_data().vstack(full), windows=2, **opts).future.equals(
         expected
     )
-    with pytest.raises(ValueError, match="fitted grid"):
+    first = "33" if strategy != "recursive" else "32 to 35"
+    with pytest.raises(ValueError, match=f"No row for series on {first}"):
         fit.predict(compact.tail(1))
     late = full.with_columns(
         known_at=pl.when(pl.col("ds") == 32).then(32).otherwise("known_at")

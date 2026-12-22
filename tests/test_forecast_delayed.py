@@ -121,7 +121,7 @@ def test_unreleased_tail_cannot_affect_fit_or_save(tmp_path, strategy):
     pd.testing.assert_frame_equal(expected, restored.predict(future=future))
     with pytest.raises(ValueError, match="known_at"):
         restored.predict(future=future.assign(known_at=_ORIGIN))
-    with pytest.raises(ValueError, match="fitted IDs"):
+    with pytest.raises(ValueError, match="No row for a on"):
         restored.predict(future=future.loc[future.unique_id == "b"])
     with pytest.raises(ValueError, match="y"):
         restored.predict(future=future.assign(y=0))

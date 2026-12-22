@@ -16,6 +16,7 @@ import pandas as pd
 
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _prediction_hooks as hooks
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import transfer
 from falak_ml.forecast._fitted_model import FittedRegression
 from falak_ml.forecast._transformed_regression import (
@@ -272,8 +273,8 @@ class IncrementalRegression:
         if frame is not None and set(frame["unique_id"]) != {
             key for s in states for key in _base(s)._ids
         }:
-            raise ValueError(
-                "Expected future rows for exactly the selected IDs"
+            raise _row_errors.mismatch(
+                frame, self.make_future_dataframe(horizon, ids=ids)
             )
         batches = []
         for state in states:

@@ -12,6 +12,7 @@ from falak_ml.forecast import _predictor_inputs as inputs
 from falak_ml.forecast import _predictor_selection as selection
 from falak_ml.forecast import _predictor_transfer
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _short_series
 from falak_ml.forecast import _validation
@@ -211,21 +212,25 @@ def grid(
     config: fitting.Config, fit: fitting.Fit, history: DataSource
 ) -> pd.DataFrame:
     """Builds a future covariate template for the supplied histories."""
-    frame = _released(config, fit, history)
+    return _future(_released(config, fit, history), config)
+
+
+def _future(frame: pd.DataFrame, config: fitting.Config) -> pd.DataFrame:
+    """Lists the forecast dates after a history with one final date."""
     dates = _calendar(frame["ds"].max(), config.horizon + 1, config.freq)
     return pd.MultiIndex.from_product(
         [frame["unique_id"].unique(), dates[1:]], names=["unique_id", "ds"]
     ).to_frame(index=False)
 
 
-def _plans(future: DataSource, frame: pd.DataFrame) -> pd.DataFrame:
+def _plans(future: DataSource, frame: pd.DataFrame, config) -> pd.DataFrame:
     """Validates ID coverage before slicing by current or new membership."""
     source = read_data(future).reset_index(drop=True)
     if "y" in source:
         raise ValueError("Future inputs cannot contain y")
     keys = _normalize(source.assign(y=0.0), ())
     if set(keys["unique_id"]) != set(frame["unique_id"]):
-        raise ValueError("Future IDs must match history")
+        raise _row_errors.mismatch(keys, _future(frame, config))
     source["unique_id"] = keys["unique_id"]
     return source
 
@@ -242,7 +247,7 @@ def issue(
     requested = selection.names(fit, models)
     fit = selection.select(fit, requested)
     frame = _released(config, fit, history)
-    plans = None if future is None else _plans(future, frame)
+    plans = None if future is None else _plans(future, frame, config)
     current = frame["unique_id"].isin(fit.history["unique_id"].unique())
     parts = []
     for mask in (current, ~current):

@@ -13,6 +13,7 @@ from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _prediction_hooks as hooks
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _retained
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _validation
 from falak_ml.forecast import pooled_features
 from falak_ml.forecast import transfer as _transfer
@@ -252,7 +253,7 @@ class FittedRegression:
                 result if future is None else future, result, self.origin, leads
             )
         elif self._schema.known:
-            raise ValueError("Expected future rows with known features")
+            raise _row_errors.absent(input_scales.supplied(self._schema).known)
         return self._predict_frame(
             inputs, leads, dates, before_predict, after_predict
         )

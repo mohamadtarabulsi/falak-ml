@@ -148,7 +148,7 @@ def test_mixed_arrival_keys_and_callbacks():
     pd.testing.assert_frame_equal(
         missing, dates.iloc[1::2].reset_index(drop=True)
     )
-    with pytest.raises(ValueError, match="unexpected"):
+    with pytest.raises(ValueError, match="No forecast for series 1"):
         stream.get_missing_future(dates, 3, ids=[2])
     seen = []
 

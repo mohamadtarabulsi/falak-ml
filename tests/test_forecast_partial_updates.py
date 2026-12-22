@@ -87,7 +87,7 @@ def test_only_released_features_per_origin():
     pd.testing.assert_frame_equal(
         only, predictions.iloc[:2][["unique_id", "ds"]]
     )
-    with pytest.raises(ValueError, match="exactly the selected IDs"):
+    with pytest.raises(ValueError, match="row per future ID"):
         stream.predict(2, future=future, ids=[2])
     with pytest.raises(ValueError, match="known_at"):
         stream.predict(2, future=future.assign(known_at="2025-01-25"))

@@ -7,7 +7,12 @@ from collections import abc
 import dataclasses
 from typing import TYPE_CHECKING
 
-from falak_ml.forecast import polars_input, polars_options, polars_state
+from falak_ml.forecast import (
+    _polars_errors,
+    polars_input,
+    polars_options,
+    polars_state,
+)
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
@@ -92,5 +97,8 @@ def missing(
         future, polars_input.Columns(), freq, future=True, empty=True
     ).select(_KEYS)
     if present.is_duplicated().any():
-        raise ValueError("Duplicate future keys")
+        raise ValueError(
+            "Duplicate future keys. More than one row for "
+            f"{_polars_errors.repeated(present)}"
+        )
     return required.join(present, on=_KEYS, how="anti").sort(_KEYS)

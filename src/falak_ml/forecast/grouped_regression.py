@@ -13,7 +13,7 @@ from sklearn import base, linear_model, pipeline, preprocessing
 
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _grouped_design as design
-from falak_ml.forecast import _grouped_archive, _validation
+from falak_ml.forecast import _grouped_archive, _row_errors, _validation
 from falak_ml.forecast import objects
 from falak_ml.forecast._grouped_design import LagGroup
 from falak_ml.forecast.data import DataSource, read_data
@@ -118,9 +118,7 @@ class FittedGroupedRegression:
             self._history, expected if future is None else future, self._config
         )
         if not raw[_KEYS].equals(expected):
-            raise ValueError(
-                "Future rows must match the expected IDs and dates"
-            )
+            raise _row_errors.mismatch(raw, expected)
         if "y" in raw and raw.y.notna().any():
             raise ValueError("Future labels must be blank")
         if self._config.inputs:
@@ -128,10 +126,9 @@ class FittedGroupedRegression:
             if not required.issubset(raw.columns):
                 raise ValueError("Future rows need all inputs and known_at")
             raw["known_at"] = _timestamps(raw["known_at"])
-            if (raw.known_at >= self.origin).any():
-                raise ValueError(
-                    "Future inputs must be known before the origin"
-                )
+            late = raw.known_at >= self.origin
+            if late.any():
+                raise _row_errors.late(raw[late], self.origin)
         raw["y"] = np.nan
         raw["available_at"] = pd.Series(
             pd.NaT, index=raw.index, dtype="datetime64[ns]"

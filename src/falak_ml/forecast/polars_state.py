@@ -12,6 +12,8 @@ import numpy as np
 from falak_ml.forecast import (
     _polars_calendar,
     _horizon_features,
+    _polars_errors,
+    _row_errors,
     polars_alignment,
     polars_dates,
     polars_grid,
@@ -301,21 +303,22 @@ class State:
                 plan.freq,
                 future=True,
                 allow_missing=bool(plan.known_by_horizon),
+                empty=True,
             )
         )
-        if values is None or not values.select(_KEYS).equals(
-            grid.select(_KEYS)
-        ):
-            raise ValueError("Need future rows for exactly the fitted grid")
+        if values is None or (future is None and values.is_empty()):
+            raise _row_errors.absent(known, appended=True)
+        if not values.select(_KEYS).equals(grid.select(_KEYS)):
+            raise _polars_errors.mismatch(values, grid)
         grid = plan.mask(grid.hstack(values.select(*known, "known_at")))
-        if any(grid[key].null_count() for key in (*known, "known_at")):
-            raise ValueError("Missing known or known_at values")
+        _polars_errors.complete(grid, known)
         ignored = [lead for lead, names in plan.known_by_horizon if not names]
-        if (
+        late = grid.filter(
             (grid["known_at"] >= grid["origin"])
             & ~grid["horizon"].is_in(ignored)
-        ).any():
-            raise ValueError("known_at must be strictly before origin")
+        )
+        if late.height:
+            raise _polars_errors.late(late)
         return grid
 
 
@@ -391,9 +394,5 @@ def state(
                 .drop("horizon")
                 .sort(_KEYS)
             )
-            if any(
-                future[key].null_count()
-                for key in (*plan.fields.known, "known_at")
-            ):
-                raise ValueError("Missing known or known_at values")
+            _polars_errors.complete(future, plan.fields.known)
     return State(history, rows, grid, future, origin, normalized, inverse)

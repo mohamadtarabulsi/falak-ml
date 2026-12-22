@@ -143,9 +143,9 @@ def test_incomplete_future_grid(client, monkeypatch):
         actual = _collect(client, jobs).reset_index(drop=True)
         pd.testing.assert_frame_equal(actual, expected)
     for bad, message in [
-        (pd.concat([partial, partial]), "Duplicate"),
+        (pd.concat([partial, partial]), "More than one row for 1 on"),
         (partial.assign(unique_id="unknown"), "Unexpected"),
-        (partial.assign(ds="2024-01-01"), "unexpected"),
+        (partial.assign(ds="2024-01-01"), "More than one row for 1 on"),
     ]:
         with pytest.raises(ValueError, match=message):
             _collect(client, model.get_missing_future_dask(_table(bad)))
