@@ -61,7 +61,8 @@ produce `time_weekday_0` through `time_weekday_6`.
 | `hour`, `minute`, `second` | 0–23, 0–59, 0–59 | Local wall clock |
 | `millisecond`, `microsecond`, `nanosecond` | 0–999 each | Successive groups of three fractional second digits |
 
-`year`, `weekend` and `utc_offset` stay scalar. Set `timezone` for local
+Fields without a cycle, such as `year`, `weekend`, `month_end` and
+`utc_offset`, stay scalar. Set `timezone` for local
 dates and hours. Include `utc_offset` to distinguish repeated hours when
 the clocks turn back. See [local time and publication rules](time-features.md)
 for handling existing covariates and release dates.

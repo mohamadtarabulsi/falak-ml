@@ -1,14 +1,21 @@
 # SPDX-License-Identifier: SUL-1.0
 """Native Polars calendars on training targets and future grids."""
 
+import datetime
+
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn import linear_model
 
 from falak_ml import forecast
 from falak_ml.forecast import lag_transforms as lt
 from falak_ml.forecast import polars_dates
-from falak_ml.forecast.time_features import _encode, _PERIODIC
+from falak_ml.forecast.time_features import (
+    _encode,
+    _NAMES,
+    _names as _calendar_names,
+)
 
 pl = pytest.importorskip("polars")
 
@@ -43,15 +50,89 @@ def test_calendar_matches_reference(zone, encoding):
             "2024-06-30 07:00:00.999999999",
         ]
     )
-    features = (*_PERIODIC, "year", "utc_offset", "weekend")
-    expected = _encode(dates, features, zone, encoding)
-    actual = polars_dates.validate("h", features, encoding, zone).table(
+    expected = _encode(dates, _NAMES, zone, encoding)
+    actual = polars_dates.validate("h", _NAMES, encoding, zone).table(
         pl.Series(dates)
     )
     assert actual.columns == list(expected.columns)
     np.testing.assert_allclose(
         actual.to_numpy(), expected.to_numpy(), atol=1e-14
     )
+
+
+def _edges(day):
+    """Look at the neighbours of a date to find the ends of its periods."""
+    before, after = (day + datetime.timedelta(days=i) for i in (-1, 1))
+    first = day.replace(day=1)
+    return {
+        "days_in_month": (
+            (first + datetime.timedelta(days=31)).replace(day=1) - first
+        ).days,
+        "is_month_start": before.month != day.month,
+        "is_month_end": after.month != day.month,
+        "is_quarter_start": (before.month - 1) // 3 != (day.month - 1) // 3,
+        "is_quarter_end": (after.month - 1) // 3 != (day.month - 1) // 3,
+        "is_year_start": before.year != day.year,
+        "is_year_end": after.year != day.year,
+    }
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Asia/Kathmandu"])
+def test_first_and_last_days(zone):
+    """Mark the local ends of months, quarters and years at every hour."""
+    stamps = pd.date_range("2023-11-28", "2025-03-04", freq="5h", tz="UTC")
+    expected = pd.DataFrame(
+        [_edges(stamp.date()) for stamp in stamps.tz_convert(zone)]
+    )
+    dates = stamps.tz_localize(None)
+    names = tuple(expected.columns)
+    actual = polars_dates.validate("5h", names, "raw", zone).table(
+        pl.Series(dates)
+    )
+    assert actual.columns == [
+        "time_" + name.removeprefix("is_") for name in names
+    ]
+    np.testing.assert_array_equal(actual, expected.astype(float))
+    eager = _encode(dates, _calendar_names(names, "h"), zone, "cyclic")
+    np.testing.assert_array_equal(eager, expected.astype(float))
+
+
+@pytest.mark.parametrize("strategy", ["stacked", "direct", "recursive"])
+def test_learn_month_ends(strategy, tmp_path):
+    """Forecast a jump at the turn of the year, also from a saved model."""
+    days = [
+        datetime.date(2023, 1, 1) + datetime.timedelta(days=i)
+        for i in range(733)
+    ]
+    levels = []
+    for day in days:
+        edge = _edges(day)
+        levels.append(
+            20.0
+            + 5 * edge["is_month_end"]
+            - 3 * edge["is_quarter_start"]
+            + edge["days_in_month"] / 4
+        )
+    data = pl.DataFrame({"ds": days, "y": levels})
+    fitted = forecast.fit_polars(
+        data[:-3],
+        {"ols": linear_model.LinearRegression()},
+        horizon=3,
+        strategy=strategy,
+        lags=(1,),
+        date_features=("is_month_end", "is_quarter_start", "daysinmonth"),
+        date_encoding="one_hot",
+    )
+    assert days[-3:-1] == [
+        datetime.date(2024, 12, 31),
+        datetime.date(2025, 1, 1),
+    ]
+    assert fitted.predict()["prediction"].to_list() == pytest.approx(
+        levels[-3:]
+    )
+    fitted.save(tmp_path / "ends.falak")
+    restored = forecast.load_polars(tmp_path / "ends.falak")
+    assert restored.predict().equals(fitted.predict())
 
 
 def _check(frame):

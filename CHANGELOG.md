@@ -25,6 +25,10 @@
 - fit_polars, polars_run, polars_cv, tune_polars, predict and the other Polars
   functions now accept a pandas DataFrame directly. If dates sit in the index, a
   column mixes types or dates are periods, the message says what to write.
+- date_features and time_features now take month_start, month_end,
+  quarter_start, quarter_end, year_start, year_end and days_in_month, also under
+  the pandas names such as is_month_end. An unknown name lists the valid ones
+  and says how to add your own function of the date as a known column.
 
 ## 0.7.0
 

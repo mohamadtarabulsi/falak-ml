@@ -99,6 +99,49 @@ def test_cycle_boundary(start, feature, period):
     )
 
 
+@pytest.mark.parametrize("freq", ["D", "BMS", "BQE-DEC", "7h"])
+def test_first_and_last_days_follow_pandas(freq, tmp_path):
+    """Give the pandas attributes of plain dates at every frequency."""
+    names = (
+        "is_month_start",
+        "is_month_end",
+        "is_quarter_start",
+        "is_quarter_end",
+        "is_year_start",
+        "is_year_end",
+        "days_in_month",
+    )
+    data = _series("2023-12-29", freq=freq, count=150)
+    result = forecast.time_features(data, freq=freq, features=names)
+    # Without a frequency pandas reports calendar days, not business days.
+    dates = pd.DatetimeIndex(data["ds"].to_numpy())
+    assert result.known == tuple(
+        "time_" + name.removeprefix("is_") for name in names
+    )
+    for name, column in zip(names, result.known):
+        expected = np.asarray(getattr(dates, name), dtype=float)
+        np.testing.assert_array_equal(result.frame[column], expected)
+    encoder = forecast.SequentialEncoder(calendar=names, scale=False)
+    fitted = encoder.fit(data, freq=freq)
+    fitted.save(tmp_path / "calendar.json")
+    restored = forecast.FittedEncoder.load(tmp_path / "calendar.json")
+    pd.testing.assert_frame_equal(
+        restored.transform(data)[list(result.known)],
+        result.frame[list(result.known)],
+    )
+
+
+def test_unknown_fields_list_the_choices():
+    """Name every field and the way to use a function of the date."""
+    with pytest.raises(ValueError) as unknown:
+        forecast.time_features(_series(), features=["moon_phase"])
+    for name in ("quarter", "weekend", "month_end", "days_in_month"):
+        assert name in str(unknown.value)
+    for feature in ("moon_phase", lambda stamp: stamp.day == 15):
+        with pytest.raises(ValueError, match="own function.*known_at"):
+            forecast.time_features(_series(), features=[feature])
+
+
 def test_fall_back_uses_two_distinct_utc_timestamps():
     """A local clock may repeat even though UTC has no duplicate keys."""
     data = _series("2023-11-05 04:00", freq="h")

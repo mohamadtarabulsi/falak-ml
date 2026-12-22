@@ -72,7 +72,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`split_gaps`](../../src/falak_ml/forecast/segments.py#L163) | Separates outages and interpolates bounded gaps within each segment. |
 | [`StaticEncoder`](../../src/falak_ml/forecast/static.py#L68) | Reusable transformation fitted by fit_static_encoder. |
 | [`StepIndex`](../../src/falak_ml/forecast/step_index.py#L50) | Maps integer steps to a synthetic clock, including publication times. |
-| [`time_features`](../../src/falak_ml/forecast/time_features.py#L225) | Build calendar features for all history and future rows. |
+| [`time_features`](../../src/falak_ml/forecast/time_features.py#L254) | Build calendar features for all history and future rows. |
 | [`TimeFeatures`](../../src/falak_ml/forecast/time_features.py#L23) | Prepared inputs for forecast.run or forecast.backtest. |
 | [`to_arrow`](../../src/falak_ml/forecast/data.py#L122) | Exports a result table to Arrow without the pandas row index. |
 | [`to_polars`](../../src/falak_ml/forecast/data.py#L139) | Converts a forecast table to a Polars DataFrame. |

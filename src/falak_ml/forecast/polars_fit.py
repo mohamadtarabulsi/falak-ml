@@ -73,7 +73,8 @@ def fit_polars(
         freq: UTC calendar such as D, 15min, B or ME, or a positive integer
             stride for integer ds, available_at and known_at.
         known: Numeric features with known_at strictly before the origin.
-        date_features: Calendar fields computed from the target timestamp.
+        date_features: Calendar fields of the target timestamp, such as
+            weekday, hour, is_month_end or days_in_month.
         date_encoding: Raw, continuous, cyclic or one_hot calendar values.
         date_timezone: Local clock for date features, default UTC.
         known_by_horizon: Subsets of known by lead, direct or stacked only.
