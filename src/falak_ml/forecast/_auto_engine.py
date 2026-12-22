@@ -47,7 +47,9 @@ def clean(
 ) -> tuple[cleaning.CleanData, _auto_table.Names]:
     """Renames the columns and repairs the rows with clean_data's options."""
     table, names = _auto_table.shape(frame, date, target, series)
-    return cleaning.clean_data(table, **options), names
+    result = cleaning.clean_data(table, **options)
+    notes = (*names.notes, *result.notes)
+    return dataclasses.replace(result, notes=notes), names
 
 
 def _check_length(

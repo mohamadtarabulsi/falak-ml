@@ -601,7 +601,7 @@ def test_a_table_without_dates_lists_its_columns():
     ("kind", "blank"),
     [("Int64", pd.NA), (float, np.nan), (object, None), (str, "")],
 )
-def test_rows_without_a_store_are_one_series(kind, blank):
+def test_rows_without_a_store_belong_to_no_series(kind, blank):
     """Each file format has its own way to write a blank cell."""
     days = pd.date_range("2026-01-01", periods=20)
     frame = pd.DataFrame({"Date": np.tile(days, 2), "Sales": range(40)})
@@ -609,11 +609,15 @@ def test_rows_without_a_store_are_one_series(kind, blank):
     frame.loc[[3, 4], "Store"] = blank
     table, names = _auto_table.shape(frame, "Date", "Sales", ["Store"])
     clean = forecast.clean_data(table).data.dropna(subset="y")
-    assert clean["unique_id"].value_counts().to_dict() == {
-        "8": 20,
-        "7": 18,
-        "no Store": 2,
-    }
-    rows = pd.DataFrame({"unique_id": ["no Store", "7"], "ds": days[:2]})
+    assert clean["unique_id"].value_counts().to_dict() == {"8": 20, "7": 18}
+    assert names.notes == (
+        "Left out row 4 below the header and 1 more, as Store is blank there",
+    )
+    frame.loc[:19, "Store"] = blank
+    frame["Product"] = np.repeat(["Tea", "Cake"], 20)
+    keys = ["Product", "Store"]
+    names = _auto_table.shape(frame, "Date", "Sales", keys)[1]
+    ids = ["Tea / no Store", "Cake / 8"]
+    rows = pd.DataFrame({"unique_id": ids, "ds": days[:2]})
     store = names.restore(rows)["Store"]
     assert _messy_text.is_blank(store).tolist() == [True, False]
