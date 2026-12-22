@@ -12,6 +12,7 @@ from falak_ml.forecast.panel import _series_ids, _timestamps
 
 KEYS = ["unique_id", "ds"]
 ROW = "_source_row"
+STOCK = "_in_stock"
 _CHANGES = ["row", *KEYS, "action", "old", "new", "reason"]
 _FINDINGS = ["unique_id", "start", "end", "rows", "finding", "fix"]
 

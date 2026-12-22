@@ -96,6 +96,7 @@ Use your browser's Find command to search by topic or filename.
 - [Custom lag windows in Polars](polars-windows.md) · `polars-windows.md`
 - [Daily bike rental forecasts](historical.md) · `historical.md`
 - [Decide everything yourself](advanced.md) · `advanced.md`
+- [Decide what to order today](order-plan.md) · `order-plan.md`
 - [Demand under matching conditions](partitioned.md) · `partitioned.md`
 - [Deploy only the selected forecasts](predictor-compact.md) · `predictor-compact.md`
 - [Detect anomalies in historical forecasts](anomalies.md) · `anomalies.md`
@@ -172,6 +173,7 @@ Use your browser's Find command to search by topic or filename.
 - [Forecast one or many series](forecast-panel.md) · `forecast-panel.md`
 - [Forecast outcomes that must agree](joint-classification.md) · `joint-classification.md`
 - [Forecast overlapping seasonal patterns with MFLES](mfles.md) · `mfles.md`
+- [Forecast products that have no sales yet](new-products.md) · `new-products.md`
 - [Forecast promotion weeks with Prophet](prophet-samples.md) · `prophet-samples.md`
 - [Forecast promotions and intermittent demand](hurdle.md) · `hurdle.md`
 - [Forecast quantiles and paths with regression forests](forest-distribution.md) · `forest-distribution.md`
@@ -308,6 +310,7 @@ Use your browser's Find command to search by topic or filename.
 - [Simulate forecast paths](paths.md) · `paths.md`
 - [Start with an offline forecast](pretrained.md) · `pretrained.md`
 - [State-space forecasts for related series](state-space.md) · `state-space.md`
+- [Tell an empty shelf from a day without demand](out-of-stock.md) · `out-of-stock.md`
 - [Test a forecast against a known process](simulation.md) · `simulation.md`
 - [Trace an unusual forecast back to its dates](window-scores.md) · `window-scores.md`
 - [Track and reload forecasts with MLflow](mlflow.md) · `mlflow.md`

@@ -342,6 +342,58 @@ otherwise, if off: blank the value
 See the [implementation](../src/falak_ml/forecast/_fault_rules.py) and
 [tests](../tests/test_forecast_cleaning.py).
 
+## How much was wanted when the shelf was empty?
+
+[`clean_data(stock=...)`](out-of-stock.md) treats sales on a day that sold out
+as the least that was wanted.
+
+```text
+usual, spread ← average and relative error of recent full days, same weekday
+for a day that sold out after some sales:
+    demand ← average of a gamma distribution with this mean and spread,
+             over all values of at least the sale
+for a day without any stock: demand ← unknown
+```
+
+See the [implementation](../src/falak_ml/forecast/_stock_rules.py) and
+[tests](../tests/test_out_of_stock.py).
+
+## How much to order?
+
+[`order_plan`](order-plan.md) picks the quantity that covers a share of possible
+futures, which is the classic newsvendor rule on simulated demand.
+
+```text
+for each path of demand ← forecast + one whole vector of past errors:
+    left ← stock and deliveries − demand, until this order arrives
+    need ← units missing between this delivery and the next one
+level ← cost of a missing unit ÷ (cost of missing + cost of left over)
+quantity ← quantile of need at level, in whole packs
+if all orders together cost too much:
+    lower every level by price × unit cost, and search the price that fits
+```
+
+See the [implementation](../src/falak_ml/forecast/_order_math.py) and
+[tests](../tests/test_order_plan.py).
+
+## How does a new product start?
+
+[`forecast_new_items`](new-products.md) learns from earlier launches, lined up
+by the time since each launch.
+
+```text
+season ← weekday and month factors, fitted together with product and age
+curves ← sales of each launch ÷ season
+for each block of later launches: forecast it from the curves known before it
+model ← the one with the smallest error of the total
+own ← (weight + recent own sales) ÷ (weight + forecast of the same periods)
+forecast ← own × model × season, with weight from past launches
+range ← courses of past launches of similar size ÷ their own forecast
+```
+
+See the [implementation](../src/falak_ml/forecast/_launch_test.py) and
+[tests](../tests/test_new_items.py).
+
 ## Does an input already contain the answer?
 
 [`check_inputs`](input-leaks.md) compares each input with targets around its

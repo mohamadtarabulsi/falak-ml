@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast.calendar_lags import seasonal_period
 
 _DAY = pd.Timedelta(days=1)
 _MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
@@ -101,6 +102,20 @@ def fallback(ds: pd.Series, codes: np.ndarray) -> str | None:
         if gap.days in days and _long(dates, gap.days) is None:
             return name
     return None
+
+
+def cycle(freq: str | int) -> int:
+    """Returns the rows of a season, or one without a calendar."""
+    return 1 if isinstance(freq, int) else seasonal_period(freq)
+
+
+def short_cycle(freq: str | int) -> int:
+    """Returns the rows of a season that lasts at most a week, or one."""
+    rows = cycle(freq)
+    if rows == 1:
+        return 1
+    length = rows * _frequencies.spacing(freq)
+    return rows if length <= pd.Timedelta(days=7) else 1
 
 
 def _ends(freq: str) -> bool:

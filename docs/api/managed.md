@@ -45,6 +45,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_regression`](../../src/falak_ml/forecast/fitted.py#L325) | Pools all eligible windows from series that end on the same date. |
 | [`fit_signal_limits`](../../src/falak_ml/forecast/limits.py#L197) | Freezes separate lower and upper limits for each released series. |
 | [`FittedRegression`](../../src/falak_ml/forecast/_fitted_model.py#L30) | Forecasts with fixed weights and advances lags as observations arrive. |
+| [`forecast_new_items`](../../src/falak_ml/forecast/new_items.py#L155) | Forecasts new products from how earlier ones started. |
 | [`forecast_with_short_items`](../../src/falak_ml/forecast/short_items.py#L71) | Fits a pooled regression and keeps items with too little history. |
 | [`grid`](../../src/falak_ml/forecast/tuning.py#L87) | Builds a named model for each combination of factory arguments. |
 | [`GroupedPanel`](../../src/falak_ml/forecast/grouped_panel.py#L108) | Grouped observations returned by read_grouped. |
@@ -69,8 +70,12 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`model_capabilities`](../../src/falak_ml/forecast/capabilities.py#L183) | Describes a named forecast recipe without fitting it. |
 | [`model_names`](../../src/falak_ml/forecast/catalog.py#L126) | Lists Falak models without loading their optional dependencies. |
 | [`ModelCapabilities`](../../src/falak_ml/forecast/capabilities.py#L12) | Describes one point recipe and optional related forecasting workflows. |
+| [`new_item_models`](../../src/falak_ml/forecast/new_items.py#L225) | Lists the models of forecast_new_items. |
+| [`NewItemForecast`](../../src/falak_ml/forecast/new_items.py#L24) | Forecasts of new products. |
 | [`OnlineForecaster`](../../src/falak_ml/forecast/online.py#L126) | A fitted online autoregression created by fit_online. |
 | [`ONNXForecaster`](../../src/falak_ml/forecast/onnx.py#L107) | Fixed-horizon CPU predictor for batches of varying numbers of series. |
+| [`order_plan`](../../src/falak_ml/forecast/orders.py#L85) | Turns a demand forecast into an order for each item. |
+| [`OrderPlan`](../../src/falak_ml/forecast/orders.py#L24) | What to order today, item by item. |
 | [`PortfolioResult`](../../src/falak_ml/forecast/predictor_portfolio.py#L36) | A fitted blend and the earlier trial evidence used to select members. |
 | [`predict`](../../src/falak_ml/forecast/runner.py#L286) | Returns next-horizon point forecasts without historical evaluation. |
 | [`predict_from_store`](../../src/falak_ml/forecast/neural_store.py#L208) | Yields forecasts one history at a time with usual release checks. |
@@ -163,12 +168,20 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`LivePredictor.weights`](../../src/falak_ml/forecast/live_predictor.py#L78) | Return the votes to use for the current forecast. |
 | [`ModelCapabilities.minimum_history`](../../src/falak_ml/forecast/capabilities.py#L81) | Returns a structural lower bound in released rows per series. |
 | [`ModelCapabilities.validate`](../../src/falak_ml/forecast/capabilities.py#L107) | Checks requested capabilities without fitting or loading weights. |
+| [`NewItemForecast.leaderboard`](../../src/falak_ml/forecast/new_items.py#L54) | Compares the models on past launches that they had not seen. |
+| [`NewItemForecast.load`](../../src/falak_ml/forecast/new_items.py#L128) | Opens saved forecasts. |
+| [`NewItemForecast.paths`](../../src/falak_ml/forecast/new_items.py#L112) | Returns possible sales from today on, for forecast.order_plan. |
+| [`NewItemForecast.predict`](../../src/falak_ml/forecast/new_items.py#L72) | Forecasts more new products without comparing the models again. |
+| [`NewItemForecast.report`](../../src/falak_ml/forecast/new_items.py#L63) | Explains the forecast in plain sentences. |
+| [`NewItemForecast.save`](../../src/falak_ml/forecast/new_items.py#L124) | Stores the forecasts and what predict needs in one file. |
+| [`NewItemForecast.similar`](../../src/falak_ml/forecast/new_items.py#L96) | Lists past launches with similar details, the closest first. |
 | [`OnlineForecaster.origin`](../../src/falak_ml/forecast/online.py#L144) | Returns the first forecast date as a timezone-naive UTC timestamp. |
 | [`OnlineForecaster.predict`](../../src/falak_ml/forecast/online.py#L181) | Predicts without advancing the origin or training on guesses. |
 | [`OnlineForecaster.update`](../../src/falak_ml/forecast/online.py#L149) | Advances the origin and learns from newly released labels. |
 | [`ONNXForecaster.future_frame`](../../src/falak_ml/forecast/onnx.py#L117) | Lists all required future keys for histories with a common end. |
 | [`ONNXForecaster.predict`](../../src/falak_ml/forecast/onnx.py#L124) | Forecasts values in original units from a common issue date. |
 | [`ONNXForecaster.predict_quantiles`](../../src/falak_ml/forecast/onnx.py#L130) | Returns the trained conditional quantiles with median feedback. |
+| [`OrderPlan.report`](../../src/falak_ml/forecast/orders.py#L43) | Explains the plan in plain sentences. |
 | [`PortfolioResult.best_params`](../../src/falak_ml/forecast/predictor_portfolio.py#L76) | Returns an independent copy of the winning settings per member. |
 | [`PortfolioResult.load`](../../src/falak_ml/forecast/predictor_portfolio.py#L66) | Restores a saved portfolio with optional trusted checkpoints. |
 | [`PortfolioResult.save`](../../src/falak_ml/forecast/predictor_portfolio.py#L60) | Saves the fitted predictor, sampled parameters and trial reports. |

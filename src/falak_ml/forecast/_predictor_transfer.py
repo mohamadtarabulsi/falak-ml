@@ -115,10 +115,9 @@ def refit(
     }
 
 
-def check(fit: fitting.Fit, freq: str, horizon: int) -> None:
-    """Validates the separation between source evidence and live data."""
+def _tested(fit: fitting.Fit, active: set) -> set:
+    """Returns the series that the validation should cover."""
     reserved = fit.first._reserved
-    active = set(fit.history["unique_id"])
     original = set(fit.validation["unique_id"])
     if fit.validation.empty:
         if fit.calibration is not None:
@@ -127,6 +126,18 @@ def check(fit: fitting.Fit, freq: str, horizon: int) -> None:
             original = active
     if fit.ended is not None and not reserved:
         original -= set(fit.ended["unique_id"])
+    if not reserved and _short_gaps.FILLED in fit.history:
+        # A series without any known value on the validation dates has no rows.
+        blank = fit.history[_short_gaps.FILLED].to_numpy(dtype=bool)
+        original |= set(fit.history.loc[blank, "unique_id"])
+    return original
+
+
+def check(fit: fitting.Fit, freq: str, horizon: int) -> None:
+    """Validates the separation between source evidence and live data."""
+    reserved = fit.first._reserved
+    active = set(fit.history["unique_id"])
+    original = _tested(fit, active)
     source = fit.calibration_history
     if not isinstance(fit.use_source_calibration, bool) or (
         fit.use_source_calibration and source is None

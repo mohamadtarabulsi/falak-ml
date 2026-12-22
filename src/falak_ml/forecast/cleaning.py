@@ -11,7 +11,7 @@ from falak_ml.forecast import _cleaning_work
 from falak_ml.forecast.data import DataSource
 
 AUTO = ("duplicates", "codes", "typos", "units", "unfinished")
-ALL = (*AUTO, "zeros", "stuck")
+ALL = (*AUTO, "zeros", "stuck", "stockouts")
 _SHOWN = 10
 
 
@@ -32,8 +32,9 @@ class CleanData:
     Attributes:
         data: Rows sorted by series and date, ready for Predictor. Values that
             could not be right are blank.
-        changes: One row per value that is now blank, removed or rescaled,
-            with its position in the source, the old value and the reason.
+        changes: One row per value that is now blank, removed, rescaled or
+            raised, with its position in the source, the old value and the
+            reason.
         findings: Things that look odd and were left alone. The fix column
             names the option that would repair them, if there is one.
         notes: How text was read as numbers or dates.
@@ -92,6 +93,7 @@ def clean_data(
     columns: abc.Mapping[str, str] | None = None,
     combine: str | None = None,
     empty: float | None = None,
+    stock: str | None = None,
     fix: str | abc.Sequence[str] = "auto",
     as_of: str | pd.Timestamp | None = None,
 ) -> CleanData:
@@ -112,9 +114,13 @@ def clean_data(
             last, first, min or max. Set freq to combine into longer periods.
         empty: Target for periods without any row when combining, such as 0
             for a list of orders. By default they count as missing.
+        stock: Column with the units left at the end of each period, or a
+            yes and no whether the item was in stock. A zero without stock
+            becomes blank. A sale that emptied the shelf is raised to the
+            demand to expect. By default likely gaps are only reported.
         fix: Repairs to apply. "auto" covers duplicates, codes, typos, units
-            and unfinished. "all" adds zeros and stuck. Pass a list of
-            names for your own choice, such as ("auto", "zeros"), or "none"
+            and unfinished. "all" adds zeros, stuck and stockouts. Pass a list
+            of names for your own choice, such as ("auto", "zeros"), or "none"
             for a report without repairs.
         as_of: Moment at which the data was taken, by default the current
             time. A period that ends later is unfinished.
@@ -128,10 +134,13 @@ def clean_data(
     """
     chosen = _chosen(fix)
     work = _cleaning_work.read(data, columns)
+    steps.mark_stock(work, stock)
     steps.drop_duplicates(work, "duplicates" in chosen)
     work.freq = steps.combine(work, freq, combine, empty)
+    steps.empty_shelves(work)
     steps.judge(work, chosen)
     steps.finish(work, "unfinished" in chosen, as_of)
+    steps.sold_out(work)
     gap = steps.tidy(work)
     return CleanData(
         work.frame,

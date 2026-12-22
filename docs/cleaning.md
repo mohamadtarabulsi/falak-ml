@@ -73,6 +73,7 @@ print(predictor.predict().head())
 | A last period that is still running | Removed | `unfinished` |
 | Zeros in a series that is hardly ever zero | Reported | `zeros` |
 | One value repeated far longer than usual | Reported | `stuck` |
+| A long run of zeros in a series that sells nearly every time | Reported | `stockouts` |
 | Two series with the same latest 50 values | Reported | |
 | Values dated in the future | Reported | |
 | A code such as -999 in another column | Reported | |
@@ -81,6 +82,10 @@ Zeros and repeated values are only reported because they are often right. A
 closed shop sells nothing, and a price can stay the same for months. If you
 know that they mean missing data, pass `fix=("auto", "zeros")` or
 `fix="all"`. `fix="none"` reports everything and repairs nothing.
+
+If the file has a column with the units left, pass its name as `stock=`. Then a
+zero on an empty shelf no longer counts as a day without demand. See
+[out of stock](out-of-stock.md).
 
 A model may still react to a real jump, such as a store that doubles its
 sales. `clean_data` leaves those alone.

@@ -29,6 +29,18 @@
   `checks.check_model` or `falak-ml check-model`. Pick checks by name, such as
   inputs that give the answer away or groups where it fails, and add your own
   with `checks.register`. It also covers models of when something happens.
+- [Decide what to order](docs/order-plan.md) with `forecast.order_plan` or
+  `falak-ml order-plan`: how many units of each item, when, and the chance of
+  running out, within packs, minimum orders, shelf life and a shared budget. A
+  replay on past dates compares the plan with a simple rule.
+- [Forecast products without any sales yet](docs/new-products.md) with
+  `forecast.forecast_new_items`. It learns from earlier launches and moves to
+  the product's own sales as they come in.
+- [Tell an empty shelf from a day without demand](docs/out-of-stock.md) with
+  `clean_data(stock="on_hand")`. A sold-out day no longer teaches the models
+  that nobody wanted the item.
+- A saved `Predictor` with `max_gap` opens again if one series was blank on
+  every validation date.
 - The linear model of `TablePredictor` no longer bends the effect of counts and
   other numbers with a common lowest value.
 

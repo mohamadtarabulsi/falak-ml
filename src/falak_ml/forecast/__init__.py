@@ -146,6 +146,7 @@ from falak_ml.forecast._managed import finetuned_chronos_model
 from falak_ml.forecast._managed import finetuned_model
 from falak_ml.forecast._managed import finetuned_quantiles, fit_online
 from falak_ml.forecast._managed import fit_regression, fit_signal_limits
+from falak_ml.forecast._managed import forecast_new_items
 from falak_ml.forecast._managed import forecast_with_short_items, grid
 from falak_ml.forecast._managed import hub_model, incremental_regression
 from falak_ml.forecast._managed import layered_ensemble, layered_quantiles
@@ -154,6 +155,8 @@ from falak_ml.forecast._managed import load_object, load_onnx
 from falak_ml.forecast._managed import load_regression, save_object
 from falak_ml.forecast._managed import local_fallback, log_mlflow, model
 from falak_ml.forecast._managed import model_capabilities, model_names
+from falak_ml.forecast._managed import new_item_models, NewItemForecast
+from falak_ml.forecast._managed import order_plan, OrderPlan
 from falak_ml.forecast._managed import predict, predict_staggered
 from falak_ml.forecast._managed import predictor_leaderboard
 from falak_ml.forecast._managed import preprocess_regression, rank

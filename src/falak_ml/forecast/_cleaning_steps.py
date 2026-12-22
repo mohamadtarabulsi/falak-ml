@@ -7,9 +7,9 @@ import pandas as pd
 from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _fault_rules as rules
 from falak_ml.forecast import _frequencies
-from falak_ml.forecast._cleaning_work import day, integers, KEYS, ROW
+from falak_ml.forecast import _stock_rules as stocks
+from falak_ml.forecast._cleaning_work import day, integers, KEYS, ROW, STOCK
 from falak_ml.forecast._cleaning_work import Work
-from falak_ml.forecast.calendar_lags import seasonal_period
 
 _COMBINE = ("sum", "mean", "last", "first", "min", "max")
 _MOST = 0.02
@@ -27,6 +27,12 @@ _WORDS = {
         "zero in a series that is hardly ever zero",
         "{count} zero{s} from {start} on in a series hardly ever zero. "
         "Keep them if they mean closed. Blank them if they mean no data",
+    ),
+    "stockouts": (
+        "zero in a run that looks like an empty shelf",
+        "{count} zeros, first on {start}, in long runs although it sells "
+        "nearly every time. It was probably out of stock. Pass the stock "
+        "column to be sure",
     ),
     "stuck": (
         "value repeated far longer than usual",
@@ -92,7 +98,8 @@ def _reduce(work: Work, freq, method: str) -> str:
     cut = calendar.partial(raw, labels, freq) if method == "sum" else (0, 0)
     others = frame.columns.difference([*KEYS, "y"], sort=False)
     how = dict.fromkeys(others, "last")
-    how |= {name: "max" for name in ("available_at",) if name in frame}
+    special = {"available_at": "max", STOCK: "min"}
+    how |= {name: special[name] for name in others.intersection([*special])}
     how |= {ROW: "first", "y": method}
     groups = frame.assign(ds=labels).groupby(KEYS, sort=True)
     result = groups.agg(how)
@@ -143,13 +150,6 @@ def _leave_out(work: Work, date, reason: str) -> None:
     work.frame = work.frame[~gone].reset_index(drop=True)
 
 
-def _cycle(freq) -> int:
-    """Returns the rows of a season, or one without a calendar."""
-    if isinstance(freq, int):
-        return 1
-    return seasonal_period(freq)
-
-
 def _few(mask: np.ndarray, codes: np.ndarray) -> np.ndarray:
     """Tells which rows belong to a series with only a few marked rows."""
     marked, size = np.bincount(codes, mask), np.bincount(codes)
@@ -168,7 +168,7 @@ def _blank(work: Work, mask, name: str, chosen: tuple[str, ...]) -> None:
 
 def judge(work: Work, chosen: tuple[str, ...]) -> None:
     """Looks for values that cannot be right."""
-    codes, cycle = work.codes, _cycle(work.freq)
+    codes, cycle = work.codes, calendar.cycle(work.freq)
     groups = rules.Groups(codes)
     values = work.frame["y"].to_numpy()
     shifts, slips, jumps = rules.powers(values, codes, cycle)
@@ -189,16 +189,75 @@ def judge(work: Work, chosen: tuple[str, ...]) -> None:
         "which is too many to blank",
     )
     values = work.frame["y"].to_numpy()
-    _blank(work, rules.zeros(values, groups, cycle), "zeros", chosen)
+    nothing = rules.zeros(values, groups, cycle)
+    _blank(work, nothing, "zeros", chosen)
     _blank(work, rules.stuck(values, groups), "stuck", chosen)
+    if STOCK not in work.frame:
+        _guess_empty(work, values, groups, nothing, chosen)
     _inputs(work, groups)
     _copies(work)
+
+
+def _guess_empty(work, values, groups, told, chosen) -> None:
+    """Reports runs of zeros that look like an empty shelf."""
+    passed, ending = stocks.likely(values, groups)
+    _blank(work, passed & ~told, "stockouts", chosen)
+    work.doubt(
+        ending,
+        "nothing sold since {start}, {count} values in a row, although it "
+        "used to sell nearly every time. It is out of stock or no longer sold",
+    )
+
+
+def mark_stock(work: Work, name: str | None) -> None:
+    """Notes for each row whether anything was left on the shelf."""
+    if name is None:
+        return
+    if name not in work.frame:
+        names = sorted(map(str, work.frame.columns.difference([ROW])))
+        raise ValueError(f"No column {name!r} for stock. Columns: {names}")
+    work.frame[STOCK] = stocks.read(work.frame[name])
+
+
+def empty_shelves(work: Work) -> None:
+    """Blanks periods without any stock, when a zero says nothing."""
+    frame = work.frame
+    if STOCK not in frame:
+        return
+    empty = (frame[STOCK] == 0).to_numpy()
+    odd = stocks.untracked((frame["y"] > 0).to_numpy(), empty, work.codes)
+    work.doubt(
+        odd & empty,
+        "the stock reads zero in most periods with sales, so it was ignored. "
+        "Pass the units left at the end of each period",
+    )
+    frame[STOCK] = frame[STOCK].mask(odd)
+    gone = empty & ~odd & (frame["y"] == 0).to_numpy()
+    work.record(frame[gone], "out of stock, so demand is unknown")
+    frame["y"] = frame["y"].mask(gone)
+
+
+def sold_out(work: Work) -> None:
+    """Raises sales that stopped because the stock ran out."""
+    frame = work.frame
+    if STOCK not in frame:
+        return
+    short = ((frame[STOCK] == 0) & (frame["y"] > 0)).to_numpy()
+    if not short.any():
+        return
+    phase = calendar.places(frame["ds"], work.freq).to_numpy()
+    phase = phase % calendar.short_cycle(work.freq)
+    found = stocks.demand(frame["y"].to_numpy(), short, work.codes, phase)
+    more = found > frame["y"].to_numpy()
+    reason = "sold out, raised to the demand to expect of such a period"
+    work.record(frame[more], reason, "raised", found[more])
+    frame["y"] = found
 
 
 def _inputs(work: Work, groups: rules.Groups) -> None:
     """Reports codes such as -999 in the other columns."""
     names = work.frame.select_dtypes("number").columns
-    for name in names.difference([ROW, "ds", "y"], sort=False):
+    for name in names.difference([ROW, STOCK, "ds", "y"], sort=False):
         values = work.frame[name].to_numpy(dtype=float, na_value=np.nan)
         work.doubt(
             rules.missing_codes(values, groups, np.zeros(len(values))),
@@ -266,8 +325,9 @@ def finish(work: Work, fix: bool, as_of) -> None:
 def tidy(work: Work) -> int:
     """Restores the columns and counts the most missing periods in a row."""
     frame = work.frame
-    names = [ROW] if work.named else [ROW, "unique_id"]
-    work.frame = frame.drop(columns=names).reset_index(drop=True)
+    names = [ROW, STOCK] if work.named else [ROW, STOCK, "unique_id"]
+    work.frame = frame.drop(columns=names, errors="ignore")
+    work.frame = work.frame.reset_index(drop=True)
     rows = frame[frame["y"].notna()]
     if rows.empty:
         raise ValueError("No usable values are left in y")

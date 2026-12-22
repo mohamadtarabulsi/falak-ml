@@ -25,6 +25,8 @@ from a checkout, install extras from the same checkout, for example
 | Find out whether my data can be forecast | [Judge it before training](can-it-be-predicted.md) | [Fit a predictor](predictor.md) |
 | Predict next week's sales | [Fit a predictor](predictor.md) | [Save, refit and update](predictor-refit.md) |
 | Fix a messy file | [Clean it and read what changed](cleaning.md) | [Fit a predictor](predictor.md) |
+| Decide what to order today | [Plan orders from a forecast](order-plan.md) | [Tell an empty shelf from no demand](out-of-stock.md) |
+| Forecast a product without any sales | [Learn from earlier launches](new-products.md) | [Turn it into a first order](order-plan.md) |
 | Check a file for future information | [Run the CSV checks](quickstart.md#scan-your-own-csv) | [Record when each value was known](forecast-exogenous.md) |
 | Check past forecasts from any tool or person | [Compare them with what happened](check-forecasts.md) | [Watch new ones](monitor.md) |
 | Check a finished model before using it | [Pick checks and run them](check-a-model.md) | [Check for drift](monitoring.md) |
@@ -37,7 +39,7 @@ from a checkout, install extras from the same checkout, for example
 
 ## Prepare data and features
 
-- **Data sources** · [CSV, Parquet and frames](forecast-panel.md) · [Clean a messy file](cleaning.md) · [Public datasets](datasets.md) · [Multiple calendars](independent.md) · [Gaps](calendar-gaps.md) · [Unequal histories](staggered-predictor.md)
+- **Data sources** · [CSV, Parquet and frames](forecast-panel.md) · [Clean a messy file](cleaning.md) · [Out-of-stock days](out-of-stock.md) · [Public datasets](datasets.md) · [Multiple calendars](independent.md) · [Gaps](calendar-gaps.md) · [Unequal histories](staggered-predictor.md)
 - **Features** · [Build your own](features.md) · [Lag transforms](lag-reference.md) · [Grouped lags](lag-groups.md) · [Calendar effects](time-features.md) · [Future inputs](future.md) · [Inputs at different levels](input-levels.md) · [Inputs that leak the answer](input-leaks.md)
 - **Validation** · [Fit preprocessing inside each fold](preprocessing.md) · [Walk-forward splits and holdouts](validation.md) · [How the checks work](algorithms.md)
 
@@ -48,6 +50,7 @@ from a checkout, install extras from the same checkout, for example
 - **Selection** · [Quality presets](predictor-quality.md) · [Search](tuning.md) · [Stacking](stack.md) · [Holdouts](predictor-stages.md)
 - **Scoring** · [Value and direction](ranking.md) · [Forecast metrics](metrics.md) · [Custom scores](custom-scores.md) · [Class probabilities](classification-calibration.md)
 - **Trading** · [Exchange calendars](trading-calendar.md) · [Figures as first published](published-data.md) · [Delisted stocks](ended-series.md) · [Label trades](trade-labels.md) · [Beat no change](no-change.md) · [Rank stocks](rank-correlation.md) · [Score after costs](after-costs.md) · [Log every trial](trial-log.md)
+- **Stock** · [Order plan](order-plan.md) · [New products](new-products.md)
 - **Uncertainty** · [Quantile forecasts](predictor-quantiles.md) · [Joint sample paths](paths.md) · [Reconcile hierarchies](hierarchy.md) · [Calibrate a Polars forecast](polars-calibration.md)
 
 ## Explain, deploy and monitor

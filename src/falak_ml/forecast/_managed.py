@@ -31,9 +31,12 @@ from falak_ml.forecast.limits import SignalLimits, fit_signal_limits
 from falak_ml.forecast.live_predictor import LivePredictor
 from falak_ml.forecast.local_fallback import local_fallback
 from falak_ml.forecast.mlflow import log_mlflow, load_mlflow
+from falak_ml.forecast.new_items import forecast_new_items
+from falak_ml.forecast.new_items import new_item_models, NewItemForecast
 from falak_ml.forecast.objects import load_object, save_object
 from falak_ml.forecast.online import fit_online, OnlineForecaster
 from falak_ml.forecast.onnx import ONNXForecaster, export_onnx, load_onnx
+from falak_ml.forecast.orders import order_plan, OrderPlan
 from falak_ml.forecast.partial_updates import IncrementalRegression
 from falak_ml.forecast.partial_updates import incremental_regression
 from falak_ml.forecast.persistence import save_regression, load_regression
@@ -82,8 +85,10 @@ __all__ = [
     "LearningRateTest",
     "LivePredictor",
     "ModelCapabilities",
+    "NewItemForecast",
     "ONNXForecaster",
     "OnlineForecaster",
+    "OrderPlan",
     "PortfolioResult",
     "Predictor",
     "PredictorStore",
@@ -124,6 +129,7 @@ __all__ = [
     "fit_online",
     "fit_regression",
     "fit_signal_limits",
+    "forecast_new_items",
     "forecast_with_short_items",
     "grid",
     "hub_model",
@@ -140,6 +146,8 @@ __all__ = [
     "model",
     "model_capabilities",
     "model_names",
+    "new_item_models",
+    "order_plan",
     "predict",
     "predict_staggered",
     "predictor_leaderboard",
