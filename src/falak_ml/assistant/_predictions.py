@@ -85,9 +85,13 @@ def _inputs(
 
 def _new(
     source: str, sheet: str | None, frame: pd.DataFrame, target: str
-) -> pd.DataFrame:
-    """Opens the rows to predict and refuses those of the training table."""
-    rows = _files.read(source, sheet)
+) -> tuple[pd.DataFrame, list[str]]:
+    """Opens the rows to predict and refuses those of the training table.
+
+    Returns:
+        The rows, and notes on how they were read.
+    """
+    rows, notes = _open_rows.complete(_files.read(source, sheet))
     if rows.equals(frame):
         sheets = _files.sheets(source)
         other = f" or, in new_sheet, another of {sheets}" if sheets else ""
@@ -97,7 +101,7 @@ def _new(
             f"another table{other}"
         )
     rows = _open_rows.renamed(rows, frame)
-    return rows.drop(columns=target, errors="ignore")
+    return rows.drop(columns=target, errors="ignore"), notes
 
 
 def _chances(
@@ -170,14 +174,14 @@ def _report(
     doubts: abc.Iterable[str | None],
     notes: abc.Iterable[str | None],
 ) -> str:
-    """Adds doubts about the score, and how the answers were read."""
+    """Adds doubts about the score, and what was read differently."""
     score, *more = predictor.report().split("\n\n")
     return "\n\n".join(
         [
             score,
             *_listed("Please check:", doubts),
             *more,
-            *_listed("Answers read differently:", notes),
+            *_listed("What was read differently:", notes),
         ]
     )
 
@@ -226,13 +230,15 @@ def predict(
     said: abc.Callable[..., None],
 ) -> dict:
     """Learns a column from the filled rows and predicts the blank ones."""
-    frame = _files.read(source, sheet)
+    frame, left = _open_rows.complete(_files.read(source, sheet))
     (target, group, time), roles = _named(
         frame, (target, group, time), ignore or []
     )
     known, waiting, marks = _outcomes.apart(frame, target)
+    notes = [*left, marks]
     if new_rows or new_sheet:
-        waiting = _new(new_rows or source, new_sheet, frame, target)
+        waiting, more = _new(new_rows or source, new_sheet, frame, target)
+        notes += more
     known[target], task, forms = _outcomes.typed(known[target])
     columns = _inputs(known, (target, group), roles)
     _open_rows.check_names(waiting, columns)
@@ -261,7 +267,7 @@ def predict(
             predictor, waiting, known[target]
         )
         doubts = _open_rows.doubts(known, waiting, columns)
-    report = _report(predictor, doubts, [marks, *forms])
+    report = _report(predictor, doubts, [*notes, *forms])
     done = _files.save(
         folder, lambda path: _write(path, predictor, report, frames), said
     )

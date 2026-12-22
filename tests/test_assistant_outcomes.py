@@ -17,7 +17,7 @@ def fixture_quick(monkeypatch):
 def _reading(found):
     """Returns the part of the report on how the answers were read."""
     report = found["from_file"]["report"]
-    return report.partition("Answers read differently:\n")[2]
+    return report.partition("What was read differently:\n")[2]
 
 
 def test_spellings_of_one_answer_are_one_answer(tmp_path):

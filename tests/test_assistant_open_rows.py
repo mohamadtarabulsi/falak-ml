@@ -121,3 +121,40 @@ def test_columns_that_are_no_inputs_may_be_ignored(tmp_path):
     )
     rows = found["from_file"]["importance"]["rows"]
     assert [row[0] for row in rows] == ["Distance"]
+
+
+def _notes(found):
+    """Returns the part of the report on rows that were left out."""
+    report = found["from_file"]["report"]
+    return report.partition("What was read differently:\n")[2].partition(
+        "\n\n"
+    )[0]
+
+
+@pytest.mark.parametrize("apart", [True, False])
+def test_blank_rows_and_totals_are_no_customers(tmp_path, apart):
+    """Spreadsheets often end with both."""
+    frame = _deliveries().astype(object)
+    end = pd.DataFrame(
+        [["", "", ""], [" ", "", None], ["Total:", 512.5, ""]],
+        columns=frame.columns,
+    )
+    if apart:
+        known, new = frame[:160], pd.concat([frame[160:], end[:2]])
+    else:
+        known, new = pd.concat([frame, end]), None
+    found = prediction_work.predict(tmp_path, known, "Late", new=new)
+    assert len(prediction_work.saved(found)) == 40
+    assert "- 2 blank rows were left out" in _notes(found)
+    total = "- The last row was left out, since it holds the word Total:"
+    assert (total in _notes(found)) == (not apart)
+
+
+def test_a_company_called_total_is_a_customer(tmp_path):
+    frame = _deliveries()
+    names = np.resize(["Shell", "Total", "BP"], 200)
+    names[-1] = "Total"
+    found = prediction_work.predict(
+        tmp_path, frame.assign(Client=names), "Late"
+    )
+    assert len(prediction_work.saved(found)) == 40 and not _notes(found)
