@@ -116,6 +116,9 @@
   classes of Darts 0.48.1 and for its common options.
 - A new guide, docs/from-mlforecast.md, names the Falak call for each class, lag
   transform, target transform and common option of MLForecast 1.1.0.
+- A new guide, docs/from-autogluon.md, names the Falak call for every time
+  series model, ensemble and preset of AutoGluon 1.6.4, for the common arguments
+  and methods, and for the basics of TabularPredictor.
 
 ## 0.7.0
 

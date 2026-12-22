@@ -130,6 +130,6 @@ checkpoint when you need to reproduce an earlier forecast.
 | `toto1`, `toto` | [Toto](toto1.md) and [Toto 2](toto.md) |
 
 Coming from another library? Look up your model names in the pages for
-[Darts](from-darts.md) and [MLForecast](from-mlforecast.md). See
-[migration](migration.md) for running your existing model beside a Falak
-forecast on the same validation periods.
+[Darts](from-darts.md), [MLForecast](from-mlforecast.md) and
+[AutoGluon](from-autogluon.md). See [migration](migration.md) for running your
+existing model beside a Falak forecast on the same validation periods.

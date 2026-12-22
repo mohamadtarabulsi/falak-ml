@@ -17,7 +17,7 @@ environment with `uv sync --locked --group benchmarks --extra forecast`.
 | --- | --- |
 | Darts | Look up your model and options in [Move from Darts](from-darts.md). Use [components](components.md) for multiple targets and [sample paths](paths.md) for distributions. |
 | MLForecast | Look up your arguments in [Move from MLForecast](from-mlforecast.md) and compare both on the same dates. |
-| AutoGluon TimeSeriesPredictor | Choose the horizon, fit a [Predictor](predictor.md) and save it for use on new observations. |
+| AutoGluon | Look up your models and arguments in [Move from AutoGluon](from-autogluon.md), also for `TabularPredictor`. |
 
 For a minimal baseline, install `.[forecast]` from the repository root
 and run the following on the included daily data.

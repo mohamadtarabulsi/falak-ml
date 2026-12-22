@@ -41,7 +41,7 @@ or the [leakage notebook](https://colab.research.google.com/github/mohamadtarabu
 | Use photos, documents or long texts as inputs | [Add them as columns](photos-and-documents.md) | [Choose a model to read them](photos-and-documents.md#choose-a-model) |
 | Train on thousands of series or several GPUs | [Choose by size](speed-and-memory.md) | [Limit the training rows](training-budget.md) |
 | Choose a model automatically | [Select a forecast](automatic.md) | [Compare a portfolio](predictor-portfolio.md) |
-| Move an existing workflow to Falak | [Migration guide](migration.md), from [Darts](from-darts.md) or [MLForecast](from-mlforecast.md) | [Check compatibility](gaps.md) |
+| Move an existing workflow to Falak | [Migration guide](migration.md), from [Darts](from-darts.md), [MLForecast](from-mlforecast.md) or [AutoGluon](from-autogluon.md) | [Check compatibility](gaps.md) |
 
 ## Prepare data and features
 
