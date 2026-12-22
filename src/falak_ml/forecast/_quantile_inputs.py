@@ -67,8 +67,9 @@ class Training:
             models = ()
         if not models or any(not isinstance(m, _Regression) for m in models):
             raise ValueError(
-                "sample_weight and known_by_horizon require a quantile "
-                "regression, forest, count or calibrated regression model"
+                "sample_weight and known_by_horizon require a forest, a "
+                "count or calibrated regression model, or a quantile "
+                "regression with a strategy other than 'masked'"
             )
         for model in models:
             plan = horizon_features.normalize(

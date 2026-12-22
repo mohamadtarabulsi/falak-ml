@@ -76,6 +76,9 @@
   forecast starts, which cut the MASE by 12 to 24% on daily, weekly and monthly
   M4 series. Forecasts of new fits change. Pass `latest=False` for the old
   columns; saved models forecast as before.
+- `forecast.quantile_regression` accepts `strategy="masked"`: each quantile
+  trains like `masked_tabular`, on one row per past date for any number of
+  leads. This keeps training small for long horizons.
 
 ## 0.7.0
 

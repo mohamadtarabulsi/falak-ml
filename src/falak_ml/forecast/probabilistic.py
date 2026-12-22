@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+import functools
 from typing import Any
 
 import numpy as np
@@ -18,6 +19,7 @@ from falak_ml.forecast._types import Forecaster, Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.fitted import _training_leads
+from falak_ml.forecast.masked_tabular import masked_tabular
 from falak_ml.forecast.regression import regression
 
 _KEYS = ["unique_id", "ds"]
@@ -122,6 +124,32 @@ def _boosted(level: float):
     )
 
 
+def _binned(level: float):
+    """Fits the same quantile on tables with missing lags."""
+    return ensemble.HistGradientBoostingRegressor(
+        loss="quantile", quantile=level, early_stopping=False, random_state=0
+    )
+
+
+def _builder(
+    strategy: str, paths: int | None, seed: int | None
+) -> abc.Callable:
+    """Finds the point recipe that each quantile level trains."""
+    if strategy not in ("direct", "stacked", "masked", "recursive"):
+        raise ValueError(
+            "strategy must be 'direct', 'stacked', 'masked' or 'recursive'"
+        )
+    if strategy == "masked" and paths is None:
+        options = {} if seed is None else {"seed": seed}
+        return functools.partial(masked_tabular, **options)
+    if strategy != "recursive" and (paths is not None or seed is not None):
+        raise ValueError(
+            "Only recursive forecasts use paths. Only recursive and masked "
+            "forecasts use seed"
+        )
+    return functools.partial(regression, strategy=strategy)
+
+
 def quantile_regression(
     quantiles: abc.Sequence[float] = (0.1, 0.5, 0.9),
     *,
@@ -131,20 +159,23 @@ def quantile_regression(
     seed: int | None = None,
     **options: Any,
 ) -> Forecaster:
-    """Trains direct, stacked or recursive regressors under quantile loss.
+    """Trains regressors under quantile loss for one or many leads.
 
     Args:
         quantiles: Distinct probabilities in the open unit interval.
         estimator_factory: Maps a probability to a cloneable quantile
             estimator. The default uses gradient-boosted trees.
         strategy: "direct" fits a model per lead and level. "stacked"
-            pools leads within each level. "recursive" simulates paths
-            from one-step conditional quantiles, requiring at least two
+            pools leads within each level. "masked" trains each level like
+            masked_tabular, with one lead per example. "recursive" simulates
+            paths from one-step conditional quantiles, requiring at least two
             levels. Draws interpolate linearly and clip to the outer levels.
         paths: Simulations per series for recursive forecasts. Defaults to
             512. More paths reduce sampling variability.
-        seed: Nonnegative integer for recursive sampling. Defaults to zero.
-        **options: Feature and scaling options for forecast.regression.
+        seed: Nonnegative integer for recursive sampling, zero by default,
+            or for the leads that "masked" draws.
+        **options: Feature and scaling options for forecast.regression, or
+            the options of masked_tabular with strategy="masked".
 
     Returns:
         A probabilistic model. Sorting predictions within each row prevents
@@ -154,13 +185,13 @@ def quantile_regression(
     if levels is None or not callable(estimator_factory):
         raise ValueError("Expected quantiles and an estimator factory")
     levels = np.sort(levels)
+    if strategy == "masked" and estimator_factory is _boosted:
+        estimator_factory = _binned
     estimators = [estimator_factory(float(q)) for q in levels]
     if any(estimator is None for estimator in estimators):
         raise ValueError("Expected a quantile estimator at every level")
-    models = tuple(
-        regression(estimator, strategy=strategy, **options)
-        for estimator in estimators
-    )
+    build = _builder(strategy, paths, seed)
+    models = tuple(build(estimator, **options) for estimator in estimators)
     if strategy == "recursive":
         return _recursive_quantiles.Recursive(
             models,
@@ -168,9 +199,6 @@ def quantile_regression(
             512 if paths is None else paths,
             0 if seed is None else seed,
         )
-    if paths is not None or seed is not None:
-        raise ValueError("Only recursive forecasts use paths and seed")
-
     return _QuantileRegression(models, levels)
 
 

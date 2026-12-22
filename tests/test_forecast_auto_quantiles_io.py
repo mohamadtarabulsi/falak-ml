@@ -60,6 +60,23 @@ def _equal(original, restored):
         )
 
 
+def test_masked_models_save_as_python_objects(tmp_path):
+    """The numbers-only format has no place for this strategy."""
+    model = forecast.quantile_regression(
+        estimator_factory=lambda level: ensemble.HistGradientBoostingRegressor(
+            loss="quantile", quantile=level, max_iter=3, random_state=0
+        ),
+        strategy="masked",
+        lags=(1, 2),
+    )
+    result = _forest({"masked": model})
+    path = tmp_path / "sales.falak"
+    with pytest.raises(ValueError, match="requires native"):
+        result.save(path, data_only=True)
+    result.save(path)
+    _equal(result, forecast.AutoQuantiles.load(path, trusted=True))
+
+
 def test_delayed_refresh(tmp_path):
     result = _forest()
     path = tmp_path / "sales.falak"

@@ -147,6 +147,9 @@ def test_invalid_inputs():
         predictor.fit_quantiles(
             data, {"naive": forecast.baseline_quantiles()}, windows=1
         )
+    masked = forecast.quantile_regression(strategy="masked", lags=(1,))
+    with pytest.raises(ValueError, match="strategy other than 'masked'"):
+        predictor.fit_quantiles(data, {"boost": masked}, windows=1)
     with pytest.raises(ValueError, match="weight"):
         predictor.fit_quantiles(
             data.assign(weight=-1),

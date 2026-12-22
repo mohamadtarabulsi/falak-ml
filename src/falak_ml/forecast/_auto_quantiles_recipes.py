@@ -50,6 +50,16 @@ def _parameters(estimator, supported):
     return estimator.get_params(deep=False)
 
 
+def _common(models):
+    """Describes the features that every quantile level shares."""
+    if not all(isinstance(model, _Regression) for model in models):
+        raise ValueError("Saving requires native quantile or forest recipes")
+    spec = _description(models[0])
+    if any(_description(model) != spec for model in models):
+        raise ValueError("Expected common regression features")
+    return spec
+
+
 def encode(recipe):
     """Keeps every parameter and discards arbitrary estimator factories."""
     if isinstance(recipe, candidates.Training):
@@ -76,12 +86,9 @@ def encode(recipe):
         )
     if type(recipe) in (_QuantileRegression, Recursive):
         models = recipe.models
-        spec = _description(models[0])
-        if any(_description(model) != spec for model in models):
-            raise ValueError("Expected common regression features")
         return dict(
             kind="boosted",
-            spec=spec,
+            spec=_common(models),
             levels=recipe.levels.tolist(),
             parameters=[
                 _parameters(model.estimator, _BOOSTERS.values())

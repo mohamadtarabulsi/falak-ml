@@ -52,9 +52,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`npts_quantiles`](../../src/falak_ml/forecast/npts_quantiles.py#L111) | Compute seasonal NPTS quantiles without Monte Carlo sampling. |
 | [`paths`](../../src/falak_ml/forecast/paths.py#L117) | Draws future paths by resampling entire historical error vectors. |
 | [`plot_distribution`](../../src/falak_ml/forecast/distribution_plots.py#L52) | Draws one histogram per component with optional exceedance rates. |
-| [`probabilistic`](../../src/falak_ml/forecast/probabilistic.py#L26) | Forecasts samples or quantiles on historical or future dates. |
+| [`probabilistic`](../../src/falak_ml/forecast/probabilistic.py#L28) | Forecasts samples or quantiles on historical or future dates. |
 | [`quantile_ensemble`](../../src/falak_ml/forecast/stack.py#L293) | Minimizes historical pinball loss with noncrossing quantile forecasts. |
-| [`quantile_regression`](../../src/falak_ml/forecast/probabilistic.py#L125) | Trains direct, stacked or recursive regressors under quantile loss. |
+| [`quantile_regression`](../../src/falak_ml/forecast/probabilistic.py#L153) | Trains regressors under quantile loss for one or many leads. |
 | [`QuantileSelection`](../../src/falak_ml/forecast/quantile_selection.py#L28) | A refitted winner and the evidence for choosing it. |
 | [`recalibrate_quantiles`](../../src/falak_ml/forecast/recalibration.py#L128) | Corrects each model's forecast quantiles from previously released errors. |
 | [`recalibration_scores`](../../src/falak_ml/forecast/recalibration.py#L192) | Compares raw and corrected quantiles on the same eligible outcomes. |
