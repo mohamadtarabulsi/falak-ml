@@ -79,6 +79,13 @@ def label(frame: pd.DataFrame, names: list[str]) -> pd.Series:
     return first.str.cat(others, sep=_JOIN) if others else first
 
 
+def _emptied(values: pd.Series) -> pd.Series:
+    """Marks blank cells as missing, which text files write as empty text."""
+    if values.dtype.kind != "O":
+        return values
+    return values.mask(values.astype(str).str.strip().eq(""))
+
+
 def counted(frame: pd.DataFrame, target: str | list[str]) -> pd.DataFrame:
     """Adds a column of ones if the target is the number of rows."""
     if roles.COUNT not in roles.many(target) or roles.COUNT in frame:
@@ -113,7 +120,7 @@ def shape(
     rest = frame.columns.difference([*dates, *targets, *series], sort=False)
     # Another column may already use the name of a field.
     others = frame[rest].rename(columns={name: f"{name}_" for name in _FIELDS})
-    base = others.assign(ds=_dates(frame, dates, empty))
+    base = others.apply(_emptied).assign(ds=_dates(frame, dates, empty))
     parts = []
     for name in targets:
         key = frame[series]

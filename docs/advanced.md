@@ -47,7 +47,7 @@ Nothing is decided for you here. Still open:
   past: Number columns known only up to today
   static: Number columns that never change in a series
   categorical: Text columns that never change in a series
-  flags: Text columns turned into one 0 or 1 column for each listed word
+  flags: Text columns turned into one 0 or 1 column for each listed word. With an empty word, a blank counts as no
   max_gap: Most missing periods in a row to fill in training
   cut_gaps: Whether to use only the rows after a longer gap, or else stop
   keep_ended: Whether to learn from series that stopped, or else leave them out

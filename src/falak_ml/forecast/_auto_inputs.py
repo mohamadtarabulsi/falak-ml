@@ -9,6 +9,7 @@ import pandas as pd
 from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _messy_text as text
 from falak_ml.forecast._cleaning_work import day
 from falak_ml.forecast._column_roles import words
 
@@ -16,6 +17,9 @@ _KEYS = ("unique_id", "ds", "y", "known_at", "available_at")
 _CODES = (["id"], ["code"], ["key"], ["zip"])
 _MOST_WORDS = 8
 _MOST_BLANK = 0.5
+# Share of blanks from which they say something beside a single word.
+_SOME_BLANK = 0.05
+_NO = {"no", "n", "false", "0", "none"}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -27,8 +31,10 @@ class Inputs:
         past: Numbers that end with the target.
         static: Numbers that never change in a series.
         categorical: Text that never changes in a series.
-        flags: Words of each text column that becomes 0 and 1 columns.
-        skipped: Reason for every column left out.
+        flags: Words of each text column that becomes 0 and 1 columns. An
+            empty word is among them if a blank counts as no.
+        blanks: Sentence on the blanks of every such column.
+        skipped: Reason for every column, or plan of it, that is left out.
     """
 
     known: list[str] = dataclasses.field(default_factory=list)
@@ -36,17 +42,42 @@ class Inputs:
     static: list[str] = dataclasses.field(default_factory=list)
     categorical: list[str] = dataclasses.field(default_factory=list)
     flags: dict[str, list[str]] = dataclasses.field(default_factory=dict)
+    blanks: dict[str, str] = dataclasses.field(default_factory=dict)
     skipped: dict[str, str] = dataclasses.field(default_factory=dict)
+
+
+def _said(values: pd.Series) -> pd.Series:
+    """Writes entries as words, and blanks as an empty one."""
+    return text.whole(values).astype(str).mask(values.isna(), "")
+
+
+def _means_no(values: pd.Series, number: bool) -> bool:
+    """Tells whether a blank says no, as beside yes or names of promotions.
+
+    Beside several numbers, such as prices, it only means that one is unknown,
+    and so it does if the column also holds the word no.
+    """
+    blank, entries = values.isna().mean(), values.dropna().drop_duplicates()
+    if blank < _SOME_BLANK or len(entries) > (1 if number else _MOST_WORDS):
+        return False
+    said = _said(entries).str.lower()
+    if said.isin(_NO).any():
+        return False
+    yes = "1" if number else said.iloc[0]
+    return bool(blank > _MOST_BLANK or said.eq(yes).all())
 
 
 def _useless(values: pd.Series, number: bool) -> str:
     """Explains why a column cannot serve as an input."""
     if number and words(values.name)[-1:] in _CODES:
         return "not used, as it is a code and not an amount"
+    if _means_no(values, number):
+        return ""
     if values.nunique() < 2:
         return "not used, as it is always the same"
     if values.isna().mean() > _MOST_BLANK:
-        return "not used, as it is mostly blank"
+        more = ". Write 0 where a blank means none" if number else ""
+        return f"not used, as it is mostly blank{more}"
     if not number and values.nunique() > _MOST_WORDS:
         return f"not used, as it has more than {_MOST_WORDS} different texts"
     return ""
@@ -65,6 +96,66 @@ def _constant(history: pd.DataFrame) -> set[str]:
     return set(counts.index[counts == 1])
 
 
+def _planned(rows: pd.DataFrame, history: pd.Series, no: bool) -> pd.Series:
+    """Marks the dates ahead for which a table holds the value of an input.
+
+    Args:
+        rows: Dates to forecast with the input, and whether they have a row.
+        history: Past values of the input.
+        no: Whether a blank counts as no.
+    """
+    filled = rows[history.name].notna()
+    # Without any entry, only a column that is usually blank says no.
+    if no and (filled.any() or history.isna().mean() > _MOST_BLANK):
+        return rows["_merge"].eq("both")
+    return filled
+
+
+def _gap(rows: pd.DataFrame, planned: pd.Series) -> str:
+    """Names the first date without a value in a plan that has others."""
+    series, date = rows.loc[planned.idxmin(), ["unique_id", "ds"]]
+    who = f"for {series} " if rows["unique_id"].nunique() > 1 else ""
+    count = int((~planned).sum()) - 1
+    more = f" and in {count:,} more" if count else ""
+    return (
+        f"future values not used, as they are missing {who}on {day(date)}"
+        f"{more}. Fill in every date to forecast to use them"
+    )
+
+
+def _count_blanks(rows: pd.DataFrame, name: str) -> str:
+    """Says how the blanks of a column were read."""
+    told = f"A blank in {name} counts as no"
+    if rows[name].isna().all():
+        told += ", also on all future dates. Fill in what is planned there"
+    return told
+
+
+def _add_words(found: Inputs, values: pd.Series, no: bool) -> list[str]:
+    """Notes the words of a column and names a 0 and 1 column for each."""
+    name = values.name
+    entries = sorted(_said(values.dropna().drop_duplicates()))
+    # Two words need a single column.
+    if len(entries) == 2 and not no:
+        entries = entries[1:]
+    found.flags[name] = [""] * no + entries
+    return [f"{name}={entry}" for entry in entries]
+
+
+def _place(found: Inputs, values: pd.Series, future: pd.DataFrame) -> None:
+    """Adds an input by whether the table holds it for all dates ahead."""
+    name, number = values.name, _is_number(values)
+    columns, no = [name], _means_no(values, number)
+    if no or not number:
+        columns = _add_words(found, values, no)
+    planned = _planned(future, values, no)
+    (found.known if planned.all() else found.past).extend(columns)
+    if planned.any() and not planned.all():
+        found.skipped[name] = _gap(future, planned)
+    elif no and planned.any():
+        found.blanks[name] = _count_blanks(future, name)
+
+
 def sort(data: pd.DataFrame, last, ahead: _auto_dates.Ahead) -> Inputs:
     """Assigns a role to every column besides the keys and the target.
 
@@ -79,7 +170,7 @@ def sort(data: pd.DataFrame, last, ahead: _auto_dates.Ahead) -> Inputs:
     """
     found = Inputs()
     history = data[data["ds"] <= last]
-    future = ahead.wanted.merge(data, "left")
+    future = ahead.wanted.merge(data, "left", indicator=True)
     constant = _constant(history)
     for name in data.columns.difference(_KEYS, sort=False):
         values, number = history[name], _is_number(history[name])
@@ -89,28 +180,24 @@ def sort(data: pd.DataFrame, last, ahead: _auto_dates.Ahead) -> Inputs:
         reason = _useless(values, number)
         if reason:
             found.skipped[name] = reason
-            continue
-        columns = [name]
-        if not number:
-            entries = sorted(values.dropna().astype(str).unique())
-            # Two words need a single column.
-            entries = entries[1:] if len(entries) == 2 else entries
-            found.flags[name] = entries
-            columns = [f"{name}={entry}" for entry in entries]
-        filled = future[name].notna().all()
-        (found.known if filled else found.past).extend(columns)
+        else:
+            _place(found, values, future)
     return found
 
 
 def _flag(data: pd.DataFrame, flags: dict[str, list[str]]) -> pd.DataFrame:
-    """Replaces text columns by 0 and 1 columns."""
-    added = {
-        f"{name}={word}": np.where(
-            data[name].isna(), np.nan, data[name].astype(str) == word
-        )
-        for name, words in flags.items()
-        for word in words
-    }
+    """Replaces text columns by 0 and 1 columns.
+
+    A blank stays blank, unless an empty word is listed.
+    """
+    added = {}
+    for name, listed in flags.items():
+        said = _said(data[name])
+        for word in listed:
+            column = said.eq(word).astype(float)
+            if "" not in listed:
+                column = column.mask(said.eq(""))
+            added[f"{name}={word}"] = column
     return data.drop(columns=list(flags)).assign(**added)
 
 

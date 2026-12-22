@@ -281,12 +281,13 @@ def inputs(
     found = _auto_inputs.sort(data, last, ahead)
     reasons = {
         "known": "filled in for every future date",
-        "past": "not filled in for future dates, so only the past counts. Add "
-        "future rows for what you know ahead",
+        "past": "not filled in for every future date, so only the past counts. "
+        "Add future rows for what you know ahead",
         "static": "the same number throughout each series",
         "categorical": "the same text throughout each series",
         "flags": "text becomes one 0 or 1 column per word",
     }
+    reasons["known"] = ". ".join([reasons["known"], *found.blanks.values()])
     for name, reason in reasons.items():
         value = getattr(found, name)
         plan.put(name, value, reason if value else "no such column")

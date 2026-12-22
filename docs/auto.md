@@ -18,9 +18,10 @@ python -m pip install "falak-ml[forecast,excel]"
 One row per day, week or month is enough. The first row holds the column names,
 which are free. Leave out titles above it and totals below the dates. If you
 know something ahead, such as a promotion, add rows for the coming dates and
-leave the column to forecast blank there. To practice, run this in Python. It
-writes `sales.csv` with made-up sales of two stores and two faulty entries of
--999.
+leave the column to forecast blank there. If only the days with a promotion are
+marked, a blank counts as no, and the report says so. To practice, run this in
+Python. It writes `sales.csv` with made-up sales of two stores and two faulty
+entries of -999.
 
 ```python
 import numpy as np

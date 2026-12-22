@@ -84,7 +84,8 @@ class Settings:
     static: list[str] = _said("Number columns that never change in a series")
     categorical: list[str] = _said("Text columns that never change in a series")
     flags: dict[str, list[str]] = _said(
-        "Text columns turned into one 0 or 1 column for each listed word"
+        "Text columns turned into one 0 or 1 column for each listed word. With "
+        "an empty word, a blank counts as no"
     )
     max_gap: int = _said("Most missing periods in a row to fill in training")
     cut_gaps: bool = _said(
