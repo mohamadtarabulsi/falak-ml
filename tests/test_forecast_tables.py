@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: SUL-1.0
 """Reads workbooks, JSON, compressed text and cloud storage."""
 
+import functools
 import gzip
+from http import server
 import json
 import sys
+import threading
 
 import pandas as pd
 import pytest
@@ -110,6 +113,63 @@ def test_workbook_names_are_text(tmp_path):
     pd.DataFrame([["Tea", 1, 2]], columns=names).to_excel(path, index=False)
     found = list(forecast.read_data(path))
     assert found == ["Product", "2024", "2025-01-01 00:00:00"]
+
+
+class _Site(server.SimpleHTTPRequestHandler):
+    """Serves a folder quietly, and stops halfway through one file."""
+
+    def log_message(self, *_):  # pylint: disable=arguments-differ
+        """Prints nothing."""
+
+    def do_GET(self):
+        """Promises more of cut.csv than it sends."""
+        if self.path != "/cut.csv":
+            super().do_GET()
+            return
+        self.send_response(200)
+        self.send_header("Content-Length", "1000")
+        self.end_headers()
+        self.wfile.write(b"unique_id,ds,y\na,2025-01-01,1\n")
+
+
+@pytest.fixture(name="site")
+def fixture_site(tmp_path, monkeypatch):
+    """Serves the files of tmp_path, without the cloud extra installed."""
+    monkeypatch.setenv("no_proxy", "*")
+    monkeypatch.setitem(sys.modules, "fsspec", None)
+    handler = functools.partial(_Site, directory=tmp_path)
+    with server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as web:
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        yield f"http://127.0.0.1:{web.server_port}"
+        web.shutdown()
+
+
+def test_web_addresses(tmp_path, site):
+    """A plain address needs no extra and keeps the suffix of the file."""
+    _frame().to_csv(tmp_path / "sales.csv.gz", index=False)
+    _check(f"{site}/sales.csv.gz")
+    _check(f"{site.upper()}/sales.csv.gz?raw=true#top")
+    _frame().to_csv(tmp_path / "Umsätze 2025.csv", index=False)
+    _check(f"{site}/Umsätze 2025.csv")
+    _check(f"{site}/Ums%C3%A4tze%202025.csv")
+    forecast.save_object({"a": 1}, tmp_path / "any.falak")
+    copy = forecast.load_object(f"{site}/any.falak", trusted=True)
+    assert copy == {"a": 1}
+    # Nothing can be saved there, so this still asks for a storage driver.
+    with pytest.raises(ImportError, match=r"falak-ml\[cloud\]"):
+        forecast.save_object({"a": 1}, f"{site}/new.falak")
+
+
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [("lost.csv", ".*404.*"), ("cut.csv", "the last 970 bytes are missing")],
+)
+def test_a_failed_download_says_why(site, name, reason):
+    """Half a file must not pass for all of it."""
+    with pytest.raises(
+        OSError, match=f"download http.*/{name}: {reason}.*save"
+    ):
+        forecast.read_data(f"{site}/{name}")
 
 
 def test_cloud_paths():

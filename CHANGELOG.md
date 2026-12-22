@@ -52,6 +52,7 @@
   folder is missing.
 - falak-ml forecast now names the columns it found and says which to rename to
   ds and y.
+- A file at an http or https address can now be read without the cloud extra.
 
 ## 0.7.0
 

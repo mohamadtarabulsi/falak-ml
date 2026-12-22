@@ -27,7 +27,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`compare`](../../src/falak_ml/forecast/compare.py#L112) | Estimates paired error gaps with a circular moving-block bootstrap. |
 | [`DelayedPredictor`](../../src/falak_ml/forecast/delayed.py#L21) | Reusable pooled regression fitted at an explicit forecast date. |
 | [`export_onnx`](../../src/falak_ml/forecast/onnx.py#L69) | Writes one self-contained ONNX file after testing CPU inference. |
-| [`file_sha256`](../../src/falak_ml/forecast/_remote.py#L111) | Returns the SHA-256 fingerprint of a file. |
+| [`file_sha256`](../../src/falak_ml/forecast/_remote.py#L142) | Returns the SHA-256 fingerprint of a file. |
 | [`finetune_chronos`](../../src/falak_ml/forecast/adapt.py#L251) | Fine-tunes Chronos at one origin and saves a reusable checkpoint. |
 | [`finetune_patchtstfm`](../../src/falak_ml/forecast/refine.py#L141) | Fits a checkpoint on target history available at one origin. |
 | [`finetune_t0`](../../src/falak_ml/forecast/refine.py#L141) | Fits a checkpoint on target history available at one origin. |
