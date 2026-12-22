@@ -55,6 +55,7 @@ def _table(freq, count):
 def test_every_report_calls_the_guess_the_same(freq, words):
     data = _table(freq, 150)
     change = {"preset": None, "models": ["seasonal", "ridge"]}
+    change |= {"windows": 4, "calibration_windows": 4}
     result = forecast.auto(data, 3, pretrained=False, change=change)
     text = " ".join(str(result).split())
     assert f"less than repeating {words}." in text

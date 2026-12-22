@@ -178,12 +178,20 @@ def _is_calendar(freq: str | int) -> bool:
         return False
 
 
+# Mistakes that would otherwise show up after the training, or never.
+_RULES = {
+    "freq": _is_calendar,
+    "level": lambda level: 0 < level < 1,
+    "trust": lambda trust: trust in ("quick", "full", "none"),
+}
+
+
 def check(values: abc.Mapping[str, Any]) -> None:
-    """Explains a value of the wrong type and an unknown calendar."""
+    """Explains a value of the wrong type, or one that nothing can use."""
     hints = typing.get_type_hints(Settings)
     for name, value in values.items():
-        fits = _fits(value, hints[name])
-        if not fits or (name == "freq" and not _is_calendar(value)):
+        rule = _RULES.get(name, lambda _: True)
+        if not _fits(value, hints[name]) or not rule(value):
             said = Settings.__dataclass_fields__[name].metadata["help"]
             raise ValueError(f"{name} cannot be {value!r}. {said}")
 

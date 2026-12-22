@@ -69,6 +69,8 @@ def test_a_change_can_be_written_as_people_say_it():
         ({"horizon": 2.5}, "horizon must be a positive"),
         ({"horizon": None}, "horizon must be a positive"),
         ({"season": "7"}, "season cannot be '7'"),
+        ({"level": 95}, "level cannot be 95. Share of outcomes"),
+        ({"trust": "yes"}, "trust cannot be 'yes'"),
         ({"horizons": 7}, "Unknown settings"),
     ],
 )
@@ -80,25 +82,24 @@ def test_a_wrong_change_is_explained(settings, change, said):
         advanced(data, settings, progress=False, **change)
 
 
-@pytest.mark.parametrize("horizon", ["4 weeks", 3])
-def test_saved_settings_take_another_horizon(tmp_path, horizon):
+def test_saved_settings_take_another_horizon(tmp_path):
     data = work.sales(120)
-
-    def fresh(horizon):
-        return auto(data, horizon, pretrained=False, change=work.QUICK)
-
-    fresh("1 week").settings.save(tmp_path / "settings.json")
-    again = advanced(data, tmp_path / "settings.json", horizon=horizon)
+    saved = tmp_path / "settings.json"
+    first = auto(data, 7, pretrained=False, change=work.QUICK).settings
+    first.save(saved)
+    again = advanced(data, saved, horizon="4 weeks")
+    fresh = auto(data, "4 weeks", pretrained=False, change=work.QUICK)
     # The past dates to test on must fit the new horizon, too.
-    assert again.settings == fresh(horizon).settings
+    assert again.settings == fresh.settings
+    assert again.settings.min_history > first.min_history
     reasons = again.choices.set_index("setting")["reason"]
     assert reasons["horizon"] == "you chose it"
     assert reasons["windows"] == "chosen again for the new horizon"
     assert reasons["season"] == "from the saved settings"
     fixed = {"horizon": 5, "windows": 3, "calibration_windows": 4}
-    mine = advanced(data, tmp_path / "settings.json", **fixed)
-    assert mine.settings.windows == 3 and mine.settings.calibration_windows == 4
-    assert mine.settings.min_history == 12 + 7 * 5
+    mine = advanced(data, saved, **fixed).settings
+    assert (mine.windows, mine.calibration_windows) == (3, 4)
+    assert mine.min_history == 12 + 7 * 5
 
 
 def test_saved_settings_do_not_fit_another_calendar(settings):

@@ -94,7 +94,8 @@ def test_every_series_gets_its_total(run, tmp_path):
     totals = found["forecast_by_series"]
     assert totals["columns"] == ["mean", "sum", "min", "max"]
     assert totals["rows"][0][1] == pytest.approx(rows["north"], rel=0.02)
-    day = _again(run, tmp_path, changes={"horizon": 1})["from_file"]
+    changes = {"horizon": 1, "windows": 2, "calibration_windows": 4}
+    day = _again(run, tmp_path, changes=changes)["from_file"]
     assert len(day["forecast"]["rows"]) == 2 and "forecast_by_series" not in day
 
 

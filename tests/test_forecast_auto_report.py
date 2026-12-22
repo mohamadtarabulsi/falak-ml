@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from falak_ml.assistant import _look
+from falak_ml.forecast import _auto_report
 from falak_ml.forecast import auto
 
 
@@ -166,6 +167,24 @@ def test_a_pattern_needs_no_word_on_the_average():
         data = _around(100, season=season)
         text = _words(_run(data, 7, models=["seasonal", "ridge"]))
         assert "less than repeating last week. What was done" in text
+
+
+def test_the_average_of_the_past_knows_no_later_value():
+    dates = pd.date_range("2026-01-01", periods=9)
+    parts = [
+        pd.DataFrame({"unique_id": name, "ds": dates, "y": values})
+        for name, values in {"a": np.arange(9.0), "b": np.full(9, 4.0)}.items()
+    ]
+    rows = pd.DataFrame(
+        {
+            "unique_id": ["a", "a", "b"],
+            "train_end": dates[[2, 6, 6]],
+            "reference": 0.0,
+        }
+    )
+    # pylint: disable-next=protected-access
+    found = _auto_report._averaged(rows, pd.concat(parts, ignore_index=True))
+    assert found["reference"].tolist() == [1.0, 3.0, 4.0]
 
 
 def test_a_forecast_worse_than_the_average_says_so():
