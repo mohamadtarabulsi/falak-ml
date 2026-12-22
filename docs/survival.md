@@ -101,7 +101,8 @@ survival.SurvivalPredictor(start="joined", end="left_on", as_of="2026-01-31")
 ```
 
 Leave the end empty for rows in which it hasn't happened. `as_of` is the last
-day that the file covers. With dates, each model is tested on rows that started
+day that the file covers. Dates such as 25/04/2025 are read with the day first
+if the column shows that. With dates, each model is tested on rows that started
 later than those it was trained on.
 
 ## Models
