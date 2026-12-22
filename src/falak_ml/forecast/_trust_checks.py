@@ -15,6 +15,7 @@ from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _predictor_panel
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_stages as layers
+from falak_ml.forecast import _progress
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _short_series
 from falak_ml.forecast import no_change
@@ -25,6 +26,8 @@ from falak_ml.forecast.regression import _Regression
 PASS, FAIL, UNKNOWN = "pass", "fail", "not checked"
 _WINDOWS = 3
 _SEEDS = (101, 102, 103)
+# The most forecast dates on which a full report trains the models again.
+RETRAINED = _WINDOWS + len(_SEEDS)
 _LEVEL = 0.8
 _FEWEST_RANGES = 5
 # Shares of the usual error that count as a real gain or a real wobble.
@@ -77,7 +80,7 @@ def inputs(config, fit: fitting.Fit) -> Line:
 
 def _replay(config, history, recipes, counts, windows) -> pd.DataFrame:
     """Backtests the voted recipes without counting them as new trials."""
-    with trial_log.paused():
+    with trial_log.paused(), _progress.shown(False):
         rows = fitting._backtests(  # pylint: disable=protected-access
             config, history, windows, None, recipes
         )
@@ -121,6 +124,7 @@ def shuffled(config, fit: fitting.Fit, rows: pd.DataFrame) -> Line:
     history = _shuffle(fit.history)
     windows = min(max(rows["origin"].nunique(), 1), _WINDOWS)
     recipes = {name: fit.recipes[name] for name in fit.counts}
+    _progress.say("Training again on answers in random order")
     gains = _gains(
         _replay(config, history, recipes, fit.counts, windows), history
     )
@@ -292,6 +296,7 @@ def stable(config, fit: fitting.Fit, rows: pd.DataFrame) -> Line:
     recipes = {name: fit.recipes[name] for name in fit.counts}
     if all(_reseeded(recipe, 0) is None for recipe in recipes.values()):
         return Line(check, PASS, "No model in use draws random numbers.")
+    _progress.say(f"Training again with {len(_SEEDS)} other random seeds")
     forecasts = [
         _replay(
             config,

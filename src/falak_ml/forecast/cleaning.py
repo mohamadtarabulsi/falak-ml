@@ -106,9 +106,10 @@ def clean_data(
 ) -> CleanData:
     """Repairs near-certain faults in a history and reports the doubtful ones.
 
-    A value is only judged by the rows before it and at most three after it.
-    The first rows of a series are judged together. Past forecasts on cleaned
-    data therefore do not profit from what happened later.
+    A value is judged by the rows before it and at most three after it, so
+    scores on past dates stay honest. Three steps look at the whole history: the
+    first rows of a series are judged together, a series with many suspected
+    typos keeps them, and a change of unit is applied to all older rows.
 
     Args:
         data: Any read_data source with ds, y and optional unique_id. Numbers

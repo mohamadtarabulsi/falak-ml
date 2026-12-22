@@ -203,6 +203,9 @@ def test_automatic_times_count_the_dates_of_automatic_mode():
     assert preset == "high_quality"
     assert dates == plan.values["windows"] + plan.values["calibration_windows"]
     assert plan.values["calibration_windows"] <= fits <= dates
+    # The full report trains on 3 dates for shuffled answers and with 3 seeds.
+    # pylint: disable-next=protected-access
+    assert _early_times._automatic("best", data, 7, 7)[1] == dates + 6
 
 
 def test_wrong_input_says_what_to_do():

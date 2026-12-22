@@ -197,8 +197,7 @@ class SurvivalPredictor:
             times: Times since the start. By default about a hundred.
 
         Returns:
-            One line per time and one column per row, so that plot() draws
-            one curve per row.
+            One line per time and one column per row, ready for plot().
         """
         last = self._fitted.grid[-1]
         asked = self.checked_times(
@@ -380,8 +379,8 @@ class SurvivalPredictor:
         return _survival_reports.explain(self._fitted, self._clock.words)
 
     def save(self, path: str | Path) -> None:
-        """Stores the fitted predictor with its models in one file."""
-        self._fitted  # pylint: disable=pointless-statement
+        """Stores the fitted predictor in one file."""
+        _ = self._fitted  # Raises before the first fit.
         objects.save_object(self, path)
 
     @classmethod

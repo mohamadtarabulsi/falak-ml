@@ -17,9 +17,9 @@ def _sales():
     return pd.DataFrame({"date": dates, "sales": 50 + week + noise})
 
 
-def _auto(data, **options):
-    change = {"preset": None, "models": ["ridge", "seasonal"]}
-    return forecast.auto(data, 7, change=change, **options)
+def _auto(data, progress=True, **choices):
+    change = {"preset": None, "models": ["ridge", "seasonal"], **choices}
+    return forecast.auto(data, 7, change=change, progress=progress)
 
 
 def test_auto_names_each_stage_and_model(sales, capsys):
@@ -36,6 +36,14 @@ def test_auto_names_each_stage_and_model(sales, capsys):
     assert any(line.startswith("Training ") for line in lines)
     assert lines[-1] == "Checking the result"
     assert len(result.forecast) == 7
+
+
+def test_full_report_says_that_it_trains_again(sales, capsys):
+    _auto(sales, trust="full")
+    lines = capsys.readouterr().err.splitlines()
+    place = lines.index("Checking the result")
+
+    assert lines[place + 1 :] == ["Training again on answers in random order"]
 
 
 def test_input_trials_take_one_line(sales, capsys):

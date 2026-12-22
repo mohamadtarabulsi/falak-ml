@@ -22,6 +22,8 @@ PRESETS = {
     "balanced": ("high_quality", "pretrained"),
     "best": ("best_quality", "best"),
 }
+# The setting that trains again for the full trust report.
+CHECKED = "best"
 # Series above which a separate search for each one takes too long.
 _MANY = 2_000
 # Fewest past dates, most past dates, and outcomes worth waiting for.
@@ -111,6 +113,19 @@ def _repairs(table: pd.DataFrame) -> tuple[list[str], str]:
     return fix, reason
 
 
+def _joined(plan: Plan, table: pd.DataFrame, freq) -> tuple:
+    """Chooses how rows of one period become one, and what no rows mean."""
+    combine, reason = None, "every date appears once in each series"
+    if "combine" not in plan.fixed and _auto_table.repeated(table, freq):
+        targets = _column_roles.many(plan.values["target"])
+        combine, reason = _combine(targets, table)
+    combine = plan.put("combine", combine, reason)
+    value, reason = None, "periods without rows count as missing"
+    if combine == "sum":
+        value, reason = 0.0, "no rows in a period mean that nothing happened"
+    return combine, plan.put("empty", value, reason)
+
+
 def rows(
     plan: Plan, frame: pd.DataFrame
 ) -> tuple[cleaning.CleanData, dict[str, str]]:
@@ -124,19 +139,7 @@ def rows(
     keys = {name: plan.values[name] for name in ("date", "target", "series")}
     table = _auto_table.shape(frame, **keys)[0]
     freq = _auto_table.periods(table, plan.fixed.get("freq"))
-    combine, reason = None, "every date appears once in each series"
-    if "combine" not in plan.fixed and _auto_table.repeated(table, freq):
-        combine, reason = _combine(_column_roles.many(roles.target), table)
-    combine = plan.put("combine", combine, reason)
-    empty = plan.put(
-        "empty",
-        0.0 if combine == "sum" else None,
-        (
-            "no rows in a period mean that nothing happened"
-            if combine == "sum"
-            else "periods without rows count as missing"
-        ),
-    )
+    combine, empty = _joined(plan, table, freq)
     fix = plan.put("fix", *_repairs(table))
     stock = plan.put("stock", *_stock(frame, keys))
     options = {**keys, "freq": freq, "empty": empty, "fix": fix}
@@ -304,7 +307,7 @@ def models(
     _goal(plan, data.dropna(subset="y"))
     plan.put("level", 0.8, "holds 8 of 10 outcomes")
     plan.put("time_limit", None, "no limit")
-    full = quality == "best"
+    full = quality == CHECKED
     plan.put(
         "trust",
         "full" if full else "quick",

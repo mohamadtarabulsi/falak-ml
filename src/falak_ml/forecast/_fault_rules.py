@@ -2,8 +2,9 @@
 """Find values that cannot be right by comparing them with earlier ones.
 
 Each verdict uses rows that came before, plus at most RUN - 1 later rows, so
-a history cut at an older date gives the same answer. The first few rows of a
-series have no past and are judged together.
+a history cut at an older date gives the same verdict. The first few rows of a
+series have no past and are judged together. Whether slips are few enough to
+blank is decided later, from the whole series.
 """
 
 import dataclasses

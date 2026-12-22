@@ -12,6 +12,7 @@ from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_validation as splits
+from falak_ml.forecast import _trust_checks
 from falak_ml.forecast import trial_log
 from falak_ml.forecast.predictor import Predictor
 
@@ -164,14 +165,18 @@ def _dates(preset: str, data: pd.DataFrame, horizon: int) -> tuple[int, int]:
 def _automatic(
     quality: str, data: pd.DataFrame, horizon: int, season: int
 ) -> tuple[str, int, int]:
-    """Returns the preset, past dates and training runs of auto."""
+    """Returns the preset, past dates and training runs of auto.
+
+    The full trust report trains on some dates again.
+    """
     sizes = data.groupby("unique_id").size()
     preset, _ = _auto_plan.preset_for(quality, len(sizes), False)
     usual = int(sizes.quantile(0.25))
     dates = _auto_plan.past_dates(usual, len(sizes), horizon, season)
     every = presets.cadence("preset", preset, max(1, dates.windows), None)
     fits = math.ceil(dates.windows / int(every)) + dates.ranges
-    return preset, dates.windows + dates.ranges, fits
+    again = _trust_checks.RETRAINED if quality == _auto_plan.CHECKED else 0
+    return preset, dates.windows + dates.ranges + again, fits + again
 
 
 def seconds(

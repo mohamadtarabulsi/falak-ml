@@ -118,8 +118,8 @@ covers in part is left out.
 
 A value is judged by the rows before it and at most three rows after it, so
 scores on past dates stay honest. Three steps do look at the whole file. The
-first rows of a series, 18 for monthly data, are judged together. A series with many suspected typos keeps them, because so many are
-unlikely to be mistakes. A change of unit is applied to all older rows.
+first rows of a series, 18 for monthly data, are judged together. A series with
+many suspected typos keeps them, because so many are unlikely to be mistakes. A change of unit is applied to all older rows.
 
 ## How well does it work?
 
