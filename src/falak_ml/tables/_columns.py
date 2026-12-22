@@ -63,8 +63,17 @@ def _padded(filled: pd.Series) -> bool:
     return bool(filled.str.fullmatch(_PADDED).any())
 
 
+def _counts(given: pd.Series) -> bool:
+    """Returns whether texts are plain numbers and lose nothing as such."""
+    if given.empty or not given.str.fullmatch(_PLAIN).all():
+        return False
+    return not (_padded(given) or _messy_text.decimal_comma(given))
+
+
 def convert(
-    frame: pd.DataFrame, answers: abc.Iterable[str] = ()
+    frame: pd.DataFrame,
+    answers: abc.Iterable[str] = (),
+    known: abc.Iterable[Column] = (),
 ) -> pd.DataFrame:
     """Turns text columns that hold only plain numbers into numbers.
 
@@ -75,16 +84,17 @@ def convert(
         answers: Columns to predict or compare, which may also be written as
             $1,250. Inputs like that are read later, in the same way for
             training and new rows.
+        known: Inputs of the training rows, if these are new rows. Alone,
+            1.250 does not tell that its column has a decimal comma.
     """
     changed = frame.copy(deep=False)
+    later = {item.name for item in known if item.swapped}
     for name in frame.select_dtypes(["object", "string"]):
-        if _media_cells.holds_objects(frame[name]):
+        if name in later or _media_cells.holds_objects(frame[name]):
             continue
         filled = plain_text(frame[name])
-        given = filled.dropna()
-        if len(given) and given.str.fullmatch(_PLAIN).all():
-            if not _padded(given):
-                changed[name] = pd.to_numeric(filled)
+        if _counts(filled.dropna()):
+            changed[name] = pd.to_numeric(filled)
     for name in frame.columns.intersection(list(answers)):
         if _messy_text.looks_numeric(changed[name]):
             changed[name] = _messy_text.numbers(changed[name])[0]
@@ -205,7 +215,7 @@ def _noticed(item: Column, values: pd.Series) -> Column:
     if item.role == "date" and _messy_text.day_first(values):
         note = "the day comes before the month"
     elif item.role == "number" and _messy_text.decimal_comma(values):
-        note = "a comma is the decimal sign"
+        note = "a comma is the decimal sign and a point separates thousands"
     else:
         return item
     note = ", ".join(filter(None, [item.note, note]))

@@ -153,12 +153,9 @@ class UpliftPredictor(_saved.Saved):
     def predict(self, data: sources.DataSource) -> pd.Series:
         """Returns the expected change of the outcome if a row is treated."""
         state = self._state
-        frame = _columns.convert(sources.read_data(data))
-        used = [
-            item.name
-            for item in state.encoder.columns
-            if item.role != "ignored"
-        ]
+        known = state.encoder.columns
+        frame = _columns.convert(sources.read_data(data), known=known)
+        used = [item.name for item in known if item.role != "ignored"]
         missing = [name for name in used if name not in frame]
         if missing:
             raise ValueError(f"Missing columns: {missing}")

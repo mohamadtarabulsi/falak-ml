@@ -17,6 +17,7 @@ _COMMA = (
     r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?|[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?"
 )
 _POINT = r"[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?|[+-]?\d+(?:,\d+)?"
+_THOUSANDS = r"[+-]?[1-9]\d{0,2}(?:\.\d{3})+"
 _DAYS = (
     "%m/%d/%Y",
     "%d/%m/%Y",
@@ -82,6 +83,47 @@ def _plain(values: pd.Series) -> pd.Series:
     return text.str.replace("−", "-")
 
 
+def _grouped(text: pd.Series, given: pd.Series) -> bool:
+    """Tells whether points separate thousands, as in 1.250 beside 850.
+
+    With points only, the sign of euros behind the numbers has to say so.
+    """
+    long = text.str.fullmatch(_THOUSANDS)
+    if not long.any():
+        return False
+    short = text[~long]
+    short = short[short.str.fullmatch(r"[+-]?\d{1,3}")]
+    if long.sum() + len(short) < (1 - _STRAY) * len(text):
+        return False
+    if short.empty:
+        return bool(given.astype(str).str.contains(r"\d\s*€").all())
+    # A number just below a thousand tells this from 1.125 beside 3.
+    return bool(short.astype(int).abs().max() >= 100)
+
+
+def _style(text: pd.Series, given: pd.Series) -> str | None:
+    """Describes numbers that are not written like 1,234.50.
+
+    Args:
+        text: Plain text of the entries that are not blank.
+        given: The same entries as they were written.
+    """
+    point, comma = (text.str.fullmatch(form).sum() for form in (_POINT, _COMMA))
+    if point > comma:
+        return "a decimal comma, as in 1.234,50"
+    if _grouped(text, given):
+        return "points between thousands, as in 1.250"
+    return None
+
+
+def decimal_comma(values: pd.Series) -> bool:
+    """Tells whether a column writes three and a half as 3,5."""
+    if pd.api.types.is_numeric_dtype(values):
+        return False
+    given = values[~is_blank(values)]
+    return _style(_plain(given), given) is not None
+
+
 def numbers(values: pd.Series) -> tuple[pd.Series, np.ndarray, str | None]:
     """Reads a column of numbers that may hold text.
 
@@ -101,19 +143,16 @@ def numbers(values: pd.Series) -> tuple[pd.Series, np.ndarray, str | None]:
         return pd.Series(plain, values.index, name=values.name), clean, None
     text = _plain(values)
     blank = (values.isna() | text.isin(_BLANK)).to_numpy()
-    comma = text.str.fullmatch(_COMMA).to_numpy() | blank
-    point = text.str.fullmatch(_POINT).to_numpy() | blank
-    note = None
-    if point.sum() > comma.sum():
+    style = _style(text[~blank], values[~blank])
+    note = style and f"Read {values.name} with {style}"
+    words = ~(text.str.fullmatch(_POINT if style else _COMMA) | blank)
+    if style:
         text = text.str.replace(".", "").str.replace(",", ".")
-        note = f"Read {values.name} with a decimal comma, as in 1.234,50"
-        comma = point
-    words = ~comma
     if words.sum() > _STRAY * len(values):
         entry = values[words].iloc[0]
         raise ValueError(f"{values.name} holds text such as {entry!r}")
     text = text.str.replace(",", "").where(~(blank | words))
-    return text.astype(float).rename(values.name), words, note
+    return text.astype(float).rename(values.name), words.to_numpy(), note
 
 
 def looks_numeric(values: pd.Series) -> bool:
@@ -140,15 +179,6 @@ def _spread(stamps: pd.Series) -> int:
     for low, high in ((28, 31), (89, 92), (365, 366)):
         days = np.where((days >= low) & (days <= high), low, days)
     return len(np.unique(days))
-
-
-def decimal_comma(values: pd.Series) -> bool:
-    """Tells whether a column writes three and a half as 3,5."""
-    if pd.api.types.is_numeric_dtype(values):
-        return False
-    text = _plain(values.dropna())
-    point, comma = (text.str.fullmatch(form).sum() for form in (_POINT, _COMMA))
-    return bool(point > comma)
 
 
 def day_first(values: pd.Series) -> bool:

@@ -103,10 +103,10 @@ class TablePredictor(_saved.Saved):
         apart = [self._target, self._group]
         return frame.drop(columns=[name for name in apart if name in frame])
 
-    def _read(self, data: sources.DataSource) -> pd.DataFrame:
-        """Loads training rows and checks the named columns."""
+    def _read(self, data: sources.DataSource, known=()) -> pd.DataFrame:
+        """Loads rows with an answer and checks the named columns."""
         frame = sources.read_data(data).reset_index(drop=True)
-        frame = _columns.convert(frame, [self._target])
+        frame = _columns.convert(frame, [self._target], known)
         named = [self._target, self._group, self._time]
         missing = [name for name in named if name and name not in frame]
         if missing:
@@ -238,7 +238,7 @@ class TablePredictor(_saved.Saved):
     def _predicted(self, data: sources.DataSource) -> np.ndarray:
         """Averages the chosen models over new rows."""
         state = self._state
-        frame = _columns.convert(sources.read_data(data))
+        frame = _columns.convert(sources.read_data(data), known=state.columns)
         used = _used(state.columns)
         missing = [name for name in used if name not in frame]
         if missing:
@@ -334,7 +334,8 @@ class TablePredictor(_saved.Saved):
             lowest and highest value over the shuffles. Accuracy and ROC AUC
             are counted as losses by taking them from one.
         """
-        state, frame = self._state, self._read(data)
+        state = self._state
+        frame = self._read(data, state.columns)
         if repeats < 1:
             raise ValueError("Expected at least one shuffle")
         answers = state.answers

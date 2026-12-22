@@ -91,7 +91,9 @@ class SurvivalPredictor(_saved.Saved):
         return self._fit
 
     def _read(self, data: sources.DataSource) -> pd.DataFrame:
-        return _columns.convert(sources.read_data(data))
+        """Loads new rows like the training rows."""
+        known = self._fitted.columns
+        return _columns.convert(sources.read_data(data), known=known)
 
     def fit(
         self,
@@ -120,7 +122,8 @@ class SurvivalPredictor(_saved.Saved):
         Returns:
             This predictor. A failed fit keeps the previous one.
         """
-        frame = self._read(data).reset_index(drop=True)
+        frame = _columns.convert(sources.read_data(data))
+        frame = frame.reset_index(drop=True)
         _reading.require(frame, [self._group])
         clock = self._clock
         if isinstance(clock, _clocks.Dates):

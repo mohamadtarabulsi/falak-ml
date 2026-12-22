@@ -7,6 +7,7 @@ import pytest
 from sklearn import linear_model
 
 from falak_ml import checks
+from falak_ml import effects
 from falak_ml import survival
 from falak_ml import tables
 from falak_ml.forecast import _messy_text
@@ -64,6 +65,12 @@ def test_one_clear_date_settles_the_whole_column(dates, wanted):
         (["1.234,50 €", "7", None], True, 1234.5),
         (["1,250", "2,500"], False, 1250),
         (["1.250", "2.500"], False, 1.25),
+        (["1.250", "850", "?"], True, 1250),
+        (["-1.250", "(850)"], True, -1250),
+        (["1.250 €", "2.500 €"], True, 1250),
+        (["€1.459", "€1.500"], False, 1.459),
+        (["1.125", "3", "12"], False, 1.125),
+        (["1.250", "850.5"], False, 1.25),
         (["(1,250.50)", "n/a"], False, -1250.5),
     ],
 )
@@ -71,6 +78,65 @@ def test_the_column_shows_which_sign_marks_decimals(numbers, wanted, first):
     values = pd.Series(numbers)
     assert _messy_text.decimal_comma(values) == wanted
     assert _columns.read_numbers(values).iloc[0] == first
+
+
+def test_points_between_thousands_are_named():
+    """One typing error in a long column changes nothing."""
+    count = np.arange(500, 1500, 5)
+    text = pd.Series([f"{number:,}".replace(",", ".") for number in count])
+    text[7] = "soon"
+    found, words, note = _messy_text.numbers(text.rename("Sold"))
+    assert found.drop(7).tolist() == np.delete(count, 7).tolist()
+    assert words.nonzero()[0].tolist() == [7]
+    assert note == "Read Sold with points between thousands, as in 1.250"
+
+
+def _bought() -> pd.DataFrame:
+    """Customers whose size is written like 1.250, with an answer for each."""
+    size = np.arange(500, 1500, 5)
+    text = [f"{number:,}".replace(",", ".") for number in size]
+    code = np.arange(200)
+    return pd.DataFrame(
+        {
+            "size": text,
+            "price": (3.0 + code % 2) * size,
+            "mailed": code % 2,
+            "gone": code % 3 > 0,
+            "days": 2000.0 - size + code % 7,
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda data: (
+            tables.TablePredictor("price")
+            .fit(data[["size", "price"]], _LINEAR, n_jobs=1)
+            .predict
+        ),
+        lambda data: (
+            survival.SurvivalPredictor("days", "gone")
+            .fit(data[["size", "days", "gone"]], ["cox"], n_jobs=1)
+            .predict_chances
+        ),
+        lambda data: (
+            effects.UpliftPredictor("mailed", "price")
+            .fit(data[["size", "price", "mailed"]], n_jobs=1)
+            .predict
+        ),
+    ],
+    ids=["tables", "survival", "uplift"],
+)
+def test_a_new_row_is_read_like_the_training_rows(build):
+    """Alone, 1.250 looks like one and a quarter."""
+    predict = build(_bought())
+    first, same, small = (
+        predict(pd.DataFrame({"size": [size]})).to_numpy()
+        for size in ("1.250", 1250, "505")
+    )
+    np.testing.assert_allclose(first, same)
+    assert not np.allclose(first, small, rtol=0.05)
 
 
 def test_tables_give_the_same_predictions_for_both_ways_of_writing():
