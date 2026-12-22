@@ -141,7 +141,7 @@ name in `forecast.model` and the command line's `--model` option.
 
 | Name | What the model learns |
 | --- | --- |
-| [`rnn`, `lstm`, `gru`](neural-recurrent.md) | A recurrent state, decoded with a learned embedding for each lead |
+| [`rnn`, `lstm`, `gru`](neural-recurrent.md) | A recurrent state, decoded with a learned embedding for each lead, plus a linear map of the past values |
 | [`tcn`](tcn.md) | Residual, dilated causal convolutions over the lookback window |
 | `mlp` | A dense representation of the entire history |
 | [`nlinear`, `dlinear`](https://arxiv.org/abs/2205.13504) | Linear projections of centered values, with separate trend and remainder projections for DLinear. [Trend window and mean initialization](neural-linear.md) |

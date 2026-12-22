@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _distributions
+from falak_ml.forecast import _neural_custom
 from falak_ml.forecast import _neural_future
 from falak_ml.forecast import _neural_panel as pooled
 from falak_ml.forecast import _ragged
@@ -201,7 +202,7 @@ def _restore(session):
         meta = json.loads(raw)
         version = 1 if meta["version"] == 1 else _VERSION
         fields, cutoff = pooled.metadata(meta, version)
-        recipe = neural(**meta["recipe"])
+        recipe = neural(**_neural_custom.saved(meta["recipe"]))
         _supported(recipe)
         horizon = _validation.positive(meta["horizon"], "horizon")
         inputs = {"targets": [recipe.context]}

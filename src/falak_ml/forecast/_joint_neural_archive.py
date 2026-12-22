@@ -17,6 +17,7 @@ import torch
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _joint_neural_backend as backend
 from falak_ml.forecast import _joint_neural_data as datasets
+from falak_ml.forecast import _neural_custom
 from falak_ml.forecast import _neural_panel as pooled
 from falak_ml.forecast import _neural_files
 from falak_ml.forecast import _neural_scaling
@@ -176,7 +177,7 @@ def load(path, factory):
         config = json.loads(metadata)
         if config["format"] != "falak.joint.v1":
             raise ValueError("Unknown archive version")
-        recipe = factory(**config["recipe"]).recipe
+        recipe = factory(**_neural_custom.saved(config["recipe"])).recipe
         schema = _schema(config["schema"])
         summary = _training(recipe, config["training"])
         return recipe, schema, summary, _restore(recipe, schema, arrays)

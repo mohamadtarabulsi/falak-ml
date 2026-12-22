@@ -26,7 +26,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`compact_predictor`](../../src/falak_ml/forecast/predictor_compact.py#L11) | Keeps ensemble members and any requested alternatives without refitting. |
 | [`compare`](../../src/falak_ml/forecast/compare.py#L112) | Estimates paired error gaps with a circular moving-block bootstrap. |
 | [`DelayedPredictor`](../../src/falak_ml/forecast/delayed.py#L21) | Reusable pooled regression fitted at an explicit forecast date. |
-| [`export_onnx`](../../src/falak_ml/forecast/onnx.py#L69) | Writes one self-contained ONNX file after testing CPU inference. |
+| [`export_onnx`](../../src/falak_ml/forecast/onnx.py#L70) | Writes one self-contained ONNX file after testing CPU inference. |
 | [`file_sha256`](../../src/falak_ml/forecast/_remote.py#L142) | Returns the SHA-256 fingerprint of a file. |
 | [`finetune_chronos`](../../src/falak_ml/forecast/adapt.py#L251) | Fine-tunes Chronos at one origin and saves a reusable checkpoint. |
 | [`finetune_patchtstfm`](../../src/falak_ml/forecast/refine.py#L141) | Fits a checkpoint on target history available at one origin. |
@@ -63,7 +63,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`LivePredictor`](../../src/falak_ml/forecast/live_predictor.py#L24) | Track one panel and adapt its point blend across successive releases. |
 | [`load_mlflow`](../../src/falak_ml/forecast/mlflow.py#L126) | Restores a native regression from its logged MLflow model URI. |
 | [`load_object`](../../src/falak_ml/forecast/objects.py#L133) | Opens a file from save_object, or a model saved with custom code. |
-| [`load_onnx`](../../src/falak_ml/forecast/onnx.py#L227) | Loads a trusted Falak ONNX file with its release and feature checks. |
+| [`load_onnx`](../../src/falak_ml/forecast/onnx.py#L228) | Loads a trusted Falak ONNX file with its release and feature checks. |
 | [`load_regression`](../../src/falak_ml/forecast/persistence.py#L359) | Restores a fitted forecaster from save_regression. |
 | [`local_fallback`](../../src/falak_ml/forecast/local_fallback.py#L107) | Repeats released observations after an isolated numerical failure. |
 | [`log_mlflow`](../../src/falak_ml/forecast/mlflow.py#L70) | Logs a native regression and optional scores to MLflow. |
@@ -74,7 +74,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`new_item_models`](../../src/falak_ml/forecast/new_items.py#L204) | Lists the models of forecast_new_items. |
 | [`NewItemForecast`](../../src/falak_ml/forecast/new_items.py#L23) | Forecasts of new products. |
 | [`OnlineForecaster`](../../src/falak_ml/forecast/online.py#L126) | A fitted online autoregression created by fit_online. |
-| [`ONNXForecaster`](../../src/falak_ml/forecast/onnx.py#L127) | Fixed-horizon CPU predictor for batches of varying numbers of series. |
+| [`ONNXForecaster`](../../src/falak_ml/forecast/onnx.py#L128) | Fixed-horizon CPU predictor for batches of varying numbers of series. |
 | [`order_plan`](../../src/falak_ml/forecast/orders.py#L88) | Turns a demand forecast into an order for each item. |
 | [`OrderPlan`](../../src/falak_ml/forecast/orders.py#L26) | What to order today, item by item. |
 | [`PortfolioResult`](../../src/falak_ml/forecast/predictor_portfolio.py#L39) | A fitted blend and the earlier trial evidence used to select members. |
@@ -182,9 +182,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`OnlineForecaster.origin`](../../src/falak_ml/forecast/online.py#L144) | Returns the first forecast date as a timezone-naive UTC timestamp. |
 | [`OnlineForecaster.predict`](../../src/falak_ml/forecast/online.py#L181) | Predicts without advancing the origin or training on guesses. |
 | [`OnlineForecaster.update`](../../src/falak_ml/forecast/online.py#L149) | Advances the origin and learns from newly released labels. |
-| [`ONNXForecaster.future_frame`](../../src/falak_ml/forecast/onnx.py#L138) | Lists all required future keys for histories with a common end. |
-| [`ONNXForecaster.predict`](../../src/falak_ml/forecast/onnx.py#L145) | Forecasts values in original units from a common issue date. |
-| [`ONNXForecaster.predict_quantiles`](../../src/falak_ml/forecast/onnx.py#L151) | Returns the trained conditional quantiles with median feedback. |
+| [`ONNXForecaster.future_frame`](../../src/falak_ml/forecast/onnx.py#L139) | Lists all required future keys for histories with a common end. |
+| [`ONNXForecaster.predict`](../../src/falak_ml/forecast/onnx.py#L146) | Forecasts values in original units from a common issue date. |
+| [`ONNXForecaster.predict_quantiles`](../../src/falak_ml/forecast/onnx.py#L152) | Returns the trained conditional quantiles with median feedback. |
 | [`OrderPlan.report`](../../src/falak_ml/forecast/orders.py#L46) | Explains the plan in plain sentences. |
 | [`PortfolioResult.best_params`](../../src/falak_ml/forecast/predictor_portfolio.py#L86) | Returns an independent copy of the winning settings per member. |
 | [`PortfolioResult.load`](../../src/falak_ml/forecast/predictor_portfolio.py#L71) | Restores a saved portfolio with optional trusted checkpoints. |

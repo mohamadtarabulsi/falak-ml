@@ -36,10 +36,10 @@ assert daily.additivity_error.abs().max() < 1e-6
 ```
 
 `lag_1_7` refers to the seven most recent observed dates.
-On a CPU run, the December 30 reference was 4,224.7 rentals. The most
-recent week contributed −1,969.4 and the prior week −83.9, giving a
-prediction of 2,171.4 rentals. The actual count was 1,796. The two
-contributions explain the prediction, leaving a forecast error of 375.4
+On a CPU run, the December 30 reference was 4,329.8 rentals. The most
+recent week contributed −1,724.0 and the prior week 64.5, giving a
+prediction of 2,670.3 rentals. The actual count was 1,796. The two
+contributions explain the prediction, leaving a forecast error of 874.3
 rentals. Results can vary by device.
 
 The third prediction uses earlier predictions as inputs. Each

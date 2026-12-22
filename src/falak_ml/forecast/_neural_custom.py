@@ -48,12 +48,11 @@ def metadata(recipe):
         recipe, custom_encoder=None, custom_decoder=None
     )
     fields = dataclasses.asdict(clean)
-    if not recipe.conditional:
-        del fields["conditional"]
+    for name in ("conditional", "mixed_precision", "linear_skip"):
+        if not getattr(recipe, name):
+            del fields[name]
     if recipe.devices == 1:
         del fields["devices"]
-    if not recipe.mixed_precision:
-        del fields["mixed_precision"]
     if recipe.tide is None:
         del fields["tide"]
     else:
@@ -68,6 +67,11 @@ def metadata(recipe):
     return fields
 
 
+def saved(fields):
+    """Turns off options that are newer than the file they are read from."""
+    return {"linear_skip": False, **fields}
+
+
 def loader(neural, encoder, decoder):
     """Checks supplied code without importing anything named in a file."""
 
@@ -79,7 +83,7 @@ def loader(neural, encoder, decoder):
             if fields.get(name) != _identifier(factory, name):
                 raise LookupError(f"Supply the original {name} to load_neural")
             fields[name] = factory
-        return neural(**fields)
+        return neural(**saved(fields))
 
     return rebuild
 
@@ -112,6 +116,18 @@ def validate(result, reference, name):
         or result.dtype != reference.dtype
     ):
         raise ValueError(f"{name} must preserve shape, device and dtype")
+
+
+def switches(architecture, conditional, linear_skip):
+    """Checks two options that only some networks have."""
+    settings.switch(architecture, "tsmixer", "conditional", conditional)
+    recurrent = architecture in ("gru", "lstm", "rnn")
+    if linear_skip is None:
+        return conditional, recurrent
+    kind = architecture if recurrent else "gru, lstm or rnn"
+    return conditional, settings.switch(
+        architecture, kind, "linear_skip", linear_skip
+    )
 
 
 def attention_options(architecture, norm_type, feed_forward):

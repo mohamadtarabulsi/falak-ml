@@ -11,6 +11,7 @@ from torch import nn
 
 from falak_ml.forecast import _neural_attention as attention
 from falak_ml.forecast import _neural_blocks as blocks
+from falak_ml.forecast import _neural_recurrent
 from falak_ml.forecast import _neural_categories as compact
 from falak_ml.forecast import _neural_tide
 from falak_ml.forecast import _neural_tsmixer
@@ -56,7 +57,9 @@ def _base(recipe, covariates, categories, dimensions, layout, original):
         "nbeats": blocks.ResidualStacks,
         "nhits": blocks.ResidualStacks,
     }
-    constructor = networks.get(recipe.architecture, blocks.Network)
+    constructor = networks.get(
+        recipe.architecture, _neural_recurrent.choose(recipe)
+    )
     wrap = recipe.likelihood and not issubclass(
         constructor, likelihood.Likelihood
     )

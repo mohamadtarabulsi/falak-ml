@@ -18,6 +18,7 @@ from falak_ml.forecast import _neural_blocks as blocks
 from falak_ml.forecast import _joint_neural_weights
 from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_factory
+from falak_ml.forecast import _neural_recurrent
 from falak_ml.forecast import _neural_resume
 from falak_ml.forecast import _neural_scaling
 from falak_ml.forecast import _neural_steps
@@ -40,7 +41,11 @@ def network(recipe, size, channels, layout=(0, 0)):
         ).float()
     width = recipe.hidden_size
     # Each target contributes a local deviation and a signed log level.
-    model = blocks.Network(recipe, 2 * size + channels - 1)
+    covariates = 2 * size + channels - 1
+    if recipe.linear_skip:
+        model = _neural_recurrent.Recurrent(recipe, covariates, size)
+    else:
+        model = blocks.Network(recipe, covariates)
     model.student = recipe.likelihood == "student_t"
     model.simplex = recipe.likelihood == "dirichlet"
     model.layout = tuple(size * columns for columns in layout)

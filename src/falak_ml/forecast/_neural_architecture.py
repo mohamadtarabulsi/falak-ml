@@ -398,3 +398,4 @@ def switch(architecture, kind, name, value):
         raise ValueError(f"{name} must be a bool")
     if value and architecture != kind:
         raise ValueError(f"{name} requires {kind}")
+    return value
