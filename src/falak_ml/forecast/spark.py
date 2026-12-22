@@ -51,7 +51,8 @@ def _names(
     if "available_at" in data.columns:
         names.append("available_at")
     if known:
-        names.extend(["known_at", *known])
+        names.extend(["known_at"] if "known_at" in data.columns else [])
+        names.extend(known)
     if not all(isinstance(name, str) for name in extra):
         raise ValueError("Expected column names for additional inputs")
     names.extend(extra)

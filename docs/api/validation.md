@@ -311,17 +311,18 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`tables.table_models.TabSil`](../../src/falak_ml/tables/table_models.py#L223) | TabSil 1.5, released under the Apache 2.0 license. |
 | [`tables.table_models.TabICL`](../../src/falak_ml/tables/table_models.py#L263) | TabICL v2, released under the BSD 3-clause license. |
 | [`tables.table_models.installed`](../../src/falak_ml/tables/table_models.py#L318) | Returns the pretrained models that suit this computer, best first. |
-| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L56) | Compares models on held-out rows and predicts with the best mix. |
-| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L121) | Trains each model on several splits and chooses their mix. |
-| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L263) | Returns the likeliest class or the expected number per row. |
-| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L273) | Returns the chance of each class, one column per class. |
-| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L283) | Returns the expected number with a lower and an upper bound. |
-| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L304) | Ranks models by their score on held-out rows. |
-| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L312) | Lists how each input was read and what was changed. |
-| [`tables.table_predictor.TablePredictor.unread_files`](../../src/falak_ml/tables/table_predictor.py#L322) | Lists training files that couldn't be read, with the reason. |
-| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L326) | Returns the training rows as predicted by models not fit on them. |
-| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L330) | Ranks inputs by how much shuffling each one hurts the score. |
-| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L385) | Explains the result in plain sentences. |
+| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L61) | Compares models on held-out rows and predicts with the best mix. |
+| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L134) | Trains each model on several splits and chooses their mix. |
+| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L319) | Returns the likeliest class or the expected number per row. |
+| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L337) | Returns the chance of each class, one column per class. |
+| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L357) | Returns the expected number with a lower and an upper bound. |
+| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L378) | Ranks models by their score on held-out rows. |
+| [`tables.table_predictor.TablePredictor.evaluate`](../../src/falak_ml/tables/table_predictor.py#L399) | Scores the predictions for new rows with known answers. |
+| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L442) | Lists how each input was read and what was changed. |
+| [`tables.table_predictor.TablePredictor.unread_files`](../../src/falak_ml/tables/table_predictor.py#L452) | Lists training files that couldn't be read, with the reason. |
+| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L456) | Returns the training rows as predicted by models not fit on them. |
+| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L460) | Ranks inputs by how much shuffling each one hurts the score. |
+| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L515) | Explains the result in plain sentences. |
 
 ## Time until something happens
 

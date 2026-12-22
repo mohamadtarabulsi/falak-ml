@@ -5,12 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "falak-ml"
 version = "0.7.0"
-description = "Train, compare and update time series forecasts. Detect leakage, score direction and calibrate uncertainty with release-aware backtests."
+description = "Time series forecasting and AutoML for tables. Trains, blends and tests many models on past dates, with leak checks and ranges."
 keywords = [
     "forecasting",
     "time-series-forecasting",
     "probabilistic-forecasting",
     "machine-learning",
+    "automl",
+    "demand-forecasting",
+    "sales-forecasting",
+    "tabular-data",
     "time-series",
     "cross-validation",
     "data-leakage",

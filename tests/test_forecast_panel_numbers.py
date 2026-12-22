@@ -35,8 +35,6 @@ def _backtest(table):
         ("y", True, "y requires finite numeric values, not True"),
         ("y", np.inf, "not inf"),
         ("promo", "sale", "promo requires finite numeric values, not 'sale'"),
-        ("promo", None, "but 1 of 40 rows are blank. Fill them in, or see"),
-        ("promo", np.nan, "but 1 of 40 rows are blank"),
     ],
 )
 def test_errors_show_the_cell(field, value, message):
@@ -76,7 +74,7 @@ def test_yes_or_no_inputs_count_as_one_and_zero(kind):
     assert columns[0].equals(columns[1])
     if kind == "boolean":
         flags.loc[4, "promo"] = pd.NA
-        with pytest.raises(ValueError, match="1 of 37 rows are blank"):
+        with pytest.warns(UserWarning, match=r"before them: promo \(1 rows"):
             _backtest(flags)
 
 
@@ -94,11 +92,11 @@ def test_a_mark_chooses_the_rows_to_learn_from():
     assert (results[0]["prediction"] != results[2]["prediction"]).all()
 
 
-def test_a_csv_file_needs_one_and_zero(tmp_path):
-    """The words True and False are text there."""
+def test_a_csv_file_holds_words(tmp_path):
+    """The words True and False become an input each."""
     table, path = _table(), tmp_path / "sales.csv"
     table.to_csv(path, index=False)
     pd.testing.assert_frame_equal(_backtest(path), _backtest(table))
     table.astype({"promo": bool}).to_csv(path, index=False)
-    with pytest.raises(ValueError, match="numeric values, not 'True'"):
-        _backtest(path)
+    words = table.assign(promo=table["promo"].map({0: "False", 1: "True"}))
+    pd.testing.assert_frame_equal(_backtest(path), _backtest(words))

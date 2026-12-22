@@ -11,6 +11,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _callers
 from falak_ml.tables import _budget
 from falak_ml.tables import _columns
 from falak_ml.tables import _folds
@@ -51,12 +52,11 @@ def folder_of(data) -> pathlib.Path | None:
     return None
 
 
-def warn_unread(unread: pd.DataFrame, level: int) -> None:
+def warn_unread(unread: pd.DataFrame) -> None:
     """Names the first files that couldn't be read.
 
     Args:
         unread: Files with the reason.
-        level: Calls between the user's line and this function.
     """
     if unread.empty:
         return
@@ -69,7 +69,7 @@ def warn_unread(unread: pd.DataFrame, level: int) -> None:
         f"Files that couldn't be read count as missing ({len(unread):,}): "
         f"{shown}{more}",
         UserWarning,
-        stacklevel=level + 1,
+        stacklevel=_callers.depth(),
     )
 
 

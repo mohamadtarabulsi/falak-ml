@@ -9,6 +9,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _frequencies, _row_errors, _validation, _zones
 from falak_ml.forecast._panel_ids import series_ids as _series_ids
@@ -68,6 +69,18 @@ def _timestamps(values: pd.Series) -> pd.Series:
     if stamps.isna().any():
         raise ValueError(message)
     return stamps
+
+
+def planned(rows: pd.DataFrame) -> pd.DataFrame:
+    """Fills in known_at where the table leaves it out.
+
+    Inputs without it count as planned ahead: they were known before the first
+    date of the table, so every forecast may use them.
+    """
+    if "known_at" in rows or "ds" not in rows or rows.empty:
+        return rows
+    first = _timestamps(rows["ds"]).min()
+    return rows.assign(known_at=first - pd.Timedelta(1, "D"))
 
 
 def _calendar(start: pd.Timestamp, count: int, freq: str) -> pd.DatetimeIndex:
@@ -283,8 +296,12 @@ def _normalize(
     known: tuple[str, ...],
     *,
     observed: tuple[str, ...] = (),
+    fill: bool = False,
 ) -> pd.DataFrame:
-    """Projects requested columns into a fresh frame with standard dtypes."""
+    """Projects requested columns into a fresh frame with standard dtypes.
+
+    With fill, blank inputs in rows with a target take the value before them.
+    """
     if data.empty or not data.columns.is_unique or data.columns.nlevels != 1:
         raise ValueError("Expected nonempty data with distinct column names")
     columns_requested = known + observed
@@ -298,7 +315,9 @@ def _normalize(
         raise _row_errors.reserved_names(columns_requested, _RESERVED)
     required = {"ds", "y", *columns_requested}
     if known:
+        data = planned(data)
         required.add("known_at")
+    data = _input_cells.derive(data, columns_requested)
     missing = required.difference(data.columns)
     if missing:
         raise ValueError(_missing(missing, data.columns))
@@ -306,6 +325,10 @@ def _normalize(
         "unique_id": _series_ids(data),
         "ds": _timestamps(data["ds"]),
     }
+    if fill and columns_requested:
+        data = _input_cells.fill(
+            data, columns_requested, columns["unique_id"], columns["ds"]
+        )
     for key in ("y", *columns_requested):
         columns[key] = _column(data[key], columns)
     if known:
@@ -347,7 +370,7 @@ def prepare(
     known = tuple(known)
     data = data.copy(deep=False)
     data.index = pd.RangeIndex(len(data))
-    frame = _normalize(data, known)
+    frame = _normalize(data, known, fill=True)
     if not isinstance(allow_unequal_starts, bool):
         raise TypeError("allow_unequal_starts must be a boolean")
     calendar = _ordered_calendar(frame, freq)

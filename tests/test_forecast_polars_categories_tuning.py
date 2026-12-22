@@ -171,8 +171,9 @@ def test_rejects_invalid_labels(changes, message):
         forecast.tune_polars(_rows(), _MODELS, windows=2, **_options(**changes))
 
 
-def test_requires_publication_times_for_a_known_label():
-    with pytest.raises(ValueError, match="Missing known_at"):
-        forecast.tune_polars(
-            _rows().drop("known_at"), _MODELS, windows=2, **_options()
-        )
+def test_a_known_label_without_publication_times_counts_as_planned():
+    dated, plain = (
+        forecast.tune_polars(rows, _MODELS, windows=2, **_options())
+        for rows in (_rows(), _rows().drop("known_at"))
+    )
+    testing.assert_frame_equal(dated.leaderboard, plain.leaderboard)

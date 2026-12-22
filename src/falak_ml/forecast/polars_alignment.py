@@ -136,6 +136,13 @@ class FeatureTable:
         rows = self.rows.drop("step")[(self.rows["step"] == step).arg_true()]
         return rows.with_columns(self.ids.gather(rows["unique_id"]))
 
+    def without(self, names: abc.Collection[str]) -> FeatureTable:
+        """Leave out some series. The others keep their numbers."""
+        kept = (~self.ids.is_in(list(names))).to_numpy()
+        numbers = self.rows["unique_id"].to_numpy()
+        rows = self.rows.filter(kept[numbers])
+        return dataclasses.replace(self, rows=rows)
+
     def issued(
         self, origin: int, names: pl.Series, date: object = None
     ) -> pl.DataFrame:
@@ -288,9 +295,9 @@ def short(rows: pl.DataFrame, names: pl.Series, date: object) -> ValueError:
         text += f", and {more} more series lack values"
     return ValueError(
         f"Unreleased or insufficient history for features. {text}. If a "
-        "series starts late, use fewer windows or shorter lags or leave it "
-        "out. If its values are published late, use only lags longer than "
-        "the delay and no past columns"
+        "series starts late, use shorter lags or leave it out, which "
+        "fit_polars does with short='skip'. If its values are published "
+        "late, use only lags longer than the delay and no past columns"
     )
 
 

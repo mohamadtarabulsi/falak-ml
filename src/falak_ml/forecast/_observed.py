@@ -9,6 +9,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _versions
@@ -100,15 +101,19 @@ def prepare(
 ) -> panel.Panel:
     """Separates observations from covariates required across the horizon."""
     past, static, categorical = map(_ragged.names, (past, static, categorical))
+    source = read_data(data).reset_index(drop=True)
+    known, past, static = (
+        _input_cells.expand(source, names) for names in (known, past, static)
+    )
     names = past + static + categorical
     if not names:
         return panel.prepare(
-            data,
+            source,
             freq=freq,
             known=known,
             allow_unequal_starts=allow_unequal_starts,
         )
-    source = read_data(data).reset_index(drop=True)
+    source = _input_cells.derive(source, past + static)
     base = panel.prepare(
         source,
         freq=freq,
@@ -127,9 +132,11 @@ def prepare(
     missing = set(names).difference(source)
     if missing:
         raise ValueError(f"Missing observed columns: {sorted(missing)}")
+    ids, dates = _series_ids(source), _timestamps(source["ds"])
+    source = _input_cells.fill(source, past + static, ids, dates)
     indexed = source[list(names)].copy()
-    indexed["unique_id"] = _series_ids(source)
-    indexed["ds"] = _timestamps(source["ds"])
+    indexed["unique_id"] = ids
+    indexed["ds"] = dates
     return _WithRoles(
         base.dates,
         base.next_date,

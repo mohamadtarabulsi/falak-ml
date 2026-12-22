@@ -9,6 +9,7 @@ from scipy import stats
 from sklearn import model_selection
 from sklearn import tree
 
+from falak_ml.forecast import _callers
 from falak_ml.forecast import _input_leaks
 from falak_ml.tables import _answers
 
@@ -76,5 +77,5 @@ def check(inputs, target, answers, name: str) -> None:
         "good. Leave such inputs out. An assistant can name them in ignore. "
         'In Python, give them the role "ignored".',
         _input_leaks.LeakageWarning,
-        stacklevel=4,
+        stacklevel=_callers.depth(),
     )

@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _input_scales as input_scales
@@ -266,6 +267,10 @@ def preprocess_regression(
     if recipe is not None and recipe.lags != ():
         # Invert differences along complete paths before selecting dates.
         leads, selected = _prepared_fit.complete_leads(leads, len(source))
+    known_by_horizon = _input_cells.by_lead(source, known_by_horizon)
+    known, static, past = (
+        _input_cells.expand(source, names) for names in (known, static, past)
+    )
     columns = _ragged.names(known)
     schema = _ragged.Schema(
         freq,

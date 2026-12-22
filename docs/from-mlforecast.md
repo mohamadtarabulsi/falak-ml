@@ -82,6 +82,38 @@ libraries over all 98 forecasts is below 0.00001. What changed:
 - **Results are Polars tables.** `.to_pandas()` converts one, and
   `pl.from_pandas(table)` turns your pandas table into a Polars table.
 
+### With inputs known ahead
+
+A promotion on Fridays, planned for the coming week too. In MLForecast:
+
+```python
+from mlforecast import MLForecast
+
+sales["promo"] = (sales["ds"].dt.weekday == 4).astype(float)
+plan = fcst.make_future_dataframe(7)
+plan["promo"] = (plan["ds"].dt.weekday == 4).astype(float)
+models = {"linear": LinearRegression()}
+fcst = MLForecast(models=models, freq="D", lags=[1, 7])
+past = fcst.cross_validation(
+    sales, n_windows=6, step_size=7, h=7, static_features=[]
+)
+week = fcst.fit(sales, static_features=[]).predict(7, X_df=plan)
+```
+
+In Falak:
+
+```python
+friday = (pl.col("ds").dt.weekday() == 5).cast(pl.Float64)
+planned = sales.with_columns(promo=friday)
+steps = dict(horizon=7, freq="D", strategy="recursive", lags=[1, 7])
+past = forecast.polars_cv(
+    planned, models, windows=6, step=7, known=["promo"], **steps
+)
+promoted = forecast.fit_polars(planned, models, known=["promo"], **steps)
+plan = promoted.make_future_dataframe().with_columns(promo=friday)
+week = promoted.predict(plan)
+```
+
 ## Find your class
 
 Any scikit-learn regressor works in `models`, also LightGBM, XGBoost and
@@ -185,7 +217,7 @@ newer = fitted.make_future_dataframe(horizon=1).with_columns(y=pl.lit(90.0))
 | `max_horizon=7` | `fit(strategy="direct")` | Each model learns from the date of its own day. In MLForecast all learn from the date of the first day. |
 | `horizons=[1, 7]` | `fit(strategy="direct", horizon=[1, 7])` | With `Differences`, MLForecast adds back the wrong day here. |
 | `predict(h=14)` | `fitted.predict(horizon=14)` | |
-| `predict(X_df=plan)` | `forecast.fit_polars(data, models, known=["promo"], **recipe).predict(plan)` | `known_at` says when each value became known. |
+| `predict(X_df=plan)` | `forecast.fit_polars(data, models, known=["promo"], **recipe).predict(plan)` | Add a `known_at` column if the values were not planned from the start. See [your data](input.md). |
 | `static_features=["size"]` | `forecast.fit_polars(data, models, static=["size"], **recipe).predict()` | Falak uses only the columns that you name. MLForecast takes all others as static. |
 | Text columns | `forecast.fit_categorical_polars(data, {"ridge": Ridge()}, static=["region"], categorical=["region"], **recipe).predict()` | One yes or no column per label |
 | `weight_col="weight"` | `forecast.fit_polars(data, models, sample_weight="weight", **recipe).predict()` | |

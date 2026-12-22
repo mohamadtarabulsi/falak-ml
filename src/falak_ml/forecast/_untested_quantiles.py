@@ -10,6 +10,7 @@ from typing import Final
 
 import pandas as pd
 
+from falak_ml.forecast import _predictor_selection as selection
 from falak_ml.forecast import _preferred
 from falak_ml.forecast import _quantile_candidates as candidates
 from falak_ml.forecast import _quantile_schedule as plans
@@ -42,27 +43,31 @@ class Untested:
             {"model": [self.model], "n": [0], "pinball": [float("nan")]}
         )
 
-    def predict_quantiles(self, data=None, *, model=None) -> pd.DataFrame:
-        """Forecasts again, on newer rows or with another model."""
-        if data is None and model in (None, self.model):
+    def predict_quantiles(
+        self, data=None, *, model=None, models=None
+    ) -> pd.DataFrame:
+        """Forecasts again, on newer rows or with other models."""
+        if data is None and models is None and model in (None, self.model):
             return self.future.copy()
-        name = self.model if model is None else model
-        if name not in self._models:
-            choices = ", ".join(self._models)
+        choices = tuple(self._models)
+        if model is not None and model not in choices:
+            known = ", ".join(choices)
             raise ValueError(
-                f"Unknown model {name!r}. Series that are too short for a "
-                f"test have {choices}"
+                f"Unknown model {model!r}. Series that are too short for a "
+                f"test have {known}"
             )
+        names = selection.quantiles(choices, self.model, model, models)
         if data is None:
             data = self._settings[0]
-        return _run(data, {name: self._models[name]}, self._settings[1:])
+        recipes = {name: self._models[name] for name in names}
+        return _run(data, recipes, self._settings[1:])
 
 
-def _run(data, recipe, settings):
-    """Trains one model on all rows and forecasts the next dates."""
+def _run(data, recipes, settings):
+    """Trains the models on all rows and forecasts the next dates."""
     source = _quantile_series.read(data)
-    _, rows, _ = candidates.run(source, recipe, *settings, predict=True)
-    return rows.reset_index(drop=True)
+    _, rows, _ = candidates.run(source, recipes, *settings, predict=True)
+    return candidates.ordered(rows, recipes)
 
 
 def fit(source, models, preset, schedule) -> Untested:

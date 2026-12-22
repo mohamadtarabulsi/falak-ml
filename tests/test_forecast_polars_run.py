@@ -290,7 +290,7 @@ def test_bad_options_and_coverage():
         with pytest.raises(ValueError, match="known"):
             fit_polars(data, horizon=1, known=known)
     with pytest.raises(ValueError, match="Missing columns"):
-        fit_polars(data.drop("known_at"), horizon=2, known=("promotion",))
+        fit_polars(data.drop("promotion"), horizon=2, known=("promotion",))
     with pytest.raises(ValueError, match="append these rows"):
         polars_run(data, horizon=1, windows=1, known=("promotion",))
     with pytest.raises(ValueError, match="requires selected"):

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Forecasts compared with AutoGluon](docs/forecast-benchmark.md) in 43 public
+  tasks, with every result.
 - `StaggeredPredictor.fit_quantiles` no longer stops when one series has too few
   rows for a test. That series gets [a forecast without a
   test](docs/staggered-predictor.md) and a warning. The error of
@@ -233,6 +235,24 @@
   far as they lowered the error. On 200 hourly M4 series its scaled error falls
   from 1.61 to 1.16, the error of the best candidate. `fits` shows the choice,
   and `tested=False` corrects in any case.
+- Known inputs need no `known_at` any more when they were planned ahead, such as
+  holidays or prices. Without it they count as known before the first date of
+  the table. With it, Falak still refuses inputs that came too late.
+- `polars_cv`, `polars_run`, `tune_polars` and `auto_polars` no longer stop at a
+  series that starts late. It stays out of the windows before it has enough
+  history, and a warning names it. `fit_polars(short="skip")` does the same for
+  the final fit.
+- Shared fits on Ray and Spark take `short="skip"` to leave out series with too
+  few rows or an early end, and name them in a warning. `as_of` defaults to the
+  date after the last row.
+- Input columns can hold words and blanks. Each word becomes one input, such as
+  `offer=sale`, and a blank in a past row takes the value before it, with a
+  warning. Blanks in the plan still stop the forecast.
+- `TablePredictor` takes `sample_weight`, your own function as `metric` and
+  `fit(keep="all")`. `evaluate(data)` and `leaderboard(data)` score new rows,
+  and `predict(data, model=...)` uses one model. AutoGluon's names for
+  arguments, methods and presets now give an error that says what to write
+  instead, here and in `Predictor`.
 
 ## 0.7.0
 

@@ -274,8 +274,11 @@ predictions from all members to update group features together.
 - Supply a regular `ds` calendar, finite numeric `y` and optional `unique_id`.
   Numbers can be integers, floats, Decimals or text.
   Series can start on different dates. Each needs an unbroken history
-  through the same final date and enough history for every forecast
-  origin and requested feature. IDs become strings. Rows can come in any
+  through the same final date. A series that starts late is left out of the
+  windows before it has enough history for the lags, and a warning says how
+  many windows that is. If it is too short for the final forecast as well,
+  comparisons go on without it and name it. `fit_polars` stops unless you
+  pass `short="skip"`. IDs become strings. Rows can come in any
   order. The order never changes a forecast.
   CSV input preserves leading zeros. Only future rows can have null targets.
 - For dates, use Polars Date, Datetime or ISO dates and timestamps. Outputs use UTC

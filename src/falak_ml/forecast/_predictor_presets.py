@@ -10,6 +10,7 @@ from typing import Literal
 
 import pandas as pd
 
+from falak_ml import _other_names
 from falak_ml.forecast import _lineup_rows
 from falak_ml.forecast import _origins
 from falak_ml.forecast import _pretrained_presets as pretrained
@@ -237,7 +238,8 @@ def recipes(config, history, windows, step, cutoffs, preset, *, later=()):
     if preset is not None and (
         not isinstance(preset, str) or preset not in _NAMES
     ):
-        raise ValueError(f"Expected preset in {_NAMES}")
+        advice = _other_names.preset(preset)
+        raise ValueError(f"Expected preset in {_NAMES}.{advice}")
     if preset == "neural" and config.known_by_horizon:
         raise ValueError("Neural candidates cannot use known_by_horizon")
     if preset in _BASES:

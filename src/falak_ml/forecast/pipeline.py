@@ -182,14 +182,14 @@ class FittedPipeline:
     def transform_future(self, frame: pd.DataFrame) -> pd.DataFrame:
         """Transforms future features known strictly before the fit origin.
 
-        Supply a frame without y. For covariate steps, known_at is required
-        for every row and is removed from the returned model inputs.
+        Supply a frame without y. For covariate steps, known_at is checked
+        if given and is removed from the returned model inputs.
         """
         data = _copy(frame)
         if any("y" not in stage.step.columns for stage in self._stages):
-            if "known_at" not in data:
-                raise ValueError("Expected known_at for future covariates")
-            if (_timestamps(data.pop("known_at")) >= self.origin).any():
+            releases = panel.planned(data)["known_at"]
+            data = data.drop(columns="known_at", errors="ignore")
+            if (_timestamps(releases) >= self.origin).any():
                 raise ValueError("known_at must be strictly before origin")
         return _future(self._stages, data)
 

@@ -6,6 +6,7 @@ import copy
 import dataclasses
 from typing import Any
 
+from falak_ml import _other_names
 from falak_ml.forecast import _backup_model, _budget, _ended, _lead_weights
 from falak_ml.forecast import _missing_inputs, _origins, _row_loss
 from falak_ml.forecast import _horizon_features as horizon_features
@@ -25,6 +26,9 @@ from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast.data import DataSource
 
 
+@_other_names.explained(
+    _other_names.FORECAST_ARGUMENTS, _other_names.FORECAST_METHODS
+)
 @_integer_steps.supported
 class Predictor(
     _predictor_reports.Reports,
@@ -173,7 +177,7 @@ class Predictor(
         settings to preview the exact lineup. Edit the returned mapping
         and pass it as models to fit to customize a preset.
         """
-        config = self._config
+        config, data = self._config.worded(data)
         data, tuning_data, _ = _series_split.split(config, data, tuning_data)
         history, windows, step, cutoffs, _ = splits.schedule(
             config,
@@ -270,7 +274,7 @@ class Predictor(
         Returns:
             This predictor. A failed fit preserves any previous fit.
         """
-        config = self._config
+        config, data = self._config.worded(data)
         budget = _budget.Budget(time_limit, patience, config.objective.keys)
         if isinstance(windows, tuple) and (
             budget.limited or on_error != "raise"
@@ -344,11 +348,12 @@ class Predictor(
         Returns:
             This predictor with an empty validation leaderboard.
         """
-        data, _, apart = _series_split.split(self._config, data)
-        history = self._config.normalize(data)
+        config, data = self._config.worded(data)
+        data, _, apart = _series_split.split(config, data)
+        history = config.normalize(data)
         rows = apart.join(history)
-        _input_leaks.check(self._config, rows, {name: model})
-        config = self._config.scaled(rows)
+        _input_leaks.check(config, rows, {name: model})
+        config = config.scaled(rows)
         state = fitting.single(
             config,
             history,

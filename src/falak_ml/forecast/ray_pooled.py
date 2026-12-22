@@ -35,21 +35,22 @@ def _summarize(
 
 def _submit(
     shards: abc.Iterable[Any], spec: pooled.Recipe, limit: int
-) -> pooled.Partial | str | None:
+) -> tuple[pooled.Partial | str | None, pooled.Recipe]:
     """Bounds concurrent shard processing and reduces the batches in order."""
     ray = ray_exec._cluster()
     shards = ray_partitions._whole(ray, shards, limit)
+    shards, spec = ray_partitions.settled(ray, shards, spec, limit)
     recipe = ray.put(spec)
     summarize = ray.remote(num_cpus=1)(_summarize)
     merge = ray.remote(num_cpus=1)(pooled.merge)
     result = ray_exec._tree(ray, shards, summarize, merge, limit, recipe)
-    return None if result is None else ray.get(result)
+    return None if result is None else ray.get(result), spec
 
 
 def fit_ray_ridge(
     shards: abc.Iterable[Any],
     *,
-    as_of: Any,
+    as_of: Any = None,
     horizon: int = 1,
     freq: str = "D",
     alpha: float = 1.0,
@@ -66,6 +67,7 @@ def fit_ray_ridge(
     static: abc.Sequence[str] = (),
     past: abc.Sequence[str] = (),
     sample_weight: str | None = None,
+    short: str = "raise",
     max_pending: int = 32,
 ) -> pooled.Local:
     """Fits a single global ridge forecasting recipe on Ray Core workers.
@@ -78,6 +80,7 @@ def fit_ray_ridge(
             worker and have a contiguous history up to the same date.
         as_of: First forecast timestamp. Each history must end one step
             earlier. Optional available_at and known_at must precede as_of.
+            Defaults to the date after the last row of all series.
         horizon: Positive number of forecast steps.
         freq: Pandas frequency shared by all series.
         alpha: Finite positive ridge penalty. The intercept is unpenalized.
@@ -98,6 +101,9 @@ def fit_ray_ridge(
         past: Historical numeric features. For multiple steps choose direct
             or stacked when using these features.
         sample_weight: Optional nonnegative target-date weight column.
+        short: What to do with a series that has too few rows for the lags or
+            ends before the others. "raise" stops with its name. "skip" goes
+            on without it and warns which series are left out.
         max_pending: Upper bound on concurrent shard summaries per batch.
 
     Returns:
@@ -129,9 +135,10 @@ def fit_ray_ridge(
         static=static,
         past=past,
         sample_weight=sample_weight,
+        short=short,
     )
     limit = _validation.positive(max_pending, "max_pending")
-    result = _submit(shards, recipe, limit)
+    result, recipe = _submit(shards, recipe, limit)
     return pooled.finish(result, recipe, "Ray")
 
 
@@ -273,7 +280,7 @@ class PreparedRayRidge(prep.PreparedRidge):
 def preprocess_ray_ridge(
     shards: abc.Iterable[Any],
     *,
-    as_of: Any,
+    as_of: Any = None,
     max_pending: int = 32,
     **kwargs: Any,
 ) -> PreparedRayRidge:
@@ -282,7 +289,8 @@ def preprocess_ray_ridge(
     Args:
         shards: A Ray Dataset, or frames or references as in fit_ray_ridge.
             Each series must appear in one shard only.
-        as_of: First forecast timestamp.
+        as_of: First forecast timestamp. Defaults to the date after the last
+            row of all series.
         max_pending: Maximum simultaneous shard summaries per batch.
         **kwargs: Remaining fit_ray_ridge arguments, including horizon,
             strategy, scale, covariates, alpha and sample_weight.
@@ -295,6 +303,7 @@ def preprocess_ray_ridge(
     limit = _validation.positive(max_pending, "max_pending")
     ray = ray_exec._cluster()
     shards = ray_partitions._whole(ray, shards, limit)
+    shards, spec = ray_partitions.settled(ray, shards, spec, limit)
     blocks = []
     prepare = ray.remote(num_cpus=1, num_returns=2)(_prepare)
     merge = ray.remote(num_cpus=1)(pooled.merge)

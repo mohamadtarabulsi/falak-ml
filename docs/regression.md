@@ -188,9 +188,37 @@ lie within 1% of the target's standard deviation. Your own inputs and
 
 ## Fill blanks and encode labels in each fold
 
-Inputs have to be numbers. If a weather value is missing or an offer has a
-name, write a number that never occurs and let the pipeline learn what to do
-with it. Each fold then uses the mean and the labels of its own training rows.
+Inputs can hold blanks and words. A blank cell in a past row takes the value
+before it in its series, and a warning counts those rows. A column of words
+becomes one input per word, such as `offer=sale`, with 1 where the word stands
+and 0 elsewhere. This works with `backtest`, `run`, `predict`,
+`fit_regression` and `Predictor`.
+
+```python
+from sklearn.linear_model import Ridge
+
+shop = data.drop(columns="promo").assign(
+    temp=np.where(day % 9 == 4, np.nan, 15 + 8 * np.sin(day / 58)),
+    offer=np.where(day % 11 == 0, "sale", "none"),
+)
+shop.loc[shop["y"].isna(), "temp"] = 15.0  # the plan can't have blanks
+simple = forecast.regression(Ridge(), lags=(1, 7, 14), windows=(), ewm=())
+scores = forecast.backtest(
+    shop, {"weather": simple}, horizon=7, windows=6, known=("temp", "offer")
+)
+print((scores["prediction"] - scores["actual"]).abs().mean().round(1))
+```
+
+- **Blanks in the plan stop the forecast.** No one but you can say what the
+  temperature or the price will be. See [missing inputs](missing-inputs.md) for
+  a second model that does without.
+- **A new word in the plan counts as none of the known ones**, with a warning.
+- **A column that mixes numbers and words stops the forecast**, because it is
+  usually a typing mistake. So does a column with more than 50 words.
+
+To fill or encode in your own way, write a number that never occurs and let a
+scikit-learn pipeline learn what to do with it. Each fold then uses the mean
+and the labels of its own training rows.
 
 ```python
 from sklearn.compose import ColumnTransformer
@@ -199,11 +227,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-shop = data.drop(columns="promo").assign(
-    temp=np.where(day % 9 == 4, np.nan, 15 + 8 * np.sin(day / 58)),
-    offer=np.where(day % 11 == 0, "sale", "none"),
-)
-shop["temp"] = shop["temp"].fillna(-999)
+shop["temp"] = shop["temp"].where(day % 9 != 4, -999)
 shop["offer"] = shop["offer"].map({"none": 0, "sale": 1})
 
 lags = (1, 7, 14)

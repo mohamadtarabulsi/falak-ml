@@ -91,8 +91,8 @@ def test_archived_forecast_matches_released_backtest(tmp_path):
         restored.predict(
             future=future.assign(known_at=restored.origin, price=np.nan)
         )
-    with pytest.raises(ValueError, match="known_at"):
-        restored.predict(future=future.drop(columns="known_at"))
+    planned = restored.predict(future=future.drop(columns="known_at"))
+    pd.testing.assert_frame_equal(planned, predicted)
     with pytest.raises(ValueError, match="exclude y"):
         restored.predict(future=future.assign(y=0))
     with pytest.raises(ValueError):

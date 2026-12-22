@@ -268,8 +268,6 @@ def test_release_boundary_and_cv_archive_validation(tmp_path):
         categorical_polars_cv(history, windows=2, fitted=1, **args)
     with pytest.raises(ValueError, match="gap"):
         categorical_polars_cv(history, windows=2, gap=-1, **args)
-    with pytest.raises(ValueError, match="Missing known_at"):
-        fit_categorical_polars(history.drop("known_at"), **args)
     malformed = tmp_path / "wrong.falak"
     malformed.write_bytes(b"broken")
     with pytest.raises(ValueError, match="archive"):

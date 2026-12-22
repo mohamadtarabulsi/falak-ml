@@ -11,6 +11,7 @@ from typing import Any, TYPE_CHECKING
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _types
 from falak_ml.forecast import (
+    _polars_starts,
     _polars_categories,
     _polars_categories_cal,
     _polars_search,
@@ -255,8 +256,9 @@ def tune_polars(
         resume: Re-evaluate prior winners before suggesting more trials.
         on_error: Raise on failures, or "skip" a candidate that fails in a
             validation window and list it in failures.
-        **options: Shared fit_polars options. The fitted and keep_last_n
-            controls apply only to the final fit.
+        **options: Shared fit_polars options. The fitted, keep_last_n and
+            short controls apply only to the final fit, and short is "skip"
+            by default.
 
     Returns:
         A native Polars leaderboard, rolling predictions, optional search
@@ -283,9 +285,10 @@ def tune_polars(
     failures = errors.policy(on_error)
     final = {
         key: options.pop(key)
-        for key in ("fitted", "keep_last_n")
+        for key in ("fitted", "keep_last_n", "short")
         if key in options
     }
+    final.setdefault("short", "skip")
     if suggest is not None and (
         models is not None
         or configurations is not None
@@ -301,6 +304,7 @@ def tune_polars(
     )
     board = []
     history = []
+    names = []
     cv = dict(horizon=horizon, windows=windows, step=step, refit=refit)
     fit, evaluate = fit_polars, polars_cv
     if categorical:
@@ -312,18 +316,17 @@ def tune_polars(
         fit, evaluate = fit_categorical_polars, categorical_polars_cv
 
     def observe(name, predictions):
-        if history and not predictions.drop("model", "prediction").equals(
-            history[0].drop("model", "prediction")
-        ):
-            raise ValueError(
-                "Candidates must forecast the same validation rows"
-            )
-        history.append(predictions)
-        row = _polars_loss.evaluate(
-            name, predictions, objective, loss, selection
-        )
-        board.append(row)
-        return row
+        names.append(name)
+        common = _polars_starts.shared([*history, predictions])
+        # A candidate with longer lags can start later for a new series.
+        changed = history and common[0].height < history[0].height
+        history[:] = common
+        first = 0 if changed else len(board)
+        board[first:] = [
+            _polars_loss.evaluate(key, rows, objective, loss, selection)
+            for key, rows in zip(names[first:], common[first:], strict=True)
+        ]
+        return board[-1]
 
     parameters = _polars_search.search(
         selection,

@@ -14,8 +14,13 @@ from falak_ml.forecast import _prediction_hooks as hooks
 from falak_ml.forecast import _ridge_frozen as frozen
 from falak_ml.forecast import _ridge_preprocessing as prep
 from falak_ml.forecast import _ridge_windows as windows_api
+from falak_ml.forecast import _shared_spans
 from falak_ml.forecast import _spark_frames as spark_frames
+from falak_ml.forecast import panel
 from falak_ml.forecast import spark
+
+# The worker functions share the readers of the local models.
+# pylint: disable=protected-access
 
 
 def _source(data: Any, recipe: pooled.Recipe):
@@ -23,10 +28,37 @@ def _source(data: Any, recipe: pooled.Recipe):
     schema = recipe.schema
     weight = recipe.sample_weight
     weights = () if weight is None else (weight,)
-    source, aliases = spark._source(  # pylint: disable=protected-access
+    source, aliases = spark._source(
         data, schema.known, extra=schema.static + schema.past + weights
     )
     return spark_frames.grouped(source), aliases
+
+
+def settled(data: Any, recipe: pooled.Recipe) -> tuple[Any, pooled.Recipe]:
+    """Finds a missing as_of and leaves out short series if asked to."""
+    if not _shared_spans.needed(recipe):
+        return data, recipe
+    source, _ = spark._source(data, ())
+    functions = importlib.import_module("pyspark.sql.functions")
+    spans = (
+        source.where("unique_id IS NOT NULL")
+        .groupBy("unique_id")
+        .agg(
+            functions.count(functions.lit(1)).alias("rows"),
+            functions.max("ds").alias("last"),
+        )
+        .toPandas()
+    )
+    spans["last"] = panel._timestamps(spans["last"])
+    keys = spans["unique_id"]
+    spans["unique_id"] = panel._series_ids(spans)
+    recipe, lost = _shared_spans.settle(recipe, spans)
+    if lost:
+        # Rows without an ID stay, so that the fit can refuse them.
+        column = functions.col("unique_id")
+        dropped = column.isin(keys[spans["unique_id"].isin(lost)].to_list())
+        data = data.where(column.isNull() | ~dropped)
+    return data, recipe
 
 
 def _summarize(
@@ -44,7 +76,7 @@ def _summarize(
 def fit_spark_ridge(
     data: Any,
     *,
-    as_of: Any,
+    as_of: Any = None,
     horizon: int = 1,
     freq: str = "D",
     alpha: float = 1.0,
@@ -61,6 +93,7 @@ def fit_spark_ridge(
     static: abc.Sequence[str] = (),
     past: abc.Sequence[str] = (),
     sample_weight: str | None = None,
+    short: str = "raise",
 ) -> pooled.Local:
     """Fits a single global ridge forecasting recipe on Spark workers.
 
@@ -70,6 +103,7 @@ def fit_spark_ridge(
             worker and have a contiguous history up to the same date.
         as_of: First forecast timestamp. Each history must end one step
             earlier. Optional available_at and known_at must precede as_of.
+            Defaults to the date after the last row of all series.
         horizon: Positive number of forecast steps.
         freq: Pandas frequency shared by all series.
         alpha: Finite positive ridge penalty. The intercept is unpenalized.
@@ -90,6 +124,9 @@ def fit_spark_ridge(
         past: Historical numeric features. For multiple steps choose direct
             or stacked when using these features.
         sample_weight: Optional nonnegative target-date weight column.
+        short: What to do with a series that has too few rows for the lags or
+            ends before the others. "raise" stops with its name. "skip" goes
+            on without it and warns which series are left out.
 
     Returns:
         A portable local regression with one shared estimator per fitted
@@ -119,7 +156,9 @@ def fit_spark_ridge(
         static=static,
         past=past,
         sample_weight=sample_weight,
+        short=short,
     )
+    data, recipe = settled(data, recipe)
     source, aliases = _source(data, recipe)
     task = functools.partial(_summarize, recipe=recipe)
     result = spark_frames.reduce(source, aliases, task, pooled.merge)
@@ -130,7 +169,6 @@ def _outputs(frames, *, request, plan, models, mode, callbacks):
     """Converts worker results to frames matching the Spark schema."""
     for frame in frames:
         result = windows_api.predict(frame, request, plan, models, callbacks)
-        # pylint: disable-next=protected-access
         result = spark._result(result, result, mode, "available_at" in frame)
         yield spark_frames.results(result)
 
@@ -223,7 +261,6 @@ def dispatch(
         mode=mode,
         callbacks=callbacks,
     )
-    # pylint: disable-next=protected-access
     schema = spark._schema(mode, False, False)
     return spark_frames.convert(source, aliases, outputs, schema)
 
@@ -284,13 +321,14 @@ class PreparedSparkRidge(prep.PreparedRidge):
 
 
 def preprocess_spark_ridge(
-    data: Any, *, as_of: Any, **kwargs: Any
+    data: Any, *, as_of: Any = None, **kwargs: Any
 ) -> PreparedSparkRidge:
     """Prepares distributed ridge features and reusable QR factors on Spark.
 
     Args:
         data: Batch Spark Classic DataFrame as in fit_spark_ridge.
-        as_of: First forecast timestamp.
+        as_of: First forecast timestamp. Defaults to the date after the last
+            row of all series.
         **kwargs: Remaining fit_spark_ridge arguments, including horizon,
             strategy, scale, covariates, alpha and sample_weight.
 
@@ -299,6 +337,7 @@ def preprocess_spark_ridge(
         repeated local solves. Close it to unpersist worker-side blocks.
     """
     recipe = pooled.recipe(as_of=as_of, **kwargs)
+    data, recipe = settled(data, recipe)
     source, aliases = _source(data, recipe)
     prepare = functools.partial(_prepare, recipe=recipe)
     blocks = spark_frames.cached(

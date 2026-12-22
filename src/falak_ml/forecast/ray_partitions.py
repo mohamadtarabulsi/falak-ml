@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _distributed_partitions as partitions_api
+from falak_ml.forecast import _shared_spans
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast import ray_exec
@@ -210,3 +211,39 @@ def _whole(ray: Any, data: Any, limit: int, count: int | None = None) -> Any:
             "references"
         )
     return data
+
+
+def _measure(frame: pd.DataFrame) -> pd.DataFrame | None:
+    """Leaves unreadable shards to the fit, which explains them."""
+    try:
+        return _shared_spans.measure(frame) if len(frame) else None
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def _without(frame: pd.DataFrame, lost: list[str]) -> pd.DataFrame:
+    return frame[~panel._series_ids(frame).isin(lost)]
+
+
+def settled(
+    ray: Any, shards: abc.Iterable[Any], recipe: Any, limit: int
+) -> tuple[abc.Iterable[Any], Any]:
+    """Finds a missing as_of and leaves out short series if asked to."""
+    if not _shared_spans.needed(recipe):
+        return shards, recipe
+    shards = [
+        ray.put(shard) if isinstance(shard, pd.DataFrame) else shard
+        for shard in shards
+    ]
+    measure = ray.remote(num_cpus=1)(_measure)
+    tables = []
+    for start in range(0, len(shards), limit):
+        batch = shards[start : start + limit]
+        tables.extend(ray.get([measure.remote(shard) for shard in batch]))
+    spans = _shared_spans.combined(tables)
+    recipe, lost = _shared_spans.settle(recipe, spans)
+    drop = ray.remote(num_cpus=1)(_without)
+    for index, table in enumerate(tables):
+        if table is not None and table["unique_id"].isin(lost).any():
+            shards[index] = drop.remote(shards[index], lost)
+    return shards, recipe

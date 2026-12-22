@@ -9,6 +9,7 @@ import dataclasses
 from typing import Any, TYPE_CHECKING
 
 from falak_ml.forecast import (
+    _polars_starts,
     _objective,
     _polars_blend,
     _polars_categories,
@@ -263,8 +264,8 @@ def polars_run(
         after_predict,
         include_reference=rank,
     )
-    final = design.fit(
-        design.panel.count, retain=fitted, keep_last_n=keep_last_n
+    final = _polars_starts.deploy(
+        design, retain=fitted, keep_last_n=keep_last_n
     )
     future = final.predict(
         before_predict=before_predict, after_predict=after_predict

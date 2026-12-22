@@ -12,7 +12,7 @@ import pandas as pd
 from falak_ml.forecast import _ragged, _types
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.history import _infer
-from falak_ml.forecast.panel import _normalize, _RESERVED
+from falak_ml.forecast.panel import _normalize, _RESERVED, planned
 
 _FIELDS = frozenset(("ds", "unique_id", "y", "available_at", "known_at"))
 
@@ -49,6 +49,7 @@ def discover(
     source = read_data(data)
     required = ["ds", "y", *names]
     if options.get("known"):
+        source = planned(source)
         required.append("known_at")
     elif "known_at" in source:
         raise ValueError("Declare known columns when supplying known_at")
