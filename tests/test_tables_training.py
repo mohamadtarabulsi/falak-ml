@@ -148,9 +148,9 @@ class _Grower(_boosters.Booster):
         self.clock.now += 2 + self.trees / 10
         return self
 
-    def watch(self, inputs, answers, held, checks, seconds):
+    def watch(self, inputs, answers, held, checks, seconds, weights=None):
         """Takes a second more than allowed."""
-        del inputs, answers, held, checks
+        del inputs, answers, held, checks, weights
         self.given.append(round(seconds, 6))
         self.clock.now += seconds + 1
         self.trees_ = 7

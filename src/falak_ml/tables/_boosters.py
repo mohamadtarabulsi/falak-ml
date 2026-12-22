@@ -182,9 +182,16 @@ class Booster(base.BaseEstimator):
             self.classes_ = model.classes_
         return self
 
-    def fit(self, inputs: pd.DataFrame, answers: np.ndarray) -> "Booster":
+    def fit(
+        self,
+        inputs: pd.DataFrame,
+        answers: np.ndarray,
+        sample_weight: np.ndarray | None = None,
+    ) -> "Booster":
         """Trains exactly the requested number of trees."""
-        model = self._build(inputs).fit(self._ready(inputs), answers)
+        model = self._build(inputs).fit(
+            self._ready(inputs), answers, sample_weight=sample_weight
+        )
         return self._keep(model, self.trees, self.trees)
 
     def hurry(
@@ -221,6 +228,7 @@ class Booster(base.BaseEstimator):
         held: pd.DataFrame,
         checks: np.ndarray,
         seconds: float,
+        weights: np.ndarray | None = None,
     ) -> "Booster":
         """Adds trees until the held-out rows or the time say to stop.
 
@@ -230,6 +238,7 @@ class Booster(base.BaseEstimator):
             held: Rows that show when more trees stop helping.
             checks: Their answers.
             seconds: Time after which no tree is added.
+            weights: How much each row to train on counts.
         """
         end = time.monotonic() + seconds
         if self.classes:
@@ -251,6 +260,7 @@ class Booster(base.BaseEstimator):
             model = self._build(inputs, **built).fit(
                 self._ready(inputs),
                 answers,
+                sample_weight=weights,
                 eval_set=[(self._ready(held), checks)],
                 **given,
             )

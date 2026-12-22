@@ -81,7 +81,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`predict`](../../src/falak_ml/forecast/runner.py#L349) | Returns next-horizon point forecasts without historical evaluation. |
 | [`predict_from_store`](../../src/falak_ml/forecast/neural_store.py#L213) | Yields forecasts one history at a time with usual release checks. |
 | [`predict_staggered`](../../src/falak_ml/forecast/staggered.py#L274) | Forecasts beyond each series' own endpoint using pooled training. |
-| [`Predictor`](../../src/falak_ml/forecast/predictor.py#L28) | Train, compare, deploy and refresh a collection of pooled models. |
+| [`Predictor`](../../src/falak_ml/forecast/predictor.py#L29) | Train, compare, deploy and refresh a collection of pooled models. |
 | [`predictor_leaderboard`](../../src/falak_ml/forecast/predictor_replay.py#L280) | Compares original validation results and optional fresh replay scores. |
 | [`PredictorStore`](../../src/falak_ml/forecast/predictor_store.py#L100) | Reads a saved Predictor without loading all its estimators. |
 | [`PredictorTuningResult`](../../src/falak_ml/forecast/predictor_tuning.py#L39) | Selection evidence and the winning fitted Predictor. |

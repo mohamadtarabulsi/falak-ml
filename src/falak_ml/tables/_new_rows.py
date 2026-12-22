@@ -6,6 +6,7 @@ import warnings
 
 import pandas as pd
 
+from falak_ml.forecast import _callers
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _text_style
 from falak_ml.tables import _columns
@@ -75,15 +76,12 @@ def _point(item: _columns.Column, values: pd.Series, name: str) -> str | None:
     )
 
 
-def warn(
-    columns: abc.Iterable[_columns.Column], rows: pd.DataFrame, level: int
-) -> None:
+def warn(columns: abc.Iterable[_columns.Column], rows: pd.DataFrame) -> None:
     """Warns about new rows that leave a doubt.
 
     Args:
         columns: How each input of the training rows was read.
         rows: New rows as they are in the file.
-        level: Calls between the user's line and this function.
     """
     for item in columns:
         if item.role not in ("number", "date"):
@@ -91,5 +89,7 @@ def warn(
         for find in (_point, date, percent):
             if found := find(item, rows[item.name], item.name):
                 warnings.warn(
-                    f"{CHECK}. {found}", UserWarning, stacklevel=level + 1
+                    f"{CHECK}. {found}",
+                    UserWarning,
+                    stacklevel=_callers.depth(),
                 )

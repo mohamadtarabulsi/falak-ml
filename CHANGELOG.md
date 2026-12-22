@@ -248,7 +248,11 @@
 - Input columns can hold words and blanks. Each word becomes one input, such as
   `offer=sale`, and a blank in a past row takes the value before it, with a
   warning. Blanks in the plan still stop the forecast.
-
+- `TablePredictor` takes `sample_weight`, your own function as `metric` and
+  `fit(keep="all")`. `evaluate(data)` and `leaderboard(data)` score new rows,
+  and `predict(data, model=...)` uses one model. AutoGluon's names for
+  arguments, methods and presets now give an error that says what to write
+  instead, here and in `Predictor`.
 
 ## 0.7.0
 

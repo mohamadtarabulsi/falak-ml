@@ -6,6 +6,7 @@ import copy
 import dataclasses
 from typing import Any
 
+from falak_ml import _other_names
 from falak_ml.forecast import _backup_model, _budget, _ended, _lead_weights
 from falak_ml.forecast import _missing_inputs, _origins, _row_loss
 from falak_ml.forecast import _horizon_features as horizon_features
@@ -25,6 +26,9 @@ from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast.data import DataSource
 
 
+@_other_names.explained(
+    _other_names.FORECAST_ARGUMENTS, _other_names.FORECAST_METHODS
+)
 @_integer_steps.supported
 class Predictor(
     _predictor_reports.Reports,

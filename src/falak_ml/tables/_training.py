@@ -11,6 +11,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn import base
+from sklearn.utils import validation
 
 from falak_ml.tables import _answers
 from falak_ml.tables import _blend
@@ -96,17 +97,36 @@ class Results:
         }
 
 
+def _fit(model, inputs: pd.DataFrame, targets, weights=None):
+    """Fits a model, whose last step gets the weights of the rows."""
+    if weights is None:
+        return model.fit(inputs, targets)
+    steps = getattr(model, "steps", None)
+    last = steps[-1][1] if steps else model
+    if not validation.has_fit_parameter(last, "sample_weight"):
+        raise ValueError(f"{type(last).__name__} takes no row weights")
+    prefix = f"{steps[-1][0]}__" if steps else ""
+    return model.fit(inputs, targets, **{f"{prefix}sample_weight": weights})
+
+
 def _train(model, answers, fold: _folds.Fold, seconds: float):
     """Fits one model on one fold and predicts its held-out rows."""
     fitted = base.clone(model)
     if isinstance(fitted, _boosters.Booster):
         # The rows to predict come later, once all folds chose their trees.
-        fitted.watch(fold.inputs, fold.targets, fold.held, fold.checks, seconds)
+        fitted.watch(
+            fold.inputs,
+            fold.targets,
+            fold.held,
+            fold.checks,
+            seconds,
+            fold.weights,
+        )
         return fitted, None
     with warnings.catch_warnings():
         # Small folds use one quantile per row, which is fine.
         warnings.filterwarnings("ignore", message="n_quantiles")
-        fitted.fit(fold.inputs, fold.targets)
+        _fit(fitted, fold.inputs, fold.targets, fold.weights)
     return fitted, _answers.known(answers.predict(fitted, fold.held))
 
 
@@ -117,7 +137,10 @@ def _rehearse(model, answers, fold: _folds.Fold, seconds: float) -> None:
         return
     rows = np.linspace(0, count - 1, _REHEARSAL).astype(int)
     small = dataclasses.replace(
-        fold, inputs=fold.inputs.iloc[rows], targets=fold.targets[rows]
+        fold,
+        inputs=fold.inputs.iloc[rows],
+        targets=fold.targets[rows],
+        weights=None if fold.weights is None else fold.weights[rows],
     )
     began = time.monotonic()
     _train(model, answers, small, seconds)
@@ -159,6 +182,8 @@ def _train_folds(model, answers, folds, jobs, seconds: float):
 def _score(model, answers, folds, jobs, seconds: float):
     """Returns the trained models and what they predict for each fold."""
     if isinstance(model, table_models.InContext):
+        if folds[-1].weights is not None:
+            raise ValueError("pretrained models take no row weights")
         return _examples.read_folds(model, answers, folds, seconds)
     return _train_folds(model, answers, folds, jobs, seconds)
 
@@ -209,6 +234,7 @@ class Table:
         columns: Roles of the inputs.
         groups: Rows with the same whole number belong together.
         ordered: Whether tests use later rows than training.
+        weights: How much each row counts in training, if not the same.
     """
 
     frame: pd.DataFrame
@@ -217,6 +243,7 @@ class Table:
     columns: tuple[_columns.Column, ...]
     groups: np.ndarray | None = None
     ordered: bool = False
+    weights: np.ndarray | None = None
 
     def _learn(self, rows: np.ndarray):
         """Learns how to encode inputs from the given rows only."""
@@ -242,6 +269,7 @@ class Table:
             held,
             self.target[test],
             time.monotonic() - began,
+            None if self.weights is None else self.weights[train],
         )
 
     def encode(
@@ -321,7 +349,7 @@ class Table:
                 model.trees = fitted.trees_
             if isinstance(fitted, table_models.InContext):
                 fitted.forget()
-            models[name] = model.fit(inputs, self.target)
+            models[name] = _fit(model, inputs, self.target, self.weights)
         return Part(encoder, models)
 
     def serve(self, parts: list[Part]) -> list[Part]:

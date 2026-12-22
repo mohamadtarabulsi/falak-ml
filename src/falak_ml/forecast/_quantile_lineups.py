@@ -3,6 +3,7 @@
 
 from sklearn import ensemble
 
+from falak_ml import _other_names
 from falak_ml.forecast import _count_distributions
 from falak_ml.forecast import _local_distributions
 from falak_ml.forecast import _predictor_presets
@@ -165,7 +166,8 @@ def build(preset, levels, options, data, room):
         return _pretrained(preset, levels, options, data, room)
     names = (*_TREES, *_PRESETS, *pretrained.PRESETS)
     if not isinstance(preset, str) or preset not in names:
-        raise ValueError(f"Expected preset in {names}")
+        advice = _other_names.preset(preset)
+        raise ValueError(f"Expected preset in {names}.{advice}")
     if preset in _PRESETS:
         return _PRESETS[preset](levels)
     models = _TREES[preset](levels, room)
