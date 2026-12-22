@@ -114,9 +114,11 @@ def advance(
     fit = dataclasses.replace(
         fit, history=history, members=members, short=short
     )
-    if not retrain:
-        return fit
-    # Series that reached the minimum now join the training data.
+    return retrained(config, fit) if retrain else fit
+
+
+def retrained(config: fitting.Config, fit: fitting.Fit) -> fitting.Fit:
+    """Refits every member, now also on series that reached the minimum."""
     history, _, short = _short_series.split(config, _short_series.panel(fit))
     fit = dataclasses.replace(fit, history=history, short=short)
     return dataclasses.replace(fit, members=refit(config, fit, history))

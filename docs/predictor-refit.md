@@ -42,6 +42,10 @@ print(candidate.model_best, candidate.weights)
   row of the current validation leaderboard, including the ensemble. Tied
   rows can change order after renaming. For `fit_single` the sole candidate
   is returned. The default forecast still uses the ensemble.
+- With [`min_history`](short-items.md), a series that has reached the limit
+  since the last training joins it only if you refresh every candidate. All
+  candidates must follow the same series, so it stays in `short_series` when
+  you pick some of them.
 
 The returned predictor can be saved and updated independently. To retrain
 all candidates in place without renaming, use `base.refit_full()`.

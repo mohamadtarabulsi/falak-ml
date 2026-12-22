@@ -62,8 +62,9 @@ class Updates:
 
     @_backup_model.paired
     def refit_full(self) -> typing.Self:
-        """Retrains all candidates on stored history with the same weights."""
-        fit = self._state
-        members = moves.refit(self._config, fit, fit.history)
-        self._fit = dataclasses.replace(fit, members=members)
+        """Retrains all candidates on stored history with the same weights.
+
+        Series that have reached min_history since then join the training.
+        """
+        self._fit = moves.retrained(self._config, self._state)
         return self

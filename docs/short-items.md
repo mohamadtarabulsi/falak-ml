@@ -85,9 +85,10 @@ absent from training also uses the baseline.
 
 The leaderboard and calibration errors come from the longer series alone.
 Check `evaluate` for the score on all of them. After
-`update(..., refit=True)`, series that reached `min_history` join training.
-`LivePredictor`, `StaggeredPredictor` and `adapt_predictor` need a predictor
-without this option.
+`update(..., refit=True)`, `refit_full` or `refresh_predictor`, series that
+reached `min_history` join training. `refit_predictor` adds them when it
+trains every model. `LivePredictor`, `StaggeredPredictor` and
+`adapt_predictor` need a predictor without this option.
 
 `fit_quantiles` accepts the option too. Its short series always get the
 baseline as their median. The range around it is how far the same baseline

@@ -70,7 +70,7 @@ _OTHER = pd.concat(
 
 def _split(data):
     """Separates the rows before the cut from those that arrive later."""
-    old = data["ds"] < _START + pd.Timedelta(days=_CUT)
+    old = data["ds"] < _START + pd.Timedelta(_CUT, "D")
     return data[old], data[~old]
 
 
@@ -88,13 +88,12 @@ def _base(case):
     return copy.copy(_fitted(case, "old"))
 
 
-def _same_forecasts(result, expected):
+def _same_forecasts(result, expected, suffix=""):
     """Compares every single model on every series."""
     for name in _MODELS:
+        found = result.predict(model=name + suffix).assign(model=name)
         pd.testing.assert_frame_equal(
-            result.predict(model=name),
-            expected.predict(model=name),
-            rtol=1e-10,
+            found, expected.predict(model=name), rtol=1e-10
         )
 
 
@@ -107,12 +106,18 @@ def _same_evidence(result, expected):
     assert result.weights == expected.weights
 
 
-def _same_series(result, expected):
+def _same_series(result, expected, suffix=""):
     """Compares the series kept beside the shared history."""
     for report in ("short_series", "ended_series", "filled"):
-        pd.testing.assert_frame_equal(
-            getattr(result, report), getattr(expected, report)
-        )
+        found, table = getattr(result, report), getattr(expected, report)
+        if "model" in table:
+            table = table.assign(model=table["model"] + suffix)
+        if "windows" in table:
+            # Counts the validation windows, which only a new fit replaces.
+            found, table = (
+                part.drop(columns="windows") for part in (found, table)
+            )
+        pd.testing.assert_frame_equal(found, table)
 
 
 def _reloaded(predictor, tmp_path):
@@ -139,7 +144,51 @@ def test_refresh_equals_a_fit_on_all_rows(case, tmp_path):
     _same_forecasts(result, expected)
     _same_evidence(result, expected)
     _same_series(result, expected)
+    pd.testing.assert_frame_equal(result.ended_series, expected.ended_series)
     _reloaded(result, tmp_path)
+
+
+_REFITS = {
+    "update": lambda base, new: base.update(new, refit=True),
+    "refit_full": lambda base, new: base.update(new).refit_full(),
+    "refit_predictor": lambda base, new: forecast.refit_predictor(
+        base.update(new), suffix="_NEW"
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "case, way",
+    [
+        *(("grows", way) for way in _REFITS),
+        *(("all options", way) for way in _REFITS),
+        ("ended", "refit_full"),
+        ("mase", "refit_full"),
+    ],
+)
+def test_refit_equals_a_fit_on_all_rows(case, way, tmp_path):
+    """Every way to train again learns from every series, then reloads."""
+    _, new = _split(_CASES[case][1])
+    result = _REFITS[way](_base(case), new)
+    suffix = "_NEW" if way == "refit_predictor" else ""
+    expected = _fitted(case, "all")
+    _same_forecasts(result, expected, suffix)
+    _same_series(result, expected, suffix)
+    restored = _reloaded(result, tmp_path)
+    _same_forecasts(restored.refit_full(), expected, suffix)
+
+
+def test_partial_refit_leaves_a_grown_series_apart():
+    """Models that keep their fit can't start to follow another series."""
+    _, new = _split(_CASES["grows"][1])
+    source = _base("grows").update(new)
+    result = forecast.refit_predictor(source, models="ridge")
+    assert set(result.short_series["unique_id"]) == {"new"}
+    grid = ["unique_id", "ds"]
+    pd.testing.assert_frame_equal(
+        result.predict()[grid], source.predict()[grid]
+    )
+    assert result.refit_full().short_series.empty
 
 
 @pytest.mark.parametrize(
@@ -172,13 +221,13 @@ def test_refresh_waits_for_the_labels_of_a_series_that_grew():
     _, new = _split(_CASES["grows"][1])
     base = _base("grows")
     # Two windows and two calibration blocks of three days take twelve dates.
-    batch = new[new["ds"] < base.origin + pd.Timedelta(days=16)]
+    batch = new[new["ds"] < base.origin + pd.Timedelta(16, "D")]
     batch = batch.assign(available_at=batch["ds"])
     result = forecast.refresh_predictor(base, batch, **_HOW)
     assert "new" in set(result.validation_predictions()["unique_id"])
     late = batch["unique_id"].eq("new") & batch["ds"].eq(
-        base.origin + pd.Timedelta(days=5)
+        base.origin + pd.Timedelta(5, "D")
     )
-    batch.loc[late, "available_at"] = base.origin + pd.Timedelta(days=12)
+    batch.loc[late, "available_at"] = base.origin + pd.Timedelta(12, "D")
     with pytest.raises(ValueError, match="6 new validation dates.*found 5"):
         forecast.refresh_predictor(base, batch, **_HOW)

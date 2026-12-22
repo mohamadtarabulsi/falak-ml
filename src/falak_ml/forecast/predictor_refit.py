@@ -55,6 +55,10 @@ def refit_predictor(
 ) -> Predictor:
     """Refreshes selected candidates on the full active history in a new copy.
 
+    Series that have reached min_history join the training when every
+    candidate is refreshed. Otherwise they stay apart, because all candidates
+    must follow the same series.
+
     Args:
         predictor: A fitted predictor, optionally updated or transferred.
         models: Candidate name, unique names or None for all. The name
@@ -81,12 +85,16 @@ def refit_predictor(
     reserved = set(state.members) | set(state.failures or ()) | {"ensemble"}
     if reserved.intersection(labels.values()):
         raise ValueError("Refit suffix would collide with an existing name")
-    recipes = {name: state.recipes[name] for name in selected}
-    refreshed = transfer.refit(
-        predictor._config,
-        dataclasses.replace(state, recipes=recipes),
-        state.history,
-    )
+    if len(selected) == len(state.members):
+        state = transfer.retrained(predictor._config, state)
+        refreshed = state.members
+    else:
+        recipes = {name: state.recipes[name] for name in selected}
+        refreshed = transfer.refit(
+            predictor._config,
+            dataclasses.replace(state, recipes=recipes),
+            state.history,
+        )
     result = copy.copy(predictor)
     result._fit = dataclasses.replace(
         state,
