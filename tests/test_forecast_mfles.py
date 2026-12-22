@@ -69,6 +69,35 @@ def test_harmonics_follow_the_period(period, last):
         np.testing.assert_allclose(result.prediction, 7, atol=1e-9)
 
 
+def test_break_needs_enough_values_on_each_side():
+    """A new slope of the last 12 days is a break or not, by the setting."""
+    time = np.arange(43)
+    values = 5 + 0.2 * time + 1.0 * np.maximum(0, time - 28)
+    data = _sample(values[:40])
+    options = {"changepoints": 40, "level_rate": 0, "trend_rate": 1}
+    short = mfles(segment=12, **options)
+    result = short(*data, freq="D").prediction
+    np.testing.assert_allclose(result, values[40:], atol=0.05)
+    long = mfles(segment=21, **options)
+    line = np.polyval(np.polyfit(time[:40], values[:40], 1), time[40:])
+    np.testing.assert_allclose(long(*data, freq="D").prediction, line)
+    assert _local_recipes.decode(_local_recipes.encode(short)) == short
+
+
+@pytest.mark.parametrize(
+    ("periods", "count", "logged", "still"),
+    [((), 5, 0, 0), ((7,), 6, 3, 0), ((24, 168), 8, 4, 2)],
+)
+def test_settings_compared_by_default(periods, count, logged, still):
+    """Growth in percent needs a season, and a fixed level several seasons."""
+    grid = auto_mfles(periods).grid
+    assert len(set(grid)) == len(grid) == count
+    assert sum(settings.multiplicative for settings in grid) == logged
+    assert sum(settings.level_rate == 0 for settings in grid) == still
+    breaks = [settings.segment for settings in grid if settings.changepoints]
+    assert breaks == ([] if periods else [50])
+
+
 def test_level_waits_until_all_cycles_are_fitted():
     """A level that moves in the first pass follows the cycle of the third."""
     time = np.arange(4 * 60 + 30)
@@ -276,10 +305,10 @@ def test_default_candidates_log_eligibility_and_zero_denominators():
     """Positive histories add log candidates and all-zero sMAPE is zero."""
     model = auto_mfles((7,))
     result = model.selection(*_sample(np.arange(1, 25)), freq="D")
-    assert result.multiplicative.sum() == 4
+    assert result.multiplicative.sum() == 3
     assert result.selected.sum() == 1
     zero = model.selection(*_sample(np.zeros(24)), freq="D")
-    assert len(zero) == 4
+    assert len(zero) == 3
     assert zero.score.eq(0).all()
 
 
@@ -294,6 +323,7 @@ def test_default_candidates_log_eligibility_and_zero_denominators():
         {"changepoints": -1},
         {"changepoints": True},
         {"level_after": -1},
+        {"segment": 0},
         {"level_after": 1.0},
         {"robust": 0},
         {"alpha": 0},

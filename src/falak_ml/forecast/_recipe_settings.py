@@ -32,9 +32,10 @@ def boosted_seasons(recipe):
     if recipe.search is None:
         (fixed,) = recipe.grid
         fields = dataclasses.asdict(fixed)
-        if not fixed.level_after:
-            # Files from before this setting existed don't hold it.
-            del fields["level_after"]
+        for name in ("level_after", "segment"):
+            if fields[name] == getattr(type(fixed), name):
+                # Files from before this setting existed don't hold it.
+                del fields[name]
         return "mfles", dict(periods=recipe.periods, **fields)
     options = {
         "periods": recipe.periods,

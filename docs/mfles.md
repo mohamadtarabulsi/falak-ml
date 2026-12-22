@@ -57,36 +57,40 @@ Every entry in `config` specifies alternative values of one keyword of
 `mfles`. The search evaluates every combination. The winner is refit using
 the full released prefix.
 
-Omit `config` to compare four settings, each also on a log scale when the
+Omit `config` to compare three settings, each also on a log scale when the
 series is strictly positive.
 
-- A line and the seasons, without a level that moves.
 - A slow level with `alpha=2 / (p + 1)`, where `p` is the shortest period.
-- A fast level with `alpha=0.7`.
+- A fast level with `alpha=0.7` and slow updates of the trend.
 - A robust fit for series with wild readings.
 
-All four use one straight trend, `fourier_order=None` and, where the level
-moves, `level_after=2`. To try trend breaks as well, pass
+All use one straight trend, `fourier_order=None` and `level_after=2`. With
+several periods, a fourth setting has no level that moves. To try trend breaks
+as well, pass
 `config={"changepoints": [0, 6], "fourier_order": [None], "level_after": [2]}`.
+
+Without periods, a log scale often turns a few good years into growth that never
+ends. So it is left out there, and two other settings take its place: a robust
+fit with a fast level, and trend breaks with at least 50 values on both sides
+(`segment=50`).
 
 ## Compared with StatsForecast
 
 StatsForecast has an [AutoMFLES](statsforecast-models.md) of its own. The table
 shows the mean absolute scaled error of both on randomly picked series of the
-M4 competition, over the competition's horizon, and on 12 forecast dates of two
-single series. Lower is better. Both searches use two inner windows.
+M4 competition, over the competition's horizon. The settings were chosen on
+other series. The last row covers 12 forecast dates of a single series. Lower is
+better. Both searches use two inner windows.
 
 | Data | `auto_mfles` | `AutoMFLES` |
 | --- | ---: | ---: |
-| 240 quarterly | 1.27 | 1.40 |
-| 240 monthly | 1.05 | 1.01 |
-| 120 daily | 1.06 | 1.10 |
-| 80 hourly, daily and weekly cycle | 1.88 | 2.04 |
+| 2,000 yearly, 20 values each | 2.64 | 2.95 |
+| 1,500 quarterly, 60 values | 1.11 | 1.21 |
+| 1,500 monthly, 120 values | 0.91 | 0.95 |
+| 146 weekly, 260 values | 2.53 | 2.79 |
+| 600 daily, 300 values | 1.03 | 1.11 |
+| 207 hourly, 700 values, daily and weekly cycle | 1.31 | 1.59 |
 | Half-hourly electricity demand | 0.29 | 0.30 |
-| Weekly gasoline | 1.33 | 1.63 |
-
-On monthly series also try
-`forecast.statsforecast_model(AutoMFLES(test_size=12, season_length=12))`.
 
 ## What each round fits
 
@@ -101,7 +105,8 @@ training loss. Each pass fits the remaining errors in this order.
    and 15 from there.
 2. Compare a line against continuous trends with one slope change each.
    Additional passes can capture additional breaks. Use `changepoints=0`
-   for a single line.
+   for a single line, or a higher `segment` to ask for more values on both
+   sides of a break.
 3. Regress on known covariates standardized using training rows only.
 4. Smooth the residuals exponentially with coefficient `alpha`. Each
    observation updates the next fitted value. Future steps share the final

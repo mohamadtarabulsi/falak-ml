@@ -37,18 +37,23 @@ FIRST_GRID = _both_scales(
 
 
 def _default_grid(periods):
-    """Compares a line with a slow, a fast and a robust level."""
-    if not periods:
-        # On 360 weekly M4 series, trend breaks had 3% less error than a line.
-        return FIRST_GRID
-    line = {"changepoints": 0, "fourier_order": None}
-    level = {**line, "level_after": 2}
-    return _both_scales(
-        {**line, "level_rate": 0, "rounds": 4},
-        {**level, "alpha": 2 / (min(periods, default=12) + 1)},
-        {**level, "trend_rate": 0.2, "alpha": 0.7},
-        {**level, "robust": True},
+    """Compares a slow, a fast and a robust level around a line."""
+    line = {"changepoints": 0, "fourier_order": None, "level_after": 2}
+    levels = (
+        {**line, "alpha": 2 / (min(periods, default=12) + 1)},
+        {**line, "trend_rate": 0.2, "alpha": 0.7},
+        {**line, "robust": True},
     )
+    if len(periods) > 1:
+        # Several clean cycles, such as those of electricity, may need no level.
+        steady = dict(line, level_after=0, level_rate=0, rounds=4)
+        return _both_scales(steady, *levels)
+    if periods:
+        return _both_scales(*levels)
+    # Without a season, a line on a log scale grows out of hand too often. A
+    # break in the trend needs a long history.
+    extra = {**line, "robust": True, "alpha": 0.7}, {"segment": 50}
+    return tuple(_mfles.Settings(**fields) for fields in (*levels, *extra))
 
 
 def _grid(config):
@@ -231,6 +236,7 @@ def mfles(
     multiplicative: bool = False,
     robust: bool = False,
     level_after: int = 0,
+    segment: int = 3,
 ) -> _Model:
     """Creates a fixed MFLES specification for predict, backtest or run.
 
@@ -251,6 +257,7 @@ def mfles(
         robust: Use Huber loss and reweighting for outlying residuals.
         level_after: Extra passes per period, before all others, that leave
             the level alone. The seasons then fit first.
+        segment: Fewest observations on each side of a trend break.
 
     Returns:
         A local forecaster that fits each history independently.
@@ -267,6 +274,7 @@ def mfles(
         multiplicative=multiplicative,
         robust=robust,
         level_after=level_after,
+        segment=segment,
     )
     return _Model(_mfles.cycles(periods), (settings,))
 
@@ -290,9 +298,11 @@ def auto_mfles(
         step: Distance between inner origins. Defaults to test_size.
         metric: Minimize average window smape, mape, mae, mse or rmse.
         config: Grid of mfles keyword settings mapped to candidate sequences.
-            By default compare a line alone, a slow level, a fast level and
-            a robust fit, on a log scale too for strictly positive series.
-            Without periods, some of them allow trend breaks.
+            By default compare a slow level, a fast level and a robust fit
+            around a line, on a log scale too for strictly positive series.
+            With several periods, also compare the line and the seasons alone.
+            Without periods, compare a fast robust level and trend breaks
+            instead of the log scale.
 
     Returns:
         A reusable model. Its selection method reports inner scores given a
