@@ -23,10 +23,11 @@
   <a href="https://mohamadtarabulsi.github.io/falak-ml/">Guides</a>
 </p>
 
-Give Falak a spreadsheet of sales, visits or prices. It finds the columns,
-repairs what it can and lists every change. It tests many models on past dates,
-mixes the best ones and tells you how far off they were. Leave every choice to
-it, or make each one yourself.
+Falak ML is a Python library for time series forecasting and automated machine
+learning (AutoML) on tables. Give it a spreadsheet of sales, visits or prices.
+It finds the columns, repairs what it can and lists every change. It tests many
+models on past dates, mixes the best ones and tells you how far off they were.
+Leave every choice to it, or make each one yourself.
 
 ## Your first forecast
 
