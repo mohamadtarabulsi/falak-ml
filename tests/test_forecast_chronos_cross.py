@@ -125,3 +125,27 @@ def test_unrestricted_cuts_are_synchronized(
             steps=2,
         )
     assert updates == [6, 6]
+
+
+@pytest.mark.parametrize("family", ["2", "3"])
+@pytest.mark.parametrize("covariates", [False, True])
+def test_peers_matter_only_with_several_series(
+    tmp_path: pathlib.Path, family: str, covariates: bool
+) -> None:
+    """One series forecasts the same with and without sharing."""
+    with _TORCH.random.fork_rng(devices=[]):
+        _TORCH.manual_seed(23)
+        cases.tiny_network(family).save_pretrained(tmp_path)
+    history, future = cases.example_panel()
+    history["y"] = np.random.default_rng(3).normal(size=len(history))
+    alone, shared = (
+        chronos.chronos_model(
+            tmp_path, covariates=covariates, cross_learning=flag
+        )
+        for flag in (False, True)
+    )
+    both = [model(history, future, freq="MS") for model in (alone, shared)]
+    assert (both[0]["prediction"] != both[1]["prediction"]).any()
+    one = [rows[rows["unique_id"] == "b"] for rows in (history, future)]
+    single = [model(*one, freq="MS") for model in (alone, shared)]
+    pd.testing.assert_frame_equal(single[0], single[1])

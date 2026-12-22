@@ -86,6 +86,41 @@ saved. [Use pretrained models in a predictor](checkpoints.md) covers saving,
 loading and weights in your own folder. [Fine-tune Chronos](adapt.md) trains any
 of these checkpoints on your data and keeps the result in a predictor.
 
+## Share information across series
+
+Chronos-2 and Chronos-3 forecast each series on its own by default. Set
+`cross_learning=True` to let the series of a batch read each other, or `"both"`
+to average that forecast with the separate one. A batch holds `batch_size` rows
+(32 by default), one for each series and one for each of its known and past
+features.
+
+It is off because it helped little on average and hurt with a known promotion.
+The table shows the change of the error (MASE) with full batches, and its
+standard error. Minus is better. Each M4 row covers 96 to 240 series in at
+least three separate samples. The stores are 48 made-up series, twelve to
+a batch.
+
+| Data | Chronos-2 Small | Chronos-2 | Chronos-3 Tiny |
+| --- | --- | --- | --- |
+| M4 hourly | -0.6% (1.1) | -2.7% (2.5) | -0.6% (1.7) |
+| M4 daily | +3.1% (2.0) | +1.4% (1.7) | +2.4% (1.4) |
+| M4 weekly | -1.3% (1.4) | -3.7% (2.8) | -0.4% (1.7) |
+| Stores | -2.3% (1.6) | -1.0% (1.7) | -0.3% (1.1) |
+| Stores with a known promotion | +21.5% (4.2) | +44.5% (5.9) | +11.3% (3.0) |
+
+Single samples of 48 series ranged from 8% better to 10% worse. With four
+series per batch the promotion still cost 7% to 9%. So compare both settings on
+your own series with `run` before you turn it on. Keep in mind:
+
+- A forecast then depends on which series share its batch. Falak sorts the
+  series by `unique_id` and fills one batch after another. So adding, dropping
+  or renaming a series changes the others, and the order of your rows does not.
+  A backtest on 200 stores does not describe a later forecast of five. Score
+  the series and the `batch_size` that you will use.
+- A backtest stays fair. All series of a call end at the same date, so no
+  series sees the later values of another.
+- A single series has nothing to share, and the setting changes nothing.
+
 ## Forecast far ahead
 
 Chronos-3 and Chronos-2 predict up to 1,024 steps at once, Bolt and T5 up to
@@ -123,10 +158,8 @@ With several GPUs, `hub_model(..., devices="all")`
   through the forecast horizon with `known_at` earlier than every origin
   where they are used. Chronos also reads the features named in `past`, up
   to the origin and without future values. By default each target is
-  forecast independently. Set `cross_learning=True` to share information
-  across related series within each batch, or `"both"` to average that
-  forecast with the independent one. Covariates count toward `batch_size`
-  (default 32). Batch composition can affect results.
+  forecast independently. See
+  [sharing information across series](#share-information-across-series).
 - For daily or coarser data, Chronos-3 averages in a forecast of the first
   differences of each trending series, as its own data frame method does.
 - Pass `fast=True` to use 16-bit weights and read each series once instead of
