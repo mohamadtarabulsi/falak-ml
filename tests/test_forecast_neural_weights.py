@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Observation weighting for pooled and single-series neural forecasts."""
 
+import pathlib
 from types import SimpleNamespace
 
 import numpy as np
@@ -157,6 +158,24 @@ def test_checkpoint_ties_weights_to_the_correct_target(tmp_path):
     data.loc[10, "cost"] += 1
     with pytest.raises(ValueError, match="Changed: values, weights or"):
         recipe.fit(data, resume=True, **options)
+
+
+def test_the_guide_gives_every_series_the_same_influence():
+    """Runs the recipe of the guide and adds up the weight of each series."""
+    root = pathlib.Path(__file__).parents[1]
+    guide = (root / "docs/neural-weights.md").read_text(encoding="utf-8")
+    section = guide.split("## Give every series the same influence")[1]
+    code = section.split("```python")[1].split("```")[0]
+    data = pd.read_csv(root / "examples/daily.csv", parse_dates=["ds"])
+    names = {"data": data.assign(cost=1.0), "forecast": forecast}
+    exec(code, names)  # pylint: disable=exec-used
+    windows = names["direct"].training_dataset(
+        names["panel"], sample_weight="share"
+    )
+    total = [window["weight"].sum().item() for window in windows]
+    share = pd.Series(total).groupby(windows.index["unique_id"].to_numpy())
+    assert share.size().to_dict() == {"east": 64, "west": 33}
+    assert share.sum()["east"] == pytest.approx(share.sum()["west"])
 
 
 @pytest.mark.parametrize("value", [-1, np.nan, np.inf, "abc"])

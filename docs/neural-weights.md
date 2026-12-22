@@ -92,6 +92,34 @@ The same arguments work with `recipe.training_dataset()`. Validation
 examples stay outside the selectable training windows. Resuming training
 requires the same split, inputs and weights.
 
+## Give every series the same influence
+
+A series with ten times more rows supplies about ten times more training
+windows, so it counts about ten times as much. Divide by the number of
+windows to let each series count once. Continue with the data above and
+suppose that the west store opened 60 days before the end.
+
+```python
+new = data.groupby("unique_id").cumcount(ascending=False) < 60
+panel = data[data.unique_id.eq("east") | new].drop(columns="cost")
+direct = forecast.neural("gru", context=21, block_size=7, epochs=8)
+rows = panel.groupby("unique_id")["y"].transform("size")
+panel["share"] = 1 / (rows - direct.context - direct.block_size + 1)
+balanced = direct.fit(panel, sample_weight="share")
+print(balanced.predict(panel.drop(columns="share"), horizon=7))
+```
+
+With `stride` above 1 or `max_samples_per_ts`, divide by the windows that
+are left. If a series already has a cost column, multiply the two.
+
+The internal split of `validation_windows` would use the same weights and let
+the short series choose the epoch, although every series holds out the same
+number of dates. Pass `validation_data` instead, as shown above. Its dates
+count equally when `validation_weight` is left out. That score is in
+original units, so a series with large values still counts more. To change
+that, set `validation_weight` to one divided by the average level of each
+series.
+
 ## How weights affect the fit
 
 - **Training** uses the model's usual loss for each target and lead. A date
