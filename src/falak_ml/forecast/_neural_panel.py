@@ -229,8 +229,9 @@ def plan(fitted, history, horizon):
         raise ValueError("Prediction must follow the training cutoff")
     _neural_history.cutoff(frame, schema, origin)
     context = fitted.recipe.context
-    if grouped.size().min() < context:
-        raise ValueError(f"Prediction needs {context} periods per series")
+    sizes = grouped.size()
+    if sizes.min() < context:
+        raise _neural_history.unread(sizes, context)
     shift = fitted.recipe.output_chunk_shift
     if shift:
         if ends.nunique() > 1:

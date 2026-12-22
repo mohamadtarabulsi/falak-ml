@@ -56,3 +56,17 @@ def test_a_forgotten_plan():
     plan = model.future_frame(data, horizon=2).assign(promo=1)
     with pytest.raises(ValueError, match=r"Missing columns: \['price'\]"):
         model.predict(data, horizon=2, future=plan)
+
+
+def test_a_history_shorter_than_the_context():
+    """Every short series is named with its number of rows."""
+    data = _data()
+    model = _recipe().fit(data)
+    short = data.drop(index=range(30, 57))
+    exact = data.iloc[25:30].assign(unique_id="c")
+    short = pd.concat([short, exact], ignore_index=True)
+    message = "needs 5 periods.* short: b .3 rows.. Leave .*min_history"
+    with pytest.raises(ValueError, match=message):
+        model.predict(short, horizon=2)
+    # Without the short series the same call works.
+    assert len(model.predict(short[short["unique_id"] != "b"], horizon=2)) == 4

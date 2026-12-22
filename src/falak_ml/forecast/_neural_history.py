@@ -109,3 +109,14 @@ def check_ends(frame: pd.DataFrame) -> None:
             f"rows up to {ends.min()} of every series, or leave out those "
             "that end early. Then predict from the full history"
         )
+
+
+def unread(sizes: pd.Series, context: int) -> ValueError:
+    """Names the series that are shorter than the network's input."""
+    short = sizes[sizes < context].sort_values(kind="stable")
+    return ValueError(
+        f"Prediction needs {context} periods per series, the context of this "
+        f"model. Too short: {_named(short)}. Leave them out of history, or "
+        "compare models with Predictor(min_history=...), which gives short "
+        "series a baseline forecast"
+    )
