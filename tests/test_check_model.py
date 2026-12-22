@@ -444,6 +444,29 @@ def test_falak_table_models_and_files(train, test, tmp_path):
     assert ranges["status"] == "pass" and "claim 80%" in ranges["finding"]
 
 
+@pytest.mark.parametrize(
+    "name, separator",
+    [("test.csv", ","), ("test.csv", ";"), ("A.TSV", "\t"), ("test.txt", ";")],
+)
+def test_a_plain_model_reads_any_text_table(
+    train, test, tmp_path, name, separator
+):
+    model = pipeline.make_pipeline(
+        compose.make_column_transformer(
+            (preprocessing.OneHotEncoder(), ["region"]), remainder="passthrough"
+        ),
+        linear_model.LinearRegression(),
+    )
+    model.fit(train[INPUTS], train["price"])
+    path = tmp_path / name
+    test.to_csv(path, index=False, sep=separator)
+    found = checks.check_model(
+        model, path, "price", checks=["answers", "baseline"]
+    )
+    assert found.task == "regression"
+    assert found.table["status"].tolist() == ["pass", "pass"]
+
+
 def test_a_file_of_predictions(test, tmp_path):
     path = tmp_path / "predictions.csv"
     pd.DataFrame({"prediction": truth(test)}).to_csv(path, index=False)

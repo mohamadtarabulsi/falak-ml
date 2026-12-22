@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+import io
 import os
 import pathlib
 from typing import Any
@@ -22,7 +23,8 @@ from falak_ml.tables import _answers
 from falak_ml.tables import _columns
 from falak_ml.tables import table_predictor
 
-_TABLE_FILES = (".csv", ".tsv", ".txt", ".xlsx", ".xls", ".parquet")
+_TEXT_FILES = (".csv", ".tsv", ".txt")
+_TABLE_FILES = (*_TEXT_FILES, ".xlsx", ".xls", ".parquet")
 _ORDER = {_registry.FAIL: 0, _registry.UNKNOWN: 1, _registry.PASS: 2}
 
 
@@ -83,9 +85,10 @@ def _loaded(
     if data is None:
         return None
     path = isinstance(data, (str, os.PathLike))
-    if path and not plain and str(data).endswith((".csv", ".txt")):
-        return pd.read_csv(data)
     frame = sources.read_data(data).reset_index(drop=True)
+    if path and not plain and str(data).lower().endswith(_TEXT_FILES):
+        # Finds the separator and encoding first, then types as pandas does.
+        return pd.read_csv(io.StringIO(frame.to_csv(index=False)))
     if not path and not plain:
         return frame
     # Falak reads text in memory and in files alike.
