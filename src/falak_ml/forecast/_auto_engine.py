@@ -11,6 +11,7 @@ from falak_ml.forecast import _auto_history
 from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_inputs
 from falak_ml.forecast import _auto_table
+from falak_ml.forecast import _column_roles as roles
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _pretrained_presets as pretrained
 from falak_ml.forecast import cleaning
@@ -19,6 +20,19 @@ from falak_ml.forecast import trust
 from falak_ml.forecast.catalog import model
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.settings import Settings
+
+# Settings that name columns.
+_USES = (
+    "date",
+    "target",
+    "series",
+    "stock",
+    "flags",
+    "known",
+    "past",
+    "static",
+    "categorical",
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -52,6 +66,29 @@ def clean(
     return dataclasses.replace(result, notes=notes), names
 
 
+def missing(frame: pd.DataFrame, settings: Settings) -> str:
+    """Names the columns that the settings need and a table lacks."""
+    ready = {*frame, roles.COUNT}
+    # A column with the name of a field gets another one on the way.
+    ready |= {f"{name}_" for name in ("unique_id", "ds", "y") if name in frame}
+    # A text column has one input per word, such as color=red.
+    ready |= {
+        f"{k}={word}" for k, words in settings.flags.items() for word in words
+    }
+    lost = {}
+    for use in _USES:
+        for name in roles.many(getattr(settings, use)):
+            if name not in ready:
+                lost.setdefault(name, use)
+    if not lost:
+        return ""
+    names = ", ".join(f"{name!r} ({use})" for name, use in lost.items())
+    return (
+        f"The table has no column {names}. Its columns are {list(frame)}. "
+        "If a column has a new name, put that into the setting in brackets"
+    )
+
+
 def _check_length(
     table: pd.DataFrame, going: pd.Index, settings: Settings
 ) -> None:
@@ -71,11 +108,14 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
     """Applies every setting that comes before training.
 
     Raises:
-        ValueError: If no date or too little history is left, or if a known
-            input ends too early.
+        ValueError: If a column is missing, no date or too little history is
+            left, or a known input ends too early.
     """
+    frame = read_data(data)
+    if lost := missing(frame, settings):
+        raise ValueError(lost)
     result, names = clean(
-        read_data(data),
+        frame,
         date=settings.date,
         target=settings.target,
         series=settings.series,

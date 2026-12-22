@@ -10,6 +10,7 @@ import pandas as pd
 from falak_ml.assistant import _files
 from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
+from falak_ml.forecast import _auto_engine
 from falak_ml.forecast import _auto_report
 from falak_ml.forecast import autopilot
 from falak_ml.forecast import settings as saved
@@ -78,6 +79,17 @@ def _teller(said: abc.Callable[..., None]) -> abc.Callable[[str], None]:
     return tell
 
 
+def _named(
+    changes: abc.Mapping[str, Any] | None, frame: pd.DataFrame
+) -> dict[str, Any]:
+    """Finds the columns that changes name the way they were shown."""
+    found = dict(changes or {})
+    for name in ("date", "target", "series"):
+        if isinstance(found.get(name), (str, list)):
+            found[name] = _words.named(found[name], frame)
+    return found
+
+
 # Each option is one choice of the user.
 # pylint: disable-next=too-many-arguments
 def forecast(
@@ -105,7 +117,7 @@ def forecast(
         quality=quality,
         # Looking for a pretrained model can start a download.
         pretrained=None if web else False,
-        change=changes,
+        change=_named(changes, frame),
         progress=_teller(said),
     )
     return _finish(result, folder, said)
@@ -123,8 +135,15 @@ def with_settings(
     """Forecasts a table with a saved settings file."""
     frame = _files.read(source, sheet)
     path = _files.unmoved(settings)
-    changes = changes or {}
+    changes = _named(changes, frame)
     # Explains unknown names. Some of them are other options of advanced.
-    saved.read({**dataclasses.asdict(saved.Settings.load(path)), **changes})
+    chosen = {**dataclasses.asdict(saved.Settings.load(path)), **changes}
+    lost = _auto_engine.missing(frame, saved.read(chosen))
+    sheets = _files.sheets(source) if lost else []
+    if len(sheets) > 1:
+        raise ValueError(
+            f"{lost}. If the rows are on another sheet, pass one of {sheets} "
+            "as sheet"
+        )
     result = autopilot.advanced(frame, path, progress=_teller(said), **changes)
     return _finish(result, folder, said)
