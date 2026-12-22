@@ -18,7 +18,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`AnomalyReplay`](../../src/falak_ml/forecast/anomaly_suite.py#L30) | Results from one rolling forecast or filter pass. |
 | [`AnomalyScorer`](../../src/falak_ml/forecast/monitor.py#L249) | Detector settings for one named view of a rolling forecast. |
 | [`AnomalySuite`](../../src/falak_ml/forecast/anomaly_suite.py#L46) | Calibrated detectors that share a single forecasting recipe. |
-| [`can_predict`](../../src/falak_ml/forecast/can_predict.py#L260) | Estimates how good a forecast can get, before any real training. |
+| [`can_predict`](../../src/falak_ml/forecast/can_predict.py#L258) | Estimates how good a forecast can get, before any real training. |
 | [`Change`](../../src/falak_ml/forecast/_what_if_plan.py#L19) | One edit of an input that is known ahead, such as a price. |
 | [`check_forecasts`](../../src/falak_ml/forecast/past_forecasts.py#L227) | Compares past forecasts from any tool or person with the outcomes. |
 | [`class_decisions`](../../src/falak_ml/forecast/classification_evaluation.py#L83) | Minimizes expected cost per forecast, without using observed outcomes. |
@@ -78,7 +78,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`plot_residuals`](../../src/falak_ml/forecast/diagnostic_plots.py#L156) | Shows residuals through time, their histogram and autocorrelation. |
 | [`plot_shap_summary`](../../src/falak_ml/forecast/historical_shap.py#L184) | Plots signed contributions, colored by within-feature input percentile. |
 | [`plot_tolerance_curve`](../../src/falak_ml/forecast/tolerance.py#L127) | Draws exact step curves and returns a Matplotlib figure. |
-| [`Predictability`](../../src/falak_ml/forecast/can_predict.py#L26) | What a forecast can reach, judged before training. |
+| [`Predictability`](../../src/falak_ml/forecast/can_predict.py#L28) | What a forecast can reach, judged before training. |
 | [`project_window_scores`](../../src/falak_ml/forecast/window_scores.py#L73) | Attributes trailing anomaly scores to the dates their windows cover. |
 | [`quantile_risk`](../../src/falak_ml/forecast/calibration_metrics.py#L143) | Scores quantiles of the total over each forecast horizon. |
 | [`rank_correlation`](../../src/falak_ml/forecast/rank_correlations.py#L107) | Measures whether higher forecasts had higher outcomes each date. |
@@ -134,7 +134,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ForecastExplorer.selected`](../../src/falak_ml/forecast/explorer.py#L143) | Returns the selected forecast date in UTC. |
 | [`ForecastExplorer.summary`](../../src/falak_ml/forecast/explorer.py#L138) | Returns scores per component and mean width over forecast dates. |
 | [`JointDetector.score`](../../src/falak_ml/forecast/incidents.py#L98) | Scores later windows, using the latest release of all inputs. |
-| [`Predictability.report`](../../src/falak_ml/forecast/can_predict.py#L55) | Answers in a few sentences, for all series and for odd ones. |
+| [`Predictability.report`](../../src/falak_ml/forecast/can_predict.py#L57) | Answers in a few sentences, for all series and for odd ones. |
 | [`ResidualDiagnostics.plot`](../../src/falak_ml/forecast/error_diagnostics.py#L158) | Plots one complete, varying stream with the diagnostics extra. |
 | [`ResidualReport.to_components`](../../src/falak_ml/forecast/historical_errors.py#L146) | Returns one aligned residual or score series per component. |
 | [`TrialLog.add`](../../src/falak_ml/forecast/trial_log.py#L134) | Records something you tried outside the library. |

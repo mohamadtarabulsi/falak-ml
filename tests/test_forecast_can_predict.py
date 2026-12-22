@@ -200,6 +200,24 @@ def test_input_table_stays_as_it_is():
     pd.testing.assert_frame_equal(data, before)
 
 
+def test_columns_can_be_named_and_periods_be_combined():
+    data = _weekly(2, 12.0)
+    halves = pd.concat([data.assign(y=data["y"] / 2, till=n) for n in (1, 2)])
+    names = {"unique_id": "shop", "ds": "day", "y": "sales"}
+    found = can_predict(
+        halves.rename(columns=names).assign(price=2.0),
+        AHEAD,
+        target="sales",
+        date="day",
+        series="shop",
+        times=False,
+    )
+    whole = can_predict(data, AHEAD, times=False)
+    pd.testing.assert_frame_equal(found.table, whole.table)
+    with pytest.raises(ValueError, match="Several columns could be"):
+        can_predict(data.assign(first=1.0, second=2.0).drop(columns="y"), 14)
+
+
 def _arguments(*words):
     parser = argparse.ArgumentParser()
     command.add_arguments(parser)
@@ -211,12 +229,15 @@ def test_command_writes_the_answer(tmp_path, capsys):
     names = {"unique_id": "shop", "ds": "day", "y": "sales"}
     file = tmp_path / "sales.csv"
     data.rename(columns=names).to_csv(file, index=False)
-    words = [file, "--horizon", 14, "--date", "day", "--target", "sales"]
-    args = _arguments(*words, "--series", "shop", "--no-times")
+    args = _arguments(file, "--horizon", "2 weeks", "--no-times")
     command.execute(args)
     folder = tmp_path / "sales-can-predict"
     text = (folder / "report.txt").read_text(encoding="utf-8")
-    assert text == can_predict(data, 14, times=False).report() + "\n"
+    expected = can_predict(data, 14, times=False).report()
+    read = (
+        "Read 'day' as the date, 'sales' as the target, 'shop' as the series."
+    )
+    assert text == f"{expected}\n{read}\n"
     assert text in capsys.readouterr().out
     assert len(pd.read_csv(folder / "series.csv")) == 2
     with pytest.raises(ValueError, match="already exists"):

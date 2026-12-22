@@ -7,11 +7,13 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _auto_horizon
+from falak_ml.forecast import _auto_read
 from falak_ml.forecast import _early_tests as tests
 from falak_ml.forecast import _early_times
 from falak_ml.forecast import _early_words as words
 from falak_ml.forecast import _plain_words as plain
-from falak_ml.forecast.cleaning import clean_data, CleanData
+from falak_ml.forecast.cleaning import CleanData
 from falak_ml.forecast.data import DataSource
 
 # A gain has to pass this share before it is worth the word yes.
@@ -233,11 +235,8 @@ def _young(dates: pd.Series, season: int) -> bool:
     return (dates.max() - dates.min()).days < 2 * 365
 
 
-def _ready(data, known, freq, columns) -> tuple[CleanData, pd.DataFrame]:
-    """Repairs the rows and dates the inputs that are known ahead."""
-    clean = data
-    if not isinstance(data, CleanData):
-        clean = clean_data(data, freq=freq, columns=columns)
+def _inputs(clean: CleanData, known) -> pd.DataFrame:
+    """Keeps the target with the inputs that are known ahead."""
     rows = clean.data.dropna(subset="y").reset_index(drop=True)
     missing = set(known).difference(rows)
     if missing:
@@ -253,17 +252,18 @@ def _ready(data, known, freq, columns) -> tuple[CleanData, pd.DataFrame]:
         whole = pd.api.types.is_integer_dtype(rows["ds"])
         early = 1 if whole else pd.Timedelta(days=1)
         rows["known_at"] = rows["ds"].min() - early
-    keep = ["unique_id", "ds", "y", *known, *["known_at"][: len(known)]]
-    return clean, rows[keep]
+    return rows[["unique_id", "ds", "y", *known, *["known_at"][: len(known)]]]
 
 
 def can_predict(
     data: DataSource | CleanData,
-    horizon: int,
+    horizon: int | str,
     *,
+    target: str | list[str] | None = None,
+    date: str | list[str] | None = None,
+    series: str | list[str] | None = None,
     known: abc.Sequence[str] = (),
     freq: str | int | None = None,
-    columns: abc.Mapping[str, str] | None = None,
     times: bool = True,
     seed: int = 0,
 ) -> Predictability:
@@ -274,13 +274,16 @@ def can_predict(
     costs nothing. A full training usually ends up close to the best of them.
 
     Args:
-        data: File or table with ds, y and optional unique_id, or the result
-            of clean_data. Messy values are repaired first.
-        horizon: Number of periods to forecast.
+        data: File or table with any column names, or the result of
+            clean_data. Messy values are repaired first.
+        horizon: Number of periods, or a time such as "4 weeks".
+        target: Column to forecast. Found by default, as in auto.
+        date: Column with dates, or the year, month and day columns.
+        series: Columns that name a series, such as store and product. Pass
+            an empty list to treat all rows as one series.
         known: Numeric columns that are known for future dates, such as a
             planned price.
         freq: Calendar of the rows, by default the usual distance of dates.
-        columns: Mapping from your column names to ds, y and unique_id.
         times: Whether to estimate the training time of the presets. It takes
             most of the time of this function.
         seed: Seed for the choice of series if there are more than 50.
@@ -290,18 +293,21 @@ def can_predict(
         times. Print it to read the answer.
 
     Raises:
-        ValueError: If columns are missing or the dates do not fit a calendar.
+        ValueError: If a column can't be found or the dates do not fit a
+            calendar.
     """
-    if not isinstance(horizon, (int, np.integer)) or horizon < 1:
-        raise ValueError(f"horizon must be a positive integer, not {horizon!r}")
-    known = tuple(known)
-    clean, rows = _ready(data, known, freq, columns)
+    known, clean, told = tuple(known), data, ""
+    if not isinstance(data, CleanData):
+        chosen = {"target": target, "date": date, "series": series}
+        clean, told = _auto_read.read(data, {**chosen, "freq": freq})
+    rows = _inputs(clean, known)
     options = {
         "freq": clean.freq,
         "known": known,
         "max_gap": clean.longest_gap,
     }
-    task = tests.Task(int(horizon), tests.season(clean.freq), options)
+    periods = _auto_horizon.count(horizon, clean.freq)
+    task = tests.Task(periods, tests.season(clean.freq), options)
     names = {
         "naive": plain.season_ago(1),
         "seasonal": plain.season_ago(task.season),
@@ -327,7 +333,7 @@ def can_predict(
         gain + width,
         table[[*shown, "tested", "answer"]],
         _timed(rows, sample, task) if times and len(sample) else None,
-        tuple(_notes(clean, sizes, found, task)),
+        tuple(_notes(clean, sizes, found, task) + [told] * bool(told)),
         answer,
     )
 

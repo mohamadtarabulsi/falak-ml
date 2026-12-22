@@ -96,6 +96,8 @@ def rows(
     plan: Plan, frame: pd.DataFrame
 ) -> tuple[cleaning.CleanData, dict[str, str]]:
     """Chooses the columns, the calendar and the repairs."""
+    if "series" in plan.fixed:
+        plan.fixed["series"] = _column_roles.many(plan.fixed["series"])
     chosen = {name: plan.fixed.get(name) for name in ("date", "target")}
     roles = _column_roles.find(frame, **chosen, series=plan.fixed.get("series"))
     for name in ("date", "target", "series"):

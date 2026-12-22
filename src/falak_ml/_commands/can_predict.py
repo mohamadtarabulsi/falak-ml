@@ -5,6 +5,8 @@ import argparse
 import importlib
 import pathlib
 
+from falak_ml._commands import _automatic
+
 HELP = "Find out in seconds whether a file can be forecast, and how well"
 
 
@@ -12,13 +14,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     """Declares the file, the length of the forecast and the column names."""
     parser.add_argument("file", type=pathlib.Path, help="CSV or other table")
     parser.add_argument(
-        "--horizon", type=int, required=True, help="periods to forecast"
+        "--horizon",
+        required=True,
+        help='How far ahead: a number of periods or a time such as "4 weeks"',
     )
-    parser.add_argument("--date", default="ds", help="column with the dates")
-    parser.add_argument("--target", default="y", help="column to forecast")
-    parser.add_argument(
-        "--series", default="unique_id", help="column that names each series"
-    )
+    _automatic.add_columns(parser)
     parser.add_argument(
         "--known",
         nargs="+",
@@ -56,14 +56,12 @@ def execute(args: argparse.Namespace) -> None:
     if not args.file.exists():
         raise ValueError(f"No file is named {args.file}")
     module = importlib.import_module("falak_ml.forecast.can_predict")
-    names = {args.date: "ds", args.target: "y", args.series: "unique_id"}
-    names = {own: name for own, name in names.items() if own != name}
     found = module.can_predict(
         args.file,
         args.horizon,
+        **_automatic.columns(args),
         known=args.known,
         freq=args.freq,
-        columns=names,
         times=not args.no_times,
     )
     text = found.report()

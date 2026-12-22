@@ -19,24 +19,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         required=True,
         help='How far ahead: a number of periods or a time such as "4 weeks"',
     )
-    parser.add_argument(
-        "--target",
-        nargs="+",
-        metavar="COLUMN",
-        help="Column to forecast (default: found by name)",
-    )
-    parser.add_argument(
-        "--date",
-        nargs="+",
-        metavar="COLUMN",
-        help="Column with the dates, or the year, month and day columns",
-    )
-    parser.add_argument(
-        "--series",
-        nargs="*",
-        metavar="COLUMN",
-        help="Columns that name a series, such as store and product",
-    )
+    _automatic.add_columns(parser)
     parser.add_argument(
         "--quality",
         choices=("fast", "balanced", "best"),
@@ -54,11 +37,6 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     _automatic.add_arguments(parser)
 
 
-def _one(names: list[str] | None) -> str | list[str] | None:
-    """Unwraps a single name, since several targets mean several series."""
-    return names[0] if names and len(names) == 1 else names
-
-
 def execute(args: argparse.Namespace) -> None:
     """Forecasts a file, prints the report and saves all results.
 
@@ -70,9 +48,7 @@ def execute(args: argparse.Namespace) -> None:
     result = autopilot.auto(
         args.data,
         args.horizon,
-        target=_one(args.target),
-        date=_one(args.date),
-        series=args.series,
+        **_automatic.columns(args),
         quality=args.quality,
         pretrained=args.pretrained,
         change=_automatic.changes(args.change),

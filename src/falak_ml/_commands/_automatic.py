@@ -1,11 +1,47 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Options and results shared by the auto and advanced commands."""
+"""Options and results shared by the commands that forecast a file."""
 
 import argparse
 import importlib
 import json
 import pathlib
 from typing import Any
+
+
+def add_columns(parser: argparse.ArgumentParser) -> None:
+    """Declares names for columns that can't be found by themselves."""
+    parser.add_argument(
+        "--target",
+        nargs="+",
+        metavar="COLUMN",
+        help="Column to forecast (default: found by name)",
+    )
+    parser.add_argument(
+        "--date",
+        nargs="+",
+        metavar="COLUMN",
+        help="Column with the dates, or the year, month and day columns",
+    )
+    parser.add_argument(
+        "--series",
+        nargs="*",
+        metavar="COLUMN",
+        help="Columns that name a series, such as store and product",
+    )
+
+
+def _one(names: list[str] | None) -> str | list[str] | None:
+    """Unwraps a single name, since several targets mean several series."""
+    return names[0] if names and len(names) == 1 else names
+
+
+def columns(args: argparse.Namespace) -> dict[str, Any]:
+    """Returns the columns that the user named, or None for the others."""
+    return {
+        "target": _one(args.target),
+        "date": _one(args.date),
+        "series": args.series,
+    }
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:

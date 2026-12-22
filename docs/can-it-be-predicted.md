@@ -69,8 +69,10 @@ takes from a few seconds to half a minute.
 ## From the command line
 
 `falak-ml can-predict sales.csv --horizon 28` prints the same report and writes
-it to the new folder `sales-can-predict`. Name your own columns with `--date`,
-`--target` and `--series`.
+it to the new folder `sales-can-predict`. The columns are found as in
+[automatic mode](auto.md), and the report says which one was read as what. Name
+them yourself with `--date`, `--target` and `--series`. The horizon can also be
+a time, such as `--horizon "4 weeks"`.
 
 ## What to watch out for
 
