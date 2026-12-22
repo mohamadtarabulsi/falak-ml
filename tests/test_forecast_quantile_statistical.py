@@ -62,6 +62,7 @@ def test_statistical_selection_and_reforecast_from_archive(tmp_path):
         forecast.theta_samples(model="DSTM", num_samples=10, seed=7),
         forecast.ets_samples("ANN", num_samples=10, seed=4),
         forecast.auto_ets_samples(num_samples=10),
+        forecast.auto_ets_samples(num_samples=10, forms="all"),
         forecast.auto_ces_samples(num_samples=10),
         forecast.holt_winters_samples(
             seasonal="add", period=3, bootstrap=True, num_samples=10, seed=6
@@ -85,6 +86,15 @@ def test_statistical_recipe_round_trip(recipe):
     observed = forecast.probabilistic(data, {"model": loaded}, horizon=2)
     pd.testing.assert_frame_equal(observed, expected)
     assert set(labels) == set(observed[kind])
+
+
+def test_old_ets_paths_keep_the_full_search():
+    """Files of 0.6.0 do not name the forms, which were always all of them."""
+    recipe = forecast.auto_ets_samples(num_samples=10, period=7, forms="all")
+    spec = recipes.encode(recipe)
+    del spec["parameters"]["forms"]
+    loaded, _ = recipes.decode(spec, (0.5,))
+    assert recipes.encode(loaded) == recipes.encode(recipe)
 
 
 def test_holt_winters_initial_seasons_survive_serialization():

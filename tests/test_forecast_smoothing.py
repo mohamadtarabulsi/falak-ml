@@ -7,6 +7,7 @@ import pytest
 
 from falak_ml import forecast
 from falak_ml.forecast import _innovations
+from falak_ml.forecast import _local_recipes
 
 
 def _future(model, values):
@@ -105,6 +106,68 @@ def test_short_history():
         np.testing.assert_array_equal(
             _future(factory(period=6), np.ones(10)), np.ones(8)
         )
+
+
+@pytest.fixture(name="searched")
+def _searched(monkeypatch):
+    """Records each structure that an automatic search estimates."""
+    codes = []
+    build = _innovations.ets_candidate
+
+    def record(code, period, damped):
+        codes.append(code + "d" * damped)
+        return build(code, period, damped)
+
+    monkeypatch.setattr(_innovations, "ets_candidate", record)
+    return codes
+
+
+@pytest.mark.parametrize(
+    ("low", "period", "common", "count"),
+    [
+        (1, 4, "ANN MNN AAN AANd MANd ANA MNM AAA AAAd MAMd", 30),
+        (1, 1, "ANN MNN AAN AANd MANd", 10),
+        (-1, 4, "ANN AAN AANd ANA AAA AAAd", 6),
+        (0, 1, "ANN AAN AANd", 3),
+    ],
+)
+def test_forms_searched(searched, low, period, common, count):
+    """A search leaves out the forms that the series cannot have."""
+    values = np.tile([3, 0, 1, 2], 6) + low
+    _future(forecast.auto_ets(period=period), values)
+    assert searched == common.split()
+    searched.clear()
+    _future(forecast.auto_ets(period=period, forms="all"), values)
+    assert len(set(searched)) == len(searched) == count
+    assert set(common.split()) <= set(searched)
+
+
+def test_all_forms_find_exponential_growth():
+    """Only the full search has a trend that grows by a fixed percentage."""
+    values = 5 * 1.1 ** np.arange(48)
+    full = _future(forecast.auto_ets(forms="all"), values[:40])
+    np.testing.assert_allclose(full, values[40:], rtol=1e-3)
+    common = _future(forecast.auto_ets(), values[:40])
+    assert (common[1:] < values[41:] * 0.99).all()
+
+
+@pytest.mark.parametrize("forms", ["eight", None, ["all"]])
+def test_unknown_forms(forms):
+    """A misspelled search stops before any fit."""
+    with pytest.raises(ValueError, match="common"):
+        forecast.auto_ets(forms=forms)
+
+
+def test_old_recipes_keep_the_full_search(searched):
+    """A model saved by 0.6.0 has no forms, and it compared all of them."""
+    old = {"name": "auto_ets", "parameters": {"period": 4}}
+    recipe = _local_recipes.decode(old)
+    assert _local_recipes.encode(recipe)["parameters"] == {
+        "period": 4,
+        "forms": "all",
+    }
+    _future(recipe, np.arange(1, 25))
+    assert len(searched) == 30
 
 
 def test_score_excludes_initial_cycle():

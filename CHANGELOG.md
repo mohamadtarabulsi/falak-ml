@@ -141,6 +141,9 @@
   how far off the total is.
 - `tune_portfolio` keeps the published model of a pretrained preset unless the
   blend is clearly better, like `Predictor.fit`.
+- `auto_ets` and `auto_ets_samples` compare ten structures instead of 30, which
+  is 3 to 5 times faster and more accurate on most data. `forms="all"` brings
+  back the full search. Saved models keep it.
 
 ## 0.6.0
 

@@ -107,6 +107,7 @@ def ets_samples(
 def auto_ets_samples(
     *,
     period: int = 1,
+    forms: str = "common",
     num_samples: int = 500,
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
@@ -114,10 +115,10 @@ def auto_ets_samples(
 ) -> abc.Callable:
     """Selects one ETS structure per series then simulates as in ets_samples.
 
-    The comparison uses the same training data and penalty as auto_ets.
+    The comparison uses the same training data, penalty and forms as auto_ets.
     Sampling conditions on the selected structure and fitted gains.
     """
-    return _model(_ets_fit(period), method, num_samples, quantiles, seed)
+    return _model(_ets_fit(period, forms), method, num_samples, quantiles, seed)
 
 
 def auto_ces_samples(

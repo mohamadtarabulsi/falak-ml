@@ -184,7 +184,8 @@ Seasonal candidates require two complete cycles.
   letters specify error, trend and seasonality in that order. A means
   additive, M means multiplicative and N disables a trend or season.
   Multiplicative terms require positive data.
-- `auto_ets` searches these structures, with and without trend damping.
+- `auto_ets` compares ten of these structures and `auto_ets(forms="all")`
+  compares all 30. See [the difference](#how-many-ets-structures-to-compare).
 - `auto_ces` uses [complex exponential smoothing](https://openforecast.org/adam/exponential-smoothing.html)
   to evolve a level and a second state that can generate nonlinear trends.
   It compares a nonseasonal model with separate states by seasonal position,
@@ -198,6 +199,29 @@ in that comparison skips the same cycle when scoring. Without seasonal
 candidates the first observation initializes the level. The selection
 penalty is `2kn / max(1, n - k - 1)`, where `n` counts scored observations
 and `k` counts estimated coefficients plus the innovation variance.
+
+### How many ETS structures to compare
+
+By default `auto_ets` compares two structures for each kind of series, with or
+without a trend and a season, plus two additive trends that never flatten.
+[Meira and colleagues](https://arxiv.org/abs/2102.13209) found that such a short
+list forecast better than a full search. Every extra structure is one more
+chance to fit noise. The table shows the mean absolute scaled error of both
+searches on randomly picked series of the M4 competition, over the
+competition's horizon and with at most 500 past values. Lower is better.
+
+| M4 series | All 30 | Ten (default) | Times faster |
+| --- | ---: | ---: | ---: |
+| 400 yearly | 4.07 | 3.61 | 2.7 |
+| 400 quarterly | 1.35 | 1.16 | 4.2 |
+| 400 monthly | 0.99 | 0.96 | 4.9 |
+| 200 weekly | 1.91 | 1.86 | 3.3 |
+| 200 daily | 1.13 | 1.11 | 5.4 |
+| 158 hourly | 2.49 | 1.77 | 5.2 |
+
+The averages favor the short list partly because the full search sometimes picks
+a multiplicative trend that explodes. Medians differ by less than 4%.
+Pass `forms="all"` when a series really grows by a fixed percentage every step.
 
 ## Nonparametric forecasts
 

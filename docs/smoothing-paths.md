@@ -44,8 +44,9 @@ print(totals.groupby(level=keys).quantile([0.1, 0.5, 0.9]))
 Use `smoothing.auto_ets_samples(period=7)` to select an ETS structure
 on each training history, or `smoothing.auto_ces_samples(period=7)` for
 complex exponential smoothing. Each uses the same fitting and selection
-criteria as the corresponding point model. All three models use target
-history alone.
+criteria as the corresponding point model. `auto_ets_samples` compares ten
+structures, or [all 30](statistical.md#how-many-ets-structures-to-compare) with
+`forms="all"`. All three models use target history alone.
 
 ## Evaluate and calibrate daily bands
 

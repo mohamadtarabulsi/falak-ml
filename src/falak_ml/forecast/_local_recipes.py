@@ -16,6 +16,7 @@ from falak_ml.forecast import _recipe_settings
 from falak_ml.forecast import catalog
 from falak_ml.forecast import checkpoints as bindings
 from falak_ml.forecast import hub
+from falak_ml.forecast import smoothing
 from falak_ml.forecast import state_space
 from falak_ml.forecast.kalman_system import KalmanSystem
 from falak_ml.forecast.local_fallback import _Fallback
@@ -385,6 +386,7 @@ def decode(descriptor: dict, *, checkpoints=()) -> abc.Callable:
         raise ValueError("Invalid local forecast descriptor")
     if descriptor["name"] in bindings.NAMES:
         return bindings.resolve(descriptor, checkpoints)
+    descriptor = smoothing.upgrade(descriptor)
     try:
         recipe = _build(descriptor["name"], descriptor["parameters"].copy())
         if encode(recipe) != descriptor:

@@ -15,6 +15,30 @@ from falak_ml.forecast import _validation
 
 _INVALID = 1e100
 
+# Codes of the error, trend and season, each with whether the trend is damped.
+_FORMS = {
+    # Two forms for each of four kinds of series, with or without a trend and a
+    # season, from https://arxiv.org/abs/2102.13209. The additive trends that
+    # never flatten are added because hourly series often need them.
+    "common": (
+        ("ANN", False),
+        ("MNN", False),
+        ("AAN", False),
+        ("AAN", True),
+        ("MAN", True),
+        ("ANA", False),
+        ("MNM", False),
+        ("AAA", False),
+        ("AAA", True),
+        ("MAM", True),
+    ),
+    "all": tuple(
+        (error + trend + season, damped)
+        for error, trend, season in itertools.product("AM", "NAM", "NAM")
+        for damped in ((False, True) if trend != "N" else (False,))
+    ),
+}
+
 
 def _local(method: abc.Callable) -> abc.Callable:
     """Fits one local model per series and advances through any release gap."""
@@ -143,26 +167,47 @@ def _fixed_fit(code: str, period: int, damped: bool) -> abc.Callable:
     return fit
 
 
-def auto_ets(*, period: int = 1) -> abc.Callable:
-    """Selects the lowest penalized likelihood ETS structure per series."""
-    return _local(_ets_fit(period))
+def auto_ets(*, period: int = 1, forms: str = "common") -> abc.Callable:
+    """Selects the lowest penalized likelihood ETS structure per series.
+
+    Args:
+        period: Cycle length. One disables seasonal structures.
+        forms: "common" compares ten structures that cover series with and
+            without a trend or a season. "all" compares all 30, which takes
+            three to six times as long and is rarely more accurate.
+
+    Returns:
+        A callable for predict, run and backtest.
+    """
+    return _local(_ets_fit(period, forms))
 
 
-def _ets_fit(period: int) -> abc.Callable:
+def upgrade(descriptor: dict) -> dict:
+    """Reads automatic ETS models saved by 0.6.0, which compared all forms."""
+    parameters = descriptor["parameters"]
+    if (
+        descriptor["name"] in ("auto_ets", "auto_ets_samples")
+        and isinstance(parameters, dict)
+        and "forms" not in parameters
+    ):
+        return dict(descriptor, parameters=dict(parameters, forms="all"))
+    return descriptor
+
+
+def _ets_fit(period: int, forms: str) -> abc.Callable:
     """Builds the shared automatic ETS fitter."""
     period = _validation.positive(period, "period")
+    if not isinstance(forms, str) or forms not in _FORMS:
+        raise ValueError('forms must be "common" or "all".')
 
     def fit(series, horizon, *, draw=None):
         """Uses multiplicative terms only for strictly positive observations."""
-        terms = "AM" if series.min() > 0 else "A"
+        positive = series.min() > 0
         seasonal = period > 1 and len(series) >= 2 * period
-        choices = itertools.product(
-            terms, "N" + terms, "N" + terms if seasonal else "N"
-        )
         candidates = (
-            _innovations.ets_candidate("".join(code), period, damping)
-            for code in choices
-            for damping in ([False, True] if code[1] != "N" else [False])
+            _innovations.ets_candidate(code, period, damped)
+            for code, damped in _FORMS[forms]
+            if (positive or "M" not in code) and (seasonal or code[2] == "N")
         )
         return _fit(
             series, horizon, candidates, period if seasonal else 1, draw=draw

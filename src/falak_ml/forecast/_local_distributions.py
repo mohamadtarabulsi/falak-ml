@@ -11,6 +11,7 @@ from falak_ml.forecast import _shared
 from falak_ml.forecast import _statistical_distributions as statistical
 from falak_ml.forecast import _structured_distributions as structured
 from falak_ml.forecast import _validation
+from falak_ml.forecast import smoothing
 from falak_ml.forecast.baseline_quantiles import _average
 from falak_ml.forecast.baseline_quantiles import _naive
 from falak_ml.forecast.baseline_quantiles import baseline_quantiles
@@ -117,6 +118,7 @@ def decode(info, requested):
     """Checks the exact constructor schema, path count and output labels."""
     if set(info) != {"kind", "name", "parameters"}:
         raise ValueError("Invalid local distribution fields")
+    info = smoothing.upgrade(info)
     name, params = info["name"], info["parameters"]
     if not isinstance(name, str) or name not in _FACTORIES:
         raise ValueError("Unknown local distribution")

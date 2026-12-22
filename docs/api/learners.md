@@ -13,8 +13,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`allocate_samples`](../../src/falak_ml/forecast/allocate.py#L216) | Allocates each joint scenario independently with forecast proportions. |
 | [`arima`](../../src/falak_ml/forecast/arima.py#L248) | Fits a separate multiplicative seasonal ARIMA to each series. |
 | [`auto_arima`](../../src/falak_ml/forecast/arima.py#L283) | Selects a parsimonious ARIMA by historical multi-step absolute error. |
-| [`auto_ces`](../../src/falak_ml/forecast/smoothing.py#L174) | Selects nonseasonal, simple, partial or full complex smoothing. |
-| [`auto_ets`](../../src/falak_ml/forecast/smoothing.py#L146) | Selects the lowest penalized likelihood ETS structure per series. |
+| [`auto_ces`](../../src/falak_ml/forecast/smoothing.py#L219) | Selects nonseasonal, simple, partial or full complex smoothing. |
+| [`auto_ets`](../../src/falak_ml/forecast/smoothing.py#L170) | Selects the lowest penalized likelihood ETS structure per series. |
 | [`auto_mfles`](../../src/falak_ml/forecast/mfles.py#L241) | Selects MFLES settings separately per series at each outer origin. |
 | [`auto_tabular`](../../src/falak_ml/forecast/tabular.py#L139) | Selects and refits pooled regressors using rolling validation. |
 | [`auto_theta`](../../src/falak_ml/forecast/theta.py#L331) | Fits Theta per series at each origin in predict, run or backtest. |
@@ -31,7 +31,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`defaults`](../../src/falak_ml/forecast/baselines.py#L63) | Builds seasonal, ridge and randomized tree forecasts for one cycle. |
 | [`demand_model`](../../src/falak_ml/forecast/demand.py#L113) | Builds an adaptive forecast for daily nonnegative counts. |
 | [`distributed_model`](../../src/falak_ml/forecast/pooled.py#L332) | Builds a pooled regressor trained across Dask worker processes. |
-| [`ets`](../../src/falak_ml/forecast/smoothing.py#L96) | Fits an error, trend and seasonal innovations model. |
+| [`ets`](../../src/falak_ml/forecast/smoothing.py#L120) | Fits an error, trend and seasonal innovations model. |
 | [`fit_boosted_cv`](../../src/falak_ml/forecast/boosting_cv.py#L222) | Selects a common round across rolling windows and refits from scratch. |
 | [`fit_boosted_regression`](../../src/falak_ml/forecast/boosting.py#L213) | Fits tree boosters with chronological validation and native categories. |
 | [`fit_classification`](../../src/falak_ml/forecast/fitted_classification.py#L135) | Fits one pooled probability classifier per scored lead. |
