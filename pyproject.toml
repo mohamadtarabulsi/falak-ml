@@ -40,7 +40,7 @@ dependencies = ["numpy>=1.24", "scipy>=1.11"]
 
 [project.urls]
 Repository = "https://github.com/mohamadtarabulsi/falak-ml"
-Documentation = "https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/README.md"
+Documentation = "https://mohamadtarabulsi.github.io/falak-ml/"
 Issues = "https://github.com/mohamadtarabulsi/falak-ml/issues"
 Changelog = "https://github.com/mohamadtarabulsi/falak-ml/blob/main/CHANGELOG.md"
 
