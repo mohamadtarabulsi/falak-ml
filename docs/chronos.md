@@ -67,6 +67,8 @@ Pass a model ID as the first argument to either factory. The default
 [`autogluon/chronos-2-small`](https://huggingface.co/autogluon/chronos-2-small)
 is a 28M-parameter checkpoint. CPU inference is the default. To run on
 a CUDA device, install a compatible PyTorch build and set `device="cuda"`.
+With several GPUs, `hub_model(..., devices="all")`
+[splits the series over them](speed-and-memory.md#use-one-gpu-or-several).
 
 | Family | Supported IDs | Forecast inputs |
 | --- | --- | --- |

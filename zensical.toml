@@ -182,6 +182,7 @@ nav = [
       "grouped-regression.md",
       "keep-last.md",
       "training-budget.md",
+      "speed-and-memory.md",
       "learner-input.md",
       "prepared-models.md",
       "ridge-stream.md",

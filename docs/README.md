@@ -41,6 +41,7 @@ from a checkout, install extras from the same checkout, for example
 | Split an ad budget | [See what each channel brings](marketing-spend.md) | [Confirm it with a test](test-by-region.md) |
 | See which customers, products or series behave alike | [Find groups](groups.md) | [Use the groups in a forecast](groups.md#use-the-groups-in-a-forecast) |
 | Use photos, documents or long texts as inputs | [Add them as columns](photos-and-documents.md) | [Choose a model to read them](photos-and-documents.md#choose-a-model) |
+| Train on thousands of series or several GPUs | [Choose by size](speed-and-memory.md) | [Limit the training rows](training-budget.md) |
 | Choose a model automatically | [Select a forecast](automatic.md) | [Compare a portfolio](predictor-portfolio.md) |
 | Move an existing workflow to Falak | [Migration guide](migration.md) | [Check compatibility](gaps.md) |
 
@@ -68,7 +69,7 @@ from a checkout, install extras from the same checkout, for example
 - **Production** · [Save a fit](persistence.md) · [Serve predictions](serving.md) · [Use Falak from Claude or ChatGPT](assistant.md) · [ONNX](onnx.md) · [MLflow](mlflow.md) · [Online updates](online.md)
 - **Live forecasts** · [Adapt ensemble weights](live-predictor.md) · [Ranges that correct themselves](ranges-that-adapt.md) · [Try a new model beside the old one](model-trial.md) · [Forecast when an input is missing](missing-inputs.md) · [Log manual changes](adjustments.md)
 - **Distributed data** · [Build features on workers](distributed-frame.md) · [Backtest](distributed-frame-cv.md) · [Tune](distributed-frame-tuning.md) · [Predict](distributed-prediction.md)
-- **Scale** · [Polars](polars-run.md) · [Distributed tuning and checkpoints](distributed-fit.md) · [Train from a database](neural-store.md) · [Dask](forecast-pooled.md) · [Ray](ray-pooled.md) · [Spark](spark-pooled.md)
+- **Scale** · [Speed, memory and GPUs](speed-and-memory.md) · [Polars](polars-run.md) · [Distributed tuning and checkpoints](distributed-fit.md) · [Train from a database](neural-store.md) · [Dask](forecast-pooled.md) · [Ray](ray-pooled.md) · [Spark](spark-pooled.md)
 
 ## Audit an evaluation
 

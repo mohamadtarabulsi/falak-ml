@@ -46,8 +46,10 @@ print(report.validation_mae[report.best_epoch - 1])
 
 Training defaults to `device="cpu"`. With `"auto"`, Falak tries CUDA,
 then Apple MPS, then CPU. Request `"cuda"` or `"mps"` explicitly to fail
-if the device is unavailable. The selected device runs the network and
-optimizer. Context normalization and fitted-model inference run on CPU.
+if the device is unavailable. `devices="all"` trains on
+[every NVIDIA GPU](speed-and-memory.md#use-one-gpu-or-several). The selected
+device runs the network and optimizer. Context normalization and fitted-model
+inference run on CPU.
 
 Each validation window spans `block_size` periods. Falak trains only on
 the common history released strictly before the first validation origin.

@@ -14,6 +14,9 @@ python -m pip install ".[forecast]" "lightgbm>=4.6,<5"
 For `engine="xgboost"`, install `xgboost>=3,<4`. For `engine="catboost"`,
 install `catboost>=1.2.8,<2`. Falak imports only the requested engine.
 
+Large tables train on every processor. `device="cuda"` or `devices="all"` trains
+[on GPUs](speed-and-memory.md#use-one-gpu-or-several).
+
 ## Forecast three days of demand
 
 ```python
