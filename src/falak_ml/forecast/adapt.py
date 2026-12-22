@@ -132,7 +132,9 @@ def _train(
         if window.horizon > base.model_prediction_length:
             raise ValueError(
                 "Horizon including the reporting delay exceeds the checkpoint "
-                f"prediction length of {base.model_prediction_length}."
+                f"prediction length of {base.model_prediction_length}. Tune "
+                "with a shorter horizon. chronos_model can then forecast "
+                "further with the tuned weights."
             )
         # The provider samples its own origins. Use a restricted sampler
         # and the same network loss if some origins are inadmissible.

@@ -14,6 +14,7 @@ import pandas as pd
 
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _chronos_rounds
 from falak_ml.forecast import _chronos_source
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
@@ -136,11 +137,6 @@ def _infer(
     fast: bool,
 ) -> np.ndarray:
     """Adapts each provider pipeline's supported inputs and quantile output."""
-    if panel.horizon > pipeline.model_prediction_length:
-        raise ValueError(
-            "Horizon including the reporting delay exceeds the checkpoint "
-            f"prediction length of {pipeline.model_prediction_length}."
-        )
     if family != "ChronosPipeline" and (
         min(levels) < min(pipeline.quantiles)
         or max(levels) > max(pipeline.quantiles)
@@ -250,6 +246,11 @@ def chronos_quantiles(
             provider, checkpoint, revision, device, **options
         )
 
+    @functools.cache
+    def check_length(steps: int) -> None:
+        # A backtest repeats the horizon, so warn once per forecaster.
+        _chronos_rounds.warn(steps, load()[1].model_prediction_length)
+
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
@@ -269,10 +270,11 @@ def chronos_quantiles(
         devices = [torch.cuda.current_device()] if device == "cuda" else []
         with _RNG_LOCK, torch.random.fork_rng(devices=devices):
             family, pipeline = load()
+            check_length(panel.horizon)
             torch.default_generator.manual_seed(seed)
             if devices:
                 torch.cuda.manual_seed(seed)
-            with torch.inference_mode():
+            with torch.inference_mode(), _chronos_rounds.quiet(family):
                 values = np.mean(
                     [
                         _infer(

@@ -57,9 +57,24 @@ print(rows[rows.ds >= origin].pivot(
 Each future row produces one prediction per requested probability, in
 the requested order. With delayed publication, `window()` includes rows
 between the last released observation and the forecast origin. Keep them
-during inference, then filter by origin as shown. The total number of
-steps, including this gap, must fit the checkpoint's prediction length.
-History is truncated to the checkpoint's context length.
+during inference, then filter by origin as shown. History is truncated to
+the checkpoint's context length.
+
+## Forecast far ahead
+
+Chronos-3 and Chronos-2 predict up to 1,024 steps at once, Bolt and T5 up to
+64. A longer forecast, counting any reporting delay, runs in rounds. Each
+round reads the one before as if it had happened, and known features still
+apply to every step. Falak warns once and names the limit, because errors
+grow with each round. On the last 128 hours of 80 M4 series, Chronos-Bolt Tiny
+had an error (MASE) of 0.96 in its first round and 1.37 in its second.
+Chronos-2 Small, which predicts all 128 at once, had 0.92 and 1.19. Repeating
+the last week gave 2.80 and 2.79.
+
+A long forecast also needs more memory, since every later round of Chronos-3,
+Chronos-2 and Bolt follows nine paths per series. Lower `batch_size` if it runs
+out. Chronos-T5 follows only its median from round to round, so its ranges
+after step 64 are too narrow.
 
 ## Pick a checkpoint
 

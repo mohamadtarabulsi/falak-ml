@@ -260,7 +260,7 @@ def test_trends_match_frame_method(tmp_path: pathlib.Path, freq: str) -> None:
 
 
 def test_bolt_restrictions(tmp_path: pathlib.Path) -> None:
-    """Rejects unsupported features, clipped quantiles and oversized windows."""
+    """Rejects unsupported features and clipped quantiles."""
     with _TORCH.random.fork_rng(devices=[]):
         _TORCH.default_generator.manual_seed(0)
         tiny_network("bolt").save_pretrained(tmp_path)
@@ -273,13 +273,6 @@ def test_bolt_restrictions(tmp_path: pathlib.Path) -> None:
     with pytest.raises(ValueError, match="trained range"):
         quantiles(history, future, freq="MS")
     model = chronos.chronos_model(tmp_path, batch_size=1)
-    withheld = history.groupby("unique_id").tail(9)
-    with pytest.raises(ValueError, match="length of 8"):
-        model(
-            history.drop(withheld.index),
-            withheld.drop(columns="y"),
-            freq="MS",
-        )
     expected = chronos.chronos_model(tmp_path)(history, future, freq="MS")
     np.testing.assert_allclose(
         model(history, future, freq="MS")["prediction"],
