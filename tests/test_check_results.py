@@ -68,7 +68,7 @@ def _trades() -> pd.DataFrame:
             "Symbol": "ES",
             "Side": ["Long", "Short"] * (count // 2),
             "Contracts": 2,
-            "Entry Time": ends - pd.Timedelta("3D"),
+            "Entry Time": ends - pd.Timedelta(3, "D"),
             "Exit Time": ends,
             "Entry Price": 100.0,
             "Exit Price": [101.0, 99.5] * (count // 2),

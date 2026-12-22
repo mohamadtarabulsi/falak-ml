@@ -115,7 +115,7 @@ def _from_code(codes: pd.Series) -> pd.DataFrame | None:
         found.columns = ["underlying", "expiry", "strike", "right"]
         found["expiry"] = pd.to_datetime(
             found["expiry"], format="%d%b%y", errors="coerce"
-        ) + pd.Timedelta(hours=8)
+        ) + pd.Timedelta(8, "h")
         strike = found["strike"].str.replace("D", ".")
         found["strike"] = pd.to_numeric(strike)
         # Prices of these contracts are parts of a coin.
@@ -199,7 +199,7 @@ def _time_left(
         # Contracts end with the session if only the day is known.
         ends = chain["expiry"]
         whole = ends.eq(ends.dt.normalize())
-        ends = ends.where(~whole, ends + pd.Timedelta(hours=16))
+        ends = ends.where(~whole, ends + pd.Timedelta(16, "h"))
         seconds = (ends - chain["moment"]).dt.total_seconds()
         day_only = chain["moment"].eq(chain["moment"].dt.normalize())
         seconds = seconds.where(~day_only, seconds - 16 * 3600)
