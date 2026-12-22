@@ -278,7 +278,7 @@ def test_units_of_one_series_do_not_change_the_others(engine, kind):
         {
             "unique_id": np.repeat(["a", "b", "c"], len(dates)),
             "ds": np.tile(dates, 3),
-            "y": rng.normal(size=360) + np.tile(dates.dayofweek, 3),
+            "y": rng.normal(size=360) + np.tile(dates.day_of_week, 3),
         }
     )
     settings = dict(engine=engine, rounds=15, depth=3)

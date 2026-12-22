@@ -72,7 +72,7 @@ def _sales(end, days=160):
     """Daily sales that repeat every week."""
     dates = pd.date_range(end=end, periods=days)
     noise = np.random.default_rng(0).normal(size=days)
-    sales = 100 + 10 * dates.dayofweek + noise
+    sales = 100 + 10 * dates.day_of_week + noise
     return pd.DataFrame({"Date": dates, "Sales": sales})
 
 
@@ -95,7 +95,7 @@ def test_next_month_ends_with_the_month_also_when_repeated(tmp_path):
     again = forecast.advanced(_sales("2026-01-31"), tmp_path / "settings.json")
     dates = again.forecast["Date"]
     assert list(dates) == list(pd.date_range("2026-02-01", "2026-02-28"))
-    truth = 100 + 10 * dates.dt.dayofweek
+    truth = 100 + 10 * dates.dt.day_of_week
     np.testing.assert_allclose(again.forecast["forecast"], truth, atol=5)
 
 

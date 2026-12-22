@@ -13,7 +13,7 @@ check_forecasts = past_forecasts.check_forecasts
 def _sales():
     dates = pd.date_range("2024-12-01", "2025-08-31")
     random = np.random.default_rng(3)
-    week = np.array([5, 6, 7, 9, 14, 20, 11])[dates.dayofweek]
+    week = np.array([5, 6, 7, 9, 14, 20, 11])[dates.day_of_week]
     return pd.DataFrame(
         {"Date": dates, "Sales": 10 * week + random.integers(0, 9, len(dates))}
     )
@@ -35,7 +35,7 @@ def test_the_name_of_a_column_says_where_a_week_begins(name, weekday, side):
     sales = _sales()
     plan = []
     for date in sales["Date"][60:200]:
-        if date.dayofweek == weekday:
+        if date.day_of_week == weekday:
             begin = date if side == "first" else date - pd.Timedelta(6, "D")
             end = begin + pd.Timedelta(6, "D")
             span = sales[sales["Date"].between(begin, end)]
@@ -67,7 +67,9 @@ def test_a_week_that_starts_on_sunday_is_not_over_on_monday():
 
 def test_weeks_do_not_fit_into_months():
     sales = _sales()
-    week = sales["Date"] - pd.to_timedelta(sales["Date"].dt.dayofweek, unit="D")
+    week = sales["Date"] - pd.to_timedelta(
+        sales["Date"].dt.day_of_week, unit="D"
+    )
     weeks = sales.groupby(week)["Sales"].sum().reset_index()
     months = sales.groupby(sales["Date"].dt.to_period("M"))["Sales"].sum()
     months = pd.DataFrame(

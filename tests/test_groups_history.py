@@ -19,7 +19,7 @@ def _shops(count=80, days=140, seed=0, noise=0.2):
     """Returns shops that peak on weekends or midweek, of any size."""
     rng = np.random.default_rng(seed)
     dates = pd.date_range("2024-01-01", periods=days)
-    weekend = np.isin(dates.dayofweek, [5, 6])
+    weekend = np.isin(dates.day_of_week, [5, 6])
     kind = np.arange(count) % 2
     parts = []
     for shop, late in enumerate(kind):

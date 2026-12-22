@@ -117,7 +117,7 @@ def test_known_inputs_may_look_ahead():
         ),
         lambda frame: forecast.lookup_lag_features(
             frame[["unique_id", "ds", "y", "known_at"]].assign(
-                day=frame["ds"].dt.dayofweek
+                day=frame["ds"].dt.day_of_week
             ),
             by=["day"],
             lags=(1, 2),

@@ -15,7 +15,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`check_seasonality`](../../src/falak_ml/forecast/seasonality.py#L59) | Screens positive local autocorrelation peaks for a recurring period. |
 | [`clean_data`](../../src/falak_ml/forecast/cleaning.py#L96) | Repairs near-certain faults in a history and reports the doubtful ones. |
 | [`CleanData`](../../src/falak_ml/forecast/cleaning.py#L26) | A repaired history with a record of each change. |
-| [`component_math`](../../src/falak_ml/forecast/_component_math.py#L165) | Combine two labeled arrays or a labeled array and a constant. |
+| [`component_math`](../../src/falak_ml/forecast/_component_math.py#L166) | Combine two labeled arrays or a labeled array and a constant. |
 | [`ComponentHierarchy`](../../src/falak_ml/forecast/component_hierarchy.py#L110) | Stores a single source of truth for all totals in a grouped panel. |
 | [`ComponentPipeline`](../../src/falak_ml/forecast/component_pipeline.py#L103) | A sequence of reversible transforms fitted as of one issue time. |
 | [`Components`](../../src/falak_ml/forecast/components.py#L120) | Dense, aligned observations or draws with named series and UTC dates. |
@@ -57,8 +57,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PanelPipeline`](../../src/falak_ml/forecast/pipeline.py#L243) | Composes transformations in order and inverts them in reverse order. |
 | [`PanelStep`](../../src/falak_ml/forecast/_pipeline_ops.py#L100) | One transformation in a PanelPipeline. |
 | [`prepare_gaps`](../../src/falak_ml/forecast/gaps.py#L219) | Fills targets from earlier observations of the same series and phase. |
-| [`prepare_history`](../../src/falak_ml/forecast/history.py#L92) | Prepares regular histories without imputing or moving releases earlier. |
-| [`PreparedHistory`](../../src/falak_ml/forecast/history.py#L20) | A checked panel and an account of series selection before fitting. |
+| [`prepare_history`](../../src/falak_ml/forecast/history.py#L93) | Prepares regular histories without imputing or moving releases earlier. |
+| [`PreparedHistory`](../../src/falak_ml/forecast/history.py#L21) | A checked panel and an account of series selection before fitting. |
 | [`read_data`](../../src/falak_ml/forecast/data.py#L45) | Loads a table and maps source column names to forecast fields. |
 | [`read_query`](../../src/falak_ml/forecast/data.py#L86) | Fetches a result set from an open database connection. |
 | [`reconcile`](../../src/falak_ml/forecast/hierarchy.py#L178) | Makes predictions at every level agree with component sums. |
@@ -76,8 +76,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`TimeFeatures`](../../src/falak_ml/forecast/time_features.py#L23) | Prepared inputs for forecast.run or forecast.backtest. |
 | [`to_arrow`](../../src/falak_ml/forecast/data.py#L122) | Exports a result table to Arrow without the pandas row index. |
 | [`to_polars`](../../src/falak_ml/forecast/data.py#L139) | Converts a forecast table to a Polars DataFrame. |
-| [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L217) | Builds a frequency from the days or bars on which a market trades. |
-| [`TradingCalendar`](../../src/falak_ml/forecast/_frequencies.py#L128) | A frequency string that lists every session of a market. |
+| [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L237) | Builds a frequency from the days or bars on which a market trades. |
+| [`TradingCalendar`](../../src/falak_ml/forecast/_frequencies.py#L135) | A frequency string that lists every session of a market. |
 | [`transform`](../../src/falak_ml/forecast/transforms.py#L268) | Fits target transformations on the released history at each origin. |
 | [`transform_exog`](../../src/falak_ml/forecast/exogenous.py#L213) | Build lagged covariates and their earliest release times. |
 | [`window_transform`](../../src/falak_ml/forecast/window.py#L228) | Derive one series per selected component and expression. |
@@ -202,4 +202,4 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StepIndex.encode`](../../src/falak_ml/forecast/step_index.py#L158) | Returns a copy with integer labels replaced by exact timestamps. |
 | [`StepIndex.freq`](../../src/falak_ml/forecast/step_index.py#L78) | Returns the frequency string to use with the encoded data. |
 | [`StepIndex.stamp`](../../src/falak_ml/forecast/step_index.py#L96) | Encodes an observation or forecast origin on the step grid. |
-| [`TradingCalendar.sessions`](../../src/falak_ml/forecast/_frequencies.py#L136) | Returns every session in order. |
+| [`TradingCalendar.sessions`](../../src/falak_ml/forecast/_frequencies.py#L143) | Returns every session in order. |

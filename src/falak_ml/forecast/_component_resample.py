@@ -79,7 +79,7 @@ def _offset(freq):
 
 def _grid(dates, freq, capacity, options):
     """Computes bin sizes, guarding against large allocations up front."""
-    if not isinstance(freq, (str, pd.DateOffset)) or (
+    if not isinstance(freq, (str, pd.offsets.BaseOffset)) or (
         isinstance(freq, str) and not freq.strip()
     ):
         raise ValueError("Expected a positive pandas frequency")

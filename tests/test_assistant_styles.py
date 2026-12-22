@@ -49,7 +49,7 @@ def test_a_german_file_after_one_from_excel(tmp_path, share):
 def test_days_and_months_of_a_german_file(tmp_path):
     days = pd.Series(pd.date_range("2025-01-01", periods=360))
     noise = np.random.default_rng(1).normal(0, 60, 360)
-    cost = days.dt.dayofyear * 2 + noise
+    cost = days.dt.day_of_year * 2 + noise
     frame = pd.DataFrame({"Day": days, "Cost": cost})
     pick = np.random.default_rng(0).permutation(360)
     known, new = frame.iloc[pick[:300]], frame.iloc[pick[300:]]

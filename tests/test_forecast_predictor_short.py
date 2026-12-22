@@ -19,8 +19,8 @@ def _series(name, count, level=10.0):
         {
             "unique_id": name,
             "ds": dates,
-            "y": level + dates.dayofweek.to_numpy() + noise,
-            "price": 1.0 + dates.dayofweek.to_numpy() % 2,
+            "y": level + dates.day_of_week.to_numpy() + noise,
+            "price": 1.0 + dates.day_of_week.to_numpy() % 2,
             "known_at": pd.Timestamp("2023-01-01"),
             "store": "new" if name == "tiny" else "old",
         }

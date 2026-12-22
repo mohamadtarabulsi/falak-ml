@@ -225,14 +225,14 @@ These rows use:
 
 ```python
 data = sales.assign(
-    promo=(sales["ds"].dt.dayofweek == 4) * 1.0,  # known in advance
+    promo=(sales["ds"].dt.day_of_week == 4) * 1.0,  # known in advance
     known_at="2024-12-01",  # the day the promotions were planned
     visitors=sales["y"] * 2.0,  # known only for past days
     region=sales["unique_id"],  # the same on every row of a series
     weight=1.0 + sales.groupby("unique_id").cumcount(),
 )
 plan = forecast.fit_regression(sales, horizon=7).make_future_dataframe()
-plan["promo"] = (plan["ds"].dt.dayofweek == 4) * 1.0
+plan["promo"] = (plan["ds"].dt.day_of_week == 4) * 1.0
 plan["known_at"] = "2024-12-01"
 ```
 

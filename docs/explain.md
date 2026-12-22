@@ -54,7 +54,7 @@ import numpy as np
 from falak_ml.forecast import regression
 
 dates = pd.date_range("2025-01-01", periods=100)
-promo = (dates.dayofweek == 5).astype(int)
+promo = (dates.day_of_week == 5).astype(int)
 sales = pd.DataFrame(
     {
         "ds": dates,

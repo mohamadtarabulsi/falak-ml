@@ -11,6 +11,7 @@ from collections import abc
 import functools
 import importlib
 from typing import Any
+import warnings
 import zlib
 
 import numpy as np
@@ -19,6 +20,12 @@ import pandas as pd
 PREFIX = "sessions:"
 _DAY = 86_400_000_000_000
 _LIMIT = 1 << 27
+# New names of fields that pandas 3 no longer wants to be called by the old.
+_FIELDS = {
+    "weekday": "day_of_week",
+    "dayofweek": "day_of_week",
+    "dayofyear": "day_of_year",
+}
 
 
 class Timeline(pd.offsets.BaseOffset):
@@ -121,7 +128,7 @@ class Timeline(pd.offsets.BaseOffset):
             _, bars = np.unique(self.stamps.normalize(), return_counts=True)
             return int(np.median(bars))
         if name == "B":
-            return int(self.stamps.dayofweek.nunique())
+            return int(self.stamps.day_of_week.nunique())
         return {"W": 1, "ME": 12, "QE": 4, "YE": 1}[name]
 
 
@@ -175,6 +182,19 @@ def rule(freq) -> pd.offsets.BaseOffset | None:
     if isinstance(freq, str) and freq.startswith(PREFIX):
         return _decode(str(freq))
     return pd.tseries.frequencies.to_offset(freq)
+
+
+def infer(dates: pd.DatetimeIndex | pd.TimedeltaIndex) -> str | None:
+    """Names the calendar that pandas recognizes in three or more dates."""
+    with warnings.catch_warnings():
+        # pandas 3 announces that pandas 4 returns an offset, not its name.
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return pd.infer_freq(dates)
+
+
+def field(dates: pd.DatetimeIndex, name: str) -> pd.Index:
+    """Returns one calendar field, such as the weekday, of every date."""
+    return getattr(dates, _FIELDS.get(name, name))
 
 
 def spacing(freq: str) -> pd.Timedelta:

@@ -75,7 +75,7 @@ def test_weighted_replay(tmp_path):
         (data, data.iloc[10:].assign(unique_id="second", y=lambda d: d.y * 4)),
         ignore_index=True,
     )
-    data["promo"] = data.ds.dt.dayofweek
+    data["promo"] = data.ds.dt.day_of_week
     data["known_at"] = pd.Timestamp("2024-12-01")
     data.loc[
         data.ds > data.ds.max() - pd.Timedelta(3, "D"), ["weight", "y"]

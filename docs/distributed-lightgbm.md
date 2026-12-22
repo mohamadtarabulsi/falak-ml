@@ -29,7 +29,7 @@ shards = [
         {
             "unique_id": str(store),
             "ds": days,
-            "y": store * 4 + 8 * (days.dayofweek >= 5),
+            "y": store * 4 + 8 * (days.day_of_week >= 5),
             "available_at": days,
             "weight": 1 + (days.day > 20),
         }

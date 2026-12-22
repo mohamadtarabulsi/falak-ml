@@ -13,10 +13,10 @@ from falak_ml import forecast
 dates = pd.date_range("2025-01-01", periods=60)
 train = pd.DataFrame({
     "ds": dates,
-    "y": 30 + dates.dayofweek + 8 * (dates.day % 3 == 1),
+    "y": 30 + dates.day_of_week + 8 * (dates.day % 3 == 1),
     "offer": (dates.day % 3 == 1).astype(float),
     "known_at": dates - pd.Timedelta(1, "D"),
-    "cost": np.where(dates.dayofweek >= 5, 3.0, 1.0),
+    "cost": np.where(dates.day_of_week >= 5, 3.0, 1.0),
 })
 inputs = {
     "known": ["offer"],

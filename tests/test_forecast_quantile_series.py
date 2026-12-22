@@ -15,7 +15,7 @@ def _series(name, count, level=50.0, end="2025-04-10", seed=0):
     """Draws a weekly cycle with noise that ends on a date."""
     days = pd.date_range(end=end, periods=count)
     noise = np.random.default_rng(seed).normal(scale=level / 25, size=count)
-    cycle = level * (1 + 0.2 * np.sin(2 * np.pi * days.dayofweek / 7))
+    cycle = level * (1 + 0.2 * np.sin(2 * np.pi * days.day_of_week / 7))
     return pd.DataFrame({"unique_id": name, "ds": days, "y": cycle + noise})
 
 

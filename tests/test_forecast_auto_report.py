@@ -143,7 +143,7 @@ def _around(level, season=0, noise=10, seed=0, days=300, stores=2):
     """Noise around a level, with a weekly pattern of the given size."""
     rng = np.random.default_rng(seed)
     dates = pd.date_range("2026-01-01", periods=days)
-    week = season * np.sin(dates.dayofweek * 2 * np.pi / 7)
+    week = season * np.sin(dates.day_of_week * 2 * np.pi / 7)
     parts = [
         pd.DataFrame(
             {

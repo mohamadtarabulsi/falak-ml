@@ -107,10 +107,11 @@ def test_unusual_columns_stay_text():
 def test_columns_keep_their_types(tmp_path):
     """Whole numbers and repeated dates are stored small and return as is."""
     size = 300
+    dates = pd.date_range("2025-01-01", periods=size, freq="h", unit="ns")
     frame = pd.DataFrame(
         {
-            "ds": np.tile(pd.date_range("2025-01-01", periods=30), 10),
-            "seen": pd.date_range("2025-01-01", periods=size, freq="h"),
+            "ds": np.tile(dates[:30], 10),
+            "seen": dates,
             "wide": np.arange(size) * 10**15,
             "below": np.arange(size) - 200,
             "tiny": np.arange(size, dtype=np.uint16),

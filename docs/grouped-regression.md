@@ -17,7 +17,7 @@ stores = pd.MultiIndex.from_product(
 ).to_frame(index=False)
 stores["region"] = stores.unique_id.str[:-1]
 stores["known_at"] = stores.ds - pd.Timedelta(7, "D")
-stores["promo"] = np.where(stores.ds.dt.weekday >= 5, "sale", "regular")
+stores["promo"] = np.where(stores.ds.dt.day_of_week >= 5, "sale", "regular")
 stores["y"] = 20 + stores.ds.dt.day % 5 + 7 * (stores.promo == "sale")
 
 groups = [
@@ -33,7 +33,7 @@ print(forecast.scores(folds, by=("horizon",)))
 
 fitted = forecast.fit_grouped_regression(stores, **options)
 plan = fitted.make_future_dataframe()
-plan["promo"] = np.where(plan.ds.dt.weekday >= 5, "sale", "regular")
+plan["promo"] = np.where(plan.ds.dt.day_of_week >= 5, "sale", "regular")
 plan["known_at"] = plan.ds - pd.Timedelta(7, "D")
 predictions = fitted.predict(future=plan)
 assert len(predictions) == 9

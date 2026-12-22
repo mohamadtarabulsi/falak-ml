@@ -29,7 +29,7 @@ data = pd.DataFrame(
         "available_at": dates + pd.Timedelta(2, "D"),
         "known_at": dates - pd.Timedelta(28, "D"),
         "promo": promo,
-        "y": 20 + dates.dayofweek + 8 * promo,
+        "y": 20 + dates.day_of_week + 8 * promo,
     }
 )
 weekly = forecast.seasonal(7)

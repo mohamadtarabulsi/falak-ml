@@ -124,10 +124,10 @@ def test_restricted_panel_with_delayed_inputs(factory):
             unique_id="a",
             ds=dates,
             y=dates.day * 3,
-            traffic=dates.weekday * 2.0,
+            traffic=dates.day_of_week * 2.0,
             category="city",
             stores=10,
-            promo=(dates.weekday == 2).astype(int),
+            promo=(dates.day_of_week == 2).astype(int),
             known_at=dates - pd.Timedelta(7, "D"),
             available_at=dates + pd.Timedelta(2, "D"),
         )

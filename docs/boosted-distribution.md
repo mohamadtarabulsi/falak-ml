@@ -31,7 +31,7 @@ from falak_ml.forecast import (
 )
 
 dates = pd.date_range("2025-01-01", periods=90)
-staff = np.where(dates.dayofweek < 5, 8, 4)
+staff = np.where(dates.day_of_week < 5, 8, 4)
 data = pd.DataFrame({
     "unique_id": "depot",
     "ds": dates,

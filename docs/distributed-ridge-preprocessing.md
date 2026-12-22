@@ -29,7 +29,7 @@ def store(name, first):
         {
             "unique_id": name,
             "ds": days,
-            "y": days.day + 5 * (days.dayofweek < 5),
+            "y": days.day + 5 * (days.day_of_week < 5),
             "available_at": days + delay,
             "weight": 1.0 + (days.day >= 20),
         }

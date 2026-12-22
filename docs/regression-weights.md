@@ -13,7 +13,7 @@ history = pd.DataFrame({
     "ds": pd.date_range("2025-01-01", periods=84),
     "y": 8 + np.arange(84) % 7,
 })
-history["importance"] = np.where(history.ds.dt.dayofweek >= 5, 3.0, 1.0)
+history["importance"] = np.where(history.ds.dt.day_of_week >= 5, 3.0, 1.0)
 prepared = forecast.preprocess_regression(
     history,
     forecast.regression(strategy="direct"),

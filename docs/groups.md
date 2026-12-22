@@ -107,7 +107,7 @@ sales = pd.DataFrame(
         "ds": np.tile(pd.date_range("2025-01-06", periods=84), 60),
     }
 )
-busy = (sales["ds"].dt.dayofweek >= 5) == (sales.index // 84 % 2 == 1)
+busy = (sales["ds"].dt.day_of_week >= 5) == (sales.index // 84 % 2 == 1)
 size = np.repeat(rng.uniform(10, 200, 60), 84)
 sales["y"] = size * np.where(busy, 1.6, 0.7) * rng.normal(1, 0.3, len(sales))
 

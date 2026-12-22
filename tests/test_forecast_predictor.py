@@ -143,7 +143,7 @@ def test_replay_features_and_budget(tmp_path):
     """Forecast only with features released by each cutoff."""
     data = _data()
     data["zone"] = data["unique_id"] + "-zone"
-    data["ads"] = data.ds.dt.dayofweek
+    data["ads"] = data.ds.dt.day_of_week
     data["known_at"] = data.ds - pd.Timedelta(10, unit="D")
     data["sales"] = data["y"] + 2
     data["size"] = np.where(data.unique_id == "a", 11, 19)

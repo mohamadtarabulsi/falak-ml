@@ -12,7 +12,7 @@ from falak_ml import forecast
 dates = pd.date_range("2024-01-01", periods=60, freq="D")
 orders = pd.DataFrame({
     "ds": dates,
-    "y": 20 + 8 * (dates.weekday == 0) + 12 * (dates.weekday == 5),
+    "y": 20 + 8 * (dates.day_of_week == 0) + 12 * (dates.day_of_week == 5),
 })
 calendar = forecast.time_features(
     orders,

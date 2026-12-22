@@ -33,7 +33,7 @@ days = pd.date_range("2026-01-01", periods=187)
 tables = []
 for store, size in {"Airport": 80, "Downtown": 200}.items():
     promo = rng.random(len(days)) < 0.15
-    level = size * (1 + 0.3 * (days.dayofweek >= 5) + 0.4 * promo)
+    level = size * (1 + 0.3 * (days.day_of_week >= 5) + 0.4 * promo)
     sales = (level + rng.normal(0, size / 15, len(days))).round()
     tables.append(pd.DataFrame({
         "Date": days,

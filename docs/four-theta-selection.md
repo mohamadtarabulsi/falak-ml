@@ -17,7 +17,7 @@ frame = pd.DataFrame(
     {
         "unique_id": "rentals",
         "ds": days,
-        "y": 100 + np.arange(len(days)) + 20 * (days.dayofweek >= 5),
+        "y": 100 + np.arange(len(days)) + 20 * (days.day_of_week >= 5),
         "available_at": days + pd.Timedelta(2, "D"),
     }
 )
@@ -106,7 +106,7 @@ shorter than 30 days.
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-delay = pd.to_timedelta((days.dayofweek >= 5).astype(int), unit="D")
+delay = pd.to_timedelta((days.day_of_week >= 5).astype(int), unit="D")
 recorded = frame.assign(available_at=days + delay)
 model = forecast.local_fallback(search, period=7, min_history=30)
 predictor = forecast.Predictor(7).fit(

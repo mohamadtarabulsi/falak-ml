@@ -4,6 +4,8 @@
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _frequencies
+
 _KEYS = ["unique_id", "ds"]
 _PREPARE = (
     "forecast.prepare_gaps, which drops the rows before the latest first "
@@ -15,7 +17,7 @@ def _inferred(dates: pd.Series) -> str | None:
     """Returns the spacing pandas recognizes across the whole series."""
     if len(dates) < 3:
         return None
-    return pd.infer_freq(pd.DatetimeIndex(dates))
+    return _frequencies.infer(pd.DatetimeIndex(dates))
 
 
 def repeated(frame: pd.DataFrame, clock: str | None = None) -> ValueError:
@@ -64,7 +66,7 @@ def broken(key: object, dates: pd.Series, grid: pd.DatetimeIndex) -> ValueError:
         )
     grid = grid[: len(dates)]
     first = grid[int(np.argmax(dates.to_numpy() != grid.to_numpy()))]
-    if (grid.dayofweek < 5).any() and (dates.dt.dayofweek < 5).all():
+    if (grid.day_of_week < 5).any() and (dates.dt.day_of_week < 5).all():
         message += " (for market holidays pass a forecast.trading_calendar)"
     return ValueError(
         f"{message}. No row for {first}. List every gap with "

@@ -15,7 +15,7 @@ rng = np.random.default_rng(12)
 days = pd.date_range("2025-01-01", periods=180)
 sales = pd.DataFrame({
     "ds": days,
-    "y": 50 + 8 * (days.dayofweek >= 5) + rng.normal(0, 3, len(days)),
+    "y": 50 + 8 * (days.day_of_week >= 5) + rng.normal(0, 3, len(days)),
 })
 history = forecast.backtest(
     sales,

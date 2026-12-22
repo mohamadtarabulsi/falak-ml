@@ -26,7 +26,7 @@ def _since(data: pd.DataFrame) -> pd.DataFrame:
     """
     rows = data.loc[data["y"].notna(), ["unique_id", "ds"]]
     rows = rows.assign(ds=rows["ds"].dt.normalize(), y=1.0).drop_duplicates()
-    rows["weekday"] = rows["ds"].dt.dayofweek
+    rows["weekday"] = rows["ds"].dt.day_of_week
     span = rows.groupby("unique_id")["ds"]
     first, last = span.transform("min"), span.transform("max")
     weekday = rows.groupby(["unique_id", "weekday"])["ds"]

@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml import _arrays
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast._component_ops import _check_static
 from falak_ml.forecast.panel import _calendar
 
@@ -114,7 +115,7 @@ def _match(left, right, broadcast):
 
 def _inferred(dates):
     """Reads the frequency from three or more regular dates, or None."""
-    return pd.infer_freq(dates) if len(dates) >= 3 else None
+    return _frequencies.infer(dates) if len(dates) >= 3 else None
 
 
 def _period_ends(item, freq):

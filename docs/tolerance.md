@@ -16,7 +16,7 @@ from falak_ml.forecast import (
 days = pd.date_range("2025-01-01", periods=84)
 data = pd.DataFrame({
     "ds": days,
-    "y": 120 + 35 * (days.dayofweek >= 5) + np.arange(len(days)) // 2,
+    "y": 120 + 35 * (days.day_of_week >= 5) + np.arange(len(days)) // 2,
 })
 result = run(
     data, {"yesterday": seasonal(1), "week": seasonal(7)},

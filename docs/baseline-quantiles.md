@@ -16,7 +16,7 @@ data = pd.DataFrame({
     "unique_id": "bakery",
     "ds": dates,
     "available_at": dates + pd.Timedelta(1, "D"),
-    "y": 30 + 12 * (dates.dayofweek >= 5) + np.arange(len(dates)) % 5,
+    "y": 30 + 12 * (dates.day_of_week >= 5) + np.arange(len(dates)) % 5,
 })
 models = {
     name: forecast.baseline_quantiles(name, quantiles=[0.1, 0.5, 0.9])

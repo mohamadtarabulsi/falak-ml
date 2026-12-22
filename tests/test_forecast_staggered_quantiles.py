@@ -114,7 +114,7 @@ def _planned(data):
         ]
     )
     rows = pd.concat([data, ahead], ignore_index=True)
-    rows["price"] = 5 + rows["ds"].dt.dayofweek
+    rows["price"] = 5 + rows["ds"].dt.day_of_week
     return rows.assign(known_at=pd.Timestamp("2024-12-01"))
 
 

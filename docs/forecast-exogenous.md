@@ -19,13 +19,13 @@ from falak_ml import forecast
 dates = pd.date_range("2025-01-01", periods=60)
 traffic = pd.DataFrame({
     "ds": dates,
-    "visits": 500 + np.arange(60) + 80 * (dates.dayofweek < 5),
+    "visits": 500 + np.arange(60) + 80 * (dates.day_of_week < 5),
     "known_at": dates + pd.Timedelta(18, "h"),
 })
 orders = pd.DataFrame({
     "unique_id": "series",
     "ds": dates,
-    "y": 30 + np.arange(60) // 4 + 5 * (dates.dayofweek < 5),
+    "y": 30 + np.arange(60) // 4 + 5 * (dates.day_of_week < 5),
 })
 
 features = forecast.transform_exog(

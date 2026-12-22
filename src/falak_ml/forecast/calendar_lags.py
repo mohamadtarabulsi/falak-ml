@@ -90,7 +90,7 @@ def offset(freq: str) -> tuple[str, int]:
         raise ValueError("freq must be a forward frequency")
     if isinstance(rule, _frequencies.Timeline):
         return rule.grid
-    base_freq = rule.name.split("-")[0]
+    base_freq = rule.rule_code.split("-")[0]
     name = _MAJOR.get(base_freq, base_freq)
     if name not in _PERIODS:
         raise ValueError(f"unsupported frequency {freq!r}")

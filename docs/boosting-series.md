@@ -27,7 +27,7 @@ orders = pd.concat(
             {
                 "unique_id": store,
                 "ds": days,
-                "y": size * (10 + days.dayofweek + np.arange(len(days)) % 4),
+                "y": size * (10 + days.day_of_week + np.arange(len(days)) % 4),
             }
         )
         for store, size in [("airport", 1), ("downtown", 10)]
@@ -74,7 +74,7 @@ the input features.
 
 ```python
 def shortage_cost(actual, prediction, ids, dates, *, weight_series=None):
-    busy = (ids == "airport") & (dates.dt.dayofweek >= 5)
+    busy = (ids == "airport") & (dates.dt.day_of_week >= 5)
     delta = actual - prediction
     cost = np.where(busy & (delta > 0), 4, 1) * delta.abs()
     return np.average(cost, weights=weight_series)

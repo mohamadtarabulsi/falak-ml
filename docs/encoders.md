@@ -16,7 +16,7 @@ dates = pd.date_range("2025-01-01", periods=120)
 store = pd.DataFrame({
     "unique_id": "north",
     "ds": dates,
-    "y": 20 + 8 * (dates.dayofweek < 5) + 6 * (dates.days_in_month - dates.day < 3),
+    "y": 20 + 8 * (dates.day_of_week < 5) + 6 * (dates.days_in_month - dates.day < 3),
 })
 
 

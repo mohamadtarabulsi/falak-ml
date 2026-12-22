@@ -111,7 +111,7 @@ def test_a_new_store_does_not_stop_the_choice_of_inputs():
 
 def test_a_plan_may_leave_out_closed_days(settings):
     data = _plan()
-    closed = data["Store"].eq("north") & data["Date"].dt.dayofweek.eq(6)
+    closed = data["Store"].eq("north") & data["Date"].dt.day_of_week.eq(6)
     result = _run(data[~closed])
     assert result.settings.known == ["Promo=yes"]
     assert result.forecast.groupby("Store").size().tolist() == [6, 7]

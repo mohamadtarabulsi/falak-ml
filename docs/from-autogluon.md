@@ -181,7 +181,7 @@ These rows and the mixes above also use:
 from sklearn.linear_model import LinearRegression
 
 data = sales.assign(
-    promo=(sales["ds"].dt.dayofweek == 4) * 1.0,  # Fridays
+    promo=(sales["ds"].dt.day_of_week == 4) * 1.0,  # Fridays
     known_at=pd.Timestamp("2024-12-01"),  # when promo was planned
     visits=2.0 * sales["y"],
     region=sales["unique_id"],

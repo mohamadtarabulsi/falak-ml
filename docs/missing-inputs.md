@@ -14,7 +14,7 @@ from falak_ml import forecast
 rng = np.random.default_rng(0)
 days = pd.date_range("2025-01-01", periods=200)
 promo = (rng.random(200) < 0.4).astype(float)
-sales = 100 + 30 * promo + 10 * (days.dayofweek > 4) + rng.normal(0, 4, 200)
+sales = 100 + 30 * promo + 10 * (days.day_of_week > 4) + rng.normal(0, 4, 200)
 table = pd.DataFrame(
     {
         "ds": days,

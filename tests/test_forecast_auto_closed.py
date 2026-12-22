@@ -31,13 +31,13 @@ def _sales(days=119, store="Center", size=100):
     """Daily sales from a Thursday to a Wednesday, with a high Saturday."""
     dates = pd.date_range("2026-01-01", periods=days)
     noise = np.random.default_rng(size).normal(size=days)
-    level = size * (1 + 0.4 * (dates.dayofweek == 5))
+    level = size * (1 + 0.4 * (dates.day_of_week == 5))
     return pd.DataFrame({"Date": dates, "Store": store, "Sales": level + noise})
 
 
 def _without(data, *weekdays):
     """Leaves out the rows of some weekdays."""
-    return data[~data["Date"].dt.dayofweek.isin(weekdays)]
+    return data[~data["Date"].dt.day_of_week.isin(weekdays)]
 
 
 def _run(data, horizon="1 week", **change):
@@ -54,7 +54,7 @@ def _run(data, horizon="1 week", **change):
 def test_a_step_without_any_real_value_still_gets_a_range(weekday):
     # Every past week starts on a Thursday, so one step never has a value.
     result = _run(_without(_sales(), weekday), skip_closed=False)
-    table = result.forecast.set_index(result.forecast["Date"].dt.dayofweek)
+    table = result.forecast.set_index(result.forecast["Date"].dt.day_of_week)
     assert table.loc[weekday, "low"] < table.loc[weekday, "high"]
     table = table.drop(index=weekday)
     assert len(table) == 6
@@ -165,7 +165,7 @@ def test_a_closed_day_gets_no_forecast_and_a_note(tmp_path):
     result = _run(data)
     table = result.forecast
     # From Thursday to Wednesday, without the Sunday.
-    assert table["Date"].dt.dayofweek.tolist() == [3, 4, 5, 0, 1, 2]
+    assert table["Date"].dt.day_of_week.tolist() == [3, 4, 5, 0, 1, 2]
     assert table["forecast"].sum() == pytest.approx(640, rel=0.02)
     assert (table["low"] < table["high"]).all()
     text = _words(result)
@@ -203,7 +203,7 @@ def test_each_shop_skips_only_its_own_closed_days():
         "Harbor": 14,
     }
     for name, days in shops.items():
-        found = set(groups.get_group(name)["Date"].dt.dayofweek)
+        found = set(groups.get_group(name)["Date"].dt.day_of_week)
         assert found == {*range(7)} - {*days}
     expected = [2 * 640, 2 * 1280, 2 * 1500, 2 * 2960]
     np.testing.assert_allclose(groups["forecast"].sum(), expected, rtol=0.02)
@@ -220,7 +220,7 @@ def test_each_shop_skips_only_its_own_closed_days():
 def test_a_closed_monday_among_weekdays():
     result = _run(_without(_sales(), 0, 5, _SUNDAY))
     assert result.settings.freq == "B"
-    assert result.forecast["Date"].dt.dayofweek.tolist() == [3, 4, 1, 2]
+    assert result.forecast["Date"].dt.day_of_week.tolist() == [3, 4, 1, 2]
 
 
 def test_nothing_is_left_to_forecast():
@@ -254,7 +254,7 @@ def _shut(data):
 
 def test_what_counts_as_closed():
     data = _sales(200)
-    weekday, week = data["Date"].dt.dayofweek, np.arange(200) // 7
+    weekday, week = data["Date"].dt.day_of_week, np.arange(200) // 7
     sunday = weekday.eq(_SUNDAY)
     assert not _shut(data)
     assert _shut(data[~sunday]) == [_SUNDAY]
@@ -328,7 +328,7 @@ def test_missing_days_agree_with_a_count_by_hand(seed):
     for name, off in {"a": {_SUNDAY}, "b": {0, 5}, "c": set()}.items():
         first = pd.Timestamp("2026-01-01") + pd.Timedelta(rng.integers(9), "D")
         dates = pd.date_range(first, periods=rng.integers(60, 150))
-        open_days = [date for date in dates if date.dayofweek not in off]
+        open_days = [date for date in dates if date.day_of_week not in off]
         kept = [d for d in open_days if rng.random() > 0.05]
         kept = sorted({open_days[0], *kept, open_days[-1]})
         gaps[name] = len(open_days) - len(kept)

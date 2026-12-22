@@ -21,7 +21,7 @@ def _shop(shop, sku, region, count, offset):
             "returns": np.r_[sales / 10, np.nan, np.nan],
             "sold_at": dates + pd.Timedelta(12, "h"),
             "closed_at": dates + pd.Timedelta(2, "D"),
-            "discount": dates.dayofweek == 1,
+            "discount": dates.day_of_week == 1,
             "known_at": "2024-12-31",
         }
     )

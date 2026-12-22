@@ -64,14 +64,14 @@ _EDGES = {
     "quarter_start": lambda index: (index.day == 1) & (index.month % 3 == 1),
     "quarter_end": lambda index: (index.day == index.days_in_month)
     & (index.month % 3 == 0),
-    "year_start": lambda index: index.dayofyear == 1,
+    "year_start": lambda index: index.day_of_year == 1,
     "year_end": lambda index: (index.month == 12) & (index.day == 31),
 }
 
 # These fields have no cycle and keep their units in every encoding.
 _SCALAR = {
     "year": lambda index: index.year,
-    "weekend": lambda index: index.dayofweek >= 5,
+    "weekend": lambda index: index.day_of_week >= 5,
     "days_in_month": lambda index: index.days_in_month,
     **_EDGES,
 }
@@ -105,8 +105,8 @@ _PERIODIC = {
     "month": (lambda index: index.month - 1, 12),
     "week": (lambda index: index.isocalendar().week - 1, 53),
     "day": (lambda index: index.day - 1, 31),
-    "dayofyear": (lambda index: index.dayofyear - 1, 366),
-    "weekday": (lambda index: index.dayofweek, 7),
+    "dayofyear": (lambda index: index.day_of_year - 1, 366),
+    "weekday": (lambda index: index.day_of_week, 7),
     "hour": (lambda index: index.hour, 24),
     "minute": (lambda index: index.minute, 60),
     "second": (lambda index: index.second, 60),

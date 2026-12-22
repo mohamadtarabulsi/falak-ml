@@ -32,7 +32,7 @@ def main():
             "examples/daily.csv", parse_dates=["ds"], blocksize=1024
         )
         history = history.assign(
-            weekend=(history.ds.dt.weekday >= 5).astype(int),
+            weekend=(history.ds.dt.day_of_week >= 5).astype(int),
             known_at="2024-12-31",
         )
         tree = distributed_model(

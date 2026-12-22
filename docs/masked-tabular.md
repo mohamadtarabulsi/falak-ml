@@ -91,7 +91,7 @@ days = pd.date_range("2025-01-01", periods=200)
 parts = []
 for index, size in enumerate(np.geomspace(10, 10_000, 20)):
     level = size * np.exp(0.03 * rng.normal(size=200).cumsum())
-    weekend = 1 + 0.2 * (days.dayofweek >= 5)
+    weekend = 1 + 0.2 * (days.day_of_week >= 5)
     parts.append(
         pd.DataFrame(
             {"unique_id": f"store-{index}", "ds": days, "y": level * weekend}

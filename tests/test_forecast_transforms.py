@@ -39,7 +39,7 @@ def test_recursive_inversion(lags):
     """Recover trend plus seasonality through a publication delay."""
     data = _panel()
     if lags != 1:
-        data["y"] += data.ds.dt.dayofweek * 10
+        data["y"] += data.ds.dt.day_of_week * 10
     data["available_at"] = data["ds"] + pd.Timedelta(1, unit="D")
     model = forecast.transform(
         forecast.model("naive"),

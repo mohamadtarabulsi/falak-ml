@@ -120,8 +120,8 @@ def _named(dates: pd.DatetimeIndex, name: str) -> tuple[str | None, str, str]:
         freq = _calendar_guess._long(dates, days)
         if word in words and freq:
             return freq, word, called
-    if "week" in words and dates.dayofweek.nunique() == 1:
-        return f"W-{_WEEKDAYS[dates[0].dayofweek]}", "week", called
+    if "week" in words and dates.day_of_week.nunique() == 1:
+        return f"W-{_WEEKDAYS[dates[0].day_of_week]}", "week", called
     if "day" in words:
         return "D", "day", called
     if dates.is_month_start.all():
@@ -135,7 +135,7 @@ def _ask(date: pd.Timestamp) -> str:
         "Each item has a forecast for one date only, such as "
         f"{date:%Y-%m-%d}, which could stand for a day or for more. Pass "
         'freq="D" if it is for that day. For the week or month that starts '
-        f'then, pass freq="W-{_WEEKDAYS[date.dayofweek]}" or freq="MS" and '
+        f'then, pass freq="W-{_WEEKDAYS[date.day_of_week]}" or freq="MS" and '
         'combine="sum"'
     )
 

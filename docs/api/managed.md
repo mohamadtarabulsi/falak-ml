@@ -100,7 +100,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`save_regression`](../../src/falak_ml/forecast/persistence.py#L329) | Saves a fitted forecaster for prediction, updates and transfer. |
 | [`search_preset`](../../src/falak_ml/forecast/search_presets.py#L217) | Creates an Optuna suggestion function for a single or mixed search. |
 | [`search_preset_names`](../../src/falak_ml/forecast/search_presets.py#L43) | Returns all supported families without importing optional estimators. |
-| [`seasonal_search`](../../src/falak_ml/forecast/_seasonal_search.py#L254) | Searches season- and horizon-specific recipes with tune. |
+| [`seasonal_search`](../../src/falak_ml/forecast/_seasonal_search.py#L255) | Searches season- and horizon-specific recipes with tune. |
 | [`Settings`](../../src/falak_ml/forecast/settings.py#L59) | All choices that turn a table into a forecast. |
 | [`SignalLimits`](../../src/falak_ml/forecast/limits.py#L125) | Frozen limits for individual series at a common cutoff and lead. |
 | [`StaggeredPredictor`](../../src/falak_ml/forecast/staggered_predictor.py#L122) | Trains a separate predictor at every distinct final forecast origin. |

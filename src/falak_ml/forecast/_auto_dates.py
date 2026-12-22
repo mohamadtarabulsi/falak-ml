@@ -242,7 +242,7 @@ def ahead(
         )
     if not off.any():
         return Ahead(going, dates, wanted, [])
-    asked = np.unique(dates.dayofweek)
+    asked = np.unique(dates.day_of_week)
     days = np.arange(shut.shape[1]) * 7 // shut.shape[1]
     shut &= off.any(axis=1)[:, None] & np.isin(days, asked)
     return Ahead(going, dates, wanted, skipped(shut, asked))

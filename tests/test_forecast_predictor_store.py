@@ -200,7 +200,7 @@ def test_bad_manifest_rejected_before_candidate_reads(
 def test_single_model_known_releases(tmp_path):
     """The lazy path enforces publication strictly before the origin."""
     frame = _data()
-    data = frame.assign(x=frame.ds.dt.dayofweek, known_at=frame.ds.min())
+    data = frame.assign(x=frame.ds.dt.day_of_week, known_at=frame.ds.min())
     model = forecast.Predictor(2, known=("x",)).fit_single(
         data, forecast.regression()
     )

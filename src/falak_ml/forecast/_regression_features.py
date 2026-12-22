@@ -22,9 +22,9 @@ _KEYS = ["unique_id", "ds"]
 
 def _calendar(dates: pd.DatetimeIndex) -> Array:
     """Encodes periodic calendar features on target dates."""
-    weekday = dates.dayofweek
+    weekday = dates.day_of_week
     fraction = (dates.hour + dates.minute / 60 + dates.second / 3600) / 24
-    year = (dates.dayofyear - 1 + fraction) / (365 + dates.is_leap_year)
+    year = (dates.day_of_year - 1 + fraction) / (365 + dates.is_leap_year)
     cycles = 2 * np.pi * np.column_stack((fraction, weekday / 7, year))
     return np.column_stack((np.sin(cycles), np.cos(cycles), weekday >= 5))
 

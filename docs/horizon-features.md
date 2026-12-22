@@ -12,9 +12,9 @@ from falak_ml import forecast
 dates = pd.date_range("2025-01-01", periods=90)
 history = pd.DataFrame({
     "ds": dates,
-    "y": 40 + dates.dayofweek * 2,
-    "price": 10 + dates.dayofweek,
-    "promotion": (dates.dayofweek == 5).astype(int),
+    "y": 40 + dates.day_of_week * 2,
+    "price": 10 + dates.day_of_week,
+    "promotion": (dates.day_of_week == 5).astype(int),
     "known_at": dates.shift(-1),
 })
 model = forecast.fit_regression(

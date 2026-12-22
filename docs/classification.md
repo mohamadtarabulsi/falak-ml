@@ -13,7 +13,7 @@ from falak_ml import forecast
 
 states = ("north", "south", "idle")
 days = pd.date_range("2025-01-01", periods=87)
-maintenance = (days.dayofweek == 6).astype(int)
+maintenance = (days.day_of_week == 6).astype(int)
 assignments = np.where(
     maintenance, "idle", np.where(np.arange(len(days)) % 2, "south", "north")
 )
@@ -89,7 +89,7 @@ for site, size, region in [("A", 40, "east"), ("B", 90, "west")]:
         "ds": days,
         "y": [*status, None],
         "meter": [*meter, None],
-        "staff": (days.dayofweek < 5).astype(int) + 2,
+        "staff": (days.day_of_week < 5).astype(int) + 2,
         "known_at": days - pd.Timedelta(12, "h"),
         "capacity": size,
         "region": region,

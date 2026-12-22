@@ -150,7 +150,7 @@ shops = pd.concat(
         "region": region,
         "promo": (days.day + shop) % 5 == 0,
         "known_at": pd.Timestamp("2024-12-01"),
-        "y": 50.0 + 10 * shop + days.dayofweek,
+        "y": 50.0 + 10 * shop + days.day_of_week,
     })
     for region in ("north", "south")
     for shop in range(3)

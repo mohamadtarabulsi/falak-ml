@@ -16,10 +16,10 @@ def _shops(weeks):
     """Sales with Sundays only in the last weeks, the truth, and the start."""
     dates = pd.date_range("2025-01-01", periods=307)
     truth = pd.DataFrame({"Date": dates, "Store": "A"})
-    truth["Sales"] = 100 * _WEEK[dates.dayofweek]
+    truth["Sales"] = 100 * _WEEK[dates.day_of_week]
     noise = np.random.default_rng(1).normal(1, 0.02, 307)
-    first = dates[(dates.dayofweek == 6) & (dates < dates[300])][-weeks]
-    kept = (dates.dayofweek < 6) | (dates >= first)
+    first = dates[(dates.day_of_week == 6) & (dates < dates[300])][-weeks]
+    kept = (dates.day_of_week < 6) | (dates >= first)
     rows = truth.assign(Sales=truth["Sales"] * noise)[:300][kept[:300]]
     return rows, truth[300:], first
 
@@ -94,8 +94,8 @@ def test_only_the_shops_that_changed_are_shortened():
     rows, _, first = _shops(6)
     dates = pd.date_range("2025-01-01", periods=300)
     always = pd.DataFrame({"Date": dates, "Store": "C"})
-    always["Sales"] = 500 * _WEEK[dates.dayofweek] * np.linspace(1, 1.1, 300)
-    never = always[always["Date"].dt.dayofweek < 6].assign(Store="D")
+    always["Sales"] = 500 * _WEEK[dates.day_of_week] * np.linspace(1, 1.1, 300)
+    never = always[always["Date"].dt.day_of_week < 6].assign(Store="D")
     changed = pd.concat([rows, rows.assign(Store="B")])
     result = _run(pd.concat([changed, always, never]))
     start = result.prepared.history.groupby("unique_id")["ds"].min()
@@ -105,7 +105,7 @@ def test_only_the_shops_that_changed_are_shortened():
     # Sundays are asked for where they are open now, and known by their level.
     asked = result.forecast.groupby("Store")["Date"].size()
     assert asked.tolist() == [7, 7, 7, 6]
-    sunday = result.forecast[result.forecast["Date"].dt.dayofweek == 6]
+    sunday = result.forecast[result.forecast["Date"].dt.day_of_week == 6]
     np.testing.assert_allclose(
         sunday["forecast"], [70, 70, 500 * 0.7 * 1.1], rtol=0.1
     )
@@ -120,7 +120,7 @@ def test_only_the_shops_that_changed_are_shortened():
 @pytest.mark.parametrize("freq", ["D", "h"])
 def test_new_weekdays_are_named(freq):
     rows = _rows(
-        lambda d: ((d.dayofweek < 5) | (d >= "2025-09-20"))
+        lambda d: ((d.day_of_week < 5) | (d >= "2025-09-20"))
         & ((d.hour > 8) & (d.hour < 18) | (freq == "D")),
         freq,
         300 if freq == "D" else 300 * 24,
@@ -138,12 +138,12 @@ def test_new_weekdays_are_named(freq):
 @pytest.mark.parametrize(
     "keep",
     [
-        lambda d: d.dayofweek < 7,
-        lambda d: d.dayofweek < 6,
+        lambda d: d.day_of_week < 7,
+        lambda d: d.day_of_week < 6,
         # One Sunday before a holiday is no habit.
-        lambda d: (d.dayofweek < 6) | (d == "2025-10-05"),
+        lambda d: (d.day_of_week < 6) | (d == "2025-10-05"),
         # Open for longer than habits are looked at.
-        lambda d: (d.dayofweek < 6) | (d >= "2025-07-01"),
+        lambda d: (d.day_of_week < 6) | (d >= "2025-07-01"),
         # Two Sundays were closed for repairs.
         lambda d: ~d.isin(pd.to_datetime(["2025-09-07", "2025-09-14"])),
     ],
@@ -158,7 +158,7 @@ def test_other_calendars_keep_all_rows(keep):
 )
 def test_weekdays_that_come_back_every_year_keep_all_rows(months, periods):
     rows = _rows(
-        lambda dates: (dates.dayofweek < 6) | np.isin(dates.month, months),
+        lambda dates: (dates.day_of_week < 6) | np.isin(dates.month, months),
         periods=periods,
     )
     kept, notes, doubts = openings.cut(rows, "D", 7)

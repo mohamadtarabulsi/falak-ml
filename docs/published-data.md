@@ -108,7 +108,7 @@ days = pd.date_range("2025-01-06", periods=120)
 shops = []
 for shop in ["east", "north", "south", "west"]:
     level = 100 + rng.normal(0, 3, 120).cumsum()
-    sold = level + 25 * (days.dayofweek >= 5) + rng.normal(0, 4, 120)
+    sold = level + 25 * (days.day_of_week >= 5) + rng.normal(0, 4, 120)
     shops.append(pd.DataFrame({"unique_id": shop, "ds": days, "y": sold}))
 final = pd.concat(shops, ignore_index=True)
 final["available_at"] = final["ds"] + pd.Timedelta(6, "D")

@@ -91,7 +91,7 @@ such as a busy Saturday before a quiet Sunday, add one input per weekday.
 
 ```python
 def weekdays(table):
-    days = table["ds"].dt.dayofweek
+    days = table["ds"].dt.day_of_week
     return table.assign(**{f"day_{day}": days == day for day in range(7)})
 
 

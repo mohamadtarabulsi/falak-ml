@@ -15,7 +15,7 @@ sales = pd.DataFrame(
     {
         "unique_id": np.repeat(["north", "south"], 32),
         "ds": dates.append(dates),
-        "y": np.repeat([80, 120], 32) + np.tile(dates.dayofweek, 2),
+        "y": np.repeat([80, 120], 32) + np.tile(dates.day_of_week, 2),
     }
 )
 first = sales.ds < "2025-01-31"

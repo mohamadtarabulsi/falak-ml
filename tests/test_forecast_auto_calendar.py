@@ -74,9 +74,9 @@ def test_a_list_of_sales_still_adds_up_and_fills_empty_weeks():
 @pytest.mark.parametrize("hour", [0, 9])
 def test_a_shop_that_opens_on_three_weekdays(hour):
     dates = pd.date_range("2026-01-05", periods=17 * 7)
-    dates = dates[dates.dayofweek.isin([0, 2, 4])]
+    dates = dates[dates.day_of_week.isin([0, 2, 4])]
     table = _values(dates + pd.Timedelta(hour, "h"))
-    table["Sales"] += 50 * (dates.dayofweek == 4)
+    table["Sales"] += 50 * (dates.day_of_week == 4)
     # One holiday, and one special Saturday.
     table.loc[20, "Date"] += _DAY
     result = auto(
@@ -88,9 +88,9 @@ def test_a_shop_that_opens_on_three_weekdays(hour):
     )
     assert result.settings.freq == "D"
     ahead = pd.date_range("2026-05-04", periods=14)
-    ahead = ahead[ahead.dayofweek.isin([0, 2, 4])]
+    ahead = ahead[ahead.day_of_week.isin([0, 2, 4])]
     assert list(result.forecast["Date"]) == list(ahead)
-    truth = 100 + 50 * (ahead.dayofweek == 4)
+    truth = 100 + 50 * (ahead.day_of_week == 4)
     np.testing.assert_allclose(result.forecast["forecast"], truth, atol=5)
 
 

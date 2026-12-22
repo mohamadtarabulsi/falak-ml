@@ -105,7 +105,7 @@ def test_known_features_across_bridge_and_unlabeled_periods() -> None:
     rows = _rows()
     rows["available_at"] = rows["ds"] + pd.Timedelta(1, unit="D")
     rows.loc[[5, 11], "y"] = np.nan
-    rows["holiday"] = rows["ds"].dt.dayofweek == 6
+    rows["holiday"] = rows["ds"].dt.day_of_week == 6
     rows["holiday"] = rows["holiday"].astype(int)
     data = panel.prepare(rows, known=("promo", "holiday"))
     history, future = data.window(_days()[4], 2)

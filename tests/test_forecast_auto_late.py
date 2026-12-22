@@ -30,7 +30,7 @@ def _sales(store="Center", size=1, late=0, days=112):
     """Daily sales that end some days before the last Monday."""
     dates = pd.date_range(end=_LAST, periods=days)
     noise = np.random.default_rng(size).normal(1, 0.01, days)
-    level = size * _WEEK[dates.dayofweek]
+    level = size * _WEEK[dates.day_of_week]
     rows = pd.DataFrame({"Date": dates, "Store": store, "Sales": level * noise})
     return rows[: days - late]
 
@@ -50,7 +50,7 @@ def _check(result, sizes, tolerance=0.05):
     for store, size in sizes.items():
         rows = result.forecast[result.forecast["Store"].eq(store)]
         assert rows["Date"].min() == _LAST + pd.Timedelta(1, "D")
-        truth = size * _WEEK[rows["Date"].dt.dayofweek]
+        truth = size * _WEEK[rows["Date"].dt.day_of_week]
         np.testing.assert_allclose(rows["forecast"], truth, rtol=tolerance)
 
 
@@ -78,7 +78,7 @@ def _late(data, longest=7):
 
 def test_only_stores_that_go_on_and_miss_an_open_day_are_late():
     shop = _sales("Shop", 3)
-    shop = shop[shop["Date"].dt.dayofweek < 5]  # Closed on weekends.
+    shop = shop[shop["Date"].dt.day_of_week < 5]  # Closed on weekends.
     until = [_LAST - pd.Timedelta(days, "D") for days in range(5)]
     alone = [_sales()]
     assert not _late(pd.concat(alone))
@@ -112,7 +112,7 @@ def test_open_periods_agree_with_a_count_by_hand():
     found = opening.missed(shut, _LAST, "D", behind)
     for key, days in behind.items():
         dates = [_LAST - pd.Timedelta(day, "D") for day in range(days)]
-        count = sum(not shut.loc[key, date.dayofweek] for date in dates)
+        count = sum(not shut.loc[key, date.day_of_week] for date in dates)
         assert found[key] == count
 
 
@@ -165,12 +165,12 @@ def test_a_product_that_no_longer_sells_still_gets_zeros():
 
 def test_a_closed_day_at_the_end_is_not_a_late_row():
     dock = _orders("Dock", 2, days=400)
-    dock = dock[dock["Date"].dt.dayofweek < 6]
+    dock = dock[dock["Date"].dt.day_of_week < 6]
     data = pd.concat([_orders(days=400), dock])
     sunday = data[data["Date"] < _LAST]
     assert _tail(_added(sunday)) == [0]
     # Without Saturday, the whole weekend is still to come.
-    late = sunday["Store"].eq("Dock") & sunday["Date"].dt.dayofweek.eq(5)
+    late = sunday["Store"].eq("Dock") & sunday["Date"].dt.day_of_week.eq(5)
     late &= sunday["Date"] > _LAST - pd.Timedelta(7, "D")
     assert not _tail(_added(sunday[~late]))
 

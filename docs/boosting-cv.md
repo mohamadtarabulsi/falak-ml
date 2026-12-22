@@ -30,7 +30,7 @@ days = pd.date_range("2025-01-01", periods=105)
 sales = pd.DataFrame(
     {
         "ds": days,
-        "y": 40 + 12 * (days.dayofweek >= 5) + np.arange(len(days)) % 5,
+        "y": 40 + 12 * (days.day_of_week >= 5) + np.arange(len(days)) % 5,
         "available_at": days + pd.Timedelta(2, "D"),
     }
 )

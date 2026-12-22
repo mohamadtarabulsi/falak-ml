@@ -227,7 +227,7 @@ def test_missing_engine(monkeypatch):
 def test_without_validation_all_rows_train_the_given_rounds(engine, tmp_path):
     library = pytest.importorskip(engine)
     data = _panel()[["unique_id", "ds", "y", "region"]]
-    data["y"] += 5 * np.sin(data.ds.dt.dayofyear)
+    data["y"] += 5 * np.sin(data.ds.dt.day_of_year)
     result = fit_boosted_regression(
         data,
         engine,

@@ -51,7 +51,7 @@ def test_event_without_other_places() -> None:
     """One series alone is continued from its own past."""
     rng = np.random.default_rng(0)
     dates = pd.date_range(end=_START + pd.Timedelta(13, "D"), periods=126)
-    values = 100 + 10 * (dates.dayofweek == 5) + rng.normal(size=126)
+    values = 100 + 10 * (dates.day_of_week == 5) + rng.normal(size=126)
     values = np.asarray(values) + 5.0 * (dates >= _START)
     data = pd.DataFrame({"unique_id": "shop", "ds": dates, "y": values})
     found = effects.event_effect(data, "shop", _START)

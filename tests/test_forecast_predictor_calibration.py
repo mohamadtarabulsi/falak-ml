@@ -149,10 +149,10 @@ def test_evaluation_rejects_impossible_release(calibrated):
 def test_known_publication_and_budget():
     """A selected candidate must still obey the future publication contract."""
     train, observed = _data()
-    train["offer"] = train.ds.dt.dayofweek
+    train["offer"] = train.ds.dt.day_of_week
     train["known_at"] = pd.Timestamp("2023-12-20")
     observed = observed.assign(
-        offer=observed.ds.dt.dayofweek, known_at=pd.Timestamp("2024-02-21")
+        offer=observed.ds.dt.day_of_week, known_at=pd.Timestamp("2024-02-21")
     )
     model = forecast.Predictor(2, known=["offer"]).fit(
         train,

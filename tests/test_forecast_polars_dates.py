@@ -28,7 +28,7 @@ def _panel(start=0, stop=60, ids="ab"):
                 {
                     "unique_id": [key] * len(days),
                     "ds": days,
-                    "y": 1.0 * days.dayofweek + ord(key) % 3,
+                    "y": 1.0 * days.day_of_week + ord(key) % 3,
                 }
             )
             for key in ids
@@ -137,10 +137,12 @@ def test_learn_month_ends(strategy, tmp_path):
 
 def _check(frame):
     target = pd.DatetimeIndex(frame["ds"].to_numpy())
-    for name in ("day", "month", "weekday"):
-        np.testing.assert_array_equal(
-            frame["time_" + name], getattr(target, name)
-        )
+    for name, field in (
+        ("day", target.day),
+        ("month", target.month),
+        ("weekday", target.day_of_week),
+    ):
+        np.testing.assert_array_equal(frame["time_" + name], field)
 
 
 @pytest.mark.parametrize("strategy", ["stacked", "direct", "recursive"])

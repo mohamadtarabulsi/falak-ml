@@ -22,7 +22,7 @@ import pandas as pd
 from falak_ml.forecast import fit_boosted_cv, regression
 
 dates = pd.date_range("2025-01-01", periods=92)
-events = np.where(dates.dayofweek >= 5, "weekend", "weekday")
+events = np.where(dates.day_of_week >= 5, "weekend", "weekday")
 schedule = pd.DataFrame({"ds": dates, "event": events, "known_at": dates[0]})
 sales = schedule.iloc[:90].assign(
     y=10 + np.arange(90) % 3 + 8 * (events[:90] == "weekend"),

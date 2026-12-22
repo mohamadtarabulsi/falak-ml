@@ -45,7 +45,7 @@ def _calendar(name: str, dates: pd.Series) -> dict[str, np.ndarray]:
         "days": (dates - pd.Timestamp(2000, 1, 1)) / pd.Timedelta(1, "D"),
         "month": dates.dt.month,
         "day": dates.dt.day,
-        "weekday": dates.dt.dayofweek,
+        "weekday": dates.dt.day_of_week,
         "hour": dates.dt.hour,
     }
     return {

@@ -10,6 +10,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _frequencies
+
 # Each candidate specifies a lag, tolerance, rank budget and calendar phase.
 _CANDIDATES = {
     pd.offsets.MonthBegin: ((12, 1, 0, ("month",)),),
@@ -100,7 +102,7 @@ def _start(dates: pd.DatetimeIndex, fields: tuple[str, ...]) -> int | None:
         return 0
     mask = np.ones(len(dates) - 1, dtype=bool)
     for name in fields:
-        part = getattr(dates, name)
+        part = _frequencies.field(dates, name)
         mask &= part[:-1] == part[-1]
     indices = np.flatnonzero(mask[:-3])
     return int(indices[0]) if indices.size else None

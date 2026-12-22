@@ -72,10 +72,10 @@ def usual(ds: pd.Series, codes: np.ndarray) -> str:
     if gap < _DAY:
         return pd.tseries.frequencies.to_offset(gap).freqstr
     if gap == _DAY:
-        week = np.bincount(dates.dayofweek, minlength=7)
+        week = np.bincount(dates.day_of_week, minlength=7)
         return "B" if len(dates) >= 10 and not week[5:].any() else "D"
     if gap == 7 * _DAY:
-        week = np.bincount(dates.dayofweek, minlength=7)
+        week = np.bincount(dates.day_of_week, minlength=7)
         return f"W-{_WEEKDAYS[int(week.argmax())]}"
     name = _long(dates, gap.days)
     if name is None:
@@ -89,7 +89,7 @@ def usual(ds: pd.Series, codes: np.ndarray) -> str:
 
 def _few_weekdays(ds: pd.Series, codes: np.ndarray) -> bool:
     """Tells whether most series keep to some weekdays, such as Mondays."""
-    seen = pd.crosstab(codes, ds.dt.dayofweek)
+    seen = pd.crosstab(codes, ds.dt.day_of_week)
     most = seen.max(axis=1)
     kept = seen.gt(_RARE * most, axis=0).sum(axis=1)
     return bool(((most > 1) & (kept <= _FEW_WEEKDAYS)).mean() > 0.5)
@@ -98,7 +98,7 @@ def _few_weekdays(ds: pd.Series, codes: np.ndarray) -> bool:
 def _long_fallback(dates: pd.DatetimeIndex, gap: pd.Timedelta) -> str | None:
     """Names a period of a week or more if dates are off its calendar."""
     if gap == 7 * _DAY:
-        return "W-SUN" if dates.dayofweek.nunique() > 1 else None
+        return "W-SUN" if dates.day_of_week.nunique() > 1 else None
     for days, name in _LOOSE.items():
         if gap.days in days and _long(dates, gap.days) is None:
             return name
@@ -142,7 +142,7 @@ def short_cycle(freq: str | int) -> int:
 
 def ends(freq: str) -> bool:
     """Tells whether pandas labels these periods by their last day."""
-    name = _frequencies.rule(freq).name
+    name = _frequencies.rule(freq).rule_code
     return name.startswith("W") or name.split("-")[0].endswith("E")
 
 

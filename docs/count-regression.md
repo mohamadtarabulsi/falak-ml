@@ -24,7 +24,7 @@ rng = np.random.default_rng(7)
 history = pd.DataFrame({
     "unique_id": "shop",
     "ds": dates,
-    "y": rng.poisson(np.where(dates.dayofweek >= 5, 7, 3)),
+    "y": rng.poisson(np.where(dates.day_of_week >= 5, 7, 3)),
 })
 
 result = forecast.run(

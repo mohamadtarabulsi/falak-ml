@@ -35,7 +35,7 @@ def _file(
         found[first + int(late) : last + 1 - int(short)] = True
     found = found[:-1]
     if calendar.unit == "day":
-        found &= calendar.dates.dayofweek.isin(days.dayofweek)
+        found &= calendar.dates.day_of_week.isin(days.day_of_week)
     return found
 
 

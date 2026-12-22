@@ -106,7 +106,7 @@ def test_sparse_refresh_matches_manual_weighted_targets(client, tmp_path):
     data.loc[84, "known_at"] = data.ds.iloc[83]
     config = _config(client)
     leads = (2, 4)
-    train = data.ds.dt.dayofyear <= 32
+    train = data.ds.dt.day_of_year <= 32
     original = fit_distributed(
         data[train], config, horizon=leads, known=["promo"]
     )
@@ -140,8 +140,8 @@ def test_sparse_refresh_matches_manual_weighted_targets(client, tmp_path):
 
 def test_sparse_transformed_refresh_chain_and_resume(client, tmp_path):
     data = _data()
-    train = data.ds.dt.dayofyear <= 32
-    mid = data.ds.dt.dayofyear <= 38
+    train = data.ds.dt.day_of_year <= 32
+    mid = data.ds.dt.day_of_year <= 38
     config = dataclasses.replace(
         _config(client, split=True),
         partitions=1,
@@ -166,7 +166,7 @@ def test_sparse_transformed_refresh_chain_and_resume(client, tmp_path):
     for lag in config.differences:
         diffs["y"] = diffs.groupby("unique_id").y.diff(lag)
     diffs = diffs.dropna()
-    days = diffs.ds.dt.dayofyear
+    days = diffs.ds.dt.day_of_year
     baseline = fit_distributed(diffs[days <= 32], plain, horizon=4)
     continued = baseline.refresh(diffs[days.between(33, 38)], plain).refresh(
         diffs[days > 38], plain
@@ -191,7 +191,7 @@ def test_sparse_transformed_refresh_chain_and_resume(client, tmp_path):
 
 def test_continuation_rejects_unsafe_batches(client):
     data = _data()
-    train = data.ds.dt.dayofyear <= 32
+    train = data.ds.dt.day_of_year <= 32
     config = _config(client)
     model = fit_distributed(data[train], config, horizon=(2, 4))
     before = model.predict()
@@ -201,7 +201,7 @@ def test_continuation_rejects_unsafe_batches(client):
     with pytest.raises(ValueError, match="same features"):
         model.resume(data, dataclasses.replace(config, strategy="recursive"))
     with pytest.raises(ValueError, match="before the checkpoint"):
-        model.resume(data[data.ds.dt.dayofyear <= 31], config)
+        model.resume(data[data.ds.dt.day_of_year <= 31], config)
     with pytest.raises(ValueError, match="checkpoint origin"):
         model.refresh(batch.groupby("unique_id").tail(11), config)
     with pytest.raises(ValueError, match="available_at|released"):
@@ -210,7 +210,7 @@ def test_continuation_rejects_unsafe_batches(client):
         )
     with pytest.raises(ValueError, match="lead 4"):
         model.refresh(
-            batch.assign(weight=(batch.ds.dt.dayofyear <= 34).astype(float)),
+            batch.assign(weight=(batch.ds.dt.day_of_year <= 34).astype(float)),
             config,
             sample_weight="weight",
         )
@@ -220,7 +220,7 @@ def test_continuation_rejects_unsafe_batches(client):
 @pytest.mark.parametrize("strategy", ["direct", "recursive"])
 def test_worker_replay_matches_weighted_resume(client, tmp_path, strategy):
     data = _data()
-    train = data.ds.dt.dayofyear <= 32
+    train = data.ds.dt.day_of_year <= 32
     config = dataclasses.replace(
         _config(client),
         strategy=strategy,
@@ -248,7 +248,7 @@ def test_worker_replay_matches_weighted_resume(client, tmp_path, strategy):
 
 def test_worker_replay_requires_unchanged_boundary(client):
     data = _data()
-    train = data.ds.dt.dayofyear <= 32
+    train = data.ds.dt.day_of_year <= 32
     config = _config(client)
     saved = fit_distributed(data[train], config, horizon=(2, 4))
     end = data.ds == saved.origin - _DAY

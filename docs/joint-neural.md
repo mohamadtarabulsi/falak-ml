@@ -54,7 +54,7 @@ times as much as one at the west shop.
 ```python
 first = dates[-4]
 train = data[data.ds < first].copy()
-train["cost"] = np.where(train.ds.dt.dayofweek >= 5, 2.0, 1.0)
+train["cost"] = np.where(train.ds.dt.day_of_week >= 5, 2.0, 1.0)
 check = data[data.ds >= first].copy()
 check["priority"] = np.where(check.unique_id == "east", 3.0, 1.0)
 weighted = recipe.fit(

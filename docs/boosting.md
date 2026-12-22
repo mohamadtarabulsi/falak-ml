@@ -32,7 +32,7 @@ sales = pd.concat(
             {
                 "unique_id": store,
                 "ds": days,
-                "y": base + 6 * (days.dayofweek >= 5) + np.arange(120) % 3,
+                "y": base + 6 * (days.day_of_week >= 5) + np.arange(120) % 3,
                 "available_at": days + pd.Timedelta(18, "h"),
                 "region": region,
                 "importance": weight,
@@ -219,7 +219,7 @@ stays fixed. To include all three, extend the example above.
 
 ```python
 def campaign(dates):
-    return np.where(dates.dt.dayofweek >= 5, "weekend", "regular")
+    return np.where(dates.dt.day_of_week >= 5, "weekend", "regular")
 
 
 stores = sales.assign(

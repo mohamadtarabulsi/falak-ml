@@ -156,7 +156,7 @@ def test_known_future_lead_policy_and_past_features():
     """Allows a disabled lead while rejecting unannounced active inputs."""
     train, fresh = _split()
     both = pd.concat([train, fresh])
-    both["offer"] = both.ds.dt.dayofweek
+    both["offer"] = both.ds.dt.day_of_week
     both["known_at"] = both.ds - 5 * _DAY
     both["signal"] = both.y / 2
     train = both[both.ds < fresh.ds.min()]

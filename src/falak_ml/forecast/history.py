@@ -6,6 +6,7 @@ import dataclasses
 import pandas as pd
 
 from falak_ml.forecast import _calendar_errors
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast import resampling
@@ -64,7 +65,7 @@ def _infer(frame):
     """Uses one long series as a proposal, checked later against every ID."""
     counts = frame.groupby("unique_id").size()
     dates = frame.loc[frame["unique_id"] == counts.idxmax(), "ds"]
-    inferred = pd.infer_freq(dates) if len(dates) >= 3 else None
+    inferred = _frequencies.infer(dates) if len(dates) >= 3 else None
     if inferred is None:
         raise ValueError(
             "Cannot infer frequency. Set freq explicitly and supply "
