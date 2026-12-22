@@ -81,3 +81,18 @@ def test_last_day_that_ends_in_the_morning_does_not_count():
     assert _told(check, "actuals of 2025-07-31, since they end at 05:00")
     whole = check_forecasts(plan, raw, combine="sum")
     assert whole.table.loc[0, "forecasts"] == 20
+
+
+def test_short_last_day_belongs_to_its_month():
+    dates = pd.date_range("2025-01-01", "2025-12-31", name="Date")
+    raw = pd.concat(
+        [pd.DataFrame({"Date": dates + pd.Timedelta(h, "h")}) for h in (9, 17)]
+    )
+    raw = raw[raw["Date"] < "2025-12-31 15:00"].assign(Sales=1.0)
+    months = pd.date_range("2025-01-01", periods=12, freq="MS")
+    plan = pd.DataFrame(
+        {"Month": months, "Forecast": 2.0 * months.days_in_month}
+    )
+    check = check_forecasts(plan, raw, combine="sum")
+    # Only the last afternoon has no sale.
+    assert check.table.loc[0, ["forecasts", "error"]].tolist() == [12, 1]

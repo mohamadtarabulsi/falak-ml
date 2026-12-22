@@ -151,7 +151,7 @@ def _combined(forecasts, known, name, freq: str, way: str, notes):
     """Gives each period of the forecasts one outcome made of many."""
     known = known.sort_values("ds", kind="stable")
     own = _past_detail.calendar(known)
-    if _frequencies.spacing(freq) >= _DAY:
+    if _frequencies.spacing(freq) == _DAY:
         known = _past_faults.drop_cut_days(known, notes)
     known = _by_day(known, freq)
     rows = forecasts[["item", "ds"]].dropna()
