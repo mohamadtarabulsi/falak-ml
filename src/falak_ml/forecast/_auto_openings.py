@@ -13,6 +13,8 @@ from falak_ml.forecast._cleaning_work import day
 
 # Time without a value on a weekday that shows a change of habits.
 _PAUSE = pd.Timedelta(28, "D")
+# Time in which such a change still spoils a forecast.
+_LATELY = pd.Timedelta(52 * 7, "D")
 # A shortened series must last so many horizons, one of them for a test, and
 # so many weeks.
 _HORIZONS, _WEEKS = 2, 2
@@ -31,7 +33,7 @@ def _since(data: pd.DataFrame) -> pd.DataFrame:
     first, last = span.transform("min"), span.transform("max")
     weekday = rows.groupby(["unique_id", "weekday"])["ds"]
     before = weekday.shift().fillna(first)
-    recent = rows["ds"] > last - opening.RECENT
+    recent = rows["ds"] > last - _LATELY
     # Sundays before Christmas come back every year, so they are not new.
     rare = weekday.cumcount() < weekday.cumcount(ascending=False) + 1
     new = rows[recent & rare & (rows["ds"] - before > _PAUSE)]

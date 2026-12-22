@@ -201,6 +201,9 @@
   `statsforecast`, `toto` and `spark` still install pandas 2.
 - With pandas 3, editing a table after `fit_polars` no longer changes the
   forecasts of the model.
+- Automatic mode forecasts new opening days right up to a year after a shop
+  began to open on them. Until now, a shop that opened on Sundays 14 weeks ago
+  got Sunday forecasts up to 80% too high.
 
 ## 0.7.0
 

@@ -45,8 +45,10 @@ def _rows(keep, freq="D", periods=300, name="A"):
     return pd.DataFrame({"unique_id": name, "ds": dates[keep(dates)], "y": 1.0})
 
 
-def test_new_sundays_do_not_spoil_the_forecast():
-    rows, truth, first = _shops(6)
+@pytest.mark.parametrize("weeks", [6, 16, 30])
+def test_new_sundays_do_not_spoil_the_forecast(weeks):
+    """The weeks before them still count long after the change."""
+    rows, truth, first = _shops(weeks)
     result = _run(rows)
     errors = result.forecast.merge(truth, on=["Date", "Store"])
     errors = errors["forecast"] / errors["Sales"] - 1
@@ -142,8 +144,6 @@ def test_new_weekdays_are_named(freq):
         lambda d: d.day_of_week < 6,
         # One Sunday before a holiday is no habit.
         lambda d: (d.day_of_week < 6) | (d == "2025-10-05"),
-        # Open for longer than habits are looked at.
-        lambda d: (d.day_of_week < 6) | (d >= "2025-07-01"),
         # Two Sundays were closed for repairs.
         lambda d: ~d.isin(pd.to_datetime(["2025-09-07", "2025-09-14"])),
     ],
@@ -151,6 +151,15 @@ def test_new_weekdays_are_named(freq):
 def test_other_calendars_keep_all_rows(keep):
     rows = _rows(keep)
     assert openings.cut(rows, "D", 7)[0] is rows
+
+
+@pytest.mark.parametrize(
+    "start, kept", [("2025-07-01", False), ("2025-05-01", True)]
+)
+def test_a_change_more_than_a_year_ago_keeps_all_rows(start, kept):
+    """A model has seen enough Sundays by then to know them."""
+    rows = _rows(lambda d: (d.day_of_week < 6) | (d >= start), periods=500)
+    assert (openings.cut(rows, "D", 7)[0] is rows) == kept
 
 
 @pytest.mark.parametrize(
