@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from falak_ml.assistant import _forecasts
+from falak_ml.assistant import _results
 from tests import assistant_work as work
 
 
@@ -28,6 +29,21 @@ def test_a_forecast_answers_with_report_table_and_files(run):
     assert "forecast_by_series" not in found
     folder = pathlib.Path(found["folder"])
     assert {path.name for path in folder.iterdir()} == set(run["files"])
+
+
+def test_a_saved_report_gives_advice_that_the_tools_can_follow(run):
+    folder = pathlib.Path(run["from_file"]["folder"])
+    files = {
+        name: str(folder / name) for name in ("report.txt", "settings.json")
+    }
+    saved = (folder / "report.txt").read_text(encoding="utf-8")
+    assert "pass it to advanced" in saved.replace("\n", " ")
+    answer = _results.show(files, "report.txt", None, 0)
+    report = answer["from_file"]["report.txt"]
+    assert report == run["from_file"]["report"]
+    assert "forecast_with_settings" in answer["next"]
+    settings = _results.show(files, "settings.json", None, 0)
+    assert "next" not in settings
 
 
 def test_the_user_hears_which_model_is_done(tmp_path):

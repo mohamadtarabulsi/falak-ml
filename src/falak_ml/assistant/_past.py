@@ -152,7 +152,8 @@ def _foreign(guess, real, given, options) -> past_forecasts.ForecastCheck:
 
 def _summary(result: past_forecasts.ForecastCheck) -> dict[str, Any]:
     """Shows the report, the items with most error and the largest misses."""
-    parts = {"report": _words.lines(result.report())}
+    report = _words.for_tools(result.report())
+    parts = {"report": _words.lines(report)}
     several = len(result.table) > 1
     if several:
         parts["forecasters"] = _texts.table(result.table)

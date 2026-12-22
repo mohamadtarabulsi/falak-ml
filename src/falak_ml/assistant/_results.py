@@ -11,6 +11,11 @@ from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
 from falak_ml.tables import _columns
 
+_NEXT = (
+    "To change a choice, call forecast_with_settings with this folder as "
+    "settings, and with changes."
+)
+
 
 def _text(path: str) -> str:
     """Reads a report or a settings file."""
@@ -53,7 +58,11 @@ def show(
     own = {"files": list(files)}
     folder = {"folder": str(pathlib.Path(files[file]).parent)}
     if not file.endswith(".csv"):
-        return {**own, "from_file": {**folder, file: _text(files[file])}}
+        text = _text(files[file])
+        if file == "report.txt":
+            text = _words.for_tools(text).rstrip()
+            own |= {"next": _NEXT} if "settings.json" in files else {}
+        return {**own, "from_file": {**folder, file: text}}
     rows = _matching(_files.read(files[file]), only or {})
     rows = _columns.convert(rows)
     parts = {file: _texts.table(rows, start=start)}

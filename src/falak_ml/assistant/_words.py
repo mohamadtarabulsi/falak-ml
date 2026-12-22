@@ -24,6 +24,16 @@ _UNSEEN = ("Cc", "Cf", "Co", "Cs", "Cn")
 _BLANK = re.compile(
     "[\u034f\u115f\u1160\u3164\uffa0\ufe00-\ufe0f\U000e0100-\U000e01ef]"
 )
+# Advice for readers who use Python, and the same in words of the tools.
+_ADVICE = (
+    (r"(?ms)^Next: .*?(\n\n|\Z)", ""),
+    (r"Call fit with (\w+)=(\d+)", r'Pass changes={"\1": \2}'),
+    (
+        r"Pass the rows after training as test, once, at the very end\.",
+        "Call check_forecast once the real values are in.",
+    ),
+    (r"\b(item|made|model)=(?![\w\"'\[])", r'columns={"\1": "..."}'),
+)
 
 
 def _seen(text: str) -> str:
@@ -52,6 +62,13 @@ def lines(text: str) -> str:
             rows[-1] = CUT
             break
     return "\n".join(rows)
+
+
+def for_tools(text: str) -> str:
+    """Rewrites advice for Python so that an assistant can follow it."""
+    for pattern, words in _ADVICE:
+        text = re.sub(pattern, words, text)
+    return text
 
 
 def _key(text: Any, longest: int) -> str:

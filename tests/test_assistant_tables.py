@@ -14,6 +14,7 @@ from falak_ml.assistant import _look
 from falak_ml.assistant import _results
 from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
+from falak_ml.forecast import _trust_checks
 
 
 def test_a_table_is_cut_with_a_note():
@@ -71,6 +72,32 @@ def test_reports_keep_their_lines_and_lose_unseen_characters():
     long = _words.lines("a line\n" * 100_000)
     assert len(long) < 17_000 and long.endswith(_words.CUT)
     assert not _words.lines("a line\n" * 2000).endswith(_words.CUT)
+
+
+@pytest.mark.parametrize(
+    "said, wanted",
+    [
+        (
+            "  Next: Call fit with calibration_windows=7 or more.",
+            '  Next: Pass changes={"calibration_windows": 7} or more.',
+        ),
+        (
+            "Set made= or ahead= if that is wrong",
+            'Set columns={"made": "..."} or ahead= if that is wrong',
+        ),
+        (
+            "5%.\n\nNext: Edit settings.json and pass\nit.\n\nTrust: 1 passed",
+            "5%.\n\nTrust: 1 passed",
+        ),
+        ("Name them with item=.", 'Name them with columns={"item": "..."}.'),
+        ('Pass combine="sum"', 'Pass combine="sum"'),
+    ],
+)
+def test_advice_names_the_options_of_the_tools(said, wanted):
+    assert _words.for_tools(said) == wanted
+    # No tool takes rows that are kept back for a last test.
+    step = _trust_checks.final_look(None, None, None, None).next_step
+    assert "Call check_forecast" in _words.for_tools(step)
 
 
 def test_a_column_is_found_by_the_name_it_was_shown_with():

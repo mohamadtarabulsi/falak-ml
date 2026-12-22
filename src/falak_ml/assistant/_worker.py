@@ -181,7 +181,7 @@ def _explained(error: Exception) -> str:
     if isinstance(error, (MemoryError, process.BrokenProcessPool)):
         return _runs.MEMORY
     if isinstance(error, (ValueError, OSError)) and str(error):
-        return str(error)
+        return _words.for_tools(str(error))
     traceback.print_exception(error)
     kind = type(error).__name__
     return f"Falak ML failed with {kind}. The log of the server says more"
