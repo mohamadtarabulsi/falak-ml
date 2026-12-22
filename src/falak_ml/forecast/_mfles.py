@@ -1,4 +1,7 @@
-# SPDX-License-Identifier: SUL-1.0
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
+# Adapted from StatsForecast 2.1.1, Copyright 2022 Nixtla.
+# python/statsforecast/mfles.py (set_fourier, MFLES.fit)
+# Changes: only the harmonics per period and the late level updates are used.
 """Boosts seasonal, trend, covariate and level components of one series."""
 
 from collections import abc
@@ -22,12 +25,22 @@ def cycles(periods: abc.Sequence[int]) -> tuple[int, ...]:
     return result
 
 
+def _nonnegative(value, name):
+    """Checks a count that may be zero."""
+    if (
+        not isinstance(value, numbers.Integral)
+        or isinstance(value, (bool, np.timedelta64))
+        or value < 0
+    ):
+        raise ValueError(f"{name} must be a nonnegative integer")
+
+
 @dataclasses.dataclass(frozen=True)
 class Settings:
     """Specifies one point in the MFLES parameter grid."""
 
     rounds: int = 8
-    fourier_order: int = 3
+    fourier_order: int | None = 3
     changepoints: int = 6
     trend_rate: float = 0.7
     seasonal_rate: float = 0.8
@@ -36,17 +49,15 @@ class Settings:
     alpha: float = 0.3
     multiplicative: bool = False
     robust: bool = False
+    level_after: int = 0
 
     def __post_init__(self):
         """Allows zero shrinkage to disable individual components."""
         _validation.positive(self.rounds, "rounds")
-        _validation.positive(self.fourier_order, "fourier_order")
-        if (
-            not isinstance(self.changepoints, numbers.Integral)
-            or isinstance(self.changepoints, (bool, np.timedelta64))
-            or self.changepoints < 0
-        ):
-            raise ValueError("changepoints must be a nonnegative integer")
+        if self.fourier_order is not None:
+            _validation.positive(self.fourier_order, "fourier_order")
+        _nonnegative(self.changepoints, "changepoints")
+        _nonnegative(self.level_after, "level_after")
         if not isinstance(self.multiplicative, bool) or not isinstance(
             self.robust, bool
         ):
@@ -70,6 +81,8 @@ class Settings:
 
 def _fourier(time, period, order):
     """Builds up to order harmonics, excluding aliases and zero sine terms."""
+    if order is None:
+        order = 5 if period < 10 else 10 if period < 70 else 15
     degree = min(period // 2, order)
     angles = np.outer(
         time % period, np.arange(1, degree + 1) * (2 * np.pi / period)
@@ -95,6 +108,12 @@ def _trends(time, size, changepoints):
         yield np.column_stack((line, np.maximum(0, trend - knot / size)))
 
 
+def _solvable(matrix, size):
+    """Adds the least-squares solution, which every pass uses again."""
+    cutoff = max(size, matrix.shape[1]) * np.finfo(float).eps
+    return matrix, np.linalg.pinv(matrix[:size], rcond=cutoff)
+
+
 def _exogenous(known, size):
     """Centers and scales using the training window alone."""
     if known.shape[1] == 0:
@@ -104,7 +123,9 @@ def _exogenous(known, size):
     if not mask.any():
         return None
     features = known[:, mask] - known[:size, mask].mean(axis=0)
-    return np.column_stack((np.ones(len(known)), features / scale[mask]))
+    return _solvable(
+        np.column_stack((np.ones(len(known)), features / scale[mask])), size
+    )
 
 
 def _loss(errors, limit):
@@ -116,11 +137,12 @@ def _loss(errors, limit):
     return clipped @ (2 * absolute - clipped)
 
 
-def _project(matrix, target, limit):
+def _project(component, target, limit):
     """Fits a component by least squares, with optional Huber reweighting."""
-    inputs = matrix[: len(target)]
-    coefficients = np.linalg.lstsq(inputs, target, rcond=None)[0]
+    matrix, solution = component
+    coefficients = solution @ target
     if limit is not None:
+        inputs = matrix[: len(target)]
         for _ in range(5):
             error = np.abs(target - inputs @ coefficients)
             weights = np.sqrt(limit / np.maximum(limit, error))
@@ -145,9 +167,12 @@ def _boost(target, known, periods, settings):
     fit = np.full(len(time), np.median(target))
     if np.ptp(target) == 0:
         return fit[size:]
-    trends = tuple(_trends(time, size, settings.changepoints))
+    trends = tuple(
+        _solvable(lines, size)
+        for lines in _trends(time, size, settings.changepoints)
+    )
     seasonal = tuple(
-        _fourier(time, period, settings.fourier_order)
+        _solvable(_fourier(time, period, settings.fourier_order), size)
         for period in periods
         if size >= 2 * period
     )
@@ -158,17 +183,17 @@ def _boost(target, known, periods, settings):
         limit = max(2 * deviation, 1e-8)
     loss = _loss(target - fit[:size], limit)
 
-    def update(rate, matrices):
+    def update(rate, components):
         """Learns from the current residual, accepting only improvements."""
         nonlocal loss
         if rate == 0:
             return
         residual = target - fit[:size]
-        if matrices is None:
+        if components is None:
             candidates = (_smooth(residual, limit, settings.alpha, horizon),)
         else:
             candidates = (
-                _project(matrix, residual, limit) for matrix in matrices
+                _project(component, residual, limit) for component in components
             )
         best = None
         for candidate in candidates:
@@ -180,13 +205,16 @@ def _boost(target, known, periods, settings):
         if best is not None:
             fit[:] += best
 
-    for index in range(settings.rounds):
+    # A level that starts early absorbs cycles that have not been fitted yet.
+    wait = settings.level_after * max(1, len(seasonal))
+    for index in range(settings.rounds + wait):
         if seasonal:
             update(settings.seasonal_rate, (seasonal[index % len(seasonal)],))
         update(settings.trend_rate, trends)
         if external is not None:
             update(settings.exogenous_rate, (external,))
-        update(settings.level_rate, None)
+        if index >= wait:
+            update(settings.level_rate, None)
     return fit[size:]
 
 

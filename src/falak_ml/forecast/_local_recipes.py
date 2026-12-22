@@ -37,6 +37,11 @@ _STATE_FACTORIES = {
     "sarimax": state_space.sarimax,
     "state_space_arima": state_space.state_space_arima,
 }
+_FACTORIES = {
+    **_STATE_FACTORIES,
+    "mfles": mfles,
+    "auto_mfles": _recipe_settings.searched_seasons,
+}
 
 
 def _fields(function):
@@ -367,10 +372,8 @@ def _build(name, options):
     if name == "pretrained":
         return catalog.pretrained(options["variant"])
     _convert(name, options)
-    if name in _STATE_FACTORIES:
-        return _STATE_FACTORIES[name](**options)
-    if name == "mfles":
-        return mfles(**options)
+    if name in _FACTORIES:
+        return _FACTORIES[name](**options)
     if name not in ALLOWED:
         raise ValueError("Unknown local model")
     return catalog.model(name, **options)

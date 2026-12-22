@@ -19,18 +19,40 @@ from falak_ml.forecast import _validation
 _METRICS = ("smape", "mape", "mae", "mse", "rmse")
 
 
+def _both_scales(*candidates):
+    """Tries every candidate on the original and on the log scale."""
+    return tuple(
+        _mfles.Settings(multiplicative=logged, **settings)
+        for logged in (False, True)
+        for settings in candidates
+    )
+
+
+# Saved forecasts from before the search depended on the periods.
+FIRST_GRID = _both_scales(
+    {"changepoints": 0, "level_rate": 0, "rounds": 4},
+    {},
+    {"trend_rate": 0.2, "alpha": 0.7, "robust": True},
+)
+
+
+def _default_grid(periods):
+    """Compares a line with a slow, a fast and a robust level."""
+    if not periods:
+        # On 360 weekly M4 series, trend breaks had 3% less error than a line.
+        return FIRST_GRID
+    line = {"changepoints": 0, "fourier_order": None}
+    level = {**line, "level_after": 2}
+    return _both_scales(
+        {**line, "level_rate": 0, "rounds": 4},
+        {**level, "alpha": 2 / (min(periods, default=12) + 1)},
+        {**level, "trend_rate": 0.2, "alpha": 0.7},
+        {**level, "robust": True},
+    )
+
+
 def _grid(config):
     """Freezes candidate settings in deterministic tie-breaking order."""
-    if config is None:
-        return tuple(
-            _mfles.Settings(multiplicative=logged, **settings)
-            for logged in (False, True)
-            for settings in (
-                {"changepoints": 0, "level_rate": 0, "rounds": 4},
-                {},
-                {"trend_rate": 0.2, "alpha": 0.7, "robust": True},
-            )
-        )
     fields = {field.name for field in dataclasses.fields(_mfles.Settings)}
     if (
         not isinstance(config, abc.Mapping)
@@ -199,7 +221,7 @@ def mfles(
     periods: abc.Sequence[int] = (),
     *,
     rounds: int = 8,
-    fourier_order: int = 3,
+    fourier_order: int | None = 3,
     changepoints: int = 6,
     trend_rate: float = 0.7,
     seasonal_rate: float = 0.8,
@@ -208,6 +230,7 @@ def mfles(
     alpha: float = 0.3,
     multiplicative: bool = False,
     robust: bool = False,
+    level_after: int = 0,
 ) -> _Model:
     """Creates a fixed MFLES specification for predict, backtest or run.
 
@@ -216,6 +239,7 @@ def mfles(
             until at least two cycles are present.
         rounds: Number of boosting passes, rotating through seasonal periods.
         fourier_order: Maximum harmonics per cycle up to its Nyquist frequency.
+            None takes 5 below a period of 10, 10 below 70 and 15 from there.
         changepoints: Number of possible trend breaks to compare per round.
             Set to zero for a single line.
         trend_rate: Trend update weight in [0, 1]. Zero skips trend updates.
@@ -225,6 +249,8 @@ def mfles(
         alpha: Smoothing coefficient in (0, 1].
         multiplicative: Fit in log space. Requires strictly positive history.
         robust: Use Huber loss and reweighting for outlying residuals.
+        level_after: Extra passes per period, before all others, that leave
+            the level alone. The seasons then fit first.
 
     Returns:
         A local forecaster that fits each history independently.
@@ -240,6 +266,7 @@ def mfles(
         alpha=alpha,
         multiplicative=multiplicative,
         robust=robust,
+        level_after=level_after,
     )
     return _Model(_mfles.cycles(periods), (settings,))
 
@@ -263,8 +290,9 @@ def auto_mfles(
         step: Distance between inner origins. Defaults to test_size.
         metric: Minimize average window smape, mape, mae, mse or rmse.
         config: Grid of mfles keyword settings mapped to candidate sequences.
-            By default compare linear, piecewise and robust variants, also
-            considering log versions for strictly positive series.
+            By default compare a line alone, a slow level, a fast level and
+            a robust fit, on a log scale too for strictly positive series.
+            Without periods, some of them allow trend breaks.
 
     Returns:
         A reusable model. Its selection method reports inner scores given a
@@ -282,4 +310,6 @@ def auto_mfles(
         None if step is None else _validation.positive(step, "step"),
         metric,
     )
-    return _Model(_mfles.cycles(periods), _grid(config), search)
+    periods = _mfles.cycles(periods)
+    grid = _default_grid(periods) if config is None else _grid(config)
+    return _Model(periods, grid, search)

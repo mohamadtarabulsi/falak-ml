@@ -15,7 +15,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`auto_arima`](../../src/falak_ml/forecast/arima.py#L287) | Selects a parsimonious ARIMA by historical multi-step absolute error. |
 | [`auto_ces`](../../src/falak_ml/forecast/smoothing.py#L242) | Selects nonseasonal, simple, partial or full complex smoothing. |
 | [`auto_ets`](../../src/falak_ml/forecast/smoothing.py#L185) | Selects the lowest penalized likelihood ETS structure per series. |
-| [`auto_mfles`](../../src/falak_ml/forecast/mfles.py#L247) | Selects MFLES settings separately per series at each outer origin. |
+| [`auto_mfles`](../../src/falak_ml/forecast/mfles.py#L274) | Selects MFLES settings separately per series at each outer origin. |
 | [`auto_tabular`](../../src/falak_ml/forecast/tabular.py#L135) | Selects and refits pooled regressors using rolling validation. |
 | [`auto_theta`](../../src/falak_ml/forecast/theta.py#L342) | Fits Theta per series at each origin in predict, run or backtest. |
 | [`backtest_class_paths`](../../src/falak_ml/forecast/fitted_classification.py#L213) | Refits at each historical origin, using fit_classification options. |
@@ -71,7 +71,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`load_joint_neural`](../../src/falak_ml/forecast/joint_neural.py#L388) | Restores a predictor on CPU from FittedJointNeural.save. |
 | [`load_neural`](../../src/falak_ml/forecast/neural.py#L323) | Loads a local neural checkpoint written by FittedNeural.save. |
 | [`masked_tabular`](../../src/falak_ml/forecast/masked_tabular.py#L122) | Creates a pooled direct model with randomized lead masking for run(). |
-| [`mfles`](../../src/falak_ml/forecast/mfles.py#L198) | Creates a fixed MFLES specification for predict, backtest or run. |
+| [`mfles`](../../src/falak_ml/forecast/mfles.py#L220) | Creates a fixed MFLES specification for predict, backtest or run. |
 | [`mix_samples`](../../src/falak_ml/forecast/joint.py#L118) | Draws a mixture of whole paths, preserving each model's dependence. |
 | [`mixed_run`](../../src/falak_ml/forecast/mixed.py#L167) | Fits and scores native calendars over matching forecast spans. |
 | [`MixedRun`](../../src/falak_ml/forecast/mixed.py#L26) | Backtest, leaderboard and future rows with a frequency column. |

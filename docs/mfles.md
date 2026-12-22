@@ -54,9 +54,39 @@ assigns zero error when both values are zero. Compare models using the
 outer leaderboard since the inner scores guided selection.
 
 Every entry in `config` specifies alternative values of one keyword of
-`mfles`. The search evaluates every combination. Omit `config` to try
-linear, piecewise and robust variants, plus log-scale variants on strictly
-positive series. The winner is refit using the full released prefix.
+`mfles`. The search evaluates every combination. The winner is refit using
+the full released prefix.
+
+Omit `config` to compare four settings, each also on a log scale when the
+series is strictly positive.
+
+- A line and the seasons, without a level that moves.
+- A slow level with `alpha=2 / (p + 1)`, where `p` is the shortest period.
+- A fast level with `alpha=0.7`.
+- A robust fit for series with wild readings.
+
+All four use one straight trend, `fourier_order=None` and, where the level
+moves, `level_after=2`. To try trend breaks as well, pass
+`config={"changepoints": [0, 6], "fourier_order": [None], "level_after": [2]}`.
+
+## Compared with StatsForecast
+
+StatsForecast has an [AutoMFLES](statsforecast-models.md) of its own. The table
+shows the mean absolute scaled error of both on randomly picked series of the
+M4 competition, over the competition's horizon, and on 12 forecast dates of two
+single series. Lower is better. Both searches use two inner windows.
+
+| Data | `auto_mfles` | `AutoMFLES` |
+| --- | ---: | ---: |
+| 240 quarterly | 1.27 | 1.40 |
+| 240 monthly | 1.05 | 1.01 |
+| 120 daily | 1.06 | 1.10 |
+| 80 hourly, daily and weekly cycle | 1.88 | 2.04 |
+| Half-hourly electricity demand | 0.29 | 0.30 |
+| Weekly gasoline | 1.33 | 1.63 |
+
+On monthly series also try
+`forecast.statsforecast_model(AutoMFLES(test_size=12, season_length=12))`.
 
 ## What each round fits
 
@@ -67,13 +97,17 @@ training loss. Each pass fits the remaining errors in this order.
 1. Fit Fourier terms for one period. For hourly data, use `(24, 168)` for
    daily and weekly effects. Each pass rotates to the next period with two
    complete cycles of history. Set `rounds` high enough to visit each cycle.
+   `fourier_order=None` takes 5 harmonics for periods below 10, 10 below 70
+   and 15 from there.
 2. Compare a line against continuous trends with one slope change each.
    Additional passes can capture additional breaks. Use `changepoints=0`
    for a single line.
 3. Regress on known covariates standardized using training rows only.
 4. Smooth the residuals exponentially with coefficient `alpha`. Each
    observation updates the next fitted value. Future steps share the final
-   smoothed level.
+   smoothed level. With several periods the level can mistake a cycle that is
+   still waiting for its turn for a real change. `level_after=2` first makes
+   two extra passes per period without this step.
 
 Set any component weight (`seasonal_rate`, `trend_rate`, `exogenous_rate`,
 `level_rate`) to zero to skip that update. `robust=True` uses Huber loss,

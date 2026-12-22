@@ -4,6 +4,7 @@
 import dataclasses
 
 from falak_ml.forecast import catalog
+from falak_ml.forecast.mfles import FIRST_GRID
 
 
 def bats(fields):
@@ -30,18 +31,31 @@ def boosted_seasons(recipe):
     """Describes fixed settings or the default automatic search grid."""
     if recipe.search is None:
         (fixed,) = recipe.grid
-        return "mfles", dict(
-            periods=recipe.periods, **dataclasses.asdict(fixed)
-        )
-    if recipe.grid != catalog.auto_mfles().grid:
-        raise ValueError("Custom MFLES search grids are unsupported")
-    return "auto_mfles", {
+        fields = dataclasses.asdict(fixed)
+        if not fixed.level_after:
+            # Files from before this setting existed don't hold it.
+            del fields["level_after"]
+        return "mfles", dict(periods=recipe.periods, **fields)
+    options = {
         "periods": recipe.periods,
         "test_size": recipe.search.width,
         "windows": recipe.search.windows,
         "step": recipe.search.stride,
         "metric": recipe.search.metric,
     }
+    if recipe.grid == FIRST_GRID:
+        return "auto_mfles", options
+    if recipe.grid != catalog.auto_mfles(recipe.periods).grid:
+        raise ValueError("Custom MFLES search grids are unsupported")
+    return "auto_mfles", dict(options, config=None)
+
+
+def searched_seasons(**options):
+    """Restores an automatic search, or the first grid for an older file."""
+    recipe = catalog.auto_mfles(**options)
+    if "config" in options:
+        return recipe
+    return dataclasses.replace(recipe, grid=FIRST_GRID)
 
 
 def direction(recipe):

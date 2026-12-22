@@ -88,6 +88,15 @@ under the [Apache License, Version 2.0](LICENSES/Apache-2.0.txt). Falak estimate
 scales separately by series and lead, normalizes large values and returns
 a long Polars table.
 
+## StatsForecast 2.1.1
+
+Copyright 2022 Nixtla
+
+`src/falak_ml/forecast/_mfles.py` adapts the number of harmonics per period
+in [`set_fourier`](https://github.com/Nixtla/statsforecast/blob/v2.1.1/python/statsforecast/mfles.py)
+and the late start of the residual smoothing in `MFLES.fit` of the same file.
+Falak waits a number of passes per period that the caller can set.
+
 ## Darts 0.48.1
 
 Copyright 2019 Unit8 SA

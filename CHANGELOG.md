@@ -59,6 +59,11 @@
 - Automatic mode now gives a range on short histories when the table has 50
   series or more. The report says on how many errors a range rests when they
   come from a single past date.
+- `auto_mfles` fits several seasons much better: the number of harmonics follows
+  the length of each period, and the level waits until the seasons are fitted.
+  The mean scaled error on half-hourly electricity demand falls from 1.01 to
+  0.29. `mfles` has a new setting `level_after` and accepts
+  `fourier_order=None`, and saved models keep their forecasts.
 
 ## 0.7.0
 
