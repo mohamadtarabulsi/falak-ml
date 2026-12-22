@@ -146,5 +146,12 @@ in a comparison and a search, including RMSE, WAPE and sMAPE.
   improvement. The search checks the budget between candidates. A running
   fit and the final refit can extend beyond the budget. Read `result.search`
   to see how many candidates finished and why the search stopped.
+- Pass `on_error="skip"` to go on when a candidate fails in a validation
+  window, for example because its longest lag needs more rows than one series
+  has. `result.failures` lists its name, stage, error type and message, as
+  [`tune`](tuning.md#isolating-candidate-failures) does. Each candidate then
+  builds its own features, so a search over many models with equal lags takes
+  longer. The search raises if every candidate fails, and so does the winner
+  if it fails on the holdout or in its final fit.
 
 See [Polars forecasting](polars-run.md) for input formats and feature roles.

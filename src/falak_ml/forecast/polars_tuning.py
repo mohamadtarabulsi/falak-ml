@@ -8,6 +8,7 @@ import copy
 import dataclasses
 from typing import Any, TYPE_CHECKING
 
+from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _types
 from falak_ml.forecast import (
     _polars_categories,
@@ -55,6 +56,7 @@ class PolarsTuningResult:
         holdout: Winner's scores on the reserved origins, if requested.
         holdout_predictions: Rolling forecasts on those origins.
         parameters: Sampled parameters keyed by adaptive candidate name.
+        failures: One row per skipped candidate with stage and message.
     """
 
     fitted: PolarsFitted | CategoricalPolars
@@ -66,6 +68,9 @@ class PolarsTuningResult:
     holdout_predictions: pl.DataFrame | None = None
     parameters: dict[str, dict[str, Any]] = dataclasses.field(
         default_factory=dict
+    )
+    failures: pl.DataFrame = dataclasses.field(
+        default_factory=_polars_search.failure_table
     )
 
     _holdout_step: int | None = dataclasses.field(default=None, repr=False)
@@ -206,6 +211,7 @@ def tune_polars(
     storage: Any = None,
     study_name: str | None = None,
     resume: bool = False,
+    on_error: str = "raise",
     **options: Any,
 ) -> PolarsTuningResult:
     """Select a Polars regressor on historical forecasts and refit the winner.
@@ -247,6 +253,8 @@ def tune_polars(
         storage: Optional Optuna backend or database URL for persistence.
         study_name: Unique name for this validation problem with storage.
         resume: Re-evaluate prior winners before suggesting more trials.
+        on_error: Raise on failures, or "skip" a candidate that fails in a
+            validation window and list it in failures.
         **options: Shared fit_polars options. The fitted and keep_last_n
             controls apply only to the final fit.
 
@@ -272,6 +280,7 @@ def tune_polars(
             raise ValueError("Use callable loss with default ranking settings")
         keys = ["loss"]
     budget = _budget.Budget(time_limit, patience, keys)
+    failures = errors.policy(on_error)
     final = {
         key: options.pop(key)
         for key in ("fitted", "keep_last_n")
@@ -337,8 +346,9 @@ def tune_polars(
         objective,
         loss,
         leads[-1],
+        failures,
     )
-    leaderboard = engine.concat(board).sort(keys, maintain_order=True)
+    leaderboard = _polars_search.ranking(board, keys, failures)
     best = leaderboard["model"][0]
     holdout_scores = holdout_predictions = None
     if holdout is not None:
@@ -364,5 +374,6 @@ def tune_polars(
         holdout_scores,
         holdout_predictions,
         parameters,
+        _polars_search.failure_table(failures),
         _holdout_step=step,
     )

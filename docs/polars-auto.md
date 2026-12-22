@@ -73,6 +73,8 @@ winner in `holdout_predictions`.
 - Without a budget, candidates using shared feature settings reuse fold
   designs. With `time_limit` or `patience`, selection checks the budget
   after each candidate. A running fit and the final refit can finish later.
+- `on_error="skip"` leaves out candidates that fail and lists them in
+  [`result.failures`](polars-tuning.md#control-the-search).
 
 See [Polars tuning](polars-tuning.md) for direction penalties, evaluation
 schedules and custom estimators, and [Polars forecasting](polars-run.md)
