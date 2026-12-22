@@ -163,6 +163,7 @@
   fix instead of stopping the run.
 - The public API has types for editors and type checkers, and [the install
   guide](docs/install.md) starts from a computer without Python.
+- Polars 2 and Optuna 5 are supported.
 
 ## 0.6.0
 

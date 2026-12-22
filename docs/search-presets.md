@@ -33,7 +33,7 @@ print(future)
 ```
 
 Set `sampler="tpe"` for a separate adaptive Optuna study per family. Install
-`pip install "optuna>=4,<5"` first. The default random sampler uses NumPy
+`pip install "optuna>=4,<6"` first. The default random sampler uses NumPy
 alone to draw from the same ranges, with logarithmic sampling for scale
 parameters such as Ridge's penalty. Both use a total trial budget and visit
 families in order, returning to the first after each round. Allow at least
