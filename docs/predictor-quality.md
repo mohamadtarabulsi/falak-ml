@@ -115,6 +115,17 @@ five. All dates use the observations released by then. Each date counts
 once across series. A staggered predictor applies the same rules within
 each group.
 
+## Set a time limit
+
+`fit(history, preset="high_quality", time_limit=120)` starts no further model
+after two minutes of validation. A model that is already running can finish,
+and calibration and the final fits come on top. With a limit, a preset tries
+the models that learn from all series at once and the simple ones first, and
+those that search over many settings in every series last. Your own `models`
+keep your order. A warning names the models that were not tried, and
+`search_report` holds the count. The order of the leaderboard and the result of
+a search that finishes in time stay the same as without a limit.
+
 ## Customize the comparison
 
 The [AutoGluon quality presets](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/configs/predictor_presets.py)

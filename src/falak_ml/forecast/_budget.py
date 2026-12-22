@@ -63,6 +63,11 @@ class Budget:
             self._track or self._limit is not None or self._patience is not None
         )
 
+    @property
+    def time_limit(self) -> float | None:
+        """Returns the seconds after which no further trial starts."""
+        return self._limit
+
     def reserve(self, search_work: int, later_work: int) -> None:
         """Leaves a proportional share of a soft deadline for later fits."""
         if self._limit is not None:

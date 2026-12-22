@@ -231,7 +231,7 @@ class Predictor(
             preset: Candidate set instead of models. Use fast, balanced,
                 comprehensive, neural, medium_quality, high_quality,
                 best_quality, pretrained_fast, pretrained,
-                pretrained_ensemble or best. Short histories get fewer lags.
+                pretrained_ensemble or best. Short histories limit lags.
             exclude: Candidate names to omit before training.
             validation_refit: Refit pooled models every origin, once (False),
                 every N origins, or "auto" for the rounded square root of
@@ -261,6 +261,7 @@ class Predictor(
             weights: Your own blend, such as {"ridge": 0.7, "naive": 0.3}.
                 Every candidate is still scored on past dates.
             time_limit: Seconds for validation. A running trial can finish.
+                With a limit, presets try quick models first.
             patience: Stop after this many trials without improvement.
             keep: "all" trains every candidate for use, and "blend" only
                 those in the blend, which is faster. The leaderboard shows

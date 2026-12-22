@@ -28,6 +28,7 @@ from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _short_series
 from falak_ml.forecast import _target_choice
+from falak_ml.forecast import _timed_search
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import _validation_runs
@@ -290,8 +291,8 @@ def compare(
         if not budget.limited:
             # Nothing can end this comparison early, so no work is wasted.
             runs.start(candidates)
-        rows = budget.evaluate(
-            candidates, validate, objective.leaderboard, failures=failures
+        rows = _timed_search.evaluate(
+            budget, candidates, validate, objective, failures, models is None
         )
     rows, counts, records = layers.select(rows, size, objective, stages)
     blending = _preferred.Blending(layers.select, combine, objective, size)

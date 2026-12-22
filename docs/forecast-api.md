@@ -37,14 +37,14 @@ See the [end-to-end example](predictor.md) for the training, evaluation, predict
 | [`filled`](../src/falak_ml/forecast/_predictor_reports.py#L66) | Returns the values that max_gap placed in the current history. |
 | [`fit`](../src/falak_ml/forecast/predictor.py#L201) | Compares candidates on rolling windows and refits on all history. |
 | [`fit_quantiles`](../src/falak_ml/forecast/_predictor_quantiles.py#L26) | Selects a distribution without changing any fitted point models. |
-| [`fit_single`](../src/falak_ml/forecast/predictor.py#L325) | Fits a chosen model without comparing candidates. |
+| [`fit_single`](../src/falak_ml/forecast/predictor.py#L326) | Fits a chosen model without comparing candidates. |
 | [`fit_summary`](../src/falak_ml/forecast/_predictor_reports.py#L164) | Returns model details, original fit times, weights and scores. |
 | [`from_history`](../src/falak_ml/forecast/predictor.py#L124) | Builds an unfitted predictor with past inputs inferred once. |
 | [`get_model`](../src/falak_ml/forecast/_predictor_reports.py#L176) | Returns an independent copy of one fitted candidate. |
 | [`input_schema`](../src/falak_ml/forecast/_predictor_reports.py#L43) | Returns a detached copy of the calendar and input declarations. |
 | [`is_fit`](../src/falak_ml/forecast/_predictor_reports.py#L48) | Returns whether fit or load supplied a usable predictor state. |
 | [`leaderboard`](../src/falak_ml/forecast/_predictor_reports.py#L111) | Ranks the models by their forecasts of past dates. |
-| [`load`](../src/falak_ml/forecast/predictor.py#L376) | Restores a saved predictor. |
+| [`load`](../src/falak_ml/forecast/predictor.py#L377) | Restores a saved predictor. |
 | [`make_future_dataframe`](../src/falak_ml/forecast/_predictor_reports.py#L182) | Returns future IDs and dates for current or replacement history. |
 | [`model_best`](../src/falak_ml/forecast/_predictor_reports.py#L53) | Returns the validation leader or the sole unvalidated candidate. |
 | [`model_names`](../src/falak_ml/forecast/_predictor_reports.py#L85) | Returns completed candidates in search order, then the blend. |
@@ -55,7 +55,7 @@ See the [end-to-end example](predictor.md) for the training, evaluation, predict
 | [`predict_panel`](../src/falak_ml/forecast/_predictor_reports.py#L190) | Forecasts from released histories for current IDs, new IDs or both. |
 | [`predict_quantiles`](../src/falak_ml/forecast/_predictor_ranges.py#L73) | Adds signed error quantiles from separate calibration windows. |
 | [`refit_full`](../src/falak_ml/forecast/_predictor_updates.py#L63) | Retrains all candidates on stored history with the same weights. |
-| [`save`](../src/falak_ml/forecast/predictor.py#L365) | Stores history, validation rows, recipes and any fitted model. |
+| [`save`](../src/falak_ml/forecast/predictor.py#L366) | Stores history, validation rows, recipes and any fitted model. |
 | [`search_report`](../src/falak_ml/forecast/_predictor_reports.py#L102) | Returns stopping details when a validation budget was set. |
 | [`short_series`](../src/falak_ml/forecast/_predictor_reports.py#L71) | Lists the series below min_history and how each model treats them. |
 | [`transfer`](../src/falak_ml/forecast/_predictor_updates.py#L23) | Returns a predictor for unseen IDs without refitting the models. |
