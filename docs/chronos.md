@@ -60,6 +60,32 @@ between the last released observation and the forecast origin. Keep them
 during inference, then filter by origin as shown. History is truncated to
 the checkpoint's context length.
 
+## Use it in a Predictor
+
+`hub_model` names the checkpoint by its ID. A [Predictor](predictor.md) can then
+compare it with models trained on your data, and an archive reloads it on
+another computer without storing the weights.
+
+```python
+from falak_ml import forecast
+
+predictor = forecast.Predictor(7).fit(
+    sales,
+    {
+        "weekly": forecast.seasonal(7),
+        "chronos": forecast.hub_model("chronos", "amazon/chronos-3-tiny"),
+    },
+    windows=2,
+)
+print(predictor.leaderboard())
+predictor.save("sales.zip", data_only=True)
+```
+
+A plain `chronos_model()` works in `fit` too, but such a predictor can't be
+saved. [Use pretrained models in a predictor](checkpoints.md) covers saving,
+loading and weights in your own folder. [Fine-tune Chronos](adapt.md) trains any
+of these checkpoints on your data and keeps the result in a predictor.
+
 ## Forecast far ahead
 
 Chronos-3 and Chronos-2 predict up to 1,024 steps at once, Bolt and T5 up to

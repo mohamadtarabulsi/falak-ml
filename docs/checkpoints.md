@@ -39,7 +39,7 @@ predictor = forecast.Predictor(7).fit(
     },
     windows=2,
 )
-print(predictor.leaderboard)
+print(predictor.leaderboard())
 
 with TemporaryDirectory() as directory:
     predictor.save(f"{directory}/sales.zip", data_only=True)

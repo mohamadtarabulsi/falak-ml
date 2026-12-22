@@ -89,6 +89,52 @@ so you can see whether it still falls. Use
 `chronos_model(path, covariates=True)` for a saved median forecaster. Pass
 local checkpoints as `pathlib.Path`.
 
+## Keep the tuned model in a Predictor
+
+`finetuned_chronos_model` trains again at every forecast. To train once and
+serve the result, save the weights with `finetune_chronos` and name their
+folder with `checkpoint_model`. Tune on dates before the ones a
+[Predictor](predictor.md) scores. A saved fit refuses earlier dates, since it
+has already seen them. Here the last two weeks decide between the original and
+the tuned weights.
+
+```python
+from falak_ml import forecast
+
+last = pd.Timestamp("2025-04-22")
+train = sales[sales["ds"] <= last].drop(
+    columns=["available_at", "price", "known_at"]
+)
+weights = finetune_chronos(
+    train,
+    Path("models") / "tuned",
+    checkpoint="amazon/chronos-3-tiny",
+    horizon=7,
+    origin=last - pd.Timedelta(13, "D"),
+    steps=2,
+)
+tuned = forecast.checkpoint_model("chronos", weights)
+predictor = forecast.Predictor(7).fit(
+    train,
+    {
+        "original": forecast.hub_model("chronos", "amazon/chronos-3-tiny"),
+        "tuned": tuned,
+    },
+    windows=2,
+)
+print(predictor.leaderboard())
+predictor.save("tuned.zip", data_only=True)
+
+same = forecast.checkpoint_model("chronos", weights)
+restored = forecast.Predictor.load("tuned.zip", checkpoints=[same])
+print(restored.predict(model="tuned"))
+```
+
+The archive holds the digests of the weights, not the weights. Copy the
+folder along with it, and pass `checkpoint_model` with its new place and the
+same options to `Predictor.load`. See
+[pretrained models in a predictor](checkpoints.md).
+
 ## Train related series together
 
 Use `cross_learning=True` with Chronos-2 or Chronos-3 to let each series
@@ -213,8 +259,17 @@ largest change from merging and reloading was below `0.000008` across
 ## Train Chronos-3 with a known schedule
 
 The same functions accept every size of Chronos-3, from
-`checkpoint="amazon/chronos-3-tiny"` to `"amazon/chronos-3-large"`. Falak draws
-groups of related rows from released history and optimizes the
+`checkpoint="amazon/chronos-3-tiny"` to `"amazon/chronos-3-large"`. Amazon does
+not support tuning Chronos-3: its own `fit` refuses with "Fine-tuning Chronos-3
+is not supported". Falak trains the published network with its own loss, so
+treat the result as an experiment and
+[compare it with the original on later dates](#keep-the-tuned-model-in-a-predictor)
+before you use it. In a test of Chronos-3 Tiny on 16 samples of 12 series, 10
+steps at a learning rate of 1e-5 raised the error on later dates by 7.7%
+(standard error 3.1). With two held-out windows to pick the step, it rose by
+1.3% (0.8). The original weights were the better choice.
+
+Falak draws groups of related rows from released history and optimizes the
 [network's quantile loss](https://github.com/amazon-science/chronos-forecasting/blob/main/src/chronos/chronos3/model.py)
 directly. Each group contains one series and its known features. Attention
 stays within the group. Only features supply future inputs, and only the
