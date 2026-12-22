@@ -8,7 +8,6 @@ import dataclasses
 from typing import Any, TYPE_CHECKING
 
 import numpy as np
-from sklearn import base
 
 from falak_ml.forecast import _polars_steps
 from falak_ml.forecast import _target_power
@@ -212,9 +211,9 @@ class Targets:
         ).drop_nulls("y")
         if not ready.height:
             raise ValueError("No released targets for global_transformer")
-        transformer = base.clone(self.global_transformer)
-        values = ready["y"].to_numpy().reshape(-1, 1).copy()
-        transformer.fit(values)
+        transformer, _ = _target_power.fit_checked(
+            self.global_transformer, ready["y"].to_numpy()
+        )
         return dataclasses.replace(self, global_transformer=transformer)
 
     def _apply_global(self, frame: pl.DataFrame) -> pl.DataFrame:

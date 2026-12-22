@@ -109,3 +109,100 @@ def test_bad_values():
     )
     with pytest.raises(ValueError, match="shape"):
         forecast.predict(_panel(), {"m": model}, horizon=1)
+
+
+def _pandas(**options):
+    """Backtests a transformed regression on the pandas route."""
+    recipe = forecast.transform(forecast.regression(lags=(1,)), **options)
+    return forecast.backtest(_panel(), {"m": recipe}, horizon=2, windows=1)
+
+
+def _pipeline(step, shared):
+    recipe = forecast.PanelPipeline(
+        forecast.PanelStep(step, global_fit=shared)
+    ).wrap(forecast.regression(lags=(1,)))
+    return forecast.backtest(_panel(), {"m": recipe}, horizon=2, windows=1)
+
+
+def _polars(**options):
+    pytest.importorskip("polars")
+    return forecast.polars_cv(
+        forecast.to_polars(_panel()), horizon=2, windows=1, **options
+    )
+
+
+class _Clipped(preprocessing.StandardScaler):
+    """Loses the size of values far from the mean."""
+
+    def transform(self, X, copy=None):
+        return np.clip(super().transform(X, copy), -1, 1)
+
+
+@pytest.mark.parametrize(
+    "step", [preprocessing.FunctionTransformer(np.log1p), _Clipped()]
+)
+@pytest.mark.parametrize(
+    "route",
+    [
+        lambda step: _pandas(global_transformer=step),
+        lambda step: _pandas(steps=[step]),
+        lambda step: _pipeline(step, shared=True),
+        lambda step: _pipeline(step, shared=False),
+        lambda step: _polars(global_transformer=step),
+        lambda step: _polars(target_transforms=["log1p", step]),
+    ],
+)
+def test_every_route_refuses_a_lossy_transformer(route, step):
+    """Without this check the forecasts come back in the wrong units."""
+    name = type(step).__name__
+    with pytest.raises(ValueError, match=f"{name} cannot invert its own"):
+        route(step)
+
+
+def test_a_transformer_may_learn_from_a_sample():
+    """QuantileTransformer cuts off the few values beyond its sample."""
+    values = np.random.default_rng(0).normal(100, 10, size=(4_000, 1))
+    data = pd.DataFrame(
+        {
+            "unique_id": np.repeat(list("abcd"), 1_000),
+            "ds": np.tile(pd.date_range("2022-01-01", periods=1_000), 4),
+            "y": values[:, 0],
+        }
+    )
+    step = preprocessing.QuantileTransformer(subsample=1_000, random_state=0)
+    restored = step.inverse_transform(step.fit_transform(values))
+    assert not np.allclose(restored, values)
+    model = forecast.regression(lags=(1,), windows=(), calendar=False)
+    recipe = forecast.transform(model, global_transformer=step)
+    found = forecast.predict(data, {"m": recipe}, horizon=2)["prediction"]
+    assert found.between(90, 110).all()
+
+
+@pytest.mark.parametrize("unit", [1e-12, 1e9])
+def test_inverse_check_follows_the_unit(unit):
+    """Rounding passes in large units and half of a tiny value does not."""
+    data = _panel()
+    data["y"] = np.where(np.arange(80) % 7, data["y"], 0) * unit
+
+    def run(step):
+        model = forecast.regression(lags=(1,))
+        recipe = forecast.transform(model, steps=[step])
+        return forecast.predict(data, {"m": recipe}, horizon=2)
+
+    assert np.isfinite(run(preprocessing.StandardScaler())["prediction"]).all()
+    with pytest.raises(ValueError, match="cannot invert"):
+        run(preprocessing.FunctionTransformer(lambda values: values / 2))
+
+
+def test_step_errors_name_the_transformer_and_the_targets():
+    """Say which step failed and on which numbers."""
+    log = preprocessing.FunctionTransformer(np.log, np.exp)
+    data = _panel().assign(y=0.0)
+    recipe = forecast.transform(forecast.regression(), steps=[log])
+    message = "FunctionTransformer exceeds the numeric range .* from 0 to 0"
+    with pytest.raises(ValueError, match=message):
+        forecast.predict(data, {"m": recipe}, horizon=2)
+    with pytest.raises(ValueError, match="Normalizer has no inverse_transf"):
+        forecast.transform(
+            forecast.regression(), steps=[preprocessing.Normalizer()]
+        )

@@ -70,13 +70,39 @@ needed to reconstruct a complete path.
   estimated on that training window. For evaluation, backtest the full
   recipe separately at successive cutoffs.
 
+## Check your own transformer
+
+A transformer without a correct inverse would return forecasts in the wrong
+units. After each fit, Falak therefore transforms the training targets, undoes
+it and compares. Up to 1% of the values may differ, because
+`QuantileTransformer` cuts off the few values beyond its sample of a large
+table. A common mistake is a missing `inverse_func`:
+
+```python
+half = forecast.transform(
+    forecast.regression(), steps=[FunctionTransformer(np.log1p)]
+)
+try:
+    forecast.fit_regression(data, half, horizon=7)
+except ValueError as error:
+    print(error)
+```
+
+```text
+FunctionTransformer cannot invert its own output. inverse_transform must return the targets given to transform
+```
+
+The same check covers `global_transformer`, a [`PanelStep`](pipeline.md) on
+the target and the transformers in [Polars models](polars-global.md). It only
+sees the training range, so a transformer can still fail on a forecast far
+outside of it.
+
 ## Supported steps
 
 Use pointwise, invertible, cloneable estimators with `fit`, `transform`,
 `inverse_transform` and `get_params`. Each must accept one value at a time,
-preserve row order and return one finite real column. A training round trip
-is checked. Use only transformations whose inverse covers the model's
-possible output range. The log example requires targets above -1.
+preserve row order and return one finite real column. Use only
+transformations whose inverse covers the model's possible output range. The log example requires targets above -1.
 For quantiles, use increasing transformations and omit differences.
 Differences are supported for points and complete sample paths.
 

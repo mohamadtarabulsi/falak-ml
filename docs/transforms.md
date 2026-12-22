@@ -101,6 +101,8 @@ For one mapping shared across all series, supply a cloneable scikit-learn
 transformer with `fit`, `transform` and `inverse_transform`. Each fold gets
 a fresh clone fitted to a single column containing all available targets.
 Both transformations must preserve the shape and return finite real values.
+Each fit checks that the transformer [can undo its own
+output](target-steps.md#check-your-own-transformer).
 For marginal quantile forecasts, use an increasing transform.
 
 ```python

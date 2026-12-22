@@ -156,6 +156,19 @@ class Stage:
     step: PanelStep
     models: dict[str | None, Any] = dataclasses.field(default_factory=dict)
 
+    def _convert(
+        self, key: str | None, block: np.ndarray, method: str, columns
+    ) -> np.ndarray:
+        """Runs a fitted transformer on the rows of one group."""
+        if key not in self.models:
+            raise ValueError(f"No local fit for unique_id {key!r}")
+        transform = getattr(self.models[key], method, None)
+        if not callable(transform):
+            raise ValueError(f"No {method} for {columns}")
+        return _arrays.numeric(
+            transform(block.copy()), block.shape, "transform output"
+        )
+
     def apply(
         self,
         frame: pd.DataFrame,
@@ -182,14 +195,11 @@ class Stage:
                     if fit:
                         self.models[key] = self.step.build()
                         self.models[key].fit(block.copy())
-                    if key not in self.models:
-                        raise ValueError(f"No local fit for unique_id {key!r}")
-                    transform = getattr(self.models[key], method, None)
-                    if not callable(transform):
-                        raise ValueError(f"No {method} for {columns}")
-                    result[indices] = _arrays.numeric(
-                        transform(block.copy()), block.shape, "transform output"
-                    )
+                    result[indices] = self._convert(key, block, method, columns)
+                    if fit and columns == ("y",):
+                        _target_power.check_inverse(
+                            self.models[key], result[indices], block[:, 0]
+                        )
             except FloatingPointError as error:
                 raise ValueError("Nonfinite panel transformation") from error
         for name, column in zip(columns, result.T, strict=True):

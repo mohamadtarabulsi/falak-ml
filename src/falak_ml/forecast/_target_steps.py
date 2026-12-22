@@ -5,7 +5,6 @@ from collections import abc
 from typing import Any
 
 import numpy as np
-from sklearn import base
 
 from falak_ml.forecast import _target_power
 from falak_ml.forecast import _validation
@@ -32,7 +31,8 @@ def split(steps: abc.Sequence[Any]) -> tuple[tuple[int, ...], Stages]:
             blocks[-1].append(step)
         else:
             raise ValueError(
-                "Expected an invertible transformer or positive lag in steps"
+                "steps takes positive lags and invertible transformers. "
+                f"{type(step).__name__} has no {_target_power.lacks(step)[0]}"
             )
     stages = tuple(map(tuple, blocks)) if any(blocks) else ()
     return tuple(orders), stages
@@ -54,18 +54,8 @@ def learn(
         if templates:
             fitted = []
             for template in templates[index]:
-                estimator = base.clone(template)
-                estimator.fit(values.reshape(-1, 1).copy())
-                encoded = _target_power.column(estimator.transform, values)
-                decoded = _target_power.column(
-                    estimator.inverse_transform, encoded
-                )
-                if not np.allclose(decoded, values, rtol=1e-6, atol=1e-10):
-                    raise ValueError(
-                        "Target step failed to invert training data"
-                    )
+                estimator, values = _target_power.fit_checked(template, values)
                 fitted.append(estimator)
-                values = encoded
             stages.append(tuple(fitted))
     return values, anchors, tuple(stages)
 

@@ -84,8 +84,9 @@ can apply the same parameters to new IDs.
 - Pass a cloneable scikit-learn transformer for custom preprocessing.
   It must return a finite dense numeric matrix with unchanged shape and
   row order. Use a separate step for the target. Target steps must implement
-  `inverse_transform`. A one-way covariate transform still allows
-  `inverse_predictions`.
+  `inverse_transform`, and each fit checks that it [gives the training targets
+  back](target-steps.md#check-your-own-transformer). A one-way covariate
+  transform still allows `inverse_predictions`.
 - For long-form samples or quantiles, `inverse_predictions` restores only
   `prediction` and keeps sample and quantile identifiers. Use increasing
   target transforms to preserve quantile order. An inverse-transformed

@@ -12,6 +12,10 @@ from sklearn import base
 
 from falak_ml import _arrays
 
+# QuantileTransformer learns from at most 10,000 rows by default and cuts off
+# the few values beyond them, which leaves the unit intact.
+_MOST_CUT = 0.01
+
 
 @dataclasses.dataclass(frozen=True)
 class Power:
@@ -63,12 +67,15 @@ def check_scale(scale: object) -> None:
         raise ValueError("Unknown scale")
 
 
+def lacks(step: object) -> list[str]:
+    """Lists the methods that a step needs and doesn't have."""
+    names = ("fit", "transform", "inverse_transform", "get_params")
+    return [name for name in names if not callable(getattr(step, name, None))]
+
+
 def invertible(step: object) -> bool:
     """Reports whether a step can be cloned, fitted, applied and undone."""
-    return all(
-        callable(getattr(step, name, None))
-        for name in ("fit", "transform", "inverse_transform", "get_params")
-    )
+    return not lacks(step)
 
 
 def column(transform, values: np.ndarray) -> np.ndarray:
@@ -79,11 +86,43 @@ def column(transform, values: np.ndarray) -> np.ndarray:
     ]
 
 
+def check_inverse(
+    transformer: Any, encoded: np.ndarray, values: np.ndarray
+) -> None:
+    """Refuses a transformer that cannot return its own training targets.
+
+    Forecasts would otherwise come back in the wrong units without notice.
+    """
+    restored = column(transformer.inverse_transform, encoded)
+    # Relative to the largest target, so that small units are checked too.
+    limit = 1e-9 * np.abs(values).max()
+    wrong = ~np.isclose(restored, values, rtol=1e-6, atol=limit)
+    if wrong.mean() > _MOST_CUT:
+        raise ValueError(
+            f"{type(transformer).__name__} cannot invert its own output. "
+            "inverse_transform must return the targets given to transform"
+        )
+
+
+def fit_checked(template: Any, values: np.ndarray) -> tuple[Any, np.ndarray]:
+    """Fits a copy to one column and checks that it can be undone."""
+    transformer = base.clone(template)
+    try:
+        transformer.fit(values.reshape(-1, 1).copy())
+        encoded = column(transformer.transform, values)
+        check_inverse(transformer, encoded, values)
+    except FloatingPointError as error:
+        raise ValueError(
+            f"{type(transformer).__name__} exceeds the numeric range for "
+            f"targets from {values.min():.6g} to {values.max():.6g}"
+        ) from error
+    return transformer, encoded
+
+
 def fit_global(template: Any, frame: pd.DataFrame) -> tuple[pd.DataFrame, Any]:
     """Fits an isolated scikit-learn transformer on one origin's targets."""
     if template is None:
         return frame, None
-    transformer = base.clone(template)
     values = frame["y"].to_numpy(dtype=float)
-    transformer.fit(values.reshape(-1, 1).copy())
-    return frame.assign(y=column(transformer.transform, values)), transformer
+    transformer, encoded = fit_checked(template, values)
+    return frame.assign(y=encoded), transformer

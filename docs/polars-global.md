@@ -51,12 +51,14 @@ feeding it into the next step.
 
 Supply a cloneable scikit-learn transformer with `fit`, `transform` and
 `inverse_transform`. It must preserve one finite output per input observation
-in a single column. Use this keyword for a standalone transform. To combine
+in a single column. Each fit checks that it [can undo its own
+output](target-steps.md#check-your-own-transformer). Use this keyword for a standalone transform. To combine
 steps, specify the entire sequence in `target_transforms`.
 
 Model archives support `StandardScaler`, `RobustScaler` and `MinMaxScaler`
-with clipping disabled. Saving an arbitrary custom transformer raises an
-error. The archive stores only validated numerical parameters.
+with clipping disabled and hold only their numerical parameters. A model with
+any other transformer is saved as [Python
+objects](persistence.md#save-any-model) and loads with `trusted=True`.
 
 ## Forecast changes on a shared scale
 
