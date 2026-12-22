@@ -38,7 +38,7 @@ def _panel(size=24):
 
 
 @pytest.mark.parametrize("strategy", ["direct", "stacked", "recursive"])
-@pytest.mark.parametrize("scale", [False, True, "robust", "minmax"])
+@pytest.mark.parametrize("scale", [False, True, "robust", "minmax", "mean_abs"])
 def test_restore_paths(strategy, scale):
     """Repeated differences make a quadratic exact for all three strategies."""
     result = polars_run(
@@ -69,6 +69,7 @@ def test_restore_paths(strategy, scale):
         ("standard", 4, np.std([1, 1, 2, 3, 13])),
         ("robust", 2, 2),
         ("minmax", 1, 12),
+        ("mean_abs", 0, 4),
     ],
 )
 def test_scale(scale, center, spread):

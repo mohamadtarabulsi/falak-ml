@@ -14,6 +14,7 @@ from sklearn import base
 
 from falak_ml import _arrays
 
+SCALES = ("standard", "robust", "minmax", "mean_abs")
 # QuantileTransformer learns from at most 10,000 rows by default and cuts off
 # the few values beyond them, which leaves the unit intact.
 _MOST_CUT = 0.01
@@ -88,11 +89,11 @@ def box_cox(values: np.ndarray) -> tuple[np.ndarray, Power]:
 
 def check_scale(scale: object) -> None:
     """Accepts a switch or the name of a location and spread rule."""
-    if not isinstance(scale, bool) and (
-        not isinstance(scale, str)
-        or scale not in {"standard", "robust", "minmax"}
-    ):
-        raise ValueError("Unknown scale")
+    if not isinstance(scale, bool) and scale not in SCALES:
+        names = ", ".join(SCALES)
+        raise ValueError(
+            f"Unknown scale {scale!r}. Choose True, False or one of {names}"
+        )
 
 
 def lacks(step: object) -> list[str]:

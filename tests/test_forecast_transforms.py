@@ -20,7 +20,9 @@ def _panel(size=70):
     )
 
 
-@pytest.mark.parametrize("scale", [False, True, "standard", "minmax", "robust"])
+@pytest.mark.parametrize(
+    "scale", [False, True, "standard", "minmax", "robust", "mean_abs"]
+)
 @pytest.mark.parametrize("log", [False, True])
 def test_scale(scale, log):
     """Location, scale and log are per-series and rounded only once."""
@@ -67,6 +69,30 @@ def test_fit_per_origin():
     for name, row in rows.groupby("unique_id"):
         expected = [33.5, 34.0] if name == "a" else [433, 432]
         np.testing.assert_allclose(row.sort_values("ds").prediction, expected)
+
+
+def test_mean_absolute_scale_divides_without_a_shift():
+    """Signs and zeros stay, and a series of zeros is left alone."""
+    data = _panel(4).assign(y=[1, -3, 0, 4, 0, 0, 0, 0])
+    seen = {}
+
+    def middle(history, future, *, freq):
+        assert freq == "D"
+        seen.update(history.groupby("unique_id")["y"].apply(list))
+        return future.assign(prediction=0.5)
+
+    model = forecast.transform(middle, scale="mean_abs")
+    rows = forecast.predict(data, {"half": model}, horizon=1)
+    assert seen == {"a": [0.5, -1.5, 0, 2], "b": [0, 0, 0, 0]}
+    assert rows.sort_values("unique_id").prediction.tolist() == [1, 0.5]
+
+
+@pytest.mark.parametrize("scale", ["mean", "min_max", 2, None, ["robust"]])
+def test_unknown_scale_lists_the_choices(scale):
+    """Other libraries spell these names differently."""
+    names = "True, False or one of standard, robust, minmax, mean_abs"
+    with pytest.raises(ValueError, match=names):
+        forecast.transform(forecast.model("naive"), scale=scale)
 
 
 def test_auto():

@@ -31,7 +31,7 @@ def _lag(step: Any) -> Any:
 
 def _stage(step: Any) -> str:
     """Names the kind of a pointwise step."""
-    if step in ("standard", "minmax", "robust"):
+    if step in _target_power.SCALES:
         return "scale"
     if step in ("log1p", "boxcox"):
         return step

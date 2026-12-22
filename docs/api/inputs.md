@@ -78,7 +78,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`to_polars`](../../src/falak_ml/forecast/data.py#L139) | Converts a forecast table to a Polars DataFrame. |
 | [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L217) | Builds a frequency from the days or bars on which a market trades. |
 | [`TradingCalendar`](../../src/falak_ml/forecast/_frequencies.py#L128) | A frequency string that lists every session of a market. |
-| [`transform`](../../src/falak_ml/forecast/transforms.py#L266) | Fits target transformations on the released history at each origin. |
+| [`transform`](../../src/falak_ml/forecast/transforms.py#L268) | Fits target transformations on the released history at each origin. |
 | [`transform_exog`](../../src/falak_ml/forecast/exogenous.py#L213) | Build lagged covariates and their earliest release times. |
 | [`window_transform`](../../src/falak_ml/forecast/window.py#L228) | Derive one series per selected component and expression. |
 | [`WindowStore`](../../src/falak_ml/forecast/neural_store.py#L29) | Zero-based random reads from an immutable snapshot of dated rows. |

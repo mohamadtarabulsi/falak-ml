@@ -36,7 +36,8 @@ It applies these steps in order.
    full cycles of history and lag one needs eight rows.
 3. `scale=True` or `"standard"` uses the mean and population standard deviation.
    `"robust"` uses the median and interquartile range. `"minmax"` subtracts
-   the minimum and divides by the range. A zero denominator becomes one.
+   the minimum and divides by the range. `"mean_abs"` divides by the mean
+   absolute value and keeps zero at zero. A zero denominator becomes one.
 
 The wrapper aligns transformed series to the shortest remaining history.
 Choose enough initial observations for the model's own lags after this step.

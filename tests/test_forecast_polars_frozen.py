@@ -36,6 +36,7 @@ def _fixed(value=0.0):
         ("standard", 4.5, np.sqrt(8.25)),
         ("robust", 4.5, 4.5),
         ("minmax", 0.0, 9.0),
+        ("mean_abs", 0.0, 4.5),
     ],
 )
 def test_scale_at_fit(scale, center, spread):

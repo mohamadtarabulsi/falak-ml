@@ -79,15 +79,16 @@ def _stats(frame: pl.DataFrame, scale: str | bool) -> pl.DataFrame:
     """Compute a separate location and spread from each non-null history."""
     engine = _library("polars")
     y = engine.col("y")
+    center, spread = engine.lit(0.0), engine.lit(1.0)
     if scale == "robust":
         center = y.median()
         spread = y.quantile(0.75, "linear") - y.quantile(0.25, "linear")
     elif scale == "minmax":
         center, spread = y.min(), y.max() - y.min()
+    elif scale == "mean_abs":
+        spread = y.abs().mean()
     elif scale:
         center, spread = y.mean(), y.std(ddof=0)
-    else:
-        center, spread = engine.lit(0.0), engine.lit(1.0)
     stats = _per_series(frame, center=center, spread=spread)
     if stats.drop_nulls().height != stats.height:
         raise ValueError("Need released targets for scaling")

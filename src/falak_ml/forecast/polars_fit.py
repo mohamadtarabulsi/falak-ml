@@ -107,8 +107,9 @@ def fit_polars(
             power, differencing, global transform and scale arguments.
         log1p: Take log(1+y) before differencing. Requires y above -1.
         boxcox: Estimate each series' power from positive released targets.
-        scale: Scale each transformed series with "standard"
-            (True), "minmax" or "robust". False leaves the scale unchanged.
+        scale: Scale each transformed series with "standard" (True),
+            "minmax", "robust" or "mean_abs" (divide by the mean absolute
+            value). False leaves the scale unchanged.
         freeze_scale: Keep training powers, centers and spreads
             through updates. By default, recompute both at each origin.
         sample_weight: Optional name of the training weight on each target

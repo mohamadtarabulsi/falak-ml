@@ -69,6 +69,9 @@
   on random M4 series falls from 1.12 to 0.95 for monthly and from 1.29 to 1.16
   for quarterly data. Set `validation` to choose on reserved observations as
   before; saved models keep their forecasts.
+- `forecast.transform` accepts `scale="mean_abs"`, which divides each series by
+  its mean absolute value and keeps zero at zero. An unknown scale now lists the
+  accepted names.
 
 ## 0.7.0
 

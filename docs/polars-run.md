@@ -454,8 +454,9 @@ The log step requires values above −1. Differences apply in order, with
 one positive lag or a sequence. To undo each difference, the final
 lag-length block at that stage must already be available. Scaling uses the
 mean and population standard deviation (`True` or `"standard"`), median and
-interquartile range (`"robust"`) or minimum and range (`"minmax"`). A zero
-spread becomes one. Group features aggregate the transformed targets.
+interquartile range (`"robust"`), minimum and range (`"minmax"`) or zero and
+the mean absolute value (`"mean_abs"`). A zero spread becomes one. Group
+features aggregate the transformed targets.
 By default, updates and origins without a refit recompute these statistics
 from the retained history. Use `freeze_scale=True` to reuse the fitted scale.
 
