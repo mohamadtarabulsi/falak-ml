@@ -59,14 +59,20 @@ weights in memory, such as a median and a quantile recipe.
 
 ## Inputs that a pretrained model reads
 
-| Name | Known in advance | Series in one call |
-| --- | --- | --- |
-| `t0`, `tirex2` | Yes | Any first dates |
-| `timesfm3` | Yes | Equal lengths. With `joint=True` any first dates |
-| `tirex` | No | Any first dates |
-| `patchtstfm` | No | Equal lengths |
+Declare inputs with `known`, `past`, `static` and `categorical`, as for any
+other model. The network reads what its authors trained it for. Falak warns
+about the rest by name.
 
-Where a call needs equal lengths, Falak makes one call per length.
+| Name | Known in advance | Past only | Series in one call |
+| --- | --- | --- | --- |
+| `t0`, `tirex2` | Yes | Yes | Any first dates |
+| `timesfm3` | Yes | Yes | Equal lengths. With `joint=True` any first dates |
+| `tirex` | No | No | Any first dates |
+| `patchtstfm` | No | No | Equal lengths |
+
+Where a call needs equal lengths, Falak makes one call per length. No model
+in this table reads `static` or `categorical` inputs. An extra input can also
+make a forecast worse, so compare the model with and without it.
 
 Published networks compute with 32-bit numbers. Falak passes most tables on
 in their own unit. It first rescales a series with values above 1e15, with

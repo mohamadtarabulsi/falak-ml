@@ -9,6 +9,7 @@ from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _predictor_trained
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _recipe_inputs
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _staggered_training as training_grids
 from falak_ml.forecast import fitted
@@ -116,6 +117,7 @@ def fit(config, model, history: pd.DataFrame, training: pd.DataFrame):
             config.horizon,
             config.freq,
             **training_inputs(config),
+            inputs=_recipe_inputs.select(model, config),
         )
     member.validate()
     return member

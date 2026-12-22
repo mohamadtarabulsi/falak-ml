@@ -146,11 +146,11 @@ def _second(
         group = slice(first, first + width)
         # A series starts at its own first date, not at that of the panel.
         begin = np.isfinite(panel.targets[group]).any(axis=0).argmax()
-        target, known = (
+        target, past, known = (
             _variates(torch, matrix[group, begin:])
-            for matrix in (panel.targets[..., None], panel.known)
+            for matrix in (panel.targets[..., None], panel.past, panel.known)
         )
-        queries.append(provider.TimeseriesType(target, None, known))
+        queries.append(provider.TimeseriesType(target, past, known))
     output = model.forecast(
         queries,
         prediction_length=panel.horizon,
@@ -262,7 +262,7 @@ def tirex2_quantiles(
         functools.partial(_second, joint=joint, batch_size=batch_size),
         quantiles,
         device,
-        _pretrained_inputs.Reads(starts=True),
+        _pretrained_inputs.Reads(starts=True, past=True),
     )
 
 

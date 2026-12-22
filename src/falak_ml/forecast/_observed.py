@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+from collections import abc
 import dataclasses
 
+import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _ragged
@@ -38,7 +40,8 @@ class _WithRoles(panel.Panel):
         source = pd.concat([history, observed], axis=1)
         if self.known:
             source["known_at"] = history.attrs["forecast_known_at"]
-        checked, schema = _ragged.checked_history(
+        carry(
+            history,
             source,
             self.freq,
             tuple(sorted(self.known)),
@@ -46,14 +49,50 @@ class _WithRoles(panel.Panel):
             self.categorical,
             self.past,
         )
-        columns = tuple(
-            (name, _shared.Shared(checked[name])) for name in observed
-        )
-        history.attrs["forecast_inputs"] = _shared.Shared((schema, columns))
         if not include_releases:
             history.attrs.pop("forecast_known_at", None)
             history.attrs.pop("forecast_releases", None)
         return history, future
+
+
+def carry(
+    history: pd.DataFrame,
+    source: pd.DataFrame,
+    freq: str,
+    known: tuple[str, ...],
+    static: tuple[str, ...],
+    categorical: tuple[str, ...],
+    past: tuple[str, ...],
+) -> None:
+    """Attaches released inputs that a model can read beside its columns.
+
+    Args:
+        history: Released rows, which keep their columns.
+        source: The same rows in the same order with all inputs.
+        freq: Frequency of the rows.
+        known: Names of the inputs with future values.
+        static: Names of fixed numbers per series.
+        categorical: Names of fixed labels per series.
+        past: Names of the inputs without future values.
+    """
+    names = past + static + categorical
+    dates = [name for name in ("available_at", "known_at") if name in source]
+    checked, schema = _ragged.checked_history(
+        source[[*_KEYS, "y", *dates, *known, *names]],
+        freq,
+        known,
+        static,
+        categorical,
+        past,
+    )
+    columns = tuple((name, _shared.Shared(checked[name])) for name in names)
+    history.attrs["forecast_inputs"] = _shared.Shared((schema, columns))
+
+
+def reader(function: abc.Callable) -> abc.Callable:
+    """Marks a forecast function that looks for attached inputs."""
+    function.reads_inputs = True
+    return function
 
 
 def prepare(
@@ -151,6 +190,14 @@ def prepare_versions(
     )[rows.columns]
     return _WithVersions(
         first.dates, first.next_date, freq, first.known, rows, first, versions
+    )
+
+
+def select(payload: _shared.Shared, rows: np.ndarray) -> _shared.Shared:
+    """Keeps the inputs of some released rows, by position."""
+    schema, columns = payload
+    return _shared.Shared(
+        (schema, tuple((name, _shared.take(v, rows)) for name, v in columns))
     )
 
 

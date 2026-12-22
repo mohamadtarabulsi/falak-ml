@@ -55,6 +55,27 @@ TiRex 2 forecasts at most 320 steps, including any reporting delay. It reads
 the latest 2,048 observations of each series. The original TiRex reads as
 many and has no such limit on the steps.
 
+## Add inputs without future values
+
+Name columns such as store visits in `past`. TiRex 2 reads their history
+beside the target. Series can start on different dates.
+
+```python
+from falak_ml.forecast import Predictor, hub_model, seasonal
+
+predictor = Predictor(7, past=("visits",)).fit(
+    "sales.csv",
+    {
+        "last_week": seasonal(7),
+        "tirex2": hub_model("tirex2", "NX-AI/TiRex-2"),
+    },
+    windows=4,
+)
+print(predictor.leaderboard())
+```
+
+`hub_model` lets the predictor [save the model by its ID](checkpoints.md).
+
 ## Use the original TiRex
 
 Run `python -m pip install ".[tirex]"` and review the

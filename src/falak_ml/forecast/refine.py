@@ -18,6 +18,7 @@ from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import _checkpoint_windows
+from falak_ml.forecast import _observed
 from falak_ml.forecast import _refine_heads
 from falak_ml.forecast import _refine_records
 from falak_ml.forecast import _refine_tirex
@@ -316,6 +317,7 @@ def _predictor(
         options = {**(options or {}), "covariates": True}
     forecast = factory(path / "weights", device=device, **(options or {}))
 
+    @_observed.reader
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:

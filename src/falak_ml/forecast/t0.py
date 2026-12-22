@@ -54,12 +54,13 @@ def _infer(
     batch_size: int,
     joint: bool,
 ) -> np.ndarray:
-    """Keeps each series' known features with its own query by default."""
-    targets = panel.targets
-    known = panel.known.transpose(0, 2, 1)
-    if joint:
-        targets = targets[None]
-        known = known.reshape(1, -1, known.shape[-1])
+    """Keeps each series' features with its own query by default."""
+    count = len(panel.targets)
+    size = count if joint else 1
+    past, known = panel.queries(size)
+    # T0 reads past inputs as further targets. Their forecasts are dropped.
+    targets = panel.targets.reshape(count // size, size, -1)
+    targets = np.concatenate((targets, past), axis=1)
     results = []
     for start in range(0, len(targets), batch_size):
         batch = slice(start, start + batch_size)
@@ -71,10 +72,8 @@ def _infer(
             # Without it, the empty dates before a start count as missing.
             trim_leading_missing=True,
         )
-        results.append(forecast.quantiles.cpu().numpy())
-    values = np.concatenate(results)
-    if joint:
-        values = values[0]
+        results.append(forecast.quantiles[:, :size].cpu().numpy())
+    values = np.concatenate(results).reshape((count, panel.horizon, -1))
     # T0 requires ascending levels while callers can use any order.
     return values[:, :, np.argsort(np.argsort(levels))]
 
@@ -114,7 +113,7 @@ def t0_quantiles(
         quantiles,
         device,
         # T0 adds a constant to the spread, which drowns smaller units.
-        _pretrained_inputs.Reads(starts=True, least=0.3),
+        _pretrained_inputs.Reads(starts=True, past=True, least=0.3),
     )
 
 

@@ -25,6 +25,8 @@ _CHECKPOINTS = {
     "toto1",
 }
 _FINETUNE = {"chronos", "t0", "patchtstfm", "timesfm", "tirex2", "toto1"}
+# Checkpoints that also read inputs without future values.
+_PAST = {"t0", "timesfm3", "tirex2"}
 _RESTRICTED = {"tirex", "timesfm3"}
 _PORTABLE = {"ridge", "lasso", "elastic_net", "forest", "random_forest"}
 _LOCAL_KNOWN = {
@@ -83,6 +85,7 @@ def _checkpoint(name: str, options: dict) -> dict:
         extra=name,
         known=required or name in {"t0", "timesfm3", "tirex2"},
         requires_known=required,
+        past=name in _PAST,
         joint=options.get("joint", False)
         or options.get("cross_learning", False),
         quantiles=f"{name}_quantiles",

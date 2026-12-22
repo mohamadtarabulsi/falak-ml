@@ -12,6 +12,7 @@ from falak_ml.forecast import _alike
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _model_costs
+from falak_ml.forecast import _observed
 from falak_ml.forecast import _output
 from falak_ml.forecast import _quantile_inputs
 from falak_ml.forecast import _ragged
@@ -31,7 +32,9 @@ from falak_ml.forecast.pretrained import _Projection
 _KEYS = ["unique_id", "ds"]
 
 
-def _forecast(recipe, history, future, *, known, freq, origin, sample_weight):
+def _forecast(
+    recipe, history, future, *, known, inputs, freq, origin, sample_weight
+):
     """Gives each fit the same feature and release contract as run()."""
     observed = history[[*_KEYS, "y", *known]].reset_index(drop=True)
     requested = future[_KEYS + known].reset_index(drop=True)
@@ -46,6 +49,8 @@ def _forecast(recipe, history, future, *, known, freq, origin, sample_weight):
         observed.attrs["forecast_unequal_starts"] = True
     _short_gaps.mark(observed, history)
     _sample_weights.mark(observed, history, sample_weight)
+    if inputs:
+        _observed.carry(observed, history, freq, tuple(known), **inputs)
     grid = requested[_KEYS].copy()
     return _output.aligned(grid, recipe(observed, requested, freq=freq))
 
@@ -72,6 +77,9 @@ class LocalMember:
     sample_weight: str | None = dataclasses.field(default=None, kw_only=True)
     known_by_horizon: horizon_features.Plan = dataclasses.field(
         default=(), kw_only=True
+    )
+    inputs: dict[str, tuple[str, ...]] | None = dataclasses.field(
+        default=None, kw_only=True
     )
 
     @property
@@ -183,6 +191,7 @@ class LocalMember:
             history,
             future,
             known=list(self.known),
+            inputs=self.inputs,
             freq=self.freq,
             origin=self.origin,
             sample_weight=self.sample_weight,

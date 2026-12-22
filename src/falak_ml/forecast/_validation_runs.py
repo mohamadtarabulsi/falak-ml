@@ -9,6 +9,7 @@ from falak_ml.forecast import _local_backtest
 from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _origins
 from falak_ml.forecast import _progress
+from falak_ml.forecast import _recipe_inputs
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import staggered
@@ -46,6 +47,7 @@ class Runs:
             horizon=config.horizon,
             freq=config.freq,
             **training_inputs(config),
+            inputs=_recipe_inputs.select(model, config),
             **dates,
         )
 

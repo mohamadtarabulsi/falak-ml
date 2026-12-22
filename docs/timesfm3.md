@@ -42,7 +42,8 @@ each series and its own covariates get a separate query. Use `batch_size` to
 control how many queries run together. The default device is CPU.
 Set `device="cuda"` for an available CUDA device.
 
-The model reads the latest 15,360 observations.
+Name columns without future values in `past`, such as store visits. They
+count as variates too. The model reads the latest 15,360 observations.
 
 ## Inspect the checkpoint's own quantiles
 

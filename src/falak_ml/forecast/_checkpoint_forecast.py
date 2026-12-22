@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _observed
 from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _pretrained_weights
 from falak_ml.forecast import _shared
@@ -98,6 +99,10 @@ def split(
             for key in _ROW_ATTRIBUTES
             if key in history.attrs
         }
+        if "forecast_inputs" in history.attrs:
+            past.attrs["forecast_inputs"] = _observed.select(
+                history.attrs["forecast_inputs"], rows
+            )
         parts.append((past, future.iloc[grids[label]], grids[label]))
     return parts
 
@@ -163,6 +168,7 @@ def predictors(
         result["prediction"] = ordered.ravel()
         return result
 
+    @_observed.reader
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
@@ -179,6 +185,7 @@ def point(
 ) -> abc.Callable[..., pd.DataFrame]:
     """Converts a median-only provider to the point forecast interface."""
 
+    @_observed.reader
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:

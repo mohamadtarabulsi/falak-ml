@@ -37,6 +37,24 @@ def _last_week(history, future, *, freq, scale=1.0):
     return future.assign(prediction=scale * np.array(lagged))
 
 
+def test_function_around_a_model_gets_no_other_inputs():
+    """Declared inputs that the function can't see don't change its result."""
+    data = _data()
+    data["visits"] = data["y"] * 2
+    fallback = forecast.local_fallback(
+        forecast.seasonal(7), period=7, min_history=10
+    )
+
+    def own(history, future, *, freq):
+        return fallback(history, future, freq=freq)
+
+    predictor = forecast.Predictor(3, past=("visits",))
+    predictor.fit(data, {"own": own}, windows=2)
+    np.testing.assert_allclose(
+        predictor.predict()["prediction"], [8, 9, 3, 13, 14, 8]
+    )
+
+
 @pytest.mark.parametrize("late", [0, 9])
 def test_function_wins_updates_and_reloads(tmp_path, late):
     data = _data(late=late)

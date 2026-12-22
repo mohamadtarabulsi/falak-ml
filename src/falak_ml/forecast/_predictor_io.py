@@ -28,6 +28,7 @@ from falak_ml.forecast import _predictor_stages as layers
 from falak_ml.forecast import _predictor_summary as summary
 from falak_ml.forecast import _predictor_tables as tables
 from falak_ml.forecast import _predictor_transfer
+from falak_ml.forecast import _recipe_inputs
 from falak_ml.forecast import _row_loss
 from falak_ml.forecast import _short_gaps, _short_series
 from falak_ml.forecast import _validation
@@ -179,6 +180,7 @@ def _read_member(nested, info, history, config, checkpoints):
             config.freq,
             frozenset(reserved),
             **training_inputs(config),
+            inputs=_recipe_inputs.select(recipe, config),
         )
         member.validate()
         return member, recipe

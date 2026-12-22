@@ -20,17 +20,18 @@ from tests import test_forecast_tirex
 
 # Builds Falak's model for the same weights from inference options.
 Factory = abc.Callable[..., abc.Callable[..., pd.DataFrame]]
-# Medians of one series, given its target with optional known inputs.
+# Medians of one series, given its target with optional past and known inputs.
 Reference = abc.Callable[..., np.ndarray]
 
 
 def _t0(folder: pathlib.Path) -> tuple[Reference, Factory]:
     _, network = test_forecast_t0.offline_model(folder)
 
-    def reference(target: np.ndarray, horizon: int, known=None):
+    def reference(target: np.ndarray, horizon: int, past=None, known=None):
+        rows = np.vstack([target] + ([] if past is None else [past]))
         future = None if known is None else known[None]
         result = network.predict(
-            target[None, None], horizon, [0.5], future_covariates=future
+            rows[None], horizon, [0.5], future_covariates=future
         )
         return result.quantiles.numpy()[0, 0, :, 0]
 
@@ -50,10 +51,10 @@ def _tirex2(folder: pathlib.Path) -> tuple[Reference, Factory]:
     tensors.save_file(network.state_dict(), folder / "model.safetensors")
     network = provider.load_model(folder, device="cpu")
 
-    def reference(target: np.ndarray, horizon: int, known=None):
+    def reference(target: np.ndarray, horizon: int, past=None, known=None):
         rows: list[Any] = [
             None if row is None else torch.tensor(row, dtype=torch.float32)
-            for row in (target[None], None, known)
+            for row in (target[None], past, known)
         ]
         result = network.forecast(
             [provider.TimeseriesType(*rows)],
@@ -72,10 +73,11 @@ def _timesfm3(folder: pathlib.Path) -> tuple[Reference, Factory]:
         str(folder), device="cpu", local_files_only=True
     )
 
-    def reference(target: np.ndarray, horizon: int, known=None):
+    def reference(target: np.ndarray, horizon: int, past=None, known=None):
         result = network.predict(
             target,
             horizon,
+            past_only_covariates=past,
             past_future_covariates=known,
             return_quantiles=True,
         )

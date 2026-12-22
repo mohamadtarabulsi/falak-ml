@@ -73,27 +73,26 @@ def _infer(
     *,
     joint: bool,
 ) -> np.ndarray:
-    """Passes only released targets and known covariates to TimesFM 3."""
+    """Passes released targets, past inputs and known covariates."""
     grid = list(model.config.quantiles)
     if any(level not in grid for level in levels):
         raise ValueError(f"Choose quantiles from the checkpoint grid {grid}.")
     columns = [grid.index(level) for level in levels]
-    known = panel.known.transpose(0, 2, 1)
     count = len(panel.targets)
-    variates = (count if joint else 1) * (1 + known.shape[1])
+    size = count if joint else 1
+    past, known = panel.queries(size)
+    variates = size + past.shape[1] + known.shape[1]
     limit = model.config.transformer_config.transformer.max_variates
     if variates > limit:
         raise ValueError(
             f"TimesFM 3 supports at most {limit} variates per query."
         )
     contexts = [panel.targets] if joint else list(panel.targets)
-    covariates = None
-    if known.shape[1]:
-        covariates = [np.concatenate(known)] if joint else list(known)
     batch = model.predict_batch(
         contexts=contexts,
         horizon=panel.horizon,
-        past_future_covariates=covariates,
+        past_only_covariates=list(past) if past.size else None,
+        past_future_covariates=list(known) if known.size else None,
         return_quantiles=True,
         sort_quantiles=True,
     )
@@ -151,7 +150,7 @@ def timesfm3_quantiles(
         quantiles,
         device,
         # Padding a shorter history changes its independent forecast.
-        _pretrained_inputs.Reads(starts=joint),
+        _pretrained_inputs.Reads(starts=joint, past=True),
     )
 
 

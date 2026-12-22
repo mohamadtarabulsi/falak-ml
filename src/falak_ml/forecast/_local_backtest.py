@@ -11,6 +11,7 @@ from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _model_costs
+from falak_ml.forecast import _observed
 from falak_ml.forecast import _origins
 from falak_ml.forecast import _output
 from falak_ml.forecast import _quantile_inputs
@@ -25,7 +26,7 @@ from falak_ml.forecast.panel import _check_rows
 _KEYS = ["unique_id", "ds"]
 
 
-def _forecast(series, model, origin, horizon, sample_weight):
+def _forecast(series, model, origin, horizon, sample_weight, inputs):
     """Refits on the published prefix and scores only the requested leads."""
     history, future = series.window(origin, horizon, include_releases=True)
     # pylint: disable-next=protected-access
@@ -34,6 +35,8 @@ def _forecast(series, model, origin, horizon, sample_weight):
     future.attrs["forecast_origin"] = origin
     _short_gaps.mark(history, rows)
     _sample_weights.mark(history, rows, sample_weight)
+    if inputs:
+        _observed.carry(history, rows, series.freq, series.known, **inputs)
     grid = future[_KEYS].copy()
     grid.attrs.clear()
     grid["prediction"] = _output.aligned(
@@ -110,17 +113,21 @@ def plan(
     cutoffs,
     sample_weight=None,
     known_by_horizon: horizon_features.Plan = (),
+    inputs=None,
 ) -> _side_by_side.Plan:
     """Splits local predictor validation into one call per date and panel.
 
     Independent fits bridge each reporting delay separately. Joint fits stop
-    at the last common released prefix and bridge any remaining dates.
+    at the last common released prefix and bridge any remaining dates. Inputs
+    names the static, categorical and past columns for a recipe that may read
+    them.
     """
     horizon = _validation.positive(horizon, "horizon")
     count = _origins.windows(windows, step, cutoffs)
     step = horizon if step is None else _validation.positive(step, "step")
+    roles = inputs or dict(static=(), categorical=(), past=())
     frame, schema = _ragged.checked_history(
-        history, freq, known, (), (), (), sample_weight=sample_weight
+        history, freq, known, **roles, sample_weight=sample_weight
     )
     if _short_gaps.FILLED in history:
         frame[_short_gaps.FILLED] = history[_short_gaps.FILLED].to_numpy()
@@ -135,7 +142,7 @@ def plan(
         schema = dataclasses.replace(schema, known=())
     calls = [
         functools.partial(
-            _forecast, series, recipe, origin, horizon, sample_weight
+            _forecast, series, recipe, origin, horizon, sample_weight, inputs
         )
         for series, dates in _split(
             frame, requests, schema, freq, model, cutoffs
