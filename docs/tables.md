@@ -71,8 +71,10 @@ small as noise.
    answer on its own.
 3. Every model trains on four fifths of the rows and predicts the rest, five
    times. Gaps, categories and words are learned from the training part alone.
-   Rows with the same or nearly the same text stay on one side of each split.
-   Texts that don't improve predictions are left out.
+   In columns with more than 250 different names, such as job titles, names are
+   also compared by their spelling. Rows with the same or nearly the same text
+   stay on one side of each split. Texts that don't improve predictions are left
+   out.
 4. Models are mixed by their predictions for rows they haven't seen. The mix is
    kept only if it beats the best single model on rows that didn't choose its
    weights. `predictor.leaderboard()` shows every score and weight.
@@ -86,20 +88,32 @@ than its standard error over the rows.
 | Preset | Models |
 | --- | --- |
 | `fast` | Linear, boosted trees and random forest from scikit-learn |
-| `balanced` | Adds extra trees and, where installed, LightGBM, CatBoost and XGBoost |
+| `balanced` | Adds extra trees and, where installed, LightGBM, CatBoost and XGBoost, which replace the boosted trees |
 | `best` | Adds pretrained table models |
 
-`balanced` is the default. `time_limit=600` starts no further model after ten
-minutes. Pass your own scikit-learn models by name with
+`balanced` is the default. Pass your own scikit-learn models by name with
 `fit(data, {"mine": estimator})`.
+
+`time_limit=120` ends training after about two minutes. Each model may use half
+of the time that is left. Boosted trees stop in time and take larger steps if
+there is time for only a few. Other models that would take too long are left
+out, and `report()` says which. Without a limit, every model trains on every
+fold. That can take `best` hours on a large table without a GPU, so set one.
 
 `best` needs the `table-models` extra, which installs PyTorch and downloads
 weights from Hugging Face on first use. These models read training rows as
-examples instead of adjusting weights. Without a GPU, only the smallest
-[Kumo Tabular](https://huggingface.co/nvidia/Kumo-Tabular) runs, on at most
-1,000 rows. With one, the largest runs together with
-[TabSil 1.5](https://huggingface.co/aiden-jeon/tabsil-1-5). Both allow
-commercial use, under OpenMDW 1.1 and Apache 2.0. Pass
+examples instead of adjusting weights, and they gave the largest gains in a
+comparison on 24 public tables.
+
+| Model | License | Without a GPU | With a GPU |
+| --- | --- | --- | --- |
+| [Kumo Tabular](https://huggingface.co/nvidia/Kumo-Tabular) | OpenMDW 1.1 | Smallest version, 10,000 rows | Largest version, 50,000 rows |
+| [TabICL v2](https://huggingface.co/jingang/TabICL) | BSD 3-clause | 10,000 rows | 50,000 rows |
+| [TabSil 1.5](https://huggingface.co/aiden-jeon/tabsil-1-5) | Apache 2.0 | Not used | 50,000 rows |
+
+All three allow commercial use. With a time limit they read as many rows as fit,
+and every model is then scored on a sample of about 3,000 rows. They keep the
+rows they read, so a saved predictor holds training data. Pass
 `{"kumo": tables.KumoTabular(True, "large", device="cuda")}` to choose for
 yourself, with `False` for numbers.
 

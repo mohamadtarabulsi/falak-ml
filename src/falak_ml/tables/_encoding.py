@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Turns the columns of a table into numbers and categories for models."""
 
+from collections import abc
 import copy
 
 import numpy as np
@@ -20,10 +21,22 @@ _HEADS = {
 # Histogram trees accept at most 255 categories including missing ones.
 _MOST_LEVELS = 250
 _OTHER = "(other)"
+# Patterns per column that matter even to models that pay for every column.
+_MAIN_PATTERNS = 10
 
 
 def _spelling(name: str, index: int) -> str:
     return f"{name} spelling {index}"
+
+
+def minor(columns: abc.Iterable[_columns.Column]) -> tuple[str, ...]:
+    """Names the encoded columns that add little to the main ones."""
+    return tuple(
+        _spelling(column.name, index)
+        for column in columns
+        if column.role == "category"
+        for index in range(_MAIN_PATTERNS + 1, _patterns.MOST + 1)
+    )
 
 
 def _calendar(name: str, dates: pd.Series) -> dict[str, np.ndarray]:

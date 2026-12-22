@@ -15,8 +15,8 @@ def only_linear(monkeypatch):
     """Leaves only the linear model, which can find what is planted."""
     build = _lineup.models
 
-    def models(classes, preset):
-        found = build(classes, preset)
+    def models(*options):
+        found = build(*options)
         return {name: found[name] for name in ("average", "linear")}
 
     monkeypatch.setattr(_lineup, "models", models)

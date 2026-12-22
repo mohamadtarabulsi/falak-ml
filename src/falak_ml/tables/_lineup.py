@@ -2,6 +2,7 @@
 """Builds the models that compete on a table."""
 
 from collections import abc
+import itertools
 
 import numpy as np
 from sklearn import base
@@ -117,26 +118,34 @@ def quick(classes: bool) -> dict[str, base.BaseEstimator]:
     return {"linear": _linear(classes), "boosted": _boosted(classes)}
 
 
-def models(classes: bool, preset: str) -> dict[str, base.BaseEstimator]:
+def models(
+    classes: int, preset: str, minor: abc.Collection[str] = ()
+) -> dict[str, base.BaseEstimator]:
     """Returns fresh models, those that usually help most first.
 
     With a time limit, each one may use half of the time that is left.
 
     Args:
-        classes: Whether to predict classes instead of numbers.
+        classes: Number of classes, or zero to predict numbers.
         preset: fast, balanced or best.
+        minor: Columns that pretrained models leave out to save time.
     """
     if preset not in PRESETS:
         raise ValueError(f"Expected preset in {PRESETS}")
-    lineup = {"average": average(classes), "linear": _linear(classes)}
-    libraries = [] if preset == "fast" else _boosters.installed()
-    trees = {name: _boosters.Booster(name, classes) for name in libraries}
-    lineup.update(trees or {"boosted": _boosted(classes)})
+    kind = bool(classes)
+    lineup = {"average": average(kind), "linear": _linear(kind)}
+    readers = {}
     if preset == "best":
-        lineup.update(table_models.installed(classes))
-    lineup["forest"] = _forest(classes)
+        readers = table_models.installed(classes, tuple(minor))
+    libraries = [] if preset == "fast" else _boosters.installed()
+    trees = {name: _boosters.Booster(name, kind) for name in libraries}
+    trees = trees or {"boosted": _boosted(kind)}
+    # Alternates both kinds, as a mix of them beats two of the same kind.
+    for pair in itertools.zip_longest(readers.items(), trees.items()):
+        lineup.update(item for item in pair if item)
+    lineup["forest"] = _forest(kind)
     if preset != "fast":
-        lineup["extra_trees"] = _forest(classes, extra=True)
+        lineup["extra_trees"] = _forest(kind, extra=True)
     return lineup
 
 

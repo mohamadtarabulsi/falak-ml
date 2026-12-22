@@ -15,6 +15,7 @@ from falak_ml.tables import _answers
 from falak_ml.tables import _blend
 from falak_ml.tables import _budget
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _folds
 from falak_ml.tables import _importance
 from falak_ml.tables import _lineup
@@ -29,9 +30,8 @@ from falak_ml.tables import media_settings
 class _State:
     """Everything a fitted predictor needs, replaced as a whole.
 
-    Parts predict new rows. Judges are models by the test block that they have
-    not seen. A clear gain over guessing is larger than chance alone would
-    explain.
+    Parts predict new rows, and judges the test block they haven't seen. A
+    clear gain over guessing is larger than chance alone would explain.
     """
 
     answers: _answers.Answers
@@ -138,9 +138,8 @@ class TablePredictor(_saved.Saved):
                 weights.
             folds: Number of test blocks. Every row is tested once, except
                 the earliest ones when time is set.
-            time_limit: Seconds to train for. Boosted trees stop growing in
-                time and models that would take too long are left out. No
-                limit by default.
+            time_limit: Seconds to train for. Boosted trees stop in time and
+                slower models are left out. No limit by default.
             n_jobs: Folds to train at once, or -1 for one per processor.
 
         Returns:
@@ -152,8 +151,9 @@ class TablePredictor(_saved.Saved):
         answers = _answers.Answers.prepare(target, self._task, self._metric)
         inputs = self._inputs(frame)
         columns = _columns.inspect(inputs, self._roles, files=True)
+        minor = _encoding.minor(columns)
         lineup = (
-            _lineup.models(answers.classes, preset)
+            _lineup.models(len(answers.labels), preset, minor)
             if models is None
             else _lineup.custom(models, answers.classes)
         )
@@ -189,6 +189,7 @@ class TablePredictor(_saved.Saved):
         table, encoded_folds = _media_tables.useful(
             table, encoded_folds, lineup, n_jobs, budget
         )
+        table.plan_ahead(lineup, encoded_folds[-1], budget)
         results = table.compare(lineup, encoded_folds, n_jobs, budget)
         self._fit = self._settle(table, media, results)
         return self

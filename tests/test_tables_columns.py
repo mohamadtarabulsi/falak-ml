@@ -163,6 +163,17 @@ def test_encoder_skips_names_without_different_shared_parts(ending):
     assert list(encoder.learn(frame, np.zeros((502, 1)))) == ["code"]
 
 
+def test_minor_columns_are_the_later_spellings():
+    columns = [
+        _columns.Column("note", "text"),
+        _columns.Column("job", "category"),
+        _columns.Column("size", "number"),
+    ]
+    minor = _encoding.minor(columns)
+    assert len(minor) == 10
+    assert (minor[0], minor[-1]) == ("job spelling 11", "job spelling 20")
+
+
 def test_encoder_keeps_the_most_common_levels():
     many = pd.DataFrame({"id": [str(value) for value in range(300)] * 2})
     many.loc[600] = "299"

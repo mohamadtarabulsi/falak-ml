@@ -1,17 +1,23 @@
 # SPDX-License-Identifier: SUL-1.0
 """Runs pretrained table models, which read the training rows as examples."""
 
+import contextlib
+import copy
 import functools
 import importlib
 import importlib.util
 from typing import Any
+import warnings
 
 import numpy as np
 import pandas as pd
 from sklearn import base
-from sklearn import model_selection
+
+from falak_ml.forecast import _chronos_source
 
 _SIZES = ("small", "medium", "large")
+# TabICL can't remember examples of more classes. Kumo gets very slow.
+_MANY_CLASSES = 10
 # Rows to predict at once, which bounds memory.
 _BATCH = 2000
 
@@ -30,18 +36,38 @@ def _kumo(task: str, size: str, device: str) -> Any:
     return sdm.models.KumoTabular(task=task, size=size, device=device)
 
 
-def _sample(answers: np.ndarray, classes: bool, most: int | None):
-    """Picks at most the given number of examples, in equal class shares."""
-    rows = np.arange(len(answers))
-    if most is None or len(rows) <= most:
-        return rows
-    chosen, _ = model_selection.train_test_split(
-        rows,
-        train_size=most,
-        random_state=0,
-        stratify=answers if classes else None,
-    )
-    return np.sort(chosen)
+def _quick_cpu(device: str) -> bool:
+    """Returns whether 16-bit math makes a processor two times faster."""
+    if device != "cpu":
+        return False
+    torch = importlib.import_module("torch")
+    return _chronos_source.half_precision(torch, "cpu")
+
+
+@contextlib.contextmanager
+def _sixteen_bit(device: str):
+    """Runs layers in 16 bit where that makes a processor faster."""
+    torch = importlib.import_module("torch")
+    quick = _quick_cpu(device)
+    with (
+        warnings.catch_warnings(),
+        torch.autocast("cpu", torch.bfloat16, enabled=quick),
+    ):
+        # Norms with 32-bit weights only miss a shortcut.
+        warnings.filterwarnings("ignore", message="Mismatch dtype")
+        yield
+
+
+def sample(answers: np.ndarray, classes: bool, most: int) -> np.ndarray:
+    """Picks at most the given number of rows, in equal class shares."""
+    order = np.random.default_rng(0).permutation(len(answers))
+    if classes:
+        # Going through every class at the same pace keeps their shares.
+        mixed = pd.Series(answers[order])
+        groups = mixed.groupby(mixed)
+        pace = (groups.cumcount() + 0.5) / groups.transform("size")
+        order = order[np.argsort(pace.to_numpy(), kind="stable")]
+    return np.sort(order[:most])
 
 
 class InContext(base.BaseEstimator):
@@ -49,16 +75,36 @@ class InContext(base.BaseEstimator):
 
     classes: bool
     rows: int | None
+    skip: tuple[str, ...]
+    # Whether the last fit had room for every row.
+    complete_: bool
+    # Whether predictions reuse what was computed from the examples.
+    remembers_: bool
 
     def fit(self, inputs: pd.DataFrame, answers: np.ndarray) -> "InContext":
-        """Stores the examples that every prediction reads."""
+        """Reads the examples once, so that predictions are quick."""
         answers = np.asarray(answers)
-        chosen = _sample(answers, self.classes, self.rows)
-        self.inputs_ = inputs.iloc[chosen].reset_index(drop=True)
+        most = len(answers) if self.rows is None else self.rows
+        chosen = sample(answers, self.classes, most)
+        used = inputs.columns.difference(self.skip, sort=False)
+        self.inputs_ = inputs[used].iloc[chosen].reset_index(drop=True)
         self.answers_ = answers[chosen]
         if self.classes:
             self.classes_ = np.unique(self.answers_)
+        self.complete_ = len(chosen) == len(answers)
+        self.remembers_ = self._remembers()
+        self.model_ = self._read()
         return self
+
+    def forget(self) -> None:
+        """Frees what was computed from the examples until it is needed."""
+        self.__dict__.pop("model_", None)
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Saves the examples without the weights or what they computed."""
+        state = dict(super().__getstate__())
+        state.pop("model_", None)
+        return state
 
     def predict(self, inputs: pd.DataFrame) -> np.ndarray:
         """Returns the expected number or the likeliest class."""
@@ -73,13 +119,27 @@ class InContext(base.BaseEstimator):
 
     def _batches(self, inputs: pd.DataFrame) -> np.ndarray:
         """Predicts a limited number of rows at a time."""
+        if "model_" not in self.__dict__:
+            self.model_ = self._read()
+        inputs = inputs[self.inputs_.columns]
         starts = range(0, max(len(inputs), 1), _BATCH)
         return np.concatenate(
             [self._forward(inputs.iloc[at : at + _BATCH]) for at in starts]
         )
 
-    def _forward(self, inputs: pd.DataFrame) -> np.ndarray:
+    def _remembers(self) -> bool:
+        """Returns whether the examples are read once for all predictions."""
+        return True
+
+    def _read(self) -> Any:
+        """Returns a model that has read the examples."""
         raise NotImplementedError
+
+    def _forward(self, inputs: pd.DataFrame) -> np.ndarray:
+        """Predicts one batch the way scikit-learn models do."""
+        method = "predict_proba" if self.classes else "predict"
+        found = getattr(self.model_, method)(inputs)
+        return np.asarray(found, dtype=float)
 
 
 class KumoTabular(InContext):
@@ -92,6 +152,7 @@ class KumoTabular(InContext):
         members: int = 8,
         rows: int | None = None,
         device: str = "cpu",
+        skip: tuple[str, ...] = (),
     ):
         """Chooses the weights and how many views of the table to average.
 
@@ -102,12 +163,14 @@ class KumoTabular(InContext):
             members: Shuffled views of the columns to average.
             rows: Most examples to read, picked at random. All by default.
             device: Where to run, such as cpu or cuda.
+            skip: Input columns to leave out, as each one takes time.
         """
         self.classes = classes
         self.size = size
         self.members = members
         self.rows = rows
         self.device = device
+        self.skip = skip
 
     def _table(self, sdm: Any, frame: pd.DataFrame) -> Any:
         """Marks each column as a number or a category."""
@@ -123,35 +186,37 @@ class KumoTabular(InContext):
             df=frame, stypes=kinds, device=self.device
         )
 
-    def _forward(self, inputs: pd.DataFrame) -> np.ndarray:
-        """Predicts new rows from the stored examples."""
+    def _read(self) -> Any:
         if self.size not in _SIZES:
             raise ValueError(f"Expected size in {_SIZES}")
         sdm = _import("sdm")
         torch = importlib.import_module("torch")
         task = "classification" if self.classes else "regression"
-        model = _kumo(task, self.size, self.device)
-        known = len(self.inputs_)
-        rows = pd.concat([self.inputs_, inputs], ignore_index=True)
-        table = self._table(sdm, rows)
+        # Copies share the weights, but each remembers its own examples.
+        model = copy.copy(_kumo(task, self.size, self.device))
         answers = pd.DataFrame({"answer": self.answers_})
         if self.classes:
             answers = answers.astype(str).astype("category")
-        with torch.inference_mode():
-            result = model(
-                x_context=table[:known],
-                y_context=self._table(sdm, answers),
-                x_query=table[known:],
+        with _sixteen_bit(self.device):
+            model.fit(
+                self._table(sdm, self.inputs_),
+                self._table(sdm, answers),
                 num_estimators=self.members,
                 # The same rows must get the same answer every time.
                 generator=torch.Generator(self.device).manual_seed(0),
             )
-        values = result.numerical.cpu().numpy().reshape(len(inputs), -1)
+        return model
+
+    def _forward(self, inputs: pd.DataFrame) -> np.ndarray:
+        """Predicts new rows from the examples that were read."""
+        with _sixteen_bit(self.device):
+            result = self.model_.predict(self._table(_import("sdm"), inputs))
+        values = result.numerical.cpu().float().numpy()
+        values = values.reshape(len(inputs), -1).astype(float)
         if not self.classes:
-            return values.mean(axis=1).astype(float)
+            return values.mean(axis=1)
         names = result.columns["numerical"]
-        order = [names.index(str(label)) for label in self.classes_]
-        values = values[:, order].astype(float)
+        values = values[:, [names.index(str(x)) for x in self.classes_]]
         return values / values.sum(axis=1, keepdims=True)
 
 
@@ -164,6 +229,7 @@ class TabSil(InContext):
         members: int = 8,
         rows: int | None = None,
         device: str = "cpu",
+        skip: tuple[str, ...] = (),
     ):
         """Chooses how many views of the table to average.
 
@@ -172,55 +238,112 @@ class TabSil(InContext):
             members: Differently prepared views of the table to average.
             rows: Most examples to read, picked at random. All by default.
             device: Where to run, such as cpu or cuda.
+            skip: Input columns to leave out, as each one takes time.
         """
         self.classes = classes
         self.members = members
         self.rows = rows
         self.device = device
+        self.skip = skip
 
-    def fit(self, inputs: pd.DataFrame, answers: np.ndarray) -> "TabSil":
-        """Reads the examples once, so that predictions are quick."""
-        super().fit(inputs, answers)
+    def _read(self) -> Any:
         tabsil = _import("tabsil")
         kind = (
             tabsil.TabSilClassifier if self.classes else tabsil.TabSilRegressor
         )
-        named = inputs.select_dtypes("category").columns
-        self.model_ = kind(
+        named = self.inputs_.select_dtypes("category").columns
+        places = self.inputs_.columns.get_indexer(named)
+        return kind(
             n_estimators=self.members,
-            categorical_features_indices=[*inputs.columns.get_indexer(named)],
+            categorical_features_indices=[*places],
             device=self.device,
         ).fit(self.inputs_, self.answers_)
-        return self
 
-    def _forward(self, inputs: pd.DataFrame) -> np.ndarray:
-        if self.classes:
-            return np.asarray(self.model_.predict_proba(inputs), dtype=float)
-        return np.asarray(self.model_.predict(inputs), dtype=float)
+
+class TabICL(InContext):
+    """TabICL v2, released under the BSD 3-clause license."""
+
+    def __init__(
+        self,
+        classes: bool,
+        members: int = 1,
+        rows: int | None = None,
+        device: str = "cpu",
+        skip: tuple[str, ...] = (),
+    ):
+        """Chooses how many views of the table to average.
+
+        Args:
+            classes: Whether to predict classes instead of numbers.
+            members: Differently prepared views of the table to average.
+            rows: Most examples to read, picked at random. All by default.
+            device: Where to run, such as cpu or cuda.
+            skip: Input columns to leave out, as each one takes time.
+        """
+        self.classes = classes
+        self.members = members
+        self.rows = rows
+        self.device = device
+        self.skip = skip
+
+    def _remembers(self) -> bool:
+        return not self.classes or len(self.classes_) <= _MANY_CLASSES
+
+    def _read(self) -> Any:
+        tabicl = _import("tabicl")
+        kind = (
+            tabicl.TabICLClassifier if self.classes else tabicl.TabICLRegressor
+        )
+        quick = _quick_cpu(self.device)
+        # The step for columns needs all digits, or marks next to -100 vanish.
+        steps = {"COL_CONFIG": False, "ROW_CONFIG": quick, "ICL_CONFIG": quick}
+        config = {name: {"use_amp": use} for name, use in steps.items()}
+        return kind(
+            n_estimators=self.members,
+            device=self.device,
+            kv_cache=self.remembers_,
+            random_state=0,
+            inference_config=config if quick else None,
+        ).fit(self.inputs_, self.answers_)
+
+
+def _found(library: str) -> bool:
+    return importlib.util.find_spec(library) is not None
 
 
 def _on_gpu() -> bool:
     return importlib.import_module("torch").cuda.is_available()
 
 
-def installed(classes: bool) -> dict[str, base.BaseEstimator]:
-    """Returns the pretrained models that suit this computer.
+def installed(
+    classes: int, skip: tuple[str, ...] = ()
+) -> dict[str, base.BaseEstimator]:
+    """Returns the pretrained models that suit this computer, best first.
 
-    Without a GPU only the smallest one runs, on at most 1,000 examples.
+    Without a GPU only the smaller ones run, on at most 10,000 examples.
+
+    Args:
+        classes: Number of classes, or zero to predict numbers.
+        skip: Input columns to leave out, as each one takes time.
     """
-    kumo = importlib.util.find_spec("sdm") is not None
-    tabsil = importlib.util.find_spec("tabsil") is not None
-    models: dict[str, base.BaseEstimator] = {}
-    if not kumo and not tabsil:
-        return models
-    if not _on_gpu():
-        if kumo:
-            models["kumo"] = KumoTabular(classes, members=4, rows=1000)
-        return models
-    if kumo:
-        models["kumo"] = KumoTabular(
-            classes, "large", rows=50_000, device="cuda"
-        )
-    if tabsil:
-        models["tabsil"] = TabSil(classes, rows=50_000, device="cuda")
-    return models
+    libraries = {"kumo": "sdm", "tabicl": "tabicl", "tabsil": "tabsil"}
+    found = [name for name, key in libraries.items() if _found(key)]
+    if not found:
+        return {}
+    kind = bool(classes)
+    if _on_gpu():
+        shared = {"rows": 50_000, "device": "cuda", "skip": skip}
+        models = {
+            "kumo": KumoTabular(kind, "large", **shared),
+            "tabicl": TabICL(kind, members=8, **shared),
+            "tabsil": TabSil(kind, **shared),
+        }
+    else:
+        shared = {"rows": 10_000, "skip": skip}
+        models = {
+            "kumo": KumoTabular(kind, members=1, **shared),
+            "tabicl": TabICL(kind, **shared),
+        }
+    if classes > _MANY_CLASSES:
+        models["kumo"] = models.pop("kumo")
+    return {name: model for name, model in models.items() if name in found}

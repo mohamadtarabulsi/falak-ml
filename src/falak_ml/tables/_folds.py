@@ -26,6 +26,7 @@ class Fold:
         targets: Answers of the training rows.
         held: Encoded test rows.
         checks: Answers of the test rows.
+        seconds: Time that encoding took.
     """
 
     encoder: _encoding.Encoder
@@ -35,6 +36,7 @@ class Fold:
     targets: np.ndarray
     held: pd.DataFrame
     checks: np.ndarray
+    seconds: float = 0.0
 
     def without(self, name: str) -> "Fold":
         """Leaves out one input."""

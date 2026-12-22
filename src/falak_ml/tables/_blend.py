@@ -49,7 +49,12 @@ def honest(
     predictions: abc.Mapping[str, np.ndarray],
     folds: np.ndarray,
 ) -> np.ndarray:
-    """Predicts each fold with weights chosen on the other folds."""
+    """Predicts each fold with weights chosen on the other folds.
+
+    Nobody trained on these rows, so a single fold can be cut into pieces.
+    """
+    if len(np.unique(folds)) == 1:
+        folds = np.arange(len(folds)) % 5
     result = np.empty_like(next(iter(predictions.values())))
     for fold in np.unique(folds):
         held = folds == fold

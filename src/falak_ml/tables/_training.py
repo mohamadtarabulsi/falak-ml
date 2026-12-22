@@ -18,8 +18,10 @@ from falak_ml.tables import _boosters
 from falak_ml.tables import _budget
 from falak_ml.tables import _columns
 from falak_ml.tables import _encoding
+from falak_ml.tables import _examples
 from falak_ml.tables import _folds
 from falak_ml.tables import _table_leaks
+from falak_ml.tables import table_models
 
 # Rows that show how long a model takes.
 _REHEARSAL = 2000
@@ -57,10 +59,11 @@ class Results:
     """Predictions for held-out rows and the models that made them.
 
     Attributes:
-        rows: Positions of the held-out rows, in the order of the folds.
+        rows: Positions of the held-out rows that every model predicted.
         folds: Fold of each held-out row.
         predictions: Held-out predictions by model.
-        parts: One set of models per fold.
+        parts: One set of models per fold. Pretrained models can lack in
+            the first ones.
         seconds: Training and prediction time by model.
         failures: Reason for each model that could not be trained.
     """
@@ -153,6 +156,21 @@ def _train_folds(model, answers, folds, jobs, seconds: float):
     return fitted, found
 
 
+def _score(model, answers, folds, jobs, seconds: float):
+    """Returns the trained models and what they predict for each fold."""
+    if isinstance(model, table_models.InContext):
+        return _examples.read_folds(model, answers, folds, seconds)
+    return _train_folds(model, answers, folds, jobs, seconds)
+
+
+def _one_fit(fitted: list, jobs, seconds: float) -> float:
+    """Estimates how long it takes to train a model once more."""
+    width = 1
+    if not isinstance(fitted[-1], table_models.InContext):
+        width = min(joblib.effective_n_jobs(jobs), len(fitted))
+    return seconds * width / len(fitted)
+
+
 def agree_on_trees(answers, fitted: list, folds: list[_folds.Fold]):
     """Predicts each fold with the number of trees that suits the others.
 
@@ -167,6 +185,17 @@ def agree_on_trees(answers, fitted: list, folds: list[_folds.Fold]):
         found.append(_answers.known(answers.predict(model, fold.held)))
         model.trees_ = round(counts.mean())
     return found
+
+
+def _collect(folds, predictions, parts, seconds, failures) -> Results:
+    """Keeps the rows that every model has predicted."""
+    rows = np.concatenate([fold.test for fold in folds])
+    sizes = [len(fold.test) for fold in folds]
+    numbers = np.repeat(np.arange(len(folds)), sizes)
+    gaps = [np.isnan(found[:, 0]) for found in predictions.values()]
+    seen = ~np.any(gaps, axis=0) if gaps else np.full(len(rows), True)
+    kept = {name: found[seen] for name, found in predictions.items()}
+    return Results(rows[seen], numbers[seen], kept, parts, seconds, failures)
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -201,6 +230,7 @@ class Table:
 
     def _fold(self, train: np.ndarray, test: np.ndarray) -> _folds.Fold:
         """Encodes the test rows with what the training rows taught."""
+        began = time.monotonic()
         encoder, inputs = self._learn(train)
         held = encoder.transform(self.frame.iloc[test])
         return _folds.Fold(
@@ -211,6 +241,7 @@ class Table:
             self.target[train],
             held,
             self.target[test],
+            time.monotonic() - began,
         )
 
     def encode(
@@ -228,6 +259,18 @@ class Table:
             if item.role == "image":
                 fold = fold.without(item.name)
         _table_leaks.check(fold.inputs, fold.targets, self.answers, name)
+
+    def plan_ahead(
+        self, lineup: abc.Mapping, fold: _folds.Fold, budget: _budget.Budget
+    ) -> None:
+        """Sets time aside to encode the whole table for the last step."""
+        pretrained = [
+            model
+            for model in lineup.values()
+            if isinstance(model, table_models.InContext)
+        ]
+        if self.ordered or pretrained:
+            budget.hold(fold.seconds)
 
     def compare(
         self,
@@ -251,29 +294,22 @@ class Table:
                 failures[name] = "skipped after the time limit"
                 continue
             try:
-                fitted, found = _train_folds(
-                    model, self.answers, folds, jobs, limit
-                )
+                fitted, found = _score(model, self.answers, folds, jobs, limit)
             except (ValueError, ImportError, RuntimeError) as error:
                 failures[name] = f"{type(error).__name__}: {error}"
                 continue
-            for part, one in zip(parts, fitted):
+            for part, one in zip(parts[-len(fitted) :], fitted):
                 part.models[name] = one
             predictions[name] = np.concatenate(found)
             seconds[name] = time.perf_counter() - began
-            if self.ordered:
-                # The model is trained once more before it is used.
-                width = min(joblib.effective_n_jobs(jobs), len(folds))
-                budget.hold(seconds[name] * width / len(folds))
-        sizes = [len(fold.test) for fold in folds]
-        return Results(
-            np.concatenate([fold.test for fold in folds]),
-            np.repeat(np.arange(len(folds)), sizes),
-            predictions,
-            parts,
-            seconds,
-            failures,
-        )
+            if self._needs_every_row(fitted[-1]):
+                budget.hold(_one_fit(fitted, jobs, seconds[name]))
+        return _collect(folds, predictions, parts, seconds, failures)
+
+    def _needs_every_row(self, model: base.BaseEstimator) -> bool:
+        """Returns whether to train a model again before it is used."""
+        whole = isinstance(model, table_models.InContext) and model.complete_
+        return self.ordered or whole
 
     def refit(self, lineup: abc.Mapping[str, base.BaseEstimator]) -> Part:
         """Trains the chosen models on every row."""
@@ -283,6 +319,8 @@ class Table:
             model = base.clone(fitted)
             if isinstance(fitted, _boosters.Booster):
                 model.trees = fitted.trees_
+            if isinstance(fitted, table_models.InContext):
+                fitted.forget()
             models[name] = model.fit(inputs, self.target)
         return Part(encoder, models)
 
@@ -291,9 +329,28 @@ class Table:
 
         Averaging the models of all folds helps, unless rows are ordered in
         time. Most of those models saw only early rows, so new ones train on
-        all of them.
+        all of them. A pretrained model is used once, as averaging it helps
+        little. It reads every row, unless it had no time for a whole fold.
         """
-        return [self.refit(parts[-1].models)] if self.ordered else parts
+        last = parts[-1]
+        single = {
+            name
+            for name, model in last.models.items()
+            if isinstance(model, table_models.InContext)
+        }
+        again = {
+            name: model
+            for name, model in last.models.items()
+            if self._needs_every_row(model)
+        }
+        served = [
+            part.keep(part.models.keys() - again.keys() - single)
+            for part in parts[:-1]
+        ]
+        served.append(last.keep(last.models.keys() - again.keys()))
+        if again:
+            served.append(self.refit(again))
+        return [part for part in served if part.models]
 
 
 def average(
@@ -302,9 +359,10 @@ def average(
     answers: _answers.Answers,
     weights: abc.Mapping[str, float],
 ) -> np.ndarray:
-    """Averages the weighted predictions of every part."""
-    mixed = [
-        _blend.mix(part.predict(frame, answers, weights), weights)
-        for part in parts
-    ]
-    return np.mean(mixed, axis=0)
+    """Averages each model over the parts that hold it, then mixes them."""
+    found: dict[str, list] = {name: [] for name in weights}
+    for part in parts:
+        for name, values in part.predict(frame, answers, weights).items():
+            found[name].append(values)
+    means = {name: np.mean(values, axis=0) for name, values in found.items()}
+    return _blend.mix(means, weights)
