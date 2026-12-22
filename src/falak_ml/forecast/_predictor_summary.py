@@ -11,11 +11,27 @@ from falak_ml.forecast.neural import _Neural
 from falak_ml.forecast.regression import _Regression
 
 
-def decode(data, members, calibrated, *, single=False):
-    """Validates optional per-member wall times in a predictor archive."""
+def _seconds(record, stages):
+    """Checks the wall time of every expected stage."""
+    if not isinstance(record, dict) or record.keys() != stages:
+        raise ValueError("Invalid predictor timing stages")
+    for duration in record.values():
+        if (
+            not isinstance(duration, (int, float))
+            or isinstance(duration, bool)
+            or not 0 <= duration < math.inf
+        ):
+            raise ValueError("Invalid predictor timing value")
+
+
+def decode(data, members, compared, calibrated, *, single=False):
+    """Validates optional wall times of all compared models in an archive.
+
+    Models outside members were compared but not trained for use.
+    """
     if data is None:
         return None
-    if not isinstance(data, dict) or data.keys() != members.keys():
+    if not isinstance(data, dict) or data.keys() != compared:
         raise ValueError("Unexpected model names in predictor timings")
     stages = {"validation_seconds", "refit_seconds"}
     if single:
@@ -27,16 +43,8 @@ def decode(data, members, calibrated, *, single=False):
         for record in data.values()
     ):
         stages.add("calibration_seconds")
-    for record in data.values():
-        if not isinstance(record, dict) or record.keys() != stages:
-            raise ValueError("Invalid predictor timing stages")
-        for duration in record.values():
-            if (
-                not isinstance(duration, (int, float))
-                or isinstance(duration, bool)
-                or not 0 <= duration < math.inf
-            ):
-                raise ValueError("Invalid predictor timing value")
+    for name, record in data.items():
+        _seconds(record, stages if name in members else {"validation_seconds"})
     return data
 
 

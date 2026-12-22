@@ -297,12 +297,16 @@ def assemble(data, config, history, members, recipes):
         ):
             raise ValueError("Invalid single-model archive")
         validation = plan.empty_validation()
+        compared = set(members)
     else:
         validation = _frame(data["validation"])
+        compared = set(validation["model"]) - {"ensemble"}
+        # fit(keep="blend") compares more models than it trains for use.
         if (
             not counts
             or counts.keys() - members.keys()
-            or set(validation["model"]) != set(members) | {"ensemble"}
+            or members.keys() - compared
+            or len(compared) == validation["model"].nunique()
         ):
             raise ValueError("Predictor votes or validation names disagree")
         config.objective.leaderboard(validation)
@@ -328,11 +332,12 @@ def assemble(data, config, history, members, recipes):
             else None
         ),
         data.get("use_source_calibration", False),
-        failures=errors.decode(data.get("failures"), members),
-        stages=layers.decode(data.get("stages"), members, counts, validation),
+        failures=errors.decode(data.get("failures"), compared),
+        stages=layers.decode(data.get("stages"), compared, counts, validation),
         timings=summary.decode(
             data.get("timings"),
             members,
+            compared,
             data.get("calibration") is not None,
             single=validation.empty,
         ),

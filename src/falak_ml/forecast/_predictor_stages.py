@@ -129,7 +129,7 @@ def _valid_votes(votes, members):
     """Check an integer vote table against the original candidate names."""
     return (
         isinstance(votes, dict)
-        and not votes.keys() - members.keys()
+        and votes.keys() <= set(members)
         and all(
             isinstance(value, int) and not isinstance(value, bool) and value > 0
             for value in votes.values()

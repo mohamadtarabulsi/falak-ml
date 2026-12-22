@@ -136,6 +136,38 @@ def test_keeping_the_blend_changes_no_forecast():
         forecast.Predictor(3).fit(data, keep="best")
 
 
+def _broken(train, future):
+    """Stands for a model that cannot fit this table."""
+    raise ValueError("no fit")
+
+
+@pytest.mark.parametrize(
+    ("more", "options"),
+    [
+        ({"broken": _broken}, {"windows": 3, "on_error": "skip"}),
+        ({}, {"windows": (2, 2)}),
+    ],
+)
+def test_a_saved_blend_opens_with_all_scores(tmp_path, more, options):
+    data = _panel((90, 90, 90))
+    predictor = forecast.Predictor(3)
+    models = predictor.candidates(data, preset="medium_quality", windows=4)
+    predictor.fit(
+        data,
+        {**models, **more},
+        calibration_windows=2,
+        keep="blend",
+        **options,
+    )
+    predictor.save(tmp_path / "model")
+    loaded = forecast.Predictor.load(tmp_path / "model")
+    assert set(loaded.model_names) < set(predictor.leaderboard()["model"])
+    pd.testing.assert_frame_equal(
+        loaded.predict_intervals(), predictor.predict_intervals()
+    )
+    pd.testing.assert_frame_equal(loaded.leaderboard(), predictor.leaderboard())
+
+
 def test_a_forest_repeats_itself_on_any_number_of_processors():
     data = _panel((90, 90, 90))
     model = forecast.Predictor(3).candidates(data, preset="balanced")
