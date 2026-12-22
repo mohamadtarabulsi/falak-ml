@@ -35,11 +35,20 @@ def _iso(value: object) -> bool:
     return isinstance(value, (datetime.date, np.datetime64))
 
 
+def _odd(values: pd.Series) -> list[object]:
+    """Lists the values that aren't dates, reading each text only once."""
+    if pd.api.types.is_datetime64_any_dtype(values):
+        return []
+    if pd.api.types.is_string_dtype(values):
+        values = values.unique()
+    return [value for value in values if not _iso(value)]
+
+
 def _timestamps(values: pd.Series) -> pd.Series:
     """Parses ISO timestamps and removes the zone after conversion to UTC."""
     message = f"{values.name} requires complete ISO timestamps"
     typed = pd.api.types.is_datetime64_any_dtype(values)
-    odd = [] if typed else [value for value in values if not _iso(value)]
+    odd = _odd(values)
     if odd:
         if values.name == "ds":
             message += _row_errors.other_format(values, odd[0])

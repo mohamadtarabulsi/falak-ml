@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import panel
 from falak_ml.forecast import prepare
 
 
@@ -64,3 +65,30 @@ def test_invalid_ordered_panel(column, change):
         prepare(frame)
     with pytest.raises(ValueError):
         prepare(frame.sample(frac=1, random_state=7))
+
+
+@pytest.mark.parametrize("kind", [object, "string"])
+def test_repeated_text_dates_are_read_once(kind, monkeypatch):
+    """Each date repeats in every series, and known_at in every row."""
+    dates = pd.date_range("2024-01-01", periods=40)
+    frame = _rows(5, dates).assign(known_at="2023-12-01")
+    text = frame.astype({"ds": str, "known_at": str}).astype(
+        {"ds": kind, "known_at": kind}
+    )
+    seen = []
+    match = panel.re.match
+
+    def count(pattern, value):
+        if value.startswith("202"):  # pandas also matches its format name.
+            seen.append(value)
+        return match(pattern, value)
+
+    monkeypatch.setattr(panel.re, "match", count)
+    found = prepare(text, known=["price"])
+    assert sorted(seen) == ["2023-12-01", *dates.strftime("%Y-%m-%d")]
+    pd.testing.assert_frame_equal(
+        found.frame, prepare(frame, known=["price"]).frame
+    )
+    frame.loc[7, "known_at"] = "soon"
+    with pytest.raises(ValueError, match="known_at requires complete ISO"):
+        prepare(frame, known=["price"])
