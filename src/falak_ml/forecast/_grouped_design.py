@@ -32,6 +32,11 @@ def _columns(names):
     return tuple(names)
 
 
+def _plan(group: "LagGroup") -> lag_plan.Plan:
+    pooled = group.groupby is not None and group.time_agg is None
+    return lag_plan.prepare(group.lag_transforms, (), pooled=pooled)
+
+
 @dataclasses.dataclass(frozen=True)
 class LagGroup:
     """Choose observations to include in a set of lagged features.
@@ -51,9 +56,7 @@ class LagGroup:
     time_agg: str | None = None
 
     def __post_init__(self) -> None:
-        pooled = self.groupby is not None and self.time_agg is None
-        plan = lag_plan.prepare(self.lag_transforms, (), pooled=pooled)
-        if not plan.outputs:
+        if not _plan(self).outputs:
             raise ValueError("Expected lag_transforms")
         _columns(self.partition_by)
         if self.groupby is not None:
@@ -135,6 +138,15 @@ class Config:
         ):
             raise ValueError("Each ID needs a released label before the origin")
         return rows, origin
+
+    def recent(self, rows: pd.DataFrame, origin: pd.Timestamp) -> pd.DataFrame:
+        """Drops the dates that no feature of a forecast reads."""
+        reaches = [_plan(group).reach() for group in self.groups]
+        past = np.unique(rows.loc[rows.ds < origin, "ds"])
+        if None in reaches or max(reaches) >= len(past):
+            return rows
+        first = past[-max(reaches)]
+        return rows[rows.ds >= first].reset_index(drop=True)
 
 
 def _fixed(

@@ -151,6 +151,7 @@ class FittedGroupedRegression:
         """Forecast all IDs, requiring future inputs before the first issue."""
         steps = self._length(horizon)
         rows = self._forecast_rows(steps, future)
+        rows = self._config.recent(rows, self.origin)
         dates = rows.loc[rows.y.isna(), "ds"].unique()
         output = rows.loc[rows.y.isna(), _KEYS].copy()
         output["origin"] = self.origin

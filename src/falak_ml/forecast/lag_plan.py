@@ -163,6 +163,15 @@ class Plan:
         self.windows.setdefault(spec, {})[name] = age
         return name
 
+    def reach(self) -> int | None:
+        """Counts the past dates the features read, or None for all dates."""
+        ages = [*self.points]
+        for spec, requests in self.windows.items():
+            if spec.width is None:
+                return None
+            ages.append(max(requests.values()) + (spec.width - 1) * spec.period)
+        return max(ages)
+
     def finish(self, columns: dict[str, np.ndarray]) -> None:
         """Keep only explicitly requested columns, in the caller's order."""
         for name, operation in self.operations.items():

@@ -88,6 +88,9 @@ all IDs in place or `fitted.transfer(history)` to obtain a new instance
 with replacement history, potentially for new IDs. Both preserve the
 trained coefficients. A replacement panel must reach at least the
 original fit cutoff. This estimator keeps the complete panel in memory.
+A forecast only reads the dates its longest window reaches, so a long
+history costs little time. An expanding or exponentially weighted
+statistic reads every date.
 
 ## Reuse a fitted model
 
