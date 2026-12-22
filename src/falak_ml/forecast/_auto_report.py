@@ -298,13 +298,18 @@ def saved(result, folder: str) -> str:
     )
 
 
+def _series(labels: pd.DataFrame) -> int:
+    """Counts the series, which is one if no column names them."""
+    return len(labels.drop_duplicates()) if len(labels.columns) else 1
+
+
 def write(result, step: str | None = None) -> str:
     """Builds the report, which ends with the next step."""
     chosen, table = result.settings, result.forecast
     name = chosen.target if isinstance(chosen.target, str) else "Forecast"
     dates = table[chosen.date if isinstance(chosen.date, str) else "date"]
     # The last columns are the date, the forecast and its range.
-    count = max(1, (~table.iloc[:, :-4].duplicated()).sum())
+    count = _series(table[table.columns[:-4]])
     title = (
         f"{name}, {day(dates.min())} to {day(dates.max())}, "
         f"{count:,} series"
