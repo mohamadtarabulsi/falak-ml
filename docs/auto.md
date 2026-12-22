@@ -91,7 +91,9 @@ sales-forecast/settings.json and pass it to advanced.
   those, with about the value of the last open day.
 - **Please check** lists doubtful or missing values, stores that end before the
   others and failed checks. Look at these first. This list and the one above
-  appear only when needed.
+  appear only when needed. If a missing row means that nothing was sold, add
+  `--set empty=0`. Otherwise the forecast is the usual amount of a day with a
+  sale, which is too high.
 
 ## Open the folder
 

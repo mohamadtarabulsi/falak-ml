@@ -40,7 +40,7 @@ Nothing is decided for you here. Still open:
   series: Columns that name a series, or an empty list for a single one
   freq: Calendar, such as D, W-SUN, MS or h
   combine: How to turn several rows of a period into one, such as sum or mean
-  empty: Target for a period without rows when combining, or null
+  empty: Target for a period without rows, such as 0 for a list of sales, or null
   stock: Column with the units left at the end of each period, or null
   fix: Repairs of clean_data to apply
   known: Number columns filled in for future dates

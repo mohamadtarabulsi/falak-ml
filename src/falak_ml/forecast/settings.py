@@ -83,7 +83,8 @@ class Settings:
         "How to turn several rows of a period into one, such as sum or mean"
     )
     empty: float | None = _said(
-        "Target for a period without rows when combining, or null"
+        "Target for a period without rows, such as 0 for a list of sales, "
+        "or null"
     )
     stock: str | None = _said(
         "Column with the units left at the end of each period, or null"

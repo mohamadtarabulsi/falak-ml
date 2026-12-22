@@ -89,6 +89,9 @@ def combine(work: Work, freq, method: str | None, empty) -> str | int:
     frame = work.frame
     if isinstance(freq, (int, np.integer)) or integers(frame["ds"]):
         return 1 if freq is None else int(freq)
+    if method is None and empty is not None:
+        # A value for periods without rows only suits amounts that add up.
+        method = "sum"
     if method is not None:
         freq = _reduce(work, freq, _method(method))
         if empty is not None:

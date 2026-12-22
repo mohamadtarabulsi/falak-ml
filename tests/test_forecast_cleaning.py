@@ -410,3 +410,21 @@ def test_automatic_mode_keeps_equal_sales(units):
     assert clean.data["y"].sum() == sales["Units"].sum()
     assert "duplicates" not in plan.values["fix"]
     assert "separate sales" in plan.reasons["fix"]
+
+
+def test_a_value_for_empty_periods_works_without_combine():
+    dates = pd.date_range("2025-01-06", periods=60)
+    sold = np.random.default_rng(0).random(60) < 0.6
+    sold[[0, -1]] = True
+    rows = pd.DataFrame({"ds": dates[sold], "y": 4.0})
+    clean = forecast.clean_data(rows, empty=0)
+    assert clean.freq == "D" and clean.longest_gap == 0
+    np.testing.assert_array_equal(clean.data["y"], 4.0 * sold)
+    assert clean.notes == (
+        f"Added {60 - sold.sum()} periods without a row as 0",
+    )
+    # Rows of one day add up, as with combine="sum".
+    twice = forecast.clean_data(pd.concat([rows, rows]), empty=0, fix=())
+    np.testing.assert_array_equal(twice.data["y"], 8.0 * sold)
+    average = forecast.clean_data(rows, empty=0, combine="mean")
+    pd.testing.assert_frame_equal(average.data, clean.data)

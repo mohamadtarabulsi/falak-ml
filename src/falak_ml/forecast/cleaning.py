@@ -120,8 +120,10 @@ def clean_data(
         combine: How to turn several rows of one series and period into one.
             Use sum for sales or orders, mean for prices or temperatures, or
             last, first, min or max. Set freq to combine into longer periods.
-        empty: Target for periods without any row when combining, such as 0
-            for a list of orders. By default they count as missing.
+        empty: Target for periods without any row, such as 0 for a list of
+            orders. Rows of one period are then added up, unless combine says
+            otherwise. The last periods of a series that is reported later
+            than the others count as missing. By default all of them do.
         stock: Column with the units left at the end of each period, or a
             yes and no whether the item was in stock. A zero without stock
             becomes blank. A sale that emptied the shelf is raised to the

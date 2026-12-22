@@ -29,6 +29,8 @@ _WEEKDAYS = (
     "Mondays Tuesdays Wednesdays Thursdays Fridays Saturdays Sundays".split()
 )
 _KEYS = ["ds", "unique_id"]
+# Share of missing periods that suggests a list of sales only.
+_MANY = 0.3
 closed = opening.closed
 
 
@@ -131,16 +133,21 @@ def _reported(clean: cleaning.CleanData) -> pd.DataFrame:
     return clean.data.assign(y=clean.data["y"].mask(repaired, 0.0))
 
 
-def absent(clean: cleaning.CleanData, shut: pd.DataFrame | None) -> list[str]:
+def absent(
+    clean: cleaning.CleanData, shut: pd.DataFrame | None, amount: bool = False
+) -> list[str]:
     """Counts the periods without a value between the ends of each series.
 
     Args:
         clean: Rows and repairs. Values that a repair took out don't count, as
             every report lists them.
         shut: Times made by closed that need no value.
+        amount: Whether the values are amounts such as sales, so that a list
+            may leave out the periods without any.
 
     Returns:
-        One sentence, or none if no value is missing.
+        One line, or none if no value is missing. It ends with what to do if
+        many are, as in a list of sales.
     """
     data, freq = _reported(clean), clean.freq
     table = _auto_history.measure(data, freq).table
@@ -154,12 +161,13 @@ def absent(clean: cleaning.CleanData, shut: pd.DataFrame | None) -> list[str]:
         return []
     text = f"{count:,} of {total.sum():,} {plain.unit(2, freq)}"
     verb = "has" if count == 1 else "have"
-    if len(table) == 1:
-        return [f"{text} {verb} no value"]
-    return [
-        f"{text} in {len(table):,} series {verb} no value, {gaps.max():,} of "
-        f"them in {gaps.idxmax()}"
-    ]
+    where, most = "", ""
+    if len(table) > 1:
+        where = f" in {len(table):,} series"
+        most = f", {gaps.max():,} of them in {gaps.idxmax()}"
+    if amount and count > _MANY * total.sum():
+        most += ". If a missing row means that nothing was sold, set empty to 0"
+    return [f"{text}{where} {verb} no value{most}"]
 
 
 def late(

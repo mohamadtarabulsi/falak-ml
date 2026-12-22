@@ -234,10 +234,11 @@ def _gaps(result) -> list[str]:
     clean, chosen = result.clean, result.settings
     shut = _auto_dates.closed(clean.data, clean.freq)
     late = _auto_dates.late(clean, shut, chosen.max_gap)
-    return [
-        *late,
-        *_auto_dates.absent(clean, shut if chosen.skip_closed else None),
-    ]
+    shut = shut if chosen.skip_closed else None
+    amount = chosen.empty is None and (
+        _auto_plan.combination(many(chosen.target), clean.data)[0] == "sum"
+    )
+    return [*late, *_auto_dates.absent(clean, shut, amount)]
 
 
 def _doubts(result) -> list[str]:
