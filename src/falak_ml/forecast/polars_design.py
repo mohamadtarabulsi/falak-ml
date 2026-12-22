@@ -183,7 +183,7 @@ class Design:
         diagnostics = []
         origin, names = state.origin, self.feature_names
         fitted = {name: {} for name in self.models}
-        for lead, train in batches:
+        for lead, train in polars_diagnostics.watch(batches, state, self.panel):
             batch = _batch(train, names, self.sample_weight)
             # Free the table, because an estimator can copy the arrays.
             train = train if retain else None

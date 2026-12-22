@@ -32,7 +32,9 @@ receives NumPy arrays. The workflow makes no conversion to pandas.
 
 Each model pools all series. The default is ridge regression. Supply named,
 cloneable scikit-learn regressors to compare alternatives. The series ID
-identifies rows and is excluded from the predictors.
+identifies rows and is excluded from the predictors. A series can be long
+enough to forecast but too short to give a training row. The model then
+forecasts it with what it learned from the others, and a warning names it.
 
 Choose a `strategy` for both `fit_polars` and `polars_run`.
 

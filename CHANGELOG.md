@@ -29,6 +29,9 @@
   quarter_start, quarter_end, year_start, year_end and days_in_month, also under
   the pandas names such as is_month_end. An unknown name lists the valid ones
   and says how to add your own function of the date as a known column.
+- The Polars functions now warn once when a series is too short, or published
+  too late, to give a training row. The warning counts these series and names
+  the first five. Forecasts do not change.
 
 ## 0.7.0
 
