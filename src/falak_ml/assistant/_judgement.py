@@ -6,6 +6,7 @@ from collections import abc
 from falak_ml.assistant import _files
 from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
+from falak_ml.assistant import access
 from falak_ml.forecast import can_predict
 
 _COLUMNS = ["unique_id", "verdict", "gain", "reference", "rows", "more_rows"]
@@ -45,7 +46,10 @@ def judge(
         # Measuring how long training takes would itself take minutes.
         times=False,
     )
-    found = {"report": _words.lines(result.report())}
+    found = {
+        "file": _words.plain(source, access.LONGEST_PATH),
+        "report": _words.lines(result.report()),
+    }
     if len(result.table) > 1:
         table = result.table[_COLUMNS].rename(columns={"unique_id": "series"})
         found["by_series"] = _texts.table(table)

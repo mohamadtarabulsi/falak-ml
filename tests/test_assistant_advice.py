@@ -96,3 +96,12 @@ def test_a_table_without_dates_leads_to_predict_column(book, tmp_path):
     # This table has dates and only lacks the column to forecast.
     report = _look.look(book, "Sol", "Sales 2026")["from_file"]["report"]
     assert "Not ready" in report and "predict_column" not in report
+
+
+def test_an_answer_names_the_table_that_was_read(book):
+    assert _look.look(book, None, None)["from_file"]["file"] == book
+    options = {"target": None, "date": None, "series": None}
+    answer = _ask(
+        "judge", source=book, horizon="1 week", sheet="Sales 2026", **options
+    )
+    assert answer["from_file"]["file"] == book

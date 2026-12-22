@@ -4,7 +4,6 @@
 from collections import abc
 import contextlib
 import difflib
-import itertools
 import os
 import pathlib
 import re
@@ -145,10 +144,25 @@ class Access:
         return near
 
     def _near(self, name: str) -> pathlib.Path:
-        """Finds a name in the folders, also if it was shown in another way."""
+        """Finds a name in the folders, also if it was shown in another way.
+
+        Raises:
+            ValueError: If several folders hold the name. Never choose one of
+                two tables in silence.
+        """
         near = self._options(name)
-        found = itertools.chain(near, map(self._shown, near))
-        return next((path for path in found if path.exists()), near[0])
+        for paths in (near, map(self._shown, near)):
+            found = {path.resolve(): path for path in paths if path.exists()}
+            # A dot has no name. It means the folders themselves.
+            if len(found) > 1 and pathlib.PurePath(name).name:
+                places = " and ".join(map(str, found.values()))
+                raise ValueError(
+                    f"{name} is in several folders: {places}. Pass the full "
+                    "path. If it is not clear which one, ask the user"
+                )
+            if found:
+                return next(iter(found.values()))
+        return near[0]
 
     def _neighbors(self, name: str) -> abc.Iterator[pathlib.Path]:
         """Yields the visible files and folders where a name should be."""

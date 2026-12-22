@@ -29,6 +29,38 @@ def test_a_file_is_found_by_full_path_and_by_name(place, allowed):
     assert allowed.table("./nothing/../stock.csv") == wanted
 
 
+def test_a_name_in_two_folders_needs_its_full_path(place, allowed):
+    for name in ("sales", "stock"):
+        (place / name / "2026.csv").write_text("a\n")
+        (place / name / "run").mkdir()
+    paths = [str(place / name / "2026.csv") for name in ("sales", "stock")]
+    for name in ("2026.csv", "./2026.csv"):
+        with pytest.raises(ValueError, match="several folders") as wrong:
+            allowed.table(name)
+        assert all(path in str(wrong.value) for path in paths)
+    for call in (allowed.results, allowed.settings, allowed.forecast):
+        with pytest.raises(ValueError, match="several folders"):
+            call("run")
+    assert [allowed.table(path) for path in paths] == paths
+    # A name that is spelled right wins over one that only looks the same.
+    for name in ("sales/my  plan", "stock/my plan", "sales/a  b", "stock/a  b"):
+        (place / f"{name}.csv").write_text("a\n")
+    assert allowed.table("my plan.csv") == str(place / "stock" / "my plan.csv")
+    with pytest.raises(ValueError, match="several folders"):
+        allowed.table("a b.csv")
+
+
+def test_folders_in_each_other_hold_a_file_once(place):
+    allowed = Access([place, place / "sales"])
+    path = str(place / "sales" / "sales.csv")
+    assert allowed.table("sales.csv") == path
+    assert allowed.table("sales/sales.csv") == path
+    if os.name != "nt":
+        (place / "copy.csv").symlink_to(path)
+        (place / "sales" / "copy.csv").symlink_to(path)
+        assert allowed.table("copy.csv") == path
+
+
 @pytest.mark.parametrize(
     "name",
     [

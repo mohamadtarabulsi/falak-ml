@@ -6,6 +6,7 @@ import pandas as pd
 from falak_ml.assistant import _files
 from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
+from falak_ml.assistant import access
 from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _auto_report
@@ -147,6 +148,7 @@ def look(source: str, target: str | None, sheet: str | None) -> dict:
         lines += ["Not ready for a forecast:", question]
         lines += _advice(source, sheet, described)
     found = {
+        "file": _words.plain(source, access.LONGEST_PATH),
         # Names of columns can hold line breaks.
         "report": "\n".join(_words.plain(line, _LONGEST) for line in lines),
         "columns": _texts.table(described, _MOST_COLUMNS),
