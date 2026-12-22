@@ -253,6 +253,9 @@
   and `predict(data, model=...)` uses one model. AutoGluon's names for
   arguments, methods and presets now give an error that says what to write
   instead, here and in `Predictor`.
+- The presets have less error on data without inputs known ahead. Their pooled
+  models learn the change since the last season, read values from the same time
+  a week or a year ago, and boosted trees follow the metric that ranks them.
 
 ## 0.7.0
 

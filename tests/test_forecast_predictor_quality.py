@@ -3,6 +3,7 @@
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -48,6 +49,33 @@ def test_candidates_fit_and_restore(preset, choices, panel, tmp_path):
     loaded = forecast.Predictor.load(folder)
     pd.testing.assert_frame_equal(predictor.predict(), loaded.predict())
     pd.testing.assert_frame_equal(predictor.leaderboard(), loaded.leaderboard())
+
+
+@pytest.mark.parametrize("name", ["hist_boosting", "direct_hist_boosting"])
+def test_boosted_trees_follow_the_metric(name, tmp_path):
+    """One day in five sells 100 instead of 10. The mean is 28."""
+    rng = np.random.default_rng(3)
+    data = pd.concat(
+        pd.DataFrame(
+            {
+                "unique_id": item,
+                "ds": pd.date_range("2025-01-01", periods=50),
+                "y": np.where(rng.random(50) < 0.2, 100.0, 10.0),
+            }
+        )
+        for item in range(30)
+    )
+    found = {}
+    for metric in ("mae", "wape", "mase", "rmse"):
+        predictor = forecast.Predictor(2, metric=metric)
+        recipe = predictor.candidates(data, preset="high_quality")[name]
+        predictor.fit(data, {name: recipe}, windows=1)
+        predictor.save(tmp_path / metric, data_only=True)
+        opened = forecast.Predictor.load(tmp_path / metric).refit_full()
+        found[metric] = opened.predict()["prediction"].mean()
+        assert found[metric] == predictor.predict()["prediction"].mean()
+    assert max(found["mae"], found["wape"], found["mase"]) < 18
+    assert 20 < found["rmse"] < 36
 
 
 def test_best_quality_selects_origins_and_refit_spacing(panel):

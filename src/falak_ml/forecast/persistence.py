@@ -210,7 +210,9 @@ def _restore(
         arrays["reference"],
         layout.reserved,
     )
-    return _target_change.restore(fitted) if layout.changes else fitted
+    if layout.changes:
+        return _target_change.restore(fitted, *layout.changes)
+    return fitted
 
 
 def _number(value: Any) -> int | float:

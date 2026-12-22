@@ -54,7 +54,7 @@ def _outcomes(predictor):
 def test_long_series_are_unaffected():
     data = _panel()
     predictor = _predictor().fit(data, preset="fast", windows=2)
-    alone = forecast.Predictor(3).fit(
+    alone = _predictor().fit(
         data[data["unique_id"].isin(["long", "other"])],
         preset="fast",
         windows=2,

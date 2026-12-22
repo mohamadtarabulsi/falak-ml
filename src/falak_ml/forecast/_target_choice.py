@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Chooses on past dates whether a pooled model learns levels or changes.
 
-Only the default lineup uses it. Presets with Theta or ETS follow a trend
-already and gained less than 2% on public data. The fast preset gained more
-but did 2.6% worse on monthly series.
+Only the default lineup uses it. Presets always learn changes, unless inputs are
+known ahead.
 """
 
 from collections import abc
@@ -33,12 +32,14 @@ class Choice:
         objective: Ranks the forecasts.
         candidates: All models by name. A model that does better on changes
             replaces the one given for the same name.
+        period: Length of a season, which a change then covers.
     """
 
     validate: abc.Callable
     replay: abc.Callable
     objective: _objective.Objective
     candidates: dict[str, Any]
+    period: int = 1
 
     def _keep(self, models, levels, changes, gain) -> dict[str, Any]:
         """Selects the models whose changes lower the loss by over gain."""
@@ -70,7 +71,9 @@ class Choice:
         origins = rows.groupby("unique_id")["origin"]
         first = rows[rows["origin"] == origins.transform("min")]
         models = {
-            name: _target_change.apply(model)
+            name: _target_change.apply(
+                model, _target_change.reach(model, self.period)
+            )
             for name, model in lineup.items()
             if _target_change.supported(model)
         }

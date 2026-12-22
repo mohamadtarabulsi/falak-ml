@@ -101,7 +101,7 @@ def decode(model: _Regression, info: dict) -> _Regression:
     if not changes:
         return _restore(model, info)
     inner = _restore(_target_change.undo(model), info["parameters"])
-    return _target_change.apply(inner)
+    return _target_change.replace(model, inner)
 
 
 def _restore(model: _Regression, info: dict) -> _Regression:

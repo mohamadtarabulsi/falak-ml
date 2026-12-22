@@ -75,6 +75,9 @@ def test_deep_histograms(tmp_path, stopping):
         ("max_depth", 9),
         ("max_depth", 2.0),
         ("max_leaf_nodes", None),
+        ("loss", "squared_error"),
+        ("loss", "poisson"),
+        ("loss", ["absolute_error"]),
     ],
 )
 def test_malformed_recipe(name, value):

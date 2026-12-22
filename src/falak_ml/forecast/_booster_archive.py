@@ -69,7 +69,7 @@ _VARIABLE = {
 }
 _EXTRA = {
     "gradient_boosting": {"min_samples_leaf"},
-    "hist_gradient_boosting": {"l2_regularization"},
+    "hist_gradient_boosting": {"l2_regularization", "loss"},
     "xgboost": {"min_child_weight", "subsample"},
     "catboost": {"l2_leaf_reg"},
 }
@@ -96,6 +96,9 @@ def _accepted(name: str, value: Any, family: str) -> bool:
             return type(value) is bool or (
                 type(value) is str and value == "auto"
             )
+        if name == "loss":
+            # Other losses can forecast on a different scale than the leaves.
+            return type(value) is str and value == "absolute_error"
     fixed = _FIXED[family]
     if name in fixed:
         return type(value) is type(fixed[name]) and value == fixed[name]
@@ -123,7 +126,7 @@ def _check(params: dict, family: str) -> None:
     """Requires the exact settings of a family, each within its range."""
     keys = _VARIABLE[family] | _FIXED[family].keys()
     message = f"Unsupported {family} parameters"
-    if set(params) not in (keys, keys | _EXTRA.get(family, set())):
+    if not keys <= set(params) <= keys | _EXTRA.get(family, set()):
         raise ValueError(message)
     wrong = [k for k, v in params.items() if not _accepted(k, v, family)]
     if wrong:
