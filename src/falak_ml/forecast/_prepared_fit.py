@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 from sklearn import base
 
+from falak_ml.forecast import _fit_costs
 from falak_ml.forecast import _global_design as design
-from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _recursive_fitted
 from falak_ml.forecast import _side_by_side
@@ -189,11 +189,11 @@ def _learn(
 ) -> abc.Iterator[tuple[_pooled.Batch, list[Any]]]:
     """Fits every learner on each batch, in other processes if that helps."""
     seconds = sum(
-        _model_costs.one_fit(state.model.estimator) for state in states.values()
+        _fit_costs.one_fit(state.model.estimator) for state in states.values()
     )
     first = next(batches)
     batches = itertools.chain([first], batches)
-    if seconds and len(first.targets) <= _model_costs.ROWS:
+    if seconds and len(first.targets) <= _fit_costs.ROWS:
         batches = list(batches)
         calls = [c for b in batches for c in _fits(b, states, preserve)]
         ahead = _side_by_side.ahead(calls, seconds * len(batches))

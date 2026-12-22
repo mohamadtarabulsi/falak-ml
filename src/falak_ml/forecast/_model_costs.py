@@ -6,22 +6,11 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _fit_costs
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast.neural import _Neural
 from falak_ml.forecast.regression import _Regression
 
-# Every process needs its own rows, and a model that sees more of them keeps
-# all processors busy by itself.
-ROWS = 200_000
-_LIBRARIES = frozenset(("sklearn", "lightgbm", "xgboost", "catboost"))
-_THREADS = ("n_jobs", "num_threads", "thread_count", "nthread")
-_FITS = {
-    "HistGradientBoostingRegressor": 0.2,
-    "GradientBoostingRegressor": 1.0,
-    "LGBMRegressor": 0.2,
-    "XGBRegressor": 0.2,
-    "CatBoostRegressor": 0.5,
-}
 # Seconds per row of history for models of single series.
 _ROWS = {
     "auto_ets": 1e-3,
@@ -34,27 +23,6 @@ _ROWS = {
 }
 # One call for a group of series should take about this many seconds.
 _CALL = 1.0
-
-
-def one_fit(learner: Any) -> float:
-    """Estimates the seconds of one fit on a few thousand rows.
-
-    Args:
-        learner: Unfitted estimator.
-
-    Returns:
-        Zero for an estimator that is quick, was told to use several
-        processors, or comes from the user, whose code stays in one process.
-    """
-    kind = type(learner)
-    if kind.__module__.partition(".")[0] not in _LIBRARIES:
-        return 0.0
-    seconds = _FITS.get(kind.__name__, 0.0)
-    if seconds:
-        settings = learner.get_params()
-        if any(settings.get(key) not in (None, 1) for key in _THREADS):
-            return 0.0
-    return seconds
 
 
 def _per_row(model: Any) -> float:
@@ -89,8 +57,8 @@ def one_date(model: Any, rows: int, horizon: int) -> float:
     if isinstance(model, _Neural):
         return 0.0
     if isinstance(model, _Regression):
-        if model.spec.transforms or rows > ROWS:
+        if model.spec.transforms or rows > _fit_costs.ROWS:
             return 0.0
         fits = horizon if model.strategy == "direct" else 1
-        return fits * one_fit(model.estimator)
+        return fits * _fit_costs.one_fit(model.estimator)
     return rows * _per_row(model)

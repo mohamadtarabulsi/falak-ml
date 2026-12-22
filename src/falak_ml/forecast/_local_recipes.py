@@ -26,7 +26,7 @@ from falak_ml.forecast.pretrained import _Projection
 from falak_ml.forecast.theta_selection import _FourThetaSearch
 from falak_ml.forecast.theta_selection import select_four_theta
 
-_SIMPLE = (*catalog.statistical.METHODS, *catalog.sparse.METHODS)
+_SIMPLE = (*catalog.statistical.METHODS, *catalog.SPARSE_MODELS)
 _SIMPLE_TYPES = {type(catalog.model(name)) for name in ("naive", "croston")}
 _DIRECTION = type(catalog.direction_model())
 _DEMAND = type(catalog.demand_model())

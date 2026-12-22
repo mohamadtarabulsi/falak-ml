@@ -9,7 +9,7 @@ import os
 
 import numpy as np
 import pandas as pd
-from scipy import signal
+import scipy
 
 from falak_ml.forecast._lag_scans import scan
 from falak_ml.forecast import _validation, columnar_spec, lag_plan
@@ -115,7 +115,8 @@ def _ewm(values: np.ndarray, alpha: float) -> np.ndarray:
     # difference in the weight can be amplified by cancellation.
     weight = 1.0 / (1.0 + (1.0 - alpha) / alpha)
     decay = 1.0 - weight
-    result[:, 1:], _ = signal.lfilter(
+    # SciPy loads this part on its first use. Few models need it.
+    result[:, 1:], _ = scipy.signal.lfilter(
         [weight], [1.0, -decay], values[:, 1:], axis=1, zi=decay * values[:, :1]
     )
     # Pandas leaves the state unchanged when it already equals the input.

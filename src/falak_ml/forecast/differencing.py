@@ -5,7 +5,7 @@ import dataclasses
 
 import numpy as np
 import pandas as pd
-from scipy import signal
+import scipy
 
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _validation
@@ -33,11 +33,13 @@ def _season(values: np.ndarray) -> int | None:
     size = len(values)
     if size < 8:
         return None
-    residual = signal.detrend(values)
+    residual = scipy.signal.detrend(values)
     if np.max(np.abs(residual)) <= 1e-10:
         return None
-    covariance = signal.correlate(residual, residual, mode="full")[size - 1 :]
-    peaks = signal.find_peaks(covariance, height=0.5 * covariance[0])[0]
+    covariance = scipy.signal.correlate(residual, residual, mode="full")[
+        size - 1 :
+    ]
+    peaks = scipy.signal.find_peaks(covariance, height=0.5 * covariance[0])[0]
     candidates = peaks[(peaks >= 2) & (peaks <= size // 3)]
     if candidates.size == 0:
         return None
@@ -50,7 +52,7 @@ def _strength(values: np.ndarray, period: int) -> float:
     weights = np.full(period, 1 / period)
     if period % 2 == 0:
         weights = np.convolve(weights, [0.5, 0.5])
-    trend = signal.convolve(values, weights, mode="valid")
+    trend = scipy.signal.convolve(values, weights, mode="valid")
     trim = period // 2
     residual = values[trim:-trim] - trend
     if np.ptp(residual) <= 1e-10:

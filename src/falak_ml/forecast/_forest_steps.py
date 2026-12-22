@@ -8,11 +8,10 @@ Scikit-learn spends most of that time on scheduling the trees.
 from typing import Any
 
 import numpy as np
-from sklearn import ensemble
 
 from falak_ml.forecast import _processors
 
-_KINDS = (ensemble.ExtraTreesRegressor, ensemble.RandomForestRegressor)
+_FORESTS = ("ExtraTreesRegressor", "RandomForestRegressor")
 
 
 def predict(model: Any, design: np.ndarray) -> np.ndarray:
@@ -25,7 +24,7 @@ def predict(model: Any, design: np.ndarray) -> np.ndarray:
     Returns:
         The values of model.predict.
     """
-    if type(model) in _KINDS and model.n_jobs in (None, 1):
+    if _is_forest(type(model)) and model.n_jobs in (None, 1):
         rows = _rows(model, design)
         if rows is not None:
             # One thread also adds up the trees in this order.
@@ -35,6 +34,14 @@ def predict(model: Any, design: np.ndarray) -> np.ndarray:
             return total / len(model.estimators_)
     with _processors.one():
         return model.predict(design)
+
+
+def _is_forest(kind: type) -> bool:
+    """Knows a forest by its name, without loading all forests."""
+    return (
+        kind.__module__.startswith("sklearn.ensemble.")
+        and kind.__name__ in _FORESTS
+    )
 
 
 def _rows(model: Any, design: np.ndarray) -> np.ndarray | None:

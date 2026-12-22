@@ -13,6 +13,7 @@ import pytest
 
 from falak_ml import forecast
 from falak_ml.forecast import _forest_steps
+from falak_ml.forecast import _fit_costs
 from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _side_by_side
@@ -128,7 +129,7 @@ def test_groups_of_series_go_to_processes(taken, monkeypatch):
 
 def test_long_tables_keep_pooled_models_here():
     """Per-series models carry only their own rows to another process."""
-    rows = _model_costs.ROWS + 1
+    rows = _fit_costs.ROWS + 1
     trees = forecast.regression(_trees())
     assert _model_costs.one_date(trees, rows - 1, 3) > 0
     assert _model_costs.one_date(trees, rows, 3) == 0
@@ -229,15 +230,19 @@ def test_blocks_start_at_each_refit():
 @pytest.mark.parametrize(
     "kind", [ensemble.ExtraTreesRegressor, ensemble.RandomForestRegressor]
 )
-def test_forest_steps_equal_the_library(kind):
+def test_forest_steps_equal_the_library(kind, monkeypatch):
     rng = np.random.default_rng(0)
     design = rng.normal(size=(200, 4))
     targets = design @ [1.0, 2.0, 0.0, -1.0]
     model = kind(20, random_state=0).fit(design, targets)
     rows = rng.normal(size=(7, 4))
-    np.testing.assert_array_equal(
-        _forest_steps.predict(model, rows), model.predict(rows)
-    )
+    expected = model.predict(rows)
+    with monkeypatch.context() as patch:
+        # The trees must answer without the slower way of the library.
+        patch.delattr(kind.__base__, "predict")
+        np.testing.assert_array_equal(
+            _forest_steps.predict(model, rows), expected
+        )
     rows[0, 0] = np.inf
     with pytest.raises(ValueError, match="infinity"):
         _forest_steps.predict(model, rows)

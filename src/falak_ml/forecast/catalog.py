@@ -13,7 +13,6 @@ from sklearn import svm
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import baselines
 from falak_ml.forecast import classical
-from falak_ml.forecast import intermittent as sparse
 from falak_ml.forecast import state_space
 from falak_ml.forecast import statistical
 from falak_ml.forecast.arima import arima, auto_arima
@@ -25,6 +24,8 @@ from falak_ml.forecast.direction import direction_model
 from falak_ml.forecast.four_theta import four_theta
 from falak_ml.forecast.harmonic import harmonic
 from falak_ml.forecast.hurdle import hurdle_model
+from falak_ml.forecast.intermittent import intermittent
+from falak_ml.forecast.intermittent import METHODS as SPARSE_MODELS
 from falak_ml.forecast.mfles import auto_mfles, mfles
 from falak_ml.forecast.negative_binomial import negative_binomial_model
 from falak_ml.forecast.theta import auto_theta
@@ -131,7 +132,7 @@ def model_names() -> tuple[str, ...]:
     """
     names = set(_NATIVE) | set(_REGRESSORS) | set(_EXTRA) | NEURAL_MODELS
     names.update(statistical.METHODS)
-    names.update(sparse.METHODS)
+    names.update(SPARSE_MODELS)
     return tuple(sorted(names))
 
 
@@ -161,8 +162,8 @@ def model(name: str, **kwargs: Any) -> Forecaster:
         raise ValueError(f"Unknown model {name!r}. Choose from {choices}.")
     if name in _NATIVE:
         return _NATIVE[name](**kwargs)
-    if name in sparse.METHODS:
-        return sparse.intermittent(name, **kwargs)
+    if name in SPARSE_MODELS:
+        return intermittent(name, **kwargs)
     if name in statistical.METHODS:
         return statistical.statistical_model(name, **kwargs)
     if name in NEURAL_MODELS:

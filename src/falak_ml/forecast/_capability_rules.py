@@ -57,7 +57,7 @@ def _local(name: str, recipe: Any) -> dict:
     }
     sampler = f"{name}_samples" if name in draws else None
     native = name in {"arima", "auto_arima", "npts", "kernel_npts"}
-    intermittent = name in catalog.sparse.METHODS
+    intermittent = name in catalog.SPARSE_MODELS
     return dict(
         family="intermittent" if intermittent else "local",
         extra=extra.get(name, "forecast"),
