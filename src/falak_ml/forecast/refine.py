@@ -188,7 +188,7 @@ def _finetune(
         min_delta: Minimum loss reduction to reset patience.
         batch_size: Historical windows sampled per update.
         context_length: Upper bound on each training window's input length.
-        learning_rate: Adam learning rate.
+        learning_rate: Adam learning rate, 1e-4 by default and 1e-5 for T0.
         seed: Seed for selecting series and start dates.
         scope: Update the output layers ("head") or the network including
             its backbone ("full"). The latter needs more memory. Name
@@ -293,15 +293,16 @@ def _finetune(
     return destination
 
 
-def _trainer(family: str) -> abc.Callable[..., pathlib.Path]:
+def _trainer(family: str, **defaults) -> abc.Callable[..., pathlib.Path]:
     """Shares the same public signature and documentation across families."""
-    train = functools.partial(_finetune, family)
+    train = functools.partial(_finetune, family, **defaults)
     train.__doc__ = _finetune.__doc__
     return train
 
 
 finetune_patchtstfm = _trainer("patchtstfm")
-finetune_t0 = _trainer("t0")
+# At the usual rate, T0 often forecasts worse after a fit than before.
+finetune_t0 = _trainer("t0", learning_rate=1e-5)
 finetune_timesfm = _trainer("timesfm")
 finetune_timesfm3 = _trainer("timesfm3")
 finetune_tirex = _trainer("tirex")

@@ -129,11 +129,12 @@ including any release gap must fit in one direct forecast. PatchTST-FM
 must have room for history after allocating forecast slots.
 
 The defaults draw eight historical windows with replacement for each of
-ten Adam steps at `learning_rate=1e-4`. The seed controls sampling. Use
-`device="cuda"` with a CUDA-enabled PyTorch build and sufficient memory,
-or keep the CPU default. Only Toto 1 and Chronos-T5 use `num_samples` and
-`seed` on `finetuned_quantiles`. Evaluate the fitted model on a held-out period before
-using it. The training losses are measured on different sampled windows.
+ten Adam steps at `learning_rate=1e-4`, or `1e-5` for T0. The seed controls
+sampling. Use `device="cuda"` with a CUDA-enabled PyTorch build and sufficient
+memory, or keep the CPU default. Only Toto 1 and Chronos-T5 use `num_samples`
+and `seed` on `finetuned_quantiles`. Evaluate the fitted model on a held-out
+period before using it. The training losses are measured on different sampled
+windows.
 
 ## Fit low-rank updates
 

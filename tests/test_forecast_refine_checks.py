@@ -141,3 +141,19 @@ def test_invalid_patterns(tmp_path: pathlib.Path, scope, message) -> None:
             horizon=2,
             scope=scope,
         )
+
+
+@pytest.mark.parametrize("family, rate", [("t0", 1e-5), ("patchtstfm", 1e-4)])
+def test_default_rate(tmp_path: pathlib.Path, family: str, rate: float) -> None:
+    """T0 trains at a lower rate unless the user chooses another."""
+    pytest.importorskip("torch")
+    source = getattr(fixtures, "_source")(family, tmp_path)
+    train = getattr(refine, f"finetune_{family}")
+    rates = []
+    for name, options in (("usual", {}), ("own", {"learning_rate": 0.01})):
+        fit = train(
+            _data(), tmp_path / name, horizon=4, checkpoint=source, **options
+        )
+        record = json.loads((fit / "falak_fit.json").read_text("utf-8"))
+        rates.append(record["learning_rate"])
+    assert rates == [rate, 0.01]
