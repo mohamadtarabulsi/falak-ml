@@ -237,9 +237,9 @@ class Predictor(
                 every N origins, or "auto" for the rounded square root of
                 the origin count. The default is "auto" for best_quality and
                 best, True otherwise, apart from calibration and final fits.
-            on_error: Use "skip" to discard candidates that raise model
-                errors during validation. Data checks, calibration and
-                final refits still raise. Defaults to "raise".
+            on_error: Use "skip" to discard candidates that fail, unless
+                they have a weight and fail in calibration or the final
+                refit. Data checks still raise. Defaults to "raise".
             tuning_data: Adjacent labeled suffix for rolling validation.
                 Refit includes this suffix. Replaces windows and cutoffs.
             windows: Number of validation origins. Defaults to three.

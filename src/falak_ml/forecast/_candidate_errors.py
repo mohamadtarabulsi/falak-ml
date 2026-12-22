@@ -8,7 +8,7 @@ import pandas as pd
 
 _ACTIVE = contextvars.ContextVar("capture_estimator_errors", default=False)
 _COLUMNS = ("model", "stage", "error", "message")
-_STAGES = ("fit", "predict", "forecast", "transform")
+_STAGES = ("fit", "predict", "forecast", "transform", "refit")
 
 
 class EstimatorFailure(Exception):
@@ -67,8 +67,23 @@ def report(failures):
     return pd.DataFrame(rows, columns=_COLUMNS)
 
 
-def decode(data, members):
-    """Checks saved diagnostics without reconstructing exceptions."""
+def _readable(row):
+    """Returns whether a saved record holds every field of a failure."""
+    return (
+        isinstance(row, dict)
+        and set(row) == set(_COLUMNS[1:])
+        and all(isinstance(value, str) for value in row.values())
+        and row["stage"] in _STAGES
+        and row["error"] != ""
+        and len(row["message"]) <= 512
+    )
+
+
+def decode(data, members, compared=()):
+    """Checks saved diagnostics without reconstructing exceptions.
+
+    A model that finished the comparison can only fail afterwards.
+    """
     if data is None:
         return None
     if not isinstance(data, dict) or any(
@@ -76,12 +91,8 @@ def decode(data, members):
         or not name.strip()
         or name in members
         or name == "ensemble"
-        or not isinstance(row, dict)
-        or set(row) != set(_COLUMNS[1:])
-        or not all(isinstance(value, str) for value in row.values())
-        or row["stage"] not in _STAGES
-        or not row["error"]
-        or len(row["message"]) > 512
+        or not _readable(row)
+        or (name in compared and row["stage"] != "refit")
         for name, row in data.items()
     ):
         raise ValueError("Invalid failed model diagnostics")

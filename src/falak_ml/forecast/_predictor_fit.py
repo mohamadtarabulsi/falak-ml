@@ -15,6 +15,7 @@ from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _choice
 from falak_ml.forecast import _ended
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _last_fits
 from falak_ml.forecast import _lineup_rows
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _predictor_members
@@ -345,7 +346,7 @@ def _deploy(
     ended=None,
 ):
     """Collects optional calibration evidence before the final refit."""
-    calibration = None
+    calibrate = None
     if calibration_windows:
         panel, windows, cutoffs = history, calibration_windows, None
         if ended is not None:
@@ -354,27 +355,29 @@ def _deploy(
                 config, history, history, ended, {}, windows, None, None
             )
             windows = None
-        held = _backtests(
+        calibrate = functools.partial(
+            _backtests,
             config,
             panel,
             windows,
             None,
-            recipes,
             cutoffs=cutoffs,
             timings=timings,
             stage="calibration_seconds",
         )
-        blend = combine(layers.frames(held), counts)
-        calibration = pd.concat([held, blend], ignore_index=True)
+    fit = functools.partial(config.refit, history, ended=ended, timings=timings)
+    options = {"failures": failures, "timings": timings}
+    members, calibration = _last_fits.run(
+        calibrate, fit, recipes, counts, combine, **options
+    )
     return Fit(
         history,
         recipes,
-        config.refit(history, recipes, ended=ended, timings=timings),
+        members,
         validation,
         counts,
         report,
         calibration,
-        timings=timings,
-        failures=failures,
         ended=ended,
+        **options,
     )

@@ -322,7 +322,7 @@ def assemble(data, config, history, members, recipes):
             else None
         ),
         data.get("use_source_calibration", False),
-        failures=errors.decode(data.get("failures"), compared),
+        failures=errors.decode(data.get("failures"), members, compared),
         stages=layers.decode(data.get("stages"), compared, counts, validation),
         timings=summary.decode(
             data.get("timings"),

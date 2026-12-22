@@ -209,10 +209,13 @@ The saved predictor retains up to 512 characters per error message.
 Review these messages before sharing the archive.
 
 Failed attempts use time from the search budget. Only candidates that
-complete validation enter the leaderboard and ensemble. Training still
-stops if no candidate succeeds, a check of the shared data fails, the metric
-or a setting raises an error, or a selected model fails during calibration or
-final fit.
+complete validation enter the leaderboard and ensemble. A model without a
+weight in the ensemble that fails later, in a calibration window or its fit on
+all history, is dropped too. Its stage is `refit`, and it stays in the
+leaderboard because its validation was complete. Training still stops if no
+candidate succeeds, a check of the shared data fails, the metric or a setting
+raises an error, or a model with a weight fails during calibration or the
+final fit. A predictor that was fitted before then keeps its last state.
 
 ## Choose how often to retrain
 

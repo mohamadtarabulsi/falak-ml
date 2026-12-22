@@ -100,26 +100,86 @@ def test_fit_error_is_included_only_during_validation(monkeypatch):
     assert report["message"].item() == "bad fit " + "x" * 504
 
 
+def _breaks_when_trained_on(monkeypatch, n_rows, error):
+    original = neighbors.KNeighborsRegressor.fit
+
+    def fit(estimator, design, labels):
+        if len(labels) in n_rows:
+            raise error
+        return original(estimator, design, labels)
+
+    monkeypatch.setattr(neighbors.KNeighborsRegressor, "fit", fit)
+    lineup = _models()
+    lineup["large"] = forecast.regression(
+        neighbors.KNeighborsRegressor(1), lags=(1,), windows=()
+    )
+    return lineup
+
+
 def test_failure_in_final_refit_leaves_previous_state_intact(monkeypatch):
     model = forecast.Predictor(2).fit(
         _history(), {"recent": forecast.model("naive")}
     )
     before = model.predict()
-    original = neighbors.KNeighborsRegressor.fit
-
-    def fail_at_end(estimator, design, labels):
-        if len(labels) == 63:
-            raise RuntimeError("final fit")
-        return original(estimator, design, labels)
-
-    monkeypatch.setattr(neighbors.KNeighborsRegressor, "fit", fail_at_end)
-    lineup = _models()
-    lineup["large"] = forecast.regression(
-        neighbors.KNeighborsRegressor(1), lags=(1,), windows=()
+    lineup = _breaks_when_trained_on(
+        monkeypatch, {63}, RuntimeError("final fit")
     )
     with pytest.raises(RuntimeError, match="final fit"):
-        model.fit(_history(), lineup, on_error="skip")
+        model.fit(
+            _history(),
+            lineup,
+            on_error="skip",
+            weights={"large": 1, "recent": 1},
+        )
+    with pytest.raises(RuntimeError, match="final fit"):
+        model.fit(_history(), lineup)
     pd.testing.assert_frame_equal(model.predict(), before)
+    assert model.failed_models().empty
+
+
+@pytest.mark.parametrize("n_rows", [{63}, {61}], ids=["final", "calibration"])
+def test_unused_model_that_fails_after_the_comparison_is_dropped(
+    monkeypatch, tmp_path, n_rows
+):
+    # Validation trains on 55, 57 and 59 rows, calibration on 61.
+    lineup = _breaks_when_trained_on(monkeypatch, n_rows, KeyError("late"))
+    result = forecast.Predictor(2).fit(
+        _history(), lineup, on_error="skip", calibration_windows=1
+    )
+    alone = forecast.Predictor(2).fit(
+        _history(), {"recent": lineup["recent"]}, calibration_windows=1
+    )
+    assert result.model_names == ("recent", "ensemble")
+    assert result.weights == {"recent": 1.0}
+    pd.testing.assert_frame_equal(result.predict(), alone.predict())
+    pd.testing.assert_frame_equal(
+        result.calibration_predictions(), alone.calibration_predictions()
+    )
+    report = result.failed_models()
+    assert report.to_dict("records") == [
+        {
+            "model": "large",
+            "stage": "refit",
+            "error": "KeyError",
+            "message": "'late'",
+        }
+    ]
+    # Its finished comparison stays visible, as with keep="blend".
+    board = result.leaderboard()
+    assert set(board["model"]) == {"large", "recent", "ensemble"}
+    archive = tmp_path / "predictor.zip"
+    for kept in (result, forecast.compact_predictor(result)):
+        kept.save(archive)
+        restored = forecast.Predictor.load(archive)
+        pd.testing.assert_frame_equal(restored.failed_models(), report)
+        pd.testing.assert_frame_equal(restored.predict(), alone.predict())
+
+
+def test_an_error_that_hits_every_model_still_stops_the_final_fit(monkeypatch):
+    lineup = _breaks_when_trained_on(monkeypatch, {63}, KeyError("shared"))
+    lineup = {"first": lineup["large"], "second": lineup["large"]}
+    with pytest.raises(KeyError, match="shared"):
+        forecast.Predictor(2).fit(_history(), lineup, on_error="skip")
 
 
 def test_invalid_output_is_recorded_and_never_silently_dropped(monkeypatch):
@@ -184,3 +244,13 @@ def test_reject_invalid_saved_failure_details(key, change):
     row = {"stage": "fit", "error": "RuntimeError", "message": "bad"}
     with pytest.raises(ValueError, match="failed model"):
         errors.decode({key: {**row, **change}}, {"recent"})
+
+
+def test_a_compared_model_can_only_fail_after_the_comparison():
+    row = {"stage": "refit", "error": "RuntimeError", "message": "bad"}
+    names = ({"recent"}, {"recent", "large"})
+    assert errors.decode({"large": row}, *names) == {"large": row}
+    with pytest.raises(ValueError, match="failed model"):
+        errors.decode({"recent": row}, *names)
+    with pytest.raises(ValueError, match="failed model"):
+        errors.decode({"large": {**row, "stage": "fit"}}, *names)

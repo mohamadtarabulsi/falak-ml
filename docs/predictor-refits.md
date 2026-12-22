@@ -44,5 +44,6 @@ can make reuse impossible. Use the default schedule in that case.
 A failed refit stops the comparison by default and preserves any previously
 fitted Predictor. With `on_error="skip"`, an eligible candidate failure
 removes that candidate's entire validation record. Calibration and the
-final full-history fit always use fresh models. See the
+final full-history fit always use fresh models. There, only a model with a
+weight in the ensemble still stops the run. See the
 [Predictor guide](predictor.md) for details.
