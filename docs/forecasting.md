@@ -9,10 +9,24 @@ the path to your file.
 falak-ml forecast examples/daily.csv --lags 1 7 --horizon 1 --baseline lag_7
 ```
 
+It prints one line of JSON. Laid out and rounded, it holds:
+
+```text
+"metric": "Mean absolute error", "predictions": 112, "confidence": 0.95,
+"baseline": "lag_7", "baseline_score": 4.545,
+"models": [
+  {"model": "linear", "score": 4.290,
+   "difference": -0.255, "lower": -0.654, "upper": 0.176},
+  {"model": "forest", "score": 4.929,
+   "difference": 0.385, "lower": -0.116, "upper": 0.867}
+]
+```
+
 Each model predicts the same dates. The baseline copies the value from
-seven days before the forecast. A negative gap means the model made smaller
-errors on average. If the interval spans zero, the test period leaves the
-winner uncertain.
+seven days before the forecast. `score` is the average error of a model. A
+negative `difference` means that it made smaller errors than the baseline.
+`lower` and `upper` give a 95% interval for the difference. If it spans zero,
+as it does for both models here, the test period leaves the winner uncertain.
 
 ## Prepare a CSV
 

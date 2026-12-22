@@ -124,6 +124,18 @@ def _identifier(value: object) -> _SeriesId:
     raise ValueError("Expected a nonempty text or integer unique_id")
 
 
+def _check_extra(row: _Row, index: int) -> None:
+    """Names the columns that a daily series has no use for."""
+    # A CSV row with more cells than the header has a column named None.
+    extra = {str(name or "without a name") for name in row.keys() - _FIELDS}
+    if extra:
+        names = ", ".join(sorted(extra))
+        raise ValueError(
+            f"Row {index}: unexpected column {names}. Keep only ds, y, "
+            "unique_id and available_at"
+        )
+
+
 def _panel(rows: abc.Iterable[_Row]) -> dict[_SeriesId, list[_Observation]]:
     """Validates and groups observations regardless of input order."""
     if not isinstance(rows, abc.Iterable) or isinstance(rows, abc.Mapping):
@@ -138,8 +150,7 @@ def _panel(rows: abc.Iterable[_Row]) -> dict[_SeriesId, list[_Observation]]:
                 f"Row {index}: expected columns ds and y, not {list(row)}. "
                 "Rename the columns of the dates and the numbers"
             )
-        if not row.keys() <= _FIELDS:
-            raise ValueError(f"Row {index}: unexpected daily series columns")
+        _check_extra(row, index)
         try:
             identifier = _identifier(row.get("unique_id", "series"))
             day = _date(row["ds"])

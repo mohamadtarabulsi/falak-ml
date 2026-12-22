@@ -50,6 +50,8 @@
   predict trains every lead on the same rows, like multi_models=True in Darts.
 - The model card command now says which files the run folder must hold when the
   folder is missing.
+- falak-ml forecast now names the columns it found and says which to rename to
+  ds and y.
 
 ## 0.7.0
 
