@@ -50,18 +50,40 @@ def _names(path: pathlib.Path) -> list[str]:
         return list(map(str, book.sheet_names))
 
 
+def _chosen(sheet: str, path: pathlib.Path) -> str:
+    """Finds a sheet by the name that an answer showed.
+
+    Raises:
+        ValueError: If the file has no such sheet, or no sheets at all.
+    """
+    names = _names(path)
+    if not names:
+        raise ValueError(
+            f"{path.name} is not an Excel file, so it has no sheet {sheet!r}. "
+            "Leave the sheet out"
+        )
+    found = _words.match(sheet, names)
+    if found not in names:
+        raise ValueError(
+            f"{path.name} has no sheet {sheet!r}. Choose from {names}"
+        )
+    return found
+
+
 def read(source: str, sheet: str | None = None) -> pd.DataFrame:
     """Loads a table that access has approved.
 
     Args:
         source: Real path of the file, or a web address.
         sheet: Name of an Excel sheet. The first one by default.
+
+    Raises:
+        ValueError: If the table can't be read or has no such sheet.
     """
     with _local(source) as path, _sizes.limited():
         _sizes.check(path)
-        if sheet:
-            sheet = _words.match(sheet, _names(path))
-        return sources.read_data(path, sheet=sheet or 0)
+        name = _chosen(sheet, path) if sheet else 0
+        return sources.read_data(path, sheet=name)
 
 
 def sheets(source: str) -> list[str]:
@@ -69,7 +91,19 @@ def sheets(source: str) -> list[str]:
     if access.suffix(source) not in _sizes.EXCEL:
         return []
     with _local(source) as path:
+        _sizes.check(path)
         return _names(path)
+
+
+def unread(source: str, sheet: str | None) -> str:
+    """Says which sheets were not read, or nothing if one was chosen."""
+    names = [] if sheet else sheets(source)
+    if len(names) < 2:
+        return ""
+    return (
+        f"Only the first sheet, {names[0]!r}, was read. If the table is in "
+        f"another one, pass its name as sheet: {names[1:]}"
+    )
 
 
 def _named(draft: pathlib.Path, wanted: str) -> str:

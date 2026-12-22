@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Messages of the assistant's tools say what to do next."""
+
+import pandas as pd
+import pytest
+
+from falak_ml.assistant import _files
+from falak_ml.assistant import _look
+from falak_ml.assistant import _sizes
+from falak_ml.assistant import _worker
+
+
+@pytest.fixture(name="book")
+def fixture_book(tmp_path):
+    """A workbook that starts with a cover page, as many do."""
+    path = tmp_path / "Budget.xlsx"
+    days = pd.date_range("2026-01-01", periods=60)
+    with pd.ExcelWriter(path) as book:
+        pd.DataFrame({"Notes": ["Before tax", "Ask Lena"]}).to_excel(
+            book, sheet_name="Read me", index=False
+        )
+        pd.DataFrame({"Date": days, "Sold": range(60)}).to_excel(
+            book, sheet_name="Sales 2026", index=False
+        )
+    return str(path)
+
+
+class _Channel:
+    """Takes the place of the pipe to the server."""
+
+    def stage(self, *_, **__):
+        """Hears about each step."""
+
+
+def _ask(task, **arguments):
+    """Does a task as the worker does, without a new process."""
+    request = {"task": task, "arguments": arguments}
+    return _worker._run(request, _Channel())  # pylint: disable=protected-access
+
+
+def test_a_sheet_is_never_ignored(book, tmp_path):
+    assert _files.read(book, "sales 2026").shape == (60, 2)
+    with pytest.raises(ValueError, match=r"no sheet 'Sales'.*'Sales 2026'"):
+        _files.read(book, "Sales")
+    plain = tmp_path / "sales.csv"
+    plain.write_text("Date,Sold\n2026-01-01,1\n")
+    with pytest.raises(ValueError, match="sales.csv .*Leave the sheet out"):
+        _files.read(str(plain), "Sales")
+
+
+def test_a_cover_page_leads_to_the_other_sheets(book):
+    options = {"target": None, "date": None, "series": None}
+    order = {"source": book, "horizon": "1 week", **options}
+    with pytest.raises(ValueError, match="No column holds dates") as wrong:
+        _ask("judge", **order, sheet=None)
+    advice = "Only the first sheet, 'Read me', was read"
+    assert advice in str(wrong.value) and "'Sales 2026'" in str(wrong.value)
+    assert _ask("judge", **order, sheet="Sales 2026")["from_file"]["report"]
+    with pytest.raises(ValueError, match="No column holds dates") as wrong:
+        _ask("judge", **order, sheet="Read me")
+    assert advice not in str(wrong.value)
+    report = _look.look(book, None, None)["from_file"]["report"]
+    assert advice in report
+    report = _look.look(book, None, "Sales 2026")["from_file"]["report"]
+    assert "sheet" not in report
+
+
+def test_other_errors_do_not_send_anybody_to_another_sheet(tmp_path):
+    path = tmp_path / "sales.xlsx"
+    days = pd.date_range("2026-01-01", periods=60)
+    with pd.ExcelWriter(path) as book:
+        for name in ("2026", "2025"):
+            pd.DataFrame({"Date": days, "Sold": range(60)}).to_excel(
+                book, sheet_name=name, index=False
+            )
+    options = {"target": None, "date": None, "series": None, "sheet": None}
+    with pytest.raises(ValueError, match="horizon") as wrong:
+        _ask("judge", source=str(path), horizon="soon", **options)
+    assert "sheet" not in str(wrong.value)
+
+
+def test_a_workbook_that_is_too_large_is_not_opened_for_advice(
+    book, monkeypatch
+):
+    monkeypatch.setattr(_sizes, "MOST_BYTES", 1000)
+    monkeypatch.setattr(pd, "ExcelFile", None)
+    with pytest.raises(ValueError, match="fewer rows"):
+        _ask("look", source=book, target=None, sheet=None)

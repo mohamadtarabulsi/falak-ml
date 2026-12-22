@@ -131,6 +131,8 @@ def look(source: str, target: str | None, sheet: str | None) -> dict:
         lines += ["Please check:", *(f"- {text}" for text in problems)]
     if question:
         lines += ["Not ready for a forecast:", question]
+        if advice := _files.unread(source, sheet):
+            lines.append(advice)
     typed = _columns.convert(frame)
     found = {
         # Names of columns can hold line breaks.

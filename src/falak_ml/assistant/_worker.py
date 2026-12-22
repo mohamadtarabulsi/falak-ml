@@ -7,11 +7,13 @@ itself with the processes that it started. Answers are lines of JSON on the
 original standard output, which nothing else can write to.
 """
 
+from collections import abc
 from concurrent.futures import process
 import importlib
 import json
 import os
 import pathlib
+import re
 import signal
 import sys
 import threading
@@ -41,6 +43,8 @@ _EXTRAS = {
     "lightgbm": "tables",
     "catboost": "tables",
 }
+# Such an error can come from a sheet that does not hold the table.
+_ON_ROWS = re.compile(r"\b(columns?|rows?)\b")
 
 
 class _Channel:
@@ -115,6 +119,20 @@ def _missing(parts: dict[str, Any]) -> dict[str, str]:
     return notes
 
 
+def _done(task: abc.Callable[..., dict], arguments: dict[str, Any]) -> dict:
+    """Does a task and says if its table may be in another sheet."""
+    try:
+        return task(**arguments)
+    except ValueError as error:
+        advice = ""
+        if "source" in arguments and _ON_ROWS.search(str(error)):
+            files = importlib.import_module("falak_ml.assistant._files")
+            advice = files.unread(arguments["source"], arguments["sheet"])
+        if not advice:
+            raise
+        raise ValueError(f"{error}. {advice}") from error
+
+
 def _run(request: dict, channel: _Channel) -> dict:
     """Does the task and adds the warnings that concern the user."""
     module, name = _TASKS[request["task"]]
@@ -125,7 +143,7 @@ def _run(request: dict, channel: _Channel) -> dict:
     package = importlib.import_module(f"falak_ml.assistant.{module}")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        result = getattr(package, name)(**arguments)
+        result = _done(getattr(package, name), arguments)
     said = dict.fromkeys(str(entry.message) for entry in caught if _own(entry))
     if said:
         shown = [_words.plain(text, 400) for text in said]
