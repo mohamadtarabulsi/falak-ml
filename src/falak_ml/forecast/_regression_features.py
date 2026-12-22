@@ -277,6 +277,16 @@ class Features:
             (1, *self.lags, *self.windows, *(w for w, _ in self.transforms))
         )
 
+    @property
+    def same_units(self) -> tuple[bool, ...]:
+        """Marks the columns in units of the target. Transforms may differ."""
+        fixed = len(self.lags) + 2 * len(self.windows)
+        return (
+            (True,) * fixed
+            + (False,) * len(self.transforms)
+            + (True,) * len(self.ewm)
+        )
+
     def history(self, values: Array) -> Array:
         """Computes rolling features once for all historical origins."""
         if self.lags and not (self.windows or self.ewm or self.transforms):

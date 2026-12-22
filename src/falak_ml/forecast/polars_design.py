@@ -186,6 +186,9 @@ class Design:
         fitted = {name: {} for name in self.models}
         for lead, train in polars_diagnostics.watch(batches, state, self.panel):
             batch = _batch(train, names, self.sample_weight)
+            batch = dataclasses.replace(
+                batch, same_units=self.plan.lags.same_units
+            )
             # Free the table, because an estimator can copy the arrays.
             train = train if retain else None
             *_, last = self.models

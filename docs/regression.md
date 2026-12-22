@@ -180,6 +180,12 @@ pipeline ending in one. Each fit starts from a fresh clone. Put any learned
 feature preprocessing in the pipeline so it is fitted on the training rows
 of each fold.
 
+A weekly pattern that repeats exactly has the same seven-day average every
+day. `StandardScaler` would divide its rounding errors by themselves. So a
+lag, rolling or `ewm` column counts as constant if all its training values
+lie within 1% of the target's standard deviation. Your own inputs and
+`transforms` always keep their values.
+
 ## Fill blanks and encode labels in each fold
 
 Inputs have to be numbers. If a weather value is missing or an offer has a

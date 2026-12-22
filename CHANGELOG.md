@@ -224,6 +224,8 @@
   A model that is still running is dropped, and time is kept for calibration and
   the final fit. A warning and `failed_models()` name what was left out. A limit
   of 20 seconds took 52 before and takes 19 now.
+- A series that repeats every week exactly no longer makes the default ridge
+  model explode. A past average that hardly moves counts as constant.
 
 ## 0.7.0
 

@@ -246,8 +246,11 @@ class _Regression(_types.ForecasterBase):
             history, future, values, origins, panel.known
         )
         weights = _sample_weights.grid(history, values.shape)
+        group = dataclasses.replace(
+            group, weights=weights, same_units=self.spec.same_units
+        )
         return _Window(
-            [dataclasses.replace(group, weights=weights)],
+            [group],
             origins[:, -1],
             inputs,
             values[:, -self.spec.width :],

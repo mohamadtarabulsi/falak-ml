@@ -97,7 +97,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`pretrained`](../../src/falak_ml/forecast/pretrained.py#L35) | Load a frozen multi-step projection without network access or fitting. |
 | [`prophet`](../../src/falak_ml/forecast/classical.py#L144) | Build a point forecaster using the Prophet package. |
 | [`prophet_samples`](../../src/falak_ml/forecast/classical.py#L176) | Simulate Prophet paths with trend and observation uncertainty. |
-| [`regression`](../../src/falak_ml/forecast/regression.py#L310) | Makes a global regression forecaster for one or many aligned series. |
+| [`regression`](../../src/falak_ml/forecast/regression.py#L313) | Makes a global regression forecaster for one or many aligned series. |
 | [`regression_backtest`](../../src/falak_ml/forecast/regression_cv.py#L215) | Backtests global regressors and optionally records each training fit. |
 | [`RegressionBacktest`](../../src/falak_ml/forecast/regression_cv.py#L32) | Keeps out-of-sample predictions separate from training diagnostics. |
 | [`run_classification`](../../src/falak_ml/forecast/classification.py#L178) | Backtests and refits direct multiclass forecasts at each origin. |

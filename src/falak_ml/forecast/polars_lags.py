@@ -190,6 +190,12 @@ class Lags:
         return (*names, *self.transforms.outputs)
 
     @property
+    def same_units(self) -> tuple[bool, ...]:
+        """Mark the columns in units of the target, without custom ones."""
+        derived = {*self.transforms.operations, *(c.name for c in self.custom)}
+        return tuple(name not in derived for name in self.names)
+
+    @property
     def points(self) -> tuple[int, ...]:
         """List requested lags and those that only feed a combination."""
         return (*self.spec.lags, *sorted(self.transforms.points))

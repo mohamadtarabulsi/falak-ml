@@ -131,6 +131,15 @@ class Features:
         )
 
     @property
+    def same_units(self) -> tuple[bool, ...]:
+        """Mark the columns in units of the target, which counts are not."""
+        return self.local.same_units + tuple(
+            same and pool.time_agg != "count"
+            for pool in self.pools
+            for same in pool.shared.same_units
+        )
+
+    @property
     def partitions(self) -> tuple[str, ...]:
         """Keep each partition label once in first-use order."""
         return tuple(dict.fromkeys(k for p in self.pools for k in p.partitions))

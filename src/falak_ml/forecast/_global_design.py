@@ -170,6 +170,7 @@ def blocks(
             weights=(
                 None if columns.weights is None else columns.weights[rows]
             ),
+            same_units=model.spec.same_units,
         )
         yield Block(group, training, original, center, scale)
 
