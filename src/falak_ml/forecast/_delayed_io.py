@@ -13,6 +13,7 @@ from falak_ml.forecast import _delayed_grid
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _predictor_io as archive
 from falak_ml.forecast import _predictor_models as models
+from falak_ml.forecast import _predictor_tables as tables
 from falak_ml.forecast import persistence
 from falak_ml.forecast import persistence_schema
 from falak_ml.forecast import _staggered_training
@@ -32,7 +33,7 @@ def _metadata(grid):
         "origin": grid.origin,
         "options": options,
         "recipe": models.encode(grid.recipe),
-        "history": archive._table(grid.observations),
+        "history": tables.text(grid.observations),
     }
     return json.dumps(
         data, allow_nan=False, default=archive._scalar, separators=(",", ":")

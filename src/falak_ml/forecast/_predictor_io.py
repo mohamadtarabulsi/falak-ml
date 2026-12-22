@@ -26,6 +26,7 @@ from falak_ml.forecast import _predictor_models as models
 from falak_ml.forecast import _predictor_plan as plan
 from falak_ml.forecast import _predictor_stages as layers
 from falak_ml.forecast import _predictor_summary as summary
+from falak_ml.forecast import _predictor_tables as tables
 from falak_ml.forecast import _predictor_transfer
 from falak_ml.forecast import _row_loss
 from falak_ml.forecast import _short_gaps, _short_series
@@ -36,7 +37,6 @@ from falak_ml.forecast._predictor_neural import NeuralMember
 from falak_ml.forecast.neural import load_neural
 from falak_ml.forecast.panel import _calendar
 
-_FORMAT = "falak.predictor.1"
 _LIMIT = 1 << 30
 
 
@@ -48,12 +48,6 @@ def _scalar(value):
     raise TypeError(f"Unsupported value {type(value).__name__}")
 
 
-def _table(frame: pd.DataFrame) -> dict:
-    result = frame.to_dict(orient="split", index=False)
-    result["timestamps"] = list(frame.select_dtypes(include="datetime").columns)
-    return result
-
-
 def _frame(table: dict) -> pd.DataFrame:
     frame = pd.DataFrame(table["data"], columns=table["columns"])
     if frame.empty or frame.columns.has_duplicates:
@@ -63,19 +57,22 @@ def _frame(table: dict) -> pd.DataFrame:
     return frame
 
 
-def _metadata(config: fitting.Config, fit: fitting.Fit) -> bytes:
+def _metadata(
+    config: fitting.Config, fit: fitting.Fit, large: tables.Writer
+) -> bytes:
     objective = _row_loss.encode(config.objective)
     manifest = {
-        "format": _FORMAT,
         "config": dict(dataclasses.asdict(config), objective=objective),
-        "history": _table(fit.history),
+        "history": large.table("history", fit.history),
         "validation": (
-            _table(fit.validation)
+            large.table("validation", fit.validation)
             if not fit.validation.empty
             else {"mode": "single"}
         ),
         "calibration": (
-            _table(fit.calibration) if fit.calibration is not None else None
+            large.table("calibration", fit.calibration)
+            if fit.calibration is not None
+            else None
         ),
         "counts": fit.counts,
         "timings": fit.timings,
@@ -92,12 +89,15 @@ def _metadata(config: fitting.Config, fit: fitting.Fit) -> bytes:
     if fit.choice is not None:
         manifest["choice"] = dataclasses.asdict(fit.choice)
     if fit.short is not None:
-        manifest["short"] = _table(fit.short.rows)
+        manifest["short"] = large.table("short", fit.short.rows)
     if fit.ended is not None:
-        manifest["ended"] = _table(fit.ended)
+        manifest["ended"] = large.table("ended", fit.ended)
     if fit.calibration_history is not None:
-        manifest["calibration_history"] = _table(fit.calibration_history)
+        manifest["calibration_history"] = large.table(
+            "calibration_history", fit.calibration_history
+        )
         manifest["use_source_calibration"] = fit.use_source_calibration
+    manifest["format"] = large.format
     try:
         return json.dumps(
             manifest, allow_nan=False, default=_scalar, separators=(",", ":")
@@ -113,7 +113,8 @@ def save(path: str | Path, config: fitting.Config, fit: fitting.Fit) -> None:
         target = Path(directory) / "bundle"
         nested = Path(directory) / "member"
         with zipfile.ZipFile(target, "w") as bundle:
-            bundle.writestr("predictor.json", _metadata(config, fit))
+            large = tables.Writer()
+            bundle.writestr("predictor.json", _metadata(config, fit, large))
             for index, member in enumerate(fit.members.values()):
                 if isinstance(member, NeuralMember):
                     member.network.save(nested, data_only=True)
@@ -128,6 +129,7 @@ def save(path: str | Path, config: fitting.Config, fit: fitting.Fit) -> None:
             if fit.backup is not None:
                 save(nested, _backup_model.reduced(config), fit.backup)
                 bundle.write(nested, arcname="backup")
+            large.save(bundle)
         if target.stat().st_size > _LIMIT:
             raise ValueError("Predictor archive exceeds 1 GiB")
         target.replace(path)
@@ -210,20 +212,16 @@ def _read_member(nested, info, history, config, checkpoints):
 
 def read_manifest(bundle):
     """Checks the container and training schema without reading any member."""
-    if any(
-        item.compress_type != zipfile.ZIP_STORED
-        or item.file_size != item.compress_size
-        or item.flag_bits & 1
-        for item in bundle.infolist()
-    ):
-        raise ValueError("Unexpected predictor storage format")
+    tables.check(bundle)
     data = json.loads(bundle.read("predictor.json"))
     entries = data["recipes"]
     expected = ["predictor.json"] + [
         f"{index}.model" for index in range(len(entries))
     ]
     expected += ["backup"] * bool(data.get("backup"))
-    if data["format"] != _FORMAT or bundle.namelist() != expected:
+    stored = tables.resolve(bundle, data)
+    known = tables.LARGE_FORMAT if stored else tables.FORMAT
+    if data["format"] != known or bundle.namelist() != expected + stored:
         raise ValueError("Unknown or incomplete predictor archive")
     config = _config(data["config"])
     history = config.normalize(_frame(data["history"]))
