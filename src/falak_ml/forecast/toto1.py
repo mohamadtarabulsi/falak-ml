@@ -14,6 +14,7 @@ import pandas as pd
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _toto1_network
+from falak_ml.forecast import _toto_context
 from falak_ml.forecast import _validation
 
 _MODEL = "Datadog/Toto-Open-Base-1.0"
@@ -148,6 +149,8 @@ def _forecast(
             "joint=True needs series that start on the same date. Drop the "
             "rows before the latest first date or use joint=False."
         )
+    patch = model.config["patch_size"]
+    starts = _toto_context.starts(starts, targets.size(1), patch)
     batches = _checkpoint_forecast.batches(starts, len(starts) if joint else 16)
     parts = []
     for rows in batches:

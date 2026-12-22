@@ -220,6 +220,28 @@ def test_long_forecasts_read_each_patch_once(
     pd.testing.assert_frame_equal(result, expected, rtol=1e-6)
 
 
+@pytest.mark.parametrize("joint", [False, True])
+def test_long_history_keeps_its_latest_steps(checkpoint, joint) -> None:
+    """Only the 4,096 steps that the published model knows are read."""
+    dates = pd.date_range("2025", periods=4106, freq="h")
+    history = pd.DataFrame(
+        {
+            "unique_id": np.repeat(["a", "b"], 4100),
+            "ds": np.tile(dates[:4100], 2),
+            "y": np.random.default_rng(1).normal(4.0, 1.0, 8200),
+        }
+    )
+    keys = pd.MultiIndex.from_product(
+        [["a", "b"], dates[4100:]], names=["unique_id", "ds"]
+    )
+    future = keys.to_frame(index=False)
+    model = toto1.toto1_model(checkpoint, joint=joint)
+    recent = history[history["ds"] >= dates[4]]
+    pd.testing.assert_frame_equal(
+        model(history, future, freq="h"), model(recent, future, freq="h")
+    )
+
+
 def test_different_first_dates(checkpoint: pathlib.Path) -> None:
     """A predictor accepts them. Joint attention needs one calendar."""
     history, future = _staggered(18)

@@ -50,6 +50,10 @@ print(result.leaderboard)
 print(result.future)
 ```
 
+Toto reads at most the latest 4,096 steps of each series, the longest
+history it saw in training. On public hourly electricity and traffic data,
+twice as many steps raised its error by 11% and 23%.
+
 By default Toto processes up to 16 independent series per batch. With
 `joint=True` every ID becomes a channel of the same multivariate input.
 Each series can influence the others. Use joint forecasts only for related

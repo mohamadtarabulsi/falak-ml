@@ -14,7 +14,9 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _regression_features
+from falak_ml.forecast import _toto_context
 from falak_ml.forecast import _validation
 from falak_ml.forecast.chronos import _RNG_LOCK
 
@@ -108,36 +110,49 @@ def _load(
     return torch, model.to(device=device, dtype=torch.float32).eval()
 
 
+def _windows(
+    panel: _regression_features.Panel,
+    first: np.ndarray,
+    rows: np.ndarray,
+    patch: int,
+    covariates: bool,
+) -> dict[str, _toto_context.Window]:
+    """Cuts one batch to the patches that its longest series fills."""
+    width = panel.targets.shape[1]
+    first = first[rows]
+    begin = width + (first.min() - width) // patch * patch
+    windows = {
+        "target": _toto_context.window(panel.targets[rows], first, begin)
+    }
+    if covariates:
+        known = panel.known[rows].transpose(0, 2, 1)
+        windows["known_dynamic"] = _toto_context.window(known, first, begin)
+    return windows
+
+
 def _inputs(
     torch: Any,
     device: str,
-    values: np.ndarray,
-    known: np.ndarray | None,
-    padding: int,
+    windows: dict[str, _toto_context.Window],
     joint: bool,
 ) -> dict[str, Any]:
-    """Builds one batch, masking the steps before each first observation."""
+    """Builds one batch with the names that the provider expects."""
     data = {}
-
-    def add(name: str, array: np.ndarray) -> None:
-        if np.any(np.abs(array) > np.finfo(np.float32).max):
+    for name, window in windows.items():
+        if np.any(np.abs(window.values) > np.finfo(np.float32).max):
             raise ValueError("Toto inputs must fit in float32.")
-        batch = 1 if joint else len(array)
-        channels = array.reshape(batch, -1, array.shape[-1])
-        tensor = torch.tensor(channels, dtype=torch.float32, device=device)
-        padded = torch.nn.functional.pad(tensor, (padding, 0), value=np.nan)
-        mask = padded.isfinite()
-        padded = padded.nan_to_num(0.0)
-        key = "series_ids" if name == "target" else "known_dynamic_series_ids"
-        data[name] = padded
-        data[f"{name}_mask"] = mask
-        data[key] = torch.zeros(
-            padded.shape[:-1], dtype=torch.long, device=device
+        batch = 1 if joint else len(window.values)
+        shape = (batch, -1, window.values.shape[-1])
+        data[name] = torch.tensor(
+            window.values.reshape(shape), dtype=torch.float32, device=device
         )
-
-    add("target", values)
-    if known is not None:
-        add("known_dynamic", known.transpose(0, 2, 1))
+        data[f"{name}_mask"] = torch.tensor(
+            window.seen.reshape(shape), device=device
+        )
+        key = "series_ids" if name == "target" else f"{name}_series_ids"
+        data[key] = torch.zeros(
+            data[name].shape[:-1], dtype=torch.long, device=device
+        )
     return data
 
 
@@ -153,42 +168,34 @@ def _forecast(
     device: str,
 ) -> np.ndarray:
     """Returns forecasts in series, lead and quantile order."""
-    count, length = panel.targets.shape
+    count, width = panel.targets.shape
     patch = model.config.patch_size
-    observed = np.isfinite(panel.targets).sum(axis=1).min()
+    first = np.isnan(panel.targets).sum(axis=1)
     # The provider marks the last context patch as fully observed.
-    if observed < patch:
+    if first.max() > width - patch:
         raise ValueError(f"Toto needs at least {patch} released observations.")
-    size = count if joint else batch_size
-    batches = []
-    for start in range(0, count, size):
-        end = start + size
-        inputs = _inputs(
-            torch,
-            device,
-            panel.targets[start:end],
-            panel.known[start:end] if covariates else None,
-            -length % patch,
-            joint,
-        )
+    first = _toto_context.starts(first, width, patch)
+    groups = _checkpoint_forecast.batches(first, count if joint else batch_size)
+    results = []
+    for rows in groups:
+        windows = _windows(panel, first, rows, patch, covariates)
+        inputs = _inputs(torch, device, windows, joint)
+        patches = inputs["target_mask"].unflatten(-1, (-1, patch))
         output = model.forecast(
             inputs,
             horizon=panel.horizon,
             decode_block_size=768,
-            # Without a gap of a whole patch, every patch has data.
-            has_missing_values=bool(
-                length - observed + -length % patch >= patch
-            ),
+            has_missing_values=not bool(patches.any(-1).all()),
         )
         expected = (len(_DECILES), *inputs["series_ids"].shape, panel.horizon)
         if tuple(output.shape) != expected:
             raise ValueError("Unexpected Toto forecast shape.")
         values = output[columns].cpu().numpy()
-        batches.append(values.reshape(len(columns), -1, panel.horizon))
-    forecasts = np.concatenate(batches, axis=1).transpose(1, 2, 0)
+        results.append(values.reshape(len(columns), -1, panel.horizon))
+    forecasts = np.concatenate(results, axis=1).transpose(1, 2, 0)
     if not np.isfinite(forecasts).all():
         raise ValueError("Toto returned non-finite predictions.")
-    return forecasts
+    return forecasts[np.argsort(np.concatenate(groups))]
 
 
 def toto_quantiles(

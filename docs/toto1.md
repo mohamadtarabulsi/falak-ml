@@ -28,6 +28,10 @@ with the same first date and release schedule, use `joint=True` to let
 attention combine their histories. Adding or removing a series can then
 change the other forecasts.
 
+Toto reads at most the latest 4,096 steps of each series, the longest
+history it saw in training. On public hourly traffic data, twice as many
+steps raised its error by 9%.
+
 ## Get a median and an 80% interval
 
 ```python

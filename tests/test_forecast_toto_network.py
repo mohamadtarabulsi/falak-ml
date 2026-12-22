@@ -179,6 +179,25 @@ def test_backtest_with_unequal_starts(tmp_path) -> None:
 
 
 @pytest.mark.usefixtures("network")
+@pytest.mark.parametrize("covariates", [True, False])
+def test_long_history_keeps_its_latest_steps(tmp_path, covariates) -> None:
+    """Only the 4,096 steps that the published models know are read."""
+    data = _rows(4106)
+    dates = data["ds"].unique()
+    # The second series starts later and keeps all its values.
+    data = data.drop(index=range(4106, 8192))
+    history, future = data[data["ds"] < dates[4100]], data[
+        data["ds"] >= dates[4100]
+    ].drop(columns="y")
+    forecast = toto.toto_quantiles(tmp_path, covariates=covariates)
+    recent = history[history["ds"] >= dates[4]]
+    assert recent["unique_id"].value_counts().tolist() == [4096, 14]
+    pd.testing.assert_frame_equal(
+        forecast(history, future, freq="D"), forecast(recent, future, freq="D")
+    )
+
+
+@pytest.mark.usefixtures("network")
 def test_reporting_delay(tmp_path) -> None:
     """Later observations cannot affect predictions across a release gap."""
     origin = pd.Timestamp("2025-01-11")
