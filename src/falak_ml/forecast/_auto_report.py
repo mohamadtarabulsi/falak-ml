@@ -9,6 +9,7 @@ import pandas as pd
 from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _plain_words as plain
+from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _trust_checks as checks
 from falak_ml.forecast._cleaning_work import day
@@ -214,10 +215,9 @@ def _lean(result) -> list[str]:
     table = table[table["low"] < table["high"]]
     table = table[table["forecast"] != result.settings.lowest]
     # pylint: disable-next=protected-access
-    rows = result.predictor._state.calibration
+    rows = calibration.basis(result.predictor._state)
     for edge, side, where in (("low", 1, "above"), ("high", -1, "below")):
         if (table["forecast"] == table[edge]).any():
-            rows = rows[rows["model"] == "ensemble"]
             errors = side * (rows["actual"] - rows["prediction"])
             missed = errors[errors > 0]
             if len(missed) > len(errors) / 2:
@@ -241,6 +241,21 @@ def _gaps(result) -> list[str]:
     return [*late, *_auto_dates.absent(clean, shut, amount)]
 
 
+def _basis(result) -> list[str]:
+    """Says when a range is missing or rests on a single past date."""
+    # A column of the source can have the name low as well.
+    if result.forecast.iloc[:, -2].isna().all():
+        return ["The history is too short for a range around the forecast"]
+    # pylint: disable-next=protected-access
+    rows = calibration.basis(result.predictor._state)
+    if rows["origin"].nunique() > 1:
+        return []
+    return [
+        f"The range rests on {len(rows):,} errors from a single past date. "
+        "More history makes it safer"
+    ]
+
+
 def _doubts(result) -> list[str]:
     """Collects everything that needs a look."""
     lines = []
@@ -248,9 +263,8 @@ def _doubts(result) -> list[str]:
         bad = result.trust.table
         bad = bad[bad["status"] == checks.FAIL]
         lines += [f"{row.check}? No. {row.finding}" for row in bad.itertuples()]
-    lines += [*result.prepared.doubts, *_gaps(result), *_lean(result)]
-    if not result.settings.calibration_windows:
-        lines.append("The history is too short for a range around the forecast")
+    lines += [*result.prepared.doubts, *_basis(result)]
+    lines += [*_gaps(result), *_lean(result)]
     # A long list of values must not hide the lines on the whole forecast.
     found = result.clean.findings.itertuples()
     return lines + [f"{row.unique_id}: {row.finding}" for row in found]

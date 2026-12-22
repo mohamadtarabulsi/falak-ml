@@ -109,6 +109,11 @@ sales-forecast/settings.json and pass it to advanced.
 About 8 of 10 real values should land between `low` and `high`. An existing
 folder is never replaced. Pass a new name with `--output`.
 
+On a short history the range can rest on a single past date. The report then
+says so, and how many errors that date gave. If something unusual hits all
+series at once, fewer values land inside. A very short history gets a range
+only with 50 series or more. With fewer, `low` and `high` stay blank.
+
 ## Do the same from Python
 
 ```python

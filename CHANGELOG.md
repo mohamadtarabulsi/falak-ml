@@ -56,6 +56,9 @@
 - clean_data and the automatic report now point out a single value that is more
   than 4 times any other value of its series. Nothing is changed.
 - write_excel no longer stops when some series have no value on the past dates.
+- Automatic mode now gives a range on short histories when the table has 50
+  series or more. The report says on how many errors a range rests when they
+  come from a single past date.
 
 ## 0.7.0
 
