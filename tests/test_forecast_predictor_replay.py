@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Checks replay forecasts and scoring against independent rolling updates."""
 
+import time
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -300,3 +302,42 @@ def test_a_model_fitted_alone_is_scored_on_fresh_data():
     }
     with pytest.raises(ValueError, match="'mae'.*fit_single.*Pass data"):
         predictor_leaderboard(model, sort_by="mae")
+
+
+def _slow(history, future, *, freq):
+    """Repeats the last value after a short wait, like a model that fits."""
+    del freq
+    time.sleep(0.2)
+    last = history.groupby("unique_id")["y"].last()
+    return future.assign(prediction=future["unique_id"].map(last))
+
+
+def test_leaderboard_shows_the_time_of_each_forecast():
+    """Local models work at predict, which the time of the refit hides."""
+    train, fresh = _split()
+    model = forecast.Predictor(3, metric="mae").fit(
+        train, {"slow": _slow, "ridge": forecast.regression()}, windows=2
+    )
+    board = predictor_leaderboard(model, fresh, windows=2, extra_info=True)
+    seconds = board.set_index("model").test_seconds
+    assert board.set_index("model").refit_seconds["slow"] < 0.2
+    # The wait comes back in each of the two windows.
+    assert seconds["slow"] >= 0.4
+    assert 0 < seconds["ridge"] < seconds["slow"]
+    used = [name for name, weight in model.weights.items() if weight]
+    assert seconds["ensemble"] == pytest.approx(seconds[used].sum())
+    assert "test_seconds" not in predictor_leaderboard(model, fresh)
+    assert "test_seconds" not in predictor_leaderboard(model, extra_info=True)
+
+
+def test_the_ensemble_counts_members_that_are_not_shown():
+    """A report on the ensemble alone still has the time of its members."""
+    train, fresh = _split()
+    model = forecast.Predictor(3, metric="mae").fit_single(
+        train, _slow, name="slow"
+    )
+    board = predictor_leaderboard(
+        model, fresh, models="ensemble", windows=1, extra_info=True
+    )
+    assert board.model.tolist() == ["ensemble"]
+    assert board.test_seconds.item() >= 0.2

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: SUL-1.0
 """Resolve evaluation requests without running unrequested candidates."""
 
+import collections
 from collections import abc
 import dataclasses
+import time
 
 import pandas as pd
 
@@ -57,9 +59,18 @@ def forecast(
     fit: fitting.Fit,
     future: pd.DataFrame | None,
     requested: tuple[str, ...],
+    seconds: collections.Counter | None = None,
 ) -> pd.DataFrame:
-    """Computes each required forecast once and combines frozen votes."""
-    frames = {name: fit.predict(future, name) for name in fit.members}
+    """Computes each required forecast once and combines frozen votes.
+
+    Adds the elapsed time of each member to seconds, if they are wanted.
+    """
+    frames = {}
+    for name in fit.members:
+        start = time.perf_counter()
+        frames[name] = fit.predict(future, name)
+        if seconds is not None:
+            seconds[name] += time.perf_counter() - start
     if "ensemble" in requested:
         frames["ensemble"] = fitting.combine(frames, fit.counts)
     return pd.concat([frames[name] for name in requested], ignore_index=True)

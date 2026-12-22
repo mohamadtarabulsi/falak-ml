@@ -91,7 +91,11 @@ Use `sort_by="mae"` to order by smallest absolute error in the target units
 or `sort_by="direction_accuracy"` for the largest fraction of correctly
 predicted changes from the last observed target. The report also supports
 `rmse`, `smape`, `wape` and `miss_rate`. With `extra_info=True` it includes
-the estimator, strategy, ensemble weight and timings from the original fit.
+the estimator, strategy, ensemble weight and timings from the original fit,
+and `test_seconds`, the time that each model took to forecast `fresh`.
+The ensemble needs the sum of its members. Compare `test_seconds` before you
+choose a [local model](predictor-local.md) such as ETS: it fits every series
+again at each forecast, so its `refit_seconds` is close to zero.
 If you choose a new model using this comparison, reserve another later
 period to measure how well that choice generalizes.
 

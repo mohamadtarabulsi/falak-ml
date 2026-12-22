@@ -4,6 +4,7 @@
 # The frozen configuration and integer ensemble votes belong to Predictor.
 # pylint: disable=protected-access
 
+import collections
 from collections import abc
 import dataclasses
 
@@ -92,14 +93,14 @@ def _copy_selected(predictor, names):
     return dataclasses.replace(state, members=members)
 
 
-def _forecast(state, observed, names, known):
+def _forecast(state, observed, names, known, seconds):
     """Runs each required candidate once and attaches outcomes by key."""
     future = None
     if known:
         # A lead-specific schema permits absent features on inactive leads.
         columns = [*_KEYS, *known, "known_at"]
         future = observed[[key for key in columns if key in observed]]
-    forecasts = selection.forecast(state, future, names)
+    forecasts = selection.forecast(state, future, names, seconds)
     actuals = observed[[*_KEYS, "y", "available_at"]].rename(
         columns={"y": "actual"}
     )
@@ -140,11 +141,16 @@ def replay_predictor(
         ValueError: For invalid schedules, incomplete data, missing features
             or a required observation still unpublished at the next origin.
     """
+    return _replay(predictor, data, models, (windows, step, cutoffs))
+
+
+def _replay(predictor, data, models, schedule, seconds=None):
+    """Forecasts each window and adds up the time that each model took."""
     names = selection.names(predictor._state, models)
     ids = predictor.make_future_dataframe()["unique_id"].unique()
     observed, dates = _observed(predictor, data, ids)
     config = predictor._config
-    offsets = _offsets(dates, ids, config.horizon, windows, step, cutoffs)
+    offsets = _offsets(dates, ids, config.horizon, *schedule)
     state = _copy_selected(predictor, names)
     start = 0
     results = []
@@ -163,7 +169,7 @@ def replay_predictor(
             state = dataclasses.replace(state, members=members, short=short)
         end = stop + config.horizon * len(ids)
         block = observed.iloc[stop:end]
-        results.append(_forecast(state, block, names, config.known))
+        results.append(_forecast(state, block, names, config.known, seconds))
         # With overlap, advance only to the next origin, never the horizon end.
         start = stop
     return pd.concat(results, ignore_index=True)
@@ -258,6 +264,19 @@ def _sorted(report, prefix, metric, ascending):
     )
 
 
+def _described(report, predictor, seconds):
+    """Adds settings and times. The ensemble has to run all its members."""
+    summary = predictor.fit_summary().set_index("model")
+    fields = ["estimator", "strategy", "weight"]
+    fields.extend(name for name in summary if name.endswith("_seconds"))
+    report = report.join(summary[fields])
+    if seconds:
+        votes = predictor._state.counts
+        seconds["ensemble"] = sum(seconds[name] for name in votes)
+        report = report.join(pd.Series(seconds, name="test_seconds"))
+    return report
+
+
 def predictor_leaderboard(
     predictor: Predictor,
     data: DataSource | None = None,
@@ -284,7 +303,8 @@ def predictor_leaderboard(
         sort_by: Defaults to the fitted objective. Alternatively pass "mae",
             "rmse", "wape", "smape", "miss_rate", "direction_accuracy" or a
             custom metric name.
-        extra_info: Include estimator, strategy, blend weights and fit times.
+        extra_info: Include estimator, strategy, blend weights and fit times,
+            and with data the seconds that each model needed to forecast it.
         extra_metrics: New names mapped to functions taking one model's
             forecast rows and returning one finite score per row. The rows
             include leads with zero weight, for functions that add up errors
@@ -307,25 +327,17 @@ def predictor_leaderboard(
     validation = _validated(predictor, names, metrics)
     report = validation
     prefix = "validation_"
+    schedule = windows, step, cutoffs
+    seconds = collections.Counter()
     if data is not None:
-        fresh = replay_predictor(
-            predictor,
-            data,
-            models=names,
-            windows=windows,
-            step=step,
-            cutoffs=cutoffs,
-        )
+        fresh = _replay(predictor, data, names, schedule, seconds)
         prefix = "test_"
         objective = predictor._config.objective
         report = _board(objective, fresh, prefix, metrics).join(validation)
-    elif any(option is not None for option in (windows, step, cutoffs)):
+    elif any(option is not None for option in schedule):
         raise ValueError("Replay windows require fresh observations")
     if extra_info:
-        summary = predictor.fit_summary().set_index("model")
-        fields = ["estimator", "strategy", "weight"]
-        fields.extend(name for name in summary if name.endswith("_seconds"))
-        report = report.join(summary[fields])
+        report = _described(report, predictor, seconds)
     if sort_by is not None:
         report = _sorted(report, prefix, sort_by, ascending)
     return report.reset_index()
