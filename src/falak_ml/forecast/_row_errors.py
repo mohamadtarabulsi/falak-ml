@@ -84,10 +84,11 @@ def _shifted(supplied: pd.DataFrame, expected: pd.DataFrame) -> str | None:
     right = expected.sort_values(_KEYS, ignore_index=True)
     if not left["unique_id"].equals(right["unique_id"]):
         return None
-    gaps = left["ds"].to_numpy() - right["ds"].to_numpy()
+    given, wanted = left["ds"].to_numpy(), right["ds"].to_numpy()
+    gaps = given - wanted
     if (gaps != gaps[0]).any():
         return None
-    word = "later" if gaps[0] > type(gaps[0])(0) else "earlier"
+    word = "later" if given[0] > wanted[0] else "earlier"
     key, start = left.iloc[0]
     needed = right["ds"].iloc[0]
     ids = names(left["unique_id"])

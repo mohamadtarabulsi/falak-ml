@@ -129,6 +129,7 @@ def test_a_look_hides_what_a_person_cannot_see(tmp_path):
 
 
 def test_a_look_names_the_sheets_and_finds_them_again(tmp_path):
+    pytest.importorskip("openpyxl")
     path = tmp_path / "book.xlsx"
     with pd.ExcelWriter(path) as book:
         for number in range(60):

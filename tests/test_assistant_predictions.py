@@ -225,6 +225,7 @@ def test_whole_numbers_stay_whole_beside_blanks(tmp_path, kind):
     if kind == "json":
         frame.to_json(path, orient="records")
     else:
+        pytest.importorskip("pyarrow")
         frame.to_parquet(path)
     found = _learn(path, "Left")
     report = found["from_file"]["report"]
