@@ -13,6 +13,7 @@ from falak_ml.forecast import _fft
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
+from falak_ml.forecast.four_theta import four_theta
 
 _DEFAULTS = {
     "naive": {},
@@ -25,7 +26,7 @@ _DEFAULTS = {
     "holt": {"alpha": 0.3, "beta": 0.1},
     "damped_holt": {"alpha": 0.3, "beta": 0.1, "damping": 0.9},
     "holt_winters": {"period": 7, "alpha": 0.3, "beta": 0.1, "gamma": 0.1},
-    "theta": {"alpha": 0.3},
+    "theta": {"alpha": None, "period": None},
     "seasonal_mean": {"period": 7},
     "seasonal_trend": {"period": 7},
     "fft": {
@@ -200,6 +201,8 @@ class _Statistical:
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Normalizes each series independently before computing forecasts."""
+        if self.method == "theta" and "period" in self.options:
+            return four_theta(**self.options)(history, future, freq=freq)
         panel = features.target_panel(history, future, freq)
         scale = features.exact_scale(panel.targets)
         values = panel.targets / scale
@@ -229,6 +232,23 @@ class _Statistical:
         return panel.keys.sort_index()
 
 
+def _settings(method: str, options: dict[str, Any]) -> dict[str, Any]:
+    """Checks the given options and fills in the others."""
+    defaults = _DEFAULTS[method]
+    if unknown := options.keys() - defaults.keys():
+        raise TypeError(f"Unsupported options for {method}: {sorted(unknown)}")
+    checked = {
+        key: _parameter(key, value)
+        for key, value in options.items()
+        if value is not defaults[key]
+    }
+    settings = {**defaults, **checked}
+    if method == "theta" and "period" not in options and "alpha" in checked:
+        # A rate alone keeps the model of version 0.7, which has no season.
+        del settings["period"]
+    return settings
+
+
 def statistical_model(method: str, **options: Any) -> Forecaster:
     """Builds a local statistical forecaster for each series.
 
@@ -236,9 +256,11 @@ def statistical_model(method: str, **options: Any) -> Forecaster:
         method: One of the names in METHODS.
         **options: Parameters for the selected model. Use window for the
             moving average, period for seasonal cycles, alpha, beta, gamma
-            and damping for smoothing. FFT supports harmonics, detrend,
-            trend ("poly" or "exp"), trend_poly_degree and required_matches
-            (calendar fields or "auto" for inferred seasonal alignment).
+            and damping for smoothing. Theta fits alpha and looks for a
+            season unless you pass them. Its alpha alone ignores seasons.
+            FFT supports harmonics, detrend, trend ("poly" or "exp"),
+            trend_poly_degree and required_matches (calendar fields or
+            "auto" for inferred seasonal alignment).
 
     Returns:
         A callable for run, backtest or predict that uses only past targets.
@@ -249,13 +271,7 @@ def statistical_model(method: str, **options: Any) -> Forecaster:
     """
     if not isinstance(method, str) or method not in _DEFAULTS:
         raise ValueError(f"Unknown statistical model {method!r}.")
-    defaults = _DEFAULTS[method]
-    if unknown := options.keys() - defaults.keys():
-        raise TypeError(f"Unsupported options for {method}: {sorted(unknown)}")
-    settings = {
-        key: _parameter(key, value)
-        for key, value in {**defaults, **options}.items()
-    }
+    settings = _settings(method, options)
     if settings.get("trend") and settings["detrend"]:
         raise ValueError("Choose either detrend or trend for FFT")
     if (

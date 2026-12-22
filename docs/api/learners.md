@@ -109,7 +109,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`state_space_quantiles`](../../src/falak_ml/forecast/state_space.py#L361) | Returns marginal Gaussian quantiles conditional on fitted parameters. |
 | [`state_space_samples`](../../src/falak_ml/forecast/state_space.py#L374) | Simulates paths from the forecast origin through the entire horizon. |
 | [`state_space_varima`](../../src/falak_ml/forecast/state_space.py#L323) | Fits a joint VARMAX on levels or changes and forecasts levels. |
-| [`statistical_model`](../../src/falak_ml/forecast/statistical.py#L232) | Builds a local statistical forecaster for each series. |
+| [`statistical_model`](../../src/falak_ml/forecast/statistical.py#L252) | Builds a local statistical forecaster for each series. |
 | [`statsforecast_model`](../../src/falak_ml/forecast/statsforecast_models.py#L149) | Fits a StatsForecast model per series and returns its point forecast. |
 | [`statsforecast_quantiles`](../../src/falak_ml/forecast/statsforecast_models.py#L165) | Returns native central interval endpoints as quantile forecasts. |
 | [`StopAtMAE`](../../src/falak_ml/forecast/neural_training.py#L85) | Stops after the first epoch reaching a validation MAE target. |

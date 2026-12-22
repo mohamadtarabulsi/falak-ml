@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import _local_minimum
+from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import baselines
 from falak_ml.forecast import predictor as predictors
 from falak_ml.forecast import runner
@@ -169,7 +171,6 @@ def test_forecast_bridges_unreleased_target(method: str) -> None:
         ("holt", 2),
         ("damped_holt", 2),
         ("holt_winters", 14),
-        ("theta", 2),
         ("seasonal_mean", 7),
         ("seasonal_trend", 14),
         ("fft", 2),
@@ -267,3 +268,62 @@ def test_direction_of_last_value_forecasts() -> None:
     misses = np.mean(recent[:, 1:] != recent[:, :-1])
     assert board.at["last", "miss_rate"] == pytest.approx(misses)
     assert board.at["last", "score"] == board.at["seasonal", "score"]
+
+
+_WEEK = np.array([5.0, 2, 0, -1, -3, -4, 1])
+
+
+@pytest.mark.parametrize("options", [{}, {"alpha": None}, {"period": 7}])
+def test_theta_fits_its_rate_and_the_season(options: dict) -> None:
+    """Without noise the best rate follows the line and Theta halves it."""
+    time = np.arange(35)
+    values = 0.5 * time - 10 + _WEEK[time % 7]
+    actual = _predict("theta", values[:28], 7, **options)
+    halved = 0.25 * (time[28:] + 27) - 10
+    np.testing.assert_allclose(actual, halved + _WEEK, atol=1e-5)
+
+
+def test_theta_with_a_rate_alone_ignores_the_season() -> None:
+    """Averages a least-squares line and a smoothed second line."""
+    time = np.arange(35)
+    values = 30 + 0.5 * time + np.resize(_WEEK, 35)
+    actual = _predict("theta", values[:28], 7, alpha=0.3)
+    line = np.polyval(np.polyfit(time[:28], values[:28], 1), time)
+    level, *later = 2 * values[:28] - line[:28]
+    for value in later:
+        level += 0.3 * (value - level)
+    np.testing.assert_allclose(actual, (line[28:] + level) / 2)
+    seasonal = _predict("theta", values[:28], 7, alpha=0.3, period=7)
+    assert np.ptp(seasonal) > 5 > np.ptp(actual)
+
+
+@pytest.mark.parametrize(
+    ("options", "shortest"),
+    [
+        ({}, 1),
+        ({"alpha": 0.3}, 2),
+        ({"alpha": 0.3, "period": None}, 1),
+        ({"period": 1}, 1),
+        ({"period": 7}, 14),
+    ],
+)
+def test_theta_saves_its_settings(options: dict, shortest: int) -> None:
+    """A saved rate alone and the settings of today stay two models."""
+    values = 9 + np.resize(_WEEK, 28) + np.arange(28) ** 1.5
+    model = statistical.statistical_model("theta", **options)
+    saved = _local_recipes.encode(model)
+    settings = saved["parameters"]
+    assert settings == {"alpha": None, "period": None, **options} or (
+        settings == options == {"alpha": 0.3}
+    )
+    assert _local_recipes.encode(_local_recipes.decode(saved)) == saved
+    np.testing.assert_array_equal(
+        _predict("theta", values, 3, **settings),
+        _predict("theta", values, 3, **options),
+    )
+    needed = _local_minimum.resolve("theta", model, settings)
+    assert needed.rows(horizon=3) == shortest
+    _predict("theta", values[:shortest], 3, **options)
+    if shortest > 1:
+        with pytest.raises(ValueError):
+            _predict("theta", values[: shortest - 1], 3, **options)

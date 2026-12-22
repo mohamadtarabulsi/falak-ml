@@ -94,11 +94,10 @@ def _fixed(name: str, options: dict) -> int | None:
         return 1 if options["code"][-1] == "N" else 2 * options["period"]
     if name == "auto_theta":
         return max(4, 2 * options["period"] if options["seasonality"] else 4)
-    if name == "four_theta":
-        period = options["period"] or 1
-        if period > 1 and options["seasonality"] not in (None, "none"):
-            return 2 * period
-        return 1
+    if name in {"four_theta", "theta"} and "period" in options:
+        seasonal = options.get("seasonality", "") not in (None, "none")
+        period = seasonal * (options["period"] or 1)
+        return 2 * period if period > 1 else 1
     if name == "kalman":
         return 1 if "system" in options else 3
     return _MINIMUM.get(name)

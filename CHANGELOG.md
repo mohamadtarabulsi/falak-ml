@@ -143,6 +143,9 @@
   estimate the season, which helps most with short histories. `legacy=True`
   keeps the forecasts of version 0.7, and saved predictors load with it by
   themselves.
+- `forecast.model("theta")` now fits its smoothing rate and looks for a season
+  of up to 24 values, or uses the `period` you give it. `alpha` alone still
+  gives the model of version 0.7, for example `alpha=0.3`.
 
 ## 0.7.0
 

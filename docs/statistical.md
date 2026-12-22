@@ -27,7 +27,8 @@ windows are counts of observations. Set them to match the sampling rate.
 | `zero` | Predict zero, including when all earlier observations were positive. |
 | `mean`, `moving_average` | Average the history or its last `window=7` observations |
 | `drift`, `linear_trend` | Extrapolate the line through the endpoints or a least-squares line |
-| `ewma`, `theta` | Smooth with `alpha=0.3`, with a trend component for Theta |
+| `ewma` | Smooth with `alpha=0.3` |
+| `theta` | Average a trend line and a smoothed line. [FourTheta](four-theta.md) fits the rate and looks for a season of up to 24 values. Set `period` if you know it. `alpha` alone ignores seasons. Version 0.7 used `alpha=0.3` |
 | `holt`, `damped_holt` | Update level and trend with `alpha=0.3` and `beta=0.1`. The damped form uses `damping=0.9` |
 | `holt_winters` | Add seasonal smoothing with `period=7` and `gamma=0.1` |
 | `seasonal_mean`, `seasonal_trend` | Estimate a separate level or trend by position in a cycle of `period=7` |
@@ -37,8 +38,9 @@ windows are counts of observations. Set them to match the sampling rate.
 that value too, so a price that did not move is forecast as unchanged and
 not as a tiny rise or fall.
 
-Smoothing parameters stay fixed across the backtest. To choose them on
-earlier dates and test on a later holdout, see [tuning](tuning.md).
+The smoothing parameters in this table stay fixed across the backtest. To
+choose them on earlier dates and test on a later holdout, see
+[tuning](tuning.md).
 
 ### Fit the smoothing rates to your data
 
