@@ -6,6 +6,7 @@ import dataclasses
 
 import pandas as pd
 
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _validation
 from falak_ml.forecast.panel import (
@@ -114,6 +115,7 @@ def future(
     leads: abc.Sequence[int],
 ) -> pd.DataFrame:
     """Parses only selected features, including for sparse or shuffled grids."""
+    source = _input_cells.derive(source, known)
     frame = _normalize(source.assign(y=0.0), ())
     choices = dict(plan)
     required = {

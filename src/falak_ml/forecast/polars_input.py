@@ -7,8 +7,10 @@ from collections import abc
 import dataclasses
 import decimal
 from typing import TYPE_CHECKING, TypeAlias
+import warnings
 
 from falak_ml.forecast import (
+    _input_cells,
     _polars_calendar,
     _polars_errors,
     polars_alignment,
@@ -241,6 +243,26 @@ def planned(frame: pl.DataFrame, freq: str | int) -> pl.Series:
     return stamps.cast(frame["ds"].dtype).new_from_index(0, frame.height)
 
 
+def _filled(frame: pl.DataFrame, names: abc.Iterable[str]) -> pl.DataFrame:
+    """Give a blank past input the value before it in the same series."""
+    engine = _library("polars")
+    past = frame["y"].is_not_null()
+    counts = {key: (frame[key].is_null() & past).sum() for key in names}
+    counts = {key: count for key, count in counts.items() if count}
+    if not counts:
+        return frame
+    frame = polars_alignment.ordered(frame)
+    frame = frame.with_columns(
+        engine.when(engine.col("y").is_not_null())
+        .then(engine.col(key).forward_fill().backward_fill().over("unique_id"))
+        .otherwise(engine.col(key))
+        .alias(key)
+        for key in counts
+    )
+    warnings.warn(_input_cells.notice(counts), UserWarning, stacklevel=4)
+    return frame
+
+
 def _history(
     frame: pl.DataFrame, fields: Columns, freq: str | int
 ) -> pl.DataFrame:
@@ -258,6 +280,8 @@ def _history(
         released.alias("available_at"),
         *(_covariate(frame[key]) for key in fields.extra),
     )
+    frame = _filled(frame, fields.extra)
+    observed = frame["y"].is_not_null()
     for key in fields.extra:
         if (observed & frame[key].is_null()).any():
             raise ValueError(f"Missing past or static values for {key}")
@@ -325,6 +349,7 @@ def read(
         frame = frame.with_columns(planned(frame, freq))
     if not future:
         if not allow_missing:
+            frame = _filled(frame, known)
             _polars_errors.complete(frame, known)
         frame = _history(frame, fields, freq)
     return polars_alignment.ordered(frame)

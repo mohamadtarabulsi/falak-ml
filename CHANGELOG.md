@@ -243,6 +243,9 @@
 - Shared fits on Ray and Spark take `short="skip"` to leave out series with too
   few rows or an early end, and name them in a warning. `as_of` defaults to the
   date after the last row.
+- Input columns can hold words and blanks. Each word becomes one input, such as
+  `offer=sale`, and a blank in a past row takes the value before it, with a
+  warning. Blanks in the plan still stop the forecast.
 
 ## 0.7.0
 

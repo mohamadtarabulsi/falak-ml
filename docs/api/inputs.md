@@ -35,7 +35,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_static_encoder`](../../src/falak_ml/forecast/static.py#L232) | Fits numeric scaling and one-hot encoding on training IDs only. |
 | [`FittedEncoder`](../../src/falak_ml/forecast/encoders.py#L121) | Reusable generated features with a fixed time origin and scale. |
 | [`FittedPipeline`](../../src/falak_ml/forecast/pipeline.py#L64) | Fitted transforms for a single training window. |
-| [`future_frame`](../../src/falak_ml/forecast/future.py#L86) | Builds the next forecast dates for each series before model fitting. |
+| [`future_frame`](../../src/falak_ml/forecast/future.py#L87) | Builds the next forecast dates for each series before model fitting. |
 | [`gap_summary`](../../src/falak_ml/forecast/segments.py#L28) | Measures missing targets per series on the shared historical calendar. |
 | [`GapPanel`](../../src/falak_ml/forecast/gaps.py#L54) | Shares a filled training grid and retains only real evaluation labels. |
 | [`gaussian_process_filter`](../../src/falak_ml/forecast/filtering.py#L137) | Smooths each component independently using its full observed history. |
@@ -52,7 +52,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`lookup_lag_features`](../../src/falak_ml/forecast/lookup.py#L101) | Finds prior targets with the same event keys within each series. |
 | [`lookup_regression`](../../src/falak_ml/forecast/lookup.py#L239) | Creates a forecaster using released targets from matching events. |
 | [`MIDAS`](../../src/falak_ml/forecast/midas.py#L60) | Stacks higher-frequency values as separate low-frequency components. |
-| [`missing_future`](../../src/falak_ml/forecast/future.py#L162) | Returns missing forecast keys and rows with blank required features. |
+| [`missing_future`](../../src/falak_ml/forecast/future.py#L163) | Returns missing forecast keys and rows with blank required features. |
 | [`moving_average_filter`](../../src/falak_ml/forecast/filtering.py#L110) | Averages observations in a sliding row window per component. |
 | [`PanelPipeline`](../../src/falak_ml/forecast/pipeline.py#L243) | Composes transformations in order and inverts them in reverse order. |
 | [`PanelStep`](../../src/falak_ml/forecast/_pipeline_ops.py#L100) | One transformation in a PanelPipeline. |
@@ -173,13 +173,13 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedPipeline.training`](../../src/falak_ml/forecast/pipeline.py#L81) | Returns the transformed history with publication metadata. |
 | [`FittedPipeline.transform`](../../src/falak_ml/forecast/pipeline.py#L175) | Transforms all configured columns without refitting or filtering. |
 | [`FittedPipeline.transform_future`](../../src/falak_ml/forecast/pipeline.py#L182) | Transforms future features known strictly before the fit origin. |
-| [`GapPanel.all_rows`](../../src/falak_ml/forecast/panel.py#L177) | Return a copy of all observations and any future covariate rows. |
+| [`GapPanel.all_rows`](../../src/falak_ml/forecast/panel.py#L178) | Return a copy of all observations and any future covariate rows. |
 | [`GapPanel.backtest`](../../src/falak_ml/forecast/gaps.py#L163) | Scores only real outcomes with the options of forecast.backtest. |
 | [`GapPanel.filled`](../../src/falak_ml/forecast/gaps.py#L65) | Returns a separate audit table of replacements and their donors. |
 | [`GapPanel.frame`](../../src/falak_ml/forecast/gaps.py#L70) | Returns only observed targets on the retained calendar. |
 | [`GapPanel.predict`](../../src/falak_ml/forecast/gaps.py#L195) | Forecasts the next horizon without requiring historical scores. |
 | [`GapPanel.run`](../../src/falak_ml/forecast/gaps.py#L123) | Compares forecasts on observed outcomes and predicts the next dates. |
-| [`GapPanel.window`](../../src/falak_ml/forecast/panel.py#L192) | Returns training rows and the prediction grid as of origin. |
+| [`GapPanel.window`](../../src/falak_ml/forecast/panel.py#L193) | Returns training rows and the prediction grid as of origin. |
 | [`MIDAS.inverse_transform`](../../src/falak_ml/forecast/midas.py#L127) | Rebuilds the higher-frequency series from complete slot groups. |
 | [`MIDAS.ratio`](../../src/falak_ml/forecast/midas.py#L98) | Returns the exact count of high-frequency slots per period. |
 | [`MIDAS.transform`](../../src/falak_ml/forecast/midas.py#L103) | Stacks values and publication times in slot-major component order. |

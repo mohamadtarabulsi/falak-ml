@@ -173,7 +173,7 @@ class Predictor(
         settings to preview the exact lineup. Edit the returned mapping
         and pass it as models to fit to customize a preset.
         """
-        config = self._config
+        config, data = self._config.worded(data)
         data, tuning_data, _ = _series_split.split(config, data, tuning_data)
         history, windows, step, cutoffs, _ = splits.schedule(
             config,
@@ -270,7 +270,7 @@ class Predictor(
         Returns:
             This predictor. A failed fit preserves any previous fit.
         """
-        config = self._config
+        config, data = self._config.worded(data)
         budget = _budget.Budget(time_limit, patience, config.objective.keys)
         if isinstance(windows, tuple) and (
             budget.limited or on_error != "raise"
@@ -344,11 +344,12 @@ class Predictor(
         Returns:
             This predictor with an empty validation leaderboard.
         """
-        data, _, apart = _series_split.split(self._config, data)
-        history = self._config.normalize(data)
+        config, data = self._config.worded(data)
+        data, _, apart = _series_split.split(config, data)
+        history = config.normalize(data)
         rows = apart.join(history)
-        _input_leaks.check(self._config, rows, {name: model})
-        config = self._config.scaled(rows)
+        _input_leaks.check(config, rows, {name: model})
+        config = config.scaled(rows)
         state = fitting.single(
             config,
             history,

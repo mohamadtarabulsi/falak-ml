@@ -92,6 +92,8 @@ class Quantiles:
         from falak_ml.forecast.auto_quantiles import compete
 
         config = self._config
+        if not isinstance(data, _quantile_series.Source):
+            config, data = config.worded(data)
         _short_series.reject(self, "fit_quantiles", ("missing_inputs",))
         if rank_by not in ("quantile", "point"):
             raise ValueError("Expected rank_by='quantile' or 'point'")

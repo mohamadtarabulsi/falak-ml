@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _row_errors
@@ -131,7 +132,7 @@ def _complete(rows, keys, names) -> np.ndarray:
     complete = np.ones(len(rows), dtype=bool)
     if not names:
         return complete
-    rows = planned(rows)
+    rows = _input_cells.derive(planned(rows), names)
     required = (*names, "known_at")
     missing = set(required).difference(rows.columns)
     if missing:

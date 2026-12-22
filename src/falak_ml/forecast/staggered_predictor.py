@@ -11,6 +11,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _budget
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _predictor_fit as fitting
@@ -108,7 +109,7 @@ def _joint_inputs(predictor, groups, ids, source):
     columns = keys.copy()
     if predictor._config.known:
         columns.extend([*predictor._config.known, "known_at"])
-        rows = planned(rows)
+        rows = planned(_input_cells.derive(rows, predictor._config.known))
         rows["known_at"] = _timestamps(rows["known_at"])
     # A peer's first requested date can fall inside its own saved history.
     # The full forecast validates these plans at the earlier issue time.

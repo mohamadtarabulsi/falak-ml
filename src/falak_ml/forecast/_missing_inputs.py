@@ -9,6 +9,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _log_tables as tables
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _row_errors
@@ -146,7 +147,7 @@ def find(
         source: Future rows as supplied, or None.
         grid: Every unique_id and ds to forecast.
     """
-    rows = _aligned(source, grid)
+    rows = _input_cells.derive(_aligned(source, grid), config.known)
     values = {name: _parsed(rows, name, _numbers) for name in names}
     if set(names) == set(config.known):
         origin = grid["ds"].min()

@@ -15,6 +15,7 @@ from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _choice
 from falak_ml.forecast import _ended
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _last_fits
 from falak_ml.forecast import _lineup_rows
 from falak_ml.forecast import _objective
@@ -33,6 +34,7 @@ from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import _validation_runs
 from falak_ml.forecast import automatic
+from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast._predictor_local import LocalMember, needs_panel
 from falak_ml.forecast._predictor_neural import NeuralMember
 from falak_ml.forecast.fitted import FittedRegression
@@ -73,6 +75,22 @@ class Config:
             "sample_weight": self.sample_weight,
             "known_by_horizon": dict(self.known_by_horizon),
         }
+
+    def worded(self, data: DataSource) -> tuple["Config", DataSource]:
+        """Loads the data and names one input per word of its text columns."""
+        if not self.known + self.static + self.past:
+            return self, data
+        source = read_data(data)
+        _input_cells.apart(self.categorical, self.known + self.past)
+        names = {
+            role: _input_cells.expand(source, getattr(self, role))
+            for role in ("known", "static", "past", "missing_inputs")
+        }
+        choices = _input_cells.by_lead(source, dict(self.known_by_horizon))
+        config = dataclasses.replace(
+            self, known_by_horizon=tuple(choices.items()), **names
+        )
+        return config, source
 
     def checked(self, data, *, weighted=True):
         """Completes short gaps, then returns valid rows and their schema."""

@@ -38,10 +38,11 @@ class Checks:
             "not checked", which is no suspicion. Empty without findings,
             which doesn't prove that every input was known in time.
         """
-        data, _, apart = _series_split.split(self._config, data)
-        history = apart.join(self._config.normalize(data))
+        config, data = self._config.worded(data)
+        data, _, apart = _series_split.split(config, data)
+        history = apart.join(config.normalize(data))
         models = None if self._fit is None else self._fit.recipes
-        return _input_leaks.scan(self._config, history, models, untested=True)
+        return _input_leaks.scan(config, history, models, untested=True)
 
     def trust_report(
         self, test: DataSource | None = None, *, retrain: bool = True
