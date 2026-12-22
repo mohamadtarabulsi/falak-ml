@@ -13,6 +13,7 @@ from falak_ml.forecast import _auto_inputs
 from falak_ml.forecast import _auto_openings
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles as roles
+from falak_ml.forecast import _input_words
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _pretrained_presets as pretrained
 from falak_ml.forecast import cleaning
@@ -47,7 +48,8 @@ class Prepared:
         clean: Record of the repairs.
         names: Column names of the source.
         notes: Rows and dates that were set aside.
-        doubts: One sentence per group of series with a rough forecast.
+        doubts: One sentence per group of series with a rough forecast, and
+            per input with words that the models do not know.
     """
 
     history: pd.DataFrame
@@ -157,6 +159,9 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
         skip_closed=settings.skip_closed,
     )
     _check_length(table, ahead.going, settings)
+    doubts += _input_words.strange(table, settings, last, ahead.wanted)
+    same = _input_words.merged(table, settings)
+    result = dataclasses.replace(result, notes=(*result.notes, *same))
     # Notes on single series can be many, so they come last.
     notes = [*ahead.notes, *notes, *ended]
     history, future = _auto_inputs.prepare(table, settings, last, ahead)

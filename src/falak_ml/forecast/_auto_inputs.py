@@ -10,7 +10,7 @@ from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _blank_marks as marks
 from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _frequencies
-from falak_ml.forecast import _messy_text as text
+from falak_ml.forecast import _input_words
 from falak_ml.forecast._cleaning_work import day
 from falak_ml.forecast._column_roles import words
 
@@ -40,11 +40,6 @@ class Inputs:
     flags: dict[str, list[str]] = dataclasses.field(default_factory=dict)
     blanks: dict[str, str] = dataclasses.field(default_factory=dict)
     skipped: dict[str, str] = dataclasses.field(default_factory=dict)
-
-
-def _said(values: pd.Series) -> pd.Series:
-    """Writes entries as words, and blanks as an empty one."""
-    return text.whole(values).astype(str).mask(values.isna(), "")
 
 
 def _useless(values: pd.Series, number: bool) -> str:
@@ -116,7 +111,7 @@ def _count_blanks(rows: pd.DataFrame, name: str) -> str:
 def _add_words(found: Inputs, values: pd.Series, no: bool) -> list[str]:
     """Notes the words of a column and names a 0 and 1 column for each."""
     name = values.name
-    entries = sorted(_said(values.dropna().drop_duplicates()))
+    entries = sorted(_input_words.said(values.dropna().drop_duplicates()))
     # Two words need a single column.
     if len(entries) == 2 and not no:
         entries = entries[1:]
@@ -151,10 +146,16 @@ def sort(data: pd.DataFrame, last, ahead: _auto_dates.Ahead) -> Inputs:
         ahead: Series and dates to forecast.
     """
     found = Inputs()
+    names = data.columns.difference(_KEYS, sort=False)
+    data = data.apply(
+        lambda column: (
+            _input_words.alike(column) if column.name in names else column
+        )
+    )
     history = data[data["ds"] <= last]
     future = ahead.wanted.merge(data, "left", indicator=True)
     constant = _constant(history)
-    for name in data.columns.difference(_KEYS, sort=False):
+    for name in names:
         values, number = history[name], _is_number(history[name])
         if name in constant:
             (found.static if number else found.categorical).append(name)
@@ -165,22 +166,6 @@ def sort(data: pd.DataFrame, last, ahead: _auto_dates.Ahead) -> Inputs:
         else:
             _place(found, values, future)
     return found
-
-
-def _flag(data: pd.DataFrame, flags: dict[str, list[str]]) -> pd.DataFrame:
-    """Replaces text columns by 0 and 1 columns.
-
-    A blank stays blank, unless an empty word is listed.
-    """
-    added = {}
-    for name, listed in flags.items():
-        said = _said(data[name])
-        for word in listed:
-            column = said.eq(word).astype(float)
-            if "" not in listed:
-                column = column.mask(said.eq(""))
-            added[f"{name}={word}"] = column
-    return data.drop(columns=list(flags)).assign(**added)
 
 
 def _known_at(ds: pd.Series, freq: str | int, horizon: int) -> pd.Series:
@@ -283,7 +268,7 @@ def prepare(
     Raises:
         ValueError: If a known input ends too early.
     """
-    data = _flag(data, settings.flags)
+    data = _input_words.columns(data, settings)
     if settings.known:
         _check_plan(data, settings.known, ahead)
         data = _complete(data, ahead, settings)

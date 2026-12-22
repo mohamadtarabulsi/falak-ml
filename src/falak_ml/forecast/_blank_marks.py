@@ -9,7 +9,7 @@ MOST_WORDS = 8
 MOST_BLANK = 0.5
 # Share of blanks from which they say something beside a single word.
 _SOME_BLANK = 0.05
-_NO = {"no", "n", "false", "0", "none"}
+NO = {"no", "n", "false", "0", "none"}
 
 
 def means_no(values: pd.Series) -> bool:
@@ -22,8 +22,8 @@ def means_no(values: pd.Series) -> bool:
     blank, entries = values.isna().mean(), values.dropna().drop_duplicates()
     if blank < _SOME_BLANK or len(entries) > (1 if number else MOST_WORDS):
         return False
-    said = text.whole(entries).astype(str).str.lower()
-    if said.isin(_NO).any():
+    said = text.whole(entries).astype(str).str.strip().str.lower()
+    if said.isin(NO).any():
         return False
     yes = ["1", "true"] if number else said.iloc[:1]
     return bool(blank > MOST_BLANK or said.isin(yes).all())

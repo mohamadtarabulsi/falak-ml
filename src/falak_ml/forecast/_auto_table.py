@@ -11,6 +11,7 @@ from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _cleaning_steps
 from falak_ml.forecast import _column_roles as roles
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _input_words
 from falak_ml.forecast import _messy_text as text
 from falak_ml.forecast._cleaning_work import day, integers
 from falak_ml.forecast.data import DataSource, read_data
@@ -339,5 +340,6 @@ def mixed(table: pd.DataFrame, freq: str | int) -> list[str]:
     period = table["ds"]
     if not integers(period):
         period = calendar.label(text.dates(period)[0], freq)
-    counts = table.groupby([table["unique_id"], period])[names].nunique()
+    texts = table[names].apply(_input_words.alike)
+    counts = texts.groupby([table["unique_id"], period]).nunique()
     return list(counts.columns[(counts > 1).any()])
