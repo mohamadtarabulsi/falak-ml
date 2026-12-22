@@ -218,6 +218,15 @@ def _callbacks(rank, folder):
     recipe = _recipe()
     options = forecast.TrainingOptions(distributed=True)
     path = folder / "progress.npz"
+    # Only the process that writes the file needs the folder.
+    own = folder / f"own-{rank}" / "state.npz"
+    failure = RuntimeError if rank else FileNotFoundError
+    with pytest.raises(failure, match="failed on rank" if rank else "folder"):
+        recipe.fit(panel, training_options=options, checkpoint=own)
+    if not rank:
+        own.parent.mkdir()
+    recipe.fit(panel, training_options=options, checkpoint=own)
+    assert own.exists() == (not rank)
     events = []
     callbacks = [forecast.StopAtMAE(1_000), events.append]
     trained = recipe.fit(

@@ -341,6 +341,11 @@ class Session:
         ):
             raise ValueError("Invalid optimizer state")
 
+    def claim(self) -> None:
+        """Checks before training that this process can save its state."""
+        if self.path is not None:
+            files.claim(self.path, "checkpoint")
+
     def start(
         self,
         frame: pd.DataFrame,
@@ -361,7 +366,6 @@ class Session:
         if checkpoint is None:
             return
         self.path = pathlib.Path(checkpoint)
-        files.sweep(self.path)
         self.signature = fit_signature(self.recipe, frame, freq, initial)
         if not resume:
             if self.path.exists():

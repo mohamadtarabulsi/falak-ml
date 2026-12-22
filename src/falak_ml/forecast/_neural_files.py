@@ -29,12 +29,23 @@ def partial(path: pathlib.Path) -> abc.Iterator[pathlib.Path]:
         name.unlink(missing_ok=True)
 
 
-def sweep(path: pathlib.Path) -> None:
-    """Removes partial files of a process that was killed while writing."""
+def claim(path: pathlib.Path, argument: str) -> None:
+    """Prepares a path for later writes, or says now why they would fail.
+
+    Also removes partial files of a process that was killed while writing.
+    """
     code = "?" * _DIGITS
     pattern = f"{glob.escape(path.name)}.{code}.partial"
-    for leftover in path.parent.glob(pattern):
-        leftover.unlink(missing_ok=True)
+    try:
+        for leftover in path.parent.glob(pattern):
+            leftover.unlink(missing_ok=True)
+        with partial(path) as name:
+            name.touch()
+    except OSError as error:
+        raise type(error)(
+            f"Cannot write {argument} to {path.parent}: {error.strerror}. "
+            "Create that folder or choose another path."
+        ) from error
 
 
 def save(path: pathlib.Path, arrays: dict) -> None:

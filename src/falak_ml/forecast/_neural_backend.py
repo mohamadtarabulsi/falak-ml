@@ -131,6 +131,7 @@ def train(
             session.callbacks = ()
             session.path = None
             best = None
+    session.claim()
     if best is not None:
         best.attach(session)
 

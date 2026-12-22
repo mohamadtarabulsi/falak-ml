@@ -166,7 +166,8 @@ decay. Extending the total epoch budget leaves the schedule unchanged.
 
 ## Resume from the right state
 
-Use a fresh checkpoint path for each fit. The file records the latest
+Use a fresh checkpoint path in an existing folder for each fit. Falak checks
+before training that it can write there. The file records the latest
 optimizer, shuffle and model state alongside the best weights. A trained
 forecaster uses the selected weights for inference. To resume, repeat
 the original fit with the same data, releases, features, recipe and

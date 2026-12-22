@@ -293,6 +293,7 @@ def train(
     session.start(
         history, "joint:" + freq, checkpoint, resume, callbacks, initial
     )
+    session.claim()
     offsets = torch.arange(width, device="cpu")
 
     def objective(starts):

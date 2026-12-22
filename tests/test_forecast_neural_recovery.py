@@ -103,6 +103,27 @@ def test_kill_during_a_write(write, files, tmp_path):
     assert names == {"best.npz", "last.npz"}
 
 
+@pytest.mark.parametrize("argument", ["checkpoint", "best_checkpoint"])
+@pytest.mark.parametrize("kind", ["one", "joint"])
+def test_missing_folder(argument, kind, monkeypatch, tmp_path):
+    """Says so before the first update and names the argument."""
+    torch = pytest.importorskip("torch")
+
+    def step(*args, **kwargs):
+        raise AssertionError("trained before checking the folder")
+
+    monkeypatch.setattr(torch.optim.Adam, "step", step)
+    recipe, data = _recipe(), _panel()
+    if kind == "joint":
+        if argument == "best_checkpoint":
+            pytest.skip("joint_neural has no best_checkpoint")
+        recipe = forecast.joint_neural("mlp", context=6, epochs=1)
+        data = pd.concat([data, data.assign(unique_id="b")])
+    path = tmp_path / "missing" / "a.npz"
+    with pytest.raises(FileNotFoundError, match=f" {argument} .*folder"):
+        recipe.fit(data, **{argument: path})
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no umask")
 @pytest.mark.parametrize("mask", [0o022, 0o077])
 def test_files_follow_the_umask(mask, tmp_path):

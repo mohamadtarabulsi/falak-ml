@@ -33,9 +33,7 @@ class Best:
             raise ValueError("best_checkpoint and checkpoint must differ")
         if os.path.lexists(self.path):
             raise FileExistsError("Use a new best_checkpoint path")
-        if not self.path.parent.is_dir():
-            raise FileNotFoundError(self.path.parent)
-        files.sweep(self.path)
+        files.claim(self.path, "best_checkpoint")
         session.best_writer = self.write
         if session.best:
             self.write(session.best)
