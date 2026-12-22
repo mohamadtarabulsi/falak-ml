@@ -46,6 +46,7 @@ def _panel(count):
     return rows
 
 
+@pytest.mark.filterwarnings("ignore::falak_ml.forecast.LeakageWarning")
 def test_distributed_run_with_known_inputs_and_delay(client):
     panel = _panel(102)
     panel["offer"] = np.random.default_rng(0).integers(2, size=len(panel))

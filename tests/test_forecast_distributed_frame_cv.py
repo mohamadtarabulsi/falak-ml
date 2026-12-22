@@ -100,6 +100,7 @@ def _ordered(frame):
     ).reset_index(drop=True)
 
 
+@pytest.mark.filterwarnings("ignore::falak_ml.forecast.LeakageWarning")
 def test_weighted_refits_and_calibration(client, monkeypatch):
     data = _data()
     options = {

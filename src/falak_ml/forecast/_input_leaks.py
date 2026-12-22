@@ -2,6 +2,7 @@
 """Finds inputs that hold an answer before it could have been known."""
 
 from collections import abc
+import contextlib
 import inspect
 import pathlib
 import warnings
@@ -11,6 +12,7 @@ import pandas as pd
 
 from falak_ml.forecast import _leak_formulas
 from falak_ml.forecast import _predictor_presets as presets
+from falak_ml.forecast import encoders
 
 COLUMNS = [
     "input",
@@ -97,6 +99,13 @@ class _Panel:
         """
         return self._levels(x) >= np.minimum(self._levels(self.y), _DETAIL)
 
+    def issued(self, horizon: int) -> np.ndarray:
+        """Returns a time just before each date's longest forecast starts."""
+        row = np.arange(len(self.y))
+        dates = self.rows["ds"].to_numpy()
+        first = np.maximum(row - horizon + 1, self._start)
+        return dates[first] - np.timedelta64(1, "ns")
+
     def unexplained(
         self, x: np.ndarray, known: np.ndarray, ahead: int
     ) -> np.ndarray:
@@ -140,9 +149,8 @@ class _Panel:
         return np.nan_to_num(slope)[code] * x
 
 
-def _worst(panel: _Panel, name: str, known: np.ndarray, reach: int) -> dict:
+def _worst(panel: _Panel, name: str, x, known: np.ndarray, reach: int) -> dict:
     """Finds the date offset at which an input matches the most series."""
-    x = panel.rows[name].to_numpy(dtype=float)
     detailed = panel.detailed(x)
     found = {}
     # Prefer the same date, then the nearest one, when several match equally.
@@ -161,26 +169,62 @@ def _worst(panel: _Panel, name: str, known: np.ndarray, reach: int) -> dict:
     return found
 
 
-def scan(config, history: pd.DataFrame) -> pd.DataFrame:
-    """Compares every numeric input with targets it could not have known.
+def _own(panel: _Panel, functions: abc.Iterable[tuple], horizon: int):
+    """Yields the values of the user's date functions, as a model sees them.
 
-    Known inputs count as known at known_at, and past inputs when their row's
-    target was released.
+    A function can look up a table that holds later answers. Its value counts
+    as known when the longest forecast of that date starts.
     """
-    names = (*config.known, *config.past)
-    if not names:
-        return pd.DataFrame(columns=COLUMNS)
-    season = presets.season(config.freq)
-    panel = _Panel(history, {season, 7 * season} if season > 1 else ())
-    found = []
-    for name in names:
+    dates = panel.rows["ds"].dt.tz_localize("UTC")
+    known = panel.issued(horizon)
+    for name, function, zone in functions:
+        # Training calls the same function and reports its errors.
+        with contextlib.suppress(Exception):
+            local = dates.dt.tz_convert(zone)
+            values = {date: float(function(date)) for date in local.unique()}
+            x = local.map(values).to_numpy()
+            if np.isfinite(x).all():
+                yield name, x, known
+
+
+def _declared(panel: _Panel, config):
+    """Yields the values of each input column and when they were known."""
+    for name in (*config.known, *config.past):
         known = panel.released
         if name in config.known:
             known = panel.rows["known_at"].to_numpy()
-        found.append(
-            _worst(panel, name, known, config.horizon)
-            or _leak_formulas.search(name, panel, known, season)
+        yield name, panel.rows[name].to_numpy(dtype=float), known
+
+
+def date_functions(models) -> list[tuple]:
+    """Lists the distinct date functions of named models."""
+    found = {}
+    if isinstance(models, abc.Mapping):
+        for recipe in models.values():
+            for name, function, zone in encoders.own_functions(recipe):
+                found[name, id(function), zone] = name, function, zone
+    return list(found.values())
+
+
+def scan(config, history: pd.DataFrame, models=None) -> pd.DataFrame:
+    """Compares every numeric input with targets it could not have known.
+
+    Known inputs count as known at known_at, and past inputs when their row's
+    target was released. Date functions of named models are checked as well.
+    """
+    functions = date_functions(models)
+    if not (config.known or config.past or functions):
+        return pd.DataFrame(columns=COLUMNS)
+    season = presets.season(config.freq)
+    panel = _Panel(history, {season, 7 * season} if season > 1 else ())
+    found = [
+        _worst(panel, *values, config.horizon)
+        or _leak_formulas.search(values[0], panel, *values[1:], season)
+        for values in (
+            *_declared(panel, config),
+            *_own(panel, functions, config.horizon),
         )
+    ]
     return pd.DataFrame([row for row in found if row], columns=COLUMNS)
 
 
@@ -209,9 +253,9 @@ def _sentence(row) -> str:
     )
 
 
-def check(config, history: pd.DataFrame) -> None:
+def check(config, history: pd.DataFrame, models=None) -> None:
     """Warns about inputs that would make past accuracy look too good."""
-    found = scan(config, history)
+    found = scan(config, history, models)
     if found.empty:
         return
     details = ". ".join(map(_sentence, found.itertuples()))

@@ -150,6 +150,7 @@ def test_unpublished_targets_and_features_do_not_change_predictions(factory):
     pd.testing.assert_series_equal(original.prediction, altered.prediction)
 
 
+@pytest.mark.filterwarnings("ignore::falak_ml.forecast.LeakageWarning")
 def test_promotion_lift_and_calibrated_lead_time_totals():
     rng = np.random.default_rng(29)
     promo = rng.integers(0, 2, size=120)

@@ -3,10 +3,12 @@
 
 from collections import abc
 import dataclasses
+import types
 
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _input_leaks
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _observed
 from falak_ml.forecast import _output
@@ -200,6 +202,24 @@ def evaluate(
     return past, future
 
 
+def _checked(data, models, horizon, freq, known, past, *fixed) -> panel.Panel:
+    """Prepares the panel and warns about inputs that hold later answers."""
+    result = _observed.prepare_versions(data, freq, known, past, *fixed)
+    roles = types.SimpleNamespace(
+        known=result.known,
+        past=tuple(past),
+        freq=freq,
+        horizon=_validation.positive(horizon, "horizon"),
+    )
+    rows = result.frame
+    if roles.past:
+        # A panel with several versions of a row keeps its inputs in the first.
+        inputs = getattr(result, "first", result).indexed
+        rows = rows.join(inputs[list(past)], on=_KEYS)
+    _input_leaks.check(roles, rows, models)
+    return result
+
+
 def run(
     data: _Data,
     models: _Models | None = None,
@@ -259,9 +279,7 @@ def run(
         A Run with historical rows, leaderboard and future predictions.
     """
     historical, future = evaluate(
-        _observed.prepare_versions(
-            data, freq, known, past, static, categorical
-        ),
+        _checked(data, models, horizon, freq, known, past, static, categorical),
         models,
         horizon,
         _validation.positive(windows, "windows"),
@@ -308,9 +326,7 @@ def backtest(
     Pass select=True to backtest automatic directional choices.
     """
     historical, _ = evaluate(
-        _observed.prepare_versions(
-            data, freq, known, past, static, categorical
-        ),
+        _checked(data, models, horizon, freq, known, past, static, categorical),
         models,
         horizon,
         _validation.positive(windows, "windows"),

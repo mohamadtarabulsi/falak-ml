@@ -262,3 +262,78 @@ def test_short_history_and_missing_inputs_give_no_verdict():
         "unexplained",
     ]
     assert forecast.Predictor(3).check_inputs(frame).empty
+
+
+_LOOKUPS = {
+    "today": (0, lambda y: y),
+    "around today": (3, lambda y: y.rolling(7, center=True).mean()),
+    "yesterday": (-1, lambda y: y.shift(1)),
+    "last week": (None, lambda y: y.shift(7).rolling(7).mean()),
+}
+
+
+def _lookup(name: str) -> tuple:
+    """Builds a date function that reads a table made from the target."""
+    frame = _sales(ids=1, days=200)
+    ahead, change = _LOOKUPS[name]
+    table = change(frame.set_index("ds")["y"]).fillna(0.0)
+    encoder = forecast.SequentialEncoder(
+        custom={"level": lambda date: table.get(date.tz_localize(None), 0.0)}
+    )
+    return frame, ahead, encoder.wrap(forecast.regression(lags=(1, 7)))
+
+
+@pytest.mark.parametrize("name", _LOOKUPS)
+def test_a_date_function_cannot_hide_later_answers(name):
+    frame, ahead, recipe = _lookup(name)
+    predictor = forecast.Predictor(7)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        predictor.fit_single(frame, recipe)
+        predictor.fit(frame, {"mine": recipe}, windows=1)
+        forecast.run(frame, {"mine": recipe}, horizon=7, windows=1)
+        forecast.backtest(frame, {"mine": recipe}, horizon=7, windows=1)
+    found = predictor.check_inputs(frame)
+    status = predictor.trust_report(retrain=False).table["status"].iat[0]
+    if ahead is None:
+        assert not caught and found.empty and status == "pass"
+        return
+    assert found["input"].tolist() == ["time_level"]
+    assert found["periods_ahead"].item() == ahead and status == "fail"
+    assert [item.category for item in caught] == [forecast.LeakageWarning] * 4
+    assert {item.filename for item in caught} == {__file__}
+
+
+def test_a_failing_date_function_is_reported_by_training():
+    def broken(date):
+        raise KeyError(date)
+
+    recipe = forecast.SequentialEncoder(custom={"level": broken}).wrap(
+        forecast.regression(lags=(1, 7))
+    )
+    with pytest.raises(KeyError):
+        forecast.Predictor(7).fit_single(_sales(), recipe).predict()
+
+
+@pytest.mark.parametrize("role", ("known", "past"))
+def test_comparing_models_warns_about_columns(role):
+    frame = _sales(ids=1)
+    frame["note"] = _by_series(frame, lambda y: y.shift(-1))
+    options = dict(horizon=7, windows=1, **{role: ["note"]})
+    models = {"ridge": forecast.regression(lags=(1, 7))}
+    with pytest.warns(forecast.LeakageWarning, match="'note' .* 1 period lat"):
+        forecast.backtest(frame, models, **options)
+
+
+@pytest.mark.parametrize("rows", (21, 23, 24, 30))
+def test_less_than_a_day_of_hours_can_be_compared(rows):
+    """The usual season of the table can be longer than the table."""
+    draw = np.random.default_rng(rows).normal(size=(2, rows))
+    dates = pd.date_range("2025-01-01", periods=rows, freq="h")
+    frame = pd.DataFrame({"ds": dates, "x": draw[0], "y": draw.sum(axis=0)})
+    frame["known_at"] = dates[0] - pd.Timedelta(1, "D")
+    recipe = forecast.regression(lags=[1], windows=(), ewm=(), calendar=False)
+    result = forecast.backtest(
+        frame, {"ridge": recipe}, horizon=2, windows=2, freq="h", known=["x"]
+    )
+    assert len(result) == 4

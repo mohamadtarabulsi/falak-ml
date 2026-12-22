@@ -11,6 +11,7 @@ to both the training and forecast dates. The targets stop on July 30, while
 the next promotion is on July 31.
 
 ```python
+import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression
 
@@ -18,7 +19,8 @@ from falak_ml import forecast
 
 days = pd.date_range("2025-06-01", periods=60)
 sales = pd.date_range("2025-06-01", periods=64)[::5]
-orders = pd.DataFrame({"ds": days, "y": 10 + 30 * days.isin(sales)})
+noise = np.random.default_rng(0).normal(0, 2, size=60)
+orders = pd.DataFrame({"ds": days, "y": 10 + 30 * days.isin(sales) + noise})
 
 inputs = forecast.event_features(
     orders,
@@ -41,8 +43,8 @@ result = forecast.run(
     ensemble=False,
     level=None,
 )
-print(result.future.prediction.round(2).tolist())
-# [40.0, 10.0, 10.0, 10.0]
+print(result.future.prediction.round(1).tolist())
+# [39.1, 10.3, 10.3, 10.3]
 ```
 
 The generated columns are `promotion_before_1d`, `promotion`, and

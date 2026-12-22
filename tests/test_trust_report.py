@@ -194,13 +194,18 @@ def test_shuffling_keeps_the_values_of_each_series():
         np.testing.assert_array_equal(np.sort(values), np.sort(group["y"]))
 
 
-def test_an_unstable_model_fails():
+@pytest.mark.parametrize("wrapped", (False, True))
+def test_an_unstable_model_fails(wrapped):
     rng = np.random.default_rng(0)
     frame = _sales(ids=1)
     frame["y"] = rng.normal(size=len(frame))
     tree = DecisionTreeRegressor(max_features=1, random_state=0)
+    model = forecast.regression(tree, lags=(1, 2, 7))
+    if wrapped:
+        dates = forecast.SequentialEncoder(calendar=("month",))
+        model = dates.wrap(forecast.transform(model, differences=()))
     predictor = forecast.Predictor(7)
-    predictor.fit(frame, {"tree": forecast.regression(tree, lags=(1, 2, 7))})
+    predictor.fit(frame, {"tree": model})
     line = _lines(predictor.trust_report()).loc[
         "Same answer with another random seed"
     ]

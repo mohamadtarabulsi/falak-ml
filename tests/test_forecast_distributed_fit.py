@@ -236,6 +236,7 @@ def test_retry_interrupted_tuning(client, tmp_path, monkeypatch):
     pd.testing.assert_frame_equal(recovered.validation, replayed.validation)
 
 
+@pytest.mark.filterwarnings("ignore::falak_ml.forecast.LeakageWarning")
 def test_train_only_on_features_available_at_each_origin(client):
     """A late regressor invalidates one worker's entire training partition."""
     candidate = _config(client, min_child_samples=999)

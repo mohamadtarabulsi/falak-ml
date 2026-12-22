@@ -60,12 +60,14 @@ def evidence(fit: fitting.Fit) -> pd.DataFrame:
 def inputs(config, fit: fitting.Fit) -> Line:
     """Looks for inputs that hold answers from the future."""
     check = "Inputs were known in time"
-    if not config.known and not config.past:
+    functions = _input_leaks.date_functions(fit.recipes)
+    count = len(config.known) + len(config.past) + len(functions)
+    if not count:
         return Line(check, PASS, "The model uses no inputs besides the target.")
     history = fit.history
     if fit.ended is not None:
         history = _short_series.join(history, fit.ended)
-    found = _input_leaks.scan(config, history)["input"].tolist()
+    found = _input_leaks.scan(config, history, fit.recipes)["input"].tolist()
     if found:
         names = ", ".join(map(repr, found))
         return Line(
@@ -74,7 +76,6 @@ def inputs(config, fit: fitting.Fit) -> Line:
             f"{names} can be used to work out answers from the future.",
             "Remove or lag these columns, or correct known_at, then fit again.",
         )
-    count = len(config.known) + len(config.past)
     return Line(check, PASS, f"None of the {count} inputs gives answers away.")
 
 
@@ -268,6 +269,10 @@ def _reseeded(recipe, seed: int):
     """Changes every random seed of a recipe, or returns None without one."""
     if isinstance(recipe, _Neural):
         return dataclasses.replace(recipe, seed=seed)
+    inner = getattr(recipe, "model", None)
+    if inner is not None and dataclasses.is_dataclass(recipe):
+        inner = _reseeded(inner, seed)
+        return inner and dataclasses.replace(recipe, model=inner)
     if not isinstance(recipe, _Regression):
         return None
     names = [

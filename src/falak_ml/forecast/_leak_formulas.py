@@ -44,6 +44,8 @@ def _share(x: np.ndarray, before: np.ndarray, after: np.ndarray) -> float:
 def _shifted(values: np.ndarray, offset: int) -> np.ndarray:
     """Moves later values back by offset rows, leaving gaps at the ends."""
     result = np.full(len(values), np.nan)
+    if abs(offset) >= len(values):
+        return result
     if offset >= 0:
         result[: len(values) - offset] = values[offset:]
     else:
@@ -138,19 +140,21 @@ def _best(series: _Series, x, known, season: int) -> tuple:
     return min(found, key=lambda match: np.nan_to_num(match[0], nan=np.inf))
 
 
-def search(name: str, panel, known: np.ndarray, season: int) -> dict:
+def search(
+    name: str, panel, x: np.ndarray, known: np.ndarray, season: int
+) -> dict:
     """Finds the series where targets around a date reproduce an input.
 
     Args:
         name: Input to check.
         panel: Rows of an even sample of series, sorted by time.
+        x: Value of the input in each row.
         known: Time at which each input value counts as known.
         season: Rows per season, or 1 without one.
 
     Returns:
         One row for the table of findings, or an empty dict.
     """
-    x = panel.rows[name].to_numpy(dtype=float)
     detailed, matches = panel.detailed(x), []
     chosen = np.linspace(0, panel.count - 1, _MOST_SERIES).astype(int)
     for code in np.unique(chosen):

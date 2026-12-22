@@ -291,7 +291,7 @@ class Predictor(
             minimum.Requirements(models, preset, exclude, on_error),
         )
         rows = apart.join(history)
-        _input_leaks.check(config, rows)
+        _input_leaks.check(config, rows, models)
         config = config.scaled(rows)
         with _processors.every():
             state = fitting.compare(
@@ -346,7 +346,7 @@ class Predictor(
         data, _, apart = _series_split.split(self._config, data)
         history = self._config.normalize(data)
         rows = apart.join(history)
-        _input_leaks.check(self._config, rows)
+        _input_leaks.check(self._config, rows, {name: model})
         config = self._config.scaled(rows)
         state = fitting.single(
             config,

@@ -262,6 +262,18 @@ class SequentialEncoder:
     timezone: str = "UTC"
     scale: bool = True
 
+    def _check(self) -> None:
+        """Rejects settings of the wrong type."""
+        if not isinstance(self.position, bool) or not isinstance(
+            self.scale, bool
+        ):
+            raise ValueError("position and scale must be booleans")
+        if not isinstance(self.custom, abc.Mapping) or not all(
+            isinstance(name, str) and name.isidentifier() and callable(function)
+            for name, function in self.custom.items()
+        ):
+            raise ValueError("Expected named custom timestamp functions")
+
     def fit(
         self,
         history: DataSource | Panel,
@@ -285,15 +297,7 @@ class SequentialEncoder:
         Returns:
             An encoder reusable on future timestamps without refitting.
         """
-        if not isinstance(self.position, bool) or not isinstance(
-            self.scale, bool
-        ):
-            raise ValueError("position and scale must be booleans")
-        if not isinstance(self.custom, abc.Mapping) or not all(
-            isinstance(name, str) and name.isidentifier() and callable(function)
-            for name, function in self.custom.items()
-        ):
-            raise ValueError("Expected named custom timestamp functions")
+        self._check()
         if freq is None:
             freq = history.freq if isinstance(history, Panel) else "D"
         offset(freq)
@@ -337,6 +341,7 @@ class SequentialEncoder:
         """Fit at every origin in run or backtest, then call the given model."""
         if not callable(model):
             raise ValueError("Expected a callable model")
+        self._check()
         return _Encoded(self, model)
 
 
@@ -364,3 +369,16 @@ class _Encoded:
         )
         ahead = fitted.transform(future, past=True)
         return self.model(observed, ahead, freq=freq)
+
+
+def own_functions(recipe) -> abc.Iterator[tuple[str, _Function, str]]:
+    """Yields the user's date functions in a recipe with their time zone.
+
+    Each comes with the name of the column that the model receives.
+    """
+    while recipe is not None:
+        if isinstance(recipe, _Encoded):
+            encoder = recipe.encoder
+            for name, function in encoder.custom.items():
+                yield f"time_{name}", function, encoder.timezone
+        recipe = getattr(recipe, "model", None)

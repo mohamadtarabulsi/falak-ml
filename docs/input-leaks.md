@@ -2,7 +2,7 @@
 
 A column filled in after the fact can hold the value you want to predict. Past
 accuracy then looks excellent, and new forecasts fail because the column isn't
-filled in yet. `Predictor` looks for this every time it trains.
+filled in yet. `Predictor`, `run` and `backtest` look for this every time.
 
 ```python
 import numpy as np
@@ -42,6 +42,39 @@ import warnings
 
 warnings.simplefilter("error", forecast.LeakageWarning)
 ```
+
+## Check your own date functions
+
+A [function of the date](encoders.md) can give answers away too, for example by
+looking them up in a table. Each function inside a model is checked like a
+column. Its name starts with `time_`, as in the inputs of the model.
+
+```python
+smooth = sales.set_index("ds")["y"].rolling(7, center=True, min_periods=1).mean()
+
+
+def level(date):
+    return smooth[date.tz_localize(None)]
+
+
+encoder = forecast.SequentialEncoder(custom={"level": level})
+model = encoder.wrap(forecast.regression(calendar=False))
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    forecast.backtest(sales, {"ridge": model}, horizon=7, windows=2)
+print(str(caught[0].message).split(" in 1 of")[0])
+```
+
+```text
+'time_level' can be computed from several targets, up to the one 3 periods later
+```
+
+The function averages three days before and three days after each date. A value
+counts as known when the longest forecast of its date starts. With a horizon of
+7, a function may use targets that are at least 7 days old.
+
+The functions in `transforms` of [`regression`](regression.md) need no check. They
+only ever receive values from before the forecast.
 
 ## What it compares
 

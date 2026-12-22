@@ -14,6 +14,7 @@ class Checks:
     """Checks that need only a predictor's declared inputs."""
 
     _config: fitting.Config
+    _fit: fitting.Fit | None
     _state: fitting.Fit
 
     def check_inputs(self, data: DataSource) -> pd.DataFrame:
@@ -21,7 +22,8 @@ class Checks:
 
         Every fit runs this check and issues a LeakageWarning for each
         problem. It compares the newest 400 rows of up to 200 series with
-        targets up to one horizon away.
+        targets up to one horizon away. A fitted predictor also checks the
+        date functions of its models.
 
         Args:
             data: Training history in the same format as fit.
@@ -36,7 +38,8 @@ class Checks:
         """
         data, _, apart = _series_split.split(self._config, data)
         history = apart.join(self._config.normalize(data))
-        return _input_leaks.scan(self._config, history)
+        models = None if self._fit is None else self._fit.recipes
+        return _input_leaks.scan(self._config, history, models)
 
     def trust_report(
         self, test: DataSource | None = None, *, retrain: bool = True

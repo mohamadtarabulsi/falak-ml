@@ -237,6 +237,7 @@ def test_invalid_options(options):
         event_features(_history(), {"game": []}, **args)
 
 
+@pytest.mark.filterwarnings("ignore::falak_ml.forecast.LeakageWarning")
 def test_known_schedule_used_in_backtest_and_unseen_dates():
     """Recover an exact promotion effect learned from training dates."""
     data = _history("2025-06-01", 60)

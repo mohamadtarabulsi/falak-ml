@@ -139,7 +139,8 @@ in the application so you can reconstruct its features.
   `timezone` controls calendar fields and custom functions. Each function
   receives one timezone-aware local timestamp and must return one finite
   number determined from the timestamp alone. Avoid reading future outcomes
-  or schedules published later from inside a function.
+  or schedules published later from inside a function. Training warns when a
+  function [gives answers away](input-leaks.md#check-your-own-date-functions).
 - `transform` and `future` retain input order and raise `known_at` to the
   later of its existing value and the last release used to fit the encoder.
   `past=True` leaves that field unchanged for channels observed with the

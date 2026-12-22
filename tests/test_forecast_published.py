@@ -116,7 +116,8 @@ def test_a_planted_revision_does_not_help() -> None:
         return (result["actual"] - result["prediction"]).abs().mean()
 
     honest = error(pd.concat([first, final]))
-    leaked = error(final.assign(published_at=first["published_at"]))
+    with pytest.warns(forecast.LeakageWarning, match="'signal' almost"):
+        leaked = error(final.assign(published_at=first["published_at"]))
     assert honest == error(first)
     assert honest > 0.6 > 0.2 > leaked
 
