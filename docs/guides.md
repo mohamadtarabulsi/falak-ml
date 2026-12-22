@@ -20,6 +20,7 @@ Use your browser's Find command to search by topic or filename.
 - [Build a custom baseline from recent values](aggregate-baseline.md) · `aggregate-baseline.md`
 - [Build features from several series](lag-groups.md) · `lag-groups.md`
 - [Build lag features for your own model](lags.md) · `lags.md`
+- [Build your own recommendation algorithm](build-your-own-algorithm.md) · `build-your-own-algorithm.md`
 - [Calendar features for Polars forecasts](polars-dates.md) · `polars-dates.md`
 - [Calibrate probabilities as outcomes arrive](classification-calibration.md) · `classification-calibration.md`
 - [Calibrate quantile forecasts on earlier dates](cqr.md) · `cqr.md`
@@ -272,6 +273,7 @@ Use your browser's Find command to search by topic or filename.
 - [Prophet, BATS and TBATS](classical.md) · `classical.md`
 - [Rank Polars forecasts by value and direction](polars-ranking.md) · `polars-ranking.md`
 - [Recalibrate quantiles at each forecast origin](recalibration.md) · `recalibration.md`
+- [Recommend what each customer should see next](recommend.md) · `recommend.md`
 - [Record and replay a walk-forward evaluation](experiments.md) · `experiments.md`
 - [Recurrent forecasts](neural-recurrent.md) · `neural-recurrent.md`
 - [Refit models on a schedule](predictor-refits.md) · `predictor-refits.md`

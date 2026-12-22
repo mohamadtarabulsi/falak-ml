@@ -83,6 +83,8 @@ table-models = [
     "falak-ml[tables]", "torch>=2.11,<3", "structured-data-models==0.4.0",
     "tabsil==0.2.6",
 ]
+recommend = ["falak-ml[forecast]", "implicit>=0.7.2,<0.8"]
+recommend-order = ["falak-ml[forecast]", "torch>=2.6,<3"]
 cloud = ["falak-ml[forecast]", "fsspec>=2024.6"]
 excel = ["falak-ml[forecast]", "openpyxl>=3.1,<4"]
 columnar = ["falak-ml[forecast]", "polars>=1.21,<2", "pyarrow>=15"]

@@ -15,6 +15,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 - [Checks of a finished model](#checks-of-a-finished-model)
 - [Tables without dates](#tables-without-dates)
 - [Time until something happens](#time-until-something-happens)
+- [Recommendations](#recommendations)
 
 ## Data, features and time-ordered labels
 
@@ -349,3 +350,15 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`survival.survival_predictor.SurvivalPredictor.report`](../../src/falak_ml/survival/survival_predictor.py#L377) | Explains the result in plain sentences. |
 | [`survival.survival_predictor.SurvivalPredictor.save`](../../src/falak_ml/survival/survival_predictor.py#L381) | Stores the fitted predictor in one file. |
 | [`survival.survival_predictor.SurvivalPredictor.load`](../../src/falak_ml/survival/survival_predictor.py#L387) | Opens a saved predictor. |
+
+## Recommendations
+
+| Name | Purpose |
+| --- | --- |
+| [`recommend.pipeline.Pipeline`](../../src/falak_ml/recommend/pipeline.py#L69) | An algorithm in four steps, each of which can be replaced. |
+| [`recommend.pipeline.Pipeline.fit`](../../src/falak_ml/recommend/pipeline.py#L132) | Learns from all events. |
+| [`recommend.pipeline.compare`](../../src/falak_ml/recommend/pipeline.py#L159) | Tests algorithms on later events that none of them has seen. |
+| [`recommend.recommender.Recommender`](../../src/falak_ml/recommend/recommender.py#L29) | Compares methods on later choices and recommends with the best one. |
+| [`recommend.recommender.Recommender.fit`](../../src/falak_ml/recommend/recommender.py#L77) | Tests each method on the latest events and keeps the best. |
+| [`recommend.recommender.Recommender.leaderboard`](../../src/falak_ml/recommend/recommender.py#L128) | Returns the test scores of every method, best first. |
+| [`recommend.recommender.Recommender.report`](../../src/falak_ml/recommend/recommender.py#L132) | Says in plain words how good the recommendations are. |

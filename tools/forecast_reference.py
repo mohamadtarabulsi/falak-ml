@@ -70,6 +70,7 @@ _SECTIONS = {
     "Checks of a finished model": "checks",
     "Tables without dates": "tables",
     "Time until something happens": "survival",
+    "Recommendations": "recommend",
 }
 
 

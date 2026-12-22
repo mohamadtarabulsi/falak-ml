@@ -22,6 +22,12 @@
   log-normal, random forest and boosted models with one curve for everyone and
   warns about columns filled in afterwards. `CausePredictor` handles several
   causes.
+- [Recommend what each customer should see next](docs/recommend.md) with
+  `recommend.Recommender` or `falak-ml recommend`. It tests up to 14 methods on
+  later events and gives a reason for each item.
+- [Build your own recommendation algorithm](docs/build-your-own-algorithm.md)
+  with `recommend.Pipeline` from candidates, filters, a score and rules, and
+  test it against Falak's default with `recommend.compare`.
 - [Compare past forecasts with what happened](docs/check-forecasts.md), from any
   tool or person, with `forecast.check_forecasts` or `falak-ml
   check-forecasts`: how far off they were, whether repeating old values would
@@ -40,6 +46,7 @@
 - [Tell an empty shelf from a day without demand](docs/out-of-stock.md) with
   `clean_data(stock="on_hand")`. A sold-out day no longer teaches the models
   that nobody wanted the item. Automatic mode finds the stock column by itself.
+- Dates such as `2026-01-31 11:57 UTC` are read everywhere.
 - Automatic mode forecasts how many rows a period has if a list holds no
   amounts, such as visits or support tickets. Pass `target="rows"` to ask for it.
 - `clean_data` no longer removes equal rows from a list of single sales, where

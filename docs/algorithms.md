@@ -540,6 +540,31 @@ and ends at the new one. See the
 [implementation](../src/falak_ml/forecast/_change_worlds.py) and
 [tests](../tests/test_forecast_why_changed.py).
 
+## How do several recommendation methods share one list?
+
+[Learned chances](../src/falak_ml/recommend/_chances.py) order the items that
+several methods suggest to a customer.
+
+```text
+hold the latest tenth of the events back
+train every method on the events before it
+for customers who came back
+    items ← the best 50 of each method, without those already bought
+    inputs ← score and place in every method, how popular and new the item
+             is, how active the customer is, columns of the item table
+    for each action
+        chance ← average of a linear model and small trees, trained on
+                 whether the customer did it in the part held back
+train every method again on all events
+score of an item ← sum over actions: chance × worth of the action
+```
+
+Counts and ages are inputs relative to the number of events, because they grow
+with the history and the chances don't.
+
+See the [steps](../src/falak_ml/recommend/_steps.py) and
+[tests](../tests/test_recommend_pipeline.py).
+
 ## Deflated Sharpe variance floor
 
 For a per-observation Sharpe ratio S, skewness g and Pearson kurtosis K,

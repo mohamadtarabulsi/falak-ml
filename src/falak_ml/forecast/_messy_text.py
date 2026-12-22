@@ -139,6 +139,7 @@ def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
     if pd.api.types.is_datetime64_any_dtype(values):
         return values, None
     text = values.astype(str).str.strip()
+    text = text.str.replace(r"(?<=\d)\s*(?:UTC|GMT)$", "", regex=True)
     unique = pd.Series(text.unique())
     try:
         stamps = pd.to_datetime(unique, format="ISO8601", utc=True)
