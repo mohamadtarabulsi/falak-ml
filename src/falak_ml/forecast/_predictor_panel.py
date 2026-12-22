@@ -106,6 +106,25 @@ def _prepare(config, data, windows, step):
 
 
 def predict(
+    config: fitting.Config, fit: fitting.Fit, data: DataSource, **options
+) -> pd.DataFrame:
+    """Replays a frozen predictor over the last windows of another panel."""
+    return _rolled(config, fit, data, **options)[0]
+
+
+def evaluate(
+    config: fitting.Config, fit: fitting.Fit, data: DataSource, **options
+) -> pd.DataFrame:
+    """Ranks the replayed models with the metric chosen for the fit."""
+    rows, frame = _rolled(config, fit, data, **options)
+    # A scale from the scored dates would depend on their outcomes.
+    fresh = ~frame["unique_id"].isin(fit.history["unique_id"].unique())
+    past = frame.loc[fresh & (frame["ds"] < rows["origin"].min())]
+    objective = config.objective.extended(past, config.freq)
+    return objective.leaderboard(rows)
+
+
+def _rolled(
     config: fitting.Config,
     fit: fitting.Fit,
     data: DataSource,
@@ -113,14 +132,15 @@ def predict(
     windows: int,
     step: int | None,
     models: selection.Models = None,
-) -> pd.DataFrame:
-    """Replays a frozen predictor over the last windows of another panel."""
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Returns the scored forecasts and the checked panel behind them."""
     frame, schema, windows, step = _prepare(config, data, windows, step)
     requested = selection.names(fit, models)
     fit = selection.select(fit, requested)
     current = frame["unique_id"].isin(fit.history["unique_id"].unique())
     if current.all() or not current.any():
-        return _replay(config, fit, frame, schema, windows, step, requested)[0]
+        rows, _ = _replay(config, fit, frame, schema, windows, step, requested)
+        return rows, frame
 
     # Keep the fitted scales and ID encoding for existing series. Only new
     # series initialize their scales from the first evaluation context.
@@ -130,9 +150,10 @@ def predict(
         ]
         for mask in (current, ~current)
     ]
-    return pd.concat(parts, ignore_index=True).sort_values(
+    rows = pd.concat(parts, ignore_index=True).sort_values(
         ["origin", "model", "unique_id", "ds"], ignore_index=True
     )
+    return rows, frame
 
 
 def _replay(

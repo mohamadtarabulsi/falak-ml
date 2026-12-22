@@ -308,9 +308,14 @@ class Reports(_predictor_ranges.Ranges):
         """Scores independent panel predictions with the configured objective.
 
         Requested models share the same grid. Overlapping
-        windows score each origin and lead separately.
+        windows score each origin and lead separately. For mase and rmsse, the
+        usual change of a new series comes from its rows before all windows.
         """
-        rows = self.panel_predictions(
-            data, windows=windows, step=step, models=models
+        return panel.evaluate(
+            self._config,
+            self._state,
+            data,
+            windows=windows,
+            step=step,
+            models=models,
         )
-        return self._config.objective.leaderboard(rows)

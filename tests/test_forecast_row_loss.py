@@ -89,6 +89,78 @@ def test_scores_follow_their_definitions(metric, tmp_path):
     assert joint[f"test_{metric}"].tolist() == later[metric].tolist()
 
 
+def _newcomers():
+    """Adds two series the predictor never saw, with their own seasons."""
+    data = _data()
+    size = data["unique_id"].map({"small": 9.0, "large": 0.2})
+    offset = 5 * np.sin(np.arange(len(data)) * 2 * np.pi / 5)
+    data = data.assign(y=size * data["y"] + offset)
+    data["unique_id"] = "new_" + data["unique_id"]
+    # They need not start together.
+    return data.iloc[9:].reset_index(drop=True)
+
+
+def _check_board(board, metric, rows, past):
+    """Compares every score with the definition."""
+    scores = board.set_index("model")[metric]
+    for name, group in rows.groupby("model"):
+        expected = _expected(metric, group, past)
+        assert scores[name] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("metric", ["mase", "rmsse"])
+def test_transfer_keeps_old_scales_and_adds_new_ones(metric, tmp_path):
+    source, train, test = _fit(metric)
+    data = _newcomers()
+    last = data["ds"] >= _DATES[-7]
+    moved = source.transfer(data[~last])
+    pd.testing.assert_frame_equal(moved.leaderboard(), source.leaderboard())
+    later = moved.evaluate(data[last])
+    rows = source.panel_predictions(data, windows=1)
+    _check_board(later, metric, rows, data[~last])
+    moved.save(tmp_path / "moved.falak", data_only=True)
+    loaded = forecast.Predictor.load(tmp_path / "moved.falak")
+    with forecast.PredictorStore(tmp_path / "moved.falak") as store:
+        for opened in (loaded, store):
+            pd.testing.assert_frame_equal(
+                opened.fit_summary(), source.fit_summary()
+            )
+            pd.testing.assert_frame_equal(opened.evaluate(data[last]), later)
+    # The same task through the panel. A replaced history of a fitted series
+    # must not change its scale.
+    alone = source.evaluate_panel(data, windows=1)
+    pd.testing.assert_frame_equal(alone, later)
+    larger = _data().assign(y=lambda rows: 3 * rows["y"])
+    everything = pd.concat([larger, data], ignore_index=True)
+    past = pd.concat([train, data[~last]], ignore_index=True)
+    rows = source.panel_predictions(everything, windows=1)
+    _check_board(source.evaluate_panel(everything), metric, rows, past)
+    pd.testing.assert_frame_equal(
+        source.evaluate_panel(_data()), source.evaluate(test)
+    )
+
+
+@pytest.mark.parametrize("metric", ["mase", "rmsse"])
+def test_new_panels_are_scaled_by_their_first_context(metric, tmp_path):
+    """Outcomes of the scored windows never change the scale of a panel."""
+    source, _, _ = _fit(metric)
+    data = _newcomers()
+    late = data.assign(ds=data["ds"] + pd.Timedelta(7, "D"))
+    rows = source.panel_predictions(late, windows=2)
+    context = late[late["ds"] < rows["origin"].min()]
+    board = source.evaluate_panel(late, windows=2)
+    _check_board(board, metric, rows, context)
+    adapted = forecast.adapt_predictor(source, late, windows=2)
+    rows = adapted.validation_predictions()
+    assert rows["unique_id"].str.startswith("new_").all()
+    # Like fit, it measures the seasonal change on all rows it was given.
+    _check_board(adapted.leaderboard(), metric, rows, late)
+    adapted.save(tmp_path / "adapted.falak", data_only=True)
+    loaded = forecast.Predictor.load(tmp_path / "adapted.falak")
+    pd.testing.assert_frame_equal(loaded.leaderboard(), adapted.leaderboard())
+    assert loaded.weights == adapted.weights
+
+
 def test_scaled_errors_match_evaluate():
     predictor, _, test = _fit("mase")
     board = predictor.evaluate(test).set_index("model")

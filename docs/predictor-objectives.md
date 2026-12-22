@@ -141,3 +141,6 @@ between values one season apart in the data passed to `fit`. It stays fixed
 afterwards, so scores on later data are comparable. A daily series uses
 seven days. Set another season with `metric_period`. A series that never
 changes has no scale and does not count.
+
+New series are measured on their own rows: those passed to `transfer` or
+`adapt_predictor`, and those before the first window in `evaluate_panel`.

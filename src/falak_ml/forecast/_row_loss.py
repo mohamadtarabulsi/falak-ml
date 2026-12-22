@@ -143,6 +143,14 @@ class RowObjective(_objective.PredictorObjective):
         scales = seasonal_scales(history, period, self.metric)
         return dataclasses.replace(self, scales=scales)
 
+    def extended(self, history: pd.DataFrame, freq: str) -> "RowObjective":
+        """Measures new series as well and keeps the scales fixed by fit."""
+        result = self.fitted(history, freq)
+        if not self.scales:
+            return result
+        scales = self.scales | result.scales
+        return dataclasses.replace(result, scales=scales)
+
     def _scaled(self, rows):
         """Divides by the seasonal change, dropping series that never move."""
         if self.scales is None:

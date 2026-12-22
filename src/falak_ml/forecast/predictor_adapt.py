@@ -45,10 +45,12 @@ def adapt_predictor(
     rows, state = panel.replay_target(
         config, predictor._state, data, windows, step
     )
+    config = config.scaled(state.history)
     rows = rows.loc[rows["model"] != "ensemble"].reset_index(drop=True)
     rows, counts, _ = stages.select(rows, size, config.objective, None)
     blend = fitting.combine(stages.frames(rows), counts)
     result = copy.copy(predictor)
+    result._config = config
     result._fit = fitting.Fit(
         state.history,
         state.recipes,

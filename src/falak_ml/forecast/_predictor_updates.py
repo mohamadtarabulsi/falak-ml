@@ -32,7 +32,11 @@ class Updates:
         state = moves.start(
             self._config, self._state, history, use_source_calibration
         )
-        config = self._config.scaled(state.history)
+        # The validation rows still belong to the original series.
+        objective = self._config.objective.extended(
+            state.history, self._config.freq
+        )
+        config = dataclasses.replace(self._config, objective=objective)
         # pylint: disable-next=protected-access
         result._config, result._fit = config, state
         return result
