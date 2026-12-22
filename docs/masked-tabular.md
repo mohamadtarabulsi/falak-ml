@@ -126,6 +126,8 @@ scaled    0.092
 The scaled model misses the average store by 9%, the plain one by 53%.
 For ranges, use the same trees in
 [`quantile_regression`](tabular-quantiles.md) with `strategy="masked"`.
+If a known input such as a price differs in level between series, also add
+[a copy relative to its average](input-levels.md#add-a-copy-yourself).
 
 ## How time and feature availability work
 
