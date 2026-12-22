@@ -249,6 +249,7 @@
   `offer=sale`, and a blank in a past row takes the value before it, with a
   warning. Blanks in the plan still stop the forecast.
 
+
 ## 0.7.0
 
 ### New

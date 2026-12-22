@@ -252,6 +252,7 @@ def _filled(frame: pl.DataFrame, names: abc.Iterable[str]) -> pl.DataFrame:
     if not counts:
         return frame
     frame = polars_alignment.ordered(frame)
+    past = frame["y"].is_not_null()
     frame = frame.with_columns(
         engine.when(engine.col("y").is_not_null())
         .then(engine.col(key).forward_fill().backward_fill().over("unique_id"))
@@ -259,7 +260,11 @@ def _filled(frame: pl.DataFrame, names: abc.Iterable[str]) -> pl.DataFrame:
         .alias(key)
         for key in counts
     )
-    warnings.warn(_input_cells.notice(counts), UserWarning, stacklevel=4)
+    # A column that is blank everywhere has no value to take.
+    left = {key: (frame[key].is_null() & past).sum() for key in counts}
+    counts = {key: n - left[key] for key, n in counts.items() if n > left[key]}
+    if counts:
+        warnings.warn(_input_cells.notice(counts), UserWarning, stacklevel=4)
     return frame
 
 
