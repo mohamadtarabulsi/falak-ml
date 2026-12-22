@@ -48,6 +48,7 @@ _ROLES = {
     "strategy": ("results",),
     "chances": ("chance", "happened"),
     "chain": (),
+    "book": (),
 }
 _FLAGS = {
     "--target": "answer",
@@ -180,6 +181,7 @@ def _kind(command: tuple) -> str:
         "check-strategy": "strategy",
         "check-chances": "chances",
         "options": "chain",
+        "order-book": "book",
         "can-predict": "auto",
     }
     if command[0] == "effect":

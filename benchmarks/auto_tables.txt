@@ -127,7 +127,7 @@ fund_nav | strategy | date:d=date nav:n=results
 contracts_settled | chances | ticker:key title:t yes_price:q=chance result:yn=happened volume:n
 event_markets | chances | market_id:id implied_probability:p=chance liquidity:n resolved_yes:b=happened
 coin_candles | auto | open_time:h=date open:n high:n low:n close:n=target volume:n trades:i900
-order_book | auto | ts:h=date bid_price:n bid_size:n ask_price:n ask_size:n mid_price:n=target
+order_book | book | ts:h=date bid_price:n bid_size:n ask_price:n ask_size:n mid_price:n
 funding_rates | auto | fundingTime:h=date symbol:s5=series fundingRate:r=target markPrice:n=alt
 futures_curve | auto | date:d=date contract:s6=series settle:n=target volume:n=alt open_interest:n
 option_chain | chain | contractSymbol:occ strike:n lastPrice:n=alt bid:n ask:n volume:n openInterest:n impliedVolatility:n inTheMoney:b

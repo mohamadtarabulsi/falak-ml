@@ -18,7 +18,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 - [Recommendations](#recommendations)
 - [Cause and effect](#cause-and-effect)
 - [Groups of customers, products and series](#groups-of-customers-products-and-series)
-- [Prices of options](#prices-of-options)
+- [Prices and orders of a market](#prices-and-orders-of-a-market)
 - [Use by an assistant](#use-by-an-assistant)
 
 ## Data, features and time-ordered labels
@@ -450,13 +450,16 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`groups.group_finder.GroupFinder.columns`](../../src/falak_ml/groups/group_finder.py#L268) | Shows how each column was read and why any was left out. |
 | [`groups.group_finder.GroupFinder.report`](../../src/falak_ml/groups/group_finder.py#L272) | Explains the groups and how far to trust them. |
 
-## Prices of options
+## Prices and orders of a market
 
 | Name | Purpose |
 | --- | --- |
 | [`markets.option_chain.OptionChain`](../../src/falak_ml/markets/option_chain.py#L23) | What option prices imply. |
 | [`markets.option_chain.OptionChain.report`](../../src/falak_ml/markets/option_chain.py#L45) | Explains the prices in plain sentences. |
 | [`markets.option_chain.read_options`](../../src/falak_ml/markets/option_chain.py#L260) | Finds the volatility, Greeks and expected moves in option prices. |
+| [`markets.order_book.OrderBook`](../../src/falak_ml/markets/order_book.py#L19) | What the best quotes say about the price. |
+| [`markets.order_book.OrderBook.report`](../../src/falak_ml/markets/order_book.py#L39) | Explains the result in plain sentences. |
+| [`markets.order_book.read_order_book`](../../src/falak_ml/markets/order_book.py#L123) | Tests if the sizes in an order book tell the next move of the price. |
 
 ## Use by an assistant
 

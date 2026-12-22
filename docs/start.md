@@ -57,6 +57,7 @@ If the models are no better than the simple guess, the report says so.
 | Trades, daily results or the value of an account | [Is it skill or luck?](check-strategy.md) |
 | Prices of prediction markets or scores, and what happened | [Are the chances honest?](check-chances.md) |
 | Prices of options | [What do they expect?](option-chains.md) |
+| Bids and asks of an order book | [Do they tell the next move?](order-books.md) |
 | Any other table | [Can the other columns predict this one?](tables.md) |
 | Numbers without a likely answer | [Which rows are alike?](groups.md) |
 | A model that Falak ML saved | [What does it predict for new rows?](saved-models.md) |

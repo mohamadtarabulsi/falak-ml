@@ -172,7 +172,7 @@
  "check-strategy": [
   "Find out if a trading strategy is skill or luck",
   "Try enough ideas on old prices and one of them looks brilliant by luck. This tells you how likely that is, from a file with your results.",
-  "What the file can hold. In Python. How it decides. What it can't see. Check a strategy. Give it your trades or daily results. Is it skill or luck?. Skill or luck. Test the\n  trades themselves. skill or luck"
+  "What the file can hold. In Python. How it decides. What it can't see. Check a strategy. Give it your trades or daily results. Is it skill or luck?. Skill or luck. Test the\n  trades themselves. skill or\n  luck. skill or luck"
  ],
  "checkpoints": [
   "Use pretrained models in a predictor",
@@ -557,7 +557,7 @@
  "forecast-exogenous": [
   "Lag a covariate and keep its publication time",
   "Suppose you predict orders two days ahead using traffic counts. A count for Tuesday becomes available at 18:00 UTC on Tuesday. At midnight on Wednesday, Tuesday's count can help predict both Wednesday and Thursday. Wednesday's count is still unknown. A two-day lag works for both leads.",
-  "Forecast two days of orders. Supply your own data. Moving from MLForecast. Choose a different transform for each lag. Record when each value was known. Release times. known ahead. known inputs. record when each value became known. release times. the pandas transformer"
+  "Forecast two days of orders. Supply your own data. Moving from MLForecast. Choose a different transform for each lag. Record when each value was known. Release times. forecast. known ahead. known inputs. record when each value became known. release times. the pandas transformer"
  ],
  "forecast-inputs": [
   "Weight training targets and choose inputs by horizon",
@@ -1068,6 +1068,11 @@
   "Train an XGBoost, LightGBM or PyTorch classifier",
   "train_optional.py fits a binary classifier on CPU. It evaluates the model on later observations, compares it with the training prevalence, then fits a fresh model on the entire labeled history for future decisions. Models stay in memory and the script prints JSON.",
   "Run an example. Interpret the output. Use your data. How each fit stays separate. Optional models"
+ ],
+ "order-books": [
+  "Know if an order book tells the next move",
+  "An order book lists how much people want to buy and sell at each price. When one side is much larger, the price often moves away from it. This measures how often, and if that is worth more than it costs to trade.",
+  "In Python. What it measures. How it decides. Limits. Do they tell the next move?. Order books. Test an order book. Test it on later updates"
  ],
  "order-plan": [
   "Decide what to order today",
@@ -1717,7 +1722,7 @@
  "tables": [
   "Predict a column of an ordinary table",
   "Use TablePredictor when each row is its own case, such as a customer, a house or a loan. Rows need no dates. To predict future values of a series, use Predictor.",
-  "What happens during training. Inputs that are known too late. Inputs that stopped helping. Choose how long to train. Change what is tested. Can the other columns predict this one?. Predict a column. TablePredictor. Tables without dates. Train on a table. What belongs in the blank cells?. boosted trees and pretrained table models"
+  "What happens during training. Inputs that are known too late. Inputs that stopped helping. Choose how long to train. Change what is tested. Can the other columns predict this one?. Predict a column. TablePredictor. Tables without dates. Train on a table. What belongs in the blank cells?. boosted trees and pretrained table models. table predictions"
  ],
  "tabular-quantiles": [
   "Forecast conditional quantiles with tabular models",

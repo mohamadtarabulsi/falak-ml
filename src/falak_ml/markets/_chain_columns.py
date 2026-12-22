@@ -4,8 +4,7 @@
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast import _column_roles
-from falak_ml.forecast import _messy_text as text
+from falak_ml.markets import _market_columns as columns
 
 # Words of a column name, the surest first. All words of an entry must occur.
 _NAMES = {
@@ -78,26 +77,6 @@ _CRYPTO = r"([A-Z]+(?:_USDC)?)-(\d{1,2}[A-Z]{3}\d{2})-(\d+(?:D\d+)?)-([CP])"
 _CODED = ("underlying", "expiry", "right", "strike")
 
 
-def _spaced(name: object) -> set[str]:
-    """Reads openInterest, open_interest and OPEN INTEREST alike."""
-    words = _column_roles.words(str(name))
-    joined = "".join(words)
-    whole = {"openinterest": "open interest", "underlyingprice": "price"}
-    return {*words, *whole.get(joined, "").split()}
-
-
-def _pick(frame: pd.DataFrame, part: str) -> str | None:
-    """Returns the column whose name fits a part best."""
-    columns = {name: _spaced(name) for name in frame}
-    for wanted in _NAMES[part]:
-        for name, words in columns.items():
-            if set(wanted.split()) <= words and not words & _NOT.get(
-                part, set()
-            ):
-                return name
-    return None
-
-
 def _from_code(codes: pd.Series) -> pd.DataFrame | None:
     """Reads the contract from a code such as SPY260116C00450000."""
     codes = codes.astype(str).str.strip().str.upper()
@@ -124,36 +103,13 @@ def _from_code(codes: pd.Series) -> pd.DataFrame | None:
     return None
 
 
-def _moments(values: pd.Series) -> pd.Series:
-    """Reads dates, also 20261218 and seconds since 1970."""
-    if pd.api.types.is_numeric_dtype(values):
-        filled = values.dropna()
-        if len(filled) and filled.between(1.9e7, 2.2e7).all():
-            values = values.astype("Int64").astype("string")
-            return pd.to_datetime(values, format="%Y%m%d", errors="coerce")
-        unit = "ms" if len(filled) and filled.median() > 1e11 else "s"
-        return pd.to_datetime(values, unit=unit, errors="coerce")
-    found = pd.to_datetime(
-        values, errors="coerce", format="mixed", dayfirst=text.day_first(values)
-    )
-    if found.dt.tz is not None:
-        found = found.dt.tz_convert("America/New_York").dt.tz_localize(None)
-    return found
-
-
-def _numbers(values: pd.Series) -> pd.Series:
-    if pd.api.types.is_numeric_dtype(values):
-        return values.astype(float)
-    return text.numbers(values)[0].astype(float)
-
-
 def names(frame: pd.DataFrame) -> dict[str, str]:
     """Maps the parts of a contract to columns, without using one twice."""
     found, used = {}, set()
     order = dict.fromkeys(("contract", "spot", "underlying", *_NAMES))
     for part in order:
         free = frame.drop(columns=[name for name in used if name in frame])
-        name = _pick(free, part)
+        name = columns.pick(free, _NAMES[part], _NOT.get(part, set()))
         if name is None:
             continue
         if part == "contract" and _from_code(frame[name]) is None:
@@ -183,13 +139,15 @@ def _time_left(
     frame: pd.DataFrame, found: dict[str, str], chain: pd.DataFrame, on
 ) -> pd.DataFrame:
     """Adds when each quote was made and the years until expiry."""
+    # Coins expire by world time, and other contracts by New York's.
+    zone = "UTC" if "in_coins" in chain else "America/New_York"
     if on is not None:
         chain["moment"] = pd.Timestamp(on)
     elif "moment" in found:
-        chain["moment"] = _moments(frame[found["moment"]])
+        chain["moment"] = columns.moments(frame[found["moment"]], zone)
     elif "traded" in found:
         # Each contract traded at its own time, and the last one is now.
-        chain["moment"] = _moments(frame[found["traded"]]).max()
+        chain["moment"] = columns.moments(frame[found["traded"]], zone).max()
     if "expiry" in chain:
         if "moment" not in chain or chain["moment"].isna().all():
             raise ValueError(
@@ -205,9 +163,9 @@ def _time_left(
         seconds = seconds.where(~day_only, seconds - 16 * 3600)
         chain["years"] = seconds / (365 * 24 * 3600)
     elif "days" in found:
-        chain["years"] = _numbers(frame[found["days"]]) / 365
+        chain["years"] = columns.numbers(frame[found["days"]]) / 365
     else:
-        chain["years"] = _numbers(frame[found["years"]])
+        chain["years"] = columns.numbers(frame[found["years"]])
     return chain
 
 
@@ -217,8 +175,8 @@ def _terms(frame: pd.DataFrame, found: dict[str, str]) -> pd.DataFrame:
     if "contract" in found:
         chain = _from_code(frame[found["contract"]])
     readers = {
-        "strike": _numbers,
-        "expiry": _moments,
+        "strike": columns.numbers,
+        "expiry": columns.moments,
         "right": lambda values: values,
         "underlying": lambda values: values.astype(str),
     }
@@ -254,7 +212,7 @@ def read(frame: pd.DataFrame, on=None) -> pd.DataFrame:
     chain = _terms(frame, found)
     for part in ("bid", "ask", "last", "volume", "held", "spot"):
         if part in found:
-            chain[part] = _numbers(frame[found[part]])
+            chain[part] = columns.numbers(frame[found[part]])
     if not {"bid", "ask"} <= set(chain) and "last" not in chain:
         raise ValueError("The table has no bid and ask, and no last price")
     chain = _time_left(frame, found, chain, on)

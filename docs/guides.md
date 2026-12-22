@@ -249,6 +249,7 @@ Use your browser's Find command to search by topic or filename.
 - [Keep the ranges of a live forecast honest](ranges-that-adapt.md) · `ranges-that-adapt.md`
 - [Keep the training scale fixed in Polars](polars-frozen.md) · `polars-frozen.md`
 - [Keeping evaluation data separate](algorithms.md) · `algorithms.md`
+- [Know if an order book tells the next move](order-books.md) · `order-books.md`
 - [Label trades by their first exit](trade-labels.md) · `trade-labels.md`
 - [Lag a covariate and keep its publication time](forecast-exogenous.md) · `forecast-exogenous.md`
 - [Lag external measurements in Polars](polars-exogenous.md) · `polars-exogenous.md`

@@ -38,6 +38,10 @@ QUESTIONS = {
         "option-chains",
         "What do option prices expect? Volatility, Greeks, dealers",
     ),
+    "order-book": (
+        "order-books",
+        "Do bids and asks tell the next move? Order book, spread",
+    ),
     "model-trial": ("model-trial", "Should a new model replace the old one?"),
     "use": ("saved-models", "Open a saved model and predict new rows"),
     "serve": ("assistant", "Let Claude or ChatGPT do all of this"),

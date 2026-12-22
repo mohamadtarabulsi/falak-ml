@@ -8,6 +8,7 @@ from falak_ml._commands import _guesses
 from falak_ml.forecast import _past_columns
 from falak_ml.forecast import _past_subject
 from falak_ml.forecast import _profits
+from falak_ml.markets import _book_columns
 from falak_ml.markets import _chain_columns
 from falak_ml.tables import chances
 
@@ -84,6 +85,14 @@ def _options(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
     return [_asking.Question("What do these option prices expect?", command)]
 
 
+def _book(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
+    """Recognizes the best bids and asks over time."""
+    if not _book_columns.recognized(frame):
+        return []
+    text = "Does this order book tell where the price goes next?"
+    return [_asking.Question(text, ("order-book", file))]
+
+
 def questions(
     frame: pd.DataFrame, typed: pd.DataFrame, file: str
 ) -> list[_asking.Question]:
@@ -96,6 +105,7 @@ def questions(
     """
     return [
         *_options(frame, file),
+        *_book(frame, file),
         *_strategy(frame, file),
         *_chances(frame, file),
         *_forecasts(frame, typed, file),

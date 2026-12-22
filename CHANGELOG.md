@@ -15,6 +15,9 @@
 - [Option chains](docs/option-chains.md): `falak-ml options` reads volatility,
   Greeks, expected moves and quotes that contradict each other from the prices
   of any vendor. It uses our library Falak Options.
+- [Order books](docs/order-books.md): `falak-ml order-book` measures the spread
+  and the pressure, tests if they tell the next move, and compares that with what
+  it costs to trade.
 - [Table predictions](docs/tables.md#inputs-that-are-known-too-late) question
   inputs that may only be filled in after the answer, and show the score without
   them. With `time`, they leave out [inputs that stopped
