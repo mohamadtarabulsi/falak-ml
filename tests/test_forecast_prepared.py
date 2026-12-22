@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn import linear_model
+from sklearn.frozen import FrozenEstimator
 
 from falak_ml import forecast
 from falak_ml.forecast.fitted import preprocess_regression
@@ -199,3 +200,34 @@ def test_invalid_fit_options():
         prepared.fit(fitted="yes")
     with pytest.raises(ValueError, match="regressor"):
         prepared.fit("ridge")
+
+
+def test_partial_fit_learns_from_the_new_rows_only():
+    """Compares two batches with a plain loop over both series."""
+    data = _panel().query("unique_id != '1'")[["unique_id", "ds", "y"]]
+    data["y"] /= 100
+    recipe = forecast.regression(
+        lags=(1, 3), windows=(), ewm=(), calendar=False, scale=False
+    )
+    options = {"learning_rate": "constant", "eta0": 0.1, "random_state": 0}
+    learner = linear_model.SGDRegressor(**options)
+    plain = linear_model.SGDRegressor(**options)
+    last = pd.Timestamp("2024-01-01")
+    paths = [part["y"].to_numpy() for _, part in data.groupby("unique_id")]
+    for start, stop in ((3, 8), (8, 11)):
+        end = pd.Timestamp("2024-01-01") + pd.Timedelta(stop - 1, "D")
+        prepared = preprocess_regression(data[data["ds"] <= end], recipe)
+        ((_, inputs, target, _),) = prepared.iter_xy(as_numpy=True)
+        new = (prepared.to_frame()["ds"] > last).to_numpy()
+        learner.partial_fit(inputs[new], target[new])
+        last = end
+        rows = [
+            (y[i - 1], y[i - 3], y[i])
+            for y in paths
+            for i in range(start, stop)
+        ]
+        plain.partial_fit([row[:2] for row in rows], [row[2] for row in rows])
+    np.testing.assert_allclose(learner.coef_, plain.coef_, rtol=1e-12)
+    result = prepared.fit(FrozenEstimator(learner)).predict()
+    expected = plain.predict([(y[-1], y[-3]) for y in paths])
+    np.testing.assert_allclose(result["prediction"], expected, rtol=1e-12)

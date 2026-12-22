@@ -67,3 +67,46 @@ or failed fit raises an error for the whole call.
 `fitted_values()` describes training rows. To compare learners on later
 data, reserve future observations or use
 [rolling validation](regression-cv.md).
+
+## Learn from new rows only
+
+Some scikit-learn regressors have a `partial_fit` method that adjusts the
+coefficients with each batch. Prepare the history up to today so that new
+rows get their lags, then pass only the new rows to `partial_fit`.
+`FrozenEstimator` tells `prepared.fit` to use the learner as it is.
+
+```python
+from sklearn.frozen import FrozenEstimator
+
+recipe = forecast.regression(
+    lags=(1, 7), windows=(7,), ewm=(), calendar=False, scale=False
+)
+hundreds = sales.assign(y=sales["y"] / 100)
+
+
+def prepare(today):
+    seen = hundreds[hundreds["ds"] <= today]
+    return forecast.preprocess_regression(seen, recipe, horizon=1)
+
+
+last = pd.Timestamp("2025-03-11")
+((_, inputs, target, _),) = prepare(last).iter_xy(as_numpy=True)
+learner = linear_model.SGDRegressor(
+    learning_rate="constant", eta0=0.1, max_iter=5000, tol=1e-6, random_state=0
+)
+learner.fit(inputs, target)
+for today in pd.to_datetime(["2025-03-18", "2025-03-25"]):
+    prepared = prepare(today)
+    ((_, inputs, target, _),) = prepared.iter_xy(as_numpy=True)
+    new = (prepared.to_frame()["ds"] > last).to_numpy()
+    learner.partial_fit(inputs[new], target[new])
+    last = today
+
+model = prepared.fit(FrozenEstimator(learner))
+print(model.predict(7)[["ds", "prediction"]])
+```
+
+`to_frame` lists the rows in the same order as `iter_xy`. Keep
+`scale=False`, since scaling is estimated from the whole history and would
+change the units between batches. Stochastic gradient descent needs small
+inputs, so the example works in hundreds.

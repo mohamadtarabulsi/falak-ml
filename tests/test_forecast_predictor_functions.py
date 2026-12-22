@@ -6,6 +6,7 @@ import functools
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.linear_model import Ridge
 
 from falak_ml import forecast
 
@@ -103,3 +104,35 @@ def test_reject_values_that_are_not_models():
         forecast.Predictor(2).fit(
             _data(), {"bad": lambda history, future, *, freq: 1}, windows=2
         )
+
+
+def test_which_models_train_again_at_predict(monkeypatch):
+    """An update keeps the coefficients of plain and transformed models."""
+    fits, original = [], Ridge.fit
+
+    def counted(self, *args, **kwargs):
+        fits.append(self)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Ridge, "fit", counted)
+    data = _data()
+    train, new = (
+        data[data["ds"] < "2025-02-08"],
+        data[data["ds"] >= "2025-02-08"],
+    )
+    plain = forecast.regression(Ridge(), lags=(1, 7))
+    changed = forecast.transform(plain, differences=1)
+    predictor = forecast.Predictor(3).fit(
+        train, {"plain": plain, "changed": changed}, windows=2
+    )
+    summary = predictor.fit_summary().set_index("model")["strategy"]
+    assert (summary["plain"], summary["changed"]) == ("recursive", "joint")
+    single = forecast.fit_regression(train, changed, horizon=3)
+    fits.clear()
+    for model in (predictor, single):
+        model.update(new)
+    predictor.predict(model="plain")
+    result = predictor.predict(model="changed")
+    expected = single.predict()
+    assert not fits
+    np.testing.assert_allclose(result["prediction"], expected["prediction"])

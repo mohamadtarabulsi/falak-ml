@@ -75,3 +75,26 @@ Each update builds lagged examples for newly available periods, adjusts
 the weighted mean and compresses the centered design and response with
 a QR factorization. With `k` lags, the retained numerical state per series
 is proportional to `max(lags) + k²`, plus rows waiting for release.
+
+## Save between batches
+
+A daily job can store the model as a Python object and go on with the next
+batch the day after.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from falak_ml import forecast
+
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "sales.falak"
+    forecast.save_object(model, path)
+    restored = forecast.load_object(path, trusted=True)
+assert restored.origin == model.origin
+pd.testing.assert_frame_equal(restored.predict(7), model.predict(7))
+```
+
+In a real job use a path that stays, and save again after every `update`.
+Loading runs code from the file, so [only open files you
+trust](persistence.md#save-any-model).

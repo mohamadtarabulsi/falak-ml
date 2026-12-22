@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 from sklearn import linear_model
 
+from falak_ml import forecast
 from falak_ml.forecast import online
 
 
@@ -203,3 +204,21 @@ def test_nonfinite_forecast_preserves_model() -> None:
     with pytest.raises(ValueError, match="nonfinite"):
         model.predict(1100)
     pd.testing.assert_frame_equal(model.predict(2), before)
+
+
+def test_saved_model_goes_on_with_the_next_batch(tmp_path) -> None:
+    """Reopens the file for each batch, with labels still waiting."""
+    data = _panel()
+    data["available_at"] = data["ds"] + pd.Timedelta(2, "D")
+    dates = [pd.Timestamp("2024-01-01") + pd.Timedelta(d, "D") for d in (0, 50)]
+    kept = online.fit_online(data[data["ds"] < dates[1]])
+    path = tmp_path / "online.falak"
+    forecast.save_object(kept, path)
+    for day in pd.date_range(dates[1], data["ds"].max()):
+        batch = data[data["ds"] == day]
+        kept.update(batch)
+        forecast.save_object(
+            forecast.load_object(path, trusted=True).update(batch), path
+        )
+    restored = forecast.load_object(path, trusted=True)
+    pd.testing.assert_frame_equal(restored.predict(7), kept.predict(7))

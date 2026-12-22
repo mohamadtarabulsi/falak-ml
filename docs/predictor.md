@@ -369,6 +369,11 @@ print(restored.predict())
 updates the lag context while keeping the fitted coefficients and trees.
 `update(test, refit=True)` also retrains all candidates. The original
 validation results, votes and calibration errors stay fixed in both cases.
+
+Recipes per series such as ETS and [your own functions](predictor-local.md)
+have no coefficients to keep. They fit again at every `predict` on the rows
+stored by then.
+
 To repeat selection and calibration after new data arrives, run `fit` on
 the enlarged training history.
 For a late series, a new one or a corrected value see
