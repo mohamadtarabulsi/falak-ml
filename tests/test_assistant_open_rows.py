@@ -141,6 +141,14 @@ def test_blank_rows_and_totals_are_no_customers(tmp_path, apart):
     assert (total in prediction_work.notes(found)) == (not apart)
 
 
+def test_a_table_without_rows_to_predict_is_refused(tmp_path):
+    known, new = _split(_deliveries())
+    blank = pd.DataFrame([[" ", ""]], columns=new.columns)
+    for empty in (new[:0], blank):
+        with pytest.raises(ValueError, match="rows to predict has no rows"):
+            prediction_work.predict(tmp_path, known, "Late", empty)
+
+
 def test_a_company_called_total_is_a_customer(tmp_path):
     frame = _deliveries()
     names = np.resize(["Shell", "Total", "BP"], 200)

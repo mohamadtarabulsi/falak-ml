@@ -93,6 +93,11 @@ def _new(
         The rows, and notes on how they were read.
     """
     rows, notes = _open_rows.complete(_files.read(source, sheet))
+    if rows.empty:
+        raise ValueError(
+            "The table with the rows to predict has no rows. Name another "
+            "table or sheet"
+        )
     if rows.equals(frame):
         sheets = _files.sheets(source)
         other = f" or, in new_sheet, another of {sheets}" if sheets else ""

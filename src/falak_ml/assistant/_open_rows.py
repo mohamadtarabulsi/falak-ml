@@ -28,6 +28,8 @@ def complete(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
         rows = "1 blank row was" if count == 1 else f"{count:,} blank rows were"
         notes.append(f"{rows} left out")
     frame = frame[~blank]
+    if frame.empty:
+        return frame, notes
     for name, cell in frame.tail(1).items():
         word = str(cell.iat[0]).strip()
         if word.strip(": ").casefold() not in _TOTALS:
