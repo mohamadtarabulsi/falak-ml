@@ -88,7 +88,7 @@ def bare(text: pd.Series) -> pd.Series:
     text = text.str.replace(r"[€£¥₹%\s'’\u00a0]", "", regex=True)
     text = text.str.replace(r"^\((.+)\)$", r"-\1", regex=True)
     text = text.str.replace("−", "-")
-    text = text.str.replace(rf"^(-?)(?:{_CODES})(\d.*)$", r"\1\2", regex=True)
+    text = text.str.replace(rf"^(-?)(?:{_CODES})(-?\d.*)$", r"\1\2", regex=True)
     return text.str.replace(rf"^(.*\d)(?:{_CODES})$", r"\1", regex=True)
 
 

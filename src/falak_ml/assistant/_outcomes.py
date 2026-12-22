@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Reads the column to predict the way people fill it in."""
 
+import numpy as np
 import pandas as pd
 
 from falak_ml.assistant import _words
@@ -11,7 +12,11 @@ from falak_ml.tables import _media_cells
 # The word "none" can be an answer, such as a product without a defect.
 # pylint: disable-next=protected-access
 _OPEN = {*_messy_text._BLANK, *"–—", "#n/a", "n.a."} - {"none"}
+# Words that say as little as a blank among numbers. Alone they can be answers.
+_LATER = _columns.UNKNOWN | {"open"}
 _FEWEST = 20
+# Different numbers from which a few words are no answers beside them.
+_MANY = 10
 _YES = {"yes", "y", "true"}
 _NO = {"no", "n", "false"}
 # Share of equal rows that is more than a slip.
@@ -25,12 +30,28 @@ def _text(answers: pd.Series) -> pd.Series:
     return answers.astype(str).str.strip().mask(answers.isna(), "")
 
 
+def _amounts(names: pd.Series) -> pd.Series | None:
+    """Reads answers of which most are many different numbers.
+
+    Returns:
+        Numbers, missing for other text and for codes such as 07030, or
+        nothing if the answers are words.
+    """
+    plain = _columns.without(names, _columns.unit(names))
+    found = _columns.read_numbers(plain).mask(names.str.match(r"0\d"))
+    many = found.nunique() > _MANY and found.notna().mean() > 0.5
+    return found if many else None
+
+
 def waits(answers: pd.Series) -> pd.Series:
     """Finds rows without an answer, also those with a mark such as ?."""
     text = _text(answers)
     # Beside +, as in the result of a blood test, - is an answer.
     marks = _OPEN.difference("-–—") if text.eq("+").any() else _OPEN
-    return text.str.lower().isin(marks)
+    blank = text.str.lower().isin(marks)
+    if _amounts(text[~blank]) is not None:
+        blank |= text.str.lower().isin(_LATER)
+    return blank
 
 
 def _single(known: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
@@ -113,22 +134,57 @@ def spelled(names: pd.Series) -> tuple[pd.Series, str | None]:
     )
 
 
-def _named(answers: pd.Series) -> tuple[pd.Series, list[str]]:
+def _check_words(names: pd.Series) -> None:
+    """Stops if text that is to be learned as words holds numbers or dates."""
+    amounts = _amounts(names)
+    if amounts is not None and amounts.isna().any():
+        odd = names[amounts.isna()]
+        raise ValueError(
+            f"{names.name} holds numbers, but also text such as "
+            f"{_words.plain(odd.iloc[0])!r} in {len(odd):,} of {len(names):,} "
+            "rows. Ask the user to correct such cells, or to clear them if "
+            "they mean no answer. If the numbers are codes, put a letter in "
+            "front of each"
+        )
+    dates = names[~names.str.fullmatch(r"\d+") & ~_messy_text.is_blank(names)]
+    if len(dates) > len(names) / 2 and _messy_text.undated(dates).empty:
+        raise ValueError(
+            f"{names.name} holds dates, which can't be predicted. Add a "
+            "column with the number of days from an earlier date to this one, "
+            "and predict that column"
+        )
+
+
+def _named(names: pd.Series) -> tuple[pd.Series, list[str]]:
     """Keeps answers as text, which must repeat to be learned from."""
-    names, note = spelled(answers.astype(str).str.strip())
+    _check_words(names)
+    names, note = spelled(names)
     counts = names.value_counts()
     if counts.iat[-1] < 2:
-        odd = _columns.read_numbers(names).isna() | names.str.match(r"0\d")
         raise ValueError(
             "Answers must be numbers, or words that are in at least two rows "
-            f"each. {names.name} holds {_words.plain(names[odd.idxmax()])!r}, "
-            "which is not read as a number, and "
-            f"{_words.plain(counts.index[-1])!r}, which is in one row only. "
-            "Ask the user to correct or clear such cells, and to write dates "
-            "as a number of days"
+            f"each. {names.name} holds words and "
+            f"{_words.plain(counts.index[-1])!r} in one row only. Ask the "
+            "user to correct or clear such cells"
         )
     # Categories stay words, also where some of them are digits.
     return names.astype("category"), [note] if note else []
+
+
+def _numbers(names: pd.Series, unit: str) -> tuple[pd.Series, list[str]]:
+    """Reads answers such as $1,250 or 45 min, unless some are no numbers.
+
+    Returns:
+        Numbers, all missing if some answers are words, and notes.
+    """
+    plain = _columns.without(names, unit)
+    if not _messy_text.looks_numeric(plain):
+        return pd.Series(np.nan, names.index, name=names.name), []
+    amounts, _, note = _messy_text.numbers(plain)
+    notes = [note] if note else []
+    if unit:
+        notes.append(f"The predictions of {names.name} are in {unit}")
+    return amounts, notes
 
 
 def typed(answers: pd.Series) -> tuple[pd.Series, str | None, list[str]]:
@@ -143,11 +199,12 @@ def typed(answers: pd.Series) -> tuple[pd.Series, str | None, list[str]]:
     plain = _columns.convert(answers.to_frame()).iloc[:, 0]
     if pd.api.types.is_numeric_dtype(plain) and plain.notna().all():
         return plain, None, []
-    if _messy_text.looks_numeric(answers):
-        amounts, _, note = _messy_text.numbers(answers)
+    names = answers.astype(str).str.strip()
+    for unit in dict.fromkeys(["", _columns.unit(names)]):
+        amounts, notes = _numbers(names, unit)
         # A few amounts, such as 5% and 19%, are a choice between them.
         few = amounts.nunique() < max(3, min(20, len(amounts) / 20))
         if amounts.notna().all() and not few:
-            return amounts, "regression", [note] if note else []
-    names, notes = _named(answers)
+            return amounts, "regression", notes
+    names, notes = _named(names)
     return names, None, notes
