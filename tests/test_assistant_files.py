@@ -2,6 +2,7 @@
 """Files are opened, fetched and saved without harm to anything else."""
 
 import gzip
+from http import client
 import io
 import os
 import re
@@ -189,8 +190,10 @@ def fixture_site(monkeypatch):
 
     class Opener:
         content = b"a,b\n1,2\n"
+        asked = []
 
-        def open(self, *_, **__):
+        def open(self, url, **_):
+            self.asked.append(url)
             return io.BytesIO(self.content)
 
     def look_up(host, _):
@@ -218,6 +221,43 @@ def fixture_site(monkeypatch):
 def test_an_address_never_names_the_downloaded_file(site, path, name, tmp_path):
     found = _download.fetch(f"https://example.com/{path}", tmp_path, 100)
     assert found == tmp_path / name and found.read_bytes() == site.content
+
+
+@pytest.mark.parametrize(
+    "typed, sent",
+    [
+        ("my sales.csv", "my%20sales.csv"),
+        ("my%20sales.csv?a=b c&d=%C3%A9", "my%20sales.csv?a=b%20c&d=%C3%A9"),
+        ("ventes-été.csv", "ventes-%C3%A9t%C3%A9.csv"),
+        ("a/b;c=1,2/~me/x(1).csv?k=a+b", "a/b;c=1,2/~me/x(1).csv?k=a+b"),
+    ],
+)
+def test_an_address_is_sent_as_a_browser_does(site, typed, sent, tmp_path):
+    _download.fetch(f"https://example.com/{typed}", tmp_path, 100)
+    assert site.asked == [f"https://example.com/{sent}"]
+
+
+@pytest.mark.parametrize(
+    "start",
+    [b"<!DOCTYPE html><html>", b"\xef\xbb\xbf\n <HTML lang='en'>\n<head>"],
+)
+@pytest.mark.parametrize("name", ["edit?usp=sharing", "sales.xlsx?dl=0"])
+def test_a_web_page_is_not_read_as_a_table(site, start, name):
+    site.content = start + b"<body>a,b\n1,2\n</body></html>"
+    with pytest.raises(ValueError, match="shows a web page.*download link"):
+        _files.read(f"https://example.com/{name}")
+
+
+@pytest.mark.parametrize(
+    "error", [client.InvalidURL("odd port"), TimeoutError("timed out")]
+)
+def test_a_download_that_fails_says_which(site, monkeypatch, error, tmp_path):
+    def fail(*_, **__):
+        raise error
+
+    monkeypatch.setattr(site, "open", fail)
+    with pytest.raises(ValueError, match="Could not download https://ex"):
+        _download.fetch("https://example.com:80/a.csv", tmp_path, 100)
 
 
 def test_a_download_stops_at_the_limit(site, tmp_path):

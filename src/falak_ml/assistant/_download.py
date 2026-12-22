@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: SUL-1.0
 """Fetches a table from a public https address."""
 
+from http import client
 import ipaddress
 import pathlib
 import socket
-from urllib import error as errors
 from urllib import parse
 from urllib import request
 
@@ -12,6 +12,9 @@ from falak_ml.assistant import access
 
 _SECONDS = 30
 _BLOCK = 1 << 20
+# Letters of an address that have a meaning there, as requests keeps them.
+_KEPT = "!#$%&'()*+,/:;=?@[]~"
+_PAGES = (b"<!doctype html", b"<html")
 
 
 def _check(url: str) -> None:
@@ -54,6 +57,26 @@ def _ending(url: str) -> str:
     return ending + ".gz" * name.endswith(".gz")
 
 
+def _encoded(url: str) -> str:
+    """Writes spaces and accents of an address the way browsers send them."""
+    parts = parse.urlsplit(url)
+    path, query = (
+        parse.quote(text, _KEPT) for text in (parts.path, parts.query)
+    )
+    return parts._replace(path=path, query=query).geturl()
+
+
+def _refuse_page(path: pathlib.Path, url: str) -> None:
+    """Refuses the page that a site shows around a file."""
+    with path.open("rb") as stream:
+        start = stream.read(1000).removeprefix(b"\xef\xbb\xbf").lstrip()
+    if start.lower().startswith(_PAGES):
+        raise ValueError(
+            f"{url} shows a web page, not the file. Ask the user for the "
+            "download link, or to save the file in an allowed folder"
+        )
+
+
 def fetch(url: str, folder: pathlib.Path, most: int) -> pathlib.Path:
     """Saves the file behind an address.
 
@@ -73,7 +96,7 @@ def fetch(url: str, folder: pathlib.Path, most: int) -> pathlib.Path:
     opener = request.build_opener(_Redirect())
     try:
         with (
-            opener.open(url, timeout=_SECONDS) as source,
+            opener.open(_encoded(url), timeout=_SECONDS) as source,
             path.open("xb") as to,
         ):
             while block := source.read(_BLOCK):
@@ -83,6 +106,7 @@ def fetch(url: str, folder: pathlib.Path, most: int) -> pathlib.Path:
                         f"The file is larger than {most // 10**6} MB"
                     )
                 to.write(block)
-    except errors.URLError as error:
+    except (OSError, client.HTTPException) as error:
         raise ValueError(f"Could not download {url}: {error}") from error
+    _refuse_page(path, url)
     return path
