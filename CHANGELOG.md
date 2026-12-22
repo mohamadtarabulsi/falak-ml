@@ -166,6 +166,21 @@
 - Polars 2 and Optuna 5 are supported.
 - A check of a finished scikit-learn model reads text files with semicolons or
   tabs, like the rest of Falak.
+- `falak-ml serve` lets Claude, the ChatGPT desktop app, Codex and other
+  programs that speak the Model Context Protocol look at a table, judge whether
+  it can be forecast, forecast it, predict a column, check past forecasts and
+  explain a saved result. It works on this computer, only in the folders you
+  allow, never replaces a file and sends nothing. There is an extension for
+  Claude Desktop and a plugin for Claude Code.
+- `check_forecasts` adds up daily actuals for weekly or monthly forecasts and
+  actuals that are split further than the forecasts, with `combine`.
+- Automatic mode reads numbers and dates from ordinary Excel files, leaves out
+  blank rows and weekdays on which a store is closed (`skip_closed` in the
+  settings), names the row of a total, says how to turn a table with one column
+  per month around, and never writes over an existing result.
+- `progress` of automatic mode also takes a function, `MediaSettings(only_in=)`
+  limits the folders that photos and documents are read from, and
+  `TablePredictor.importance` works for tables with a time column.
 
 ## 0.6.0
 
