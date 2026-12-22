@@ -12,6 +12,7 @@ from falak_ml.forecast import _past_checks
 from falak_ml.forecast import _past_columns
 from falak_ml.forecast import _past_combine
 from falak_ml.forecast import _past_dates
+from falak_ml.forecast import _past_faults
 from falak_ml.forecast import _past_pair
 from falak_ml.forecast import _past_report
 from falak_ml.forecast import _past_rows
@@ -205,6 +206,7 @@ def one_table(frame, chosen, notes):
     notes.append(_past_columns.told(found, "the table"))
     written = _past_dates.written((frame, found.names))
     table = _past_rows.read_forecasts(frame, found, notes, written)
+    table = _past_faults.blank_codes(table, notes)
     return table, _past_twice.outcomes(table, notes), found
 
 

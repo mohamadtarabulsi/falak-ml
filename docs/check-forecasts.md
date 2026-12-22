@@ -92,6 +92,8 @@ further than the forecasts, for example by product.
 - If all rows of several days are there twice, as after a second export, they
   count once. A few equal rows count as separate sales, and a note gives their
   number.
+- A day, week or month that is not over yet is left out, and so is a value such
+  as -999 that stands for a missing one.
 - Names such as Week starting and Week ending say which seven days belong to a
   week. Without such a word, weeks named by a Friday, Saturday or Sunday end on
   that day, and the others start on theirs. A note shows the days of one week.

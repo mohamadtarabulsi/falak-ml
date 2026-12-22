@@ -9,6 +9,7 @@ import pandas as pd
 from falak_ml.forecast import _past_columns
 from falak_ml.forecast import _past_combine
 from falak_ml.forecast import _past_dates
+from falak_ml.forecast import _past_faults
 from falak_ml.forecast import _past_rows
 from falak_ml.forecast import _past_twice
 from falak_ml.forecast._past_words import listed
@@ -140,6 +141,7 @@ def read(
     extra = [name for name in every.items if name not in items]
     table = _whole(table, frame, extra, notes)
     known = _past_rows.read_actuals(other, truth, notes, written)
+    known = _past_faults.blank_codes(known, notes)
     loose = {key: name for key, name in second.items() if key != "item"}
     parts = _past_columns.find(other, loose, ()).items
     parts = [name for name in parts if name not in others]

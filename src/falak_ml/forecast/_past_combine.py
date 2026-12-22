@@ -9,6 +9,7 @@ from falak_ml.forecast import _past_calendar
 from falak_ml.forecast import _past_columns
 from falak_ml.forecast import _past_coverage
 from falak_ml.forecast import _past_detail
+from falak_ml.forecast import _past_faults
 from falak_ml.forecast._past_words import plural
 
 METHODS = ("sum", "mean", "last", "first", "min", "max")
@@ -150,6 +151,8 @@ def _combined(forecasts, known, name, freq: str, way: str, notes):
     """Gives each period of the forecasts one outcome made of many."""
     known = known.sort_values("ds", kind="stable")
     own = _past_detail.calendar(known)
+    if _frequencies.spacing(freq) >= _DAY:
+        known = _past_faults.drop_cut_days(known, notes)
     known = _by_day(known, freq)
     rows = forecasts[["item", "ds"]].dropna()
     closing = _past_columns.closing(name)

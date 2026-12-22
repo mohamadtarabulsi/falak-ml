@@ -10,6 +10,7 @@ from falak_ml.forecast import _past_calendar
 from falak_ml.forecast import _past_columns as columns
 from falak_ml.forecast import _past_dates
 from falak_ml.forecast import _past_detail
+from falak_ml.forecast import _past_faults
 from falak_ml.forecast._past_words import plural
 
 _KEYS = ["model", "item", "ds"]
@@ -306,6 +307,7 @@ def prepare(
     most = table["ahead"].max() if "ahead" in table else ahead
     made = table["made"] if dated else None
     calendar = _past_calendar.build(both, made, most, freq, season, closing)
+    known = _past_faults.drop_running(known, calendar, notes)
     rows, late = _timed(table, calendar, ahead)
     counts = rows.loc[late, "model"].value_counts().to_dict()
     if late.all():
