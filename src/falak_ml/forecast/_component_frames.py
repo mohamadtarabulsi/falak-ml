@@ -192,8 +192,38 @@ def _column(values):
     return _arrays.numeric(values.to_numpy(dtype=dtype), values.shape)
 
 
+def _listed(names):
+    """Shows the first names of a long list."""
+    shown = ", ".join(names[:5])
+    return f"{shown}, ..." if len(names) > 5 else shown
+
+
+def _count(number, word):
+    """Writes 1 date or 2 dates."""
+    return f"{number} {word}" if number == 1 else f"{number} {word}s"
+
+
 class FrameMixin:
     """Wide pandas interchange with labeled publication and attribute grids."""
+
+    def __repr__(self) -> str:
+        times, count, draws = self.shape
+        dates = self.dates
+        span = dates[[0, -1]]
+        midnight = (dates == dates.normalize()).all()
+        first, last = span.strftime("%Y-%m-%d") if midnight else map(str, span)
+        parts = [
+            _count(times, "date") + f" from {first} to {last}",
+            _count(count, "component") + f": {_listed(self.components)}",
+        ]
+        if draws > 1:
+            parts.append(_count(draws, "sample"))
+        if self._available is not None:
+            parts.append("release times")
+        if self._static is not None:
+            parts.append(f"attributes: {_listed(list(self._static))}")
+        text = "; ".join(parts)
+        return f"Components({text})"
 
     @property
     def static(self) -> pd.DataFrame | None:

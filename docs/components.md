@@ -26,6 +26,11 @@ restored = Components.from_frame(indexed)
 panel = restored.to_panel(freq="D")
 assert panel.frame.iloc[-1]["available_at"].hour == 6
 assert history.to_array(axes=("component", "time")).shape == (2, 4)
+print(history)
+```
+
+```text
+Components(4 dates from 2025-01-01 to 2025-01-04; 2 components: north, south; release times)
 ```
 
 `from_frame` accepts long rows with `ds`, `y`, optional `unique_id`, `sample`

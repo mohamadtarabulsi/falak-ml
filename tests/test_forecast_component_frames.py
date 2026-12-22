@@ -187,3 +187,24 @@ def test_xarray_optional_for_tabular_operations(monkeypatch):
         with pytest.raises(ImportError, match="Install xarray"):
             data.to_xarray()
         assert data.to_wide().shape == (4, 6)
+
+
+def test_printing_describes_the_grid():
+    """A notebook cell shows the dates, names and extras of an object."""
+    assert repr(_paths()) == (
+        "Components(4 dates from 2025-02-03 to 2025-02-06; "
+        "2 components: 002, 001; 3 samples; release times; "
+        "attributes: shop, city, open)"
+    )
+    hourly = Components(
+        np.ones((2, 6)),
+        dates=pd.date_range("2025-02-03 23:00", periods=2, freq="h"),
+        components=range(6),
+    )
+    assert repr(hourly) == (
+        "Components(2 dates from 2025-02-03 23:00:00 to 2025-02-04 00:00:00; "
+        "6 components: 0, 1, 2, 3, 4, ...)"
+    )
+    single = hourly.select(end="2025-02-03 23:00", components=["5"])
+    assert repr(single).startswith("Components(1 date from 2025-02-03 23:00")
+    assert repr(single).endswith("; 1 component: 5)")
