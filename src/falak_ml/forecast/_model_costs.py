@@ -57,7 +57,8 @@ def one_date(model: Any, rows: int, horizon: int) -> float:
     if isinstance(model, _Neural):
         return 0.0
     if isinstance(model, _Regression):
-        if model.spec.transforms or rows > _fit_costs.ROWS:
+        # Only one of the two kinds of lag features takes own functions.
+        if getattr(model.spec, "transforms", ()) or rows > _fit_costs.ROWS:
             return 0.0
         fits = horizon if model.strategy == "direct" else 1
         return fits * _fit_costs.one_fit(model.estimator)

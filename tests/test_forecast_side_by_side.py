@@ -107,6 +107,16 @@ def test_processes_do_not_change_a_fit(taken, monkeypatch, refit):
     assert (seconds.dropna() > 0).all(axis=None)
 
 
+def test_lag_regressions_can_go_to_processes_too(taken):
+    models = {"lags": forecast.lag_regression(_trees(), lags=(1, 7))}
+    rows = _fit(models).validation_predictions()
+    assert "elsewhere" in taken
+    with joblib.parallel_config(n_jobs=1):
+        pd.testing.assert_frame_equal(
+            rows, _fit(models).validation_predictions()
+        )
+
+
 def test_groups_of_series_go_to_processes(taken, monkeypatch):
     """A slow model of single series also forecasts new dates in groups."""
     models = {"smooth": forecast.model("auto_ets")}
