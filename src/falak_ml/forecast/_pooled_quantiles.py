@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 from sklearn import ensemble
 
+from falak_ml.forecast import _processors
+
 
 def _get_feature_df(predictions: np.ndarray, levels: tuple) -> pd.DataFrame:
     """Flattens the quantile grid once, in level-major, then model order."""
@@ -65,9 +67,10 @@ class PooledQuantiles:
     def predict(self, points, reference):
         """Restores each original scale and rearranges any crossed estimates."""
         inputs, scale = _features(points, reference, self._levels)
-        predictions = np.stack(
-            [model.predict(inputs) for model in self._models], axis=-1
-        )
+        with _processors.predicting(self._models[0], inputs.size):
+            predictions = np.stack(
+                [model.predict(inputs) for model in self._models], axis=-1
+            )
         changes = predictions * (scale * self._target_scale)[:, None]
         with np.errstate(over="raise", invalid="raise"):
             try:

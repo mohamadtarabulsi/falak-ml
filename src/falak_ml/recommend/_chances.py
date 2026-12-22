@@ -11,6 +11,7 @@ from sklearn import linear_model
 from sklearn import pipeline
 from sklearn import preprocessing
 
+from falak_ml.forecast import _processors
 from falak_ml.recommend import _batch
 from falak_ml.recommend import _context
 from falak_ml.recommend import _features
@@ -45,7 +46,10 @@ class _Mix:
     def chances(self, inputs: np.ndarray) -> np.ndarray:
         """Returns one chance per row."""
         inputs = inputs[:, self.columns]
-        odds = [model.decision_function(inputs) for model in self.models]
+        odds = []
+        for model in self.models:
+            with _processors.predicting(model, inputs.size):
+                odds.append(model.decision_function(inputs))
         return special.expit(np.mean(odds, axis=0))
 
 

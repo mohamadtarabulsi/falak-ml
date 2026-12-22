@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 from sklearn import metrics
 
+from falak_ml.forecast import _processors
+
 TASKS = ("binary", "multiclass", "regression")
 _MOST_CLASSES = 10
 
@@ -162,13 +164,13 @@ class Answers:
 
     def predict(self, model, inputs: pd.DataFrame) -> np.ndarray:
         """Returns one column per class, or one column of numbers."""
-        if not self.classes:
-            return np.asarray(model.predict(inputs), float).reshape(-1, 1)
+        with _processors.predicting(model, inputs.size):
+            if not self.classes:
+                return np.asarray(model.predict(inputs), float).reshape(-1, 1)
+            likely = model.predict_proba(inputs)
         chances = np.zeros((len(inputs), len(self.labels)))
         # A small training fold can miss a rare class.
-        chances[:, np.asarray(model.classes_, int)] = model.predict_proba(
-            inputs
-        )
+        chances[:, np.asarray(model.classes_, int)] = likely
         return chances
 
     def name(self, chances: np.ndarray) -> np.ndarray:

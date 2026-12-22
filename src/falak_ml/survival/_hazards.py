@@ -12,6 +12,7 @@ from sklearn import base
 from sklearn import pipeline
 from sklearn.utils import validation
 
+from falak_ml.forecast import _processors
 from falak_ml.survival import _periods
 
 _TIME = "(period)"
@@ -81,9 +82,9 @@ class DiscreteTime(base.BaseEstimator):
             part = inputs.iloc[start : start + size]
             rows = np.repeat(np.arange(len(part)), count)
             periods = np.tile(np.arange(count), len(part))
-            chances = self.classifier_.predict_proba(
-                _lines(part, rows, periods)
-            )[:, 1]
+            lines = _lines(part, rows, periods)
+            with _processors.predicting(self.classifier_, lines.size):
+                chances = self.classifier_.predict_proba(lines)[:, 1]
             curves[start : start + size] = self.periods_.survival(
                 chances.reshape(len(part), count), times
             )

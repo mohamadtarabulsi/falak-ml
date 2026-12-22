@@ -9,6 +9,7 @@ from typing import Any, TYPE_CHECKING
 
 from falak_ml import _arrays
 from falak_ml.forecast import (
+    _forest_steps,
     _polars_bands,
     _polars_calendar,
     _polars_tail,
@@ -208,10 +209,9 @@ class PolarsFitted:
                 values = polars_callbacks.inputs(
                     before_predict, rows, self.feature_names
                 )
-                key = lead if strategy == "direct" else 1
-                prediction = _arrays.numeric(
-                    fitted[key].predict(values), (rows.height,), "prediction"
-                )
+                learner = fitted[lead if strategy == "direct" else 1]
+                raw = _forest_steps.predict(learner, values)
+                prediction = _arrays.numeric(raw, (rows.height,), "prediction")
                 feedback = prediction
                 if after_predict is not None:
                     prediction, feedback = path.apply(

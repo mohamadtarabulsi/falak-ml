@@ -152,6 +152,9 @@
 - `auto_theta`, `fit_theta` and the theta member of `Predictor` now find a clear
   season in two or three cycles, for example in two years of monthly data.
   `legacy=True` keeps the test of version 0.7.
+- Forecasts with scikit-learn's boosted trees no longer wait for other programs
+  on a busy computer. On four processors with 30 programs waiting, one took 116
+  s before and 0.09 s now, with the same numbers.
 
 ## 0.7.0
 

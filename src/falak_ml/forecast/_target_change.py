@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 from sklearn import base
 
+from falak_ml.forecast import _forest_steps
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast.fitted import FittedRegression
@@ -51,7 +52,7 @@ class Change(base.RegressorMixin, base.BaseEstimator):
     def predict(self, design):
         """Adds the predicted changes to the last values."""
         design, last = self._relative(design)
-        return self.estimator_.predict(design) + last
+        return _forest_steps.predict(self.estimator_, design) + last
 
 
 def _columns(spec: features.Features) -> tuple[int, ...]:

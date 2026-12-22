@@ -10,6 +10,7 @@ from typing import Any, TYPE_CHECKING
 import numpy as np
 
 from falak_ml.forecast import (
+    _forest_steps,
     _horizon_features,
     polars_alignment,
     _pooled,
@@ -189,7 +190,7 @@ class Design:
             train = train if retain else None
             *_, last = self.models
             for name, estimator in self.models.items():
-                fitted[name][lead] = batch.fit(
+                fitted[name][lead] = learner = batch.fit(
                     estimator,
                     # Nothing reads the arrays after the last estimator.
                     preserve=retain or name != last,
@@ -201,7 +202,7 @@ class Design:
                             train,
                             lead,
                             name,
-                            fitted[name][lead].predict(batch.design.copy()),
+                            _forest_steps.predict(learner, batch.design.copy()),
                             stacked=self.plan.strategy == "stacked",
                         )
                     )

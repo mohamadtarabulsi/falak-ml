@@ -8,6 +8,7 @@ import dataclasses
 from typing import Any, TYPE_CHECKING
 
 from falak_ml.forecast import (
+    _forest_steps,
     _polars_bands,
     _validation,
     lag_transforms as lt,
@@ -148,7 +149,9 @@ class PreparedPolars:
                             train,
                             lead,
                             name,
-                            fitted[lead].predict(features.copy()),
+                            _forest_steps.predict(
+                                fitted[lead], features.copy()
+                            ),
                             stacked=plan.strategy == "stacked",
                         )
                     )

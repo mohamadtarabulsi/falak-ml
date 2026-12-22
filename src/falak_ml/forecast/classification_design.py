@@ -14,6 +14,7 @@ from sklearn.utils import validation
 from falak_ml.forecast import _class_categories as categories
 from falak_ml.forecast import _class_lags
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _processors
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
@@ -107,7 +108,8 @@ class Classifier:
         if self.estimator is None:
             output[:, self.active] = 1
         else:
-            values = self.estimator.predict_proba(matrix)
+            with _processors.predicting(self.estimator, matrix.size):
+                values = self.estimator.predict_proba(matrix)
             output[:, self.active] = metrics.probabilities(
                 values, len(current), len(self.active)
             )

@@ -89,9 +89,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`npts_samples`](../../src/falak_ml/forecast/npts.py#L101) | Builds a sampler with the same seasonal weighting as npts. |
 | [`patchtstfm_model`](../../src/falak_ml/forecast/patchtstfm.py#L242) | Returns the mean of IBM's trained distribution with constant tails. |
 | [`patchtstfm_quantiles`](../../src/falak_ml/forecast/patchtstfm.py#L255) | Returns native quantiles from PatchTST-FM's trained distribution. |
-| [`poisson_model`](../../src/falak_ml/forecast/count_regression.py#L174) | Fits a pooled conditional mean for nonnegative integer targets. |
-| [`poisson_quantiles`](../../src/falak_ml/forecast/count_regression.py#L196) | Inverts the Poisson CDF at each lead's fitted conditional mean. |
-| [`poisson_samples`](../../src/falak_ml/forecast/count_regression.py#L222) | Simulates recursive paths with independent Poisson innovations. |
+| [`poisson_model`](../../src/falak_ml/forecast/count_regression.py#L175) | Fits a pooled conditional mean for nonnegative integer targets. |
+| [`poisson_quantiles`](../../src/falak_ml/forecast/count_regression.py#L197) | Inverts the Poisson CDF at each lead's fitted conditional mean. |
+| [`poisson_samples`](../../src/falak_ml/forecast/count_regression.py#L223) | Simulates recursive paths with independent Poisson innovations. |
 | [`predict_proba`](../../src/falak_ml/forecast/classification.py#L322) | Returns only the next-horizon predictions of run_classification. |
 | [`prepare`](../../src/falak_ml/forecast/panel.py#L316) | Validates a regular panel before fitting or comparing forecasts. |
 | [`pretrained`](../../src/falak_ml/forecast/pretrained.py#L35) | Load a frozen multi-step projection without network access or fitting. |
