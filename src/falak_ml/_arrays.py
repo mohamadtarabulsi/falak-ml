@@ -44,6 +44,22 @@ def numeric(
     return result
 
 
+def ordered(groups: dict[tuple, np.ndarray]) -> dict[tuple, np.ndarray]:
+    """Orders groups by the first row of each label, one key after another.
+
+    The order pandas gives to groups with several keys depends on its version.
+    """
+    first = [{} for _ in next(iter(groups), ())]
+    for key, rows in groups.items():
+        for places, label in zip(first, key):
+            places[label] = min(places.get(label, rows[0]), rows[0])
+
+    def place(key: tuple) -> list[int]:
+        return [places[label] for places, label in zip(first, key)]
+
+    return {key: groups[key] for key in sorted(groups, key=place)}
+
+
 def in_range(*results: npt.ArrayLike) -> None:
     """Checks results of matrix products inside a np.errstate block.
 

@@ -137,11 +137,9 @@ def groups(rows: pd.DataFrame, by: tuple[str, ...]) -> dict:
     """Returns positions in forecast order, including the single global case."""
     if not by:
         return {(): np.arange(len(rows))}
-    keys = by[0] if len(by) == 1 else list(by)
-    grouping = rows.groupby(keys, sort=False, observed=True).indices
     return {
         key if isinstance(key, tuple) else (key,): indices
-        for key, indices in grouping.items()
+        for key, indices in scoring.positions(rows, by).items()
     }
 
 

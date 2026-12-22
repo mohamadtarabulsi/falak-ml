@@ -64,7 +64,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`granger`](../../src/falak_ml/forecast/diagnostics.py#L199) | Tests whether predictor lags improve a linear model of the target. |
 | [`historical_shap_values`](../../src/falak_ml/forecast/historical_shap.py#L103) | Explains forecasts across a holdout without refitting the estimators. |
 | [`interval_scores`](../../src/falak_ml/forecast/wis.py#L56) | Computes the weighted interval score (WIS) at each origin and lead. |
-| [`intervals`](../../src/falak_ml/forecast/scoring.py#L155) | Calibrates symmetric intervals from previously released forecast errors. |
+| [`intervals`](../../src/falak_ml/forecast/scoring.py#L156) | Calibrates symmetric intervals from previously released forecast errors. |
 | [`JointDetector`](../../src/falak_ml/forecast/incidents.py#L85) | A frozen multivariate distance and its held-out calibration scores. |
 | [`ModelTrial`](../../src/falak_ml/forecast/model_trial.py#L19) | Runs a new model beside the live one and says when to switch. |
 | [`neural_shap_values`](../../src/falak_ml/forecast/neural_shap.py#L78) | Attributes a neural point forecast to its observed and planned inputs. |
@@ -94,7 +94,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`sample_nll`](../../src/falak_ml/forecast/anomaly_scoring.py#L54) | Scores each released observation under a fitted forecast distribution. |
 | [`score_after_costs`](../../src/falak_ml/forecast/after_costs.py#L170) | Trades every model's forecasts and subtracts what the trades cost. |
 | [`score_alerts`](../../src/falak_ml/forecast/alerts.py#L133) | Scores only released decisions against independently released labels. |
-| [`scores`](../../src/falak_ml/forecast/scoring.py#L301) | Computes error and interval metrics by model and optional groups. |
+| [`scores`](../../src/falak_ml/forecast/scoring.py#L302) | Computes error and interval metrics by model and optional groups. |
 | [`shap_values`](../../src/falak_ml/forecast/shap_values.py#L165) | Computes interventional Shapley values for fitted point forecasts. |
 | [`Shapley`](../../src/falak_ml/forecast/shapley.py#L24) | Additive forecast breakdown in units of the target. |
 | [`shapley`](../../src/falak_ml/forecast/shapley.py#L174) | Explains individual forecasts using groups of input observations. |

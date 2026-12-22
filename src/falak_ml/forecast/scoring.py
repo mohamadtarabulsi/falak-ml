@@ -143,13 +143,14 @@ def positions(
     frame: pd.DataFrame, keys: tuple[str, ...]
 ) -> dict[Any, np.ndarray]:
     """Returns group positions even when column and index names overlap."""
-    return (
+    groups = (
         frame.reset_index(drop=True)
         .groupby(
             keys[0] if len(keys) == 1 else list(keys), sort=False, observed=True
         )
         .indices
     )
+    return groups if len(keys) == 1 else _arrays.ordered(groups)
 
 
 def intervals(

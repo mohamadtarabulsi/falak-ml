@@ -20,6 +20,7 @@ from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import published
+from falak_ml.forecast import scoring
 from falak_ml.survival import _reading
 from falak_ml.tables import _columns
 
@@ -144,3 +145,17 @@ def test_figures_match_series_whose_name_is_missing():
     ).assign(published_at=_DAYS[0])
     result = published.join_published(rows, figures, horizon=1)
     assert result["price"].tolist() == [2, 3]
+
+
+def test_groups_come_in_the_order_of_each_key():
+    rows = pd.DataFrame(
+        {"model": ["b", "a", "a", "b"], "unique_id": ["x", "y", "x", "y"]}
+    )
+    groups = scoring.positions(rows, ("model", "unique_id"))
+    assert list(groups) == [("b", "x"), ("b", "y"), ("a", "x"), ("a", "y")]
+    assert [places.tolist() for places in groups.values()] == [
+        [0],
+        [3],
+        [2],
+        [1],
+    ]
