@@ -79,9 +79,15 @@ Name a column yourself when a note is wrong.
 | `combine` | How to turn daily actuals into one for each week or month |
 
 Weekly forecasts can be checked against daily sales with `combine="sum"`, or
-`--combine sum` in the command. Weeks and months that the sales cover only in
-part are left out. The same option adds up sales that are split further than
-the forecasts, for example by product.
+`--combine sum` in the command. The same option adds up sales that are split
+further than the forecasts, for example by product.
+
+- A week or month that the sales of an item cover only in part is left out, for
+  example if one store reported late.
+- A week or month between the first and the last sale of an item counts as zero
+  if the file has no row for it, since most files list only what was sold.
+
+Notes at the end of the report say how often that happened.
 
 To compare forecasters, name a `model` column or pass several columns, such as
 `forecast=["Team", "System"]`. They are ranked on the targets that all of them
