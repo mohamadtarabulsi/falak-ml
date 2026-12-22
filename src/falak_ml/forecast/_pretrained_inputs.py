@@ -8,6 +8,7 @@ import numpy as np
 from numpy import typing as npt
 import pandas as pd
 
+from falak_ml.forecast import _pretrained_gaps
 from falak_ml.forecast import _pretrained_units
 from falak_ml.forecast import _regression_features
 
@@ -117,10 +118,9 @@ def read(
     panel = _regression_features.padded_panel(
         history, future, freq, use_known=True
     )
-    past = _past(history, panel.targets.shape, reads.past)
-    targets, center, scale = _pretrained_units.readable(
-        panel.targets, reads.least
-    )
+    targets = _pretrained_gaps.fill(history, panel.targets, freq)
+    past = _past(history, targets.shape, reads.past)
+    targets, center, scale = _pretrained_units.readable(targets, reads.least)
     return Inputs(
         targets,
         _units(panel.known, reads.least),

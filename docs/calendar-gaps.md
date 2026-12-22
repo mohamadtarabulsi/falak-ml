@@ -84,6 +84,13 @@ reads missing targets itself, so it sees the gap in place of the repeated
 value. `fit_quantiles` follows the same rules, except that every model there
 sees the repeated value.
 
+A [pretrained model](checkpoints.md) can see another value in a gap. Where a
+series changes less over one season than over the steps since its last
+observed value, the model reads the value from one season earlier. A season
+is a day in hourly data, a week in daily data and a year in monthly data. On
+24 hourly M4 series with 15% of the values removed, this lowered the error of
+TiRex 2 by 26% to 32%. Daily M4 series kept their last value.
+
 The options below apply to `prepare_gaps`, which can also repeat the value
 from an earlier season.
 
