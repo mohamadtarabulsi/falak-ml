@@ -160,6 +160,9 @@ With several GPUs, `hub_model(..., devices="all")`
   to the origin and without future values. By default each target is
   forecast independently. See
   [sharing information across series](#share-information-across-series).
+- Chronos-3 needs `chronos-forecasting` 3.0.0 or newer. With an older version
+  the first forecast stops, names both versions and says what to install. The
+  other families also run with version 2.
 - For daily or coarser data, Chronos-3 averages in a forecast of the first
   differences of each trending series, as its own data frame method does.
 - Pass `fast=True` to use 16-bit weights and read each series once instead of

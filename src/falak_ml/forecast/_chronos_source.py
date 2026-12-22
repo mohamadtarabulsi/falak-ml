@@ -100,6 +100,16 @@ def dependencies() -> tuple[Any, Any]:
     return provider, torch
 
 
+def _check_package(provider: Any, family: str) -> None:
+    """Explains a package that is older than the checkpoint's family."""
+    found = getattr(provider, "__version__", "unknown")
+    if family == "Chronos3Pipeline" and re.match(r"[0-2]\.", found):
+        raise ImportError(
+            "Chronos-3 needs chronos-forecasting 3.0.0 or newer, but "
+            f"{found} is installed. Install 'falak-ml[chronos]' to update it."
+        )
+
+
 def half_precision(torch: Any, device: str) -> bool:
     """Returns whether the hardware runs 16-bit weights without emulation."""
     if device == "cuda":
@@ -129,6 +139,7 @@ def load(
             )
         )
     family = inspect_checkpoint(folder)
+    _check_package(provider, family)
     pipeline = provider.BaseChronosPipeline.from_pretrained(
         folder,
         use_safetensors=True,

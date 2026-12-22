@@ -148,6 +148,50 @@ def test_pinned_loading(tmp_path: pathlib.Path) -> None:
     assert pipeline is loader.return_value
 
 
+def _load_with(version: str | None, folder: pathlib.Path) -> mock.Mock:
+    """Loads a local checkpoint through a package of the given version."""
+    provider = mock.Mock()
+    if version is not None:
+        provider.__version__ = version
+    _chronos_source.load(provider, folder, None, "cpu")
+    return provider.BaseChronosPipeline.from_pretrained
+
+
+def test_old_package_for_new_checkpoint(tmp_path: pathlib.Path) -> None:
+    """Names both versions, as Transformers would blame itself instead."""
+    three = dict(
+        chronos_pipeline_class="Chronos3Pipeline",
+        model_type="chronos3",
+        architectures=["Chronos3Model"],
+    )
+    _checkpoint(tmp_path, **three)
+    needed = "chronos-forecasting 3.0.0 or newer, but 2.3.2 is installed"
+    with pytest.raises(ImportError, match=needed) as caught:
+        _load_with("2.3.2", tmp_path)
+    assert "Install 'falak-ml[chronos]'" in str(caught.value)
+    # Later releases, development builds and copies without a version run.
+    for version in ("3.0.0", "3.1.0.dev0", "10.0.0", "unknown", None):
+        _load_with(version, tmp_path).assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "family, architecture",
+    [
+        ("ChronosPipeline", "T5ForConditionalGeneration"),
+        ("ChronosBoltPipeline", "ChronosBoltModelForForecasting"),
+        ("Chronos2Pipeline", "Chronos2Model"),
+    ],
+)
+def test_old_package_for_old_checkpoint(
+    tmp_path: pathlib.Path, family: str, architecture: str
+) -> None:
+    """Version 2 reads every family that it was released with."""
+    _checkpoint(
+        tmp_path, chronos_pipeline_class=family, architectures=[architecture]
+    )
+    _load_with("2.3.2", tmp_path).assert_called_once()
+
+
 @pytest.mark.parametrize(
     "updates, message",
     [
