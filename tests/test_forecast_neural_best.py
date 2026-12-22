@@ -77,6 +77,29 @@ def test_stop_at_target(panel, tmp_path):
     _check_archive(path, fitted, panel)
 
 
+def test_a_reached_target_ends_every_restart(panel, tmp_path):
+    """Starting a finished script again must not train further."""
+    path = tmp_path / "state.npz"
+    first = _recipe().fit(panel, callbacks=[lambda event: event.epoch < 3])
+    target = min(first.training.validation_mae)
+    fits = [
+        _recipe().fit(
+            panel,
+            checkpoint=path,
+            resume="auto",
+            callbacks=[StopAtMAE(target)],
+        )
+        for _ in range(3)
+    ]
+    assert fits[0].training.epochs_run == 3
+    assert fits[0].training.stopped_by == "callback"
+    assert fits[2].training == fits[1].training == fits[0].training
+    lower = _recipe().fit(
+        panel, checkpoint=path, resume=True, callbacks=[StopAtMAE(0)]
+    )
+    assert lower.training.epochs_run == 6
+
+
 def test_observer_reads_only_best(panel, tmp_path):
     """The archive tracks strict improvements even below the patience delta."""
     path = tmp_path / "serving.npz"

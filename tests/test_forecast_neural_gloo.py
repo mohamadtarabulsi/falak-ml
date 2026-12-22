@@ -150,10 +150,16 @@ def _recover(rank, folder):
     options = forecast.TrainingOptions(distributed=True)
     path = folder / "recover.npz"
     best = folder / "best.npz"
-    controls = dict(training_options=options, checkpoint=path)
+    # The same call starts the fit and continues it, best file included.
+    controls = dict(
+        training_options=options,
+        checkpoint=path,
+        best_checkpoint=best,
+        resume="auto",
+    )
     first = dataclasses.replace(recipe, epochs=1)
     first.fit(panel, **controls)
-    recovered = recipe.fit(panel, resume=True, best_checkpoint=best, **controls)
+    recovered = recipe.fit(panel, **controls)
     expected = recipe.fit(panel, training_options=options)
     assert recovered.training == expected.training
     for fitted in (recovered, forecast.load_neural(best)):

@@ -77,7 +77,7 @@ factory names. The file does not import modules or store Python code.
 Supply the same factories to `load_neural` and keep their source and versions
 with the deployment. `Predictor.save` stores the [whole network and its
 code](persistence.md#save-any-model) instead. A name match cannot detect an implementation change.
-For interrupted runs, use the same recipe with `checkpoint=path, resume=True`.
+For interrupted runs, use the same recipe with `checkpoint=path, resume="auto"`.
 
 Factories must support construction on the PyTorch meta device during load.
 Use float32 parameters and persistent float32 buffers only. Keep all learned

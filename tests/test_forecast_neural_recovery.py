@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Interrupts neural training in several ways and continues from its files."""
 
+import errno
+import functools
 import json
 import os
 import pathlib
@@ -34,7 +36,7 @@ def savez(stream, **arrays):
     getattr(stream, "flush", int)()
     os._exit(9)
 np.savez = savez
-case.train(sys.argv[2], best_checkpoint=os.path.join(sys.argv[2], "best.npz"))
+case.train(sys.argv[2])
 """
 
 
@@ -68,10 +70,15 @@ def _recipe(**options):
     return forecast.neural("mlp", **(settings | options))
 
 
-def train(folder, **options):
-    """Fits the test model with a recovery file in this folder."""
-    path = pathlib.Path(folder, "last.npz")
-    return _recipe().fit(_panel(), checkpoint=path, **options)
+def train(folder):
+    """Starts the fit in this folder or continues it, as one script would."""
+    folder = pathlib.Path(folder)
+    return _recipe().fit(
+        _panel(),
+        checkpoint=folder / "last.npz",
+        best_checkpoint=folder / "best.npz",
+        resume="auto",
+    )
 
 
 def _killed(folder, write):
@@ -91,27 +98,111 @@ def _same(first, second):
     )
 
 
-@pytest.mark.parametrize(
-    ("write", "files"),
-    [
-        # The first epoch writes last.npz and then best.npz.
-        (2, {"last.npz"}),
-        (3, {"best.npz", "last.npz"}),
-    ],
-)
-def test_kill_during_a_write(write, files, tmp_path):
-    """Both files stay complete and the next start removes the torn one."""
+def test_the_same_script_survives_kills(tmp_path):
+    """Files stay complete and each new start removes the torn one."""
     pytest.importorskip("torch")
-    _killed(tmp_path, write)
-    names = {item.name for item in tmp_path.iterdir()}
-    assert files < names
-    assert len(names - files) == 1
-    (tmp_path / "best.npz").unlink(missing_ok=True)
-    best = tmp_path / "best.npz"
-    resumed = train(tmp_path, resume=True, best_checkpoint=best)
-    _same(resumed, _recipe().fit(_panel()))
+    # An epoch writes last.npz and then best.npz if it was the best so far.
+    # A resumed fit starts by writing best.npz.
+    for write, files in (
+        (2, {"last.npz"}),
+        (2, {"best.npz", "last.npz"}),
+    ):
+        _killed(tmp_path, write)
+        names = {item.name for item in tmp_path.iterdir()}
+        assert files < names
+        assert len(names - files) == 1
+        torn = tmp_path / (names - files).pop()
+        os.utime(torn, (0, torn.stat().st_mtime - 90))
+    finished = train(tmp_path)
+    _same(finished, _recipe().fit(_panel()))
     names = {item.name for item in tmp_path.iterdir()}
     assert names == {"best.npz", "last.npz"}
+    loaded = forecast.load_neural(tmp_path / "best.npz")
+    pd.testing.assert_frame_equal(
+        loaded.predict(_panel(), horizon=3),
+        finished.predict(_panel(), horizon=3),
+        check_exact=True,
+    )
+
+
+def test_resume_needs_a_file_unless_automatic(tmp_path):
+    pytest.importorskip("torch")
+    path = tmp_path / "last.npz"
+    for value in ("yes", 1, None):
+        with pytest.raises(ValueError, match="resume must be True, False or"):
+            _recipe().fit(_panel(), checkpoint=path, resume=value)
+    with pytest.raises(ValueError, match="resume needs a checkpoint path"):
+        _recipe().fit(_panel(), resume="auto")
+    with pytest.raises(FileNotFoundError, match="last.npz. With resume='auto'"):
+        _recipe().fit(_panel(), checkpoint=path, resume=True)
+    train(tmp_path)
+    with pytest.raises(FileExistsError, match="last.npz exists. Use resume="):
+        _recipe().fit(_panel(), checkpoint=path)
+
+
+def test_best_checkpoint_of_another_fit_is_kept(tmp_path):
+    """Resuming replaces only the file that this fit wrote."""
+    pytest.importorskip("torch")
+    paths = {
+        "checkpoint": tmp_path / "last.npz",
+        "best_checkpoint": tmp_path / "best.npz",
+    }
+    other = _recipe(epochs=1, hidden_size=4).fit(_panel())
+    other.save(paths["best_checkpoint"])
+    for content in (paths["best_checkpoint"].read_bytes(), b"notes"):
+        paths["best_checkpoint"].write_bytes(content)
+        with pytest.raises(FileExistsError, match="new best_checkpoint"):
+            _recipe().fit(_panel(), **paths, resume="auto")
+        _recipe(epochs=1).fit(_panel(), checkpoint=paths["checkpoint"])
+        with pytest.raises(FileExistsError, match="doesn't come from this fit"):
+            _recipe().fit(_panel(), **paths, resume="auto")
+        assert paths["best_checkpoint"].read_bytes() == content
+        paths["checkpoint"].unlink()
+
+
+@pytest.mark.parametrize("change", ["values", "optimizer", "nothing"])
+def test_best_checkpoint_tells_equal_recipes_apart(change, tmp_path):
+    """The same recipe and dates can still belong to two fits."""
+    torch = pytest.importorskip("torch")
+    best = tmp_path / "best.npz"
+    _recipe().fit(
+        _panel(), checkpoint=tmp_path / "other.npz", best_checkpoint=best
+    )
+    content = best.read_bytes()
+    data, mine = _panel(), {"checkpoint": tmp_path / "last.npz"}
+    if change == "values":
+        data["y"] *= 2
+    elif change == "optimizer":
+        solver = functools.partial(torch.optim.SGD, momentum=0.5)
+        mine["training_options"] = forecast.TrainingOptions(optimizer=solver)
+    _recipe(epochs=1).fit(data, **mine)
+    resume = {"best_checkpoint": best, "resume": True}
+    if change == "nothing":
+        # Patience and the number of epochs may change.
+        _recipe(epochs=5, patience=5).fit(data, **mine, **resume)
+        assert best.read_bytes() != content
+        return
+    with pytest.raises(FileExistsError, match="doesn't come from this fit"):
+        _recipe().fit(data, **mine, **resume)
+    assert best.read_bytes() == content
+
+
+def test_best_checkpoint_of_an_earlier_version_is_replaced(tmp_path):
+    """Those files don't name their fit, so the recipe decides."""
+    pytest.importorskip("torch")
+    paths = {
+        "checkpoint": tmp_path / "last.npz",
+        "best_checkpoint": tmp_path / "best.npz",
+    }
+    first = _recipe(epochs=1).fit(_panel(), **paths)
+    first.save(paths["best_checkpoint"])
+    finished = _recipe().fit(_panel(), **paths, resume=True)
+    pd.testing.assert_frame_equal(
+        forecast.load_neural(paths["best_checkpoint"]).predict(
+            _panel(), horizon=3
+        ),
+        finished.predict(_panel(), horizon=3),
+    )
 
 
 @pytest.mark.parametrize("argument", ["checkpoint", "best_checkpoint"])
@@ -135,6 +226,30 @@ def test_missing_folder(argument, kind, monkeypatch, tmp_path):
         recipe.fit(data, **{argument: path})
 
 
+def test_file_that_another_process_writes_stays(tmp_path):
+    """Two starts of one script must not take each other's files away."""
+    pytest.importorskip("torch")
+    busy = tmp_path / "last.npz.0123abcd.partial"
+    busy.touch()
+    train(tmp_path)
+    assert busy.exists()
+
+
+def test_finished_fit_opens_where_nothing_can_be_written(tmp_path, monkeypatch):
+    """A colleague can read the model of a shared, finished checkpoint."""
+    pytest.importorskip("torch")
+    path = tmp_path / "last.npz"
+    finished = _recipe().fit(_panel(), checkpoint=path)
+
+    def touch(self):
+        raise PermissionError(errno.EACCES, "Permission denied", str(self))
+
+    monkeypatch.setattr(pathlib.Path, "touch", touch)
+    _same(_recipe().fit(_panel(), checkpoint=path, resume=True), finished)
+    with pytest.raises(PermissionError, match="denied. Choose another path"):
+        _recipe(epochs=5).fit(_panel(), checkpoint=path, resume=True)
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no umask")
 @pytest.mark.parametrize("mask", [0o022, 0o077])
 def test_files_follow_the_umask(mask, tmp_path):
@@ -142,7 +257,7 @@ def test_files_follow_the_umask(mask, tmp_path):
     pytest.importorskip("torch")
     before = os.umask(mask)
     try:
-        train(tmp_path, best_checkpoint=tmp_path / "best.npz")
+        train(tmp_path)
     finally:
         os.umask(before)
     for name in ("best.npz", "last.npz"):

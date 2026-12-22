@@ -351,7 +351,7 @@ def save(fitted, network, path, version):
     )
 
 
-def save_weights(recipe, fields, cutoff, state, path, version=VERSION):
+def save_weights(recipe, fields, cutoff, state, path, version=VERSION, **more):
     """Writes CPU tensors without requiring a second network instance."""
     encoded = json.dumps(
         {
@@ -361,6 +361,7 @@ def save_weights(recipe, fields, cutoff, state, path, version=VERSION):
             "known": fields.known,
             "fields": dataclasses.asdict(fields),
             "cutoff": cutoff.isoformat(),
+            **more,
         }
     )
     weights = {key: value.numpy() for key, value in state.items()}

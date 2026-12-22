@@ -107,7 +107,8 @@ the recovery file and, when requested, the best validation model. Every
 worker reads the checkpoint on resume. Falak checks that workers recovered
 the same model, optimizer, shuffle state and epoch history before the next
 update. When using local copies, distribute the latest rank-zero file
-before each restart. Use a new `best_checkpoint` path on every fit.
+before each restart. With `resume="auto"` one script can start the fit and
+continue it, and it keeps its `best_checkpoint` path.
 
 The recovery format also works with `fit_from_store` and single-worker
 training. Keep the data, releases, weights and recipe unchanged except for

@@ -33,7 +33,7 @@ class Trainable(windows.Recipe):
         validation_weight: str | None = None,
         checkpoint: str | os.PathLike[str] | None = None,
         best_checkpoint: str | os.PathLike[str] | None = None,
-        resume: bool = False,
+        resume: bool | str = False,
         callbacks: neural_training.Callbacks = (),
         training_options: neural_training.TrainingOptions | None = None,
     ) -> FittedNeural:
@@ -53,8 +53,10 @@ class Trainable(windows.Recipe):
             validation_weight: Independent target weight column in
                 validation_data. Defaults to uniform validation weights.
             checkpoint: Write recoverable training state here each epoch.
-            best_checkpoint: New path for the lowest-MAE inference archive.
+            best_checkpoint: Path for the lowest-MAE inference archive. It
+                must be new, unless resume continues the fit that wrote it.
             resume: Continue from checkpoint up to the total epoch budget.
+                "auto" starts a new fit if that file doesn't exist yet.
             callbacks: Epoch observers. Return False to stop after saving.
             training_options: Custom training components for this fit only.
 
@@ -141,7 +143,7 @@ class Trainable(windows.Recipe):
         *,
         checkpoint: str | os.PathLike[str] | None = None,
         best_checkpoint: str | os.PathLike[str] | None = None,
-        resume: bool = False,
+        resume: bool | str = False,
         callbacks: neural_training.Callbacks = (),
         training_options: neural_training.TrainingOptions | None = None,
     ) -> FittedNeural:

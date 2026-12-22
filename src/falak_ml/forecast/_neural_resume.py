@@ -274,7 +274,8 @@ class Session:
 
     def claim(self) -> None:
         """Checks before training that this process can save its state."""
-        if self.path is not None:
+        # A finished fit only reads its checkpoint.
+        if self.path is not None and self.running:
             files.claim(self.path, "checkpoint")
 
     def start(
@@ -282,26 +283,46 @@ class Session:
         frame: pd.DataFrame,
         freq: str,
         checkpoint: str | os.PathLike[str] | None,
-        resume: bool,
+        resume: bool | str,
         callbacks: training.Callbacks = (),
         initial: nn.Module | None = None,
     ) -> None:
         """Opens a fresh checkpoint path or verifies existing training state."""
         self.callbacks = training.listeners(callbacks)
-        if not self.recipe.validation_windows and any(
-            isinstance(fn, training.StopAtMAE) for fn in self.callbacks
-        ):
+        targets = training.targets(self.callbacks)
+        if targets and not self.recipe.validation_windows:
             raise ValueError("StopAtMAE requires validation_windows > 0")
-        if not isinstance(resume, bool) or (resume and checkpoint is None):
-            raise ValueError("resume must be boolean and needs a checkpoint")
+        if not (isinstance(resume, bool) or resume == "auto"):
+            raise ValueError("resume must be True, False or 'auto'")
         if checkpoint is None:
+            if resume:
+                raise ValueError("resume needs a checkpoint path")
             return
         self.path = pathlib.Path(checkpoint)
         self.identity = signatures.identify(self.recipe, frame, freq, initial)
+        if self._exists(resume):
+            self._continue()
+            reached = min(self.scores, default=math.inf)
+            self.stopped = any(reached <= fn.threshold for fn in targets)
+
+    def _exists(self, resume: bool | str) -> bool:
+        """Looks for the file, refusing to replace or to miss one."""
+        if not self.path.exists():
+            if resume is True:
+                raise FileNotFoundError(
+                    f"There is no checkpoint {self.path}. With resume='auto' "
+                    "the fit starts from scratch if the file is missing."
+                )
+            return False
         if not resume:
-            if self.path.exists():
-                raise FileExistsError("Use resume=True or a new checkpoint")
-            return
+            raise FileExistsError(
+                f"The checkpoint {self.path} exists. Use resume=True or "
+                "resume='auto' to continue it, or a new path."
+            )
+        return True
+
+    def _continue(self) -> None:
+        """Restores the state of the same fit or names what changed."""
         with files.reading(self.path) as arrays:
             metadata = json.loads(arrays["metadata"].item())
             changes = self.identity.changes(metadata)

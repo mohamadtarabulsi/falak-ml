@@ -60,7 +60,9 @@ def _supervise(group: processes.Group, callbacks):
 def _launch(devices, recipe, args, kwargs):
     """Runs the same training call on every device and returns one result."""
     callbacks = neural_training.listeners(kwargs.get("callbacks", ()))
-    kwargs = kwargs | {"callbacks": bool(callbacks)}
+    # A process checks targets itself when it continues a stopped fit.
+    targets = neural_training.targets(callbacks)
+    kwargs = kwargs | {"callbacks": (bool(callbacks), targets)}
     with tempfile.TemporaryDirectory(prefix="falak-train-") as folder:
         try:
             _pack((recipe, args, kwargs), pathlib.Path(folder))

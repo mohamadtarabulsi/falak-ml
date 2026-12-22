@@ -91,7 +91,7 @@ class FineTuningMixin:
         min_lr: float = 0.0,
         checkpoint: str | os.PathLike[str] | None = None,
         best_checkpoint: str | os.PathLike[str] | None = None,
-        resume: bool = False,
+        resume: bool | str = False,
         callbacks: neural_training.Callbacks = (),
         training_options: neural_training.TrainingOptions | None = None,
     ) -> FittedNeural:
@@ -118,8 +118,10 @@ class FineTuningMixin:
             lr_factor: Multiplier for step and plateau.
             min_lr: Learning rate floor.
             checkpoint: Save the latest complete update epoch to this path.
-            best_checkpoint: New path for the lowest-MAE inference archive.
-            resume: Resume the same update from the original parent model.
+            best_checkpoint: Path for the lowest-MAE inference archive. It
+                must be new, unless resume continues the fit that wrote it.
+            resume: Resume the same update from the original parent model, or
+                "auto" to start it if the checkpoint doesn't exist yet.
             callbacks: Epoch observers. Return False to stop after saving.
             training_options: Custom training components for this fit only.
 

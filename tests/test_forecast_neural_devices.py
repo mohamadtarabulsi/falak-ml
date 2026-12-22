@@ -123,6 +123,22 @@ def test_resume_and_saved_model_match_one_device(tmp_path):
         )
 
 
+def test_a_reached_target_ends_a_restart(tmp_path):
+    """The processes know the target although the callbacks run here."""
+    recipe = _recipe(epochs=2)
+    state = tmp_path / "state.npz"
+    first = dataclasses.replace(recipe, epochs=1)
+    first = first.fit(_panel(), checkpoint=state)
+    again = _spread(recipe).fit(
+        _panel(),
+        checkpoint=state,
+        resume=True,
+        callbacks=[forecast.StopAtMAE(100)],
+    )
+    assert again.training.stopped_by == "callback"
+    assert again.training.validation_mae == first.training.validation_mae
+
+
 @dataclasses.dataclass
 class _Trouble:
     """A loss that fails in the second training process only."""

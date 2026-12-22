@@ -78,22 +78,23 @@ predictions = selected.predict(history, horizon=7)
 print(predictions)
 ```
 
-`StopAtMAE` stops at the first new epoch whose validation MAE meets or
-beats the threshold. Both this callback and `best_checkpoint` require
+`StopAtMAE` stops at the first epoch whose validation MAE meets or beats the
+threshold. A resumed fit that has reached it trains no further. Both this callback and `best_checkpoint` require
 positive `validation_windows`. Only training windows update the weights.
 The [chronological split and release rules](neural-weights.md) also apply
 when validation has separate target weights. The selected model uses the
 validation labels for epoch selection. Evaluate it on the later test week.
 
-For `neural().fit`, `fit_from_dataset` and `fine_tune`, choose a fresh
+For `neural().fit`, `fit_from_dataset` and `fine_tune`, choose a new
 `best_checkpoint` path on a local filesystem that supports hard links
 and atomic replacement. The first completed validation epoch publishes
 an inference archive. Every strictly lower MAE replaces it, including
 small gains below `min_delta`. Callbacks can load it immediately. It
 contains the same weights and release cutoff as saving the selected
 model, without optimizer state or training logs. Keep a separate
-`checkpoint` for recovery. When resuming, pass a new `best_checkpoint`
-path to publish the incumbent before further updates.
+`checkpoint` for recovery. A resumed fit replaces the `best_checkpoint` file
+that it wrote before. It starts by publishing the best epoch so far. A file
+from another fit stays untouched and Falak stops with an error.
 
 ## Fit a larger effective batch
 
@@ -173,6 +174,31 @@ the loss are at fault, and a lower rate would not help.
   propagates immediately. Callbacks receive immutable measurements and
   are never serialized.
 
+## Run the same script again after an interruption
+
+With `resume="auto"` one script covers the first start and every restart. It
+begins a new fit if the checkpoint doesn't exist and continues the fit if it
+does. Use it for jobs that a scheduler may stop at any time.
+
+```python
+from falak_ml import forecast
+
+recipe = forecast.neural(
+    "gru", context=14, block_size=7, epochs=3, validation_windows=2,
+)
+for start in range(2):  # As if a scheduler started the script twice.
+    model = recipe.fit(
+        "examples/daily.csv", checkpoint="nightly-last.npz",
+        best_checkpoint="nightly-best.npz", resume="auto",
+    )
+    print(model.training.epochs_run)
+```
+
+The first start trains three epochs. The second finds them in the checkpoint,
+trains nothing and returns the same model. A fit that stopped by `patience` or
+`StopAtMAE` stays finished too. If your own callback ended the fit, a restart
+goes on training, since the file doesn't store the reason.
+
 ## Resume from the right state
 
 Use a fresh checkpoint path in an existing folder for each fit. Falak checks
@@ -180,7 +206,8 @@ before training that it can write there. The file records the latest
 optimizer, shuffle and model state alongside the best weights. A trained
 forecaster uses the selected weights for inference. To resume, repeat
 the original fit with the same data, releases, features, recipe and
-checkpoint path. Set `resume=True`. You can change callbacks, increase
+checkpoint path. Set `resume=True`, which stops with an error if the file is
+missing, or `resume="auto"`. You can change callbacks, increase
 the epoch budget, change `patience` or change device. A fit that stopped
 early continues if you raise `patience` or leave it out. Falak recounts the
 earlier scores under the new rule, so a larger `patience` gives the same
@@ -195,8 +222,8 @@ Older checkpoints lack training losses, so their prior entries appear as
 
 Falak writes each file under a neighboring name that ends in `.partial` and
 renames it once it is complete. If the process is killed during a write, the
-last complete file stays, and the next fit with that path removes the torn
-one. The files get the usual permissions of new files, so a colleague can
+last complete file stays. Later fits with that path remove the torn one once
+it is a minute old. The files get the usual permissions of new files, so a colleague can
 read a checkpoint in a shared folder if your umask allows it.
 
 For a new update with `fitted.fine_tune`, supply the schedule, validation

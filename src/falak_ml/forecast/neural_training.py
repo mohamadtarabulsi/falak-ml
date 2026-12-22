@@ -93,6 +93,11 @@ def listeners(
     return result
 
 
+def targets(callbacks: Callbacks) -> tuple[StopAtMAE, ...]:
+    """Picks the callbacks that stop at a validation MAE."""
+    return tuple(fn for fn in callbacks if isinstance(fn, StopAtMAE))
+
+
 def notify(callbacks: Callbacks, event: Epoch) -> bool:
     """Runs every observer in order. An explicit False requests a stop."""
     stopped = False

@@ -70,7 +70,7 @@ class _Joint(ForecasterBase):
         validation_data: DataSource | None = None,
         validation_weight: str | None = None,
         checkpoint: str | os.PathLike[str] | None = None,
-        resume: bool = False,
+        resume: bool | str = False,
         callbacks: neural_training.Callbacks = (),
     ) -> FittedJointNeural:
         """Fits a joint model on the common released history.
@@ -84,6 +84,9 @@ class _Joint(ForecasterBase):
         validation_windows * block_size dates. Each weight argument names
         a column in its own frame. Joint densities need a single training
         weight per date. Validation MAE accepts per-component costs.
+
+        Set resume to continue the fit saved in checkpoint, or to "auto" to
+        start a new one if that file doesn't exist yet.
         """
         grid, frame, schema, key = weights.training(
             data,
@@ -218,7 +221,7 @@ class FittedJointNeural(windows.RollMixin, ForecasterBase):
         validation_data: DataSource | None = None,
         validation_weight: str | None = None,
         checkpoint: str | os.PathLike[str] | None = None,
-        resume: bool = False,
+        resume: bool | str = False,
         callbacks: neural_training.Callbacks = (),
     ) -> FittedJointNeural:
         """Updates a copy of the joint model, keeping its input vocabulary.

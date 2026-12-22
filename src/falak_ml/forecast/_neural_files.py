@@ -15,6 +15,8 @@ import numpy as np
 import torch
 
 _DIGITS = 8
+# A writer touches its file all the time. After this many seconds it is dead.
+_ABANDONED = 60.0
 
 
 @contextlib.contextmanager
@@ -31,22 +33,31 @@ def partial(path: pathlib.Path) -> abc.Iterator[pathlib.Path]:
         name.unlink(missing_ok=True)
 
 
-def claim(path: pathlib.Path, argument: str) -> None:
-    """Prepares a path for later writes, or says now why they would fail.
-
-    Also removes partial files of a process that was killed while writing.
-    """
+def _sweep(path: pathlib.Path, now: float) -> None:
+    """Removes partial files of processes that were killed while writing."""
     code = "?" * _DIGITS
-    pattern = f"{glob.escape(path.name)}.{code}.partial"
+    for leftover in path.parent.glob(
+        f"{glob.escape(path.name)}.{code}.partial"
+    ):
+        # Another process may still write, and finish at any moment.
+        with contextlib.suppress(FileNotFoundError):
+            if now - leftover.stat().st_mtime > _ABANDONED:
+                leftover.unlink()
+
+
+def claim(path: pathlib.Path, argument: str) -> None:
+    """Prepares a path for later writes, or says now why they would fail."""
     try:
-        for leftover in path.parent.glob(pattern):
-            leftover.unlink(missing_ok=True)
         with partial(path) as name:
             name.touch()
+            # The clock of a network folder can differ from this machine's.
+            _sweep(path, name.stat().st_mtime)
     except OSError as error:
+        missing = isinstance(error, FileNotFoundError)
+        advice = "Create that folder or choose" if missing else "Choose"
         raise type(error)(
             f"Cannot write {argument} to {path.parent}: {error.strerror}. "
-            "Create that folder or choose another path."
+            f"{advice} another path."
         ) from error
 
 

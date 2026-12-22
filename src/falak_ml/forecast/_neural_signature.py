@@ -98,11 +98,15 @@ def _add_weights(digest, network: nn.Module) -> None:
         digest.update(value.detach().cpu().contiguous().numpy())
 
 
+# Settings that decide when to stop but not what is learned.
+_STOPPING = {"patience", "min_delta"}
+
+
 def _stopping(settings: dict) -> set[str]:
-    """Names settings that decide when to stop but not what is learned."""
+    """Names the settings that a resumed run may change."""
     if settings.get("lr_schedule") == "plateau":
-        return {"patience"}
-    return {"patience", "min_delta"}
+        return _STOPPING - {"min_delta"}
+    return _STOPPING
 
 
 def _difference(name: str, before: dict, now: dict) -> str:
@@ -161,6 +165,14 @@ class Identity:
 
     signature: str
     record: dict
+
+    @property
+    def code(self) -> str:
+        """Returns one digest of all that a resumed run has to repeat."""
+        settings = self.record["settings"].items()
+        kept = {key: value for key, value in settings if key not in _STOPPING}
+        text = json.dumps(self.record | {"settings": kept}, sort_keys=True)
+        return hashlib.sha256(text.encode()).hexdigest()
 
     def changes(self, metadata: dict) -> list[str]:
         """Names every part that differs from a stored training state.

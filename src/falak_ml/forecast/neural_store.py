@@ -129,7 +129,7 @@ def fit_from_store(
     sample_weight: str | None = None,
     validation_weight: str | None = None,
     checkpoint: str | os.PathLike[str] | None = None,
-    resume: bool = False,
+    resume: bool | str = False,
     best_checkpoint: str | os.PathLike[str] | None = None,
     callbacks: neural_training.Callbacks = (),
     training_options: neural_training.TrainingOptions | None = None,
@@ -148,7 +148,8 @@ def fit_from_store(
         sample_weight: Training weight column for per-target losses.
         validation_weight: Validation weight column for held-out MAE.
         checkpoint: Path to store resumable training state.
-        resume: Restore a checkpoint for the same ordered snapshot.
+        resume: Restore a checkpoint for the same ordered snapshot, or "auto"
+            to start a new fit if that file doesn't exist yet.
         best_checkpoint: Path to save the selected inference model.
         callbacks: Epoch observers or stopping rules.
         training_options: Optimization controls, including CPU workers.

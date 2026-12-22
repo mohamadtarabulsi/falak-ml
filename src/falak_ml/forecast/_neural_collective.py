@@ -126,7 +126,8 @@ class Team:
         )
         digest.update(repr((recipe.epochs, names, network.layout)).encode())
         writers = (session.path is not None, best is not None)
-        digest.update(repr((writers, session.epochs)).encode())
+        state = (writers, session.epochs, session.stopped)
+        digest.update(repr(state).encode())
         if session.epochs:
             # Identical current weights do not imply identical Adam moments,
             # stopping histories, best models, or next window permutations.

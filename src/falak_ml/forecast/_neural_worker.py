@@ -54,7 +54,8 @@ def _train(line, folder: pathlib.Path, rank: int, size: int, name: str):
         line.send("epoch", event)
         return not line.receive()
 
-    kwargs["callbacks"] = (observe,) if kwargs["callbacks"] else ()
+    watched, targets = kwargs["callbacks"]
+    kwargs["callbacks"] = ((observe,) if watched else ()) + targets
     with _neural_collective.joined(_neural_replica.Replica()):
         result = _neural_backend.train(recipe, *args, **kwargs)
     return None if rank else cloudpickle.dumps(result)

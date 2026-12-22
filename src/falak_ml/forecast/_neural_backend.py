@@ -91,7 +91,7 @@ def train(
     freq: str,
     *,
     checkpoint: str | os.PathLike[str] | None = None,
-    resume: bool = False,
+    resume: bool | str = False,
     initial: nn.Module | None = None,
     trainable: tuple[str, ...] | None = None,
     callbacks=(),

@@ -200,7 +200,8 @@ By default, it trains on every eligible block in the supplied data. With
 after the parent cutoff. Older values can still supply context.
 Validation origins must also follow that cutoff. To resume an interrupted
 update, call `fine_tune` on the same parent with the same data, settings
-and `checkpoint` path, and set `resume=True`.
+and `checkpoint` path, and set `resume=True`. With `resume="auto"` the same
+call starts the update if there is no checkpoint yet.
 
 To adapt the model to another group of shops, set `allow_new_targets=True`.
 The target count must stay fixed. Channels correspond by sorted string
