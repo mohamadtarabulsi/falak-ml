@@ -115,8 +115,8 @@ from falak_ml.forecast._learners import toto1_quantiles, toto_model
 from falak_ml.forecast._learners import toto_quantiles, varima
 from falak_ml.forecast._learners import varima_samples, varmax, vecm
 from falak_ml.forecast._learners import vecm_quantiles, vecm_samples
-from falak_ml.forecast._managed import AutoForecast, BatchSizeTest, Blend
-from falak_ml.forecast._managed import Choice
+from falak_ml.forecast._managed import AutoForecast, AutoResult, BatchSizeTest
+from falak_ml.forecast._managed import Blend, Choice
 from falak_ml.forecast._managed import FittedRegression, GroupedPanel
 from falak_ml.forecast._managed import IncrementalRegression
 from falak_ml.forecast._managed import LayeredEnsemble, LayeredQuantiles
@@ -127,9 +127,11 @@ from falak_ml.forecast._managed import OnlineForecaster, PortfolioResult
 from falak_ml.forecast._managed import Predictor, PredictorStore
 from falak_ml.forecast._managed import PredictorTuningResult
 from falak_ml.forecast._managed import PreparedRegression, Ranking, Run
-from falak_ml.forecast._managed import SignalLimits, StaggeredPredictor
+from falak_ml.forecast._managed import Settings, SignalLimits
+from falak_ml.forecast._managed import StaggeredPredictor
 from falak_ml.forecast._managed import TrainingBudget, TuningResult
-from falak_ml.forecast._managed import adapt_predictor, auto_forecast
+from falak_ml.forecast._managed import adapt_predictor, advanced, auto
+from falak_ml.forecast._managed import auto_forecast
 from falak_ml.forecast._managed import auto_search, backtest
 from falak_ml.forecast._managed import backtest_staggered, batch_size_test
 from falak_ml.forecast._managed import blend, checkpoint_model

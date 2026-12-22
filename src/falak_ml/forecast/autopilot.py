@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Go from a raw table to a tested forecast in one call."""
+
+from collections import abc
+import dataclasses
+import os
+import pathlib
+from typing import Any
+
+import pandas as pd
+
+from falak_ml.forecast import _auto_engine as engine
+from falak_ml.forecast import _auto_horizon
+from falak_ml.forecast import _auto_plan
+from falak_ml.forecast import _auto_report
+from falak_ml.forecast import _auto_trials
+from falak_ml.forecast import _pretrained_presets
+from falak_ml.forecast import trust
+from falak_ml.forecast.cleaning import CleanData
+from falak_ml.forecast.data import DataSource, read_data
+from falak_ml.forecast.predictor import Predictor
+from falak_ml.forecast.settings import read, Settings
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
+class AutoResult:
+    """A forecast with everything that led to it.
+
+    Print it to read the result in plain words.
+
+    Attributes:
+        forecast: One row per series and date with forecast, low and high,
+            under the column names of the source.
+        settings: Every setting. Save, edit and pass them to advanced.
+        choices: The same settings as a table, with the reason for each.
+        clean: The repaired rows, and a list of every change.
+        trust: Checks for leaks, luck and bad ranges, if they ran.
+        predictor: The trained models, ready to save or update.
+        notes: Rows and columns that were left out.
+    """
+
+    forecast: pd.DataFrame
+    settings: Settings
+    choices: pd.DataFrame
+    clean: CleanData
+    trust: trust.TrustReport | None
+    predictor: Predictor
+    notes: tuple[str, ...]
+
+    def __str__(self):
+        return _auto_report.write(self)
+
+    def save(self, folder: str | os.PathLike) -> pathlib.Path:
+        """Writes the forecast, report, settings, changes and models.
+
+        Args:
+            folder: New folder.
+
+        Returns:
+            The folder, which holds forecast.csv, report.txt, settings.json,
+            changes.csv and model.falak.
+        """
+        folder = pathlib.Path(folder)
+        folder.mkdir(parents=True)
+        self.forecast.to_csv(folder / "forecast.csv", index=False)
+        self.clean.changes.to_csv(folder / "changes.csv", index=False)
+        self.settings.save(folder / "settings.json")
+        report = _auto_report.write(self, _auto_report.saved(self, ""))
+        report = "\n\n".join([report, *map(str, filter(None, [self.trust]))])
+        (folder / "report.txt").write_text(report + "\n", encoding="utf-8")
+        self.predictor.save(folder / "model.falak")
+        return folder
+
+
+def _finish(
+    prepared: engine.Prepared,
+    settings: Settings,
+    choices: pd.DataFrame,
+    notes: abc.Iterable[str],
+) -> AutoResult:
+    """Trains, forecasts and checks."""
+    fitted = engine.train(prepared, settings)
+    return AutoResult(
+        engine.forecast(fitted, prepared, settings),
+        settings,
+        choices,
+        prepared.clean,
+        engine.check(fitted, settings),
+        fitted,
+        (*prepared.notes, *notes),
+    )
+
+
+def _unused(reasons: abc.Mapping[str, str]) -> list[str]:
+    """Writes one line per reason, with the source name of each column."""
+    groups = {}
+    for name, why in reasons.items():
+        # A text column has one input per word, such as color=red.
+        groups.setdefault(why, {})[name.split("=")[0]] = None
+    return [", ".join(names) + f": {why}" for why, names in groups.items()]
+
+
+def auto(
+    data: DataSource,
+    horizon: int | str,
+    *,
+    target: str | list[str] | None = None,
+    date: str | list[str] | None = None,
+    series: str | list[str] | None = None,
+    quality: str = "balanced",
+    pretrained: bool | None = None,
+    change: abc.Mapping[str, Any] | None = None,
+) -> AutoResult:
+    """Forecasts a table and makes every choice on its own.
+
+    It finds the columns and the calendar, repairs the rows, tests the models
+    on past dates, mixes the best, adds a range and checks the result. An
+    input is used only if it does not give the answer away and lowers the
+    error on past dates.
+
+    Args:
+        data: File or table in any form that read_data accepts, with any
+            column names.
+        horizon: Number of periods, or a time such as "4 weeks".
+        target: Column to forecast. Pass several to forecast each of them.
+            By default the only column of numbers, or one with a clear name.
+        date: Column with dates, or the year, month and day columns.
+        series: Columns that name a series, such as store and product. Pass
+            an empty list to treat all rows as one series.
+        quality: "fast", "balanced" or "best".
+        pretrained: Whether to use a downloaded model. By default it is used
+            if the chronos extra is installed.
+        change: Settings to use in place of the automatic choice, such as
+            {"combine": "mean", "level": 0.9}.
+
+    Returns:
+        The forecast, a report, and all settings to repeat or edit the run.
+
+    Raises:
+        ValueError: If the target is unclear or the history is too short.
+    """
+    if quality not in _auto_plan.PRESETS:
+        choices = tuple(_auto_plan.PRESETS)
+        raise ValueError(f"quality accepts {choices}, not {quality!r}")
+    change = dict(change or {})
+    unknown = change.keys() - Settings.__dataclass_fields__.keys()
+    if unknown:
+        raise ValueError(
+            f"Unknown settings {sorted(unknown)}. Choose from "
+            f"{list(Settings.__dataclass_fields__)}"
+        )
+    if pretrained is None:
+        pretrained = _pretrained_presets.available()
+    source = read_data(data)
+    given = {"target": target, "date": date, "series": series}
+    given = {name: value for name, value in given.items() if value is not None}
+    plan = _auto_plan.Plan(fixed={**given, **change})
+    clean, skipped = _auto_plan.rows(plan, source)
+    plan.put(
+        "horizon",
+        _auto_horizon.count(horizon, clean.freq),
+        f"you asked for {horizon}",
+    )
+    history = _auto_plan.history(plan, clean.data, pretrained)
+    _auto_plan.tests(plan, history)
+    skipped = _auto_plan.inputs(plan, history, skipped)
+    _auto_plan.models(plan, history, quality, pretrained)
+    settings = plan.settings()
+    prepared = engine.prepare(source, settings)
+    leaks = _auto_trials.leaks(prepared, settings)
+    settings = _auto_trials.without(settings, leaks)
+    settings, dropped = _auto_trials.helpful(prepared, settings)
+    prepared = engine.prepare(source, settings)
+    notes = _unused({**skipped, **leaks, **dropped})
+    return _finish(prepared, settings, plan.table(settings), notes)
+
+
+def advanced(
+    data: DataSource,
+    settings: Settings | abc.Mapping[str, Any] | str | os.PathLike,
+    **change: Any,
+) -> AutoResult:
+    """Forecasts a table with settings that are all yours.
+
+    Nothing is chosen for you. Leaks and other problems still show up as
+    warnings and in the trust report.
+
+    Args:
+        data: File or table in any form that read_data accepts.
+        settings: Settings, a mapping, or a file written by Settings.save.
+        **change: Settings that replace those in the first argument.
+
+    Returns:
+        The same kind of result as auto.
+
+    Raises:
+        ValueError: If a setting is missing. The message explains each one.
+    """
+    if isinstance(settings, (str, os.PathLike)):
+        settings = Settings.load(settings)
+    elif not isinstance(settings, Settings):
+        settings = {**settings, **change}
+    settings = read(settings)
+    settings = read({**dataclasses.asdict(settings), **change})
+    values = dataclasses.asdict(settings)
+    choices = pd.DataFrame(
+        {"setting": list(values), "value": list(values.values())}
+    ).assign(reason="you chose it")
+    return _finish(engine.prepare(data, settings), settings, choices, ())

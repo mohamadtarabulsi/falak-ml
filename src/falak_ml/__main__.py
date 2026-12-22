@@ -313,11 +313,10 @@ def _forecast(args: argparse.Namespace) -> None:
     print(json.dumps(result, allow_nan=False, sort_keys=True))
 
 
-def _forecast_panel(args: argparse.Namespace) -> None:
-    """Loads optional forecasting dependencies only for this command."""
+def _forecast_command(module: str, args: argparse.Namespace) -> None:
+    """Loads optional forecasting dependencies only for their commands."""
     try:
-        command = importlib.import_module("falak_ml.forecast.cli")
-        command.execute(args)
+        importlib.import_module(f"falak_ml.forecast.{module}").execute(args)
     except ImportError as error:
         if error.name in ("pandas", "sklearn", "joblib"):
             raise ValueError(
@@ -335,7 +334,12 @@ def main() -> None:
     """
     parser = _arguments.build_parser(__doc__)
     args = parser.parse_args()
-    if args.command not in ("scan", "forecast-panel") and (
+    forecasts = {
+        "forecast-panel": "cli",
+        "auto": "_auto_command",
+        "advanced": "_auto_command",
+    }
+    if args.command not in ("scan", *forecasts) and (
         training is None or joblib is None
     ):
         parser.error(
@@ -351,9 +355,11 @@ def main() -> None:
             "verify": _verify,
             "compare": _compare,
             "forecast": _forecast,
-            "forecast-panel": _forecast_panel,
         }
-        handlers[args.command](args)
+        if args.command in forecasts:
+            _forecast_command(forecasts[args.command], args)
+        else:
+            handlers[args.command](args)
     except (ValueError, OSError, ArithmeticError, csv.Error) as error:
         parser.error(str(error))
 

@@ -1,5 +1,7 @@
 # Forecast and validate from the command line
 
+**New here?** [Forecast a spreadsheet with one command](auto.md).
+
 Use a terminal to [compare forecasts](#compare-daily-forecasts),
 [check a file for leakage](#scan-your-own-csv) or
 [train on your own labels](#train-from-csv). For a reusable Python

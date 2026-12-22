@@ -92,6 +92,7 @@ Use your browser's Find command to search by topic or filename.
 - [Cover an entire forecast horizon](trajectory.md) · `trajectory.md`
 - [Custom lag windows in Polars](polars-windows.md) · `polars-windows.md`
 - [Daily bike rental forecasts](historical.md) · `historical.md`
+- [Decide everything yourself](advanced.md) · `advanced.md`
 - [Demand under matching conditions](partitioned.md) · `partitioned.md`
 - [Deploy only the selected forecasts](predictor-compact.md) · `predictor-compact.md`
 - [Detect anomalies in historical forecasts](anomalies.md) · `anomalies.md`
@@ -138,6 +139,7 @@ Use your browser's Find command to search by topic or filename.
 - [Forecast a panel with Toto 2.0](toto.md) · `toto.md`
 - [Forecast a range for intermittent demand](intermittent-intervals.md) · `intermittent-intervals.md`
 - [Forecast a selection of shops or a new shop](transfer.md) · `transfer.md`
+- [Forecast a spreadsheet with one command](auto.md) · `auto.md`
 - [Forecast a table keyed by store and product](grouped-panel.md) · `grouped-panel.md`
 - [Forecast a total from its parts](hierarchy.md) · `hierarchy.md`
 - [Forecast a weekly pattern that changes during promotions](prophet-terms.md) · `prophet-terms.md`

@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Work out which columns hold the dates, the target and the series."""
+
+import dataclasses
+import itertools
+import re
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import _cleaning_work
+from falak_ml.forecast import _messy_text as text
+
+_DATES = (
+    "ds date datetime timestamp day week month quarter period time year"
+).split()
+_TARGETS = (
+    "y target sales demand units quantity qty orders revenue amount close "
+    "consumption load usage visitors visits traffic passengers count price "
+    "volume value"
+).split()
+_SERIES = (
+    "unique_id id series item sku product store shop site station sensor "
+    "location warehouse region market city state country ticker symbol "
+    "customer client account brand category department dept family group name "
+    "code"
+).split()
+_TEXT = {"string", "mixed", "mixed-integer", "decimal"}
+_SAMPLE = 200
+# Rows that a series needs on average, so that order numbers are none.
+FEWEST = 5
+# Share of rows that may repeat a date before a series column is needed.
+_REPEATED = 0.02
+
+
+@dataclasses.dataclass(frozen=True)
+class Roles:
+    """Columns of a source table by purpose.
+
+    Attributes:
+        date: Column with dates, or the year, month and day columns.
+        target: Column to forecast, or several with one series each.
+        series: Columns that together name a series.
+        reasons: Why each was picked, by role.
+    """
+
+    date: str | list[str]
+    target: str | list[str]
+    series: list[str]
+    reasons: dict[str, str]
+
+
+def words(name: str) -> list[str]:
+    """Splits a column name such as salesAmount or Store_ID."""
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
+    return re.findall(r"[a-z]+", spaced.lower())
+
+
+def _rank(name: str, known: list[str]) -> int:
+    """Returns the position of the best known word, or the list length."""
+    if name.lower() in known:
+        return known.index(name.lower())
+    places = [known.index(word) for word in words(name) if word in known]
+    return min(places, default=len(known))
+
+
+def _typed(values: pd.Series) -> pd.Series:
+    """Reads numbers stored as text, but keeps codes such as 007."""
+    if pd.api.types.infer_dtype(values, skipna=True) not in _TEXT:
+        return values
+    if values.astype(str).str.match(r"\s*[+-]?0\d").any():
+        return values
+    try:
+        numbers = text.numbers(values)[0]
+    except ValueError:
+        return values
+    whole = numbers.notna().all() and (numbers % 1 == 0).all()
+    return numbers.astype(np.int64) if whole else numbers
+
+
+def _is_date(values: pd.Series) -> bool:
+    """Tells whether a column holds timestamps or text that reads as such."""
+    if pd.api.types.is_numeric_dtype(values):
+        return False
+    if pd.api.types.is_datetime64_any_dtype(values):
+        return True
+    sample = values.dropna().drop_duplicates()[:_SAMPLE]
+    if sample.empty:
+        return False
+    try:
+        text.dates(sample)
+    except ValueError:
+        return False
+    return True
+
+
+def _is_step(values: pd.Series, name: str) -> bool:
+    """Tells whether whole numbers count periods, as years do."""
+    return _rank(name, _DATES) < len(_DATES) and (
+        _cleaning_work.integers(values) and values.nunique() > 12
+    )
+
+
+def _dated(frame: pd.DataFrame) -> tuple[str, str] | None:
+    """Finds a column of timestamps."""
+    found = [name for name in frame if _is_date(frame[name])]
+    if not found:
+        return None
+    best = min(found, key=lambda name: _rank(name, _DATES))
+    others = ", ".join(name for name in found if name != best)
+    return best, "holds dates" + (f". {others} also holds dates" * bool(others))
+
+
+def _parts(frame: pd.DataFrame) -> tuple[list[str], str] | None:
+    """Finds a year and a month in separate columns."""
+    names = {name.lower(): name for name in frame}
+    if not {"year", "month"} <= names.keys():
+        return None
+    units = [unit for unit in ("year", "month", "day") if unit in names]
+    return [names[unit] for unit in units], "together give the date"
+
+
+def _steps(frame: pd.DataFrame) -> tuple[str, str] | None:
+    """Finds whole numbers that count periods."""
+    found = [name for name in frame if _is_step(frame[name], name)]
+    if not found:
+        return None
+    return min(found, key=lambda name: _rank(name, _DATES)), "counts periods"
+
+
+def _date(frame: pd.DataFrame) -> tuple[str | list[str], str]:
+    """Finds the calendar of the table."""
+    found = _dated(frame) or _parts(frame) or _steps(frame)
+    if found is None:
+        raise ValueError(
+            f"No column holds dates. Pass date= with one of {list(frame)}"
+        )
+    return found
+
+
+def _is_id(name: str) -> bool:
+    """Tells whether a name such as order_id marks a number that is a label."""
+    return words(name)[-1:] == ["id"] and _rank(name, _TARGETS) == len(_TARGETS)
+
+
+def _target(frame: pd.DataFrame, used: list[str]) -> tuple[str, str]:
+    """Finds the only number, or the one with the most telling name."""
+    numbers = frame.select_dtypes("number").columns
+    names = [name for name in numbers if name not in used]
+    if len(names) == 1:
+        return names[0], "is the only column of numbers"
+    named = sorted(names, key=lambda name: _rank(name, _TARGETS))
+    ranks = [_rank(name, _TARGETS) for name in named]
+    if ranks and ranks[0] < len(_TARGETS) and ranks[0] < ranks[1]:
+        return named[0], "has the name of something to forecast"
+    if not names:
+        raise ValueError(f"No column of numbers in {list(frame)}")
+    example = ", ".join(repr(name) for name in names[:2])
+    raise ValueError(
+        f"Several columns could be the target: {names}. Pass one, as in "
+        f"target={names[0]!r}, or target=[{example}] to forecast each"
+    )
+
+
+def _is_label(values: pd.Series, name: str) -> bool:
+    """Tells whether a column can name a series."""
+    if pd.api.types.is_integer_dtype(values):
+        return _rank(name, _SERIES) < len(_SERIES)
+    return not pd.api.types.is_numeric_dtype(values) and not _is_date(values)
+
+
+def _repeated(frame: pd.DataFrame, names: list[str]) -> float:
+    """Returns the share of rows that repeat an earlier key."""
+    return float(frame.duplicated(names).mean())
+
+
+def _series(
+    frame: pd.DataFrame, date: list[str], target: list[str]
+) -> tuple[list[str], str]:
+    """Finds the fewest labels that separate rows of the same date."""
+    frame = frame.drop_duplicates()
+    if _repeated(frame, date) <= _REPEATED:
+        return [], "every date appears once"
+    labels = [
+        name
+        for name in frame
+        if name not in (*date, *target)
+        and 1 < frame[name].nunique() <= len(frame) / FEWEST
+        and _is_label(frame[name], name)
+    ]
+    labels.sort(key=lambda name: (_rank(name, _SERIES), frame[name].nunique()))
+    for size in (1, 2, 3):
+        for names in itertools.combinations(labels[:8], size):
+            if _repeated(frame, [*date, *names]) <= _REPEATED:
+                return list(names), "separates rows of the same date"
+    reason = "no column separates rows of the same date, so they are combined"
+    if labels:
+        reason += f". Pass series={labels[0]!r} for a forecast of each one"
+    return [], reason
+
+
+def many(names) -> list[str]:
+    """Wraps a single name in a list."""
+    return [names] if isinstance(names, str) else list(names or ())
+
+
+def find(
+    frame: pd.DataFrame,
+    date: str | list[str] | None = None,
+    target: str | list[str] | None = None,
+    series: str | list[str] | None = None,
+) -> Roles:
+    """Picks the columns that were not named by the user.
+
+    Args:
+        frame: Source table.
+        date: Column with dates, if known.
+        target: Column to forecast, if known.
+        series: Columns that name a series, if known. Pass an empty list if
+            the whole table is one series.
+
+    Returns:
+        The role of each column and the reason for it.
+
+    Raises:
+        ValueError: If a name is not in the table, or a role is unclear.
+    """
+    named = [*many(date), *many(target), *many(series)]
+    missing = [name for name in named if name not in frame]
+    if missing:
+        raise ValueError(f"No column {missing[0]!r} in {list(frame)}")
+    frame = frame.apply(_typed)
+    reasons = dict.fromkeys(("date", "target", "series"), "you chose it")
+    if date is None:
+        rest = frame.drop(columns=[*many(target), *many(series)])
+        date, reasons["date"] = _date(rest)
+    if target is None:
+        used = [*many(date), *many(series), *filter(_is_id, frame)]
+        target, reasons["target"] = _target(frame, used)
+    if series is None:
+        series, reasons["series"] = _series(frame, many(date), many(target))
+    return Roles(date, target, many(series), reasons)

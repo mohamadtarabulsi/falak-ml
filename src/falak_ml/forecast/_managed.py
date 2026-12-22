@@ -8,6 +8,7 @@ from falak_ml.forecast._balanced import Ranking
 from falak_ml.forecast.adapt import finetune_chronos
 from falak_ml.forecast.adapt import finetuned_chronos_model
 from falak_ml.forecast.automatic import AutoForecast, auto_forecast
+from falak_ml.forecast.autopilot import advanced, auto, AutoResult
 from falak_ml.forecast.batch_size import BatchSizeTest, batch_size_test
 from falak_ml.forecast.blends import Blend, blend
 from falak_ml.forecast.capabilities import ModelCapabilities
@@ -58,6 +59,7 @@ from falak_ml.forecast.refine import finetune_timesfm3, finetune_tirex
 from falak_ml.forecast.runner import Run, backtest, predict, run
 from falak_ml.forecast.search_presets import search_preset
 from falak_ml.forecast.search_presets import search_preset_names
+from falak_ml.forecast.settings import Settings
 from falak_ml.forecast.short_items import forecast_with_short_items
 from falak_ml.forecast.staggered import predict_staggered
 from falak_ml.forecast.staggered import backtest_staggered
@@ -67,6 +69,7 @@ from falak_ml.forecast.tuning import grid, tune, TuningResult
 
 __all__ = [
     "AutoForecast",
+    "AutoResult",
     "BatchSizeTest",
     "Blend",
     "Choice",
@@ -88,11 +91,14 @@ __all__ = [
     "PreparedRegression",
     "Ranking",
     "Run",
+    "Settings",
     "SignalLimits",
     "StaggeredPredictor",
     "TrainingBudget",
     "TuningResult",
     "adapt_predictor",
+    "advanced",
+    "auto",
     "auto_forecast",
     "auto_search",
     "backtest",
@@ -126,8 +132,8 @@ __all__ = [
     "layered_quantiles",
     "learning_rate_test",
     "load_mlflow",
-    "load_onnx",
     "load_object",
+    "load_onnx",
     "load_regression",
     "local_fallback",
     "log_mlflow",

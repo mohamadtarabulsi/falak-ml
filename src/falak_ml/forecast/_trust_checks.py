@@ -166,7 +166,8 @@ def _beats(rows: pd.DataFrame, check: str, metric: str) -> Line:
             "Call fit with windows=8 or more.",
         )
     result = no_change.compare_no_change(rows, metric=metric).table.iloc[0]
-    dates = f"over {result.origins} forecast dates"
+    count = result.origins
+    dates = f"over {count} forecast date" + ("" if count == 1 else "s")
     if result.status == "identical":
         return Line(check, FAIL, f"It makes the same forecast {dates}.")
     side = "lower" if result.skill > 0 else "higher"

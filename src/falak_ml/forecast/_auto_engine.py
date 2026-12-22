@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Turn a table and a complete set of settings into a tested forecast."""
+
+import dataclasses
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import _auto_history
+from falak_ml.forecast import _auto_inputs
+from falak_ml.forecast import _auto_table
+from falak_ml.forecast import _predictor_presets as presets
+from falak_ml.forecast import _pretrained_presets as pretrained
+from falak_ml.forecast import cleaning
+from falak_ml.forecast import predictor as predictors
+from falak_ml.forecast import trust
+from falak_ml.forecast.catalog import model
+from falak_ml.forecast.data import DataSource, read_data
+from falak_ml.forecast.settings import Settings
+
+
+@dataclasses.dataclass(frozen=True)
+class Prepared:
+    """A table that is ready for training.
+
+    Attributes:
+        history: Rows with a target.
+        future: Known inputs of the dates to forecast, if there are any.
+        clean: Record of the repairs.
+        names: Column names of the source.
+        notes: Rows that were set aside.
+    """
+
+    history: pd.DataFrame
+    future: pd.DataFrame | None
+    clean: cleaning.CleanData
+    names: _auto_table.Names
+    notes: list[str]
+
+
+def clean(
+    frame: pd.DataFrame, *, date, target, series, freq, combine, empty, fix
+) -> tuple[cleaning.CleanData, _auto_table.Names]:
+    """Renames the columns and repairs the rows."""
+    table, names = _auto_table.shape(frame, date, target, series)
+    result = cleaning.clean_data(
+        table, freq=freq, combine=combine, empty=empty, fix=fix
+    )
+    return result, names
+
+
+def prepare(data: DataSource, settings: Settings) -> Prepared:
+    """Applies every setting that comes before training."""
+    result, names = clean(
+        read_data(data),
+        date=settings.date,
+        target=settings.target,
+        series=settings.series,
+        freq=settings.freq,
+        combine=settings.combine,
+        empty=settings.empty,
+        fix=settings.fix,
+    )
+    table, notes = result.data, []
+    if settings.cut_gaps:
+        table, notes = _auto_history.cut(table, settings.freq, settings.max_gap)
+    table, ended = _auto_history.stopped(
+        table, settings.freq, settings.max_gap, settings.keep_ended
+    )
+    notes += ended
+    last = table.loc[table["y"].notna(), "ds"].max()
+    history, future = _auto_inputs.prepare(table, settings, last)
+    return Prepared(history, future, result, names, notes)
+
+
+def declare(settings: Settings) -> predictors.Predictor:
+    """Builds the untrained predictor that the settings describe."""
+    return predictors.Predictor(
+        settings.horizon,
+        freq=settings.freq,
+        known=settings.known,
+        past=settings.past,
+        static=settings.static,
+        categorical=settings.categorical,
+        metric=settings.metric,
+        metric_period=(
+            settings.season if settings.metric in ("mase", "rmsse") else None
+        ),
+        max_gap=settings.max_gap,
+        min_history=settings.min_history,
+        keep_ended=settings.keep_ended,
+    )
+
+
+def _lineup(predictor, history, settings: Settings, schedule: dict) -> dict:
+    """Adds the models named by the user to those of the preset."""
+    named, preset = settings.models, settings.preset
+    ready = predictor.candidates(
+        history, preset=preset or "high_quality", **schedule
+    )
+    models = dict(ready) if preset else {}
+    for name in named:
+        models[name] = ready[name] if name in ready else model(name)
+    led = pretrained.leads(preset) and pretrained.NAME in models
+    return {
+        "models": models,
+        "prefer": pretrained.NAME if led and not settings.weights else None,
+        "validation_refit": presets.cadence(
+            "preset", preset, settings.windows, None
+        ),
+    }
+
+
+def train(prepared: Prepared, settings: Settings) -> predictors.Predictor:
+    """Compares the models on past dates and trains the winner on all rows."""
+    schedule = dict(
+        windows=settings.windows,
+        calibration_windows=settings.calibration_windows,
+    )
+    predictor = declare(settings)
+    options = {"preset": settings.preset}
+    if settings.models:
+        options = _lineup(predictor, prepared.history, settings, schedule)
+    return predictor.fit(
+        prepared.history,
+        **options,
+        weights=settings.weights or None,
+        on_error="skip",
+        keep="blend",
+        time_limit=settings.time_limit,
+        **schedule,
+    )
+
+
+def forecast(
+    fitted: predictors.Predictor, prepared: Prepared, settings: Settings
+) -> pd.DataFrame:
+    """Writes the forecast with its range under the names of the source."""
+    if settings.calibration_windows:
+        rows = fitted.predict_intervals(prepared.future, level=settings.level)
+    else:
+        rows = fitted.predict(prepared.future)
+        rows = rows.assign(lower=np.nan, upper=np.nan)
+    rows = rows[["unique_id", "ds", "prediction", "lower", "upper"]]
+    rows = rows.rename(
+        columns={"prediction": "forecast", "lower": "low", "upper": "high"}
+    )
+    values = ["forecast", "low", "high"]
+    rows[values] = rows[values].clip(lower=settings.lowest)
+    return prepared.names.restore(rows)
+
+
+def check(
+    fitted: predictors.Predictor, settings: Settings
+) -> trust.TrustReport | None:
+    """Runs the trust report that was asked for."""
+    if settings.trust == "none":
+        return None
+    return fitted.trust_report(retrain=settings.trust == "full")

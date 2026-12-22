@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Choose every setting of a forecast from the table itself."""
+
+import dataclasses
+import math
+from typing import Any
+
+import pandas as pd
+
+from falak_ml.forecast import _auto_engine as engine
+from falak_ml.forecast import _auto_history
+from falak_ml.forecast import _auto_inputs
+from falak_ml.forecast import _auto_table
+from falak_ml.forecast import _column_roles
+from falak_ml.forecast import _predictor_presets
+from falak_ml.forecast import cleaning
+from falak_ml.forecast._cleaning_work import day
+from falak_ml.forecast.settings import Settings
+
+PRESETS = {
+    "fast": ("medium_quality", "pretrained_fast"),
+    "balanced": ("high_quality", "pretrained"),
+    "best": ("best_quality", "best"),
+}
+# Series above which a separate search for each one takes too long.
+_MANY = 2_000
+# Fewest past dates, most past dates, and outcomes worth waiting for.
+_WINDOWS = 5
+_CALIBRATION = 8
+_MOST_WINDOWS = 20
+_OUTCOMES = 60
+_MOSTLY_ZERO = 0.5
+# Models made for demand that comes now and then.
+_SPARSE = ["croston_sba", "tsb", "imapa"]
+_ADDED = set(
+    "sales demand units quantity qty orders revenue amount visitors visits "
+    "traffic passengers count".split()
+)
+
+
+@dataclasses.dataclass
+class Plan:
+    """Settings chosen so far, each with its reason."""
+
+    values: dict[str, Any] = dataclasses.field(default_factory=dict)
+    reasons: dict[str, str] = dataclasses.field(default_factory=dict)
+    fixed: dict[str, Any] = dataclasses.field(default_factory=dict)
+
+    def put(self, name: str, value: Any, reason: str) -> Any:
+        """Stores a choice, unless the user already made it."""
+        if name in self.fixed:
+            value, reason = self.fixed[name], "you chose it"
+        self.values[name], self.reasons[name] = value, reason
+        return value
+
+    def settings(self) -> Settings:
+        """Returns the finished settings."""
+        return Settings(**self.values)
+
+    def table(self, settings: Settings) -> pd.DataFrame:
+        """Lists every setting with its reason."""
+        found = []
+        for name, value in dataclasses.asdict(settings).items():
+            reason = self.reasons[name]
+            if value != self.values[name]:
+                reason = "only inputs that lower the error on past dates stay"
+            found.append((name, value, reason))
+        return pd.DataFrame(found, columns=["setting", "value", "reason"])
+
+
+def _combine(target: list[str], table: pd.DataFrame) -> tuple[str, str]:
+    """Decides whether rows of the same period add up."""
+    found = {word for name in target for word in _column_roles.words(name)}
+    if found & _ADDED:
+        return "sum", "several rows share a date, and amounts add up"
+    values = pd.to_numeric(table["y"], errors="coerce").dropna()
+    if len(values) and (values >= 0).all() and (values % 1 == 0).all():
+        return "sum", "several rows share a date, and counts add up"
+    return "mean", "several rows share a date, and this is not an amount"
+
+
+def _merged(table: pd.DataFrame, freq: str | int) -> dict[str, str]:
+    """Explains what happens to columns that differ within a period."""
+    skipped = {}
+    for name in _auto_table.mixed(table, freq):
+        few = table[name].nunique() <= len(table) / _column_roles.FEWEST
+        skipped[name] = (
+            f"all are combined. Pass series={name!r} to forecast each one"
+            if few
+            else "not used, as it differs between the rows of one period"
+        )
+    return skipped
+
+
+def rows(
+    plan: Plan, frame: pd.DataFrame
+) -> tuple[cleaning.CleanData, dict[str, str]]:
+    """Chooses the columns, the calendar and the repairs."""
+    chosen = {name: plan.fixed.get(name) for name in ("date", "target")}
+    roles = _column_roles.find(frame, **chosen, series=plan.fixed.get("series"))
+    for name in ("date", "target", "series"):
+        plan.put(name, getattr(roles, name), roles.reasons[name])
+    keys = {name: plan.values[name] for name in ("date", "target", "series")}
+    fix = plan.put(
+        "fix", list(cleaning.AUTO), "repairs only what is nearly certain"
+    )
+    table = _auto_table.shape(frame, **keys)[0]
+    freq = _auto_table.periods(table, plan.fixed.get("freq"))
+    combine, reason = None, "every date appears once in each series"
+    if "combine" not in plan.fixed and _auto_table.repeated(table, freq):
+        combine, reason = _combine(_column_roles.many(roles.target), table)
+    combine = plan.put("combine", combine, reason)
+    empty = plan.put(
+        "empty",
+        0.0 if combine == "sum" else None,
+        (
+            "no rows in a period mean that nothing happened"
+            if combine == "sum"
+            else "periods without rows count as missing"
+        ),
+    )
+    options = {**keys, "freq": freq, "empty": empty, "fix": fix}
+    result = engine.clean(frame, **options, combine=combine)[0]
+    plan.put("freq", result.freq, "the usual distance between dates")
+    return result, _merged(table, result.freq) if combine else {}
+
+
+def history(plan: Plan, data: pd.DataFrame, published: bool) -> pd.DataFrame:
+    """Chooses how to treat pauses and series that stopped."""
+    freq = plan.values["freq"]
+    period = 1 if isinstance(freq, int) else _predictor_presets.season(freq)
+    season = plan.put("season", period, "the usual cycle of this calendar")
+    longest = _auto_history.limit(season)
+    if plan.put("cut_gaps", True, "a long pause says little about later"):
+        data, _ = _auto_history.cut(data, freq, longest)
+    shape = _auto_history.measure(data, freq)
+    ended = shape.behind > longest
+    gap = max(shape.table["pause"].max(), shape.behind[~ended].max())
+    reason = "the longest pause left" if gap else "no dates are missing"
+    plan.put("max_gap", int(gap), reason)
+    reason = f"{int(ended.sum())} series stopped before {day(shape.last)}"
+    if not ended.any():
+        reason = "all series go on"
+    elif published:
+        reason += ", and a pretrained model has no use for them"
+    keep = plan.put("keep_ended", bool(ended.any()) and not published, reason)
+    return _auto_history.stopped(data, freq, plan.values["max_gap"], keep)[0]
+
+
+def tests(plan: Plan, data: pd.DataFrame) -> None:
+    """Chooses how many past dates to test on.
+
+    Raises:
+        ValueError: If the history is too short to test a single forecast.
+    """
+    horizon, season = plan.values["horizon"], plan.values["season"]
+    table = _auto_history.measure(data, plan.values["freq"]).table
+    length = table["end"].max() - table["start"] + 1
+    usual = int(length.quantile(0.25))
+    base = max(horizon + season, 2 * horizon, 8)
+    count = (usual - base) // horizon
+    if count < 1:
+        base, count = max(horizon, 4), 1
+    if usual < base + horizon:
+        raise ValueError(
+            f"{usual} periods of history are too few to test a forecast of "
+            f"{horizon}. Pass a horizon of at most {max(1, usual // 3)}"
+        )
+    # One short series needs more dates to tell luck from skill.
+    wanted = min(math.ceil(_OUTCOMES / (len(table) * horizon)), _MOST_WINDOWS)
+    ranges = min(max(wanted, _CALIBRATION), count // 2)
+    windows = min(max(wanted, _WINDOWS), count - ranges)
+    room = f"the history has room for {count} separate tests"
+    plan.put("windows", windows, room)
+    plan.put("calibration_windows", ranges, room)
+    need = base + (windows + ranges) * horizon
+    short = int((length < need).sum())
+    plan.put(
+        "min_history",
+        int(need) if short else 0,
+        f"{short} series are too short to test" if short else "all are long",
+    )
+
+
+def inputs(
+    plan: Plan, data: pd.DataFrame, skipped: dict[str, str]
+) -> dict[str, str]:
+    """Sorts the extra columns and returns the reasons for unused ones."""
+    data = data.drop(columns=list(skipped))
+    last = data.loc[data["y"].notna(), "ds"].max()
+    dates = _auto_inputs.ahead(
+        last, plan.values["freq"], plan.values["horizon"]
+    )
+    found = _auto_inputs.sort(data, last, dates)
+    reasons = {
+        "known": "filled in for every future date",
+        "past": "not filled in for future dates, so only the past counts. Add "
+        "future rows for what you know ahead",
+        "static": "the same number throughout each series",
+        "categorical": "the same text throughout each series",
+        "flags": "text becomes one 0 or 1 column per word",
+    }
+    for name, reason in reasons.items():
+        value = getattr(found, name)
+        plan.put(name, value, reason if value else "no such column")
+    return {**skipped, **found.skipped}
+
+
+def _goal(plan: Plan, data: pd.DataFrame) -> None:
+    """Chooses the error to lower from the values of the target."""
+    values = data["y"]
+    moves = data.groupby("unique_id")["y"].diff(plan.values["season"])
+    sparse = (values == 0).mean() >= _MOSTLY_ZERO
+    metric, why = "mase", "counts every series alike, large or small"
+    if not moves.fillna(0).ne(0).any():
+        metric, why = "mae", "every season is the same"
+    elif sparse:
+        metric, why = "rmsse", "most values are zero, so the average matters"
+    plan.put("metric", metric, why)
+    more = "made for data with many zeros" if sparse else "none are needed"
+    plan.put("models", _SPARSE if sparse else [], more)
+    above = (values >= 0).all()
+    plan.put(
+        "lowest",
+        0.0 if above else None,
+        "the history never falls below zero" if above else "no limit",
+    )
+
+
+def models(
+    plan: Plan, data: pd.DataFrame, quality: str, published: bool
+) -> None:
+    """Chooses the models and how they are judged."""
+    count = data["unique_id"].nunique()
+    preset = PRESETS[quality][published]
+    reason = f"the {quality} setting"
+    if published:
+        reason += " with the installed Chronos models"
+    if count > _MANY and not published:
+        preset = "fast"
+        reason = f"a search for each of {count:,} series would take too long"
+    plan.put("preset", preset, reason)
+    plan.put("weights", {}, "the best mix on past dates is used")
+    _goal(plan, data.dropna(subset="y"))
+    plan.put("level", 0.8, "holds 8 of 10 outcomes")
+    plan.put("time_limit", None, "no limit")
+    full = quality == "best"
+    plan.put(
+        "trust",
+        "full" if full else "quick",
+        f"the {quality} setting" if full else "a full report takes longer",
+    )

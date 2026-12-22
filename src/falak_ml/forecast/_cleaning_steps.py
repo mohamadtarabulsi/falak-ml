@@ -122,6 +122,9 @@ def _dense(work: Work, fill: float, freq) -> None:
     dense = frame.set_index(KEYS).reindex(grid).reset_index()
     first = frame.groupby("unique_id")["ds"].min()
     dense = dense[dense["ds"] >= dense["unique_id"].map(first)]
+    # Later rows only announce inputs, such as a planned promotion.
+    last = frame.loc[frame["y"].notna(), "ds"].max()
+    dense = dense[dense[ROW].notna() | (dense["ds"] <= last)]
     absent = dense[ROW].isna()
     others = frame.columns.difference([ROW, *KEYS, "y"], sort=False)
     dense[others] = dense.groupby("unique_id")[others].ffill()

@@ -1,0 +1,150 @@
+# Forecast a spreadsheet with one command
+
+Use `auto` when you have a table with dates and numbers and want a tested
+forecast without choosing anything. It finds the columns, repairs the rows,
+compares models on past dates, mixes the best and explains the result.
+
+## Install it
+
+You need [Python 3.11 or later](https://www.python.org/downloads/). Type this
+in a terminal:
+
+```sh
+python -m pip install 'falak-ml[forecast]'
+```
+
+For Excel files, install `'falak-ml[forecast,excel]'`.
+
+## Get a table
+
+One row per day, week or month is enough. Column names are free. If you know
+something ahead, such as a promotion, add rows for the coming dates and leave
+the column to forecast blank there. To practice, run this in Python. It writes
+`sales.csv` with made-up sales of two stores and two faulty entries of -999.
+
+```python
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(0)
+days = pd.date_range("2026-01-01", periods=187)
+tables = []
+for store, size in {"Airport": 80, "Downtown": 200}.items():
+    promo = rng.random(len(days)) < 0.15
+    level = size * (1 + 0.3 * (days.dayofweek >= 5) + 0.4 * promo)
+    sales = (level + rng.normal(0, size / 15, len(days))).round()
+    tables.append(pd.DataFrame({
+        "Date": days,
+        "Store": store,
+        "Sales": np.where(days < "2026-06-30", sales, np.nan),
+        "Promotion": np.where(promo, "yes", "no"),
+    }))
+table = pd.concat(tables)
+table.loc[table["Date"] == "2026-03-10", "Sales"] = -999
+table.to_csv("sales.csv", index=False)
+```
+
+## Run it
+
+```sh
+falak-ml auto sales.csv --horizon "1 week"
+```
+
+The horizon is how far ahead to look: a time, or a number of rows such as `7`.
+After less than a minute for this file, it prints:
+
+```text
+Sales, 2026-06-30 to 2026-07-06, 2 series
+=========================================
+On 13 past dates the same models missed by 7.488 on average, or 5% of the usual
+size. That is 60% less than repeating the last season.
+
+What was done
+- Dates: Date (holds dates)
+- Forecast column: Sales (is the only column of numbers)
+- One forecast for each: Store (separates rows of the same date)
+- Inputs known ahead: Promotion (filled in for every future date)
+- Models used: ridge (linear) 80%, extra_trees (decision trees) 10%,
+  hist_boosting (decision trees) 10%
+- Fixed 2 x code that stands for a missing value
+
+Next: sales-forecast/forecast.csv holds the forecast. To change a choice, edit
+sales-forecast/settings.json and pass it to advanced.
+```
+
+## Read the report
+
+- **The first lines** say how far off the forecast usually is. It was tested on
+  past dates, with only what was known then. "Repeating the last season" means
+  copying last week. If the forecast is not better than that, use the copy.
+- **What was done** gives each choice and its reason. Check that the date, the
+  column to forecast and the series are what you meant.
+- **Left out** lists columns that did not help or that gave the answer away.
+- **Please check** lists doubtful values and failed checks. Look at these first.
+  This list and the one above appear only when there is something to say.
+
+## Open the folder
+
+| File in `sales-forecast` | What it holds |
+| --- | --- |
+| `forecast.csv` | One row per store and day: `forecast`, `low` and `high` |
+| `report.txt` | The report above and the [trust report](trust-report.md) |
+| `changes.csv` | Every repaired value, before and after |
+| `settings.json` | Every choice, ready to edit |
+| `model.falak` | The trained models, for [`Predictor.load`](predictor.md) |
+
+About 8 of 10 real values should land between `low` and `high`. An existing
+folder is never replaced. Pass a new name with `--output`.
+
+## Do the same from Python
+
+```python
+from falak_ml import forecast
+
+result = forecast.auto("sales.csv", "1 week")
+print(result.forecast.head(3).round(1).to_string(index=False))
+```
+
+```text
+  Store       Date  forecast   low  high
+Airport 2026-06-30      80.7  75.6  85.6
+Airport 2026-07-01      81.3  73.6  88.8
+Airport 2026-07-02     114.3 105.6 122.7
+```
+
+`print(result)` shows the report, `result.choices` lists every setting with its
+reason, and `result.save("my-forecast")` writes the folder.
+
+## Change one choice
+
+If a column was read wrongly, name it with `--target`, `--date` or `--series`.
+Replace any other setting with `--set`, for example for wider ranges:
+
+```sh
+falak-ml auto sales.csv --horizon "1 week" --set level=0.95 --output wide
+```
+
+In Python, pass `change={"level": 0.95}`. `--quality fast` takes less time and
+`--quality best` looks longer. If the `chronos` extra is installed, `auto`
+downloads a pretrained model. `--no-pretrained` (`pretrained=False` in Python)
+leaves it out.
+
+## Run saved settings again
+
+When new rows arrive, repeat the run without choosing again:
+
+```sh
+falak-ml advanced sales.csv sales-forecast/settings.json --output july
+```
+
+```python
+result.settings.save("settings.json")
+again = forecast.advanced("sales.csv", "settings.json")
+print(again.forecast.equals(result.forecast))
+```
+
+```text
+True
+```
+
+[Decide everything yourself](advanced.md) explains each setting.

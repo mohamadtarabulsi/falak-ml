@@ -11,6 +11,9 @@ _MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
 _WEEKDAYS = "MON TUE WED THU FRI SAT SUN".split()
 # Earlier periods needed before one can look shorter than usual.
 _FEWEST = 5
+# Share of equal steps that makes timestamps a calendar.
+_REGULAR = 0.5
+_LOOSE = {range(28, 32): "MS", range(89, 93): "QS-JAN", range(365, 367): "YS"}
 
 
 def _gap(ds: pd.Series, codes: np.ndarray) -> pd.Timedelta:
@@ -74,6 +77,30 @@ def usual(ds: pd.Series, codes: np.ndarray) -> str:
             "Pass freq, or dates at the start of each period"
         )
     return name
+
+
+def fallback(ds: pd.Series, codes: np.ndarray) -> str | None:
+    """Names the periods to combine rows into if they follow no calendar.
+
+    Orders come at any moment, and some monthly files use the 15th.
+
+    Returns:
+        A pandas frequency string, or None if the rows follow a calendar.
+    """
+    gaps = ds.groupby(codes, sort=False).diff()
+    gaps = gaps[gaps > pd.Timedelta(0)]
+    if gaps.empty:
+        return None
+    gap = gaps.mode().iloc[0]
+    if gap < _DAY:
+        return "D" if (gaps == gap).mean() < _REGULAR else None
+    dates = pd.DatetimeIndex(ds.unique())
+    if gap == 7 * _DAY:
+        return "W-SUN" if dates.dayofweek.nunique() > 1 else None
+    for days, name in _LOOSE.items():
+        if gap.days in days and _long(dates, gap.days) is None:
+            return name
+    return None
 
 
 def _ends(freq: str) -> bool:

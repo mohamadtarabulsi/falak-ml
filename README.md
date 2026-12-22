@@ -74,6 +74,10 @@ python -m falak_ml.modelcard demo-run demo-run/card.html
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mohamadtarabulsi/falak-ml/blob/main/examples/forecast.ipynb)
 [Preview the notebook](https://github.com/mohamadtarabulsi/falak-ml/blob/main/examples/forecast.ipynb) · [Run from the command line](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/quickstart.md#compare-daily-forecasts)
 
+**Have a spreadsheet?** `falak-ml auto sales.csv --horizon "1 week"` finds the
+columns, compares models on past dates and explains the forecast.
+[Start here](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/auto.md).
+
 Install it from [PyPI](https://pypi.org/project/falak-ml/) with
 Python 3.11 or later.
 

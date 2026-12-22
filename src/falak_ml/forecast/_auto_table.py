@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Bring a table with any column names into ds, y and unique_id."""
+
+import dataclasses
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import _calendar_guess as calendar
+from falak_ml.forecast import _messy_text as text
+from falak_ml.forecast._cleaning_work import integers
+from falak_ml.forecast._column_roles import many
+
+_FIELDS = ("unique_id", "ds", "y")
+_JOIN = " / "
+
+
+@dataclasses.dataclass(frozen=True)
+class Names:
+    """Column names of the source, to write results the way it was written.
+
+    Attributes:
+        date: Name for the dates of a forecast.
+        target: Name of the forecast quantity.
+        labels: Source labels of each series, indexed by unique_id.
+    """
+
+    date: str
+    target: str
+    labels: pd.DataFrame
+
+    def restore(self, rows: pd.DataFrame) -> pd.DataFrame:
+        """Replaces unique_id and ds by the columns of the source."""
+        labels = self.labels.loc[rows["unique_id"]].reset_index(drop=True)
+        rows = rows.drop(columns="unique_id").rename(columns={"ds": self.date})
+        return pd.concat([labels, rows.reset_index(drop=True)], axis=1)
+
+
+def _dates(frame: pd.DataFrame, names: list[str]) -> pd.Series:
+    """Joins year, month and day columns, and reads steps kept as text."""
+    if len(names) == 1:
+        values = frame[names[0]]
+        steps = values.astype(str).str.fullmatch(r"\d{1,3}|\d{5,7}")
+        if not pd.api.types.is_numeric_dtype(values) and steps.all():
+            return values.astype(np.int64)
+        return values
+    parts = zip(("year", "month", "day"), names)
+    parts = {unit: text.numbers(frame[name])[0] for unit, name in parts}
+    return pd.to_datetime({"day": 1, **parts})
+
+
+def _text(values: pd.Series) -> pd.Series:
+    """Writes labels the way they look, without the .0 of whole numbers."""
+    if pd.api.types.is_float_dtype(values) and (values.dropna() % 1 == 0).all():
+        values = values.astype("Int64")
+    return values.astype(str).str.strip()
+
+
+def shape(
+    frame: pd.DataFrame,
+    date: str | list[str],
+    target: str | list[str],
+    series: list[str],
+) -> tuple[pd.DataFrame, Names]:
+    """Builds the long table that forecasting functions expect.
+
+    Args:
+        frame: Source table.
+        date: Column with dates, or the year, month and day columns.
+        target: Column to forecast. Several columns become one series each.
+        series: Columns that together name a series.
+
+    Returns:
+        The table with unique_id, ds, y and every other column, and the names
+        that undo the change.
+    """
+    dates, targets = many(date), many(target)
+    rest = frame.columns.difference([*dates, *targets, *series], sort=False)
+    # Another column may already use the name of a field.
+    others = frame[rest].rename(columns={name: f"{name}_" for name in _FIELDS})
+    base = others.assign(ds=_dates(frame, dates))
+    names = [_text(frame[name]) for name in series]
+    parts = []
+    for name in targets:
+        column = [pd.Series(name, frame.index)] if len(targets) > 1 else []
+        key = [*names, *column]
+        labels = pd.Series("series", frame.index)
+        if key:
+            labels = key[0].str.cat(key[1:], sep=_JOIN) if key[1:] else key[0]
+        part = {"unique_id": labels, "y": frame[name].rename("y")}
+        parts.append(base.assign(**part, _column=name))
+    table = pd.concat(parts, ignore_index=True)
+    source = pd.concat([frame[series]] * len(targets), ignore_index=True)
+    if len(targets) > 1:
+        source["column"] = table["_column"]
+    labels = source.set_axis(table["unique_id"].to_numpy())
+    labels = labels[~labels.index.duplicated()]
+    names = Names(
+        dates[0] if len(dates) == 1 else "date",
+        targets[0] if len(targets) == 1 else "value",
+        labels,
+    )
+    return table.drop(columns="_column"), names
+
+
+def periods(table: pd.DataFrame, freq: str | int | None) -> str | int | None:
+    """Returns the calendar to combine rows into, if they follow none.
+
+    Args:
+        table: Long table made by shape.
+        freq: Calendar chosen by the user, if any.
+    """
+    if freq is not None or integers(table["ds"]):
+        return freq
+    ds = text.dates(table["ds"])[0]
+    rows = pd.DataFrame({"unique_id": table["unique_id"], "ds": ds}).dropna()
+    rows = rows.drop_duplicates().sort_values(["unique_id", "ds"])
+    codes = pd.factorize(rows["unique_id"])[0]
+    return calendar.fallback(rows["ds"], codes)
+
+
+def repeated(table: pd.DataFrame, freq: str | int | None) -> bool:
+    """Tells whether different rows share a period within a series."""
+    rows = table.drop_duplicates()
+    if freq is not None and not integers(rows["ds"]):
+        ds = text.dates(rows["ds"])[0]
+        rows = rows.assign(ds=calendar.label(ds, freq))
+        # Dates off the calendar also have to move to a period.
+        if (rows["ds"] != ds).any():
+            return True
+    return bool(rows.duplicated(["unique_id", "ds"]).any())
+
+
+def mixed(table: pd.DataFrame, freq: str | int) -> list[str]:
+    """Names the text columns that differ between the rows of one period."""
+    others = table.columns.difference(_FIELDS, sort=False)
+    names = [
+        name
+        for name in others
+        if not pd.api.types.is_numeric_dtype(table[name])
+    ]
+    if not names or integers(table["ds"]):
+        return names
+    period = calendar.label(text.dates(table["ds"])[0], freq)
+    counts = table.groupby([table["unique_id"], period])[names].nunique()
+    return list(counts.columns[(counts > 1).any()])

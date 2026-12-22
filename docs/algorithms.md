@@ -461,6 +461,24 @@ range ← forecast + size × (low, high)
 Leaving a window out of its own size keeps a large error from looking normal.
 When the ratios are few or extreme, a normal distribution limits the ranks.
 
+## Which inputs does an automatic forecast keep?
+
+[Automatic runs](../src/falak_ml/forecast/_auto_trials.py) of
+[`auto`](auto.md) drop inputs that leak or don't help.
+
+```text
+known ← columns filled in for every future date
+past ← other columns that change over time
+remove every input that gives the answer away
+history ← rows before the dates that measure the final error
+for each set in none, known, past, known and past
+    error(set) ← lowest error of the pooled models on past dates of history
+keep the set with the lowest error, the earlier one in a tie
+```
+
+The dates that set the ranges are not used here, so choosing inputs can't make
+the reported ranges look better than they are.
+
 ## Online coverage feedback
 
 [Adaptive conformal inference](https://arxiv.org/abs/2106.00170) by Gibbs

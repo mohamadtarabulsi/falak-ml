@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Explain an automatic forecast in plain words."""
+
+import textwrap
+
+import pandas as pd
+
+from falak_ml.forecast import _trust_checks as checks
+from falak_ml.forecast._cleaning_work import day
+
+_WIDTH = 79
+_SHOWN = 6
+_KINDS = {
+    "naive": "last value again",
+    "seasonal": "last season again",
+    "ridge": "linear",
+    "direct_ridge": "linear",
+    "extra_trees": "decision trees",
+    "hist_boosting": "decision trees",
+    "direct_hist_boosting": "decision trees",
+    "ets": "level, trend and season",
+    "auto_ets": "level, trend and season",
+    "theta": "trend and season",
+    "dynamic_theta": "trend and season",
+    "chronos": "pretrained",
+    "croston_sba": "rare sales",
+    "tsb": "rare sales",
+    "imapa": "rare sales",
+}
+
+
+def _line(text: str) -> list[str]:
+    """Wraps one bullet."""
+    return textwrap.wrap(
+        text, _WIDTH, initial_indent="- ", subsequent_indent="  "
+    )
+
+
+def _error(rows: pd.DataFrame, column: str, squared: bool) -> float:
+    """Returns the typical error, where squares weigh large misses more."""
+    errors = (rows[column] - rows["actual"]).abs()
+    return float((errors**2).mean() ** 0.5 if squared else errors.mean())
+
+
+def _compared(gain: float, words: str) -> str:
+    """Says how much lower the error is than that of a simple guess."""
+    if abs(gain) < 0.005:
+        return f" That is the same as {words}."
+    side = "less" if gain > 0 else "more"
+    return f" That is {abs(gain):.0%} {side} than {words}."
+
+
+def _accuracy(result) -> list[str]:
+    """Sums up the forecasts of past dates."""
+    # The report reads the same evidence as the trust report.
+    # pylint: disable=protected-access
+    state = result.predictor._state
+    rows = checks.evidence(state)
+    if rows.empty:
+        return ["The history was too short to test the forecast."]
+    squared = result.settings.metric.startswith("r")
+    error = _error(rows, "prediction", squared)
+    usual = rows["actual"].abs().mean()
+    dates = rows["origin"].nunique()
+    share = f", or {error / usual:.0%} of the usual size" if usual else ""
+    place = "1 past date" if dates == 1 else f"{dates} past dates"
+    text = (
+        f"On {place} the same models missed by {error:,.4g} on average{share}."
+    )
+    season = result.settings.season
+    guess, words = rows, "repeating the last value"
+    if season > 1:
+        # pylint: disable-next=protected-access
+        guess = checks._season_ago(rows, state.history, season)
+        words = "repeating the last season"
+    simple = _error(guess, "reference", squared) if len(guess) else 0.0
+    if simple:
+        gain = 1 - _error(guess, "prediction", squared) / simple
+        text += _compared(gain, words)
+    return textwrap.wrap(text, _WIDTH)
+
+
+def _mix(result) -> str:
+    """Names the deployed models with their shares."""
+    weights = sorted(
+        result.predictor.weights.items(), key=lambda pair: -pair[1]
+    )
+    parts = [
+        (
+            f"{name} ({_KINDS[name]}) {share:.0%}"
+            if name in _KINDS
+            else f"{name} {share:.0%}"
+        )
+        for name, share in weights
+        if share
+    ]
+    return "Models used: " + ", ".join(parts)
+
+
+def _choices(result) -> list[str]:
+    """Lists the choices that matter for reading the forecast."""
+    chosen = result.settings
+    names = {
+        "date": "Dates",
+        "target": "Forecast column",
+        "series": "One forecast for each",
+        "combine": "Rows of one period are combined by",
+        "known": "Inputs known ahead",
+        "past": "Inputs known up to today",
+        "static": "Fixed facts about a series",
+        "categorical": "Fixed labels of a series",
+    }
+    lines = []
+    reasons = dict(zip(result.choices["setting"], result.choices["reason"]))
+    for name, title in names.items():
+        value = getattr(chosen, name)
+        if value:
+            if not isinstance(value, str):
+                # A text column has one input per word, such as color=red.
+                value = ", ".join(dict.fromkeys(v.split("=")[0] for v in value))
+            lines.append(f"{title}: {value} ({reasons[name]})")
+    lines.append(_mix(result))
+    return lines
+
+
+def _changes(result) -> list[str]:
+    """Counts the repairs by reason."""
+    counts = result.clean.changes.groupby("reason", sort=False).size()
+    lines = [f"Fixed {count:,} x {reason}" for reason, count in counts.items()]
+    date = result.settings.date
+    date = date if isinstance(date, str) else "the date"
+    notes = [
+        note.replace(" in ds ", f" in {date} ") for note in result.clean.notes
+    ]
+    return [*notes, *lines]
+
+
+def _doubts(result) -> list[str]:
+    """Collects everything that needs a look."""
+    found = result.clean.findings
+    lines = [f"{row.unique_id}: {row.finding}" for row in found.itertuples()]
+    if result.trust is not None:
+        bad = result.trust.table
+        bad = bad[bad["status"] == checks.FAIL]
+        lines += [f"{row.check}? No. {row.finding}" for row in bad.itertuples()]
+    if not result.settings.calibration_windows:
+        lines.append("The history is too short for a range around the forecast")
+    return lines
+
+
+def _failed(result) -> bool:
+    return result.trust is not None and bool(result.trust.failures)
+
+
+def _next(result) -> str:
+    """Suggests the most useful step from here."""
+    if _failed(result):
+        return "Print result.trust to see what to do about the failed checks."
+    return (
+        'result.save("folder") keeps the forecast, this report and the '
+        "settings. Edit settings.json and pass it to forecast.advanced to "
+        "change any choice."
+    )
+
+
+def saved(result, folder: str) -> str:
+    """Suggests what to do with the files in a folder."""
+    checks_text = (
+        f"{folder}report.txt ends with what to do about the failed checks. "
+        if _failed(result)
+        else ""
+    )
+    return (
+        f"{checks_text}{folder}forecast.csv holds the forecast. To change a "
+        f"choice, edit {folder}settings.json and pass it to advanced."
+    )
+
+
+def write(result, step: str | None = None) -> str:
+    """Builds the report, which ends with the next step."""
+    chosen, table = result.settings, result.forecast
+    name = chosen.target if isinstance(chosen.target, str) else "Forecast"
+    dates = table[chosen.date if isinstance(chosen.date, str) else "date"]
+    count = len(table) // chosen.horizon
+    title = (
+        f"{name}, {day(dates.min())} to {day(dates.max())}, "
+        f"{count:,} series"
+    )
+    lines = [title, "=" * len(title), *_accuracy(result)]
+    sections = {
+        "What was done": [*_choices(result), *_changes(result)],
+        "Left out": list(result.notes),
+        "Please check": _doubts(result),
+    }
+    for heading, items in sections.items():
+        if items:
+            shown = items if heading == "What was done" else items[:_SHOWN]
+            lines += ["", heading]
+            lines += [line for item in shown for line in _line(item)]
+            if len(shown) < len(items):
+                lines += _line(f"{len(items) - len(shown):,} more")
+    return "\n".join(
+        [*lines, "", *textwrap.wrap(f"Next: {step or _next(result)}", _WIDTH)]
+    )

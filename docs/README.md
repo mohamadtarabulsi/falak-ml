@@ -21,6 +21,7 @@ from a checkout, install extras from the same checkout, for example
 
 | I want to… | First step | Next step |
 | --- | --- | --- |
+| Forecast a spreadsheet with one command | [Let Falak choose everything](auto.md) | [Decide everything yourself](advanced.md) |
 | Predict next week's sales | [Fit a predictor](predictor.md) | [Save, refit and update](predictor-refit.md) |
 | Fix a messy file | [Clean it and read what changed](cleaning.md) | [Fit a predictor](predictor.md) |
 | Check a file for future information | [Run the CSV checks](quickstart.md#scan-your-own-csv) | [Record when each value was known](forecast-exogenous.md) |

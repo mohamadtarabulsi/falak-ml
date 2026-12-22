@@ -1,5 +1,12 @@
 # Release notes
 
+## Unreleased
+
+- [Forecast a spreadsheet with one command](docs/auto.md): `falak-ml auto
+  sales.csv --horizon "4 weeks"`, or `forecast.auto` in Python. It finds the
+  columns, repairs the rows, tests the models on past dates and gives the reason
+  for every choice. [`advanced`](docs/advanced.md) leaves every choice to you.
+
 ## 0.6.0
 
 - New name: Falak Validate is now Falak ML. Install `falak-ml`, import
