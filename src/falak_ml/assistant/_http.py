@@ -54,8 +54,10 @@ def run(server: mcpserver.MCPServer, port: int) -> None:
         port: Free port of this computer.
 
     Raises:
-        ValueError: If another program uses the port.
+        ValueError: If there is no such port or another program uses it.
     """
+    if not 1 <= port <= 65535:
+        raise ValueError(f"{port} is no port. Choose a port from 1 to 65535")
     token = os.environ.get(_VARIABLE) or secrets.token_urlsafe(24)
     try:
         socket.create_server((_HOST, port)).close()

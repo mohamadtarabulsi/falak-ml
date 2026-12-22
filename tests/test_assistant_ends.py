@@ -22,6 +22,7 @@ import mcp
 from mcp.client import stdio
 from mcp.client import streamable_http
 
+from falak_ml.assistant import _http
 from tests import assistant_client
 
 # pylint: enable=wrong-import-position
@@ -263,6 +264,13 @@ def test_ctrl_c_ends_the_port_in_the_middle_of_a_run(site, shop):
     assistant_client.until(lambda: _gone(worker))
     assert not (shop / "sales-forecast").exists()
     caller.join(10)
+
+
+@pytest.mark.parametrize("port", [-1, 0, 65536])
+def test_a_port_that_nobody_could_use_is_refused(port):
+    """With 0 the system takes any free port, and nobody hears which."""
+    with pytest.raises(ValueError, match="Choose a port from 1 to 65535"):
+        _http.run(None, port)
 
 
 def test_a_wrong_start_is_explained(shop):
