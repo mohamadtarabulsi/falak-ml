@@ -268,7 +268,7 @@ def test_report_and_folder(tmp_path):
     result = _run(_sales(), change={"trust": "quick"})
     text = str(result)
     assert text.startswith("Sales, 2026-05-01 to 2026-05-07, 2 series")
-    assert "less than repeating the last season" in text
+    assert "less than repeating last week" in text
     folder = result.save(tmp_path / "run")
     assert {path.name for path in folder.iterdir()} == {
         "forecast.csv",

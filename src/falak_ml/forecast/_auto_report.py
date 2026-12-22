@@ -7,6 +7,8 @@ import textwrap
 import pandas as pd
 
 from falak_ml.forecast import _auto_dates
+from falak_ml.forecast import _plain_words as plain
+from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _trust_checks as checks
 from falak_ml.forecast._cleaning_work import day
 from falak_ml.forecast._column_roles import many
@@ -15,7 +17,6 @@ _WIDTH = 79
 _SHOWN = 6
 _KINDS = {
     "naive": "last value again",
-    "seasonal": "last season again",
     "ridge": "linear",
     "direct_ridge": "linear",
     "extra_trees": "decision trees",
@@ -85,11 +86,11 @@ def _accuracy(result) -> list[str]:
         f"On {place} the same models missed by {error:,.4g} on average{share}."
     )
     season = result.settings.season
-    guess, words = rows, "repeating the last value"
+    guess = rows
+    words = f"repeating {plain.season_ago(season, result.settings.freq)}"
     if season > 1:
         # pylint: disable-next=protected-access
         guess = checks._season_ago(rows, state.history, season)
-        words = "repeating the last season"
     text += _compared(guess, words)
     if result.settings.metric.startswith("r"):
         # The models were ranked by squares, which suits rare sales.
@@ -102,10 +103,13 @@ def _mix(result) -> str:
     weights = sorted(
         result.predictor.weights.items(), key=lambda pair: -pair[1]
     )
+    freq = result.settings.freq
+    season = 1 if isinstance(freq, int) else presets.season(freq)
+    kinds = {**_KINDS, "seasonal": f"{plain.season_ago(season, freq)} again"}
     parts = [
         (
-            f"{name} ({_KINDS[name]}) {share:.0%}"
-            if name in _KINDS
+            f"{name} ({kinds[name]}) {share:.0%}"
+            if name in kinds
             else f"{name} {share:.0%}"
         )
         for name, share in weights

@@ -105,15 +105,15 @@ def test_the_average_miss_is_an_average_for_rare_sales():
     share = average / tested["Units"].mean()
     assert f"missed by {average:,.4g} on average, or {share:.0%} of" in text
     assert (
-        f"That is {-less[0]:.0%} more than repeating the last season. "
+        f"That is {-less[0]:.0%} more than repeating last week. "
         f"Counting large misses more, that is {less[1]:.0%} less than "
-        "repeating the last season." in text
+        "repeating last week." in text
     )
 
 
 def test_other_goods_get_one_comparison():
     text = _words(_run(_monthly(10), 3))
-    assert "That is the same as repeating the last season." in text
+    assert "That is the same as repeating last year." in text
     assert "Counting large misses" not in text
 
 

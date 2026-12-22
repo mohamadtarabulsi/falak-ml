@@ -138,7 +138,7 @@ asyncio.run(main())
 Sales, 2026-06-30 to 2026-07-06, 2 series
 =========================================
 On 13 past dates the same models missed by 7.488 on average, or 5% of the usual
-size. That is 60% less than repeating the last season.
+size. That is 60% less than repeating last week.
 
 What was done
 - Dates: Date (holds dates)

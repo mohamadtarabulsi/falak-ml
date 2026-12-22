@@ -6,6 +6,7 @@ import pandas as pd
 
 from falak_ml.forecast import _past_doubts
 from falak_ml.forecast import _past_rows
+from falak_ml.forecast import _plain_words as plain
 from falak_ml.forecast import no_change
 from falak_ml.forecast._past_words import amount, plural
 from falak_ml.forecast._trust_checks import FAIL, Line, PASS, UNKNOWN
@@ -299,7 +300,9 @@ def judge(
         honest(past, rows, late),
         beats(guesses["last"], "the last known value"),
     ]
-    if past.calendar.season > 1:
-        lines.append(beats(guesses["season"], "the last season"))
+    season, dates = past.calendar.season, past.calendar.dates
+    if season > 1:
+        step = pd.Timedelta(np.median(np.diff(dates)))
+        lines.append(beats(guesses["season"], plain.season_ago(season, step)))
     lines += [balance(rows), ranges(rows, past.level), trend(rows)]
     return [line for line in lines if line is not None]

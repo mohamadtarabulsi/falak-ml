@@ -10,6 +10,7 @@ from scipy import stats
 from sklearn import base
 
 from falak_ml.forecast import _input_leaks
+from falak_ml.forecast import _plain_words as plain
 from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _predictor_panel
@@ -198,7 +199,7 @@ def _beats(rows: pd.DataFrame, check: str, metric: str) -> Line:
 
 
 def simple(config, fit: fitting.Fit, rows: pd.DataFrame) -> list[Line]:
-    """Compares the blend with the last value and last season's value."""
+    """Compares the blend with the last value and one from a season ago."""
     metric = no_change.closest(config.objective.metric)
     lines = [_beats(rows, "Beats repeating the last value", metric)]
     season = presets.season(config.freq)
@@ -207,7 +208,8 @@ def simple(config, fit: fitting.Fit, rows: pd.DataFrame) -> list[Line]:
         if fit.ended is not None:
             history = _short_series.join(history, fit.ended)
         rows = _season_ago(rows, history.reset_index(drop=True), season)
-        lines.append(_beats(rows, "Beats repeating the last season", metric))
+        words = plain.season_ago(season, config.freq)
+        lines.append(_beats(rows, f"Beats repeating {words}", metric))
     return lines
 
 

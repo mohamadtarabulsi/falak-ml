@@ -171,7 +171,7 @@ def _past(config, fit) -> tuple[pd.DataFrame | None, str]:
         # pylint: disable-next=protected-access
         ago = checks._season_ago(rows, _short_series.panel(fit), season)
         if len(ago):
-            rows, words = ago, plain.season_ago(season)
+            rows, words = ago, plain.season_ago(season, config.freq)
     rows = rows.rename(columns={"reference": "simple"})
     names = [*_KEYS, "origin", "actual", "prediction", "simple"]
     return _step_labels.decoded(config, rows[names]), words

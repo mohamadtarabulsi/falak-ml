@@ -11,7 +11,7 @@ from falak_ml.forecast import past_forecasts
 check_forecasts = past_forecasts.check_forecasts
 HONEST = "Made without knowing the outcome"
 LAST = "Beats repeating the last known value"
-SEASON = "Beats repeating the last season"
+SEASON = "Beats repeating last year"
 BIAS = "Neither too high nor too low on average"
 RANGES = "Ranges hold as often as they claim"
 TREND = "Not getting worse over time"

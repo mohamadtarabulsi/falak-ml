@@ -34,7 +34,7 @@ An average forecast is off by 54.1. All errors add up to 11.5% of the actual tot
 
 PASS         Made without knowing the outcome: Nothing suggests later knowledge.
 PASS         Beats repeating the last known value: The errors are 44% smaller over 24 forecast dates.
-FAIL         Beats repeating the last season: The errors are 27% larger over 24 forecast dates.
+FAIL         Beats repeating last year: The errors are 27% larger over 24 forecast dates.
              Next: Use the simple guess until the forecasts beat it.
 FAIL         Neither too high nor too low on average: They are too high by 46.7 on average, 9.9% of the actual total, too steady to be luck.
              Next: Lower the forecasts, or find out why they lean one way.
@@ -92,8 +92,9 @@ have, and the report says whether the lead of the first could be luck.
 - **Made without knowing the outcome.** Fails if forecasts are dated after
   their period, equal the outcome too often, are much closer than real
   forecasts usually get, or move with outcomes from after they were made.
-- **Beats repeating the last known value, or the last season.** Only values
-  that were known when the forecast was made count. The test is the one from
+- **Beats repeating the last known value, or last year.** For daily rows it is
+  last week, for hourly ones yesterday. Only values that were known when the
+  forecast was made count. The test is the one from
   [Check that a model beats no change](no-change.md).
 - **Neither too high nor too low on average.** Fails if the forecasts lean one
   way, by more than 2% of the total and too steadily for luck.
@@ -112,7 +113,7 @@ forecast with its outcome and the simple guesses.
 
 ## What to watch out for
 
-- **Include older outcomes.** Without them there is no last season to compare
+- **Include older outcomes.** Without them there is no last year to compare
   with.
 - **Say when forecasts were made.** Otherwise each one counts as made one
   period before its target. If it was made earlier, the comparison is unfair to

@@ -59,7 +59,7 @@ def test_a_sound_model_passes_every_check(fitted):
     assert report.table["check"].tolist() == [
         "Inputs were known in time",
         "Beats repeating the last value",
-        "Beats repeating the last season",
+        "Beats repeating last week",
         "80% ranges hold",
         "Can't predict shuffled answers",
         "Same answer with another random seed",
@@ -88,7 +88,7 @@ def test_the_figures_match_the_stored_forecasts(fitted):
     error = (rows["actual"] - rows["prediction"]).abs()
     for check, guess in (
         ("Beats repeating the last value", rows["reference"].to_numpy()),
-        ("Beats repeating the last season", actual[week_ago].to_numpy()),
+        ("Beats repeating last week", actual[week_ago].to_numpy()),
     ):
         share = 1 - error.mean() / (rows["actual"] - guess).abs().mean()
         assert found[check] == (

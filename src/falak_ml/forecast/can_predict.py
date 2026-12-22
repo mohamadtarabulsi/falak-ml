@@ -311,8 +311,8 @@ def can_predict(
     periods = _auto_horizon.count(horizon, clean.freq, rows["ds"].max())
     task = tests.Task(periods, tests.season(clean.freq), options)
     names = {
-        "naive": plain.season_ago(1),
-        "seasonal": plain.season_ago(task.season),
+        "naive": plain.season_ago(1, clean.freq),
+        "seasonal": plain.season_ago(task.season, clean.freq),
     }
     sizes = rows.groupby("unique_id").size()
     sample, dates = tests.pick(rows, sizes, task, seed)

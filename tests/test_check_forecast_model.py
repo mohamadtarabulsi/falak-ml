@@ -125,7 +125,7 @@ def test_baseline_needs_to_beat_both_guesses(history):
     found = line(model, history, "baseline")
     assert found["status"] == "fail"
     assert "Against the last known value: " in found["finding"]
-    assert "Against the last season: " in found["finding"]
+    assert "Against last week: " in found["finding"]
 
 
 def test_leaks_finds_a_model_that_stored_the_answers(history):

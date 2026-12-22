@@ -56,11 +56,12 @@ def answers(case: _forecast_case.ForecastCase) -> _registry.Finding:
 
 
 def baseline(case: _forecast_case.ForecastCase) -> _registry.Finding:
-    """Compares errors with the last value and with the last season."""
+    """Compares errors with the last value and with last week or year."""
     found = []
-    for words in ("the last known value", "the last season"):
-        line = _line(case, f"Beats repeating {words}")
-        if line is not None:
+    for title in case.result.checks["check"]:
+        words = title.removeprefix("Beats repeating ")
+        if words != title:
+            line = _line(case, title)
             text = f"Against {words}: {line.text}"
             found.append(_registry.Finding(line.status, text, line.next_step))
     return _worst(found)

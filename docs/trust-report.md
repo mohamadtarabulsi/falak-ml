@@ -35,13 +35,13 @@ print(report)
 Trust report: 6 passed, 1 not checked
 
 PASS         Inputs were known in time: The model uses no inputs besides the target.
-PASS         Beats repeating the last value: Its mae is 72% lower over 12 forecast dates.
-PASS         Beats repeating the last season: Its mae is 23% lower over 12 forecast dates.
+PASS         Beats repeating the last value: Its mae is 71% lower over 12 forecast dates.
+PASS         Beats repeating last week: Its mae is 20% lower over 12 forecast dates.
 NOT CHECKED  80% ranges hold: 4 calibration dates are too few to count misses.
              Next: Call fit with calibration_windows=6 or more.
 PASS         Can't predict shuffled answers: Retrained on random answers, it does no better than luck.
-PASS         Same answer with another random seed: New seeds move forecasts by 8% of the usual error.
-PASS         Holds up on untouched data: Its mean error is 2.997, against 2.422 in a typical past window.
+PASS         Same answer with another random seed: New seeds move forecasts by 3% of the usual error.
+PASS         Holds up on untouched data: Its mean error is 2.697, against 2.47 in a typical past window.
 ```
 
 `report.passed` is true when nothing failed, `report.failures` names the
@@ -51,10 +51,10 @@ failed checks and `report.table` holds every line as a frame.
 
 - **Inputs were known in time.** Repeats the
   [input check](input-leaks.md) that runs in every fit.
-- **Beats repeating the last value, or the last season.** Compares past
-  forecasts with both guesses on the same dates, using the test in
-  [Check that a model beats no change](no-change.md). It needs eight dates. A
-  gain above 5% that could still be luck counts as not checked.
+- **Beats repeating the last value, or last week.** For monthly rows it is last
+  year. Compares past forecasts with both guesses on the same dates. The test is
+  the one from [Check that a model beats no change](no-change.md). It needs
+  eight dates. A gain above 5% that could still be luck counts as not checked.
 - **80% ranges hold.** Rebuilds the range of each calibration date from the
   errors of earlier dates and counts how often it held the outcome.
 - **Can't predict shuffled answers.** Puts the targets of each series in a random

@@ -1,6 +1,18 @@
 # SPDX-License-Identifier: SUL-1.0
 """Write numbers the way people say them."""
 
+import pandas as pd
+
+from falak_ml.forecast import _frequencies
+
+# Fewest and most days of the seasons that have a name.
+_AGO = {
+    "yesterday": (1, 1),
+    "last week": (5, 7),
+    "last month": (28, 31),
+    "last year": (330, 380),
+}
+
 
 def number(value: float) -> str:
     """Drops decimals from large numbers and keeps three digits of small."""
@@ -28,15 +40,6 @@ def listed(items: list[str], shown: int = 3) -> str:
     return ", ".join(items[:-1]) + f" and {items[-1]}"
 
 
-def season_ago(season: int) -> str:
-    """Names the forecast that repeats the value from one season before."""
-    if season == 1:
-        return "the last value"
-    names = {5: "last week", 7: "last week", 24: "yesterday"}
-    names |= {4: "last year", 12: "last year"}
-    return names.get(season, "the last season")
-
-
 _UNITS = {
     "min": "minute",
     "h": "hour",
@@ -59,6 +62,23 @@ def unit(count: int, freq: str | int) -> str:
     """Names the periods of a calendar, such as days for a count of 28."""
     name = _UNITS.get(str(freq).split("-", maxsplit=1)[0], "period")
     return name if count == 1 else f"{name}s"
+
+
+def season_ago(season: int, freq: str | int | pd.Timedelta) -> str:
+    """Names the forecast that repeats the value from one season before.
+
+    Args:
+        season: Periods in one season.
+        freq: Calendar, or the usual time between two periods.
+    """
+    if season == 1:
+        return "the last value"
+    if not isinstance(freq, int):
+        days = season * _frequencies.spacing(freq) / pd.Timedelta(1, "D")
+        for name, (fewest, most) in _AGO.items():
+            if fewest <= days <= most:
+                return name
+    return f"the value from {season} {unit(season, freq)} before"
 
 
 def duration(seconds: float) -> str:

@@ -62,7 +62,7 @@ After less than a minute for this file, it prints:
 Sales, 2026-06-30 to 2026-07-06, 2 series
 =========================================
 On 13 past dates the same models missed by 7.488 on average, or 5% of the usual
-size. That is 60% less than repeating the last season.
+size. That is 60% less than repeating last week.
 
 What was done
 - Dates: Date (holds dates)
@@ -80,8 +80,9 @@ sales-forecast/settings.json and pass it to advanced.
 ## Read the report
 
 - **The first lines** say how far off the forecast usually is. It was tested on
-  past dates, with only what was known then. "Repeating the last season" means
-  copying last week. If the forecast is not better than that, use the copy.
+  past dates, with only what was known then. "Repeating last week" means copying
+  its values, and for monthly rows it is last year. If the forecast is not
+  better than that, use the copy.
 - **What was done** gives each choice and its reason. Check that the date, the
   column to forecast and the series are what you meant.
 - **Left out** lists columns that did not help or that gave the answer away, and
