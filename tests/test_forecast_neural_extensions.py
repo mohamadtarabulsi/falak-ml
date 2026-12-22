@@ -133,8 +133,8 @@ def test_plateau(panel, torch):
 
 
 def _fit_recording_rates(recipe, panel, torch, **options):
-    """Returns the model and the rate of every optimizer update."""
-    rates = []
+    """Returns the model and the rate that each optimizer update used."""
+    rates, reported = [], []
 
     class Recorder(torch.optim.SGD):
         """Notes the rate that each update uses."""
@@ -145,10 +145,12 @@ def _fit_recording_rates(recipe, panel, torch, **options):
 
     model = recipe.fit(
         panel,
+        callbacks=[lambda event: reported.extend(event.learning_rates)],
         training_options=forecast.TrainingOptions(
             optimizer=Recorder, **options
         ),
     )
+    assert reported == rates
     return model, rates
 
 

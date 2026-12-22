@@ -96,10 +96,19 @@ def test_callbacks_run_here_and_stop_every_process(tmp_path, monkeypatch):
 
     def watch(event):
         seen.append((os.getpid(), event.epoch))
+        weights.append(event.weights())
+        events.append(event)
         return event.epoch < 2
 
+    weights, events = [], []
     recipe = _recipe(epochs=9)
     many = _spread(recipe).fit(panel, callbacks=[watch])
+    many.save(tmp_path / "model.npz")
+    with np.load(tmp_path / "model.npz") as arrays:
+        for name, values in weights[many.training.best_epoch - 1].items():
+            np.testing.assert_array_equal(values, arrays[name])
+    with pytest.raises(ValueError, match="weights of epoch 2 are gone"):
+        events[-1].weights()
     assert seen == [(os.getpid(), 1), (os.getpid(), 2)]
     one = recipe.fit(panel, callbacks=[lambda event: event.epoch < 2])
     _check_equal(one, many, panel)

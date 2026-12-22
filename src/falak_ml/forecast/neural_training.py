@@ -37,6 +37,7 @@ class Epoch:
         minibatches: Number of minibatches before gradient accumulation.
         best_validation_mae: Lowest held-out error so far, or None.
         stale_epochs: Epochs since an improvement exceeding min_delta.
+        learning_rates: Step size of each update of the weights in this epoch.
     """
 
     epoch: int
@@ -49,6 +50,36 @@ class Epoch:
     minibatches: int = 0
     best_validation_mae: float | None = None
     stale_epochs: int = 0
+    learning_rates: tuple[float, ...] = ()
+
+    # Tensors by name while callbacks run. This is not a field, so that copies
+    # and comparisons of events only cover the measurements.
+    _tensors = None
+
+    def weights(self) -> dict[str, np.ndarray]:
+        """Copies the weights of the network at the end of this epoch.
+
+        Call it inside the callback, since training goes on and changes the
+        weights afterwards. The names are those of parameter_names on a
+        fitted model.
+        """
+        if self._tensors is None:
+            raise ValueError(
+                f"The weights of epoch {self.epoch} are gone. Call weights() "
+                "inside the callback and keep the result."
+            )
+        return {
+            name: tensor.detach().cpu().numpy().copy()
+            for name, tensor in self._tensors.items()
+        }
+
+    def __getstate__(self) -> dict:
+        """Gives copies and callbacks in another process their own weights."""
+        tensors = self._tensors and {
+            name: tensor.detach().cpu().clone()
+            for name, tensor in self._tensors.items()
+        }
+        return self.__dict__ | {"_tensors": tensors}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -99,8 +130,14 @@ def targets(callbacks: Callbacks) -> tuple[StopAtMAE, ...]:
     return tuple(fn for fn in callbacks if isinstance(fn, StopAtMAE))
 
 
-def notify(callbacks: Callbacks, event: Epoch) -> bool:
-    """Runs every observer in order. An explicit False requests a stop."""
+def notify(callbacks: Callbacks, event: Epoch, tensors=None) -> bool:
+    """Runs every observer in order. An explicit False requests a stop.
+
+    The observers can read these tensors through event.weights() until the
+    last of them returns.
+    """
+    if tensors is not None:
+        object.__setattr__(event, "_tensors", tensors)
     stopped = False
     for callback in callbacks:
         response = callback(event)
@@ -110,6 +147,7 @@ def notify(callbacks: Callbacks, event: Epoch) -> bool:
             stopped = True
         elif response is not None and response is not True:
             raise ValueError("Each callback must return None, True or False")
+    object.__setattr__(event, "_tensors", None)
     return stopped
 
 

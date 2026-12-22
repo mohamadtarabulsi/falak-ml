@@ -68,6 +68,8 @@ class Session:
     _late: bool = False
     _complete: dict = dataclasses.field(default_factory=dict)
     rates: list[float] = dataclasses.field(default_factory=list)
+    _rate: float = 0.0
+    _update_rates: list[float] = dataclasses.field(default_factory=list)
     losses: list[float | None] = dataclasses.field(default_factory=list)
     _reductions: int = 0
     _total_loss: float = 0.0
@@ -99,6 +101,8 @@ class Session:
             for group in self.optimizer.param_groups:
                 group["lr"] = rate
         self.rates.append(rate)
+        self._rate = rate
+        self._update_rates = []
         if self.deadline is not None and not self.scores:
             self._complete = self._weights()
         self._total_loss = 0.0
@@ -116,11 +120,12 @@ class Session:
         self._batches += 1
 
     def updated(self) -> None:
-        """Counts an optimizer update and lets a schedule react to it."""
+        """Records an optimizer update and lets a schedule react to it."""
         self.updates += 1
+        self._update_rates.append(self._rate)
         if self.schedule is not None:
             self.schedule.end_update()
-            _neural_extensions.current_rate(self.optimizer)
+            self._rate = _neural_extensions.current_rate(self.optimizer)
 
     def merge(self, total: abc.Callable[[float], float]) -> None:
         """Adds the losses that other processes collected this epoch."""
@@ -136,7 +141,7 @@ class Session:
             )
         return ValueError(
             f"Training diverged in epoch {len(self.rates)}. Lower "
-            f"learning_rate, which was {self.rates[-1]:g} in this epoch. If a "
+            f"learning_rate, which was {self._rate:g} in this epoch. If a "
             "much lower rate also fails, rescale the inputs."
         )
 
@@ -180,8 +185,10 @@ class Session:
                 self._batches,
                 min(self.scores, default=None),
                 self._stale,
+                tuple(self._update_rates),
             )
-            self.stopped = training.notify(self.callbacks, event)
+            tensors = dict(self.network.named_parameters())
+            self.stopped = training.notify(self.callbacks, event, tensors)
 
     def _weights(self) -> dict:
         """Copies the current weights to the main memory."""

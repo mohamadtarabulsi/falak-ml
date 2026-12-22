@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Exercises validation callbacks and live publication of trained weights."""
 
+import copy
 import dataclasses
 import errno
 import os
@@ -120,6 +121,39 @@ def test_observer_reads_only_best(panel, tmp_path):
     assert len(seen) == 6
     assert any(not seen[0].equals(item) for item in seen[1:])
     _check_archive(path, fitted, panel)
+
+
+def test_observer_reads_weights_and_rates(panel, tmp_path):
+    """The copies match the saved model and can't disturb the training."""
+    recipe = _recipe()
+    kept, events, copies = [], [], []
+
+    def inspect(event):
+        kept.append(event.weights())
+        copies.append(copy.copy(event))
+        for values in event.weights().values():
+            values += 1
+        events.append(event)
+
+    model = recipe.fit(panel, callbacks=[inspect])
+    assert model.training == recipe.fit(panel).training
+    path = tmp_path / "model.npz"
+    model.save(path)
+    assert tuple(kept[0]) == model.parameter_names
+    with np.load(path) as arrays:
+        for name, values in kept[model.training.best_epoch - 1].items():
+            np.testing.assert_array_equal(values, arrays[name])
+    assert any((kept[0][name] != kept[1][name]).any() for name in kept[0])
+    for name, values in copies[0].weights().items():
+        np.testing.assert_array_equal(values, kept[0][name])
+    first = events[0]
+    assert first.learning_rates == (0.01,) * first.minibatches
+    assert dataclasses.asdict(first).keys() == {
+        field.name for field in dataclasses.fields(first)
+    }
+    for event in (first, dataclasses.replace(first, epoch=1)):
+        with pytest.raises(ValueError, match="weights of epoch 1 are gone"):
+            event.weights()
 
 
 def test_write_failure(panel, tmp_path, monkeypatch):

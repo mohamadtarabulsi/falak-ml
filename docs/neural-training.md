@@ -204,6 +204,26 @@ the loss are at fault, and a lower rate would not help.
   requests a stop after all callbacks have seen the event. An exception
   propagates immediately. Callbacks receive immutable measurements and
   are never serialized.
+- `learning_rate` is the step size at the start of the epoch, and
+  `learning_rates` lists that of each update of the weights.
+- `event.weights()` returns copies of the current weights as NumPy arrays by
+  parameter name. Call it inside the callback. Later the weights have changed,
+  and the event reports an error instead of values from another epoch.
+
+The next example logs the largest weight of each epoch.
+
+```python
+from falak_ml import forecast
+
+
+def largest(event):
+    size = max(abs(values).max() for values in event.weights().values())
+    print(event.epoch, event.learning_rates[-1], size)
+
+
+recipe = forecast.neural("gru", context=14, block_size=7, epochs=3)
+recipe.fit("examples/daily.csv", callbacks=[largest])
+```
 
 ## Run the same script again after an interruption
 
