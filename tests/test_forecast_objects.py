@@ -168,6 +168,34 @@ def test_save_object_round_trip(tmp_path):
     )
 
 
+def test_object_file_keeps_native_models_and_every_bit(tmp_path):
+    """The guide recommends such a file for a daily job."""
+    lightgbm = pytest.importorskip("lightgbm")
+    learner = lightgbm.LGBMRegressor(n_estimators=9, verbose=-1)
+    models = {
+        "trees": forecast.regression(learner),
+        "svr": forecast.model("svr"),
+    }
+    fitted = forecast.Predictor(3).fit(_data(), models, windows=2)
+    path = tmp_path / "job.falak"
+    forecast.save_object(fitted, path)
+    job = forecast.load_object(path, trusted=True)
+    member = job._state.members["trees"]  # pylint: disable=protected-access
+    assert isinstance(
+        member._estimators[0],  # pylint: disable=protected-access
+        lightgbm.LGBMRegressor,
+    )
+    last = _data(61).groupby("unique_id").tail(1)
+    for one in (fitted, job):
+        one.update(last)
+    for name in ("ensemble", "trees", "svr"):
+        pd.testing.assert_frame_equal(
+            job.predict(model=name),
+            fitted.predict(model=name),
+            check_exact=True,
+        )
+
+
 def test_unpicklable_object_keeps_the_old_file(tmp_path):
     path = tmp_path / "model"
     path.write_bytes(b"previous")

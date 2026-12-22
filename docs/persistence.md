@@ -95,6 +95,26 @@ and on `save_regression` and `save_polars`. For other results, such as a
 dictionary of recipes and scores, use `forecast.save_object(value, path)` and
 `forecast.load_object(path, trusted=True)`.
 
+### Open faster in a daily job
+
+A job that only opens files it wrote itself can store any predictor with
+`save_object`. The file holds the fitted model as it is, with its native
+LightGBM, XGBoost or scikit-learn objects.
+
+```python
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "job.falak"
+    forecast.save_object(predictor, path)
+    job = forecast.load_object(path, trusted=True)
+    job.update(latest)
+    print(job.predict().head())
+    forecast.save_object(job, path)
+```
+
+We timed a LightGBM predictor with 300 days of 2,000 series. `load_object` took
+0.07 s and `Predictor.load` 0.5 s. Saving took 0.1 to 0.2 s with both, for files
+of 20 MB and 9 MB, and both gave the same forecasts.
+
 ## Open only the file you saved
 
 A file can be replaced by mistake or on purpose. Note its SHA-256 fingerprint
@@ -154,6 +174,9 @@ Custom callables, precomputed kernels and other pipelines use the
 A reopened tree model predicts from the stored numbers, without the library
 that trained it, and about as fast. With 100 LightGBM trees, 14 days for 2,000
 series take 0.06 s after reopening and 0.04 s before.
+
+An SVR agrees to about 1e-12 after reopening, because Falak then computes its
+kernel with NumPy. [`save_object`](#open-faster-in-a-daily-job) keeps every bit.
 
 ### Save your own LightGBM model
 
