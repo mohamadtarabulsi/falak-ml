@@ -1,0 +1,99 @@
+schema_version: 1
+
+context:
+  name: falak-ml
+  version: "0.6.0"
+  python_min: "3.11"
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+# A channel that builds from a release uses the url and sha256 of the source
+# archive on PyPI instead. See README.md in this folder.
+source:
+  path: ..
+  filter:
+    - pyproject.toml
+    - README.md
+    - LICENSE
+    - LICENSES/*
+    - THIRD_PARTY_NOTICES.md
+    - src/**
+    - examples/daily.csv
+
+build:
+  number: 0
+  noarch: python
+  script: ${{ PYTHON }} -m pip install . -vv
+  python:
+    entry_points:
+      - falak-ml = falak_ml.__main__:main
+
+requirements:
+  host:
+    - python ${{ python_min }}.*
+    - pip
+    - setuptools >=77
+  run:
+    - python >=${{ python_min }}
+    - numpy >=1.24
+    - scipy >=1.11
+    - pandas >=2.2,<3
+    - scikit-learn >=1.4,<2
+    - joblib >=1.3
+    - cloudpickle >=3
+  # Optional packages. They are not installed, but if one is added to the
+  # environment, it gets a version that works.
+  run_constraints:
+    - lightgbm >=4.6,<5
+    - catboost >=1.2,<2
+    - openpyxl >=3.1,<4
+    - polars >=1.21,<2
+    - pyarrow >=15
+    - statsmodels >=0.15,<0.16
+    - matplotlib-base >=3.8,<4
+
+tests:
+  - python:
+      imports:
+        - falak_ml
+        - falak_ml.forecast
+        - falak_ml.tables
+      python_version:
+        - ${{ python_min }}.*
+        - "*"
+      pip_check: true
+  - script:
+      - falak-ml --help
+      - falak-ml auto examples/daily.csv --horizon "7 days" --quality fast --output week
+      - python check_forecast.py examples/daily.csv week/forecast.csv ${{ version }}
+    files:
+      source:
+        - examples/daily.csv
+      recipe:
+        - check_forecast.py
+    requirements:
+      run:
+        - python ${{ python_min }}.*
+
+about:
+  homepage: https://github.com/mohamadtarabulsi/falak-ml
+  summary: Train, compare and update time series forecasts
+  description: |
+    Falak ML trains, compares and updates time series forecasts. It detects
+    leakage, scores direction and calibrates uncertainty on past dates.
+    Falak ML is source-available under the Sustainable Use License: use it for
+    your own business, non-commercial or personal purposes, and pass it on only
+    free of charge for non-commercial purposes.
+  license: SUL-1.0 AND Apache-2.0 AND MIT
+  license_file:
+    - LICENSE
+    - LICENSES/Apache-2.0.txt
+    - THIRD_PARTY_NOTICES.md
+  documentation: https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/README.md
+  repository: https://github.com/mohamadtarabulsi/falak-ml
+
+extra:
+  recipe-maintainers:
+    - mohamadtarabulsi

@@ -156,6 +156,7 @@
   with `data_only=True`.
 - The guides build into a searchable website with
   `python tools/docs_site.py`.
+- `recipe/` builds a conda package.
 
 ## 0.6.0
 
