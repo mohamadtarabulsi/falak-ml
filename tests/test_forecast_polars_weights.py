@@ -157,7 +157,18 @@ def test_pipeline_roundtrip(tmp_path):
         )
 
 
-@pytest.mark.parametrize("value", [True, -1, float("inf"), float("nan"), "x"])
+def test_yes_or_no_weights():
+    """True keeps a row in training and False leaves it out."""
+    data = _history().with_columns(w=pl.col("ds") % 3 == 0)
+    found = [
+        fit_polars(rows, horizon=1, **_options()).predict()
+        for rows in (data, data.cast({"w": pl.Int64}))
+    ]
+    assert found[0].equals(found[1])
+    assert found[0]["prediction"].item() == np.mean([9, 36, 81, 144])
+
+
+@pytest.mark.parametrize("value", [-1, float("inf"), float("nan"), "x"])
 def test_invalid_training_weights(value):
     """Invalid training inputs fail before fitting any estimator."""
     with pytest.raises(ValueError, match="finite numeric|nonnegative"):

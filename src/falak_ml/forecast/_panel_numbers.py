@@ -52,8 +52,16 @@ def _refusal(values: pd.Series) -> ValueError:
     return ValueError(text)
 
 
+def _flags(values: pd.Series) -> pd.Series:
+    """Counts a yes or no input, such as an open store, as 1 or 0."""
+    if values.name == "y" or not pd.api.types.is_bool_dtype(values.dtype):
+        return values
+    return values.astype(float if values.dtype == bool else "Float64")
+
+
 def numeric_column(values: pd.Series) -> pd.Series:
     """Reads finite real numbers and permits blank targets for future rows."""
+    values = _flags(values)
     if values.dtype == np.dtype(float):
         valid = np.isfinite(values.to_numpy())
         if values.name == "y":

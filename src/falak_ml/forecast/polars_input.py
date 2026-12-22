@@ -106,6 +106,7 @@ def _numbers(values: pl.Series) -> pl.Series:
     """Accept finite binary64 values, rejecting integer loss or underflow."""
     engine = _library("polars")
     message = f"{values.name} requires finite numeric values"
+    values = polars_source.flags(values)
     if not (
         values.dtype.is_integer()
         or values.dtype.is_float()

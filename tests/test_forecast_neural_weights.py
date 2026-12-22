@@ -159,7 +159,7 @@ def test_checkpoint_ties_weights_to_the_correct_target(tmp_path):
         recipe.fit(data, resume=True, **options)
 
 
-@pytest.mark.parametrize("value", [-1, np.nan, np.inf, "abc", True])
+@pytest.mark.parametrize("value", [-1, np.nan, np.inf, "abc"])
 def test_invalid_observation_weights(value):
     """Require finite, nonnegative real values on every retained row."""
     with pytest.raises(ValueError, match="weight|cost"):

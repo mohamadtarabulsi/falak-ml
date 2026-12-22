@@ -51,3 +51,11 @@ def load(
     if not empty and frame.is_empty():
         raise ValueError("Expected nonempty data")
     return frame
+
+
+def flags(values: pl.Series) -> pl.Series:
+    """Count a yes or no input, such as an open store, as 1 or 0."""
+    engine = _library("polars")
+    if values.name == "y" or values.dtype != engine.Boolean:
+        return values
+    return values.cast(engine.Float64)

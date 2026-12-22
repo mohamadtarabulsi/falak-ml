@@ -5,6 +5,9 @@ Use a pandas DataFrame or a file with dates in `ds`, numeric observations
 in `y`, and a text `unique_id` for each series. Omit `unique_id` for a single
 series. Use `available_at` for delayed observations. If you supply known future
 features, include `known_at` and their values through the forecast horizon.
+Features and weights are numbers, or `True` and `False`, which count as 1
+and 0. A CSV or
+TSV file passed by its path needs 1 and 0 instead.
 If the file has typing mistakes, repeated rows or numbers stored as text,
 [clean it first](cleaning.md).
 
