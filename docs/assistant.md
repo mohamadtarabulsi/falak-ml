@@ -143,16 +143,15 @@ asyncio.run(main())
 ```text
 Sales, 2026-06-30 to 2026-07-06, 2 series
 =========================================
-On 13 past dates the same models missed by 7.488 on average, or 5% of the usual
-size. That is 60% less than repeating last week.
+On 13 past dates the same models missed by 7.626 on average, or 5% of the usual
+size. That is 59% less than repeating last week.
 
 What was done
 - Dates: Date (holds dates)
 - Forecast column: Sales (is the only column of numbers)
 - One forecast for each: Store (separates rows of the same date)
 - Inputs known ahead: Promotion (filled in for every future date)
-- Models used: ridge (linear) 80%, extra_trees (decision trees) 10%,
-  hist_boosting (decision trees) 10%
+- Models used: ridge (linear) 60%, extra_trees (decision trees) 40%
 - Fixed 2 x code that stands for a missing value
 ```
 
