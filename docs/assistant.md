@@ -92,6 +92,9 @@ value and the settings. A good answer tells you:
 - **The chance of each answer,** if you asked for yes or no instead of a
   number. `predictions.csv` then has a column such as `chance of Yes`. Sort by
   it to find the customers at risk. Many of them are still predicted to stay.
+- **What to check.** The report on a predicted column can list doubts under
+  "Please check". An input can be blank in every row to predict, for example, or
+  amounts can be in two currencies.
 
 [Read the report](auto.md#read-the-report) explains each line. If a number of
 the assistant isn't in the folder, trust the folder.
