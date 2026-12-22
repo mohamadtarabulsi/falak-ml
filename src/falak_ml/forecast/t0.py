@@ -12,7 +12,7 @@ import numpy as np
 
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
-from falak_ml.forecast import _regression_features
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _validation
 
 _MODEL = "theforecastingcompany/t0-gamma"
@@ -48,7 +48,7 @@ def _load(
 
 def _infer(
     model: Any,
-    panel: _regression_features.Panel,
+    panel: _pretrained_inputs.Inputs,
     levels: np.ndarray,
     *,
     batch_size: int,
@@ -113,7 +113,8 @@ def t0_quantiles(
         functools.partial(_infer, batch_size=batch_size, joint=joint),
         quantiles,
         device,
-        starts=True,
+        # T0 adds a constant to the spread, which drowns smaller units.
+        _pretrained_inputs.Reads(starts=True, least=0.3),
     )
 
 

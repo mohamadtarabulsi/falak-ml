@@ -68,6 +68,11 @@ weights in memory, such as a median and a quantile recipe.
 
 Where a call needs equal lengths, Falak makes one call per length.
 
+Published networks compute with 32-bit numbers. Falak passes most tables on
+in their own unit. It first rescales a series with values above 1e15, with
+changes that are tiny next to its level, or with a very small spread, and
+returns the forecast in your unit.
+
 ## Save a predictor that uses local model weights
 
 Keep the checkpoint directory alongside your deployment, because the archive

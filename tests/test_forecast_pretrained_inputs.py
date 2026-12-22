@@ -80,3 +80,19 @@ def test_joint_starts(family) -> None:
     past, future = _window(data, known=())
     result = factory(joint=True)(past, future, freq="D")
     assert np.isfinite(result["prediction"]).all()
+
+
+@pytest.mark.parametrize("scale, level", [(1e-9, 0), (1e18, 0), (1, 1e9)])
+def test_units(family, scale: float, level: float) -> None:
+    """The unit of a table changes its forecasts by that unit only."""
+    _, factory = family
+    data = _sales(50, 50)
+    past, future = _window(data)
+    expected = factory()(past, future, freq="D")["prediction"]
+    data["y"] = data["y"] * scale + level
+    past, future = _window(data)
+    result = factory()(past, future, freq="D")["prediction"]
+    spread = data["y"].std()
+    np.testing.assert_allclose(
+        (result - level) / spread, expected * scale / spread, atol=0.01
+    )

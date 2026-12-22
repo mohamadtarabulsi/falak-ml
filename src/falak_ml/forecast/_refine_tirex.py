@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _checkpoint_forecast
-from falak_ml.forecast import _regression_features
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast._refine_heads import Head, _pinball
 from falak_ml.forecast.tirex import (
     _DIGEST,
@@ -102,7 +102,7 @@ def load(
 
 def _infer(
     loaded: tuple[Any, Any],
-    panel: _regression_features.Panel,
+    panel: _pretrained_inputs.Inputs,
     levels: np.ndarray,
 ) -> np.ndarray:
     """Applies the training context guard to longer inference requests."""
@@ -119,7 +119,7 @@ def distribution(
         _infer,
         quantiles,
         device,
-        starts=True,
+        _pretrained_inputs.Reads(starts=True),
     )
 
 

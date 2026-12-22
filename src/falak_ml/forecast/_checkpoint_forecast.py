@@ -10,8 +10,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _pretrained_weights
-from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _validation
 
@@ -122,22 +122,21 @@ def joined(
 def predictors(
     loader: abc.Callable[[], Any],
     infer: abc.Callable[
-        [Any, _regression_features.Panel, np.ndarray], np.ndarray
+        [Any, _pretrained_inputs.Inputs, np.ndarray], np.ndarray
     ],
     quantiles: abc.Sequence[float],
     device: str,
-    *,
-    starts: bool = False,
+    reads: _pretrained_inputs.Reads = _pretrained_inputs.Reads(),
 ) -> abc.Callable[..., pd.DataFrame]:
     """Caches inference weights and maps panel predictions to keys.
 
     Args:
         loader: Loads the network on its first use.
-        infer: Forecasts each series, lead and level from the panel.
+        infer: Forecasts each series, lead and level from readable inputs.
         quantiles: Requested probabilities in output order.
         device: Either "cpu" or "cuda".
-        starts: Whether one call takes series with different first dates, as
-            NaN before each start. Otherwise it runs once per history length.
+        reads: What the network accepts. Without reads.starts it runs once
+            per history length.
     """
     levels = _validation.levels(quantiles)
     if levels is None:
@@ -150,10 +149,8 @@ def predictors(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Produces the requested quantiles per key, including bridge dates."""
-        panel = _regression_features.padded_panel(
-            history, future, freq, use_known=True
-        )
-        values = infer(load(), panel, levels)
+        panel = _pretrained_inputs.read(history, future, freq, reads)
+        values = panel.restore(infer(load(), panel, levels))
         expected = (len(panel.targets), panel.horizon, len(levels))
         if values.shape != expected or not np.isfinite(values).all():
             raise ValueError(
@@ -170,7 +167,7 @@ def predictors(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Runs series of different lengths apart if the network needs it."""
-        if starts:
+        if reads.starts:
             return forecast(history, future, freq=freq)
         return by_length(forecast, history, future, freq)
 

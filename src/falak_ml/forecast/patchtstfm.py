@@ -13,7 +13,7 @@ import numpy as np
 
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
-from falak_ml.forecast import _regression_features
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _validation
 
 _MODEL = "ibm-granite/granite-timeseries-patchtst-fm-r1"
@@ -188,7 +188,7 @@ def _load(
 
 def _infer(
     model: _Transformer,
-    panel: _regression_features.Panel,
+    panel: _pretrained_inputs.Inputs,
     levels: np.ndarray,
     *,
     batch_size: int,

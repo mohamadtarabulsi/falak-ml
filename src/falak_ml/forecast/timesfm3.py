@@ -12,7 +12,7 @@ import numpy as np
 
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
-from falak_ml.forecast import _regression_features
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _validation
 
 _MODEL = "google/timesfm-3.0-pytorch"
@@ -68,7 +68,7 @@ def _load(
 
 def _infer(
     model: Any,
-    panel: _regression_features.Panel,
+    panel: _pretrained_inputs.Inputs,
     levels: np.ndarray,
     *,
     joint: bool,
@@ -151,7 +151,7 @@ def timesfm3_quantiles(
         quantiles,
         device,
         # Padding a shorter history changes its independent forecast.
-        starts=joint,
+        _pretrained_inputs.Reads(starts=joint),
     )
 
 

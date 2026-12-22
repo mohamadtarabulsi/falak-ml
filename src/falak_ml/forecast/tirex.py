@@ -15,7 +15,7 @@ import numpy as np
 
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
-from falak_ml.forecast import _regression_features
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _validation
 
 _FIRST = "NX-AI/TiRex"
@@ -92,7 +92,7 @@ def _columns(grid: list[float], levels: np.ndarray) -> list[int]:
 
 def _first(
     loaded: tuple[Any, Any],
-    panel: _regression_features.Panel,
+    panel: _pretrained_inputs.Inputs,
     levels: np.ndarray,
     *,
     batch_size: int,
@@ -124,7 +124,7 @@ def _variates(torch: Any, matrix: np.ndarray) -> Any:
 
 def _second(
     loaded: tuple[Any, Any, Any, list[float]],
-    panel: _regression_features.Panel,
+    panel: _pretrained_inputs.Inputs,
     levels: np.ndarray,
     *,
     batch_size: int,
@@ -202,7 +202,7 @@ def tirex_quantiles(
         functools.partial(_first, batch_size=batch_size),
         quantiles,
         device,
-        starts=True,
+        _pretrained_inputs.Reads(starts=True),
     )
 
 
@@ -262,7 +262,7 @@ def tirex2_quantiles(
         functools.partial(_second, joint=joint, batch_size=batch_size),
         quantiles,
         device,
-        starts=True,
+        _pretrained_inputs.Reads(starts=True),
     )
 
 
