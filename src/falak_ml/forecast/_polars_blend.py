@@ -16,6 +16,7 @@ from falak_ml.forecast import (
     _polars_categories_blend,
     _polars_ensemble,
     _polars_loss,
+    _polars_peer_bands,
     _validation,
     automatic,
     polars_partial,
@@ -189,6 +190,7 @@ def fit(
     """Learn rolling weights and freeze the deployment estimates."""
     engine = _library("polars")
     names = tuple(fitted.estimators)
+    shared = by is None
     learn, by = _polars_blend_share.grouping(by)
     if len(names) < 2 or "blend" in names:
         raise ValueError("Use two or more models with names other than blend")
@@ -242,9 +244,10 @@ def fit(
     calibration = None
     if coverage is not None:
         calibration = _polars_blend_cal.freeze(
-            past, fitted, coverage, window, asymmetric
+            past, fitted, coverage, window, asymmetric, shared
         )
-        past, ahead = polars_scores.intervals(
+        source = _polars_peer_bands if shared else polars_scores
+        past, ahead = source.intervals(
             past, ahead, coverage, window, asymmetric
         )
     return PolarsBlend(

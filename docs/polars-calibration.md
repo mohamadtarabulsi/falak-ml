@@ -102,6 +102,8 @@ ascending order, starting at one. The bounds are the point estimate
 minus and plus that radius. When the rank exceeds `n_calibration`, the
 bounds are null. For example, 90% needs at least nine released errors
 per estimator, ID and lead. A higher target of 95% needs at least 19.
+[Blends](polars-blend.md#read-the-intervals) need fewer because their series
+learn from each other's errors.
 The `level` override lasts for a single prediction.
 
 Recursive forecasts can extend to new leads, which have zero evidence

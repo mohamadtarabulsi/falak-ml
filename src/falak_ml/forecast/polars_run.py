@@ -83,7 +83,8 @@ class PolarsRun:
         by=("unique_id", "horizon") for separate weights or by=() for one
         set. Start with equal weights until min_samples outcomes arrive.
         Then select up to ensemble_size models with replacement. Fit bands
-        to blend errors. The forecast origin stays fixed even after
+        to blend errors. By default errors of other series support those of
+        each series and lead. The forecast origin stays fixed even after
         fitted.update(). Categorical runs deploy with the vocabulary of the
         final fit.
         """

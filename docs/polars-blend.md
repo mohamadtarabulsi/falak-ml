@@ -69,9 +69,24 @@ leads. Interval levels never multiply the count.
   point of missed directions adds 0.02 units to MAE. Zero-weight leads
   never affect selection.
 
-Inspect `result.backtest` for each historical forecast. Request `level` or
-`levels` on `blend()` to estimate intervals from the blend's own past
-errors. Bounds stay null until enough errors are available.
+Inspect `result.backtest` for each historical forecast.
+
+## Read the intervals
+
+Request `level` or `levels` on `blend()` to estimate intervals from the
+blend's own past errors, released before each origin.
+
+- By default the bounds of a series rest on its own errors at that lead and,
+  from three of those on, on the errors of the other series. The errors of
+  others are first scaled to the usual error of the series. Together they
+  count as much as 20 errors of its own, or fewer if there are fewer. See
+  [the rule](algorithms.md#which-errors-set-the-intervals-of-a-blend).
+- If you pass `by`, each series and lead only uses its own errors. A 90%
+  interval then needs nine of them.
+- `n_calibration` counts the series' own errors. Bounds stay null until
+  there are enough for the level.
+- `asymmetric=True` looks at errors above and below separately, for blends
+  that lean to one side.
 
 ## Use the final weights again
 

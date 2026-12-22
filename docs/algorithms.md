@@ -285,6 +285,28 @@ keeps more sharing. See the
 [implementation](../src/falak_ml/forecast/_polars_blend_share.py) and
 [tests](../tests/test_forecast_polars_blend_share.py).
 
+## Which errors set the intervals of a blend?
+
+Ten errors of one series and lead put a 90% bound at the largest of them,
+which is mostly luck. [`run.blend(level=0.9)`](polars-blend.md#read-the-intervals)
+also looks at the other series.
+
+```text
+usual[s] ← mean absolute error of series s over all leads
+for each series s and lead with n ≥ 3 released errors:
+    own ← errors of s at this lead, each with weight 1
+    others ← errors of every other series r at this lead · usual[s] / usual[r],
+             with one weight each, together at most 20
+    bound ← smallest error that covers level · (total weight + 1)
+```
+
+With one or two errors, or without other series, only the own errors count.
+Series with many errors of their own hardly notice the others. In simulated
+noise, 90% bounds from 3, 4 and 8 windows held 87.5%, 88.8% and 90.5% of later
+values. See the
+[implementation](../src/falak_ml/forecast/_polars_peer_bands.py) and
+[tests](../tests/test_forecast_polars_peer_bands.py).
+
 ## Which outcomes count after a gap is filled?
 
 [`Predictor(max_gap=...)`](calendar-gaps.md#fill-gaps-while-comparing-models)

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from falak_ml.forecast import (
     _polars_calendar,
+    _polars_peer_bands,
     _polars_recalibrate,
     _polars_transfer,
     _validation,
@@ -28,18 +29,25 @@ if TYPE_CHECKING:
 
 @dataclasses.dataclass(frozen=True, eq=False)
 class Calibration:
-    """Fixed, release-checked calibration scores for the blend as a whole."""
+    """Fixed, release-checked calibration scores for the blend as a whole.
+
+    With shared, bounds also use the errors of the other series.
+    """
 
     errors: pl.DataFrame
     coverage: polars_scores.Coverage
     window: int | None
     windows: int
     step: int
+    shared: bool = False
 
     def intervals(self, points, coverage):
         """Match the column order of the rolling forecast table."""
         target = self.coverage if coverage is None else coverage
-        result = _polars_transfer.intervals(points, self.errors, target)
+        method = _polars_peer_bands.attach
+        if not self.shared:
+            method = _polars_transfer.intervals
+        result = method(points, self.errors, target)
         return result.select(
             *points.columns,
             *(["level"] if isinstance(target, tuple) else []),
@@ -50,7 +58,7 @@ class Calibration:
 
     def describe(self, cutoff):
         """Serialize evidence using the original ensemble cutoff."""
-        return polars_calibration_io.describe(
+        settings = polars_calibration_io.describe(
             self.errors,
             cutoff,
             self.coverage,
@@ -58,9 +66,10 @@ class Calibration:
             self.windows,
             self.step,
         )
+        return settings | {"shared": True} if self.shared else settings
 
 
-def freeze(past, fitted, coverage, window, asymmetric):
+def freeze(past, fitted, coverage, window, asymmetric, shared):
     """Retain only residuals released before the original deployment."""
     engine = _library("polars")
     state = fitted._state
@@ -81,7 +90,7 @@ def freeze(past, fitted, coverage, window, asymmetric):
     errors = polars_calibration.released_errors(released, window, asymmetric)
     if not isinstance(coverage, tuple):
         coverage = float(str(coverage))
-    return Calibration(errors, coverage, window, len(origins), step)
+    return Calibration(errors, coverage, window, len(origins), step, shared)
 
 
 def refresh(active, weights, calibration, history, windows, step, *, transfer):
@@ -117,13 +126,18 @@ def refresh(active, weights, calibration, history, windows, step, *, transfer):
         calibration.coverage,
         calibration.window,
         "signed_error" in calibration.errors.columns,
+        calibration.shared,
     )
     return final, refreshed
 
 
 def restore(settings, parts, cutoff):
     """Verify calibration timing and membership against deployed states."""
+    # Archives of older versions have no such entry.
+    shared = settings.pop("shared", False)
     _fields(settings, "version cutoff level window windows step errors")
+    if not isinstance(shared, bool):
+        raise ValueError("Invalid ensemble calibration sharing")
     if (
         settings["version"]
         not in (polars_calibration_io._SIGNED, polars_calibration_io._FORMAT)
@@ -140,5 +154,5 @@ def restore(settings, parts, cutoff):
         raise ValueError("Missing ensemble calibration level")
     errors = polars_calibration_io._evidence(settings, parts, blend=True)
     return Calibration(
-        errors, coverage, window, settings["windows"], settings["step"]
+        errors, coverage, window, settings["windows"], settings["step"], shared
     )
