@@ -129,5 +129,6 @@ checkpoint when you need to reproduce an earlier forecast.
 | `t0` | [T0](t0.md) |
 | `toto1`, `toto` | [Toto](toto1.md) and [Toto 2](toto.md) |
 
-See [migration](migration.md) for running your existing model beside a
-Falak forecast on the same validation periods.
+Coming from another library? Look up its model names in
+[Move from Darts](from-darts.md). See [migration](migration.md) for running
+your existing model beside a Falak forecast on the same validation periods.

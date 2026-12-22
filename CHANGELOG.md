@@ -112,6 +112,8 @@
   written.
 - The N4SID guide shows how to fit each series on its own with run_independent
   and which settings match Darts' KalmanForecaster.
+- A new guide, docs/from-darts.md, names the Falak call for each of the 64 model
+  classes of Darts 0.48.1 and for its common options.
 
 ## 0.7.0
 
