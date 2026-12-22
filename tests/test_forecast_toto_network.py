@@ -12,7 +12,7 @@ import pytest
 
 from falak_ml.forecast import finetune_toto, finetuned_model
 from falak_ml.forecast import finetuned_quantiles
-from falak_ml.forecast import panel, toto
+from falak_ml.forecast import panel, probabilistic, toto
 from falak_ml.forecast._refine_heads import _toto2_output
 from falak_ml.forecast.toto import _provider
 
@@ -120,6 +120,62 @@ def test_provider_parity(network, tmp_path, joint, covariates) -> None:
         result.prediction, expected[::-1, [8, 4, 0]].ravel()
     )
     np.testing.assert_array_equal(points.prediction, expected[::-1, 4])
+
+
+def _staggered() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Starts the second series eight steps after the first."""
+    data = _rows(26).drop(index=range(26, 34))
+    history = data.groupby("unique_id").head(21)
+    history = history[history["ds"] < pd.Timestamp("2025-01-22")]
+    return history, data.drop(history.index).drop(columns="y")
+
+
+@pytest.mark.usefixtures("network")
+@pytest.mark.parametrize("covariates", [True, False])
+def test_unequal_starts_match_separate_forecasts(tmp_path, covariates) -> None:
+    """A longer neighbor in the batch cannot change a shorter series."""
+    history, future = _staggered()
+    assert history["unique_id"].value_counts().tolist() == [21, 13]
+    forecast = toto.toto_quantiles(tmp_path, covariates=covariates)
+    together = forecast(history, future, freq="D")
+    alone = [
+        forecast(rows, future[future["unique_id"] == name], freq="D")
+        for name, rows in history.groupby("unique_id")
+    ]
+    pd.testing.assert_frame_equal(
+        together, pd.concat(alone, ignore_index=True), rtol=1e-5
+    )
+
+
+def test_joint_unequal_starts_mask_the_missing_steps(network, tmp_path) -> None:
+    """Channels keep their dates, with the steps before a start unobserved."""
+    history, future = _staggered()
+    target = _TORCH.zeros((1, 2, 24))
+    mask = _TORCH.zeros_like(target, dtype=_TORCH.bool)
+    for row, (_, rows) in enumerate(history.groupby("unique_id")):
+        values = _TORCH.tensor(rows["y"].to_numpy(), dtype=_TORCH.float32)
+        target[0, row, -len(rows) :] = values
+        mask[0, row, -len(rows) :] = True
+    ids = _TORCH.zeros((1, 2), dtype=_TORCH.long)
+    expected = network.forecast(
+        dict(target=target, target_mask=mask, series_ids=ids), horizon=5
+    )
+    result = toto.toto_model(tmp_path, joint=True)(history, future, freq="D")
+    np.testing.assert_allclose(
+        result["prediction"], expected[4].numpy().ravel(), rtol=1e-5
+    )
+
+
+@pytest.mark.usefixtures("network")
+def test_backtest_with_unequal_starts(tmp_path) -> None:
+    """The public runner accepts the panel and still names short series."""
+    history, _ = _staggered()
+    models = {"toto": toto.toto_quantiles(tmp_path, quantiles=(0.5,))}
+    rows = probabilistic(history, models, horizon=2, windows=2)
+    assert rows.groupby("unique_id").size().tolist() == [4, 4]
+    short = history.drop(index=range(34, 44))
+    with pytest.raises(ValueError, match="at least 4"):
+        probabilistic(short, models, horizon=2)
 
 
 @pytest.mark.usefixtures("network")

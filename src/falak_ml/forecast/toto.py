@@ -116,7 +116,7 @@ def _inputs(
     padding: int,
     joint: bool,
 ) -> dict[str, Any]:
-    """Builds one batch, masking the unobserved prefix of the first patch."""
+    """Builds one batch, masking the steps before each first observation."""
     data = {}
 
     def add(name: str, array: np.ndarray) -> None:
@@ -125,9 +125,9 @@ def _inputs(
         batch = 1 if joint else len(array)
         channels = array.reshape(batch, -1, array.shape[-1])
         tensor = torch.tensor(channels, dtype=torch.float32, device=device)
-        padded = torch.nn.functional.pad(tensor, (padding, 0))
-        mask = torch.ones_like(padded, dtype=torch.bool)
-        mask[..., :padding] = False
+        padded = torch.nn.functional.pad(tensor, (padding, 0), value=np.nan)
+        mask = padded.isfinite()
+        padded = padded.nan_to_num(0.0)
         key = "series_ids" if name == "target" else "known_dynamic_series_ids"
         data[name] = padded
         data[f"{name}_mask"] = mask
@@ -155,8 +155,9 @@ def _forecast(
     """Returns forecasts in series, lead and quantile order."""
     count, length = panel.targets.shape
     patch = model.config.patch_size
+    observed = np.isfinite(panel.targets).sum(axis=1).min()
     # The provider marks the last context patch as fully observed.
-    if length < patch:
+    if observed < patch:
         raise ValueError(f"Toto needs at least {patch} released observations.")
     size = count if joint else batch_size
     batches = []
@@ -174,8 +175,10 @@ def _forecast(
             inputs,
             horizon=panel.horizon,
             decode_block_size=768,
-            # Left padding never spans a whole patch. Every patch has data.
-            has_missing_values=False,
+            # Without a gap of a whole patch, every patch has data.
+            has_missing_values=bool(
+                length - observed + -length % patch >= patch
+            ),
         )
         expected = (len(_DECILES), *inputs["series_ids"].shape, panel.horizon)
         if tuple(output.shape) != expected:
@@ -198,7 +201,10 @@ def toto_quantiles(
     joint: bool = False,
     covariates: bool = False,
 ) -> abc.Callable[..., pd.DataFrame]:
-    """Builds a Toto 2.0 quantile forecaster for aligned, dense panels.
+    """Builds a Toto 2.0 quantile forecaster for series that end together.
+
+    Series can start on different dates. Each needs a value on every step from
+    its own start.
 
     Args:
         checkpoint: Official Datadog Toto 2.0 model ID or local directory.
@@ -235,8 +241,8 @@ def toto_quantiles(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Forecasts the full requested horizon including reporting delays."""
-        panel = _regression_features.make_panel(
-            history, future, freq, calendar=False, use_known=covariates
+        panel = _regression_features.padded_panel(
+            history, future, freq, use_known=covariates
         )
         if covariates and not panel.known.shape[-1]:
             raise ValueError("Expected at least one known covariate.")

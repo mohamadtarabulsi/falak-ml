@@ -128,8 +128,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`tirex_quantiles`](../../src/falak_ml/forecast/tirex.py#L151) | Builds an independent TiRex forecast callable for target-only histories. |
 | [`toto1_model`](../../src/falak_ml/forecast/toto1.py#L310) | Forecasts via recursive mixture means from the original Toto Base. |
 | [`toto1_quantiles`](../../src/falak_ml/forecast/toto1.py#L330) | Estimates marginal quantiles by sampling autoregressive Toto paths. |
-| [`toto_model`](../../src/falak_ml/forecast/toto.py#L267) | Builds a median forecaster for run() with toto_quantiles options. |
-| [`toto_quantiles`](../../src/falak_ml/forecast/toto.py#L191) | Builds a Toto 2.0 quantile forecaster for aligned, dense panels. |
+| [`toto_model`](../../src/falak_ml/forecast/toto.py#L273) | Builds a median forecaster for run() with toto_quantiles options. |
+| [`toto_quantiles`](../../src/falak_ml/forecast/toto.py#L194) | Builds a Toto 2.0 quantile forecaster for series that end together. |
 | [`TrainingOptions`](../../src/falak_ml/forecast/neural_training.py#L149) | Overrides PyTorch training components for one fit or fine-tuning run. |
 | [`varima`](../../src/falak_ml/forecast/vector.py#L299) | Fits one joint vector ARIMA to two or more named, aligned series. |
 | [`varima_samples`](../../src/falak_ml/forecast/vector.py#L322) | Simulates joint paths from fitted vector autoregressive dynamics. |

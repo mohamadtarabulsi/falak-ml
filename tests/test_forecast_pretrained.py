@@ -12,6 +12,8 @@ from falak_ml.forecast import _predictor_presets
 from falak_ml.forecast import automatic
 from falak_ml.forecast.pretrained import _Projection
 
+# pylint: disable=protected-access
+
 
 def _series(values: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(

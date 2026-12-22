@@ -16,7 +16,9 @@ The default 4M model downloads about 17 MB on first use. The example compares
 both modes with repeating the previous week. Replace `sales` with your own
 CSV path or DataFrame containing `unique_id`, `ds` and `y`. Use a dense,
 regular grid with at least 32 released observations per series at every
-forecast origin.
+forecast origin. `toto_quantiles` with
+[`probabilistic`](probability.md) also accepts series that start on different
+dates. An independent forecast is the same as when each series is run alone.
 
 ```python
 import numpy as np

@@ -126,6 +126,7 @@
   lower than in 0.6.0.
 - The shipped linear models `balanced` and `weekly` warn when the data is
   faster than daily, where they do badly.
+- `toto_quantiles` accepts series that start on different dates.
 
 ## 0.6.0
 
