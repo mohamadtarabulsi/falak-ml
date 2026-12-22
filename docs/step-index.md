@@ -18,8 +18,17 @@ Every date in the inputs and results is a whole number, including
 `available_at`, `known_at`, `origin` and `cutoffs`. `Predictor.from_history`
 finds the distance itself. Presets leave out weekday and hour features.
 A model from `get_model` and your own forecasting functions see the converted
-timestamps. `fit_quantiles` and its result use whole numbers as well. The
-other forecasting functions use a `StepIndex` as shown below.
+timestamps. `fit_quantiles` and its result use whole numbers as well.
+
+[Lag tables](lags.md) take the same `freq`. Their `origin`, publication times
+and output rows are steps too.
+
+```python
+table = forecast.lag_features(readings, lags=[1], freq=2)
+assert table["ds"].tolist()[-2:] == [83, 85]
+```
+
+The other forecasting functions use a `StepIndex` as shown below.
 
 ## Convert the steps yourself
 

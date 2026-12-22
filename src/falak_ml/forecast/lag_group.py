@@ -18,6 +18,7 @@ from falak_ml.forecast.lags import (
     _visible,
 )
 from falak_ml.forecast.partitioned import _pooled
+from falak_ml.forecast.step_index import _accept_steps
 
 
 def _pool(values: np.ndarray, spec: lag_plan.Window) -> np.ndarray:
@@ -159,14 +160,15 @@ def _staggered(
     return keys, {name: values[index] for name, values in columns.items()}
 
 
+@_accept_steps
 def grouped_lag_features(
     data: DataSource,
     *,
     lag_transforms: lt.Requests,
     groupby: abc.Sequence[str] = (),
     time_agg: str | None = None,
-    freq: str = "D",
-    origin: str | pd.Timestamp | None = None,
+    freq: str | int = "D",
+    origin: str | pd.Timestamp | int | None = None,
 ) -> pd.DataFrame:
     """Calculate global or group-level lag features on a regular panel.
 
@@ -181,7 +183,8 @@ def grouped_lag_features(
         time_agg: Reduce each timestamp to mean, sum, min, max or count
             before taking lags. Required for Lag and exponential smoothing.
             The default keeps each member as an individual observation.
-        freq: Shared calendar frequency.
+        freq: Shared calendar frequency, or the whole number between
+            observations when dates are integers.
         origin: Last timestamp to include. Defaults to the next period.
 
     Returns:

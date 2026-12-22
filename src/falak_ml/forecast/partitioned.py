@@ -13,6 +13,7 @@ from falak_ml.forecast._lag_scans import scan
 from falak_ml.forecast._partition_scans import summarize
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.lags import _restore, _rows, _visible
+from falak_ml.forecast.step_index import _accept_steps
 
 
 class _Bounds(pd.api.indexers.BaseIndexer):
@@ -281,6 +282,7 @@ def _partition(
     return _Partition(tick, parent, bucket, known, cutoff, due, source)
 
 
+@_accept_steps
 def partitioned_lag_features(
     data: DataSource,
     *,
@@ -288,7 +290,7 @@ def partitioned_lag_features(
     lag_transforms: lt.Requests,
     groupby: abc.Sequence[str] | None = None,
     time_agg: str | None = None,
-    freq: str = "D",
+    freq: str | int = "D",
     lead: int = 1,
 ) -> pd.DataFrame:
     """Compute lags using only dates that match the target row's labels.
@@ -306,7 +308,8 @@ def partitioned_lag_features(
             all series, or static string or integer columns to pool by group.
         time_agg: Optional per-date mean, min, max, sum or count of matching
             rows. Required for pooled point lags and exponential smoothing.
-        freq: Shared calendar frequency.
+        freq: Shared calendar frequency, or the whole number between
+            observations when dates are integers.
         lead: Forecast horizon. For lead one the decision is at the target
             date. For lead two it is at the preceding date and so on.
 

@@ -321,7 +321,7 @@ def other_format(dates: pd.Series, wrong: object) -> str:
     """Says what to do about a date that isn't written the ISO way."""
     if pd.api.types.is_integer_dtype(dates.dtype):
         return (
-            ". For integer steps pass freq=1 to Predictor "
+            ". For integer steps pass freq=1 to Predictor or to a lag table, "
             "or convert them with forecast.StepIndex"
         )
     text = f" such as 2025-01-31, not {wrong!r}"

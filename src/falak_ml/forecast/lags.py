@@ -16,6 +16,7 @@ from falak_ml.forecast import _lag_panel, _validation
 from falak_ml.forecast import columnar_spec, lag_plan, panel
 from falak_ml.forecast import lag_transforms as lt
 from falak_ml.forecast.data import DataSource, read_data
+from falak_ml.forecast.step_index import _accept_steps
 
 
 @dataclasses.dataclass(frozen=True)
@@ -302,6 +303,7 @@ def _staggered(
     return table.take(order).reset_index(drop=True)
 
 
+@_accept_steps
 def lag_features(
     data: DataSource,
     *,
@@ -315,8 +317,8 @@ def lag_features(
     quantiles: abc.Sequence[float] | None = None,
     offset: int = 1,
     num_threads: int = 1,
-    freq: str = "D",
-    origin: pd.Timestamp | str | None = None,
+    freq: str | int = "D",
+    origin: pd.Timestamp | str | int | None = None,
 ) -> pd.DataFrame:
     """Build one-step features from strictly earlier published observations.
 
@@ -341,9 +343,11 @@ def lag_features(
         offset: Age of the newest input to all windows and recursive means,
             in periods or seasonal cycles. Excludes lags and lag_transforms.
         num_threads: Maximum concurrent feature calculations.
-        freq: Positive pandas frequency shared by all series.
-        origin: Final feature timestamp as an ISO string or pandas Timestamp.
-            Defaults to the first period after a series' last observation.
+        freq: Positive pandas frequency shared by all series, or the whole
+            number between observations when dates are integers.
+        origin: Final feature timestamp as an ISO string, pandas Timestamp or
+            integer step. Defaults to the first period after a series' last
+            observation.
 
     Returns:
         One row per series and time through origin, sorted by unique_id and

@@ -1,18 +1,26 @@
 # SPDX-License-Identifier: SUL-1.0
 """Reversible integer clocks for pandas panels and component matrices."""
 
+from collections import abc
 import dataclasses
+import functools
 import numbers
 import re
+from typing import Any, TypeVar
 
 import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast.data import DataSource, read_data
 
+_Function = TypeVar("_Function", bound=abc.Callable)
 _TICK_LIMIT = 2**63
 _GRID = ("ds", "origin", "train_end")
 _RELEASES = ("available_at", "known_at", "static_at")
+_SPAN = re.compile(r'"?\b(\d+)ns\b"?')
+# Errors write midnight, the clock of the first label, as a bare date.
+_STAMP = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?|\b1970-01-01\b")
 
 
 def _integer(value, name):
@@ -91,6 +99,11 @@ class StepIndex:
 
     def _encode(self, values, release):
         """Encodes arrays without inferring a float dtype for labels."""
+        dtype = getattr(values, "dtype", None)
+        if isinstance(dtype, np.dtype) and dtype.kind in "iu":
+            # Series share their dates, so each label is converted once.
+            labels, codes = np.unique(np.asarray(values), return_inverse=True)
+            return self._encode(labels.tolist(), release)[codes]
         offsets = np.fromiter(
             (self._distance(item, release) for item in values),
             dtype=np.int64,
@@ -173,3 +186,49 @@ class StepIndex:
             observation units regardless of step.
         """
         return self._convert(frame, layout, self._decode)
+
+
+def _is_step(freq: object) -> bool:
+    """Tells a distance in whole steps from a pandas frequency."""
+    return isinstance(freq, (int, np.integer)) and not isinstance(freq, bool)
+
+
+def _anchored(clock: StepIndex, data: pd.DataFrame) -> StepIndex:
+    """Moves the grid onto the first label of a table, if it has one."""
+    if "ds" not in data or data.empty:
+        return clock
+    # Reading the label through an index also checks its type.
+    first = StepIndex().stamp(data["ds"].iloc[0]).value
+    return StepIndex(first % clock.step, clock.step)
+
+
+def _message(clock: StepIndex, text: str) -> str:
+    """Replaces timestamps in an error with the labels the caller knows."""
+
+    def label(match: re.Match[str]) -> str:
+        stamp = pd.DatetimeIndex([match.group()])
+        # pylint: disable-next=protected-access
+        return str(clock._decode(stamp, True)[0])
+
+    return _SPAN.sub(r"\1", _STAMP.sub(label, text))
+
+
+def _accept_steps(function: _Function) -> _Function:
+    """Lets a function of dated tables take a whole number as its freq."""
+
+    @functools.wraps(function)
+    def call(data: DataSource, **options: Any) -> pd.DataFrame:
+        if not _is_step(options.get("freq")):
+            return function(data, **options)
+        data = read_data(data)
+        clock = _anchored(StepIndex(step=int(options["freq"])), data)
+        options["freq"] = clock.freq
+        try:
+            if options.get("origin") is not None:
+                options["origin"] = clock.stamp(options["origin"])
+            table = function(clock.encode(data), **options)
+        except ValueError as error:
+            raise ValueError(_message(clock, str(error))) from error
+        return clock.decode(table)
+
+    return call

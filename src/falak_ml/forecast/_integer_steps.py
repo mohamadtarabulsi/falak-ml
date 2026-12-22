@@ -12,7 +12,7 @@ import dataclasses
 import functools
 import inspect
 import re
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -20,7 +20,15 @@ import pandas as pd
 from falak_ml.forecast import _ended
 from falak_ml.forecast import _frequencies, _types
 from falak_ml.forecast.data import DataSource, read_data
-from falak_ml.forecast.step_index import StepIndex
+from falak_ml.forecast.step_index import (
+    StepIndex,
+    _anchored,
+    _is_step,
+    _message,
+)
+
+if TYPE_CHECKING:
+    from falak_ml.forecast import _predictor_fit
 
 # The predictor and its clock share private state and conversions.
 # pylint: disable=protected-access
@@ -30,12 +38,11 @@ _TABLES = ("data", "tuning_data", "history", "future")
 _GRID = ("ds", "origin", "train_end")
 _UNCHANGED = ("close", "persist", "save", "unpersist")
 _ANCHORS = ("candidates", "fit", "fit_quantiles", "fit_single")
-_STAMP = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?")
 
 
 def split(freq: _types.Freq) -> tuple[str, int | None]:
     """Returns a pandas frequency and the first integer label, if any."""
-    if isinstance(freq, (int, np.integer)) and not isinstance(freq, bool):
+    if _is_step(freq):
         clock = StepIndex(step=int(freq))
         return clock.freq, clock.start
     return _frequencies.normalize(freq), None
@@ -67,15 +74,12 @@ def discover(
     return frame, int(gaps.mode().iloc[0])
 
 
-def _clock(config, data=None) -> StepIndex:
+def _clock(
+    config: "_predictor_fit.Config", data: pd.DataFrame | None = None
+) -> StepIndex:
     """Rebuilds the index, moving its grid onto the first training label."""
-    step = _frequencies.rule(config.freq).nanos
-    start = config.start
-    if data is not None and "ds" in data and len(data):
-        # Reading the label through an index also checks its type.
-        first = StepIndex()._distance(data["ds"].iloc[0], False)
-        start = first % step
-    return StepIndex(start, step)
+    clock = StepIndex(config.start, _frequencies.rule(config.freq).nanos)
+    return clock if data is None else _anchored(clock, data)
 
 
 def _encoded(clock: StepIndex, name: str, value: object) -> object:
@@ -106,18 +110,6 @@ def _decoded(clock: StepIndex, value: object) -> object:
     for name in value.select_dtypes(include="datetime").columns:
         result[name] = clock._decode(value[name], name not in _GRID)
     return result
-
-
-def _message(clock: StepIndex, text: str) -> str:
-    """Replaces timestamps in an error with the labels the caller knows."""
-
-    def label(match):
-        stamp = pd.DatetimeIndex([match.group()])
-        return str(clock._decode(stamp, True)[0])
-
-    return _STAMP.sub(label, text).replace(
-        f"freq={clock.freq}", f"freq={clock.step}"
-    )
 
 
 def _run(clock: StepIndex, method, target, given: dict, options: dict):

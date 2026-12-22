@@ -44,9 +44,10 @@ print(upcoming[keys + ["prediction"]])
 
 Replace `data` with a DataFrame or a UTF-8 CSV path. Provide `ds` and `y`,
 plus `unique_id` for multiple series. Set the same `freq` in both calls for
-other frequencies, for example `freq="h"` for hourly data. The output uses
-string IDs and UTC times without a timezone. Join by both keys because Falak
-sorts the rows.
+other frequencies, for example `freq="h"` for hourly data. If `ds` counts
+steps such as machine cycles, pass the distance between two rows, for example
+`freq=1`. The output uses string IDs and UTC times without a timezone. Join
+by both keys because Falak sorts the rows.
 
 A series may not skip a date, but series can start and end on different
 dates. Lags of a new product begin at its own first sale. A product that
