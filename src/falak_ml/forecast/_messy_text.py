@@ -63,8 +63,6 @@ _DAYS = (
     "%b-%y",
     "%Y",
 )
-# Two short numbers and a year, as in 5/4/2025 or 05.04.25 10:30.
-_SHORT_DATE = r"^(\d{1,2})([/.-])(\d{1,2})[/.-](?:\d{4}|\d{2})(?!\d)"
 _TIMES = ("", " %H:%M", " %H:%M:%S", " %I:%M %p", " %I:%M:%S %p")
 # Share of entries that may be words before a column counts as text.
 _STRAY = 0.02
@@ -239,21 +237,19 @@ def day_first(values: pd.Series) -> bool:
     A number above 12 settles it. Without any, the order that gives the more
     regular calendar wins, and the month comes first if both are regular.
     """
-    if pd.api.types.is_datetime64_any_dtype(values):
+    found = _text_style.short_dates(values)
+    if found.empty:
         return False
-    unique = pd.Series(values.dropna().astype(str).str.strip().unique())
-    parts = unique.str.extract(_SHORT_DATE)
-    known = parts[0].notna()
-    if not known.any():
-        return False
-    first, second = (parts.loc[known, name].astype(int) for name in (0, 2))
-    if (parts.loc[known, 1] == ".").all():
-        return True
-    if (first > 12).any() or (second > 12).any():
-        return bool((first > 12).sum() > (second > 12).sum())
+    order = _text_style.day_first(found)
+    if order is not None:
+        return order
     month, day = (
-        _spread(pd.to_datetime(unique[known], format="mixed", dayfirst=order))
-        for order in (False, True)
+        _spread(
+            pd.to_datetime(
+                found["date"], format="mixed", dayfirst=first, errors="coerce"
+            )
+        )
+        for first in (False, True)
     )
     return day < month
 

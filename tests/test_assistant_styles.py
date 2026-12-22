@@ -46,6 +46,30 @@ def test_a_german_file_after_one_from_excel(tmp_path, share):
     assert ("percent signs" in prediction_work.notes(found)) == share
 
 
+def test_days_and_months_of_a_german_file(tmp_path):
+    days = pd.Series(pd.date_range("2025-01-01", periods=360))
+    noise = np.random.default_rng(1).normal(0, 60, 360)
+    cost = days.dt.dayofyear * 2 + noise
+    frame = pd.DataFrame({"Day": days, "Cost": cost})
+    pick = np.random.default_rng(0).permutation(360)
+    known, new = frame.iloc[pick[:300]], frame.iloc[pick[300:]]
+    write = new["Day"].dt.strftime
+    guesses = []
+    for form in ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y"):
+        found = _run(tmp_path, known, pd.DataFrame({"Day": write(form)}))
+        guesses.append(prediction_work.saved(found)["predicted Cost"])
+        assert not prediction_work.checks(found)
+    assert (guesses[0] - new["Cost"].to_numpy()).abs().mean() < 70
+    pd.testing.assert_series_equal(guesses[1], guesses[0])
+    pd.testing.assert_series_equal(guesses[2], guesses[0])
+    # Without a day after the 12th, nobody can tell.
+    early = pd.DataFrame({"Day": ["10/12/2025", "05/04/2025"]})
+    assert prediction_work.checks(_run(tmp_path, known, early)) == (
+        "- 10/12/2025 in Day was read as 12 October 2025. If the day comes "
+        "first, write such dates like 2025-12-10"
+    )
+
+
 @pytest.mark.parametrize(
     "known, named",
     [

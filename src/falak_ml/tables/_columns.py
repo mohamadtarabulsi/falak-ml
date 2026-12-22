@@ -273,7 +273,7 @@ def _chosen(name: str, role: str, values: pd.Series) -> Column:
 def _shown(item: Column, values: pd.Series) -> bool:
     """Returns whether a column shows how it writes numbers or dates."""
     if item.role == "date":
-        return True
+        return not _text_style.short_dates(values).empty
     if pd.api.types.is_numeric_dtype(values):
         return bool(read_numbers(values).dropna().mod(1).ne(0).any())
     return bool(values.astype(str).str.contains("[.,]").any())
@@ -337,17 +337,18 @@ def inspect(
 def swaps(item: Column, values: pd.Series) -> bool:
     """Tells whether to read a comma as decimal sign, or the day first.
 
-    The text decides if it is clear, such as 37,6, and otherwise the
-     training rows do.
+    The text decides if it is clear, such as 37,6 or 24.03.2025, and otherwise
+    the training rows do.
     """
     if item.role == "date":
-        return bool(item.swapped)
-    if pd.api.types.is_numeric_dtype(values):
+        clear = _text_style.day_first(_text_style.short_dates(values))
+    elif pd.api.types.is_numeric_dtype(values):
         return False
-    values = _written.without(values, item.unit)
-    clear = _text_style.decimal_comma(_messy_text.bare(_trimmed(values)))
-    if clear is None and item.swapped is None:
-        clear = _messy_text.decimal_comma(values)
+    else:
+        values = _written.without(values, item.unit)
+        clear = _text_style.decimal_comma(_messy_text.bare(_trimmed(values)))
+        if clear is None and item.swapped is None:
+            clear = _messy_text.decimal_comma(values)
     return bool(item.swapped if clear is None else clear)
 
 

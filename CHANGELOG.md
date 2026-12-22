@@ -182,6 +182,8 @@
   monthly and quarterly data the error of `gru` fell by 14 to 21%, on hourly
   data by half or more. Saved models keep their network; `linear_skip=False`
   trains the old one.
+- New rows may write their dates in another style than the known table, such as
+  `10.12.2025` beside real dates.
 
 ## 0.7.0
 

@@ -153,6 +153,8 @@ def _unclear(
 ) -> str | None:
     """Finds new text that the rows with an answer don't explain."""
     name = _words.plain(item.name, 60)
+    if item.role == "date":
+        return _new_rows.date(item, rows, name)
     text = not pd.api.types.is_numeric_dtype(known)
     if text and known.astype(str).str.contains("[.,]").any():
         return None

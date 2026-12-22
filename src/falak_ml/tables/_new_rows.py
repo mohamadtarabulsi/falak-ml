@@ -32,6 +32,30 @@ def thousands(item: _columns.Column, values: pd.Series) -> str | None:
     return str(pointed.iloc[0])
 
 
+def date(item: _columns.Column, values: pd.Series, name: str) -> str | None:
+    """Says how 10/12/2025 was read if no row shows which part is the day.
+
+    Args:
+        item: How the training rows were read.
+        values: New rows of the column.
+        name: Column as the message should call it.
+    """
+    if item.role != "date" or item.swapped is not None:
+        return None
+    dates = _text_style.short_dates(values)
+    if _text_style.day_first(dates) is not None:
+        return None
+    dates = dates[dates["first"] != dates["second"]]
+    if dates.empty:
+        return None
+    text = dates["date"].iloc[:1]
+    month, day = (_columns.read_dates(text, order) for order in (False, True))
+    return (
+        f"{text.iloc[0]} in {name} was read as {month.iloc[0]:%d %B %Y}. If "
+        f"the day comes first, write such dates like {day.iloc[0]:%Y-%m-%d}"
+    )
+
+
 def percent(item: _columns.Column, values: pd.Series, name: str) -> str | None:
     """Says that shares such as 0.15 and percentages were made alike."""
     if item.role != "number" or not _columns.rescales(item, values):
@@ -62,9 +86,9 @@ def warn(
         level: Calls between the user's line and this function.
     """
     for item in columns:
-        if item.role != "number":
+        if item.role not in ("number", "date"):
             continue
-        for find in (_point, percent):
+        for find in (_point, date, percent):
             if found := find(item, rows[item.name], item.name):
                 warnings.warn(
                     f"{CHECK}. {found}", UserWarning, stacklevel=level + 1
