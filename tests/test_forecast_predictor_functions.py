@@ -97,6 +97,28 @@ def test_partial_and_callable_object():
     assert predictor.predict(model="half")["prediction"].notna().all()
 
 
+def test_one_object_serves_all_windows_names_and_the_live_forecast():
+    calls = []
+
+    class Last:
+        """Records which object forecasts from which date."""
+
+        def __call__(self, history, future, *, freq):
+            assert freq == "D"
+            calls.append((id(self), history["ds"].max()))
+            last = history.groupby("unique_id")["y"].last()
+            return future.assign(prediction=future["unique_id"].map(last))
+
+    model = Last()
+    predictor = forecast.Predictor(2).fit(
+        _data(), {"one": model, "two": model}, windows=3
+    )
+    predictor.predict()
+    assert len({key for key, _ in calls}) == 1
+    # Three windows and the days after the last date, as the guide says.
+    assert len({date for _, date in calls}) == 4
+
+
 def test_reject_values_that_are_not_models():
     with pytest.raises(ValueError, match="Invalid forecaster"):
         forecast.Predictor(2).fit(_data(), {"bad": "ridge"}, windows=2)

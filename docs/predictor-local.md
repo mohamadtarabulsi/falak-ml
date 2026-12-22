@@ -75,9 +75,16 @@ print(mixed.predict(model="mine"))
 If the returned table does not fit, the error says what came back, such as
 "5 rows instead of 6" or the first series and date without a value.
 
-The function runs again for each validation window and each prediction. A
-predictor that contains one is [saved with its code](persistence.md#save-any-model)
-and loads with `trusted=True`.
+The function runs again for each validation window and each prediction. It must
+learn everything from the history of that call and keep nothing that it learned
+for the next one. All windows and the forecast after the last date use the same
+object, even under two names, so a level stored at the first window would be
+wrong in all later ones. See the
+[rules for your own functions](forecast-panel.md#compare-settings-and-select-a-forecast).
+
+A predictor that contains a function is
+[saved with its code](persistence.md#save-any-model) and loads with
+`trusted=True`.
 
 
 For nonnegative daily demand, add `models["demand"] = forecast.demand_model(lookback=28)`
