@@ -46,7 +46,6 @@ class Design:
     fit_kwargs: polars_options.FitOptions = dataclasses.field(
         default_factory=dict
     )
-
     automatic: int | None = None
     calendar: pl.DataFrame | None = None
 
@@ -109,12 +108,8 @@ class Design:
             ]
             yield 1, engine.concat(rows)
             return
-        leads = (
-            (1,)
-            if self.plan.strategy == "recursive"
-            else self.plan.training_leads
-        )
-        for lead in leads:
+        recursive = self.plan.strategy == "recursive"
+        for lead in (1,) if recursive else self.plan.training_leads:
             yield lead, self._training(origin, lead)
 
     def at(self, origin: int, previous: PolarsFitted | None) -> PolarsFitted:
@@ -189,20 +184,9 @@ class Design:
         origin, names = state.origin, self.feature_names
         fitted = {name: {} for name in self.models}
         for lead, train in batches:
-            weights = None
-            if self.sample_weight is not None:
-                column = train[self.sample_weight]
-                if not np.isfinite(column.sum()):
-                    raise ValueError(
-                        "Total sample_weight exceeds numeric range"
-                    )
-                weights = column.to_numpy(writable=True)
-            batch = _pooled.Batch(
-                train.select(names).to_numpy(order="c", writable=True),
-                train["y"].to_numpy(writable=True),
-                [],
-                weights,
-            )
+            batch = _batch(train, names, self.sample_weight)
+            # Free the table, because an estimator can copy the arrays.
+            train = train if retain else None
             *_, last = self.models
             for name, estimator in self.models.items():
                 fitted[name][lead] = batch.fit(
@@ -238,6 +222,20 @@ class Design:
             _fitted=values,
             _keep_last_n=keep_last_n,
         )
+
+
+def _batch(
+    rows: pl.DataFrame, names: abc.Sequence[str], weight: str | None
+) -> _pooled.Batch:
+    """Copy the training rows to arrays that an estimator may change."""
+    weights = None
+    if weight is not None:
+        if not np.isfinite(rows[weight].sum()):
+            raise ValueError("Total sample_weight exceeds numeric range")
+        weights = rows[weight].to_numpy(writable=True)
+    features = rows.select(names).to_numpy(order="c", writable=True)
+    targets = rows["y"].to_numpy(writable=True)
+    return _pooled.Batch(features, targets, [], weights)
 
 
 def _history(

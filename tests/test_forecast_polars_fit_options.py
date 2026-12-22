@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Exercise per-estimator fit options across the Polars workflows."""
 
+import gc
+
 import numpy as np
 import pytest
 from sklearn import base, pipeline
@@ -94,6 +96,26 @@ def test_inputs_are_copied_only_for_a_later_reader(monkeypatch, fitted):
     assert data.equals(before)
     by_name = model.predict().partition_by("model", include_key=False)
     assert by_name[0].equals(by_name[1])
+
+
+@pytest.mark.parametrize("fitted", [False, True])
+def test_training_table_is_freed_before_the_estimator(monkeypatch, fitted):
+    """Only in-sample estimates still need the table beside its arrays."""
+    alive = []
+    original = _pooled.Batch.fit
+
+    def fit(batch, estimator, **options):
+        tables = [x for x in gc.get_objects() if isinstance(x, pl.DataFrame)]
+        rows = [x for x in tables if {"y", "release", "lag1"} <= {*x.columns}]
+        alive.append(bool(rows))
+        return original(batch, estimator, **options)
+
+    monkeypatch.setattr(_pooled.Batch, "fit", fit)
+    models = {"level": _Level()}
+    forecast.fit_polars(
+        _panel(), models, horizon=2, lags=[1], freq=1, fitted=fitted
+    )
+    assert alive == [fitted] * 2
 
 
 def test_fit_options_reach_each_refit():
