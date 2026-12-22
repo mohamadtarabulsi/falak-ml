@@ -86,9 +86,12 @@ class PreparedPolars:
                 train = train.with_columns(
                     horizon=engine.lit(lead, engine.Int64)
                 )
-            dates = self._design.panel.dates[
-                train["step"] + train["horizon"] - 1
-            ]
+            # The first target after an origin belongs to the origin's date.
+            dates = train["ds"]
+            if lead > 1 or self._design.plan.strategy == "stacked":
+                dates = self._design.panel.dates[
+                    train["step"] + train["horizon"] - 1
+                ]
             rows.append(
                 train.select(
                     "unique_id",

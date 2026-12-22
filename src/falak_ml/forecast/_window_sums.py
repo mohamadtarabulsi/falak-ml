@@ -116,13 +116,14 @@ def _aggregate(
     """Aggregate the windows of each request for one range of rows.
 
     A result has no entries for rows whose window would start above the first
-    value.
+    value. The range may end one row below the last value.
     """
     rows = values[max(0, start - max(map(_reach, requests))) : stop]
     known = {}
     for spec, age in requests:
         found = _finish(_ending(rows, known, spec, spec.width), spec)
-        yield found[: max(0, len(found) - age)][start - stop :]
+        ages = len(found) - age + (stop > len(values))
+        yield found[: max(0, ages)][start - stop :]
 
 
 def rolling(
@@ -154,6 +155,54 @@ def rolling(
                     where=series[first:stop] != above,
                 )
     return results
+
+
+def complete(
+    values: np.ndarray,
+    starts: np.ndarray,
+    requests: abc.Sequence[Request],
+    spare: int = 0,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Aggregate only for rows on which no window is missing.
+
+    Args:
+        values: Targets of all series without any missing value.
+        starts: First row of each series.
+        requests: Definition and age in rows of each window.
+        spare: Number of rows to leave empty at the end of the matrix.
+
+    Returns:
+        A matrix with one row per window and one column per complete row, the
+        numbers of these rows, and the windows for the row that would follow
+        each series, missing if incomplete.
+    """
+    reaches = np.array([_reach(request) for request in requests])
+    lengths = np.diff(starts, append=len(values))
+    counts = np.maximum(lengths - reaches.max(), 0)
+    gaps = starts + reaches.max() - (counts.cumsum() - counts)
+    rows = np.repeat(gaps.astype(np.uint32), counts)
+    rows += np.arange(len(rows), dtype=np.uint32)
+    ends = starts + lengths
+    matrix = np.empty((len(requests) + spare, len(rows)))
+    following = np.full((len(requests), len(starts)), np.nan)
+    with np.errstate(over="ignore", invalid="ignore"):
+        for start, stop in _ranges(len(values) + 1, requests):
+            # Another type of number would copy all rows for the search.
+            low, high = rows.searchsorted(np.array((start, stop), rows.dtype))
+            slots = slice(*ends.searchsorted((start, stop)))
+            parts = _aggregate(values, requests, start, stop)
+            for index, found in enumerate(parts):
+                if not found.size:
+                    continue
+                # Results belong to the last rows of the range.
+                above = stop - len(found)
+                target = matrix[index, low:high]
+                found.take(rows[low:high] - above, out=target, mode="clip")
+                known = lengths[slots] >= reaches[index]
+                following[index, slots][known] = found[
+                    ends[slots][known] - above
+                ]
+    return matrix, rows, following
 
 
 def _whole(rows: np.ndarray, spec: lag_plan.Window) -> _State:

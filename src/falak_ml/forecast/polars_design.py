@@ -14,6 +14,7 @@ from falak_ml.forecast import (
     _pooled,
     _validation,
     polars_alignment,
+    _polars_complete,
     columnar_spec,
     lag_transforms as lt,
     polars_diagnostics,
@@ -95,7 +96,9 @@ class Design:
         if features is None:
             features = _features(self.plan, design.panel, origin)
         # Rolling sums must start where they will after saving and opening.
-        issued = features if self.plan.width is None else None
+        # Those of complete rows read only the values of their own window.
+        complete = isinstance(features, _polars_complete.Complete)
+        issued = features if complete or self.plan.width is None else None
         state = polars_state.state(
             self.plan, self.panel, origin, issued, transformed
         )
@@ -195,9 +198,13 @@ class Design:
 
 def _features(
     plan: polars_state.Plan, panel: polars_input.Panel, origin: int
-) -> polars_alignment.FeatureTable:
-    """Build features on the retained target history."""
+) -> polars_alignment.FeatureTable | _polars_complete.Complete:
+    """Build features for a single origin on the retained target history."""
     history = polars_retained.history(plan, panel, origin)
+    if history is panel.frame:
+        complete = _polars_complete.build(plan, history, origin)
+        if complete is not None:
+            return complete
     return plan.features(history, origin)
 
 

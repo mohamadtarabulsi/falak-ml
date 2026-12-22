@@ -50,6 +50,16 @@ def _moderate(frame: pl.DataFrame) -> bool:
     return bool((frame["y"].abs() < _LARGE).all())
 
 
+def is_regular(frame: pl.DataFrame) -> bool:
+    """Whether a history has moderate targets, each published in one step."""
+    engine = _library("polars")
+    on_time = engine.col("release") == engine.col("step") + 1
+    moderate = engine.col("y").abs() < _LARGE
+    # A missing value makes the answer null.
+    regular = (on_time & moderate).all(ignore_nulls=False)
+    return bool(frame.select(regular).item())
+
+
 def earlier(values: pl.Expr, age: int) -> pl.Expr:
     """Read a value age rows above, or null above the start of a series."""
     engine = _library("polars")
@@ -276,6 +286,17 @@ class Lags:
         for window, names in self.transforms.windows.items():
             for name, age in names.items():
                 yield window, name, age
+
+    def complete(self) -> list[_window_sums.Request] | None:
+        """Describe every feature as one window that needs all its values."""
+        if self.custom or self.transforms.operations:
+            return None
+        windows = {f"lag{lag}": (_POINT, lag) for lag in self.points}
+        for window, name, age in self.requests():
+            if not _window_sums.supports(window):
+                return None
+            windows[name] = window, age
+        return [windows[name] for name in self.names]
 
     def features(self, frame: pl.DataFrame, size: int) -> pl.DataFrame:
         """Build the visible inputs before row-local combinations."""

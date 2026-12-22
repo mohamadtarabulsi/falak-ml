@@ -81,6 +81,32 @@ def test_shifted_windows_stay_within_their_series(monkeypatch, rows):
         np.testing.assert_allclose(actual, expected, rtol=1e-13)
 
 
+@pytest.mark.parametrize("rows", [18, 47, 2**14])
+@pytest.mark.parametrize("lengths", [[1, 30, 3, 40, 16, 4], [17, 1], [3, 2]])
+def test_complete_rows_are_those_of_all_rows(monkeypatch, lengths, rows):
+    """Skipping incomplete rows changes no bit of the others."""
+    monkeypatch.setattr(_window_sums, "_ROWS", rows)
+    values = np.random.default_rng(7).normal(5.0, 2.0, sum(lengths))
+    starts = np.cumsum([0, *lengths[:-1]])
+    matrix, chosen, following = _window_sums.complete(
+        values, starts, _REQUESTS, 2
+    )
+    # One empty row after each series makes room for the following one.
+    longer = np.array(lengths) + 1
+    numbers = np.repeat(np.arange(len(lengths)), longer)
+    slots = longer.cumsum() - 1
+    padded = np.full(len(numbers), np.nan)
+    inside = ~np.isin(np.arange(len(numbers)), slots)
+    padded[inside] = values
+    expected = np.array(_window_sums.rolling(padded, numbers, _REQUESTS))
+    np.testing.assert_array_equal(following, expected[:, slots])
+    expected = expected[:, inside]
+    known = ~np.isnan(expected).any(axis=0)
+    np.testing.assert_array_equal(chosen, np.flatnonzero(known))
+    np.testing.assert_array_equal(matrix[:-2], expected[:, known])
+    assert matrix.shape == (len(_REQUESTS) + 2, known.sum())
+
+
 @pytest.mark.parametrize("statistic", _STATISTICS)
 @pytest.mark.parametrize("width", [2, 5, 7, 28, 45])
 def test_the_last_window_has_the_same_bits(statistic, width):

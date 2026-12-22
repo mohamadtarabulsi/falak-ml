@@ -16,6 +16,7 @@ import numpy as np
 from falak_ml.forecast import (
     _pooled,
     polars_alignment,
+    _polars_complete,
     polars_input,
     polars_retained,
 )
@@ -176,10 +177,14 @@ def _stacked(tables: Rows) -> Rows:
 def _source(
     design: polars_design.Design,
     origin: int,
-    features: polars_alignment.FeatureTable,
+    features: polars_alignment.FeatureTable | _polars_complete.Complete,
     arrays: bool,
 ) -> tuple[pl.DataFrame | np.ndarray, polars_alignment.Pairs]:
     """Return a table or matrix of features and the panel rows they match."""
+    if isinstance(features, _polars_complete.Complete):
+        if arrays:
+            return features.matrix, features.pairs
+        return features.table(design.names), features.pairs
     pairs = polars_alignment.pairs(
         features,
         design.panel.frame,
@@ -200,7 +205,7 @@ def _source(
 def batches(
     design: polars_design.Design,
     origin: int,
-    features: polars_alignment.FeatureTable,
+    features: polars_alignment.FeatureTable | _polars_complete.Complete,
     *,
     arrays: bool = False,
 ) -> Rows:

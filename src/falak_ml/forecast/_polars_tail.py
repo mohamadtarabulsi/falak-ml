@@ -20,7 +20,7 @@ from falak_ml.forecast.data import _library
 if TYPE_CHECKING:
     import polars as pl
 
-    from falak_ml.forecast import polars_group, polars_lags
+    from falak_ml.forecast import polars_group, polars_lags, polars_state
 
 _KEYS = ["unique_id", "ds"]
 

@@ -26,6 +26,8 @@ from falak_ml.forecast.data import _library
 if TYPE_CHECKING:
     import polars as pl
 
+    from falak_ml.forecast import _polars_complete
+
 _KEYS = ["unique_id", "ds"]
 
 
@@ -326,7 +328,9 @@ def state(
     plan: Plan,
     panel: polars_input.Panel,
     origin: int,
-    features: polars_alignment.FeatureTable | None = None,
+    features: (
+        polars_alignment.FeatureTable | _polars_complete.Complete | None
+    ) = None,
     transformed: tuple[pl.DataFrame, polars_targets.Inverse] | None = None,
     *,
     stats: pl.DataFrame | None = None,
