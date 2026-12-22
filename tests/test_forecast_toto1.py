@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from falak_ml.forecast import _toto1_network
+from falak_ml.forecast import hub_model
 from falak_ml.forecast import Predictor
 from falak_ml.forecast import toto1
 
@@ -161,11 +162,19 @@ def _staggered(count: int) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 @pytest.mark.parametrize("samples", [None, 19])
-def test_a_batch_equals_separate_series(checkpoint, samples) -> None:
+def test_a_batch_equals_separate_series(
+    checkpoint, samples, monkeypatch
+) -> None:
     """A series ignores its neighbors and the padding before its start."""
     history, future = _staggered(18)
     if samples is None:
-        model = toto1.toto1_model(checkpoint)
+        # A model named by its ID also takes all lengths in one call.
+        monkeypatch.setattr(
+            pytest.importorskip("huggingface_hub"),
+            "snapshot_download",
+            lambda **_: checkpoint,
+        )
+        model = hub_model("toto1", "Datadog/Toto-Open-Base-1.0")
     else:
         model = toto1.toto1_quantiles(checkpoint, num_samples=samples)
     parts = [

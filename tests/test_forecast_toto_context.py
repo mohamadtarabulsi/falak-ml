@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Checks which part of a history Toto 2.0 receives, with a tiny network."""
 
+import importlib
 from unittest import mock
 
 import numpy as np
@@ -87,4 +88,29 @@ def test_short_series_in_a_predictor(tmp_path) -> None:
         )
     np.testing.assert_allclose(
         result["prediction"], expected["prediction"], rtol=1e-5
+    )
+
+
+@pytest.mark.usefixtures("network")
+@pytest.mark.parametrize("quantiles", [None, (0.1, 0.5)])
+def test_model_by_id_reads_all_lengths_at_once(tmp_path, quantiles) -> None:
+    """Five lengths take one call and get the same forecasts as alone."""
+    model = hub_model("toto", "Datadog/Toto-2.0-4m", quantiles=quantiles)
+    values = np.random.default_rng(9).normal(4.0, 1.0, 40)
+    history, future = _panel(*(values[start:] for start in range(1, 40, 9)))
+    groups = history.groupby("unique_id")
+    hub = pytest.importorskip("huggingface_hub")
+    network = importlib.import_module("toto2").Toto2Model
+    with mock.patch.object(hub, "snapshot_download", return_value=tmp_path):
+        alone = [
+            model(rows, future[future["unique_id"] == name], freq="D")
+            for name, rows in groups
+        ]
+        with mock.patch.object(
+            network, "forecast", autospec=True, side_effect=network.forecast
+        ) as forecast:
+            together = model(history, future, freq="D")
+    assert forecast.call_count == 1
+    pd.testing.assert_frame_equal(
+        together, pd.concat(alone, ignore_index=True), rtol=1e-5
     )
