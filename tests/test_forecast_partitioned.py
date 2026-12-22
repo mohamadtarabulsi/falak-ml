@@ -228,7 +228,7 @@ def test_pooled_randomized_calendar_oracle(time_agg):
         ({"partition_by": "state"}, "distinct"),
         ({"partition_by": []}, "distinct"),
         ({"partition_by": ["state"] * 2}, "distinct"),
-        ({"partition_by": ["missing"]}, "distinct"),
+        ({"partition_by": ["missing"]}, "distinct.*no column 'missing'"),
         ({"groupby": ["state"], "time_agg": "mean"}, "static"),
         ({"groupby": ()}, "time_agg"),
         ({"time_agg": "median"}, "time_agg"),

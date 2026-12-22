@@ -24,19 +24,20 @@ def _members(
     frame: pd.DataFrame, ids: np.ndarray, names: abc.Sequence[str]
 ) -> abc.Iterable[np.ndarray]:
     """Batch disjoint groups with the same number of member series."""
+    message = "groupby requires distinct static column names"
     if (
         not isinstance(names, abc.Sequence)
         or isinstance(names, str)
         or not all(
-            isinstance(name, str)
-            and name.strip()
-            and name not in _RESERVED
-            and name in frame
+            isinstance(name, str) and name.strip() and name not in _RESERVED
             for name in names
         )
         or len(set(names)) != len(names)
     ):
-        raise ValueError("groupby requires distinct static column names")
+        raise ValueError(message)
+    absent = [name for name in names if name not in frame]
+    if absent:
+        raise ValueError(f"{message}. The data has no column {absent[0]!r}")
     if not names:
         return [np.arange(len(ids))[None, :]]
     labels = frame[list(names)].copy()
@@ -50,7 +51,11 @@ def _members(
     labels["unique_id"] = _series_ids(frame)
     labels = labels.drop_duplicates().set_index("unique_id")
     if not labels.index.is_unique:
-        raise ValueError("groupby labels must be static per series")
+        key = labels.index[labels.index.duplicated()][0]
+        raise ValueError(
+            f"groupby labels must be static per series. {key} has several. "
+            "Put labels that change over time in partition_by"
+        )
     groups = labels.loc[ids].groupby(list(names), observed=True, sort=False)
     batches = {}
     for indices in groups.indices.values():

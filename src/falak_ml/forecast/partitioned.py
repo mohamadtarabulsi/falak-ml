@@ -84,17 +84,19 @@ class _Window:
 
 def _encode(raw, partition_by):
     """Preserve exact equality of labels before numeric panel validation."""
+    message = "partition_by requires distinct column names"
     if (
         not isinstance(partition_by, abc.Sequence)
         or isinstance(partition_by, str)
         or not partition_by
         or not raw.columns.is_unique
-        or not all(
-            isinstance(name, str) and name in raw for name in partition_by
-        )
+        or not all(isinstance(name, str) for name in partition_by)
         or len(set(partition_by)) != len(partition_by)
     ):
-        raise ValueError("partition_by requires distinct column names")
+        raise ValueError(message)
+    absent = [name for name in partition_by if name not in raw]
+    if absent:
+        raise ValueError(f"{message}. The data has no column {absent[0]!r}")
     frame = raw.copy()
     for name in partition_by:
         column = raw[name]

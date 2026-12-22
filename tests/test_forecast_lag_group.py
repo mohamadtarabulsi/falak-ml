@@ -153,6 +153,16 @@ def test_invalid_groups(labels):
         )
 
 
+def test_messages_name_the_column_and_the_series():
+    request = {1: [lt.RollingMean(2)]}
+    with pytest.raises(ValueError, match="has no column 'shop'"):
+        grouped_lag_features(_data(), groupby=["shop"], lag_transforms=request)
+    data = _data()
+    data.loc[12, "store"] = "west"
+    with pytest.raises(ValueError, match="b has several.*partition_by"):
+        grouped_lag_features(data, groupby=["store"], lag_transforms=request)
+
+
 @pytest.mark.parametrize("bad", [None, " ", "other", 0.1])
 def test_group_labels(bad):
     data = _data()
