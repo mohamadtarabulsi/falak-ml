@@ -13,7 +13,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`allocate_samples`](../../src/falak_ml/forecast/allocate.py#L216) | Allocates each joint scenario independently with forecast proportions. |
 | [`arima`](../../src/falak_ml/forecast/arima.py#L324) | Fits a separate multiplicative seasonal ARIMA to each series. |
 | [`auto_arima`](../../src/falak_ml/forecast/arima.py#L359) | Selects one ARIMA per series from a list of common orders. |
-| [`auto_ces`](../../src/falak_ml/forecast/smoothing.py#L242) | Selects nonseasonal, simple, partial or full complex smoothing. |
+| [`auto_ces`](../../src/falak_ml/forecast/smoothing.py#L246) | Selects nonseasonal, simple, partial or full complex smoothing. |
 | [`auto_ets`](../../src/falak_ml/forecast/smoothing.py#L185) | Selects the lowest penalized likelihood ETS structure per series. |
 | [`auto_mfles`](../../src/falak_ml/forecast/mfles.py#L274) | Selects MFLES settings separately per series at each outer origin. |
 | [`auto_tabular`](../../src/falak_ml/forecast/tabular.py#L135) | Selects and refits pooled regressors using rolling validation. |

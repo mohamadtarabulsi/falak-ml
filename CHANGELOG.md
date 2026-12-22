@@ -137,6 +137,8 @@
 - `fit_boosted_regression(validation_size=0)` trains exactly `rounds` trees on
   all rows, native categories included, instead of holding back the newest
   dates.
+- Predictors saved by 0.6.0 with `local_fallback` around `auto_theta` or
+  `auto_ets` open again.
 
 ## 0.7.0
 

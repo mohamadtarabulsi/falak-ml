@@ -206,8 +206,12 @@ def upgrade(descriptor: dict) -> dict:
 
     Automatic ETS models compared all forms, and all models read all rows.
     """
-    parameters = descriptor["parameters"]
-    missing = _ADDED.get(str(descriptor["name"]))
+    name, parameters = descriptor["name"], descriptor["parameters"]
+    if name == "local_fallback" and parameters["model"]["name"] != name:
+        # Its settings hold the descriptor of the model that may fail.
+        inner = upgrade(parameters["model"])
+        return dict(descriptor, parameters=dict(parameters, model=inner))
+    missing = _ADDED.get(str(name))
     if missing is None or not isinstance(parameters, dict):
         return descriptor
     return dict(descriptor, parameters=missing | parameters)

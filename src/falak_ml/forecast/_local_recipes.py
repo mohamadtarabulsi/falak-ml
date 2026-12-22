@@ -390,8 +390,8 @@ def decode(descriptor: dict, *, checkpoints=()) -> abc.Callable:
         raise ValueError("Invalid local forecast descriptor")
     if descriptor["name"] in bindings.NAMES:
         return bindings.resolve(descriptor, checkpoints)
-    descriptor = smoothing.upgrade(descriptor)
     try:
+        descriptor = smoothing.upgrade(descriptor)
         recipe = _build(descriptor["name"], descriptor["parameters"].copy())
         if encode(recipe) != descriptor:
             raise ValueError("Noncanonical local forecast descriptor")
