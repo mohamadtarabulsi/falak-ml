@@ -24,8 +24,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`bats`](../../src/falak_ml/forecast/classical.py#L388) | Build a seasonal state space forecaster from the tbats package. |
 | [`BoostedRegression`](../../src/falak_ml/forecast/boosting.py#L29) | Keeps the fitted trees and the validation evidence used to stop them. |
 | [`BoostingCV`](../../src/falak_ml/forecast/boosting_cv.py#L34) | Holds a refit and the evidence used to choose its boosting budget. |
-| [`chronos_model`](../../src/falak_ml/forecast/chronos.py#L307) | Builds a median forecaster for run() with chronos_quantiles options. |
-| [`chronos_quantiles`](../../src/falak_ml/forecast/chronos.py#L185) | Builds a zero-shot quantile forecaster with lazy checkpoint loading. |
+| [`chronos_model`](../../src/falak_ml/forecast/chronos.py#L340) | Builds a median forecaster for run() with chronos_quantiles options. |
+| [`chronos_quantiles`](../../src/falak_ml/forecast/chronos.py#L213) | Builds a zero-shot quantile forecaster with lazy checkpoint loading. |
 | [`classification_scores`](../../src/falak_ml/forecast/classification_metrics.py#L179) | Scores predicted labels and probabilities by model. |
 | [`decomposable`](../../src/falak_ml/forecast/decomposable.py#L239) | Builds a regularized piecewise trend with dated seasonal effects. |
 | [`defaults`](../../src/falak_ml/forecast/baselines.py#L62) | Builds seasonal, ridge and randomized tree forecasts for one cycle. |
@@ -45,7 +45,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedClassification`](../../src/falak_ml/forecast/fitted_classification.py#L52) | A fixed-origin classifier for repeated evaluation of known scenarios. |
 | [`FittedGroupedRegression`](../../src/falak_ml/forecast/grouped_regression.py#L48) | Pooled model with immutable weights and replaceable panel history. |
 | [`FittedJointClassification`](../../src/falak_ml/forecast/joint_classification.py#L127) | One classifier over legal states shared by all target components. |
-| [`FittedJointNeural`](../../src/falak_ml/forecast/joint_neural.py#L113) | A fixed multivariate predictor with a checked training prefix. |
+| [`FittedJointNeural`](../../src/falak_ml/forecast/joint_neural.py#L120) | A fixed multivariate predictor with a checked training prefix. |
 | [`FittedMultivariateClassification`](../../src/falak_ml/forecast/multivariate_classification.py#L32) | A collection of conditional classifiers with a shared information set. |
 | [`FittedNeural`](../../src/falak_ml/forecast/_neural_fitted.py#L32) | Frozen neural forecaster with a release boundary for backtesting. |
 | [`FittedStatsForecast`](../../src/falak_ml/forecast/statsforecast_fit.py#L27) | Holds independent local fits from fit_statsforecast(). |
@@ -87,8 +87,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`neuralforecast_quantiles`](../../src/falak_ml/forecast/neuralforecast_models.py#L245) | Trains a NeuralForecast architecture on the pinball loss. |
 | [`npts`](../../src/falak_ml/forecast/npts.py#L45) | Builds a nonparametric forecaster with an exact conditional mean. |
 | [`npts_samples`](../../src/falak_ml/forecast/npts.py#L97) | Builds a sampler with the same seasonal weighting as npts. |
-| [`patchtstfm_model`](../../src/falak_ml/forecast/patchtstfm.py#L232) | Returns the mean of IBM's trained distribution with constant tails. |
-| [`patchtstfm_quantiles`](../../src/falak_ml/forecast/patchtstfm.py#L245) | Returns native quantiles from PatchTST-FM's trained distribution. |
+| [`patchtstfm_model`](../../src/falak_ml/forecast/patchtstfm.py#L236) | Returns the mean of IBM's trained distribution with constant tails. |
+| [`patchtstfm_quantiles`](../../src/falak_ml/forecast/patchtstfm.py#L249) | Returns native quantiles from PatchTST-FM's trained distribution. |
 | [`poisson_model`](../../src/falak_ml/forecast/count_regression.py#L174) | Fits a pooled conditional mean for nonnegative integer targets. |
 | [`poisson_quantiles`](../../src/falak_ml/forecast/count_regression.py#L196) | Inverts the Poisson CDF at each lead's fitted conditional mean. |
 | [`poisson_samples`](../../src/falak_ml/forecast/count_regression.py#L222) | Simulates recursive paths with independent Poisson innovations. |
@@ -112,25 +112,25 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`statistical_model`](../../src/falak_ml/forecast/statistical.py#L227) | Builds a local statistical forecaster for each series. |
 | [`statsforecast_model`](../../src/falak_ml/forecast/statsforecast_models.py#L146) | Fits a StatsForecast model per series and returns its point forecast. |
 | [`statsforecast_quantiles`](../../src/falak_ml/forecast/statsforecast_models.py#L162) | Returns native central interval endpoints as quantile forecasts. |
-| [`StopAtMAE`](../../src/falak_ml/forecast/neural_training.py#L53) | Stops after the first epoch reaching a validation MAE target. |
-| [`t0_model`](../../src/falak_ml/forecast/t0.py#L117) | Uses the t0_quantiles options to forecast the median. |
-| [`t0_quantiles`](../../src/falak_ml/forecast/t0.py#L80) | Builds a T0 quantile forecaster with optional future covariates. |
+| [`StopAtMAE`](../../src/falak_ml/forecast/neural_training.py#L85) | Stops after the first epoch reaching a validation MAE target. |
+| [`t0_model`](../../src/falak_ml/forecast/t0.py#L120) | Uses the t0_quantiles options to forecast the median. |
+| [`t0_quantiles`](../../src/falak_ml/forecast/t0.py#L81) | Builds a T0 quantile forecaster with optional future covariates. |
 | [`tabular_models`](../../src/falak_ml/forecast/tabular.py#L70) | Builds ordered candidates for Predictor.fit or backtesting. |
 | [`tbats`](../../src/falak_ml/forecast/classical.py#L375) | Build a trigonometric seasonal forecaster from the tbats package. |
 | [`ThetaFit`](../../src/falak_ml/forecast/theta.py#L139) | A fitted univariate model with states on the deseasonalized scale. |
-| [`timesfm3_model`](../../src/falak_ml/forecast/timesfm3.py#L156) | Uses the timesfm3_quantiles options to forecast the median. |
-| [`timesfm3_quantiles`](../../src/falak_ml/forecast/timesfm3.py#L110) | Builds a TimesFM 3 forecaster for ordered quantile levels. |
+| [`timesfm3_model`](../../src/falak_ml/forecast/timesfm3.py#L157) | Uses the timesfm3_quantiles options to forecast the median. |
+| [`timesfm3_quantiles`](../../src/falak_ml/forecast/timesfm3.py#L109) | Builds a TimesFM 3 forecaster for ordered quantile levels. |
 | [`timesfm_model`](../../src/falak_ml/forecast/timesfm.py#L216) | Builds a median forecaster for run() with timesfm_quantiles options. |
 | [`timesfm_quantiles`](../../src/falak_ml/forecast/timesfm.py#L157) | Builds a zero-shot quantile forecaster for dense, aligned panels. |
-| [`tirex2_model`](../../src/falak_ml/forecast/tirex.py#L257) | Uses tirex2_quantiles settings to return just the median. |
-| [`tirex2_quantiles`](../../src/falak_ml/forecast/tirex.py#L219) | Builds a TiRex 2 forecaster with optional known future covariates. |
-| [`tirex_model`](../../src/falak_ml/forecast/tirex.py#L196) | Uses tirex_quantiles settings to return just the median. |
-| [`tirex_quantiles`](../../src/falak_ml/forecast/tirex.py#L151) | Builds an independent TiRex forecast callable for target-only histories. |
-| [`toto1_model`](../../src/falak_ml/forecast/toto1.py#L310) | Forecasts via recursive mixture means from the original Toto Base. |
-| [`toto1_quantiles`](../../src/falak_ml/forecast/toto1.py#L330) | Estimates marginal quantiles by sampling autoregressive Toto paths. |
-| [`toto_model`](../../src/falak_ml/forecast/toto.py#L273) | Builds a median forecaster for run() with toto_quantiles options. |
-| [`toto_quantiles`](../../src/falak_ml/forecast/toto.py#L194) | Builds a Toto 2.0 quantile forecaster for series that end together. |
-| [`TrainingOptions`](../../src/falak_ml/forecast/neural_training.py#L162) | Overrides PyTorch training components for one fit or fine-tuning run. |
+| [`tirex2_model`](../../src/falak_ml/forecast/tirex.py#L269) | Uses tirex2_quantiles settings to return just the median. |
+| [`tirex2_quantiles`](../../src/falak_ml/forecast/tirex.py#L232) | Builds a TiRex 2 forecaster with optional known future covariates. |
+| [`tirex_model`](../../src/falak_ml/forecast/tirex.py#L209) | Uses tirex_quantiles settings to return just the median. |
+| [`tirex_quantiles`](../../src/falak_ml/forecast/tirex.py#L163) | Builds an independent TiRex forecast callable for target-only histories. |
+| [`toto1_model`](../../src/falak_ml/forecast/toto1.py#L215) | Forecasts via recursive mixture means from the original Toto Base. |
+| [`toto1_quantiles`](../../src/falak_ml/forecast/toto1.py#L235) | Estimates marginal quantiles by sampling autoregressive Toto paths. |
+| [`toto_model`](../../src/falak_ml/forecast/toto.py#L278) | Builds a median forecaster for run() with toto_quantiles options. |
+| [`toto_quantiles`](../../src/falak_ml/forecast/toto.py#L203) | Builds a Toto 2.0 quantile forecaster for series that end together. |
+| [`TrainingOptions`](../../src/falak_ml/forecast/neural_training.py#L208) | Overrides PyTorch training components for one fit or fine-tuning run. |
 | [`varima`](../../src/falak_ml/forecast/vector.py#L299) | Fits one joint vector ARIMA to two or more named, aligned series. |
 | [`varima_samples`](../../src/falak_ml/forecast/vector.py#L322) | Simulates joint paths from fitted vector autoregressive dynamics. |
 | [`varmax`](../../src/falak_ml/forecast/state_space.py#L229) | Fits all series jointly with an unrestricted innovation covariance. |
@@ -166,12 +166,12 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedJointClassification.predict_proba`](../../src/falak_ml/forecast/joint_classification.py#L157) | Returns the probabilities of each legal state and the joint mode. |
 | [`FittedJointClassification.sample_paths`](../../src/falak_ml/forecast/joint_classification.py#L169) | Returns aligned components from a single set of joint draws. |
 | [`FittedJointClassification.validation_report`](../../src/falak_ml/forecast/joint_classification.py#L149) | Reports chronological validation dates and weights per lead. |
-| [`FittedJointNeural.cutoff`](../../src/falak_ml/forecast/joint_neural.py#L122) | Returns the last release used for fitting or model selection. |
-| [`FittedJointNeural.fine_tune`](../../src/falak_ml/forecast/joint_neural.py#L201) | Updates a copy of the joint model, keeping its input vocabulary. |
-| [`FittedJointNeural.predict`](../../src/falak_ml/forecast/joint_neural.py#L142) | Forecasts after history, including any required publication gap. |
-| [`FittedJointNeural.predict_parameters`](../../src/falak_ml/forecast/joint_neural.py#L156) | Returns conditional means, deviations and pairwise covariance. |
-| [`FittedJointNeural.predict_samples`](../../src/falak_ml/forecast/joint_neural.py#L181) | Simulates joint paths or reduces them to marginal quantiles. |
-| [`FittedJointNeural.prepare_network`](../../src/falak_ml/forecast/joint_neural.py#L127) | Checks chronology and training values before any predictions. |
+| [`FittedJointNeural.cutoff`](../../src/falak_ml/forecast/joint_neural.py#L129) | Returns the last release used for fitting or model selection. |
+| [`FittedJointNeural.fine_tune`](../../src/falak_ml/forecast/joint_neural.py#L208) | Updates a copy of the joint model, keeping its input vocabulary. |
+| [`FittedJointNeural.predict`](../../src/falak_ml/forecast/joint_neural.py#L149) | Forecasts after history, including any required publication gap. |
+| [`FittedJointNeural.predict_parameters`](../../src/falak_ml/forecast/joint_neural.py#L163) | Returns conditional means, deviations and pairwise covariance. |
+| [`FittedJointNeural.predict_samples`](../../src/falak_ml/forecast/joint_neural.py#L188) | Simulates joint paths or reduces them to marginal quantiles. |
+| [`FittedJointNeural.prepare_network`](../../src/falak_ml/forecast/joint_neural.py#L134) | Checks chronology and training values before any predictions. |
 | [`FittedJointNeural.save`](../../src/falak_ml/forecast/joint_neural.py#L306) | Writes numeric CPU weights and JSON metadata as an atomic NPZ. |
 | [`FittedJointNeural.with_roll_size`](../../src/falak_ml/forecast/_neural_windows.py#L34) | Keeps this many leads per block on a copy, or all if None. |
 | [`FittedMultivariateClassification.classes`](../../src/falak_ml/forecast/multivariate_classification.py#L43) | Returns the fixed vocabulary for each component. |

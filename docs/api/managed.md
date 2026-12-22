@@ -28,18 +28,18 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`DelayedPredictor`](../../src/falak_ml/forecast/delayed.py#L21) | Reusable pooled regression fitted at an explicit forecast date. |
 | [`export_onnx`](../../src/falak_ml/forecast/onnx.py#L57) | Writes one self-contained ONNX file after testing CPU inference. |
 | [`file_sha256`](../../src/falak_ml/forecast/_remote.py#L111) | Returns the SHA-256 fingerprint of a file. |
-| [`finetune_chronos`](../../src/falak_ml/forecast/adapt.py#L240) | Fine-tunes Chronos at one origin and saves a reusable checkpoint. |
-| [`finetune_patchtstfm`](../../src/falak_ml/forecast/refine.py#L132) | Fits a checkpoint on target history available at one origin. |
-| [`finetune_t0`](../../src/falak_ml/forecast/refine.py#L132) | Fits a checkpoint on target history available at one origin. |
-| [`finetune_timesfm`](../../src/falak_ml/forecast/refine.py#L132) | Fits a checkpoint on target history available at one origin. |
-| [`finetune_timesfm3`](../../src/falak_ml/forecast/refine.py#L132) | Fits a checkpoint on target history available at one origin. |
-| [`finetune_tirex`](../../src/falak_ml/forecast/refine.py#L132) | Fits a checkpoint on target history available at one origin. |
-| [`finetune_tirex2`](../../src/falak_ml/forecast/refine.py#L132) | Fits a checkpoint on target history available at one origin. |
-| [`finetune_toto`](../../src/falak_ml/forecast/refine.py#L132) | Fits a checkpoint on target history available at one origin. |
-| [`finetune_toto1`](../../src/falak_ml/forecast/refine.py#L132) | Fits a checkpoint on target history available at one origin. |
-| [`finetuned_chronos_model`](../../src/falak_ml/forecast/adapt.py#L312) | Builds a median forecaster that fine-tunes Chronos every window. |
-| [`finetuned_model`](../../src/falak_ml/forecast/refine.py#L330) | Restores a guarded point forecaster from a fitted provider directory. |
-| [`finetuned_quantiles`](../../src/falak_ml/forecast/refine.py#L337) | Restores quantiles. Only Toto 1 uses num_samples and seed. |
+| [`finetune_chronos`](../../src/falak_ml/forecast/adapt.py#L238) | Fine-tunes Chronos at one origin and saves a reusable checkpoint. |
+| [`finetune_patchtstfm`](../../src/falak_ml/forecast/refine.py#L133) | Fits a checkpoint on target history available at one origin. |
+| [`finetune_t0`](../../src/falak_ml/forecast/refine.py#L133) | Fits a checkpoint on target history available at one origin. |
+| [`finetune_timesfm`](../../src/falak_ml/forecast/refine.py#L133) | Fits a checkpoint on target history available at one origin. |
+| [`finetune_timesfm3`](../../src/falak_ml/forecast/refine.py#L133) | Fits a checkpoint on target history available at one origin. |
+| [`finetune_tirex`](../../src/falak_ml/forecast/refine.py#L133) | Fits a checkpoint on target history available at one origin. |
+| [`finetune_tirex2`](../../src/falak_ml/forecast/refine.py#L133) | Fits a checkpoint on target history available at one origin. |
+| [`finetune_toto`](../../src/falak_ml/forecast/refine.py#L133) | Fits a checkpoint on target history available at one origin. |
+| [`finetune_toto1`](../../src/falak_ml/forecast/refine.py#L133) | Fits a checkpoint on target history available at one origin. |
+| [`finetuned_chronos_model`](../../src/falak_ml/forecast/adapt.py#L310) | Builds a median forecaster that fine-tunes Chronos every window. |
+| [`finetuned_model`](../../src/falak_ml/forecast/refine.py#L332) | Restores a guarded point forecaster from a fitted provider directory. |
+| [`finetuned_quantiles`](../../src/falak_ml/forecast/refine.py#L339) | Restores quantiles. Only Toto 1 uses num_samples and seed. |
 | [`fit_delayed`](../../src/falak_ml/forecast/delayed.py#L167) | Fits pooled regression using only labels released before origin. |
 | [`fit_from_store`](../../src/falak_ml/forecast/neural_store.py#L118) | Fits a neural network on windows read on demand from external storage. |
 | [`fit_online`](../../src/falak_ml/forecast/online.py#L218) | Fits one incremental ridge autoregression per series. |
@@ -68,7 +68,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`local_fallback`](../../src/falak_ml/forecast/local_fallback.py#L107) | Repeats released observations after an isolated numerical failure. |
 | [`log_mlflow`](../../src/falak_ml/forecast/mlflow.py#L70) | Logs a native regression and optional scores to MLflow. |
 | [`model`](../../src/falak_ml/forecast/catalog.py#L144) | Builds a point forecaster from the named model catalog. |
-| [`model_capabilities`](../../src/falak_ml/forecast/capabilities.py#L183) | Describes a named forecast recipe without fitting it. |
+| [`model_capabilities`](../../src/falak_ml/forecast/capabilities.py#L185) | Describes a named forecast recipe without fitting it. |
 | [`model_names`](../../src/falak_ml/forecast/catalog.py#L126) | Lists Falak models without loading their optional dependencies. |
 | [`ModelCapabilities`](../../src/falak_ml/forecast/capabilities.py#L12) | Describes one point recipe and optional related forecasting workflows. |
 | [`new_item_models`](../../src/falak_ml/forecast/new_items.py#L204) | Lists the models of forecast_new_items. |
@@ -79,7 +79,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`OrderPlan`](../../src/falak_ml/forecast/orders.py#L26) | What to order today, item by item. |
 | [`PortfolioResult`](../../src/falak_ml/forecast/predictor_portfolio.py#L39) | A fitted blend and the earlier trial evidence used to select members. |
 | [`predict`](../../src/falak_ml/forecast/runner.py#L347) | Returns next-horizon point forecasts without historical evaluation. |
-| [`predict_from_store`](../../src/falak_ml/forecast/neural_store.py#L208) | Yields forecasts one history at a time with usual release checks. |
+| [`predict_from_store`](../../src/falak_ml/forecast/neural_store.py#L213) | Yields forecasts one history at a time with usual release checks. |
 | [`predict_staggered`](../../src/falak_ml/forecast/staggered.py#L272) | Forecasts beyond each series' own endpoint using pooled training. |
 | [`Predictor`](../../src/falak_ml/forecast/predictor.py#L28) | Train, compare, deploy and refresh a collection of pooled models. |
 | [`predictor_leaderboard`](../../src/falak_ml/forecast/predictor_replay.py#L236) | Compares original validation results and optional fresh replay scores. |
@@ -170,8 +170,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`LivePredictor.update`](../../src/falak_ml/forecast/live_predictor.py#L178) | Append contiguous released outcomes and refresh the next votes. |
 | [`LivePredictor.updates`](../../src/falak_ml/forecast/live_predictor.py#L94) | Return member weights after each update, with the reason. |
 | [`LivePredictor.weights`](../../src/falak_ml/forecast/live_predictor.py#L84) | Return the votes to use for the current forecast. |
-| [`ModelCapabilities.minimum_history`](../../src/falak_ml/forecast/capabilities.py#L81) | Returns a structural lower bound in released rows per series. |
-| [`ModelCapabilities.validate`](../../src/falak_ml/forecast/capabilities.py#L107) | Checks requested capabilities without fitting or loading weights. |
+| [`ModelCapabilities.minimum_history`](../../src/falak_ml/forecast/capabilities.py#L83) | Returns a structural lower bound in released rows per series. |
+| [`ModelCapabilities.validate`](../../src/falak_ml/forecast/capabilities.py#L109) | Checks requested capabilities without fitting or loading weights. |
 | [`NewItemForecast.leaderboard`](../../src/falak_ml/forecast/new_items.py#L53) | Compares the models on past launches that they had not seen. |
 | [`NewItemForecast.load`](../../src/falak_ml/forecast/_saved.py#L26) | Opens a saved object of this kind. |
 | [`NewItemForecast.paths`](../../src/falak_ml/forecast/new_items.py#L111) | Returns possible sales from today on, for forecast.order_plan. |

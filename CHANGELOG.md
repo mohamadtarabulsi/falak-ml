@@ -405,6 +405,79 @@
 - `falak-ml serve` leaves no temporary files behind when its window is closed.
 - Forecasts stay fast while other programs use the processor (39 to 9 seconds
   in one test).
+- PatchTST-FM no longer says "incompatible weights" when the memory of a device
+  runs out. The original error reaches you.
+- Quantiles of the original TiRex can no longer cross.
+- `hub_model("NX-AI/TiRex-2")` loads TiRex 2 by its model ID, and a request
+  beyond its longest horizon names the limit.
+- Recipes for the same pretrained model share one copy of its weights, so a
+  point and a quantile recipe need the memory of one.
+- TimesFM 3, TiRex, T0 and PatchTST-FM forecast series with different first
+  dates in one call. Each series gives the same forecast as on its own.
+- TimesFM 3, TiRex, T0 and PatchTST-FM read values and inputs in any unit. Very
+  large, very small or nearly constant values no longer lose digits or become
+  zero.
+- T0, TiRex 2 and TimesFM 3 read inputs that are known only for the past, such
+  as measured traffic. A model that can't read an input now says which one it
+  ignores.
+- Blank values in the history of a pretrained forecast get the last value or
+  the one a season earlier, whichever is nearer in time. The error on hourly
+  and daily data with gaps falls by about 10%.
+- Toto 1 forecasts many series in one batch instead of one after another.
+- Long Toto 1 forecasts keep what they computed for earlier steps, with the
+  same numbers.
+- Toto 1 and Toto 2 read the latest 4,096 steps, the length they were trained
+  for. Longer histories used to make forecasts worse.
+- Toto 2 forecasts histories shorter than one patch of 32 values, and reads the
+  first partial patch without padding.
+- Toto models named by ID forecast series of different lengths in one call.
+- Known features and cross-learning work when tuning any Chronos-3 or Chronos-2
+  model named by its ID, not only `amazon/chronos-3`.
+- Chronos forecasts go beyond the steps that a checkpoint predicts at once, by
+  reading its own medians as further history.
+- A Chronos quantile request outside the trained range lists the range of the
+  checkpoint.
+- `model_capabilities` reports that models with external weights work in
+  `Predictor` and can be saved.
+- Chronos-T5 draws its sample paths in small groups, so many series no longer
+  fill the memory.
+- Every Chronos fit stores its training loss per step in `falak_fit.json`.
+- The Chronos guides show how to save, reload, serve and tune a model.
+- Chronos and Toto recipes for the same weights share one copy in memory.
+- Chronos and Toto read any unit and fill gaps like the other pretrained
+  models.
+- Chronos-2 and Chronos-3 read inputs that are known only for the past.
+- A training run that is killed while it saves leaves no temporary files
+  behind, and recovery files get normal permissions.
+- A missing or read-only checkpoint folder stops a fit before the first update
+  and not after an epoch.
+- A diverging neural fit names the epoch and the learning rate, and says
+  whether the rate, the inputs or the loss is at fault.
+- Training callbacks may return NumPy booleans.
+- A refused training checkpoint names every setting and every change of the
+  data, with both values.
+- `patience` and `min_delta` can change when a neural fit resumes, with the
+  result of a fit that had them from the start.
+- `resume="auto"` starts a neural fit or continues it, so the same script can
+  run again after an interruption.
+- `TrainingOptions(scheduler_interval="step")` steps a PyTorch scheduler after
+  every update.
+- `time_limit` stops neural training after a number of seconds and keeps the
+  best complete epoch.
+- Training callbacks can read the weights with `event.weights()` and the rate
+  of every update with `event.learning_rates`.
+- Neural fits with a custom optimizer, scheduler or loss can save a checkpoint
+  and resume.
+- The neural guide says which parts of training use 16 bits.
+- Toto 1 no longer says "could not evaluate" when the memory of a device runs
+  out. The original error reaches you.
+- Resuming neural training with dropout on several devices gives the same model
+  as one uninterrupted fit.
+- Tuning Chronos-3 with `validation_windows` now scores the forecast that you
+  will use, with its repeated and mirrored readings, instead of the network's
+  loss.
+- The Chronos guide shows on which data `cross_learning` helped and where it
+  hurt, and that a forecast then depends on the other series of its batch.
 
 ## 0.6.0
 
