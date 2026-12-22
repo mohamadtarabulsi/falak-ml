@@ -262,6 +262,17 @@ def test_short_series_can_be_forecast_again_later(tmp_path):
     assert middle.loc["new 0", "prediction"].eq(30.0).all()
 
 
+def test_short_series_can_be_forecast_with_several_models():
+    with pytest.warns(UserWarning, match="new 0"):
+        result = _automatic(_young(_data(), 3))
+    search = result.searches[("new 0",)]
+    names = ("usual", "last_value")
+    rows = search.predict_quantiles(models=names)
+    assert tuple(rows["model"].unique()) == names
+    chosen = rows[rows["model"].eq("last_value")].reset_index(drop=True)
+    pd.testing.assert_frame_equal(chosen, search.predict_quantiles())
+
+
 def test_chosen_windows_still_refuse_short_series():
     with pytest.raises(ValueError):
         _fit(_young(_data(), 3))
