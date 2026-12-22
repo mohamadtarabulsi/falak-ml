@@ -185,8 +185,10 @@ def test_the_list_shows_tables_and_results_but_nothing_hidden(tmp_path):
         (tmp_path / name).write_text("")
     (tmp_path / "run").mkdir()
     (tmp_path / "run" / "run-check").mkdir()
-    for name in ("report.txt", "forecast.csv", "run-check/report.txt"):
+    (tmp_path / "run" / "forecast.csv").write_text("")
+    for name in ("report.txt", "checks.csv"):
         (tmp_path / "run" / name).write_text("")
+        (tmp_path / "run" / "run-check" / name).write_text("")
     if os.name != "nt":
         (tmp_path / "link.csv").symlink_to(tmp_path / "a.csv")
     found = _listing.files([str(tmp_path)])

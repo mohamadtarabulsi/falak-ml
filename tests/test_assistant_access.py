@@ -116,6 +116,7 @@ def test_a_result_with_a_link_to_a_secret_is_refused(place, allowed):
     result = place / "sales" / "run"
     result.mkdir()
     (result / "report.txt").symlink_to(place / "secret" / "secret.csv")
+    (result / "model.falak").write_text("")
     with pytest.raises(ValueError, match="outside"):
         allowed.results("run")
     (result / "settings.json").symlink_to(place / "secret" / "secret.csv")
@@ -302,7 +303,8 @@ def test_settings_are_found_in_a_result(place, allowed):
 
 def test_a_check_is_not_a_forecast(place, allowed):
     (place / "sales" / "run").mkdir()
-    (place / "sales" / "run" / "report.txt").write_text("")
+    for name in ("report.txt", "checks.csv"):
+        (place / "sales" / "run" / name).write_text("")
     with pytest.raises(ValueError, match="not a forecast"):
         allowed.forecast("run")
 

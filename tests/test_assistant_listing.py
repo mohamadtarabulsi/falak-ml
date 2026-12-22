@@ -6,6 +6,7 @@ import os
 import pytest
 
 from falak_ml.assistant import _listing
+from falak_ml.assistant import access
 
 
 def _listed(*folders):
@@ -52,6 +53,29 @@ def test_settings_of_programs_do_not_push_tables_off_the_list(tmp_path):
     os.utime(tmp_path / "sales.csv", (1e9, 1e9))
     _write(tmp_path / "modules", *(f"{i}.json" for i in range(100)))
     assert _listed(tmp_path)[0] == ("sales.csv", "table")
+
+
+def test_a_folder_with_notes_of_the_user_is_not_a_result(tmp_path):
+    _write(tmp_path / "2026 sales", "sales.csv", "report.txt", "rows.csv")
+    _write(tmp_path / "run", "report.txt", "settings.json", "forecast.csv")
+    # The user put a table of their own beside the files of a result.
+    _write(tmp_path / "run", "mine.csv")
+    _write(tmp_path / "run" / "run-check", "report.txt", "checks.csv")
+    _write(tmp_path / "leaving", "report.txt", "leaderboard.csv")
+    assert dict(_listed(tmp_path)) == {
+        os.path.join("2026 sales", "sales.csv"): "table",
+        os.path.join("2026 sales", "rows.csv"): "table",
+        os.path.join("run", "mine.csv"): "table",
+        "run": "result",
+        os.path.join("run", "run-check"): "result",
+        "leaving": "result",
+    }
+    allowed = access.Access([tmp_path])
+    with pytest.raises(ValueError, match="no result of Falak"):
+        allowed.results("2026 sales")
+    assert allowed.forecast("2026 sales/rows.csv")[1] is None
+    for name in ("run", "run/run-check", "leaving"):
+        assert "report.txt" in allowed.results(name)
 
 
 def test_the_mark_of_an_open_workbook_is_not_a_table(tmp_path):

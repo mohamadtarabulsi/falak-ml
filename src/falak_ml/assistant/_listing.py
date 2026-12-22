@@ -45,7 +45,7 @@ def _walk(folder: os.PathLike) -> abc.Iterator[os.DirEntry]:
 def _row(entry: os.DirEntry) -> dict | None:
     """Describes a table or a folder with results."""
     if entry.is_dir():
-        if not os.path.isfile(os.path.join(entry.path, "report.txt")):
+        if not access.is_result(entry.path):
             return None
         kind, size = "result", None
     elif access.suffix(entry.name) in access.READABLE:
@@ -64,15 +64,11 @@ def _row(entry: os.DirEntry) -> dict | None:
 def _rows(entries: abc.Iterable[os.DirEntry]) -> list[dict]:
     """Describes the tables and results, newest first."""
     rows = [row for row in map(_row, entries) if row]
-    # Tables inside a result are its files, not data of the user.
+    # Tables that a run wrote are part of its result, not data of the user.
     results = {row["path"] for row in rows if row["kind"] == "result"}
-    rows = [
-        row
-        for row in rows
-        # A check lies in the folder of its forecast and is a result itself.
-        if row["kind"] == "result"
-        or os.path.dirname(row["path"]) not in results
-    ]
+    parts = itertools.product(results, access.RESULTS)
+    written = set(itertools.starmap(os.path.join, parts))
+    rows = [row for row in rows if row["path"] not in written]
     rows.sort(key=lambda row: row["changed"], reverse=True)
     # Most JSON files are settings of other programs, so they come last.
     return sorted(rows, key=lambda row: access.suffix(row["path"]) == ".json")

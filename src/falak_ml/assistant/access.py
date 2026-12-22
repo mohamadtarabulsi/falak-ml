@@ -20,6 +20,8 @@ RESULTS = (
     "leaderboard.csv importance.csv rows.csv by_item.csv by_month.csv "
     "by_ahead.csv forecasters.csv checks.csv"
 ).split()
+# Anybody can have a report.txt. Beside it, a run writes one of these.
+_SIGNS = ("model.falak", "settings.json", "leaderboard.csv", "checks.csv")
 LONGEST_PATH = 4096
 _ADDRESS = re.compile(r"[a-z][a-z0-9+.:-]*:/", re.IGNORECASE)
 
@@ -30,6 +32,15 @@ def suffix(name: str | os.PathLike) -> str:
     if path.suffix.lower() == ".gz":
         path = path.with_suffix("")
     return path.suffix.lower()
+
+
+def is_result(folder: str | os.PathLike) -> bool:
+    """Tells a folder that a run wrote from others that hold a report."""
+    held = [
+        os.path.isfile(os.path.join(folder, name))
+        for name in ("report.txt", *_SIGNS)
+    ]
+    return held[0] and any(held[1:])
 
 
 def _check(name: str) -> None:
@@ -249,18 +260,17 @@ class Access:
         folder = self.path(name)
         if folder.is_file():
             folder = folder.parent
-        files = {
-            entry: str(self.path(str(folder / entry)))
-            for entry in RESULTS
-            if (folder / entry).is_file()
-        }
-        if "report.txt" not in files:
+        if not is_result(folder):
             near = _meant(name, filter(os.path.isdir, self._neighbors(name)))
             raise ValueError(
                 f"{name} holds no result of Falak ML. {near}list_files shows "
                 "every result"
             )
-        return files
+        return {
+            entry: str(self.path(str(folder / entry)))
+            for entry in RESULTS
+            if (folder / entry).is_file()
+        }
 
     def forecast(self, name: str) -> tuple[str, str | None]:
         """Returns the table with a forecast and, if there are any, settings.
@@ -271,7 +281,7 @@ class Access:
         path = self.path(name)
         if path.is_file():
             path = path.parent if path.name == "forecast.csv" else path
-        if not path.is_dir() or not (path / "report.txt").is_file():
+        if not is_result(path):
             return self.table(name), None
         files = self.results(str(path))
         if "forecast.csv" not in files:
