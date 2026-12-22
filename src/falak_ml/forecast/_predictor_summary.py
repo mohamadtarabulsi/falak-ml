@@ -7,6 +7,7 @@ import pandas as pd
 from sklearn import pipeline
 
 from falak_ml.forecast import _local_recipes
+from falak_ml.forecast import _target_change
 from falak_ml.forecast.neural import _Neural
 from falak_ml.forecast.regression import _Regression
 
@@ -53,6 +54,8 @@ def _estimator_name(recipe):
         return recipe.architecture
     if not isinstance(recipe, _Regression):
         return _local_recipes.label(recipe)
+    if _target_change.applied(recipe):
+        return f"{_estimator_name(_target_change.undo(recipe))} on changes"
     estimator = recipe.estimator
     if isinstance(estimator, pipeline.Pipeline):
         return " + ".join(type(step).__name__ for _, step in estimator.steps)

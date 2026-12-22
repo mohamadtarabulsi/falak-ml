@@ -27,6 +27,7 @@ from falak_ml.forecast import _predictor_stages as layers
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _short_series
+from falak_ml.forecast import _target_choice
 from falak_ml.forecast import _validation
 from falak_ml.forecast import automatic
 from falak_ml.forecast import staggered
@@ -240,7 +241,9 @@ def _backtests(
             **features,
         )
         if timings is not None:
-            timings.setdefault(name, {})[stage] = time.perf_counter() - start
+            # A model that was tried with two targets spent the time of both.
+            spent = timings.setdefault(name, {})
+            spent[stage] = spent.get(stage, 0) + time.perf_counter() - start
         frames.append(predicted.assign(model=name))
     rows = pd.concat(frames, ignore_index=True)
     if isinstance(cutoffs, _origins.Requests):
@@ -297,17 +300,14 @@ def compare(
         windows = step = None
     prefer = _preferred.settle(prefer, candidates, preset, stages, weights)
     timings = {}
-    validate = functools.partial(
-        _backtests,
-        config,
-        prefix,
-        windows,
-        step,
-        cutoffs=cutoffs,
-        timings=timings,
-        refit=validation_refit,
+    replay = functools.partial(
+        _backtests, config, prefix, timings=timings, refit=validation_refit
     )
+    validate = functools.partial(replay, windows, step, cutoffs=cutoffs)
     objective = config.objective
+    if models is None and preset is None and stages is None:
+        past = functools.partial(replay, None, None)
+        validate = _target_choice.Choice(validate, past, objective, candidates)
     failures = errors.policy(on_error)
     rows = budget.evaluate(
         candidates, validate, objective.leaderboard, failures=failures

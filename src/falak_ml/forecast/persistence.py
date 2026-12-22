@@ -21,6 +21,7 @@ from falak_ml.forecast import _booster_tables
 from falak_ml.forecast import _global_design
 from falak_ml.forecast import _input_scales_io as input_scales
 from falak_ml.forecast import _sklearn_archive
+from falak_ml.forecast import _target_change
 from falak_ml.forecast import _transform_archive
 from falak_ml.forecast import _tree_tables
 from falak_ml.forecast import objects
@@ -178,7 +179,7 @@ def _restore(
         arrays["extra"],
         arrays["running"],
     )
-    return FittedRegression(
+    fitted = FittedRegression(
         layout.model,
         input_scales.restore(layout.schema, layout.ids, arrays),
         layout.ids,
@@ -190,6 +191,7 @@ def _restore(
         arrays["reference"],
         layout.reserved,
     )
+    return _target_change.restore(fitted) if layout.changes else fitted
 
 
 def _number(value: Any) -> int | float:
@@ -261,6 +263,7 @@ def _manifest(data: dict) -> tuple[persistence_schema.Layout, dict | None]:
 def _write(fitted: _Fitted, inner: FittedRegression, path: str | Path) -> None:
     """Writes metadata, arrays and a checksum before replacing path."""
     description = persistence_schema.describe(inner)
+    inner = _target_change.strip(inner)
     if isinstance(fitted, TransformedRegression):
         description["transform"] = _transform_archive.describe(fitted)
     arrays = _arrays(inner, description)

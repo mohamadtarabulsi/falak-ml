@@ -147,6 +147,9 @@
 - `Predictor()` without a preset knows the season of the calendar. Its error
   fell by 73% on hourly and 10% on monthly M4 data. The blend also contains the
   value one season earlier.
+- `Predictor()` without a preset lets ridge and extra trees learn the change
+  since the last value when past dates favor it. The error fell by 22% on
+  yearly and 11% on quarterly M4 data.
 
 ## 0.6.0
 

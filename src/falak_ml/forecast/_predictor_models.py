@@ -11,10 +11,12 @@ from sklearn import preprocessing
 from falak_ml.forecast import _booster_archive
 from falak_ml.forecast import _lightgbm_recipe
 from falak_ml.forecast import _sklearn_archive
+from falak_ml.forecast import _target_change
 from falak_ml.forecast._predictor_local import LocalMember
 from falak_ml.forecast._predictor_neural import NeuralMember
 from falak_ml.forecast.regression import _Regression
 
+_CHANGE = "change"
 _TYPES = {
     cls.__name__: cls
     for cls in (
@@ -50,6 +52,9 @@ def describe(recipe, member) -> dict:
 
 def encode(recipe: _Regression) -> dict:
     """Records training parameters without storing executable objects."""
+    if _target_change.applied(recipe):
+        inner = encode(_target_change.undo(recipe))
+        return {"name": _CHANGE, "parameters": inner, "scale": None}
     estimator = recipe.estimator
     learner = _sklearn_archive.describe(estimator)
     if learner is not None:
@@ -90,6 +95,17 @@ def encode(recipe: _Regression) -> dict:
 
 def decode(model: _Regression, info: dict) -> _Regression:
     """Restores training options on the already validated feature recipe."""
+    changes = _target_change.applied(model)
+    if changes != (info["name"] == _CHANGE):
+        raise ValueError("Conflicting targets of the model")
+    if not changes:
+        return _restore(model, info)
+    inner = _restore(_target_change.undo(model), info["parameters"])
+    return _target_change.apply(inner)
+
+
+def _restore(model: _Regression, info: dict) -> _Regression:
+    """Restores the training options of a model of the level."""
     if (
         info["name"] in _sklearn_archive.TYPES
         or _sklearn_archive.describe(model.estimator) is not None

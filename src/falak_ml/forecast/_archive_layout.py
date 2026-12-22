@@ -63,6 +63,7 @@ class Layout:
     engine: str = ""
     compact: bool = False
     sizes: tuple[int, ...] = ()
+    changes: bool = False
 
     @property
     def _extra(self) -> int:

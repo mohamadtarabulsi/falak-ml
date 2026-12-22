@@ -44,8 +44,11 @@ def test_summary_measures_members_and_follows_leaderboard(trained, tmp_path):
         assert entries.at[name, "strategy"] == strategy
         durations = entries.loc[name, _TIMES].to_numpy(float)
         assert np.isfinite(durations).all() and (durations >= 0).all()
-    assert entries.at["ridge", "estimator"] == "StandardScaler + Ridge"
-    assert entries.at["extra_trees", "estimator"] == "ExtraTreesRegressor"
+    # The history grows, so both models learn changes.
+    ridge = "StandardScaler + Ridge on changes"
+    assert entries.at["ridge", "estimator"] == ridge
+    trees = "ExtraTreesRegressor on changes"
+    assert entries.at["extra_trees", "estimator"] == trees
     assert entries.loc["ensemble", _TIMES + ["weight"]].isna().all()
     path = tmp_path / "models.zip"
     trained.save(path)

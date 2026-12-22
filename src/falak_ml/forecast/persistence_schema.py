@@ -13,6 +13,7 @@ from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _input_scales_io as input_scales_io
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _sklearn_archive
+from falak_ml.forecast import _target_change
 from falak_ml.forecast import columnar_spec
 from falak_ml.forecast import pooled_features
 from falak_ml.forecast._archive_layout import Layout
@@ -29,7 +30,7 @@ _VERSION_FIELDS = {
     3: "tree_sizes average booster ",
     4: "learner sizes ",
 }
-_OPTIONAL = {"compact", "scaled_inputs"}
+_OPTIONAL = {"changes", "compact", "scaled_inputs"}
 _MAX_LEAD = 1_000_000
 
 
@@ -95,6 +96,7 @@ def describe(fitted: FittedRegression) -> dict:
         "version": _VERSION,
         **({"compact": True} if compact else {}),
         **({"scaled_inputs": scaled} if scaled else {}),
+        **({"changes": True} if _target_change.applied(fitted._model) else {}),
         "model": _description(fitted._model),
         "schema": schema,
         "ids": fitted._ids,
@@ -290,15 +292,23 @@ def _learner(
     return estimator, result | {"engine": data["booster"]["family"]}
 
 
+def _switches(data: dict, model: _Regression) -> dict[str, bool]:
+    """Checks the options that an archive holds only when they are on."""
+    if "compact" in data and (
+        data["compact"] is not True or model.spec.width <= 1
+    ):
+        raise ValueError("Invalid compact history")
+    if data.get("changes", True) is not True:
+        raise ValueError("Invalid target of the model")
+    return {name: name in data for name in ("changes", "compact")}
+
+
 def parse(data: dict) -> Layout:
     """Validates the manifest before accessing any numerical array."""
     version = _version(data)
     origin = _origin(data["origin_ns"])
     model = _model(data["model"])
-    if "compact" in data and (
-        data["compact"] is not True or model.spec.width <= 1
-    ):
-        raise ValueError("Invalid compact history")
+    switches = _switches(data, model)
     leads = _training_leads(data["horizon"], model.strategy)
     if leads[-1] > _MAX_LEAD:
         raise ValueError("Horizon exceeds archive limit")
@@ -324,6 +334,6 @@ def parse(data: dict) -> Layout:
         counts,
         origin,
         frozenset(_ids(data["reserved"])),
-        compact="compact" in data,
+        **switches,
         **options,
     )
