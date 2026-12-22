@@ -16,8 +16,7 @@ from sklearn import preprocessing
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _global_design
 from falak_ml.forecast import _input_scales as input_scales
-from falak_ml.forecast import _observed
-from falak_ml.forecast import _pooled
+from falak_ml.forecast import _observed, _pooled
 from falak_ml.forecast import _processors
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _regression_features as features
@@ -162,11 +161,13 @@ class _Window:
 
 
 def _unequal(model, history, future, freq) -> _Window:
-    """Retains every released row from a checked panel with unequal starts."""
+    """Retains every released row of a checked panel, series by series."""
     frame, schema = _observed.attach(history.copy())
     if schema is None:
         known = tuple(sorted(set(future) - {"unique_id", "ds"}))
         schema = _ragged.Schema(freq, known, (), (), ())
+    frame, schema = input_scales.prepare(model, frame, schema)
+    future = input_scales.extend(schema, future)
     for name, levels in schema.vocabulary:
         frame[name] = pd.Categorical(frame[name], categories=levels).codes
     releases, known_at = _regression_releases.checked(
@@ -230,8 +231,7 @@ class _Regression:
         self, history: pd.DataFrame, future: pd.DataFrame, freq: str
     ) -> _Window:
         """Shares the same release-aware design across distribution models."""
-        input_scales.refuse(self)
-        if history.attrs.get("forecast_unequal_starts"):
+        if self.scale_inputs or history.attrs.get("forecast_unequal_starts"):
             return _unequal(self, history, future, freq)
         panel = features.make_panel(history, future, freq, self.calendar)
         values = panel.targets

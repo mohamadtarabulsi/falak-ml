@@ -115,7 +115,6 @@ def prepare(
     """Checks the fit and update contracts on a common release calendar."""
     if not isinstance(model, _Regression):
         raise TypeError("Expected a forecast.regression model")
-    input_scales.refuse(model)
     horizon = _validation.positive(horizon, "horizon")
     origin = _timestamps(pd.Series([origin], name="origin")).iloc[0]
     source = _released(data, origin, freq, previous)
@@ -156,6 +155,7 @@ def train(grid: History) -> State:
     history, fields = training.prefix(
         grid.history, grid.schema, grid.origin, grid.recipe.spec.width
     )
+    history, fields = input_scales.prepare(grid.recipe, history, fields)
     cadence = _refit_schedule.Schedule(True)
     cadence.start()
     members = dict(

@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _frozen_windows
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _output
 from falak_ml.forecast import _prediction_hooks as hooks
 from falak_ml.forecast import _ragged
@@ -190,10 +191,12 @@ class _Fold:
                 )
             updates = history[history["ds"] >= self.state.origin]
             if not updates.empty:
+                updates = input_scales.extend(inner._schema, updates)
                 self.state._advance(updates)
         leads, dates = inner._grid(steps)
         if self.inputs.shift:
             future = future[future["ds"].isin(dates)].reset_index(drop=True)
+        future = input_scales.extend(inner._schema, future)
         self.index += 1
         return self.state._predict_frame(
             future, leads, dates, self.before_predict, self.after_predict

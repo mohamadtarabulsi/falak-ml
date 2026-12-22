@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: SUL-1.0
 """Inputs measured against the usual level of their own series."""
 
+import dataclasses
+import functools
 import json
 
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn import base
 from sklearn import ensemble
 
 from falak_ml import forecast
+from falak_ml.forecast import _distributed_fit
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import persistence_schema
 
@@ -122,6 +126,221 @@ def test_backtest_uses_levels_known_at_each_origin():
         np.testing.assert_allclose(
             issued["prediction"], expected["prediction"], rtol=1e-12
         )
+
+
+def _expected(frame, recipe, origin, known=("temp",), **options):
+    """Fits on earlier rows alone and forecasts one week."""
+    ends = origin + pd.Timedelta(days=7)
+    future = frame[frame["ds"].between(origin, ends, inclusive="left")]
+    fitted = forecast.fit_regression(
+        frame[frame["ds"] < origin], recipe, horizon=7, known=known, **options
+    )
+    assert any("vs_usual" in name for name in fitted.feature_names)
+    result = fitted.predict(
+        future=future[["unique_id", "ds", "known_at", *known]]
+    )
+    return result["prediction"].to_numpy()
+
+
+@pytest.mark.parametrize("strategy", ["recursive", "direct", "stacked"])
+def test_plain_runs_use_levels_known_at_each_origin(strategy):
+    frame = _panel()
+    recipe = forecast.regression(
+        strategy=strategy, scale_inputs=["temp"], **_LAGS
+    )
+    past, future = _split(frame)
+    result = forecast.run(
+        pd.concat([past, future.assign(y=np.nan)]),
+        {"ridge": recipe},
+        horizon=7,
+        windows=2,
+        known=["temp"],
+        ensemble=False,
+        select=False,
+    )
+    for origin, issued in result.backtest.groupby("origin"):
+        np.testing.assert_allclose(
+            issued.sort_values(["unique_id", "ds"])["prediction"],
+            _expected(past, recipe, origin),
+            rtol=1e-9,
+        )
+    np.testing.assert_allclose(
+        result.future.sort_values(["unique_id", "ds"])["prediction"],
+        _expected(frame, recipe, future["ds"].min()),
+        rtol=1e-9,
+    )
+
+
+def test_rolling_fits_use_the_levels_of_their_last_refit():
+    frame = _panel()
+    recipe = forecast.regression(
+        strategy="direct", scale_inputs=["temp", "wind"], **_LAGS
+    )
+    result = forecast.regression_backtest(
+        frame,
+        {"ridge": recipe},
+        horizon=7,
+        windows=2,
+        known=["temp"],
+        past=["wind"],
+        level=None,
+        refit=False,
+    )
+    first, last = np.sort(result.predictions["origin"].unique())
+    issued = result.predictions.query("origin == @first")
+    np.testing.assert_allclose(
+        issued.sort_values(["unique_id", "ds"])["prediction"],
+        _expected(frame, recipe, first, past=["wind"]),
+        rtol=1e-9,
+    )
+    # The second forecast reuses that fit after one week of new values.
+    fitted = forecast.fit_regression(
+        frame[frame["ds"] < first],
+        recipe,
+        horizon=7,
+        known=["temp"],
+        past=["wind"],
+    )
+    week = frame["ds"].between(first, last, inclusive="left")
+    fitted.update(frame[week])
+    later = frame.loc[frame["ds"] >= last].drop(columns=["y", "wind"])
+    issued = result.predictions.query("origin == @last")
+    np.testing.assert_allclose(
+        issued.sort_values(["unique_id", "ds"])["prediction"],
+        fitted.predict(future=later)["prediction"],
+        rtol=1e-9,
+    )
+
+
+def test_delayed_forecasts_scale_released_rows_only(tmp_path):
+    frame = _panel(days=100)
+    frame["available_at"] = frame["ds"] + pd.Timedelta(hours=20)
+    cut = pd.Timestamp("2025-04-05")
+    # The last two reports of one meter arrive late.
+    late = (frame["unique_id"] == "meter-2") & (
+        frame["ds"] >= cut - pd.Timedelta(days=2)
+    )
+    frame.loc[late, "available_at"] += pd.Timedelta(days=30)
+    recipe = forecast.regression(
+        strategy="direct", scale_inputs=["temp"], **_LAGS
+    )
+    fitted = forecast.fit_delayed(
+        frame[frame["ds"] < cut], recipe, origin=cut, horizon=2, known=["temp"]
+    )
+    keys = fitted.make_future_dataframe()
+    inputs = keys.merge(frame[["unique_id", "ds", "temp", "known_at"]])
+    issued = fitted.predict(future=inputs)
+    path = tmp_path / "delayed"
+    fitted.save(path, data_only=True)
+    loaded = forecast.DelayedPredictor.load(path)
+    pd.testing.assert_frame_equal(loaded.predict(future=inputs), issued)
+    by_hand = forecast.backtest_staggered(
+        frame[frame["ds"] < cut + pd.Timedelta(days=2)].assign(
+            available_at=lambda rows: rows["available_at"].clip(
+                lower=rows["ds"]
+            )
+        ),
+        recipe,
+        horizon=2,
+        cutoffs=[cut],
+        known=["temp"],
+    )
+    np.testing.assert_allclose(
+        issued["prediction"], by_hand["prediction"], rtol=1e-9
+    )
+    plain = forecast.fit_delayed(
+        frame[frame["ds"] < cut],
+        dataclasses.replace(recipe, scale_inputs=False),
+        origin=cut,
+        horizon=2,
+        known=["temp"],
+    )
+    gap = plain.predict(future=inputs)["prediction"] - issued["prediction"]
+    assert gap.abs().max() > 0.01
+
+
+def test_quantile_models_scale_their_inputs():
+    frame = _panel()
+    past, future = _split(frame)
+    data = pd.concat([past, future.assign(y=np.nan)])
+    losses = {}
+    for choice in (False, True):
+        model = forecast.quantile_regression(
+            strategy="direct", scale_inputs=choice, **_LAGS
+        )
+        rows = forecast.probabilistic(
+            data, {"trees": model}, horizon=2, known=["temp"]
+        )
+        losses[choice] = rows["prediction"].to_numpy()
+    assert not np.allclose(losses[False], losses[True])
+
+
+def test_weighted_quantile_models_scale_future_inputs():
+    past, future = _split(_panel(), days=2)
+    data = pd.concat([past, future.assign(y=np.nan)])
+    trees = ensemble.GradientBoostingRegressor(
+        loss="quantile", alpha=0.5, n_estimators=9, random_state=0
+    )
+    model = forecast.quantile_regression(
+        (0.5,),
+        estimator_factory=lambda level: base.clone(trees),
+        strategy="direct",
+        scale_inputs=["temp"],
+        **_LAGS,
+    )
+    # The median model equals a point model with the same loss.
+    point = forecast.fit_regression(
+        past.assign(weight=1.0),
+        forecast.regression(
+            trees,
+            strategy="direct",
+            scale_inputs=["temp"],
+            **_LAGS,
+        ),
+        horizon=2,
+        known=["temp"],
+        sample_weight="weight",
+    ).predict(future=future.drop(columns="y"))
+    fitted = forecast.Predictor(
+        2, known=["temp"], sample_weight="weight"
+    ).fit_quantiles(
+        data.assign(weight=1.0),
+        {"trees": model},
+        quantiles=(0.5,),
+        windows=2,
+        ensemble=False,
+    )
+    np.testing.assert_allclose(fitted.future["prediction"], point["prediction"])
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        functools.partial(forecast.quantile_regression, strategy="recursive"),
+        functools.partial(forecast.forest_quantiles, strategy="direct"),
+    ],
+    ids=["recursive", "forest"],
+)
+def test_weighted_distributions_scale_future_inputs(build):
+    frame = _panel().assign(weight=1.0)
+    past, _ = _split(frame, days=2)
+    frame["copy"] = _by_hand(past, frame, "temp")
+    frame.loc[frame.index.difference(past.index), "y"] = np.nan
+
+    def issue(known, **options):
+        predictor = forecast.Predictor(2, known=known, sample_weight="weight")
+        fitted = predictor.fit_quantiles(
+            frame,
+            {"trees": build((0.2, 0.8), **options, **_LAGS)},
+            quantiles=(0.2, 0.8),
+            windows=1,
+            ensemble=False,
+        )
+        return fitted.future["prediction"]
+
+    scaled = issue(["temp"], scale_inputs=["temp"])
+    np.testing.assert_allclose(scaled, issue(["temp", "copy"]))
+    assert not np.allclose(scaled, issue(["temp"]))
 
 
 def test_picks_only_inputs_with_a_level_per_series():
@@ -351,16 +570,7 @@ def test_requests_that_cannot_be_met():
         with pytest.raises((TypeError, ValueError)):
             forecast.regression(scale_inputs=wrong)
     recipe = forecast.regression(scale_inputs=True, **_LAGS)
-    with pytest.raises(ValueError, match="scale_inputs works with"):
-        forecast.backtest(
-            frame[["unique_id", "ds", "y"]],
-            {"ridge": recipe},
-            horizon=2,
-            windows=1,
-        )
-    with pytest.raises(ValueError, match="scale_inputs works with"):
-        forecast.fit_delayed(
-            frame[["unique_id", "ds", "y"]],
-            recipe,
-            origin=frame["ds"].max() + pd.Timedelta(days=1),
+    with pytest.raises(ValueError, match="does not support scale_inputs"):
+        _distributed_fit._history(  # pylint: disable=protected-access
+            frame, forecast.Predictor(2), recipe, None, None, None, 1
         )

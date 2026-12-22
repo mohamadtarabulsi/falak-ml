@@ -74,7 +74,6 @@ def prepare(
     sample_weight: str | None,
 ) -> PreparedRegression:
     """Applies the fold's transforms and reconstructs its publication delay."""
-    input_scales.refuse(model)
     if schema.past and model.strategy == "recursive" and leads[-1] > 1:
         raise ValueError("Use direct or stacked for multistep past features")
     if schema.known:
@@ -88,6 +87,7 @@ def prepare(
     applied = None
     if recipe is not None:
         history, applied = transformed.prepare(history, recipe, leads)
+    history, schema = input_scales.prepare(model, history, schema)
     # Automatic differences may trim a different prefix from each series.
     edges = design.boundaries(history)
     groups = []

@@ -7,6 +7,7 @@ import dataclasses
 import pandas as pd
 
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _regression_window as window
 from falak_ml.forecast._recursive_quantiles import Recursive
 from falak_ml.forecast.forest_distribution import _Forecast
@@ -163,6 +164,8 @@ class _ReleasedDistribution:
             self.inputs.leads(steps),
             self.inputs.sample_weight,
         )
-        blocks = prepared._groups  # pylint: disable=protected-access
+        # pylint: disable-next=protected-access
+        blocks, schema = prepared._groups, prepared._schema
+        future = input_scales.extend(schema, future)
         panel = _window(self.recipe.model, blocks, schema, future)
         return self.recipe.predict(panel, future)

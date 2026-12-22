@@ -10,6 +10,7 @@ import zipfile
 import numpy as np
 
 from falak_ml.forecast import _delayed_grid
+from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _predictor_io as archive
 from falak_ml.forecast import _predictor_models as models
 from falak_ml.forecast import persistence
@@ -45,6 +46,7 @@ def _plain(grid, gap, member):
     )
     start = 1 if grid.recipe.strategy == "recursive" else gap + 1
     leads = range(start, gap + grid.horizon + 1)
+    schema = input_scales.like(member._schema, schema)
     return dataclasses.replace(member, _schema=schema, _leads=leads)
 
 
@@ -102,7 +104,7 @@ def _member(grid, gap, member, latest):
     first = 1 if grid.recipe.strategy == "recursive" else gap + 1
     leads = range(first, gap + grid.horizon + 1)
     if (
-        member._schema != schema
+        input_scales.supplied(member._schema) != schema
         or member._ids != tuple(ids)
         or tuple(member._leads) != tuple(leads)
         or not (expected["origin"] == member.origin).all()
@@ -114,6 +116,7 @@ def _member(grid, gap, member, latest):
     fields = _staggered_training.AsOf(
         **dataclasses.asdict(schema), cutoff=grid.origin
     )
+    fields = input_scales.like(member._schema, fields)
     return dataclasses.replace(member, _schema=fields, _model=grid.recipe)
 
 

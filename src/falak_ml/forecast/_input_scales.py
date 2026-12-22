@@ -43,11 +43,11 @@ def enable(model):
 
 
 def refuse(model) -> None:
-    """Stops an engine from ignoring a request it cannot honor."""
+    """Stops distributed training, which never holds a whole series."""
     if model.scale_inputs:
         raise ValueError(
-            "scale_inputs works with Predictor, StaggeredPredictor, "
-            "fit_regression, predict_staggered and backtest_staggered"
+            "Distributed training does not support scale_inputs. Fit with "
+            "Predictor or fit_regression, or scale the columns yourself"
         )
 
 

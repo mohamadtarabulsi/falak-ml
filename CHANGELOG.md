@@ -132,6 +132,8 @@
   (`freq=1`).
 - `run`, `tune` and their default models take the usual season from the
   calendar, such as 12 for months and 24 for hours, instead of always 7.
+- `scale_inputs` also works in `run`, `backtest`, `regression_backtest`,
+  `fit_regression`, `fit_delayed`, staggered and quantile models.
 
 ## 0.6.0
 

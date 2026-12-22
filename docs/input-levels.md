@@ -66,13 +66,15 @@ Set `scale_inputs` on `regression` or `lag_regression`:
 | Value | Effect |
 | --- | --- |
 | `None` | The default. `Predictor` and `StaggeredPredictor` add copies, other functions don't |
-| `True` | Also adds copies in `fit_regression`, `predict_staggered` and `backtest_staggered` |
+| `True` | Also adds copies in `run`, `backtest`, `regression_backtest`, `fit_regression`, `fit_delayed` and the staggered functions |
 | `["temp"]` | Adds copies of these inputs only |
 | `False` | Never adds copies |
 
 By default predictors also leave a model alone if it has `scale=False` or
 settings that refer to columns by position, such as monotonic constraints.
-Other training functions raise an error if you ask for copies.
+Quantile and forest models take the same option. Distributed training raises
+an error if you ask for copies. Neural models and the Polars functions have
+no such option, so add the scaled column to your data yourself.
 
 ## Effect on real data
 
