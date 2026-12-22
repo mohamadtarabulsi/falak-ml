@@ -33,7 +33,7 @@ def cell(value: Any, longest: int = _words.LONGEST) -> Any:
         return None
     if isinstance(value, pd.Timestamp):
         return value.isoformat().removesuffix("T00:00:00")
-    if hasattr(value, "item"):
+    if getattr(value, "ndim", None) == 0:
         value = value.item()
     if isinstance(value, bool):
         return value

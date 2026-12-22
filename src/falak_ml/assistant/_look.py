@@ -31,17 +31,20 @@ def _described(frame: pd.DataFrame) -> pd.DataFrame:
         # The public function stops at tables without a useful input.
         # pylint: disable-next=protected-access
         kind = _columns._role(name, values, files=True)
-        blank = values.isna() | values.astype(str).str.strip().eq("")
-        examples = values[~blank].drop_duplicates()[:_EXAMPLES]
+        written = values.astype(str)
+        blank = values.isna() | written.str.strip().eq("")
+        # Lists can't be compared, but their texts can.
+        different = values[~blank & ~written.duplicated()]
         rows.append(
             {
                 "column": name,
                 "read_as": kind.role,
                 "remark": kind.note,
                 "blank": int(blank.sum()),
-                "different": int(values[~blank].nunique()),
+                "different": len(different),
                 "examples": " | ".join(
-                    str(_texts.cell(value))[:30] for value in examples
+                    str(_texts.cell(value))[:30]
+                    for value in different[:_EXAMPLES]
                 ),
             }
         )

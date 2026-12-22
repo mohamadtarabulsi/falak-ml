@@ -255,6 +255,9 @@ def _role(name: str, values: pd.Series, files: bool) -> Column:
     media = _media_cells.role(values) if files else None
     if media is not None:
         return Column(name, media)
+    if values.dtype == object and values.map(pd.api.types.is_list_like).any():
+        note = "holds lists. Give each of their entries a column of its own"
+        return Column(name, "ignored", note)
     if values.nunique(dropna=False) < 2:
         return Column(name, "ignored", "has the same value in every row")
     if pd.api.types.is_bool_dtype(values):

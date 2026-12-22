@@ -100,6 +100,18 @@ def test_a_table_without_dates_leads_to_predict_column(book, tmp_path):
     assert "Not ready" in report and "predict_column" not in report
 
 
+def test_lists_in_the_cells_of_a_table_are_shown(tmp_path):
+    path = tmp_path / "goods.parquet"
+    tags = [["new", "red"], None, ["new"], ["new"]]
+    pd.DataFrame({"Tags": tags, "Price": range(4)}).to_parquet(path)
+    found = _look.look(str(path), None, None)["from_file"]
+    names, *rows = found["columns"]["columns"], *found["columns"]["rows"]
+    shown = dict(zip(names, rows[0]))
+    assert shown["read_as"] == "ignored" and "lists" in shown["remark"]
+    assert (shown["blank"], shown["different"]) == (1, 2)
+    assert "new" in shown["examples"]
+
+
 def test_an_answer_names_the_table_that_was_read(book):
     assert _look.look(book, None, None)["from_file"]["file"] == book
     options = {"target": None, "date": None, "series": None}

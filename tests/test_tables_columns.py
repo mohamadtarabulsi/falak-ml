@@ -188,6 +188,14 @@ def test_inspect_rejects_wrong_roles(chosen, message):
         _columns.inspect(_mixed(), chosen)
 
 
+def test_a_column_with_lists_is_left_out():
+    tags = [["new", "red"], None, [], ["new"]] * 5
+    frame = pd.DataFrame({"tags": tags, "size": [1.5, 3.0, 2.0, 7.0] * 5})
+    found = _columns.inspect(frame, {})
+    assert [item.role for item in found] == ["ignored", "number"]
+    assert "lists" in found[0].note
+
+
 def test_inspect_needs_an_input_that_varies():
     with pytest.raises(ValueError, match="at least one input"):
         _columns.inspect(pd.DataFrame({"a": [1, 1]}), {})
