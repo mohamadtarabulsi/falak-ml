@@ -17,6 +17,7 @@ from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _staggered_training as training_grids
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _versions
 from falak_ml.forecast._ragged import checked_history
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.neural import _Neural, _backend
@@ -133,21 +134,30 @@ def _forecast(predictor, gap, future, origin, latest):
 
 
 def _predict_dates(
-    frame, schema, dates, model, horizon, features, sample_weight, refit
+    frame,
+    versions,
+    schema,
+    dates,
+    model,
+    horizon,
+    features,
+    sample_weight,
+    refit,
 ):
     """Forecasts from consecutive origins that can share fitted models."""
     cadence = _refit_schedule.Schedule(refit)
     parts = []
     for requests in dates:
         cadence.start()
+        origin = requests["origin"].iloc[0]
         parts.extend(
             _predict_date(
-                frame,
+                _versions.asof(versions, frame, origin),
                 schema,
                 requests,
                 model,
                 horizon,
-                features,
+                _versions.asof(versions, features, origin),
                 sample_weight,
                 cadence,
             )
@@ -194,8 +204,13 @@ def plan(
         known = tuple(sorted(_ragged.names(known)))
     horizon = _validation.positive(horizon, "horizon")
     step = horizon if step is None else _validation.positive(step, "step")
+    source, versions = _versions.split(
+        read_data(data).reset_index(drop=True),
+        _ragged.names(known),
+        _ragged.released(past, sample_weight),
+    )
     frame, schema = checked_history(
-        data,
+        source,
         freq,
         known,
         static,
@@ -214,7 +229,9 @@ def plan(
     features = _features(frame, schema, schedule, horizon, windows, future)
     if isinstance(model, _Regression):
         # Every origin shares the columns picked before the first one.
-        released = frame[frame["released_at"] < schedule["origin"].min()]
+        first = schedule["origin"].min()
+        released = _versions.asof(versions, frame, first)
+        released = released[released["released_at"] < first]
         names = input_scales.choose(model, released, schema)
         model = dataclasses.replace(model, scale_inputs=names)
     dates = [requests for _, requests in schedule.groupby("origin")]
@@ -222,6 +239,7 @@ def plan(
         functools.partial(
             _predict_dates,
             frame,
+            versions,
             schema,
             block,
             model,
@@ -234,16 +252,16 @@ def plan(
     ]
     label = model.architecture if isinstance(model, _Neural) else "regression"
     return _side_by_side.Plan(
-        calls, functools.partial(_finish, frame, label, windows)
+        calls, functools.partial(_finish, frame, versions, label, windows)
     )
 
 
-def _finish(frame, label, windows, results):
+def _finish(frame, versions, label, windows, results):
     """Joins the forecasts and attaches realized labels after scoring."""
     result = pd.concat(itertools.chain(*results), ignore_index=True)
     result["model"] = label
     if windows:
-        actuals = frame[[*_KEYS, "y", "available_at"]].rename(
+        actuals = _versions.actuals(versions, frame).rename(
             columns={"y": "actual"}
         )
         result = result.merge(actuals, on=_KEYS, how="left", validate="m:1")
@@ -270,6 +288,8 @@ def predict_staggered(
         data: Regular per-ID histories with ds, y, optional unique_id and
             optional available_at. Publication defaults to one nanosecond
             before the next period. Series can start and finish independently.
+            A date may have several rows, one per published version, told
+            apart by available_at for y and by known_at for known features.
         model: A regression, lag_regression or neural recipe. Scaled ridge
             is the default. Each issue date has a separate pooled fit.
         horizon: Positive number of future periods per series.
@@ -328,7 +348,9 @@ def backtest_staggered(
 ) -> pd.DataFrame:
     """Backtests pooled forecasts at selected dates or rolling origins.
 
-    Uses the history and feature conventions of predict_staggered. Each ID
+    Uses the history and feature conventions of predict_staggered. Every
+    forecast reads the newest version of each row published before its own
+    origin, and is scored against the newest version of all. Each ID
     contributes three horizons by default, spaced horizon periods apart.
     Supply cutoffs in place of windows and step to specify first forecast
     dates for all series or a unique_id and origin table for individual IDs.

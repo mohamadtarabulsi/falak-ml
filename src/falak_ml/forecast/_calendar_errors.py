@@ -14,14 +14,29 @@ def _inferred(dates: pd.Series) -> str | None:
     return pd.infer_freq(pd.DatetimeIndex(dates))
 
 
-def repeated(frame: pd.DataFrame) -> ValueError:
-    """Names the first date with several rows and the ways to keep one."""
+def repeated(frame: pd.DataFrame, clock: str | None = None) -> ValueError:
+    """Names the first date with several rows and the ways to keep one.
+
+    Args:
+        frame: Rows with unique_id and ds.
+        clock: Publication column that failed to tell the versions apart.
+    """
     copies = frame.groupby(_KEYS, observed=True).size()
     key, date = copies.index[copies > 1][0]
-    return ValueError(
+    message = (
         f"Duplicate (unique_id, ds) observations. {copies[key, date]} rows "
-        f"for {key} on {date}. Keep one row per date. forecast.clean_data "
-        "adds up or averages rows that belong together"
+        f"for {key} on {date}"
+    )
+    if clock is not None:
+        return ValueError(
+            f"{message} with different values and the same {clock}. Give "
+            "each version the time it was published. If the rows belong "
+            "together, add them up or average them with forecast.clean_data"
+        )
+    return ValueError(
+        f"{message}. Keep one row per date. forecast.clean_data adds up or "
+        "averages rows that belong together. For figures that were corrected "
+        "later, see docs/published-data.md"
     )
 
 

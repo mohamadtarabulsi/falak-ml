@@ -56,13 +56,18 @@ west,2025-01-07,91,2025-01-08T09:00:00Z,0,2024-12-01
 - Specify the actual publication time of each observation in `available_at`.
   By default an observation becomes available one nanosecond before the
   following period. All times are evaluated in UTC. A date alone means
-  midnight UTC.
+  midnight UTC. If a figure is corrected later, add a second row for the
+  same date with the new `y` and its own `available_at`. Each forecast then
+  uses the figure that was public at the time, as in
+  [this example](published-data.md#sales-that-are-corrected-later).
 - Pass `--known promo` to use the planned promotion. Repeat `--known` for
   additional numeric inputs. Give the latest publication time of those
   inputs in `known_at` on each row. Include all future periods through
   the horizon with blank `y` and `available_at` and complete inputs.
-  Use the schedule available at the decision date. For revised inputs,
-  reconstruct each historical snapshot separately.
+  Use the schedule available at the decision date. If an input changes
+  before its date, as a weather forecast does, keep
+  [one row per version](published-data.md#weather-forecasts-that-change-every-day)
+  with its own `known_at`.
 - The origin is the first period being forecast. Every label used for
   fitting and every input used for forecasting must be available **strictly
   before** the origin. If Tuesday's sales arrive on Wednesday morning, a
@@ -107,14 +112,16 @@ next_week = restored.predict()
 ```
 
 At Monday midnight, east has 91 usable observations and west has 90. A
-release exactly at the origin waits until the next run. Omit pending rows
-or give their `available_at` timestamps and leave `y` blank. A pending date
-blocks all later observations in that series, even if they arrive first.
+release exactly at the origin waits until the next run. Give pending rows
+their `available_at` timestamps and leave `y` blank. You can also omit them
+if no later row of the same store has arrived. A pending date blocks all
+later observations in that series, even if they arrive first.
 The saved file contains the fitted regressors and **only released history**.
 Keep that data private. For an update, resubmit rows in sequence starting
-just after each updated store's `train_end`. The method refits at the later
-origin. Omitted stores retain their previous observations. To replay earlier
-issues on the retained data, use `restored.backtest(windows=3)`.
+just after each updated store's `train_end`. A row for an earlier date
+corrects it. The method refits at the later origin. Omitted stores retain
+their previous observations. To replay earlier issues on the retained data,
+use `restored.backtest(windows=3)`.
 
 Use `forecast.regression` or `forecast.lag_regression` to customize the
 model. For known inputs such as promotions, fill the dates returned by

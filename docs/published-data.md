@@ -85,7 +85,8 @@ fills in what is public today.
 
 - `match="latest"` uses the newest period published so far. Use it for
   economic reports and company results. `match="date"` uses the figure for
-  the row's own date, for example a weather forecast that is updated daily.
+  the row's own date. For a weather forecast that is updated daily, see
+  [below](#weather-forecasts-that-change-every-day).
 - Add `unique_id` to the published table for figures that belong to one
   series, such as company earnings. Without it, every series shares them.
 - Times are compared in UTC, and a release at the exact start of a forecast
@@ -95,3 +96,101 @@ fills in what is public today.
 
 [ALFRED](https://alfred.stlouisfed.org/) lists every past version of U.S.
 economic data with its publication date.
+
+## Sales that are corrected later
+
+Shops report sales the next morning and send the final count days later.
+Keep both rows. Give each one the time it arrived in `available_at`.
+
+```python
+rng = np.random.default_rng(7)
+days = pd.date_range("2025-01-06", periods=120)
+shops = []
+for shop in ["east", "north", "south", "west"]:
+    level = 100 + rng.normal(0, 3, 120).cumsum()
+    sold = level + 25 * (days.dayofweek >= 5) + rng.normal(0, 4, 120)
+    shops.append(pd.DataFrame({"unique_id": shop, "ds": days, "y": sold}))
+final = pd.concat(shops, ignore_index=True)
+final["available_at"] = final["ds"] + pd.Timedelta(6, "D")
+first = final.assign(
+    y=0.9 * final["y"], available_at=final["ds"] + pd.Timedelta(30, "h")
+)
+sales = pd.concat([first, final])
+
+recipe = forecast.regression()
+live = forecast.backtest_staggered(sales, recipe, horizon=7, windows=8)
+today = final.drop(columns="available_at")
+naive = forecast.backtest_staggered(today, recipe, horizon=7, windows=8)
+print(f"as known then: {forecast.scores(live)['mae'].iloc[0]:.1f}")
+print(f"today's table: {forecast.scores(naive)['mae'].iloc[0]:.1f}")
+```
+
+```text
+as known then: 13.7
+today's table: 6.6
+```
+
+The second test looks better because it reads counts that nobody had yet.
+Each forecast in the first test uses the newest count that arrived before
+it. Both are compared with the final counts.
+
+- The same table works in `forecast.run`, `backtest`, `predict`,
+  `predict_staggered` and `fit_delayed`.
+- `run`, `backtest` and `predict` stop every series at the earliest missing
+  report. The staggered functions and `fit_delayed` stop each series at its
+  own.
+- `run` judges a past forecast only once its final count has arrived. If
+  corrections take longer than the tested past, `auto` picks the first model
+  and there are no intervals. Use more windows, or leave out the late
+  corrections.
+- To correct a day in a saved fit, pass the new row to its `update()`. You
+  can also send the whole table again.
+- Two rows for one day with the same time raise an error, even if they are
+  equal.
+- Add up single orders before you use them here, as in
+  [this example](cleaning.md#turn-orders-into-daily-or-weekly-totals). Only the
+  newest row of a day counts, so a day with five orders would lose four.
+- `forecast.auto` takes the rows of one day for single orders and adds them up
+  or averages them. Give it only the newest row of each day.
+
+## Weather forecasts that change every day
+
+A weather service publishes a new forecast for next Friday every morning.
+Keep one row for each day and each forecast. `known_at` tells when the
+weather forecast came out.
+
+```python
+days = pd.date_range("2025-01-06", periods=120)
+heat = rng.normal(15, 5, 120)
+sales = pd.DataFrame({"ds": days, "y": 50 + 3 * heat + rng.normal(0, 4, 120)})
+morning = days + pd.Timedelta(5, "h")
+weather = pd.concat(
+    pd.DataFrame(
+        {
+            "ds": days,
+            "known_at": morning - pd.Timedelta(ahead, "D"),
+            "temp": heat + rng.normal(0, 0.6 * ahead, 120),
+        }
+    )
+    for ahead in range(1, 8)
+)
+past = forecast.backtest(
+    sales.merge(weather, on="ds"),
+    {"weather": forecast.regression(), "last week": forecast.seasonal(7)},
+    known=["temp"],
+    horizon=7,
+    windows=8,
+)
+print(forecast.scores(past)[["model", "mae"]])
+```
+
+A forecast for tomorrow reads yesterday's weather forecast for tomorrow, and
+a forecast for next Friday reads the less certain one for next Friday. The
+model learns from the newest weather value that each past day has. If you
+keep only the last weather forecast of each day, Falak refuses the table,
+because that one came out after the sales forecast. `join_published` with
+`match="date"` also works, but gives all seven days a weather forecast that
+is seven days old.
+
+To forecast the coming week with `run` or `predict`, add its days with an
+empty `y` and the weather forecasts you have today.

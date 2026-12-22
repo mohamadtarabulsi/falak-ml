@@ -164,7 +164,7 @@ def test_update_replays_contiguous_releases(tmp_path):
         (new, _ORIGIN, "advance"),
         (new.assign(unique_id="c"), _ORIGIN + _DAY, "fitted IDs"),
         (new.assign(ds=_ORIGIN), _ORIGIN + _DAY, "contiguous"),
-        (data.iloc[[48]], _ORIGIN + _DAY, "Duplicate"),
+        (data.iloc[[48]].assign(y=0), _ORIGIN + _DAY, "same available_at"),
     ]:
         with pytest.raises(ValueError, match=message):
             restored.update(invalid, origin=origin)

@@ -97,6 +97,9 @@ release check. A two-day gap means a lag ending January 18 must have
 arrived before January 21. The historical target date and lag values
 stay fixed. Different gaps can require separate fits at one issue time.
 
+- Add a second row for a date whose target is corrected later, with its own
+  `available_at`. Each forecast uses the newest value released before its
+  issue time. See [corrected sales](published-data.md#sales-that-are-corrected-later).
 - Use `known=["price"]` for numeric target-date features. Supply a
   `known_at` timestamp for each row. For prediction, pass `future=` with
   exactly the requested ID and date pairs, the features and `known_at`.

@@ -13,6 +13,7 @@ from falak_ml.forecast import _ragged
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _staggered_training as training
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _versions
 from falak_ml.forecast.data import read_data
 from falak_ml.forecast.fitted import FittedRegression
 from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
@@ -30,6 +31,7 @@ class History:
     schema: _ragged.Schema
     sample_weight: str | None
     bridges: pd.Series
+    observations: pd.DataFrame
 
     @property
     def latest(self):
@@ -37,11 +39,6 @@ class History:
         return self.history.drop_duplicates("unique_id", keep="last").set_index(
             "unique_id"
         )
-
-    @property
-    def observations(self):
-        """Returns dated inputs without internal training columns."""
-        return self.history.drop(columns=["origin", "released_at", "n_train"])
 
     def options(self):
         """Returns the fitted data conventions for subsequent calls."""
@@ -65,8 +62,13 @@ class State:
     members: dict[int, FittedRegression]
 
 
-def _released(data, origin, freq, previous):
-    """Uses only dates to identify the released prefix before reading values."""
+def _released(data, origin, freq, previous, known):
+    """Uses only dates to identify the released prefix before reading values.
+
+    Returns the rows of every date up to the first pending one. A date can
+    have several versions. The first release decides whether it is pending.
+    A later version whose y is still pending keeps only its known inputs.
+    """
     source = read_data(data).reset_index(drop=True)
     if not {"y", "available_at"}.issubset(source):
         raise ValueError("Expected y and available_at in delayed history")
@@ -79,22 +81,34 @@ def _released(data, origin, freq, previous):
             raise ValueError("Update origin must advance")
         if not source["unique_id"].isin(previous.bridges.index).all():
             raise ValueError("Updates must use fitted IDs")
-        source = pd.concat([previous.observations, source], ignore_index=True)
+        held = previous.observations
+        columns = held.columns.intersection(source.columns)
+        # A file sent again repeats rows that the fit already holds.
+        again = pd.MultiIndex.from_frame(source[columns]).isin(
+            pd.MultiIndex.from_frame(held[columns])
+        )
+        source = pd.concat([held, source[~again]], ignore_index=True)
     if (source["ds"] >= origin).any():
         raise ValueError("History dates must be strictly before origin")
     if (source["available_at"] < source["ds"]).any():
         raise ValueError("Expected ds <= available_at")
-    source = source.sort_values(["unique_id", "ds"])
-    grouped = source.groupby("unique_id", sort=False)
+    source = source.sort_values(["unique_id", "ds", "available_at"])
+    first = source.drop_duplicates(["unique_id", "ds"])
+    grouped = first.groupby("unique_id", sort=False)
     for key, rows in grouped:
         dates = _calendar(rows["ds"].iloc[0], len(rows), freq)
         if not np.array_equal(rows["ds"], dates):
             raise _calendar_errors.broken(key, rows["ds"], dates)
     # A later release cannot fill a gap left by an earlier missing target.
-    released = grouped["available_at"].cummax() < origin
-    if source.loc[released, "unique_id"].nunique() != grouped.ngroups:
+    released = first[grouped["available_at"].cummax() < origin]
+    ends = released.groupby("unique_id")["ds"].max()
+    if len(ends) != grouped.ngroups:
         raise ValueError("Expected released observations for every ID")
-    return source.loc[released].reset_index(drop=True)
+    source = source[source["ds"] <= source["unique_id"].map(ends)]
+    pending = source["available_at"] >= origin
+    if not known:
+        return source[~pending].reset_index(drop=True)
+    return source.assign(y=source["y"].mask(pending)).reset_index(drop=True)
 
 
 def prepare(
@@ -117,7 +131,11 @@ def prepare(
         raise TypeError("Expected a forecast.regression model")
     horizon = _validation.positive(horizon, "horizon")
     origin = _timestamps(pd.Series([origin], name="origin")).iloc[0]
-    source = _released(data, origin, freq, previous)
+    source, versions = _versions.split(
+        _released(data, origin, freq, previous, known),
+        _ragged.names(known),
+        _ragged.released(past, sample_weight),
+    )
     frame, schema = _ragged.checked_history(
         source,
         freq,
@@ -129,6 +147,12 @@ def prepare(
     )
     if schema.known and (frame["known_at"] >= origin).any():
         raise ValueError("known_at must be strictly before origin")
+    observations = _versions.table(
+        versions,
+        frame.drop(columns=["origin", "released_at", "n_train"]),
+        origin,
+    )
+    frame = _versions.asof(versions, frame, origin)
     plan = _horizon_features.normalize(
         known_by_horizon, schema.known, range(1, horizon + 1), model.strategy
     )
@@ -145,7 +169,14 @@ def prepare(
     if model.strategy == "recursive" and schema.past and longest > 1:
         raise ValueError("Use direct or stacked forecasts with past features")
     return History(
-        frame, model, origin, horizon, schema, sample_weight, bridges
+        frame,
+        model,
+        origin,
+        horizon,
+        schema,
+        sample_weight,
+        bridges,
+        observations,
     )
 
 

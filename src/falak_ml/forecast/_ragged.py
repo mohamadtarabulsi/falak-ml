@@ -25,6 +25,11 @@ def names(columns: abc.Sequence[str]) -> tuple[str, ...]:
     return tuple(columns)
 
 
+def released(past: abc.Sequence[str], weight: str | None) -> tuple[str, ...]:
+    """Lists the columns that arrive together with the target."""
+    return names(past) + (() if weight is None else (weight,))
+
+
 def _labels(frame: pd.DataFrame, name: str) -> pd.Series:
     """Reads a categorical field without conflating text and integer keys."""
     if not isinstance(name, str) or name not in frame:

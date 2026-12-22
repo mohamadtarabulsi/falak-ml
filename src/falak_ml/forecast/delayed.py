@@ -104,9 +104,10 @@ class DelayedPredictor:
         """Refits in place on contiguous releases at a later forecast date.
 
         Supply new rows starting just after each updated ID's train_end,
-        including earlier pending rows that have since arrived. IDs omitted
-        from data keep their prior observations. An invalid update leaves the
-        current fit intact. Returns self.
+        including earlier pending rows that have since arrived. A row for an
+        earlier date is a correction, used from its own available_at on. IDs
+        omitted from data keep their prior observations. An invalid update
+        leaves the current fit intact. Returns self.
         """
         grid = self._state.grid
         revised = _delayed_grid.prepare(
@@ -183,7 +184,9 @@ def fit_delayed(
         data: Contiguous observations with ds, y, available_at and optional
             unique_id. All observation dates must precede origin. Pending rows
             may be absent or have empty y. Within an ID, the first pending
-            release blocks that row and every later row.
+            release blocks that row and every later row. A date may have
+            several rows with different available_at. The newest one released
+            before origin counts.
         model: A regression or lag_regression recipe. Defaults to scaled ridge.
         origin: Explicit first forecast date on the observation calendar.
         horizon: Number of forecasts per ID, excluding any pending steps.

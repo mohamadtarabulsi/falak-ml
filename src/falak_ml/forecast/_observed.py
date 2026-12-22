@@ -9,6 +9,7 @@ import pandas as pd
 
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _shared
+from falak_ml.forecast import _versions
 from falak_ml.forecast import panel
 from falak_ml.forecast.data import read_data
 from falak_ml.forecast.panel import _RESERVED, _series_ids, _timestamps
@@ -101,6 +102,55 @@ def prepare(
         categorical,
         indexed.set_index(_KEYS),
         _common_start=base._common_start,  # pylint: disable=protected-access
+    )
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
+class _WithVersions(panel.Panel):
+    """Reads each window from the versions that were public at its origin.
+
+    The rows of the panel itself hold the newest version, to score with.
+    """
+
+    first: panel.Panel = dataclasses.field(repr=False)
+    versions: _versions.Versions = dataclasses.field(repr=False)
+
+    def window(self, origin, horizon, **options):
+        """Slices the panel as it stood just before origin."""
+        base = self.first
+        changes = {"_rows": base.all_rows}
+        if isinstance(base, _WithRoles):
+            changes["indexed"] = base.indexed.reset_index()
+        for name, rows in changes.items():
+            changes[name] = _versions.asof(self.versions, rows, origin)
+        if "indexed" in changes:
+            changes["indexed"] = changes["indexed"].set_index(_KEYS)
+        base = dataclasses.replace(base, **changes)
+        return base.window(origin, horizon, **options)
+
+
+def prepare_versions(
+    data, freq, known, past, static, categorical
+) -> panel.Panel:
+    """Prepares a panel in which a date may have several published versions."""
+    source = read_data(data).reset_index(drop=True)
+    roles = known, past, static, categorical
+    try:
+        return prepare(source, freq, *roles)
+    except ValueError as error:
+        refusal = error
+    # Only a table that a panel refuses pays for telling versions apart.
+    source, versions = _versions.split(source, known, _ragged.names(past))
+    if versions is None:
+        raise refusal
+    first = prepare(source, freq, *roles)
+    rows = first.all_rows
+    newest = _versions.actuals(versions, rows.dropna(subset="y"))
+    rows = rows.drop(columns=["y", "available_at"]).merge(
+        newest, on=_KEYS, how="left"
+    )[rows.columns]
+    return _WithVersions(
+        first.dates, first.next_date, freq, first.known, rows, first, versions
     )
 
 

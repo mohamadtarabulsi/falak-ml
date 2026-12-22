@@ -225,7 +225,9 @@ def run(
 
     Args:
         data: Table or data path with ds, y and optional unique_id,
-            available_at, numeric future covariates and known_at.
+            available_at, numeric future covariates and known_at. A date may
+            have several rows, one per published version, told apart by
+            available_at for y and by known_at for known covariates.
         models: Named callables accepting history, future and keyword freq.
             Defaults to seasonal, ridge and forest for the usual season of
             freq, such as 24 hours. Each call must fit afresh.
@@ -257,7 +259,9 @@ def run(
         A Run with historical rows, leaderboard and future predictions.
     """
     historical, future = evaluate(
-        _observed.prepare(data, freq, known, past, static, categorical),
+        _observed.prepare_versions(
+            data, freq, known, past, static, categorical
+        ),
         models,
         horizon,
         _validation.positive(windows, "windows"),
@@ -304,7 +308,9 @@ def backtest(
     Pass select=True to backtest automatic directional choices.
     """
     historical, _ = evaluate(
-        _observed.prepare(data, freq, known, past, static, categorical),
+        _observed.prepare_versions(
+            data, freq, known, past, static, categorical
+        ),
         models,
         horizon,
         _validation.positive(windows, "windows"),
@@ -340,7 +346,9 @@ def predict(
     labels and covariates available before the first future date are used.
     """
     _, future = evaluate(
-        _observed.prepare(data, freq, known, past, static, categorical),
+        _observed.prepare_versions(
+            data, freq, known, past, static, categorical
+        ),
         models,
         horizon,
         0,

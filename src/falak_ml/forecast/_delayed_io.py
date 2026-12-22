@@ -89,7 +89,7 @@ def _restore_grid(data, member):
     grid = _delayed_grid.prepare(
         history, recipe, origin=data["origin"], **options
     )
-    if len(grid.history) != len(history):
+    if len(grid.observations) != len(history):
         raise ValueError("Unexpected pending rows in saved history")
     return grid
 
