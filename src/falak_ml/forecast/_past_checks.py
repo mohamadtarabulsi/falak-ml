@@ -86,6 +86,14 @@ def beats(found: pd.Series | None, words: str) -> Line:
             f"The forecasts are that guess on all {dates}.",
             "Save the effort, or change how the forecasts are made.",
         )
+    if not np.isfinite(found.skill):
+        # A share of no error at all says nothing.
+        return Line(
+            check,
+            FAIL,
+            f"That guess was exactly right on all {dates}.",
+            "Use the simple guess until it starts to miss.",
+        )
     side = "smaller" if found.skill > 0 else "larger"
     finding = f"The errors are {abs(found.skill):.0%} {side} over {dates}"
     if found.status == "better":

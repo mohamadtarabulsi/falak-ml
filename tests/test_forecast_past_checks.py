@@ -3,9 +3,11 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from falak_ml.forecast import check_forecasts
 
+_LAST = "Beats repeating the last known value"
 _LEAN = "Neither too high nor too low on average"
 
 
@@ -32,3 +34,14 @@ def test_cheap_items_do_not_hide_that_expensive_ones_are_too_low():
     line = _finding(check_forecasts(log.drop(columns="Price")), _LEAN)
     assert "too high by 2" in line["finding"]
     assert "money" not in line["finding"]
+
+
+@pytest.mark.parametrize("level", [0.0, 100.0])
+def test_guess_without_any_error_has_no_percentage(level):
+    months = pd.date_range("2024-01-01", periods=12, freq="MS")
+    log = pd.DataFrame({"Month": months, "Forecast": 90.0, "Actual": level})
+    check = check_forecasts(log)
+    line = _finding(check, _LAST)
+    assert line["status"] == "fail"
+    assert "exactly right on all 11 forecast dates" in line["finding"]
+    assert "nan" not in check.report() and "inf" not in check.report()
