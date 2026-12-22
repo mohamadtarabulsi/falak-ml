@@ -34,6 +34,7 @@ class Trainable(windows.Recipe):
         checkpoint: str | os.PathLike[str] | None = None,
         best_checkpoint: str | os.PathLike[str] | None = None,
         resume: bool | str = False,
+        time_limit: float | None = None,
         callbacks: neural_training.Callbacks = (),
         training_options: neural_training.TrainingOptions | None = None,
     ) -> FittedNeural:
@@ -57,6 +58,9 @@ class Trainable(windows.Recipe):
                 must be new, unless resume continues the fit that wrote it.
             resume: Continue from checkpoint up to the total epoch budget.
                 "auto" starts a new fit if that file doesn't exist yet.
+            time_limit: Seconds after which training stops. The unfinished
+                epoch is dropped and the best complete epoch is returned. The
+                first epoch always finishes.
             callbacks: Epoch observers. Return False to stop after saving.
             training_options: Custom training components for this fit only.
 
@@ -84,6 +88,7 @@ class Trainable(windows.Recipe):
                 checkpoint=checkpoint,
                 best_checkpoint=best_checkpoint,
                 resume=resume,
+                time_limit=time_limit,
                 callbacks=callbacks,
                 training_options=training_options,
             )
@@ -98,6 +103,7 @@ class Trainable(windows.Recipe):
             best=_neural_best.bind(self, schema, cutoff, best_checkpoint),
             checkpoint=checkpoint,
             resume=resume,
+            time_limit=time_limit,
             callbacks=callbacks,
             training_options=training_options,
         )
@@ -144,6 +150,7 @@ class Trainable(windows.Recipe):
         checkpoint: str | os.PathLike[str] | None = None,
         best_checkpoint: str | os.PathLike[str] | None = None,
         resume: bool | str = False,
+        time_limit: float | None = None,
         callbacks: neural_training.Callbacks = (),
         training_options: neural_training.TrainingOptions | None = None,
     ) -> FittedNeural:
@@ -155,6 +162,7 @@ class Trainable(windows.Recipe):
             checkpoint=checkpoint,
             best_checkpoint=best_checkpoint,
             resume=resume,
+            time_limit=time_limit,
             callbacks=callbacks,
             training_options=training_options,
         )

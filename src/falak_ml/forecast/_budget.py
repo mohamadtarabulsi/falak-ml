@@ -4,11 +4,8 @@
 from collections import abc
 import dataclasses
 import functools
-import math
-import numbers
 from time import perf_counter
 
-import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _candidate_errors as errors
@@ -46,20 +43,7 @@ class Budget:
         *,
         track: bool = False,
     ):
-        if time_limit is not None:
-            try:
-                if (
-                    not isinstance(time_limit, numbers.Real)
-                    or isinstance(time_limit, (bool, np.timedelta64))
-                    or not 0 < float(time_limit) < math.inf
-                ):
-                    raise ValueError
-            except (ValueError, OverflowError) as error:
-                raise ValueError(
-                    "time_limit must be a finite positive number of seconds"
-                ) from error
-            time_limit = float(time_limit)
-        self._limit = time_limit
+        self._limit = _validation.time_limit(time_limit)
         self._patience = (
             None
             if patience is None

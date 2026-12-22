@@ -128,7 +128,11 @@ class Replica:
 
     def check_stop(self, session) -> None:
         """Ends training everywhere when an observer asked for it."""
-        session.stopped = bool(self._broadcast(float(session.stopped)))
+        session.stopped = self.agree(session.stopped)
+
+    def agree(self, flag: bool) -> bool:
+        """Gives every process the answer of the first one."""
+        return bool(self._broadcast(float(flag)))
 
     def verify(self, network) -> None:
         """Needs no check, since equal updates keep the copies equal."""

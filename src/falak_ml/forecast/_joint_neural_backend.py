@@ -250,6 +250,7 @@ def train(
     initial=None,
     after=None,
     sample_weight=None,
+    time_limit=None,
 ):
     """Fits only on complete target blocks before the first validation gap."""
     targets, known, names = _matrices(recipe, grid)
@@ -293,7 +294,13 @@ def train(
     generator = torch.Generator(device="cpu").manual_seed(recipe.seed)
     session = _neural_resume.Session(recipe, model, optimizer, generator)
     session.start(
-        history, "joint:" + freq, checkpoint, resume, callbacks, initial
+        history,
+        "joint:" + freq,
+        checkpoint,
+        resume,
+        callbacks,
+        initial,
+        time_limit,
     )
     session.claim()
     offsets = torch.arange(width, device="cpu")
@@ -305,8 +312,7 @@ def train(
         )
         return _loss(recipe, model, targets[indices], known[indices], weights)
 
-    while session.running:
-        _neural_steps.epoch(session, eligible, objective)
+    while session.running and _neural_steps.epoch(session, eligible, objective):
         score = (
             _score(recipe, model, splits, targets, known, held_out)
             if splits

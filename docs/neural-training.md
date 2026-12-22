@@ -96,6 +96,37 @@ model, without optimizer state or training logs. Keep a separate
 that it wrote before. It starts by publishing the best epoch so far. A file
 from another fit stays untouched and Falak stops with an error.
 
+## Stop after a fixed time
+
+Set `time_limit` to the number of seconds that training may take. Then choose
+more epochs than you expect to need.
+
+```python
+from falak_ml import forecast
+
+recipe = forecast.neural(
+    "gru", context=14, block_size=7, epochs=500, validation_windows=2,
+)
+model = recipe.fit("examples/daily.csv", time_limit=5)
+print(model.training.epochs_run, model.training.stopped_by)
+```
+
+Falak checks the clock before each update of the weights. When the time is up
+it drops the unfinished epoch and returns the best complete epoch, or the last
+complete one without validation. The first epoch always finishes, so that there
+is a model to return. If one epoch takes too long, set `max_batches_per_epoch`
+as well. A continued fit loses its unfinished epoch too, so leave enough time
+for at least one. Preparing the data, the update in progress and a validation
+come on top of the limit.
+
+`fit`, `fit_from_dataset`, `fine_tune`, `fit_from_store` and joint models
+accept the limit. With a `checkpoint` you can continue later. Each call has its
+own limit, and several limited calls give the same model as one long fit. On
+several devices or processes the clock of the first one decides for all.
+
+`training.stopped_by` names the rule that ended training: `"time_limit"`,
+`"patience"`, `"callback"` or `None` after the last planned epoch.
+
 ## Fit a larger effective batch
 
 When only eight windows fit comfortably in memory, accumulate four
@@ -207,15 +238,16 @@ optimizer, shuffle and model state alongside the best weights. A trained
 forecaster uses the selected weights for inference. To resume, repeat
 the original fit with the same data, releases, features, recipe and
 checkpoint path. Set `resume=True`, which stops with an error if the file is
-missing, or `resume="auto"`. You can change callbacks, increase
-the epoch budget, change `patience` or change device. A fit that stopped
+missing, or `resume="auto"`. You can change callbacks, increase the epoch
+budget, change `patience`, `time_limit` or the device. A fit that stopped
 early continues if you raise `patience` or leave it out. Falak recounts the
 earlier scores under the new rule, so a larger `patience` gives the same
 result as if you had chosen it from the start. Without a plateau schedule
 `min_delta` can change as well.
-If anything else differs, Falak refuses and names it, for example
-`Changed: learning_rate (0.003 before, 0.02 now)` or `the data (604 rows to
-2024-05-30 before, 608 rows to 2024-05-31 now)`.
+
+If anything else differs, Falak refuses and names it, for example `Changed:
+learning_rate (0.003 before, 0.02 now)` or `the data (604 rows to 2024-05-30
+before, 608 rows to 2024-05-31 now)`.
 
 Older checkpoints lack training losses, so their prior entries appear as
 `None`. Use the same PyTorch version and CPU for reproducible comparisons.

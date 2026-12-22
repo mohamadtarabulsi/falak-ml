@@ -64,9 +64,11 @@ to `recipe.fit`.
 In this example, training stops after five epochs without an MAE drop
 greater than 0.1 relative to the last improvement that reset patience.
 Falak keeps the lowest-MAE epoch, including smaller gains. Without
-`patience`, all epochs run unless a callback stops training. With `validation_windows=0`, the default,
-training uses all released history and returns the last epoch. Use a
-separate backtest for an estimate of accuracy on unseen data.
+`patience`, all epochs run unless a callback or a
+[time limit](neural-training.md#stop-after-a-fixed-time) stops training.
+With `validation_windows=0`, the default, training uses all released history
+and returns the last epoch. Use a separate backtest for an estimate of
+accuracy on unseen data.
 
 ## Resume an interrupted fit
 

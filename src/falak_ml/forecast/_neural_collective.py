@@ -13,7 +13,7 @@ from torch import distributed as dist
 
 from falak_ml.forecast import _neural_signature
 
-_FAILED, _READY, _GRADIENT, _SCORE, _WEIGHTS, _DONE, _EPOCH = range(7)
+_FAILED, _READY, _GRADIENT, _SCORE, _WEIGHTS, _DONE, _EPOCH, _CLOCK = range(8)
 _CURRENT = contextvars.ContextVar("falak_neural_team", default=None)
 
 
@@ -98,6 +98,10 @@ class Team:
         """Propagates a callback failure or stop before the next epoch."""
         session.stopped = self.sync(_EPOCH, stop=session.stopped)
 
+    def agree(self, flag: bool) -> bool:
+        """Gives every rank the answer of rank zero."""
+        return self.sync(_CLOCK, stop=flag)
+
     @staticmethod
     def check(recipe, device) -> None:
         """Rules out rank-specific devices, random masks and custom modules."""
@@ -126,7 +130,8 @@ class Team:
         )
         digest.update(repr((recipe.epochs, names, network.layout)).encode())
         writers = (session.path is not None, best is not None)
-        state = (writers, session.epochs, session.stopped)
+        limited = session.deadline is not None
+        state = (writers, limited, session.epochs, session.stopped)
         digest.update(repr(state).encode())
         if session.epochs:
             # Identical current weights do not imply identical Adam moments,

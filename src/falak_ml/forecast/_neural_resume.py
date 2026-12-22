@@ -9,6 +9,7 @@ import json
 import math
 import os
 import pathlib
+import time
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -21,9 +22,11 @@ from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_files as files
 from falak_ml.forecast import _neural_signature as signatures
 from falak_ml.forecast import _neural_windows as windows
+from falak_ml.forecast import _validation
 from falak_ml.forecast import neural_training as training
 
 if TYPE_CHECKING:
+    from falak_ml.forecast._neural_best import Best
     from falak_ml.forecast.neural import _Neural
 
 
@@ -61,6 +64,9 @@ class Session:
     _stale: int = 0
     callbacks: training.Callbacks = ()
     stopped: bool = False
+    deadline: float | None = None
+    _late: bool = False
+    _complete: dict = dataclasses.field(default_factory=dict)
     rates: list[float] = dataclasses.field(default_factory=list)
     losses: list[float | None] = dataclasses.field(default_factory=list)
     _reductions: int = 0
@@ -93,6 +99,8 @@ class Session:
             for group in self.optimizer.param_groups:
                 group["lr"] = rate
         self.rates.append(rate)
+        if self.deadline is not None and not self.scores:
+            self._complete = self._weights()
         self._total_loss = 0.0
         self._count = 0
         self._batches = 0
@@ -151,10 +159,7 @@ class Session:
         """Records an epoch, keeping the lowest MAE even for small gains."""
         if score is not None:
             if not self.scores or score < min(self.scores):
-                self.best = {
-                    key: value.cpu().clone()
-                    for key, value in self.network.state_dict().items()
-                }
+                self.best = self._weights()
             self._track(score)
         self.epochs += 1
         loss = self._total_loss / self._count
@@ -178,6 +183,32 @@ class Session:
             )
             self.stopped = training.notify(self.callbacks, event)
 
+    def _weights(self) -> dict:
+        """Copies the current weights to the main memory."""
+        return {
+            key: value.cpu().clone()
+            for key, value in self.network.state_dict().items()
+        }
+
+    def late(self) -> bool:
+        """Checks the time limit, but lets the first epoch of a fit finish."""
+        return self.epochs > 0 and time.monotonic() >= self.deadline
+
+    def abandon(self) -> None:
+        """Returns to the last complete epoch when the time is up."""
+        self._late = True
+        self.rates.pop()
+        if self._complete:
+            self.network.load_state_dict(self._complete)
+
+    def _stopped_by(self) -> str | None:
+        """Names the rule that ended training before its last epoch."""
+        if self._late:
+            return "time_limit"
+        if self.epochs == self.recipe.epochs:
+            return None
+        return "callback" if self.stopped else "patience"
+
     def _best_epoch(self) -> int:
         return int(np.argmin(self.scores)) + 1 if self.scores else self.epochs
 
@@ -192,6 +223,7 @@ class Session:
             tuple(self.scores),
             tuple(self.losses),
             tuple(self.rates),
+            self._stopped_by(),
         )
         return self.network.cpu().eval().requires_grad_(False), diagnostics
 
@@ -281,11 +313,13 @@ class Session:
                 },
             }
 
-    def claim(self) -> None:
-        """Checks before training that this process can save its state."""
+    def claim(self, best: Best | None = None) -> None:
+        """Checks before training that this process can write its files."""
         # A finished fit only reads its checkpoint.
         if self.path is not None and self.running:
             files.claim(self.path, "checkpoint")
+        if best is not None:
+            best.attach(self)
 
     def start(
         self,
@@ -295,8 +329,12 @@ class Session:
         resume: bool | str,
         callbacks: training.Callbacks = (),
         initial: nn.Module | None = None,
+        time_limit: float | None = None,
     ) -> None:
         """Opens a fresh checkpoint path or verifies existing training state."""
+        limit = _validation.time_limit(time_limit)
+        if limit is not None:
+            self.deadline = time.monotonic() + limit
         self.callbacks = training.listeners(callbacks)
         targets = training.targets(self.callbacks)
         if targets and not self.recipe.validation_windows:

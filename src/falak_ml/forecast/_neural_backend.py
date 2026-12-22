@@ -100,6 +100,7 @@ def train(
     probe=None,
     prepared: WindowBatches | None = None,
     validate=None,
+    time_limit: float | None = None,
 ) -> tuple[nn.Module, _neural_windows.Training] | None:
     """Trains on panel windows without materializing their full expansion."""
     _neural_windows.check_targets(recipe.likelihood, frame["y"].to_numpy())
@@ -112,16 +113,17 @@ def train(
     team = _neural_collective.active()
     if team is not None:
         team.check(recipe, device)
-    network = _initialize(recipe, grid, initial, trainable)
+    network = _initialize(recipe, grid, initial, trainable).to(device)
     held_out = None if probe else weighting.validation(grid, validation)
-    network.to(device)
     optimizer, schedule, loss = _neural_extensions.configure(
         recipe, network, training_options, checkpoint, resume
     )
     generator = torch.Generator(device="cpu").manual_seed(recipe.seed)
     session = _neural_resume.Session(recipe, network, optimizer, generator)
     session.schedule = schedule
-    session.start(frame, freq, checkpoint, resume, callbacks, initial)
+    session.start(
+        frame, freq, checkpoint, resume, callbacks, initial, time_limit
+    )
 
     if team is not None:
         team.prepare(session, frame, freq, grid, batches, held_out, best)
@@ -131,9 +133,7 @@ def train(
             session.callbacks = ()
             session.path = None
             best = None
-    session.claim()
-    if best is not None:
-        best.attach(session)
+    session.claim(best)
 
     def objective(starts):
         indices = (starts // windows, starts % windows)
@@ -152,8 +152,9 @@ def train(
         session, batches.valid, objective, probe, recipe.batch_size
     ):
         return None
-    while session.running:
-        _neural_steps.epoch(session, batches.valid, objective)
+    while session.running and _neural_steps.epoch(
+        session, batches.valid, objective
+    ):
         score = _score(recipe, network, grid, validation, held_out, validate)
         if team is not None:
             score = team.check_score(score)

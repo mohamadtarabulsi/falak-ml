@@ -92,6 +92,7 @@ class FineTuningMixin:
         checkpoint: str | os.PathLike[str] | None = None,
         best_checkpoint: str | os.PathLike[str] | None = None,
         resume: bool | str = False,
+        time_limit: float | None = None,
         callbacks: neural_training.Callbacks = (),
         training_options: neural_training.TrainingOptions | None = None,
     ) -> FittedNeural:
@@ -122,6 +123,9 @@ class FineTuningMixin:
                 must be new, unless resume continues the fit that wrote it.
             resume: Resume the same update from the original parent model, or
                 "auto" to start it if the checkpoint doesn't exist yet.
+            time_limit: Seconds after which training stops. The unfinished
+                epoch is dropped and the best complete epoch is returned. The
+                first epoch always finishes.
             callbacks: Epoch observers. Return False to stop after saving.
             training_options: Custom training components for this fit only.
 
@@ -189,6 +193,7 @@ class FineTuningMixin:
             ),
             checkpoint=checkpoint,
             resume=resume,
+            time_limit=time_limit,
             callbacks=callbacks,
             training_options=training_options,
         )

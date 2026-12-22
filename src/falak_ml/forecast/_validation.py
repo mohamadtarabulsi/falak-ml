@@ -2,6 +2,7 @@
 """Validates parameters shared by forecast preparation and execution."""
 
 from collections import abc
+import math
 import numbers
 
 import numpy as np
@@ -23,6 +24,22 @@ def positive(value: int, name: str) -> int:
     ):
         raise ValueError(f"{name} must be a positive integer")
     return int(value)
+
+
+def time_limit(value: float | None) -> float | None:
+    """Leaves an unset limit alone and requires a finite positive one."""
+    if value is None:
+        return None
+    try:
+        if (
+            isinstance(value, numbers.Real)
+            and not isinstance(value, (bool, np.timedelta64))
+            and 0 < float(value) < math.inf
+        ):
+            return float(value)
+    except (ValueError, OverflowError):
+        pass
+    raise ValueError("time_limit must be a finite positive number of seconds")
 
 
 def optional(value: int | None, name: str) -> int | None:

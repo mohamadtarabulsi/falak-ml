@@ -46,11 +46,24 @@ def groups(
         yield order[start : start + size]
 
 
-def epoch(session: Session, eligible: torch.Tensor, objective) -> None:
-    """Runs every optimizer update of one epoch."""
+def epoch(session: Session, eligible: torch.Tensor, objective) -> bool:
+    """Runs the updates of one epoch, or returns False if time runs out."""
     session.begin()
     for group in groups(session, eligible):
+        if _expired(session):
+            session.abandon()
+            return False
         step(session, group, objective)
+    return True
+
+
+def _expired(session: Session) -> bool:
+    """Lets the first process read the clock, so that all stop together."""
+    if session.deadline is None:
+        return False
+    late = session.late()
+    team = _neural_collective.active()
+    return late if team is None else team.agree(late)
 
 
 def step(

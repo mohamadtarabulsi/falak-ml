@@ -4,6 +4,7 @@
 import contextlib
 import dataclasses
 import datetime
+import itertools
 import json
 import pathlib
 import warnings
@@ -267,6 +268,30 @@ def _callbacks(rank, folder):
         recipe.fit(panel, callbacks=[fail], training_options=options)
 
 
+def _time_limit(rank):
+    """Each rank has its own clock, but all stop at the same update."""
+    panel = _frame()
+    recipe = _recipe()
+    options = forecast.TrainingOptions(distributed=True)
+    longer = dataclasses.replace(recipe, epochs=5)
+    with mock.patch("falak_ml.forecast._neural_resume.time") as clock:
+        # The clock ticks at the start and before each of the three updates
+        # per epoch after the first one. That of rank one runs faster.
+        clock.monotonic.side_effect = itertools.count(step=1 + 9 * rank)
+        limited = longer.fit(panel, training_options=options, time_limit=4)
+    assert limited.training.epochs_run == 2
+    assert limited.training.stopped_by == "time_limit"
+    pd.testing.assert_frame_equal(
+        limited.predict(panel, horizon=2),
+        recipe.fit(panel, training_options=options).predict(panel, horizon=2),
+        check_exact=True,
+    )
+    with pytest.raises(RuntimeError, match="mismatch"):
+        recipe.fit(
+            panel, training_options=options, time_limit=60 if rank else None
+        )
+
+
 def _worker(rank, folder):
     warnings.simplefilter("error")
     torch = pytest.importorskip("torch")
@@ -284,6 +309,7 @@ def _worker(rank, folder):
         _stores(rank, folder)
         _recover(rank, folder)
         _callbacks(rank, folder)
+        _time_limit(rank)
         _exercises()
     finally:
         dist.destroy_process_group()

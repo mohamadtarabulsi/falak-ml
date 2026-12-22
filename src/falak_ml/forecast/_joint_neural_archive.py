@@ -88,6 +88,22 @@ def _schema(values):
     return schema
 
 
+def _valid_history(summary, highest: float) -> bool:
+    """Checks the training loss and the learning rate of each epoch."""
+    return (
+        len(summary.train_loss) == len(summary.learning_rates)
+        and len(summary.train_loss) in (0, summary.epochs_run)
+        and all(
+            loss is None or isinstance(loss, float) and np.isfinite(loss)
+            for loss in summary.train_loss
+        )
+        and all(
+            isinstance(rate, float) and 0 <= rate <= highest
+            for rate in summary.learning_rates
+        )
+    )
+
+
 def _training(recipe, values):
     values["validation_mae"] = tuple(values["validation_mae"])
     for key in ("train_loss", "learning_rates"):
@@ -101,17 +117,9 @@ def _training(recipe, values):
         or not isinstance(summary.epochs_run, int)
         or isinstance(summary.epochs_run, bool)
         or not 1 <= summary.best_epoch <= summary.epochs_run <= recipe.epochs
-        or len(summary.train_loss) != len(summary.learning_rates)
-        or len(summary.train_loss) not in (0, summary.epochs_run)
-        or any(
-            loss is not None
-            and (not isinstance(loss, float) or not np.isfinite(loss))
-            for loss in summary.train_loss
-        )
-        or any(
-            not isinstance(rate, float) or not 0 <= rate <= recipe.learning_rate
-            for rate in summary.learning_rates
-        )
+        or not _valid_history(summary, recipe.learning_rate)
+        or summary.stopped_by
+        not in (None, "time_limit", "callback", "patience")
         or len(summary.validation_mae)
         != (summary.epochs_run if recipe.validation_windows else 0)
         or not all(

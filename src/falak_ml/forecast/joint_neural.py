@@ -71,6 +71,7 @@ class _Joint(ForecasterBase):
         validation_weight: str | None = None,
         checkpoint: str | os.PathLike[str] | None = None,
         resume: bool | str = False,
+        time_limit: float | None = None,
         callbacks: neural_training.Callbacks = (),
     ) -> FittedJointNeural:
         """Fits a joint model on the common released history.
@@ -86,7 +87,9 @@ class _Joint(ForecasterBase):
         weight per date. Validation MAE accepts per-component costs.
 
         Set resume to continue the fit saved in checkpoint, or to "auto" to
-        start a new one if that file doesn't exist yet.
+        start a new one if that file doesn't exist yet. After time_limit
+        seconds training stops and returns the best complete epoch. The first
+        epoch always finishes.
         """
         grid, frame, schema, key = weights.training(
             data,
@@ -107,6 +110,7 @@ class _Joint(ForecasterBase):
             freq=schema.signature,
             checkpoint=checkpoint,
             resume=resume,
+            time_limit=time_limit,
             callbacks=callbacks,
             sample_weight=key,
         )
@@ -222,6 +226,7 @@ class FittedJointNeural(windows.RollMixin, ForecasterBase):
         validation_weight: str | None = None,
         checkpoint: str | os.PathLike[str] | None = None,
         resume: bool | str = False,
+        time_limit: float | None = None,
         callbacks: neural_training.Callbacks = (),
     ) -> FittedJointNeural:
         """Updates a copy of the joint model, keeping its input vocabulary.
@@ -234,9 +239,7 @@ class FittedJointNeural(windows.RollMixin, ForecasterBase):
         training, call this method again on the same parent. Explicit
         validation and cost columns follow the same rules as fit().
         """
-        if not isinstance(new_only, bool) or not isinstance(
-            allow_new_targets, bool
-        ):
+        if {type(new_only), type(allow_new_targets)} != {bool}:
             raise ValueError("new_only and allow_new_targets must be booleans")
         recipe = update_recipe(
             self.recipe,
@@ -281,23 +284,17 @@ class FittedJointNeural(windows.RollMixin, ForecasterBase):
                 raise ValueError(
                     "Validation origins must follow the prior cutoff"
                 )
-        signature = json.dumps(
-            [
-                schema.signature,
-                self.cutoff.isoformat(),
-                new_only,
-                self.schema.targets,
-            ]
-        )
+        state = [schema.signature, self.cutoff.isoformat(), new_only]
         network, training = _backend().train(
             recipe,
             grid,
             frame,
-            freq=signature,
+            freq=json.dumps([*state, self.schema.targets]),
             initial=self._network,
             after=self.cutoff if new_only else None,
             checkpoint=checkpoint,
             resume=resume,
+            time_limit=time_limit,
             callbacks=callbacks,
             sample_weight=key,
         )

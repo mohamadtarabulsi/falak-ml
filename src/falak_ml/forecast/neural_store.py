@@ -131,6 +131,7 @@ def fit_from_store(
     checkpoint: str | os.PathLike[str] | None = None,
     resume: bool | str = False,
     best_checkpoint: str | os.PathLike[str] | None = None,
+    time_limit: float | None = None,
     callbacks: neural_training.Callbacks = (),
     training_options: neural_training.TrainingOptions | None = None,
 ) -> FittedNeural:
@@ -151,6 +152,8 @@ def fit_from_store(
         resume: Restore a checkpoint for the same ordered snapshot, or "auto"
             to start a new fit if that file doesn't exist yet.
         best_checkpoint: Path to save the selected inference model.
+        time_limit: Seconds after which training stops and returns the best
+            complete epoch. The first epoch always finishes.
         callbacks: Epoch observers or stopping rules.
         training_options: Optimization controls, including CPU workers.
 
@@ -191,6 +194,7 @@ def fit_from_store(
         validate=batches.evaluate if validation is not None else None,
         checkpoint=checkpoint,
         resume=resume,
+        time_limit=time_limit,
         callbacks=callbacks,
         training_options=training_options,
         best=best,

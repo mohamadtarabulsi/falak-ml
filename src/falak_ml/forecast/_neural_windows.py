@@ -153,7 +153,7 @@ def bounds(max_samples_per_ts, output_chunk_shift) -> tuple[int | None, int]:
 
 @dataclasses.dataclass(frozen=True)
 class Training:
-    """One-based training epochs and validation errors in target units."""
+    """One-based epochs, validation errors and the rule that ended training."""
 
     device: str
     epochs_run: int
@@ -161,6 +161,7 @@ class Training:
     validation_mae: tuple[float, ...]
     train_loss: tuple[float | None, ...] = ()
     learning_rates: tuple[float, ...] = ()
+    stopped_by: str | None = None
 
 
 def settings(
