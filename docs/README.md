@@ -82,5 +82,6 @@ or the [leakage notebook](https://colab.research.google.com/github/mohamadtarabu
 | [M4 ensemble comparison](m4-quantiles.md#use-all-quantiles-as-inputs) | How changing the blend affects errors, direction, interval width and coverage on identical inputs |
 | [Matched ridge forecasts](compare-global.md) | Whether multiple implementations agree when the inputs and estimator match |
 | [Polars benchmark](polars-benchmark.md) | Wall time and CPU time for building training features |
+| [Tables against AutoGluon](tables-benchmark.md) | Error, time and size of `TablePredictor` and AutoGluon Tabular on 24 public tables |
 
 [All guides by title](guides.md) · [Release checks](operations.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)

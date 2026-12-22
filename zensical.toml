@@ -531,6 +531,7 @@ nav = [
       "compare-global.md",
       "external-forecasts.md",
       "polars-benchmark.md",
+      "tables-benchmark.md",
       "historical.md",
       "series.md",
       "performance.md",

@@ -103,7 +103,7 @@ fold. That can take `best` hours on a large table without a GPU, so set one.
 `best` needs the `table-models` extra, which installs PyTorch and downloads
 weights from Hugging Face on first use. These models read training rows as
 examples instead of adjusting weights, and they gave the largest gains in a
-comparison on 24 public tables.
+[comparison on 24 public tables](tables-benchmark.md).
 
 | Model | License | Without a GPU | With a GPU |
 | --- | --- | --- | --- |

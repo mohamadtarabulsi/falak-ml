@@ -86,6 +86,7 @@ Use your browser's Find command to search by topic or filename.
 - [Compare Polars training features](polars-benchmark.md) · `polars-benchmark.md`
 - [Compare saved forecasts on a fresh time period](predictor-replay.md) · `predictor-replay.md`
 - [Compare series with dynamic time warping](dtw.md) · `dtw.md`
+- [Compare table predictions with AutoGluon](tables-benchmark.md) · `tables-benchmark.md`
 - [Compare tabular regressors on a Polars panel](polars-auto.md) · `polars-auto.md`
 - [Compare training schedules on Dask](distributed-cv.md) · `distributed-cv.md`
 - [Comparing lag features with MLForecast](lag-reference.md) · `lag-reference.md`
