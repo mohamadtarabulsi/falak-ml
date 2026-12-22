@@ -18,6 +18,9 @@ _NAMES = {
 }
 # Parts of the rows that are left out in turn to see how much a gain varies.
 _PARTS = 20
+# Most different numbers, and the lowest one, that may be codes.
+_FEW = 30
+_LOWEST = 100
 
 
 def board(
@@ -50,7 +53,8 @@ def clear(
 
     The gain must be larger than its standard error, which is estimated by
     leaving out a twentieth of the rows at a time (the jackknife). In tables
-    of pure noise, about one model in a hundred gets that far.
+    of pure noise, about one model in a hundred gets that far, and the best of
+    several models in about one table of twenty.
 
     Args:
         answers: The task and its score.
@@ -113,9 +117,26 @@ def margin(table: pd.DataFrame, level: float) -> float:
     return float(errors[rank - 1])
 
 
-def _task(target: str, answers: _answers.Answers) -> str:
+def _codes(actual: pd.Series) -> bool:
+    """Tells whether numbers may be codes, such as 110, 120 and 410."""
+    distinct = actual.nunique()
+    return (
+        distinct <= min(_FEW, len(actual) / 10)
+        and bool(actual.mod(1).eq(0).all())
+        and actual.min() >= _LOWEST
+    )
+
+
+def _task(target: str, answers: _answers.Answers, actual: pd.Series) -> str:
     if not answers.classes:
-        return f"Predicts {target} as a number."
+        task = f"Predicts {target} as a number."
+        if _codes(actual):
+            task += (
+                f" It has only {actual.nunique()} different values. If they "
+                "are codes and not amounts, write them as words such as G110 "
+                "and start again."
+            )
+        return task
     count = len(answers.labels)
     names = ", ".join(map(str, answers.labels[:5]))
     more = ", ..." if count > 5 else ""
@@ -147,10 +168,13 @@ def _comparison(
     ]
 
 
-def explain(target, answers, columns, table, sure, failures, count) -> str:
+def explain(target, answers, columns, table, sure, failures, tested) -> str:
     """Describes the task, the result and every automatic change."""
-    lines = [_task(target, answers), *_comparison(answers, table, sure)]
-    lines.append(f"Scores come from {count:,} rows no model was trained on.")
+    lines = [
+        _task(target, answers, tested["actual"]),
+        *_comparison(answers, table, sure),
+        f"Scores come from {len(tested):,} rows no model was trained on.",
+    ]
     noted = [item for item in columns if item.note]
     if noted:
         lines += ["", "What was noticed about the columns:"]

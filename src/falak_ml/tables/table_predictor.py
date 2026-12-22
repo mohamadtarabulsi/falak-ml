@@ -383,7 +383,7 @@ class TablePredictor(_saved.Saved):
             state.board,
             state.clear,
             state.failures,
-            len(state.held),
+            state.held,
         )
 
     def _ready(self) -> object:
