@@ -7,6 +7,7 @@
 # Validate each pattern, match case-sensitively across platforms and bind
 # the resolved parameter names to the checkpoint before training a new copy.
 
+import difflib
 import fnmatch
 
 Selection = dict[str, list[str] | tuple[str, ...]]
@@ -33,7 +34,11 @@ def resolve(
     for pattern in patterns:
         selected = {n for n in names if fnmatch.fnmatchcase(n, pattern)}
         if not selected:
-            raise ValueError(f"No parameter matched {pattern!r}")
+            close = difflib.get_close_matches(pattern, names, cutoff=0)
+            raise ValueError(
+                f"No parameter matched {pattern!r}. The closest names are "
+                + ", ".join(close)
+            )
         matches.update(selected)
     make_trainable = mode == "unfreeze"
     trainable = tuple(n for n in names if (n in matches) == make_trainable)

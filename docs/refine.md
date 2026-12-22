@@ -102,6 +102,19 @@ full = finetune_patchtstfm(
 )
 ```
 
+To choose the layers yourself, pass name patterns as `scope`. For T0,
+`scope={"unfreeze": ["decoder.*"]}` trains the same layers as `"head"`, and
+`scope={"freeze": ["*.bias"]}` trains everything except the biases. The names
+are those of the tensors in a fit's `weights/model.safetensors`. A pattern
+that matches nothing stops with an error.
+
+```python
+from safetensors import safe_open
+
+with safe_open("fits/full/weights/model.safetensors", "np") as file:
+    print(list(file.keys()))
+```
+
 Set `context_length` to cap the sampled history per example (default 256)
 and `max_history` to limit the full training pool. T0 and Toto 2 need at least
 one complete context patch. Toto 2 accepts up to 768 steps per training

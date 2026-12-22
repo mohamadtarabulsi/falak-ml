@@ -121,6 +121,23 @@ def _continued(checkpoint):
     return checkpoint, checkpoint / "weights", record
 
 
+def _load(family, source, revision, sha256, schedule, resuming):
+    """Returns the weight folder and a head that trains the chosen scope."""
+    _refine_heads.dependencies(family, remote=isinstance(source, str))
+    full = schedule.scope != "head"
+    if family == "tirex":
+        folder = pathlib.Path(source)
+        head = _refine_tirex.load(
+            folder, schedule.device, sha256, resuming=resuming, full=full
+        )
+    else:
+        folder = _checkpoint_forecast.directory(source, revision)
+        head = _refine_heads.load(family, folder, schedule.device, full=full)
+    if isinstance(schedule.scope, dict):
+        _refine_heads.restrict(head, schedule.scope)
+    return folder, head
+
+
 def _finetune(
     family: str,
     data: DataSource,
@@ -142,7 +159,7 @@ def _finetune(
     context_length: int = 256,
     learning_rate: float = 1e-4,
     seed: int = 0,
-    scope: str = "head",
+    scope: str | dict[str, list[str]] = "head",
     lora_rank: int | None = None,
     joint: bool = False,
     known: abc.Sequence[str] = (),
@@ -174,7 +191,9 @@ def _finetune(
         learning_rate: Adam learning rate.
         seed: Seed for selecting series and start dates.
         scope: Update the output layers ("head") or the network including
-            its backbone ("full"). The latter needs more memory.
+            its backbone ("full"). The latter needs more memory. Name
+            patterns such as {"unfreeze": ["decoder.*"]} or
+            {"freeze": ["*.bias"]} choose from the whole network.
         lora_rank: Fit low-rank updates to eligible matrices in this scope.
         joint: Train Toto 1, Toto 2 or TiRex 2 on aligned panels so each
             series can attend to the others. Requires the same series on reuse.
@@ -229,10 +248,7 @@ def _finetune(
     )
     checkpoint, source, previous = _continued(checkpoint)
     if previous is not None:
-        if previous["family"] != family or previous["freq"] != plan.freq:
-            raise ValueError("Different model family or panel frequency.")
-        if previous.get("joint", False) != joint:
-            raise ValueError("Continue with the previous joint setting.")
+        _refine_records.check_continuation(previous, family, plan.freq, joint)
         _refine_records.check_cutoff(previous, history, future)
     reserve = functools.partial(
         _checkpoint_validation.reserve,
@@ -240,16 +256,9 @@ def _finetune(
         lengths=lengths,
     )
     reserve()  # Refuses impossible settings before loading any weights.
-    _refine_heads.dependencies(family, remote=isinstance(source, str))
-    full = scope == "full"
-    if family == "tirex":
-        folder = pathlib.Path(source)
-        head = _refine_tirex.load(
-            folder, device, sha256, resuming=previous is not None, full=full
-        )
-    else:
-        folder = _checkpoint_forecast.directory(source, revision)
-        head = _refine_heads.load(family, folder, device, full=full)
+    folder, head = _load(
+        family, source, revision, sha256, schedule, previous is not None
+    )
     validation = reserve(minimum=head.minimum)
     losses, trainable = _refine_training.optimize(
         head, window, schedule, lengths, validation

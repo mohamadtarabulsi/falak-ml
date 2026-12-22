@@ -18,6 +18,25 @@ from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
 
 
+def _check_rate(value: float) -> None:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, numbers.Real)
+        or not math.isfinite(value)
+        or value <= 0
+    ):
+        raise ValueError("Expected a positive finite learning_rate.")
+
+
+def _check_seed(value: int) -> None:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or not 0 <= value < 2**32
+    ):
+        raise ValueError("Expected an integer seed in [0, 2**32).")
+
+
 @dataclasses.dataclass(frozen=True)
 class Schedule:
     """Controls minibatches and Adam updates for one checkpoint."""
@@ -28,7 +47,7 @@ class Schedule:
     learning_rate: float
     seed: int
     device: str
-    scope: str
+    scope: str | dict[str, list[str]]
     joint: bool
     lora_rank: int | None = None
     time_limit: float | None = None
@@ -41,23 +60,18 @@ class Schedule:
         if self.lora_rank is not None:
             rank = _validation.positive(self.lora_rank, "lora_rank")
             object.__setattr__(self, "lora_rank", rank)
-        if self.scope not in ("head", "full"):
-            raise ValueError("Expected scope 'head' or 'full'.")
+        if not isinstance(self.scope, dict) and self.scope not in (
+            "head",
+            "full",
+        ):
+            raise ValueError(
+                "Expected scope 'head', 'full' or name patterns such as "
+                "{'unfreeze': ['decoder.*']}."
+            )
         for name in ("steps", "batch_size", "context_length"):
             _validation.positive(getattr(self, name), name)
-        if (
-            isinstance(self.learning_rate, bool)
-            or not isinstance(self.learning_rate, numbers.Real)
-            or not math.isfinite(self.learning_rate)
-            or self.learning_rate <= 0
-        ):
-            raise ValueError("Expected a positive finite learning_rate.")
-        if (
-            isinstance(self.seed, bool)
-            or not isinstance(self.seed, int)
-            or not 0 <= self.seed < 2**32
-        ):
-            raise ValueError("Expected an integer seed in [0, 2**32).")
+        _check_rate(self.learning_rate)
+        _check_seed(self.seed)
         if self.device not in ("cpu", "cuda"):
             raise ValueError("Expected device 'cpu' or 'cuda'.")
 

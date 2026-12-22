@@ -88,6 +88,16 @@ def check_reuse(
     _check_features(record, future)
 
 
+def check_continuation(
+    record: dict[str, Any], family: str, freq: str, joint: bool
+) -> None:
+    """Requires the model family, frequency and joint setting of a fit."""
+    if record["family"] != family or record["freq"] != freq:
+        raise ValueError("Different model family or panel frequency.")
+    if record.get("joint", False) != joint:
+        raise ValueError("Continue with the previous joint setting.")
+
+
 def check_cutoff(
     record: dict[str, Any], history: pd.DataFrame, future: pd.DataFrame
 ) -> None:

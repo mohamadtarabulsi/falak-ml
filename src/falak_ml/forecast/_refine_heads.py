@@ -10,6 +10,7 @@ import inspect
 import pathlib
 from typing import Any
 
+from falak_ml.forecast import _neural_freeze
 from falak_ml.forecast.patchtstfm import _load as _load_patch
 from falak_ml.forecast.patchtstfm import _Transformer
 from falak_ml.forecast.t0 import _load as _load_t0
@@ -30,11 +31,25 @@ class Head:
     minimum: int = 2
     export: abc.Callable[[pathlib.Path], None] | None = None
     module: Any | None = None
+    # Converts the name of a weight to the one in the saved file.
+    saved_name: abc.Callable[[str], str] = str
 
     @property
     def parameters(self) -> list[Any]:
         """Includes only tensors that participate in gradient updates."""
         return [v for v in self.weights.values() if v.requires_grad]
+
+
+def restrict(head: Head, scope: dict[str, list[str]]) -> None:
+    """Freezes the parameters that freeze or unfreeze patterns leave out."""
+    weights = {
+        head.saved_name(k): v
+        for k, v in head.weights.items()
+        if v.requires_grad
+    }
+    trainable = _neural_freeze.resolve(tuple(weights), scope)
+    for name in weights.keys() - set(trainable):
+        weights[name].requires_grad_(False)
 
 
 def _pinball(prediction: Any, y: Any, levels: Any) -> Any:
@@ -308,12 +323,20 @@ def load(
             model.output_projection_quantiles.requires_grad_(True)
         loss = functools.partial(_timesfm_loss, model)
         # Transformers converts the checkpoint tensor names on export.
+        renamed = {".mlp.fc1.": ".mlp.ff0.", ".mlp.fc2.": ".mlp.ff1."}
+
+        def saved_name(name: str) -> str:
+            for ours, theirs in renamed.items():
+                name = name.replace(ours, theirs)
+            return name
+
         return Head(
             torch,
             model.state_dict(keep_vars=True),
             loss,
             export=model.save_pretrained,
             module=model,
+            saved_name=saved_name,
         )
     if family == "tirex2":
         torch, provider, model, _ = _load_second(source, None, device)
