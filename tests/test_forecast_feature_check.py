@@ -78,7 +78,7 @@ def test_names_an_affected_row_of_the_series_that_leaks():
     assert found["feature"].tolist() == ["mixed"]
     assert found["unique_id"].tolist() == ["b"]
     # Five cutoffs each move the row on their own date and the one before.
-    dates = np.sort(data["ds"].unique())
+    dates = data["ds"].drop_duplicates().sort_values().tolist()
     cuts = [int(share * 89) for share in (0.4, 0.53, 0.67, 0.81, 0.95)]
     near = {dates[cut - back] for cut in cuts for back in (0, 1)}
     assert found["rows"].iat[0] == len(near) == 10

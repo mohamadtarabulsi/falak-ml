@@ -38,10 +38,10 @@ requirements:
   run:
     - python >=${{ python_min }}
     - numpy >=1.24
-    - scipy >=1.11
-    - pandas >=2.2,<3
+    - scipy >=1.13.1
+    - pandas >=2.2.1,<3
     - scikit-learn >=1.4,<2
-    - joblib >=1.3
+    - joblib >=1.5
     - cloudpickle >=3
   # Optional packages. They are not installed, but if one is added to the
   # environment, it gets a version that works.

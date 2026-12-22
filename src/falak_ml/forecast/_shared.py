@@ -39,6 +39,9 @@ class Times(abc.Sequence):
 
     def __array__(self, dtype=None, copy=None) -> np.ndarray:
         # Without a request for a copy, callers get the read-only values.
+        # NumPy 1 doesn't know None as a value of copy.
+        if copy is None:
+            return np.asarray(self._values, dtype=dtype)
         return np.array(self._values, dtype=dtype, copy=copy)
 
     def __len__(self) -> int:

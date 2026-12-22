@@ -13,7 +13,8 @@ from falak_ml.forecast import _ragged
 _SUFFIX = "_vs_usual"
 # Estimator settings that refer to features by position.
 _POSITIONAL = ("cst", "constraint", "transformers", "categorical_feature")
-_AUTOMATIC = ("", "auto", "from_dtype")
+# Until 1.6 the default of scikit-learn was called warn.
+_AUTOMATIC = ("", "auto", "from_dtype", "warn")
 _MARGIN = 1.5
 Option = bool | tuple[str, ...] | None
 

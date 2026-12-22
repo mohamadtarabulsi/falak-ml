@@ -347,7 +347,7 @@ def test_picks_only_inputs_with_a_level_per_series():
     frame = _panel()
     dates = frame["ds"]
     frame["promo"] = (np.arange(len(frame)) % 9 == 0).astype(float)
-    frame["shared"] = np.sin(dates.dt.dayofyear.to_numpy() / 5)
+    frame["shared"] = np.sin(dates.dt.day_of_year.to_numpy() / 5)
     frame["size"] = frame["unique_id"].str[-1].astype(float)
     known = ["temp", "promo", "shared", "size"]
     recipe = forecast.regression(scale_inputs=True, **_LAGS)
