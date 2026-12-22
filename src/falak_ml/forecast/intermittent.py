@@ -22,6 +22,8 @@ _DEFAULTS = {
     "imapa": {"period": None},
 }
 METHODS = tuple(_DEFAULTS)
+# Not in METHODS: forecast.model("zero") also takes negative targets.
+_DEFAULTS["zero"] = {}
 
 
 def _smooth(values: features.Array) -> float:
@@ -84,7 +86,7 @@ def _estimate(
     if period and period > len(values):
         raise ValueError("period cannot exceed the released history.")
     events = np.flatnonzero(values)
-    if not events.size:
+    if method == "zero" or not events.size:
         return 0.0
     if method == "tsb":
         return _tsb(values, events[0], alpha, beta)
@@ -131,7 +133,8 @@ def intermittent(method: str = "croston", **options: Any) -> Forecaster:
     """Builds a per-period expected demand model for sparse, nonnegative sales.
 
     Args:
-        method: croston, croston_sba, croston_optimized, tsb, adida or imapa.
+        method: croston, croston_sba, croston_optimized, tsb, adida, imapa
+            or zero, which always expects no demand.
         **options: alpha smooths sizes and Croston gaps. beta controls TSB
             occurrence updates. period overrides the ADIDA aggregation width
             or the maximum IMAPA width. Widths are measured in observations.
@@ -144,7 +147,10 @@ def intermittent(method: str = "croston", **options: Any) -> Forecaster:
         TypeError: An option does not apply to this model.
     """
     if not isinstance(method, str) or method not in _DEFAULTS:
-        raise ValueError(f"Unknown intermittent model {method!r}.")
+        names = ", ".join(_DEFAULTS)
+        raise ValueError(
+            f"Unknown intermittent model {method!r}. Choose one of {names}."
+        )
     defaults = _DEFAULTS[method]
     if unknown := options.keys() - defaults.keys():
         raise TypeError(f"Unsupported options for {method}: {sorted(unknown)}")

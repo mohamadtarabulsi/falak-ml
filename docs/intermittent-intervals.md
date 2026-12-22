@@ -34,8 +34,10 @@ assert (bands[0.5] <= bands[0.95]).all()
 print(bands)
 ```
 
-Choose any method accepted by `intermittent`, including `croston`,
-`croston_optimized`, `tsb`, `adida` and `imapa`. Each model needs
+Choose any method accepted by `intermittent`: `croston`, `croston_sba`,
+`croston_optimized`, `tsb`, `adida`, `imapa` or `zero`. With `zero` the
+forecast is no demand, so past sales themselves give the range. Use it to
+check that another model beats doing nothing. Each model needs
 nonnegative demand. Preserve genuine zero sales. For reporting delays, add
 an `available_at` timestamp to each row.
 

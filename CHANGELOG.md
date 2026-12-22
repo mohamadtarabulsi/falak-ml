@@ -81,6 +81,9 @@
   leads. This keeps training small for long horizons.
 - Chronos functions now say which name to use for AutoGluon's copies, such as
   `autogluon/chronos-2`, and list the supported names for any other unknown one.
+- `forecast.intermittent_quantiles("zero")` gives a range around a forecast of
+  no demand, based on past sales. An unknown method now lists the ones that
+  work.
 
 ## 0.7.0
 

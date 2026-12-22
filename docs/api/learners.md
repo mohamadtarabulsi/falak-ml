@@ -57,7 +57,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`hurdle_model`](../../src/falak_ml/forecast/hurdle.py#L47) | Forecasts expected demand from separate occurrence and size regressions. |
 | [`hurdle_quantiles`](../../src/falak_ml/forecast/hurdle.py#L70) | Inverts each lead's fitted count distribution including its zero mass. |
 | [`hurdle_samples`](../../src/falak_ml/forecast/hurdle.py#L95) | Simulates integer demand with feedback into occurrence and size. |
-| [`intermittent`](../../src/falak_ml/forecast/intermittent.py#L130) | Builds a per-period expected demand model for sparse, nonnegative sales. |
+| [`intermittent`](../../src/falak_ml/forecast/intermittent.py#L132) | Builds a per-period expected demand model for sparse, nonnegative sales. |
 | [`joint_neural`](../../src/falak_ml/forecast/joint_neural.py#L313) | Builds a joint model for two or more aligned series. |
 | [`joint_neural_samples`](../../src/falak_ml/forecast/joint_neural.py#L366) | Wraps a recipe or frozen model for probabilistic evaluation. |
 | [`joint_scores`](../../src/falak_ml/forecast/joint.py#L221) | Scores full sample paths using energy and order one-half variograms. |
