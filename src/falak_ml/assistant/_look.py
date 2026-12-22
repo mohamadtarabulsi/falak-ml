@@ -143,7 +143,7 @@ def _plan(
 def _advice(source: str, sheet: str | None, columns: pd.DataFrame) -> list[str]:
     """Says where the dates could be, or what to do without them."""
     lines = [_files.unread(source, sheet)]
-    if "date" not in set(columns["read_as"]):
+    if len(columns) and "date" not in set(columns["read_as"]):
         lines.append(_DATELESS)
     return [line for line in lines if line]
 

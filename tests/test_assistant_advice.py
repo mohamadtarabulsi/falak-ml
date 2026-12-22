@@ -100,6 +100,25 @@ def test_a_table_without_dates_leads_to_predict_column(book, tmp_path):
     assert "Not ready" in report and "predict_column" not in report
 
 
+@pytest.mark.parametrize("text", ["", "\n\n\n"])
+def test_an_empty_file_is_named_as_empty(text, tmp_path):
+    path = tmp_path / "empty.csv"
+    path.write_text(text)
+    report = _look.look(str(path), None, None)["from_file"]["report"]
+    assert "The table has no rows" in report
+    assert "predict_column" not in report
+
+
+def test_an_empty_first_sheet_leads_to_the_others(tmp_path):
+    path = tmp_path / "book.xlsx"
+    with pd.ExcelWriter(path) as book:
+        pd.DataFrame().to_excel(book, sheet_name="Sheet1", index=False)
+        pd.DataFrame({"Sales": [1]}).to_excel(book, sheet_name="Data")
+    report = _look.look(str(path), None, None)["from_file"]["report"]
+    assert "The table has no rows" in report
+    assert "pass its name as sheet: ['Data']" in report
+
+
 def test_lists_in_the_cells_of_a_table_are_shown(tmp_path):
     path = tmp_path / "goods.parquet"
     tags = [["new", "red"], None, ["new"], ["new"]]
