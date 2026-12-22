@@ -74,7 +74,7 @@ def test_input_boundary() -> None:
         forecast(history, future.iloc[1:], freq="D")
     with pytest.raises(ValueError, match="finite"):
         forecast(history.assign(y=float("inf")), future, freq="D")
-    with pytest.raises(ValueError, match="known covariates"):
+    with pytest.raises(ValueError, match="known or past inputs"):
         chronos.chronos_model(covariates=True)(history, future, freq="D")
 
 

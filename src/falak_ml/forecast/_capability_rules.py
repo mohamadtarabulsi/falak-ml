@@ -94,8 +94,9 @@ def _checkpoint(name: str, options: dict) -> dict:
         published_checkpoint=published,
         extra=name,
         known=required or name in {"t0", "timesfm3", "tirex2"},
-        requires_known=required,
-        past=name in _PAST,
+        # Chronos is as content with past inputs alone.
+        requires_known=required and name != "chronos",
+        past=name in _PAST or name == "chronos" and required,
         joint=options.get("joint", False)
         or options.get("cross_learning", False),
         quantiles=f"{name}_quantiles",

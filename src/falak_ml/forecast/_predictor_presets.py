@@ -210,7 +210,7 @@ def _published(config, preset, choices, history, cutoffs):
     separate = isinstance(cutoffs, pd.DataFrame)
     series = 1 if separate else history["unique_id"].nunique()
     choices[pretrained.NAME] = pretrained.model(
-        preset, series, covariates=bool(config.known)
+        preset, series, covariates=bool(config.known or config.past)
     )
     return choices
 

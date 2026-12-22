@@ -196,8 +196,11 @@ def test_checkpoints():
     )
     assert info.minimum_history() is None
     info.validate(quantiles=True, known=True, joint=True)
+    # Past inputs alone are enough.
+    info.validate(known=False, past=True)
     assert info.finetune == "finetune_chronos"
-    assert not forecast.model_capabilities("chronos").known
+    plain = forecast.model_capabilities("chronos")
+    assert not plain.known and not plain.past
     assert forecast.model_capabilities("toto").extra == "toto"
 
 

@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _checkpoint_forecast
+from falak_ml.forecast import _observed
 from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _pretrained_weights
 from falak_ml.forecast import _toto_context
@@ -243,6 +244,7 @@ def toto_quantiles(
     )
     reads = _pretrained_inputs.Reads(starts=True, known=covariates)
 
+    @_observed.reader
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
@@ -293,6 +295,7 @@ def toto_model(
         covariates=covariates,
     )
 
+    @_observed.reader
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:

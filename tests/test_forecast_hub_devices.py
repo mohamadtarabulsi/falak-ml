@@ -4,6 +4,7 @@
 import gc
 import json
 import shutil
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -13,6 +14,7 @@ from falak_ml import forecast
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _hub_devices
 from falak_ml.forecast import _local_recipes
+from falak_ml.forecast import _observed
 from falak_ml.forecast import _shared
 from falak_ml.forecast import hub
 from falak_ml.forecast import patchtstfm
@@ -149,6 +151,30 @@ def test_one_series_needs_no_processes(cache):
         freq="D",
     )
     assert len(result) == 3 and "_pool" not in vars(model)
+
+
+def test_shared_batches_count_past_and_known_inputs():
+    """A batch of six rows holds two series with a known and a past input."""
+    pool = mock.Mock()
+    options = dict(covariates=True, cross_learning=True, batch_size=6)
+    model = forecast.hub_model("chronos", "amazon/chronos-3-tiny", **options)
+    model.__dict__["_pool"] = pool
+    rows = pd.DataFrame(
+        {
+            "unique_id": np.repeat(["a", "b"], 12),
+            "ds": np.tile(pd.date_range("2025", periods=12), 2),
+            "y": 1.0,
+            "price": 2.0,
+            "visits": 3.0,
+            "known_at": pd.Timestamp("2024"),
+        }
+    )
+    for past, block in (((), 3), (("visits",), 2)):
+        plan = _observed.prepare(rows, "D", ("price",), past, (), ())
+        history, future = plan.window(rows["ds"].iloc[10], 2)
+        # pylint: disable=protected-access
+        model._spread(history, future, "D")
+        assert pool.forecast.call_args.args[-1] == block
 
 
 def test_blocks_stay_whole():

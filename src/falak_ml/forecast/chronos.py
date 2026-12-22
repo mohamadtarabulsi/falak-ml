@@ -15,6 +15,7 @@ from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _chronos_rounds
 from falak_ml.forecast import _chronos_source
+from falak_ml.forecast import _observed
 from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _pretrained_weights
 from falak_ml.forecast import _validation
@@ -68,14 +69,20 @@ def _inputs(
     ]
     if not covariates:
         return items
-    length = targets.shape[1] + panel.horizon
-    known = panel.known[:, -length:].astype(np.float32)
-    for item, start, matrix in zip(items, starts, known, strict=True):
-        past, future = {}, {}
-        for index, row in enumerate(matrix.T):
-            past[str(index)] = row[start : -panel.horizon].copy()
+    length = targets.shape[1]
+    known = panel.known[:, -length - panel.horizon :].astype(np.float32)
+    past = panel.past[:, -length:].astype(np.float32)
+    for item, start, ahead, behind in zip(
+        items, starts, known, past, strict=True
+    ):
+        released = {
+            f"past {i}": row[start:].copy() for i, row in enumerate(behind.T)
+        }
+        future = {}
+        for index, row in enumerate(ahead.T):
+            released[str(index)] = row[start : -panel.horizon].copy()
             future[str(index)] = row[-panel.horizon :].copy()
-        item.update(past_covariates=past, future_covariates=future)
+        item.update(past_covariates=released, future_covariates=future)
     return items
 
 
@@ -223,7 +230,8 @@ def chronos_quantiles(
         quantiles: Distinct probabilities, in the desired output order.
         revision: Optional full Hub commit overriding the pinned revision.
         device: Either "cpu" or "cuda".
-        covariates: Include known numeric features for Chronos-2 or Chronos-3.
+        covariates: Include numeric features for Chronos-2 or Chronos-3, both
+            known ones and past ones without future values.
         cross_learning: Share information within batches for Chronos-2 or 3,
             or "both" to average the separate and shared forecasts.
         num_samples: Number of sample paths for original Chronos-T5.
@@ -267,18 +275,21 @@ def chronos_quantiles(
     load = _pretrained_weights.Weights(
         functools.partial(_load, checkpoint, revision, device, fast=fast)
     )
-    reads = _pretrained_inputs.Reads(starts=True, known=covariates)
+    reads = _pretrained_inputs.Reads(
+        starts=True, known=covariates, past=covariates
+    )
     # A backtest repeats the horizon, so warn once per forecaster.
     warned: set[int] = set()
 
+    @_observed.reader
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Forecasts only from the supplied history and known future inputs."""
         panel = _pretrained_inputs.read(history, future, freq, reads)
         _check_fit_cutoff(checkpoint, history, future)
-        if covariates and not panel.known.shape[-1]:
-            raise ValueError("Expected known covariates in both panels.")
+        if covariates and not panel.known.shape[-1] + panel.past.shape[-1]:
+            raise ValueError("covariates=True needs known or past inputs.")
         _, torch = _chronos_source.dependencies()
         if device == "cuda" and not torch.cuda.is_available():
             raise ValueError("CUDA is unavailable. Select device='cpu'.")
@@ -352,6 +363,7 @@ def chronos_model(
         fast=fast,
     )
 
+    @_observed.reader
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:

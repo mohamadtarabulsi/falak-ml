@@ -59,14 +59,16 @@ weights in memory, such as a median and a quantile recipe.
 ## Inputs that a pretrained model reads
 
 Declare inputs with `known`, `past`, `static` and `categorical`, as for any
-other model. The network reads what its authors trained it for. Falak warns
-about the rest by name.
+other model. The network reads what the table lists. Falak warns about any
+other `past`, `static` or `categorical` input by name. A model that can't
+read `known` inputs stops with an error. Chronos and Toto are the exception:
+without `covariates=True` they ignore every input and say nothing.
 
 | Name | Known in advance | Past only | Series in one call |
 | --- | --- | --- | --- |
 | `t0`, `tirex2` | Yes | Yes | Any first dates |
 | `timesfm3` | Yes | Yes | Equal lengths. With `joint=True` any first dates |
-| `chronos`, version 2 and 3 | With `covariates=True` | No | Any first dates |
+| `chronos`, version 2 and 3 | With `covariates=True` | With `covariates=True` | Any first dates |
 | `tirex`, `toto1` | No | No | Any first dates |
 | `toto` | With `covariates=True` | No | Any first dates |
 | `patchtstfm` | No | No | Equal lengths |

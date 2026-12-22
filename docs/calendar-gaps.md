@@ -80,9 +80,9 @@ observation. The four replacements here train the models and never count in
 validation, blending or calibration. With a `sample_weight` column they get zero weight. `update`
 applies the same limit across the boundary with the stored history. Known
 inputs need a row for every date, with `y` left blank. `fit_quantiles`
-follows the same rules.
+follows the same rules, and every model there sees the repeated value.
 
-A [pretrained model](checkpoints.md) can see another value in a gap. Where a
+In `fit` a [pretrained model](checkpoints.md) can see another value. Where a
 series changes less over one season than over the steps since its last
 observed value, the model reads the value from one season earlier. A season
 is a day in hourly data, a week in daily data and a year in monthly data. On

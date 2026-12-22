@@ -78,6 +78,11 @@ def _roles(history: pd.DataFrame) -> tuple[tuple, tuple, dict]:
     return schema.past, fixed, dict(columns)
 
 
+def past_names(history: pd.DataFrame) -> tuple[str, ...]:
+    """Returns the inputs without future values that are attached to rows."""
+    return _roles(history)[0]
+
+
 def _past(history: pd.DataFrame, shape: tuple[int, int], used: bool) -> Array:
     """Arranges past inputs like the targets, with NaN before each start."""
     names, _, columns = _roles(history) if used else ((), (), {})

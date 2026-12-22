@@ -121,11 +121,12 @@ With several GPUs, `hub_model(..., devices="all")`
 - For Chronos-2 and Chronos-3, pass `covariates=True` to include numeric
   features. Use `known=("price",)` in `run` or `prepare` and provide prices
   through the forecast horizon with `known_at` earlier than every origin
-  where they are used. By default each target is forecast independently.
-  Set `cross_learning=True` to share information across related series
-  within each batch, or `"both"` to average that forecast with the
-  independent one. Covariates count toward `batch_size` (default 32).
-  Batch composition can affect results.
+  where they are used. Chronos also reads the features named in `past`, up
+  to the origin and without future values. By default each target is
+  forecast independently. Set `cross_learning=True` to share information
+  across related series within each batch, or `"both"` to average that
+  forecast with the independent one. Covariates count toward `batch_size`
+  (default 32). Batch composition can affect results.
 - For daily or coarser data, Chronos-3 averages in a forecast of the first
   differences of each trending series, as its own data frame method does.
 - Pass `fast=True` to use 16-bit weights and read each series once instead of

@@ -14,7 +14,7 @@ _HORIZON = 5
 
 @pytest.fixture(
     name="family",
-    params=("t0", "tirex2", "timesfm3"),
+    params=("chronos-2", "chronos-3", "t0", "tirex2", "timesfm3"),
     scope="module",
 )
 def _family(request, tmp_path_factory):

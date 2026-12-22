@@ -14,6 +14,7 @@ import pandas as pd
 from falak_ml.forecast import _chronos_source
 from falak_ml.forecast import _devices
 from falak_ml.forecast import _hub_devices
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast._types import Forecaster, ForecasterBase
 from falak_ml.forecast import _validation
 from falak_ml.forecast import chronos
@@ -112,7 +113,8 @@ class HubModel(ForecasterBase):
         block = options.get("batch_size", 1)
         if options.get("covariates"):
             # Chronos counts every covariate as one more member of a batch.
-            block = -(-block // (len(future.columns) - 1))
+            past = _pretrained_inputs.past_names(history)
+            block = -(-block // (len(future.columns) - 1 + len(past)))
         try:
             return self._pool.forecast(history, future, freq, block)
         except Exception:
