@@ -143,7 +143,7 @@ def _numbers(frame: pd.DataFrame, names: list[str]) -> np.ndarray:
 
 def _calendar(frame: pd.DataFrame, time: str) -> tuple[pd.Series, float]:
     """Reads the dates and the length of a period in days."""
-    dates = pd.to_datetime(frame[time])
+    dates = pd.to_datetime(frame[time]).dt.as_unit("ns")
     if dates.dt.tz is not None:
         dates = dates.dt.tz_localize(None)
     steps = dates.sort_values().diff().dropna() / pd.Timedelta(1, "D")

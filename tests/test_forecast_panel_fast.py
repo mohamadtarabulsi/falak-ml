@@ -34,7 +34,7 @@ def test_order_and_permutation_agree(freq):
     rng = np.random.default_rng(13)
     for count in (1, 2, 9, 31):
         dates = pd.date_range(
-            "2024-02-01", periods=rng.integers(30, 64), freq=freq
+            "2024-02-01", periods=rng.integers(30, 64), freq=freq, unit="ns"
         )
         frame = _rows(count, dates)
         frame.loc[frame.ds >= dates[-4], "y"] = np.nan

@@ -226,7 +226,9 @@ def _calibrate(
         calibrated=ready.repeat(dimension),
         factor=factors.repeat(dimension),
         n_calibration=sizes.repeat(dimension),
-        calibration_end=np.repeat(pd.to_datetime(ends), dimension),
+        calibration_end=np.repeat(
+            pd.to_datetime(ends).as_unit("ns"), dimension
+        ),
     )
     locations = target.dates[bands["calibrated"]]
     paths = _distributions.expand(locations, "sample", np.arange(samples))

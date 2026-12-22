@@ -43,7 +43,8 @@ def decode(records) -> pd.DataFrame:
     for key in _DATES:
         if not rows[key].str.fullmatch(_TIMESTAMP).all():
             raise ValueError(f"Invalid {key} timestamps")
-        rows[key] = pd.to_datetime(rows[key], format="ISO8601")
+        dates = pd.to_datetime(rows[key], format="ISO8601")
+        rows[key] = dates.dt.as_unit("ns")
     if any(rows[key].dtype != np.int64 for key in _INTEGERS):
         raise ValueError("Invalid integer forecast fields")
     for key in _REALS:

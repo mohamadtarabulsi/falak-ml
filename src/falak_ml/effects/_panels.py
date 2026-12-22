@@ -62,7 +62,7 @@ def _dates(values: pd.Series) -> pd.Series:
     """Reads dates stored as text and keeps whole numbers as they are."""
     if pd.api.types.is_integer_dtype(values):
         return values
-    dates = pd.to_datetime(values)
+    dates = pd.to_datetime(values).dt.as_unit("ns")
     if dates.dt.tz is not None:
         dates = dates.dt.tz_localize(None)
     return dates

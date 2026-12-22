@@ -15,7 +15,7 @@ def _panel():
     """Returns unsorted records with three IDs and two history lengths."""
     parts = []
     for index, count in enumerate([11, 8, 11]):
-        dates = pd.date_range(end="2024-01-11", periods=count)
+        dates = pd.date_range(end="2024-01-11", periods=count, unit="ns")
         parts.append(
             pd.DataFrame(
                 {

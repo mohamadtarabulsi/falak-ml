@@ -216,7 +216,7 @@ def _history(data: pd.DataFrame, known: tuple[str, ...]) -> pd.DataFrame:
         raise ValueError(f"No column {columns}")
     items = data["unique_id"] if "unique_id" in data else "item"
     frame = data[["ds", "y", *names]].assign(unique_id=items)
-    frame["ds"] = pd.to_datetime(frame["ds"])
+    frame["ds"] = pd.to_datetime(frame["ds"]).dt.as_unit("ns")
     frame["y"] = pd.to_numeric(frame["y"])
     if known and "known_at" not in frame:
         # Planned inputs count as known from the start unless dated.

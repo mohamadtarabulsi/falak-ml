@@ -13,7 +13,7 @@ from falak_ml.forecast import lag_transforms as lt
 
 def _daily():
     """A daily panel with release lags that cross the leap day."""
-    dates = pd.date_range("2024-02-25", periods=24)
+    dates = pd.date_range("2024-02-25", periods=24, unit="ns")
     delays = pd.to_timedelta([1, 0, 4, 0, 7, 0, 1, 0] * 3, unit="D")
     return pd.DataFrame(
         {

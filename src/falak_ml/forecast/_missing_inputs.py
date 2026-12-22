@@ -84,6 +84,12 @@ def _parsed(rows: pd.DataFrame, name: str, parse) -> pd.Series:
     return parse(rows.loc[present, name]).reindex(rows.index)
 
 
+def _releases(rows: pd.DataFrame) -> pd.Series:
+    """Reads when the inputs were known, missing where not stated."""
+    known_at = _parsed(rows, "known_at", _timestamps)
+    return pd.to_datetime(known_at).dt.as_unit("ns")
+
+
 def _aligned(source: pd.DataFrame | None, grid: pd.DataFrame) -> pd.DataFrame:
     """Puts the supplied rows on the forecast grid.
 
@@ -146,7 +152,7 @@ def find(
         given = pd.DataFrame(values).notna().any(axis=None)
         if given and "known_at" not in rows:
             raise ValueError("Missing columns: ['known_at']")
-        releases = pd.to_datetime(_parsed(rows, "known_at", _timestamps))
+        releases = _releases(rows)
         late = ~(releases < origin)
         values = {name: column.mask(late) for name, column in values.items()}
         stamp = origin - pd.Timedelta(1, "s")
@@ -209,7 +215,7 @@ def completed(config, history: pd.DataFrame, data: DataSource) -> DataSource:
         return rows
     rows = rows.assign(**values.fillna(_averages(history, names, rows)))
     if set(names) == set(config.known):
-        releases = pd.to_datetime(_parsed(rows, "known_at", _timestamps))
+        releases = _releases(rows)
         # The averages were known once the last earlier row was published.
         stamp = history["available_at"].max()
         stamps = releases.mask(blank.any(axis=1) & releases.isna(), stamp)

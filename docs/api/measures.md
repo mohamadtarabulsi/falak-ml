@@ -150,9 +150,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ResidualReport.to_components`](../../src/falak_ml/forecast/historical_errors.py#L146) | Returns one aligned residual or score series per component. |
 | [`TrialLog.add`](../../src/falak_ml/forecast/trial_log.py#L75) | Records something you tried outside the library. |
 | [`TrialLog.count`](../../src/falak_ml/forecast/trial_log.py#L101) | Counts distinct choices that could have been the final one. |
-| [`TrialLog.deflated_sharpe`](../../src/falak_ml/forecast/trial_log.py#L137) | Estimates the chance that returns reflect more than luck. |
-| [`TrialLog.overfitting`](../../src/falak_ml/forecast/trial_log.py#L168) | Estimates how often the best recorded strategy was just lucky. |
-| [`TrialLog.periods_needed`](../../src/falak_ml/forecast/trial_log.py#L149) | Estimates the history needed before deflated_sharpe is convincing. |
+| [`TrialLog.deflated_sharpe`](../../src/falak_ml/forecast/trial_log.py#L138) | Estimates the chance that returns reflect more than luck. |
+| [`TrialLog.overfitting`](../../src/falak_ml/forecast/trial_log.py#L169) | Estimates how often the best recorded strategy was just lucky. |
+| [`TrialLog.periods_needed`](../../src/falak_ml/forecast/trial_log.py#L150) | Estimates the history needed before deflated_sharpe is convincing. |
 | [`TrialLog.returns`](../../src/falak_ml/forecast/trial_log.py#L118) | Aligns the recorded net returns on the dates they share. |
 | [`TrialLog.table`](../../src/falak_ml/forecast/trial_log.py#L95) | Lists the entries in the order they were recorded. |
 | [`TrustReport.failures`](../../src/falak_ml/forecast/trust.py#L49) | Names of the failed checks. |

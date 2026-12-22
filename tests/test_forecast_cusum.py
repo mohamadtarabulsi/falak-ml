@@ -7,7 +7,7 @@ import pytest
 
 from falak_ml import forecast
 
-_DATES = pd.date_range("2025-01-01", periods=150)
+_DATES = pd.date_range("2025-01-01", periods=150, unit="ns")
 
 
 def _data(*values):

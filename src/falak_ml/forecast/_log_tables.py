@@ -84,7 +84,7 @@ def _joined(found, sizes, name: str) -> object:
     )
     values = list(itertools.chain.from_iterable(parts))
     if name in _DATES:
-        return pd.to_datetime(values, format="ISO8601")
+        return pd.to_datetime(values, format="ISO8601").as_unit("ns")
     return values
 
 

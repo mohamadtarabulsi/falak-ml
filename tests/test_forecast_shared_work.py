@@ -19,7 +19,7 @@ from falak_ml.forecast import _shared
 
 
 def _series(name, periods, late=None):
-    dates = pd.date_range(end="2025-06-30", periods=periods)
+    dates = pd.date_range(end="2025-06-30", periods=periods, unit="ns")
     rng = np.random.default_rng(periods)
     frame = pd.DataFrame(
         {

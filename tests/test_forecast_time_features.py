@@ -10,7 +10,7 @@ from falak_ml import forecast
 
 def _series(start="2024-01-01", freq="D", count=4):
     """Create a single panel with deterministic labels."""
-    dates = pd.date_range(start, periods=count, freq=freq)
+    dates = pd.date_range(start, periods=count, freq=freq, unit="ns")
     return pd.DataFrame({"ds": dates, "y": np.arange(count, dtype=float)})
 
 

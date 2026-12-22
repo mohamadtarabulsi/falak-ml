@@ -13,6 +13,7 @@ import pytest
 
 from falak_ml import forecast
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _ragged
 
 _DAYS = pd.date_range("2024-01-01", periods=4, unit="ns")
@@ -71,3 +72,12 @@ def test_an_unknown_label_gets_no_code_and_no_warning():
         codes = _ragged.coded(labels, ["north", "south"])
     assert codes.tolist() == [1, 0, -1]
     assert codes.dtype == np.int8
+
+
+def test_dates_get_one_type_wherever_they_come_from():
+    pytest.importorskip("pyarrow")
+    days = pd.Series(_DAYS)
+    for kind in ("datetime64[s]", "datetime64[us]", "timestamp[us][pyarrow]"):
+        dates, note = _messy_text.dates(days.astype(kind))
+        assert (dates.dtype, note) == (days.dtype, None)
+        assert dates.equals(days)

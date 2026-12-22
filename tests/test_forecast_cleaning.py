@@ -23,7 +23,7 @@ def _sales(count=6, days=200, seed=0):
             pd.DataFrame(
                 {
                     "unique_id": f"s{index:02}",
-                    "ds": pd.date_range(_START, periods=days),
+                    "ds": pd.date_range(_START, periods=days, unit="ns"),
                     "y": level * shape * rng.lognormal(0, 0.1, days),
                 }
             )

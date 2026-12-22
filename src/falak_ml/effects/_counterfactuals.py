@@ -138,6 +138,7 @@ def _forecast(case: Case, recipe: abc.Callable) -> Line:
     dates, step = case.dates, _panels.frequency(case.dates)
     if not isinstance(step, str):  # Models need dates, and only order matters.
         dates, step = pd.date_range("2001-01-01", periods=len(dates)), "D"
+        dates = dates.as_unit("ns")
     frame = pd.DataFrame({"unique_id": "series", "ds": dates})
     past = frame[: case.start].assign(y=case.target[: case.start])
     future = frame[case.start :].reset_index(drop=True)

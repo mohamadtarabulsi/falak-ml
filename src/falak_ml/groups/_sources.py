@@ -99,7 +99,8 @@ def _times(values: pd.Series) -> pd.Series:
             return _messy_text.dates(values)[0]
         except ValueError:
             pass  # Text with several time zones is read below.
-    return pd.to_datetime(values, utc=True).dt.tz_localize(None)
+    dates = pd.to_datetime(values, utc=True).dt.tz_localize(None)
+    return dates.dt.as_unit("ns")
 
 
 def _long(frame: pd.DataFrame, source: Source) -> pd.DataFrame:

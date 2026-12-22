@@ -9,7 +9,7 @@ from falak_ml import forecast
 
 
 def _series(start: str, periods: int = 4, freq: str = "D") -> pd.DataFrame:
-    dates = pd.date_range(start, periods=periods, freq=freq)
+    dates = pd.date_range(start, periods=periods, freq=freq, unit="ns")
     return pd.DataFrame({"ds": dates, "y": np.arange(periods, dtype=float)})
 
 

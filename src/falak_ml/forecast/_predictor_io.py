@@ -56,7 +56,8 @@ def _frame(table: dict) -> pd.DataFrame:
     if frame.empty or frame.columns.has_duplicates:
         raise ValueError("Invalid predictor table")
     for name in table["timestamps"]:
-        frame[name] = pd.to_datetime(frame[name], format="ISO8601")
+        dates = pd.to_datetime(frame[name], format="ISO8601")
+        frame[name] = dates.dt.as_unit("ns")
     return frame
 
 

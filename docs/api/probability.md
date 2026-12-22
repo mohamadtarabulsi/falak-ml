@@ -23,7 +23,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`boosted_quantiles`](../../src/falak_ml/forecast/boosted_distribution.py#L269) | Learns all quantiles or Gaussian parameters in a single native fit. |
 | [`boosted_samples`](../../src/falak_ml/forecast/boosted_distribution.py#L308) | Draws independent marginal samples using boosted_quantiles options. |
 | [`calibrate_classification`](../../src/falak_ml/forecast/classification_calibration.py#L182) | Recalibrates model probabilities from released out-of-sample forecasts. |
-| [`calibrate_joint_intervals`](../../src/falak_ml/forecast/joint_intervals.py#L238) | Calibrates a simultaneous forecast region and draws empirical paths. |
+| [`calibrate_joint_intervals`](../../src/falak_ml/forecast/joint_intervals.py#L240) | Calibrates a simultaneous forecast region and draws empirical paths. |
 | [`ClassificationReplay`](../../src/falak_ml/forecast/classification_calibration.py#L22) | Contains released forecasts and comparable evaluations on those rows. |
 | [`conformalized_quantiles`](../../src/falak_ml/forecast/cqr.py#L143) | Applies split conformalized quantile regression to forecast bands. |
 | [`direction_probabilities`](../../src/falak_ml/forecast/distribution.py#L82) | Computes down, flat and up frequencies for each set of samples. |

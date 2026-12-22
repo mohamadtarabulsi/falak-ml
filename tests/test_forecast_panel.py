@@ -406,7 +406,9 @@ def test_random_delays_match_period_scan(freq: str) -> None:
 @pytest.mark.parametrize("zone", [None, "America/New_York", "Asia/Kathmandu"])
 def test_typed_calendar_in_utc(zone: str | None) -> None:
     """UTC hours stay distinct across a repeated local daylight saving hour."""
-    utc = pd.date_range("2024-11-03 04:00", periods=5, freq="h", tz="UTC")
+    utc = pd.date_range(
+        "2024-11-03 04:00", periods=5, freq="h", tz="UTC", unit="ns"
+    )
     dates = utc.tz_convert(zone).as_unit("us")
     source = pd.DataFrame({"ds": dates, "y": range(5)})
     actual = panel.prepare(source, freq="h").frame["ds"]

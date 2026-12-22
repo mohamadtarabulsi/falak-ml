@@ -374,7 +374,7 @@ def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
         ValueError: If no single format reads every entry.
     """
     if pd.api.types.is_datetime64_any_dtype(values):
-        return values, None
+        return pd.to_datetime(values).dt.as_unit("ns"), None
     text = _entries(values)
     given = text[~is_blank(values)]
     unique = pd.Series(given.unique())
@@ -410,4 +410,6 @@ def local_days(values: pd.Series) -> pd.Series | None:
         return days if (days == days.dt.normalize()).all() else None
     text = values.astype(str).str.strip()
     days = text.str.extract(_MIDNIGHT, expand=False)
-    return None if days.isna().any() else pd.to_datetime(days)
+    if days.isna().any():
+        return None
+    return pd.to_datetime(days).dt.as_unit("ns")
