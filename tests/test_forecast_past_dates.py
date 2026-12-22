@@ -109,3 +109,22 @@ def test_numbers_of_weeks_need_a_date(name, first):
     message = f"{name} holds numbers of weeks, such as {first + 7}"
     with pytest.raises(ValueError, match=message):
         check_forecasts(log, date=name)
+
+
+def test_points_between_thousands_beside_dates_with_points(tmp_path):
+    days = _days(items="AB")
+    plan = _plan(days, "2025-07-01", "2025-07-31")
+    plan["Forecast"] += 50
+    days["Date"] = days["Date"].dt.strftime("%d.%m.%Y")
+    days["Sales"] = [f"{value:,}".replace(",", ".") for value in days["Sales"]]
+    days.to_csv(tmp_path / "ist.csv", sep=";", index=False)
+    check = check_forecasts(plan, tmp_path / "ist.csv")
+    assert check.table.loc[0, "mae"] == 50
+    entry = days["Sales"].iloc[-1]
+    whole = entry.replace(".", "")
+    assert f"Read {entry} in Sales as {whole}" in _notes(check)
+    # Kilograms can have three digits after the point too.
+    days["Sales"] = days["Sales"].where(days.index != 5, "1.25")
+    days.to_csv(tmp_path / "kg.csv", sep=";", index=False)
+    check = check_forecasts(plan, tmp_path / "kg.csv")
+    assert check.rows["actual"].max() < 2

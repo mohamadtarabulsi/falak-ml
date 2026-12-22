@@ -57,6 +57,7 @@ def read_forecasts(
 ) -> pd.DataFrame:
     """Reads one row per forecast, melting several forecast columns."""
     names = found.names
+    frame = columns.grouped(frame, found, notes)
     table = pd.DataFrame(
         {
             "item": columns.labels(frame, found.items),
@@ -93,6 +94,7 @@ def read_actuals(
 ) -> pd.DataFrame:
     """Reads one row per outcome from a table of its own."""
     names = found.names
+    frame = columns.grouped(frame, found, notes)
     table = pd.DataFrame(
         {
             "item": columns.labels(frame, found.items),

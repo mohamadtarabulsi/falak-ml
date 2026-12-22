@@ -57,6 +57,8 @@ _SIDE = (
     r"(?: (\d\d))?"
 )
 _PERCENTILE = r"(?:.* )?[pq] ?(\d\d?)"
+_DOTTED = r"\s*\d{1,2}\.\d{1,2}\.\d{2,4}(?:\s.*)?"
+_GROUPED = r"\s*-?[1-9]\d{0,2}(?:\.\d{3})+\s*"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -283,6 +285,39 @@ def labels(frame: pd.DataFrame, names: tuple[str, ...]) -> pd.Series:
     for part in parts[1:]:
         joined = joined + " / " + part
     return joined
+
+
+def grouped(
+    frame: pd.DataFrame, found: Columns, notes: list[str]
+) -> pd.DataFrame:
+    """Reads 1.575 as 1575 in a table with dates such as 31.01.2025.
+
+    Args:
+        frame: Table as it was read.
+        found: Its columns.
+        notes: Receives a sentence about each column that this changes.
+    """
+    dated = frame[found.names["date"]].dropna().astype(str)
+    if not dated.str.fullmatch(_DOTTED).all():
+        return frame
+    parts = ("forecast", "actual", "lower", "upper")
+    kept = {part: found.names[part] for part in parts if part in found.names}
+    for name in _given(kept):
+        values = frame[name]
+        if values.dtype.kind != "O":
+            continue
+        given = values[~_messy_text.is_blank(values)].astype(str)
+        long = given[given.str.fullmatch(_GROUPED)]
+        short = given.str.fullmatch(r"\s*-?\d{1,3}\s*")
+        if len(long) and len(long) + short.sum() == len(given):
+            read = given.str.replace(".", "").reindex(frame.index)
+            frame = frame.assign(**{name: read})
+            entry = long.iloc[-1]
+            notes.append(
+                f"Read {entry} in {name} as {read[long.index[-1]]}, since the "
+                "dates are written with points too"
+            )
+    return frame
 
 
 def numbers(frame: pd.DataFrame, name: str, notes: list[str]) -> pd.Series:
