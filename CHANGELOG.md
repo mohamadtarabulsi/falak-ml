@@ -48,6 +48,8 @@
   12], 1, 0) for last month and the same month last year.
 - covariate_regression(lags=[1, 7]) now works without a covariate table. Its
   predict trains every lead on the same rows, like multi_models=True in Darts.
+- The model card command now says which files the run folder must hold when the
+  folder is missing.
 
 ## 0.7.0
 
