@@ -106,7 +106,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StaggeredPredictor`](../../src/falak_ml/forecast/staggered_predictor.py#L122) | Trains a separate predictor at every distinct final forecast origin. |
 | [`StaggeredQuantiles`](../../src/falak_ml/forecast/staggered_quantiles.py#L130) | Ranges of a StaggeredPredictor, one search for each last date. |
 | [`TrainingBudget`](../../src/falak_ml/forecast/training_budget.py#L17) | Limits the size of each estimator's training design. |
-| [`tune`](../../src/falak_ml/forecast/tuning.py#L212) | Selects a single model, then refits it at each held-out origin. |
+| [`tune`](../../src/falak_ml/forecast/tuning.py#L213) | Selects a single model, then refits it at each held-out origin. |
 | [`tune_portfolio`](../../src/falak_ml/forecast/predictor_portfolio.py#L116) | Tunes separate model families before fitting a validation blend. |
 | [`tune_predictor`](../../src/falak_ml/forecast/predictor_tuning.py#L110) | Tunes recipes using the template's feature roles and loss. |
 | [`TuningResult`](../../src/falak_ml/forecast/tuning.py#L29) | Model selection and performance on later forecast origins. |
@@ -199,7 +199,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PredictorStore.evaluate_intervals`](../../src/falak_ml/forecast/_predictor_ranges.py#L127) | Scores coverage, width and misses per model on one new horizon. |
 | [`PredictorStore.evaluate_panel`](../../src/falak_ml/forecast/_predictor_reports.py#L306) | Scores independent panel predictions with the configured objective. |
 | [`PredictorStore.evaluate_quantiles`](../../src/falak_ml/forecast/_predictor_ranges.py#L112) | Scores each model's calibrated quantiles on one new horizon. |
-| [`PredictorStore.failed_models`](../../src/falak_ml/forecast/_predictor_reports.py#L160) | Lists skipped validation candidates and the model errors raised. |
+| [`PredictorStore.failed_models`](../../src/falak_ml/forecast/_predictor_reports.py#L160) | Lists candidates that failed or ran out of time, with the reason. |
 | [`PredictorStore.fallback_report`](../../src/falak_ml/forecast/_predictor_reports.py#L148) | Shows how much accuracy the backup model for missing inputs costs. |
 | [`PredictorStore.feature_importance`](../../src/falak_ml/forecast/_predictor_reports.py#L243) | Measures held-out loss increases for a frozen candidate or blend. |
 | [`PredictorStore.filled`](../../src/falak_ml/forecast/_predictor_reports.py#L66) | Returns the values that max_gap placed in the current history. |

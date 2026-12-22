@@ -251,17 +251,17 @@ class Predictor(
                 and origin pairs. Replaces windows and step. Each horizon must
                 end before the reserved calibration period.
             step: Distance between adjacent origins, defaulting to horizon.
-            calibration_windows: Number of disjoint horizon blocks reserved
-                after selection to calibrate intervals and quantiles. Each
-                block refits all completed models outside the search budget.
+            calibration_windows: Horizon blocks reserved after selection to
+                calibrate intervals and quantiles. Each refits all models.
             ensemble_size: Maximum greedy blend iterations, or one to deploy
                 a single model.
             prefer: Candidate to keep unless the blend beats it with 90%
                 confidence over at least three dates. Set by pretrained presets.
             weights: Your own blend, such as {"ridge": 0.7, "naive": 0.3}.
                 Every candidate is still scored on past dates.
-            time_limit: Seconds for validation. A running trial can finish.
-                With a limit, presets try quick models first.
+            time_limit: Seconds for the whole fit. The first model always
+                finishes. A later one that runs out is in failed_models. With
+                a limit, presets try quick models first.
             patience: Stop after this many trials without improvement.
             keep: "all" trains every candidate for use, and "blend" only
                 those in the blend, which is faster. The leaderboard shows

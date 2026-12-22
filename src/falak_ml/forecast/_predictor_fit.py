@@ -220,9 +220,13 @@ def _backtests(
     timings=None,
     stage="validation_seconds",
     refit=True,
+    budget=None,
+    later=0,
 ):
     """Evaluates each recipe using only the releases at each origin."""
-    runs = _validation_runs.Runs(config, history, windows, step, cutoffs, refit)
+    runs = _validation_runs.Runs(
+        config, history, windows, step, cutoffs, refit, budget, later
+    )
     with contextlib.closing(runs):
         return runs.score(lineup, timings, stage)
 
@@ -271,7 +275,14 @@ def compare(
     prefer = _preferred.settle(prefer, candidates, preset, stages, weights)
     timings = {}
     runs = _validation_runs.Runs(
-        config, prefix, windows, step, cutoffs, validation_refit
+        config,
+        prefix,
+        windows,
+        step,
+        cutoffs,
+        validation_refit,
+        budget,
+        calibration_windows,
     )
     validate = functools.partial(runs.score, timings=timings)
     objective = config.objective
@@ -284,6 +295,8 @@ def compare(
             None,
             timings=timings,
             refit=validation_refit,
+            budget=budget,
+            later=calibration_windows,
         )
         validate = _target_choice.Choice(validate, past, objective, candidates)
     failures = errors.policy(on_error)
@@ -310,7 +323,7 @@ def compare(
         budget.report,
         calibration_windows,
         timings,
-        failures,
+        budget.failures(failures),
         ended,
     )
     return dataclasses.replace(state, stages=records, choice=choice)

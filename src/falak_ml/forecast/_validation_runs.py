@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Backtest the candidates of a predictor, slow ones side by side."""
 
+import multiprocessing
 import time
 
 import pandas as pd
@@ -21,13 +22,29 @@ from falak_ml.forecast.regression import _Regression
 
 
 class Runs:
-    """Backtests of one history, in the order in which they were started."""
+    """Backtests of one history, in the order in which they were started.
 
-    def __init__(self, config, history, windows, step, cutoffs, refit):
+    With a budget, a candidate raises Unfinished when its time is over. The
+    argument later counts the calibration windows that follow the search.
+    """
+
+    def __init__(
+        self,
+        config,
+        history,
+        windows,
+        step,
+        cutoffs,
+        refit,
+        budget=None,
+        later=0,
+    ):
         self._config = config
         self._history = history
         self._schedule = dict(windows=windows, step=step, cutoffs=cutoffs)
         self._refit = refit
+        self._budget = budget
+        self._later = later
         self._started = {}
         self._ahead = None
 
@@ -71,20 +88,57 @@ class Runs:
         if self._ahead is not None:
             self._started = plans
 
+    def _left(self, done: int, total: int) -> float | None:
+        """Returns the seconds left, or stops a candidate that has none."""
+        left = None if self._budget is None else self._budget.left()
+        if done and left is not None and left <= 0:
+            raise errors.Unfinished(done, total)
+        return left
+
+    def _count(self, model, plan) -> None:
+        """Counts the fits for validation and those that follow the search."""
+        if self._budget is not None:
+            # A local model trains when it forecasts, not in the final fit.
+            final = isinstance(model, (_Regression, _Neural))
+            self._budget.fits += plan.dates or len(plan.calls)
+            self._budget.later = self._later + final
+
+    def _here(self, plan) -> list:
+        """Makes the calls of a candidate in this process."""
+        results = []
+        for call in plan.calls:
+            if results:
+                self._left(len(results), len(plan.calls))
+            results.append(call())
+        return results
+
+    def _elsewhere(self, plan, first) -> tuple[list, float]:
+        """Waits for the calls of a candidate that other processes make."""
+        results, seconds, total = [], 0.0, len(plan.calls)
+        for index in range(first, first + total):
+            self._ahead.wait(self._left(len(results), total))
+            try:
+                result, spent = self._ahead.take(index)
+            except multiprocessing.TimeoutError as error:
+                raise errors.Unfinished(len(results), total) from error
+            results.append(result)
+            seconds += spent
+        return results, seconds
+
     def take(self, name: str, model) -> tuple[pd.DataFrame, float]:
         """Returns a candidate's rows and the seconds of work behind them."""
         start = time.perf_counter()
         if name not in self._started:
-            rows = self._plan(model).run()
+            plan = self._plan(model)
+            self._count(model, plan)
+            rows = plan.finish(self._here(plan))
             return rows, time.perf_counter() - start
         plan, first, seconds = self._started.pop(name)
-        results = []
-        for index in range(first, first + len(plan.calls)):
-            result, spent = self._ahead.take(index)
-            results.append(result)
-            seconds += spent
+        self._count(model, plan)
+        results, spent = self._elsewhere(plan, first)
         start = time.perf_counter()
-        return plan.finish(results), seconds + time.perf_counter() - start
+        rows = plan.finish(results)
+        return rows, seconds + spent + time.perf_counter() - start
 
     def score(
         self, lineup: dict, timings=None, stage: str = "validation_seconds"

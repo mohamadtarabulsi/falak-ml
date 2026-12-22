@@ -9,7 +9,14 @@ import pandas as pd
 _ACTIVE = contextvars.ContextVar("capture_estimator_errors", default=False)
 _PLACE = contextvars.ContextVar("place_of_candidate", default=None)
 _COLUMNS = ("model", "stage", "error", "message")
-_STAGES = ("fit", "predict", "forecast", "transform", "refit")
+_STAGES = (
+    "fit",
+    "predict",
+    "forecast",
+    "transform",
+    "refit",
+    "validation",
+)
 
 
 class EstimatorFailure(Exception):
@@ -23,6 +30,17 @@ class EstimatorFailure(Exception):
             "message": message,
         }
         super().__init__(message)
+
+
+class Unfinished(EstimatorFailure):
+    """A model that was still in validation when the time was over."""
+
+    def __init__(self, done, total):
+        reason = (
+            f"time_limit was over after {done} of {total} validation steps. "
+            "Allow more time or exclude this model"
+        )
+        super().__init__("validation", TimeoutError(reason))
 
 
 def call(stage, function, *args, **kwargs):

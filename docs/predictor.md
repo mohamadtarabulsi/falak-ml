@@ -193,6 +193,7 @@ a series that keeps growing. So with the default candidates, Falak also lets
 each pooled model learn the change since the last known value. It tries that on
 the first validation date and, if the loss is lower there, on every date. The
 change is used only when it lowers the loss by at least 3% over all dates.
+If a [time limit](#set-a-time-limit) ends this trial, the model keeps the value.
 `fit_summary()` then names the model with "on changes".
 
 ```python
@@ -246,6 +247,20 @@ candidate succeeds, a check of the shared data fails, the metric or a setting
 raises an error, or a model with a weight fails during calibration or the
 final fit. A predictor that was fitted before then keeps its last state.
 If no candidate succeeds, the error lists each one with its reason.
+
+## Set a time limit
+
+`fit(..., time_limit=60)` aims to end after about 60 seconds. Candidates run in
+order until the time is over. The one that is still running is dropped and
+listed in `failed_models()`. The forecasts equal those of a fit with only the
+finished candidates. `search_report` counts them.
+
+The first candidate always finishes, however long it takes, so put a quick one
+first when you pass `models`. Falak looks at the clock between fits, so one long
+fit can still end late. Reading and checking the data comes on top.
+
+Part of the time is kept back for calibration and the final fit. It is estimated
+from the time that the finished candidates took.
 
 ## Choose how often to retrain
 

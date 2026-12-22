@@ -220,6 +220,10 @@
   day.
 - `ets` tries again with slower changes when a multiplicative structure reaches
   zero, instead of stopping the run.
+- `time_limit` in `Predictor.fit` and `tune_predictor` now covers the whole fit.
+  A model that is still running is dropped, and time is kept for calibration and
+  the final fit. A warning and `failed_models()` name what was left out. A limit
+  of 20 seconds took 52 before and takes 19 now.
 
 ## 0.7.0
 

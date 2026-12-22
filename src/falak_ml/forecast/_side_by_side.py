@@ -91,13 +91,16 @@ class Ahead:
     def __init__(self, calls: list[abc.Callable[[], Any]], count: int):
         self._calls = calls
         self._next = 0
-        self._outcomes = joblib.Parallel(
+        self._parallel = joblib.Parallel(
             count,
             backend="loky",
             return_as="generator",
             max_nbytes=None,
             idle_worker_timeout=_IDLE,
-        )(joblib.delayed(_attempt)(call) for call in calls)
+        )
+        self._outcomes = self._parallel(
+            joblib.delayed(_attempt)(call) for call in calls
+        )
         self._seen = {}
 
     def _outcome(self, index: int) -> _Outcome:
@@ -114,6 +117,13 @@ class Ahead:
             ):
                 return _Outcome(0.0)
         return outcome
+
+    def wait(self, seconds: float | None) -> None:
+        """Limits how long the next take waits before a TimeoutError.
+
+        The error ends all processes, whatever they are doing.
+        """
+        self._parallel.timeout = seconds
 
     def take(self, index: int) -> tuple[Any, float]:
         """Returns the result of a call and its seconds of work.

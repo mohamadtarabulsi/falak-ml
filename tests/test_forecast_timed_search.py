@@ -56,15 +56,15 @@ def test_generous_limit_changes_nothing(preset, tmp_path):
 
 
 def test_limit_reaches_pooled_models_before_slow_searches(monkeypatch):
-    # The clock moves by one second per model, so five models fit.
+    # The clock moves by one second per look, so five models fit.
     clock = itertools.count()
     monkeypatch.setattr(_budget, "perf_counter", clock.__next__)
     with pytest.warns(
         UserWarning,
-        match="after 5 seconds. Not tried: dynamic_theta, extra_trees, "
+        match="after 9 seconds. Not tried: dynamic_theta, extra_trees, "
         "auto_ets. Raise time_limit",
     ) as caught:
-        fit = _fit(time_limit=5)
+        fit = _fit(time_limit=11)
     assert len(caught) == 1 and caught[0].filename == __file__
     pooled = ("ridge", "hist_boosting", "direct_ridge")
     assert fit.model_names == ("naive", "seasonal", *pooled, "ensemble")

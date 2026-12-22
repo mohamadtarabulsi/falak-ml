@@ -139,10 +139,12 @@ two seasons, fits the shortest series. Choose `season_length` accordingly.
   `differences=False` and use candidates compatible with the template's
   feature roles. A callable taking an Optuna trial can also return one
   compatible recipe. An invalid trial raises immediately.
-- `trials` limits the total across all families. `time_limit` in seconds and
-  `patience` in consecutive trials without improvement stop the search between
-  trials. The first trial runs even on a short budget. Calibration and the
-  final fit can extend the total runtime.
+- `trials` limits the total across all families. `patience` stops the search
+  after that many trials in a row without improvement.
+- `time_limit` in seconds covers the search, the calibration and the final fit.
+  A trial that is still running when the time is over is dropped and listed in
+  `result.failures`. The first trial runs even on a short budget. The clock is
+  read between fits, so one long fit can still end late.
 - `result.parameters` records the settings by trial. For the first example,
   `search.replay(result.best_params)` rebuilds the winning recipe. Retain
   the training input, release dates and validation settings to repeat the fit.

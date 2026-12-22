@@ -158,7 +158,7 @@ class Reports(_predictor_ranges.Ranges):
         return _fallback_report.build(self._config, self._state, confidence)
 
     def failed_models(self) -> pd.DataFrame:
-        """Lists skipped validation candidates and the model errors raised."""
+        """Lists candidates that failed or ran out of time, with the reason."""
         return errors.report(self._state.failures)
 
     def fit_summary(self) -> pd.DataFrame:

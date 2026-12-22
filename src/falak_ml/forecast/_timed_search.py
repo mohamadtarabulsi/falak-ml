@@ -39,11 +39,15 @@ def _quick_first(candidates: dict) -> dict:
 def _warn(budget, untried: list[str]) -> None:
     """Names the models that the time limit left out of the comparison."""
     report = budget.report
-    if untried and report is not None and report.stopped_by == "time_limit":
-        names = ", ".join(untried)
+    if report is None or report.stopped_by != "time_limit":
+        return
+    left = {"Not finished: ": budget.unfinished, "Not tried: ": untried}
+    names = [word + ", ".join(some) for word, some in left.items() if some]
+    if names:
+        words = ". ".join(names)
         warnings.warn(
             f"time_limit ended the comparison after {report.elapsed:.0f} "
-            f"seconds. Not tried: {names}. Raise time_limit to include them",
+            f"seconds. {words}. Raise time_limit to include them",
             stacklevel=_callers.depth(),
         )
 
@@ -64,7 +68,7 @@ def evaluate(budget, candidates, validate, objective, failures, preset: bool):
     rows = budget.evaluate(
         lineup, validate, objective.leaderboard, failures=failures
     )
-    tried = {*rows["model"].unique(), *(failures or ())}
+    tried = {*rows["model"].unique(), *(failures or ()), *budget.unfinished}
     _warn(budget, [name for name in lineup if name not in tried])
     if lineup is candidates:
         return rows

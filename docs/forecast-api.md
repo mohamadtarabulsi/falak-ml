@@ -31,7 +31,7 @@ See the [end-to-end example](predictor.md) for the training, evaluation, predict
 | [`evaluate_intervals`](../src/falak_ml/forecast/_predictor_ranges.py#L127) | Scores coverage, width and misses per model on one new horizon. |
 | [`evaluate_panel`](../src/falak_ml/forecast/_predictor_reports.py#L306) | Scores independent panel predictions with the configured objective. |
 | [`evaluate_quantiles`](../src/falak_ml/forecast/_predictor_ranges.py#L112) | Scores each model's calibrated quantiles on one new horizon. |
-| [`failed_models`](../src/falak_ml/forecast/_predictor_reports.py#L160) | Lists skipped validation candidates and the model errors raised. |
+| [`failed_models`](../src/falak_ml/forecast/_predictor_reports.py#L160) | Lists candidates that failed or ran out of time, with the reason. |
 | [`fallback_report`](../src/falak_ml/forecast/_predictor_reports.py#L148) | Shows how much accuracy the backup model for missing inputs costs. |
 | [`feature_importance`](../src/falak_ml/forecast/_predictor_reports.py#L243) | Measures held-out loss increases for a frozen candidate or blend. |
 | [`filled`](../src/falak_ml/forecast/_predictor_reports.py#L66) | Returns the values that max_gap placed in the current history. |

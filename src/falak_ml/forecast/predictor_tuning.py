@@ -164,7 +164,9 @@ def tune_predictor(
         calibration_windows: Reserve this many final nonoverlapping horizon
             blocks for the winner's calibration, outside model selection.
         patience: Stop after this many consecutive non-improving trials.
-        time_limit: Soft validation budget in seconds, checked between trials.
+        time_limit: Seconds for the search, the calibration and the final fit.
+            The first trial always finishes. A later one that runs out of time
+            is dropped and listed in failures.
 
     Returns:
         Completed trial scores and a new Predictor fitted for deployment.
@@ -191,7 +193,9 @@ def tune_predictor(
         requirements = minimum.Requirements(None, preset, exclude, on_error)
     _tuning_trials.validate(suggest, sampler_factory, on_trial)
     failures = errors.policy(on_error)
-    budget = _budget.Budget(time_limit, patience, config.objective.keys)
+    budget = _budget.Budget(
+        time_limit, patience, config.objective.keys, single=True
+    )
     if isinstance(windows, tuple):
         raise ValueError("Staged windows require Predictor.fit")
     history, windows, step, cutoffs, _ = splits.schedule(
@@ -264,6 +268,8 @@ def tune_predictor(
             cutoffs=cutoffs,
             timings=timings,
             refit=validation_refit,
+            budget=budget,
+            later=calibration_windows,
         )
         board = objective.leaderboard(rows)
         score = tuple(board[key].item() for key in objective.keys)
@@ -300,7 +306,7 @@ def tune_predictor(
         budget.report,
         calibration_windows,
         {winner: timings[winner]},
-        failures,
+        budget.failures(failures),
     )
     if calibration_windows:
         calibration.check(state, config.horizon)

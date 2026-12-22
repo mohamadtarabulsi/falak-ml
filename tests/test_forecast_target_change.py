@@ -278,8 +278,14 @@ def test_choice_stops_early_without_a_promising_change():
     assert not chosen["seasonal"] and len(trial.calls) == 1
 
 
-def test_a_failed_change_leaves_the_working_model():
-    failure = errors.EstimatorFailure("fit", ValueError("no changes"))
+@pytest.mark.parametrize(
+    "failure",
+    [
+        errors.EstimatorFailure("fit", ValueError("no changes")),
+        errors.Unfinished(1, 3),
+    ],
+)
+def test_a_failed_change_leaves_the_working_model(failure):
     trial = _Trial({"ridge": ((1, 1), (0, 0))}, failure=failure)
     rows, chosen = trial.choice({"ridge": _ridge()}, dates=2)
     assert not chosen["ridge"] and (rows["prediction"] == 101).all()
