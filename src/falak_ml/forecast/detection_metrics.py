@@ -26,7 +26,7 @@ def _flags(values: pd.Series) -> np.ndarray:
     """Accepts explicit boolean flags and missing decisions."""
     if not values.dropna().map(lambda x: isinstance(x, (bool, np.bool_))).all():
         raise ValueError("Expected boolean anomaly flags")
-    return values.to_numpy(dtype=bool, na_value=False)
+    return values.eq(True).to_numpy(dtype=bool, na_value=False)
 
 
 def _ratio(numerator: int, denominator: int) -> float:

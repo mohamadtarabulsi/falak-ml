@@ -50,6 +50,7 @@ class Groups:
 
     def highest(self, values) -> np.ndarray:
         """Returns the largest value before each row, or -inf at the start."""
+        values = np.asarray(values, dtype=float)
         values = np.nan_to_num(values, nan=-np.inf, posinf=np.inf)
         return (
             self._split(values)
