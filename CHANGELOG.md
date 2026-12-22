@@ -215,6 +215,9 @@
 - `ets` and `auto_ets` start each season at its average over all cycles and let
   a trend change more slowly, so hourly forecasts no longer explode. Models
   saved by 0.7.0 forecast as before. Pass `legacy=True` for the old start.
+- `auto_ets` picks a structure with multiplicative errors only if they stay
+  below a quarter of the forecast. Values near zero at night no longer spoil the
+  day.
 
 ## 0.7.0
 

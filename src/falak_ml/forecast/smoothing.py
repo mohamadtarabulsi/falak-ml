@@ -17,6 +17,8 @@ from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 _INVALID = 1e100
+# Four standard deviations of a relative error must fit above zero.
+_WIDEST = 0.25
 
 # Codes of the error, trend and season, each with whether the trend is damped.
 _FORMS = {
@@ -76,10 +78,18 @@ def _local(method: abc.Callable) -> Forecaster:
 
 
 def _search(
-    values: list[float], horizon: int, candidates: abc.Iterable, skip: int
+    values: list[float],
+    horizon: int,
+    candidates: abc.Iterable,
+    skip: int,
+    widest: float,
 ) -> tuple | None:
-    """Returns the rollout, coefficients and path with the best criterion."""
-    best, selected = math.inf, None
+    """Returns the rollout, coefficients and path with the best criterion.
+
+    A model whose relative errors have a standard deviation above widest only
+    wins if there is no other.
+    """
+    best, selected = (True, math.inf), None
     size = len(values) - skip
     for update, initial, bounds in candidates:
         # All models score exactly the same observations. Initialization is
@@ -105,14 +115,18 @@ def _search(
         )
         for params in (np.asarray(initial), result.x):
             score = objective(params) + penalty
-            if score >= min(best, _INVALID):
+            if score >= _INVALID:
                 continue
             try:
-                _, _, future = update(values, params.tolist(), horizon)
+                loss, adjustment, future = update(
+                    values, params.tolist(), horizon, skip
+                )
             except (ArithmeticError, ValueError):
                 continue
-            if all(math.isfinite(value) for value in future):
-                best = score
+            # Only relative errors come with an adjustment.
+            wide = adjustment != 0 and loss > size * widest**2
+            if (wide, score) < best and all(map(math.isfinite, future)):
+                best = wide, score
                 selected = update, params.tolist(), future
     return selected
 
@@ -142,7 +156,8 @@ def _fit(
             (functools.partial(update, start=start), *settings)
             for update, *settings in candidates
         )
-    selected = _search(values, horizon, candidates, skip)
+    widest = _WIDEST if average else math.inf
+    selected = _search(values, horizon, candidates, skip, widest)
     if selected is None:
         raise _per_series.NoFitError("No valid smoothing model.")
     update, params, future = selected

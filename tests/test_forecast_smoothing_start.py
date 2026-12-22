@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Tests the first states of ETS models and files that older versions saved."""
+"""Tests how ETS models start, compare their errors and open older files."""
+
+# pylint: disable=protected-access
 
 import numpy as np
 import pandas as pd
@@ -9,6 +11,7 @@ from falak_ml import forecast
 from falak_ml.forecast import _innovations
 from falak_ml.forecast import _local_distributions
 from falak_ml.forecast import _local_recipes
+from falak_ml.forecast import smoothing
 
 _SALES = [12.0, 7, 9, 15, 13, 8, 10, 17, 15, 9, 11, 19, 16, 10, 13, 21]
 
@@ -108,6 +111,72 @@ def test_morning_rise_is_no_trend():
     values = 100 + 30 * np.sin(2 * np.pi * hours / 24) + noise
     result = _future(forecast.ets(), values, 48)
     assert values.min() < result.min() and result.max() < values.max()
+
+
+def _model(size, loss, adjustment):
+    """Makes a model with fixed errors that forecasts its own loss."""
+
+    def rollout(values, params, horizon, skip):
+        """Ignores the observations and coefficients."""
+        del values, params, skip
+        return loss, adjustment, [loss] * horizon
+
+    return rollout, [0.5] * size, [(0, 1)] * size
+
+
+@pytest.mark.parametrize(
+    ("models", "expected"),
+    [
+        # Ten errors with a spread of 0.3 reach below zero, 0.2 do not.
+        ([(1, 0.9, -50.0), (1, 0.5, 0.0)], 0.5),
+        ([(1, 0.5, 0.0), (1, 0.4, -50.0)], 0.4),
+        ([(1, 0.9, -50.0)], 0.9),
+        # Additive errors have no such limit.
+        ([(1, 0.9, 0.0), (3, 0.6, 0.0)], 0.9),
+    ],
+)
+def test_wide_relative_errors_come_last(models, expected):
+    """Relative errors above the limit only win without another model."""
+    candidates = [_model(*model) for model in models]
+    _, _, future = smoothing._search([1.0] * 11, 2, candidates, 1, 0.25)
+    assert future == [expected] * 2
+
+
+def _selected(values, period):
+    """Lets an additive and a relative error compete for one cycle ahead."""
+    candidates = [
+        _innovations.ets_candidate(code, period, False)
+        for code in ("ANA", "MNM")
+    ]
+    return smoothing._fit(values, period, candidates, period, average=True)
+
+
+@pytest.mark.parametrize("seed", [0, 2])
+def test_noisy_nights_keep_the_days(seed):
+    """Sales near zero at night must not decide the forecast of the day."""
+    rng = np.random.default_rng(seed)
+    hours = np.arange(24 * 12)
+    day = (hours % 24 >= 7) & (hours % 24 < 21)
+    noise = np.zeros(hours.size)
+    for hour in range(1, hours.size):
+        shock = rng.normal(0, 0.06 if day[hour] else 0.48)
+        noise[hour] = 0.8 * noise[hour - 1] + shock
+    level = np.where(day, 1000.0, 30.0)
+    values = level * np.exp(noise)
+    result = _selected(values, 24)
+    assert np.abs(result / level[:24] - 1)[day[:24]].max() < 0.1
+    # The relative error scores better, but its forecast is far too high or low.
+    # It stays available by name.
+    relative = _future(forecast.ets("MNM", period=24), values, 24)
+    assert np.abs(relative / level[:24] - 1)[day[:24]].max() > 0.6
+
+
+def test_small_relative_errors_still_win():
+    """Noise in proportion to the season selects a relative error."""
+    rng = np.random.default_rng(0)
+    values = np.tile([10.0, 60, 100, 30], 30) * rng.normal(1, 0.1, 120)
+    expected = _future(forecast.ets("MNM", period=4), values)
+    np.testing.assert_array_equal(_selected(values, 4), expected)
 
 
 # Forecasts of version 0.7.0 for the four days after _SALES.
