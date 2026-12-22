@@ -18,6 +18,8 @@ _MOST_TREES = 5000
 _ENOUGH = 400
 _LARGEST_STEP = 0.3
 _TRIALS = (1, 6)
+# Trees are added for each class, so many classes leave time for few of them.
+_MANY_CLASSES = 10
 _OPTIONS = {
     "lightgbm": dict(
         learning_rate=0.03,
@@ -66,6 +68,24 @@ _TREES = {
 def installed() -> list[str]:
     """Lists the boosting libraries that can be imported."""
     return [name for name in NAMES if _native.usable(name)]
+
+
+def suited(classes: int) -> dict[str, "Booster"]:
+    """Returns a model per installed library, those that help most first.
+
+    With many classes, random split points make LightGBM better and faster,
+    and CatBoost gets too few trees unless there is a lot of time.
+
+    Args:
+        classes: Number of classes, or zero to predict numbers.
+    """
+    found = {name: Booster(name, bool(classes)) for name in installed()}
+    if classes > _MANY_CLASSES:
+        if "lightgbm" in found:
+            found["lightgbm"].options = {"extra_trees": True}
+        if "catboost" in found:
+            found["catboost"] = found.pop("catboost")
+    return found
 
 
 def _words(inputs: pd.DataFrame) -> pd.DataFrame:

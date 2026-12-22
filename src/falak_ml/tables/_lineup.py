@@ -137,8 +137,7 @@ def models(
     readers = {}
     if preset == "best":
         readers = table_models.installed(classes, tuple(minor))
-    libraries = [] if preset == "fast" else _boosters.installed()
-    trees = {name: _boosters.Booster(name, kind) for name in libraries}
+    trees = {} if preset == "fast" else _boosters.suited(classes)
     trees = trees or {"boosted": _boosted(kind)}
     # Alternates both kinds, as a mix of them beats two of the same kind.
     for pair in itertools.zip_longest(readers.items(), trees.items()):

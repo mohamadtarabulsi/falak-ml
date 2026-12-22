@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 from sklearn import dummy
 
+from falak_ml import _native
 from falak_ml.tables import _answers
 from falak_ml.tables import _boosters
 from falak_ml.tables import _budget
@@ -220,3 +221,25 @@ def test_a_few_rows_show_that_a_model_is_too_slow(clock):
     lineup["slow"] = training_data.Slow(0, 1e-3)
     results = table.compare(lineup, folds, 1, _budget.Budget(60))
     assert not results.failures
+
+
+@pytest.mark.parametrize(
+    "classes, names, random",
+    [
+        (0, ["lightgbm", "catboost", "xgboost"], False),
+        (10, ["lightgbm", "catboost", "xgboost"], False),
+        (11, ["lightgbm", "xgboost", "catboost"], True),
+    ],
+)
+def test_many_classes_change_the_order_of_the_libraries(
+    monkeypatch, classes, names, random
+):
+    monkeypatch.setattr(_native, "usable", lambda name: True)
+    models = _boosters.suited(classes)
+    assert list(models) == names
+    assert models["lightgbm"].options == (
+        {"extra_trees": True} if random else None
+    )
+    assert all(model.classes == bool(classes) for model in models.values())
+    monkeypatch.setattr(_native, "usable", lambda name: False)
+    assert not _boosters.suited(classes)
