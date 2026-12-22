@@ -26,9 +26,8 @@ def _write(folder, *names):
 def test_a_table_is_listed_however_deep_it_lies(tmp_path):
     place = tmp_path.joinpath("Company", "2026", "Q1", "North", "Shop", "Till")
     _write(place, "sales.csv")
-    assert _listed(tmp_path) == [
-        (os.path.join("Company/2026/Q1/North/Shop/Till", "sales.csv"), "table")
-    ]
+    below = os.path.relpath(place / "sales.csv", tmp_path)
+    assert _listed(tmp_path) == [(below, "table")]
     found = _listing.files([str(tmp_path)])
     assert "next" not in found
     # Its path has the same signs on every computer, and leads back to it.

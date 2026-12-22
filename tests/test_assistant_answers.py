@@ -33,6 +33,7 @@ def _again(run, tmp_path, file=None, **options):
 
 
 def test_a_forgotten_sheet_is_named(run, tmp_path):
+    pytest.importorskip("openpyxl")
     path = tmp_path / "book.xlsx"
     with pd.ExcelWriter(path) as book:
         notes = pd.DataFrame({"Notes": ["a", "b"]})

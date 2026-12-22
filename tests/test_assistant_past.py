@@ -326,6 +326,7 @@ def test_every_series_is_forecast_from_the_last_common_date(run, tmp_path):
 
 def test_forecasts_and_real_values_can_be_on_sheets(tmp_path):
     days = work.sales(60)
+    pytest.importorskip("openpyxl")
     book, sales = tmp_path / "plans.xlsx", tmp_path / "sales.csv"
     with pd.ExcelWriter(book) as writer:
         for name, factor in (("Lena", 1.5), ("Omar", 1.0)):

@@ -53,7 +53,8 @@ def test_a_change_can_be_written_as_people_say_it():
         "2026-05-03",
         "2026-05-10",
     ]
-    real = data.set_index("Date").groupby("Store")["Sales"].resample("W").sum()
+    week = data["Date"].dt.to_period("W")
+    real = data.groupby(["Store", week])["Sales"].sum()
     assert found.forecast["forecast"][0] == pytest.approx(
         real["north"].iloc[5:-1].mean(), rel=0.02
     )

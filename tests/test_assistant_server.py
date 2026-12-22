@@ -68,7 +68,7 @@ def test_a_whole_conversation(shop):
 
         listed = await client.call_tool("list_files", {})
         rows = listed.structured_content["from_file"]["files"]["rows"]
-        assert [row[0] for row in rows] == [str(shop / "sales.csv")]
+        assert [row[0] for row in rows] == [(shop / "sales.csv").as_posix()]
 
         look = await client.call_tool("look_at_file", {"file": "sales.csv"})
         assert "2 series." in look.structured_content["from_file"]["report"]

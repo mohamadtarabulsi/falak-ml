@@ -215,7 +215,7 @@ def test_the_port_needs_the_token_and_refuses_web_pages(site, shop):
 
     answer = anyio.run(conversation)
     rows = answer.structured_content["from_file"]["files"]["rows"]
-    assert rows[0][0] == str(shop / "sales.csv")
+    assert rows[0][0] == (shop / "sales.csv").as_posix()
     call = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     for headers, code in (
         ({}, 401),

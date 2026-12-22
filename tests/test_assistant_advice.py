@@ -15,6 +15,7 @@ from falak_ml.assistant import _worker
 @pytest.fixture(name="book")
 def fixture_book(tmp_path):
     """A workbook that starts with a cover page, as many do."""
+    pytest.importorskip("openpyxl")
     path = tmp_path / "Budget.xlsx"
     days = pd.date_range("2026-01-01", periods=60)
     with pd.ExcelWriter(path) as book:
@@ -68,6 +69,7 @@ def test_a_cover_page_leads_to_the_other_sheets(book):
 
 
 def test_other_errors_do_not_send_anybody_to_another_sheet(tmp_path):
+    pytest.importorskip("openpyxl")
     path = tmp_path / "sales.xlsx"
     days = pd.date_range("2026-01-01", periods=60)
     with pd.ExcelWriter(path) as book:
@@ -110,6 +112,7 @@ def test_an_empty_file_is_named_as_empty(text, tmp_path):
 
 
 def test_an_empty_first_sheet_leads_to_the_others(tmp_path):
+    pytest.importorskip("openpyxl")
     path = tmp_path / "book.xlsx"
     with pd.ExcelWriter(path) as book:
         pd.DataFrame().to_excel(book, sheet_name="Sheet1", index=False)
@@ -120,6 +123,7 @@ def test_an_empty_first_sheet_leads_to_the_others(tmp_path):
 
 
 def test_lists_in_the_cells_of_a_table_are_shown(tmp_path):
+    pytest.importorskip("pyarrow")
     path = tmp_path / "goods.parquet"
     tags = [["new", "red"], None, ["new"], ["new"]]
     pd.DataFrame({"Tags": tags, "Price": range(4)}).to_parquet(path)
