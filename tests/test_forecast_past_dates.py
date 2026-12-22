@@ -87,3 +87,25 @@ def test_errors_mention_that_day_and_month_could_be_swapped():
     single["Date"] = "05/06/2025"
     with pytest.raises(ValueError, match=f"No forecast matches.*{_SWAP}"):
         check_forecasts(single, later, freq="D")
+
+
+@pytest.mark.parametrize("kind", [int, str, float])
+def test_months_as_six_digits(kind):
+    plan, real = _months("%Y%m")
+    plan["Month"] = plan["Month"].astype(int).astype(kind)
+    for rows in (plan, plan.tail(2)):
+        check = check_forecasts(rows, real)
+        assert check.rows["ds"].max() == pd.Timestamp("2025-12-01")
+        assert check.table.loc[0, "mae"] == 0
+        assert "Read 202512 in Month as the month 2025-12" in _notes(check)
+
+
+@pytest.mark.parametrize(
+    ("name", "first"), [("Period", 202531), ("Week", 202501), ("KW", 31)]
+)
+def test_numbers_of_weeks_need_a_date(name, first):
+    numbers = range(first, first + 8)
+    log = pd.DataFrame({name: numbers, "Forecast": 5.0, "Actual": 4.0})
+    message = f"{name} holds numbers of weeks, such as {first + 7}"
+    with pytest.raises(ValueError, match=message):
+        check_forecasts(log, date=name)

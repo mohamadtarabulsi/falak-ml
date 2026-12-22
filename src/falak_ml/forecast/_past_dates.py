@@ -3,6 +3,7 @@
 
 from collections import abc
 import contextlib
+import re
 
 import numpy as np
 import pandas as pd
@@ -12,6 +13,8 @@ from falak_ml.forecast import _messy_text
 
 # Two short numbers and a year, as in 5/4/2025. Points mean the day is first.
 _SHORT_DATE = r"\s*(\d{1,2})[/-](\d{1,2})[/-](?:\d{4}|\d{2})(?:\s.*)?"
+_MONTH = r"(?:19|20)\d\d(?:0[1-9]|1[0-2])"
+_WEEK = r"(?:(?:19|20)\d\d)?(?:0?[1-9]|[1-4]\d|5[0-3])"
 _SWAPPED = "Day and month could be swapped, so check this"
 _PARTS = ("date", "made", "available")
 
@@ -119,9 +122,31 @@ def doubted(notes: list[str]) -> abc.Iterator[None]:
         raise
 
 
+def _month(given: pd.Series) -> tuple[pd.Series, str] | None:
+    """Reads 202507 as a month, and stops at numbers of weeks."""
+    text = given.astype(str).str.strip()
+    weekly = re.search(r"week|woche|\bkw\b|\bwk\b", str(given.name).lower())
+    if weekly is None and text.str.fullmatch(_MONTH).all():
+        last = text.iloc[-1]
+        note = f"Read {last} in {given.name} as the month {last[:4]}-{last[4:]}"
+        return pd.to_datetime(text, format="%Y%m"), note
+    long = text.str.len().eq(6).all()
+    if (weekly or long) and text.str.fullmatch(_WEEK).all():
+        raise ValueError(
+            f"{given.name} holds numbers of weeks, such as {text.iloc[-1]}. "
+            "They start on different days in different places. Write the first "
+            "day of each week instead, such as 2025-07-28"
+        )
+    return None
+
+
 def _read(given: pd.Series, others: pd.Series) -> tuple[pd.Series, str | None]:
     """Reads dates in the format of all others, or else in their own."""
+    if pd.api.types.is_numeric_dtype(given):
+        given = _messy_text.whole(given).astype(str).astype(object)
     if _is_text(given):
+        if (months := _month(given)) is not None:
+            return months
         others = others[~others.isin(given)]
         every = pd.concat([others, given]).rename(given.name)
         with contextlib.suppress(ValueError):
