@@ -119,8 +119,8 @@ def test_strict_cutoffs_and_reuse():
     scaled = fitted.transform_future(future)
     assert "known_at" not in scaled
     np.testing.assert_allclose(scaled.price, (future.tax - 10) / 3)
-    with pytest.raises(ValueError, match="known_at"):
-        fitted.transform_future(future.drop(columns="known_at"))
+    planned = fitted.transform_future(future.drop(columns="known_at"))
+    pd.testing.assert_frame_equal(planned, scaled)
     with pytest.raises(ValueError, match="strictly before"):
         fitted.transform_future(future.assign(known_at=origin))
     with pytest.raises(ValueError, match="strictly before"):

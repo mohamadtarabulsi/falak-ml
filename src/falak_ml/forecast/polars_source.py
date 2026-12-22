@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 # These formats have no lazy reader and load completely.
 _WHOLE = (".json", ".tsv", ".gz", ".xlsx", ".xlsm")
+_OPTIONAL = {"unique_id", "available_at", "known_at"}
 
 
 def _problem(name: object, reserved: abc.Set[str]) -> str:
@@ -130,7 +131,7 @@ def load(
     schema = source.collect_schema()
     if selected is None:
         selected = list(schema)
-    required = set(selected).difference({"unique_id", "available_at"})
+    required = set(selected).difference(_OPTIONAL)
     if missing := required.difference(schema):
         raise ValueError(f"Missing columns {sorted(missing)}")
     frame = source.select([name for name in selected if name in schema])

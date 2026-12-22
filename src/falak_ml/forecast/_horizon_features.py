@@ -8,7 +8,12 @@ import pandas as pd
 
 from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _validation
-from falak_ml.forecast.panel import _column, _normalize, _timestamps
+from falak_ml.forecast.panel import (
+    _column,
+    _normalize,
+    _timestamps,
+    planned,
+)
 
 Selection = abc.Mapping[int, abc.Sequence[str]]
 Plan = tuple[tuple[int, tuple[str, ...]], ...]
@@ -126,8 +131,7 @@ def future(
         frame[name] = values.reindex(frame.index, fill_value=0.0)
     dates = [date for date, names in required.items() if names]
     if dates:
-        if "known_at" not in source:
-            raise ValueError("Missing future column: known_at")
+        source = planned(source)
         selected = frame["ds"].isin(dates)
         releases = _column(
             source.loc[selected, "known_at"], frame[selected], _timestamps

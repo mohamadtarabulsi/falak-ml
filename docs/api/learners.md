@@ -35,7 +35,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_boosted_cv`](../../src/falak_ml/forecast/boosting_cv.py#L223) | Selects a common round across rolling windows and refits from scratch. |
 | [`fit_boosted_regression`](../../src/falak_ml/forecast/boosting.py#L240) | Fits tree boosters with chronological validation and native categories. |
 | [`fit_classification`](../../src/falak_ml/forecast/fitted_classification.py#L135) | Fits one pooled probability classifier per scored lead. |
-| [`fit_grouped_regression`](../../src/falak_ml/forecast/grouped_regression.py#L206) | Learn a pooled model with arbitrary combinations of grouping scopes. |
+| [`fit_grouped_regression`](../../src/falak_ml/forecast/grouped_regression.py#L215) | Learn a pooled model with arbitrary combinations of grouping scopes. |
 | [`fit_harmonic`](../../src/falak_ml/forecast/harmonic.py#L197) | Fit one complete, regularly spaced sequence of released observations. |
 | [`fit_joint_classification`](../../src/falak_ml/forecast/joint_classification.py#L183) | Learns conditional probabilities over legal combinations. |
 | [`fit_multivariate_classification`](../../src/falak_ml/forecast/multivariate_classification.py#L246) | Fits conditional classifiers to a panel of jointly released vectors. |
@@ -43,14 +43,14 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_statsforecast`](../../src/falak_ml/forecast/statsforecast_fit.py#L119) | Fits a StatsForecast estimator per series on a shared released prefix. |
 | [`fit_theta`](../../src/falak_ml/forecast/theta.py#L235) | Fits a Theta model to one regularly sampled released history. |
 | [`FittedClassification`](../../src/falak_ml/forecast/fitted_classification.py#L52) | A fixed-origin classifier for repeated evaluation of known scenarios. |
-| [`FittedGroupedRegression`](../../src/falak_ml/forecast/grouped_regression.py#L48) | Pooled model with immutable weights and replaceable panel history. |
+| [`FittedGroupedRegression`](../../src/falak_ml/forecast/grouped_regression.py#L53) | Pooled model with immutable weights and replaceable panel history. |
 | [`FittedJointClassification`](../../src/falak_ml/forecast/joint_classification.py#L127) | One classifier over legal states shared by all target components. |
 | [`FittedJointNeural`](../../src/falak_ml/forecast/joint_neural.py#L120) | A fixed multivariate predictor with a checked training prefix. |
 | [`FittedMultivariateClassification`](../../src/falak_ml/forecast/multivariate_classification.py#L32) | A collection of conditional classifiers with a shared information set. |
 | [`FittedNeural`](../../src/falak_ml/forecast/_neural_fitted.py#L32) | Frozen neural forecaster with a release boundary for backtesting. |
 | [`FittedStatsForecast`](../../src/falak_ml/forecast/statsforecast_fit.py#L27) | Holds independent local fits from fit_statsforecast(). |
 | [`four_theta`](../../src/falak_ml/forecast/four_theta.py#L192) | Builds a generalized four Theta model for each released series. |
-| [`grouped_backtest`](../../src/falak_ml/forecast/grouped_regression.py#L264) | Refit at successive origins and retain forecasts and realized outcomes. |
+| [`grouped_backtest`](../../src/falak_ml/forecast/grouped_regression.py#L273) | Refit at successive origins and retain forecasts and realized outcomes. |
 | [`harmonic`](../../src/falak_ml/forecast/harmonic.py#L227) | Build a local multiple-seasonality exponential smoothing model. |
 | [`holt_winters`](../../src/falak_ml/forecast/winter.py#L114) | Build a per-series Holt-Winters point model. |
 | [`holt_winters_samples`](../../src/falak_ml/forecast/winter.py#L162) | Simulate Holt-Winters trajectories from the last observed state. |
@@ -93,7 +93,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`poisson_quantiles`](../../src/falak_ml/forecast/count_regression.py#L197) | Inverts the Poisson CDF at each lead's fitted conditional mean. |
 | [`poisson_samples`](../../src/falak_ml/forecast/count_regression.py#L223) | Simulates recursive paths with independent Poisson innovations. |
 | [`predict_proba`](../../src/falak_ml/forecast/classification.py#L322) | Returns only the next-horizon predictions of run_classification. |
-| [`prepare`](../../src/falak_ml/forecast/panel.py#L316) | Validates a regular panel before fitting or comparing forecasts. |
+| [`prepare`](../../src/falak_ml/forecast/panel.py#L329) | Validates a regular panel before fitting or comparing forecasts. |
 | [`pretrained`](../../src/falak_ml/forecast/pretrained.py#L35) | Load a frozen multi-step projection without network access or fitting. |
 | [`prophet`](../../src/falak_ml/forecast/classical.py#L144) | Build a point forecaster using the Prophet package. |
 | [`prophet_samples`](../../src/falak_ml/forecast/classical.py#L176) | Simulate Prophet paths with trend and observation uncertainty. |
@@ -152,12 +152,12 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedClassification.sample_paths`](../../src/falak_ml/forecast/fitted_classification.py#L98) | Returns correlated draws keyed by unique_id, ds and sample. |
 | [`FittedClassification.save`](../../src/falak_ml/forecast/fitted_classification.py#L118) | Writes logistic parameters as JSON, or a custom classifier object. |
 | [`FittedClassification.validation_report`](../../src/falak_ml/forecast/fitted_classification.py#L87) | Reports validation dates, release cutoffs and weights by lead. |
-| [`FittedGroupedRegression.load`](../../src/falak_ml/forecast/grouped_regression.py#L78) | Read a saved grouped model after verifying its feature designs. |
-| [`FittedGroupedRegression.make_future_dataframe`](../../src/falak_ml/forecast/grouped_regression.py#L102) | Build the required grid for future covariates and partition keys. |
-| [`FittedGroupedRegression.predict`](../../src/falak_ml/forecast/grouped_regression.py#L148) | Forecast all IDs, requiring future inputs before the first issue. |
-| [`FittedGroupedRegression.save`](../../src/falak_ml/forecast/grouped_regression.py#L70) | Write a data-only archive including the current panel and weights. |
-| [`FittedGroupedRegression.transfer`](../../src/falak_ml/forecast/grouped_regression.py#L198) | Return a new model using these weights on a replacement panel. |
-| [`FittedGroupedRegression.update`](../../src/falak_ml/forecast/grouped_regression.py#L183) | Append synchronized observations in place without retraining. |
+| [`FittedGroupedRegression.load`](../../src/falak_ml/forecast/grouped_regression.py#L83) | Read a saved grouped model after verifying its feature designs. |
+| [`FittedGroupedRegression.make_future_dataframe`](../../src/falak_ml/forecast/grouped_regression.py#L107) | Build the required grid for future covariates and partition keys. |
+| [`FittedGroupedRegression.predict`](../../src/falak_ml/forecast/grouped_regression.py#L157) | Forecast all IDs, requiring future inputs before the first issue. |
+| [`FittedGroupedRegression.save`](../../src/falak_ml/forecast/grouped_regression.py#L75) | Write a data-only archive including the current panel and weights. |
+| [`FittedGroupedRegression.transfer`](../../src/falak_ml/forecast/grouped_regression.py#L207) | Return a new model using these weights on a replacement panel. |
+| [`FittedGroupedRegression.update`](../../src/falak_ml/forecast/grouped_regression.py#L192) | Append synchronized observations in place without retraining. |
 | [`FittedJointClassification.classes`](../../src/falak_ml/forecast/joint_classification.py#L134) | Returns the labels per component in first-declared order. |
 | [`FittedJointClassification.horizon`](../../src/falak_ml/forecast/joint_classification.py#L144) | Returns the number of scored periods after any reporting gap. |
 | [`FittedJointClassification.make_future_dataframe`](../../src/falak_ml/forecast/joint_classification.py#L153) | Returns future keys for attaching known plans. |

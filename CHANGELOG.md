@@ -233,6 +233,9 @@
   far as they lowered the error. On 200 hourly M4 series its scaled error falls
   from 1.61 to 1.16, the error of the best candidate. `fits` shows the choice,
   and `tested=False` corrects in any case.
+- Known inputs need no `known_at` any more when they were planned ahead, such as
+  holidays or prices. Without it they count as known before the first date of
+  the table. With it, Falak still refuses inputs that came too late.
 
 ## 0.7.0
 

@@ -23,7 +23,12 @@ from falak_ml.forecast import _staggered_archive
 from falak_ml.forecast._predictor_local import needs_panel
 from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast.data import DataSource, read_data
-from falak_ml.forecast.panel import _normalize, _series_ids, _timestamps
+from falak_ml.forecast.panel import (
+    _normalize,
+    _series_ids,
+    _timestamps,
+    planned,
+)
 from falak_ml.forecast.predictor import Predictor
 from falak_ml.forecast import staggered_quantiles
 
@@ -103,8 +108,7 @@ def _joint_inputs(predictor, groups, ids, source):
     columns = keys.copy()
     if predictor._config.known:
         columns.extend([*predictor._config.known, "known_at"])
-        if "known_at" not in rows:
-            raise ValueError("Expected known_at for planned inputs")
+        rows = planned(rows)
         rows["known_at"] = _timestamps(rows["known_at"])
     # A peer's first requested date can fall inside its own saved history.
     # The full forecast validates these plans at the earlier issue time.

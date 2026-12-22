@@ -225,9 +225,9 @@ def test_invalid_known(known: object) -> None:
         panel.prepare(_rows(), known=known)
 
 
-@pytest.mark.parametrize("field", ["ds", "y", "known_at", "promo"])
+@pytest.mark.parametrize("field", ["ds", "y", "promo"])
 def test_missing_columns(field: str) -> None:
-    """Requires both targets and the selected feature's publication clock."""
+    """Requires the dates, the targets and the selected feature."""
     with pytest.raises(ValueError, match=field):
         panel.prepare(_rows().drop(columns=field), known=["promo"])
 

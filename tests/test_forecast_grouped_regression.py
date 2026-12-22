@@ -263,7 +263,7 @@ def test_invalid_inputs_and_unseen_categories():
         reg.predict(future=future.iloc[1:])
     with pytest.raises(ValueError, match="blank"):
         reg.predict(future=future.assign(y=1))
-    with pytest.raises(ValueError, match="known_at"):
+    with pytest.raises(ValueError, match="need the inputs .'promo'"):
         reg.predict()
     with pytest.raises(ValueError, match="Unavailable"):
         reg.predict(future=future.assign(promo="new"))

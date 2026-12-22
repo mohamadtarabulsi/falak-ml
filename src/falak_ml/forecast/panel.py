@@ -70,6 +70,18 @@ def _timestamps(values: pd.Series) -> pd.Series:
     return stamps
 
 
+def planned(rows: pd.DataFrame) -> pd.DataFrame:
+    """Fills in known_at where the table leaves it out.
+
+    Inputs without it count as planned ahead: they were known before the first
+    date of the table, so every forecast may use them.
+    """
+    if "known_at" in rows or "ds" not in rows or rows.empty:
+        return rows
+    first = _timestamps(rows["ds"]).min()
+    return rows.assign(known_at=first - pd.Timedelta(1, "D"))
+
+
 def _calendar(start: pd.Timestamp, count: int, freq: str) -> pd.DatetimeIndex:
     """Builds a regular UTC calendar without expanding gaps in bad inputs."""
     if not isinstance(freq, str) or not freq.strip():
@@ -298,6 +310,7 @@ def _normalize(
         raise _row_errors.reserved_names(columns_requested, _RESERVED)
     required = {"ds", "y", *columns_requested}
     if known:
+        data = planned(data)
         required.add("known_at")
     missing = required.difference(data.columns)
     if missing:

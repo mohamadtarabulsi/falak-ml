@@ -26,16 +26,6 @@ if TYPE_CHECKING:
     from falak_ml.forecast.polars_fitted import PolarsFitted
 
 
-def _published(frame: pl.DataFrame, freq: str | int) -> pl.Series:
-    if "known_at" not in frame:
-        raise ValueError(
-            "Missing known_at. Add the date on which each planned label was "
-            "published, which must be before its ds"
-        )
-    # pylint: disable-next=protected-access
-    return polars_input._times(frame["known_at"], freq)
-
-
 def split(
     data: polars_input.Source,
     fields: polars_input.Columns,
@@ -72,10 +62,11 @@ def split(
         polars_input._times(raw["ds"], freq),
         *(_polars_labels.read(raw, key) for key in names),
     ]
+    raw = raw.with_columns(columns)
     if fields.known and not numeric.known:
-        columns.append(_published(raw, freq))
+        raw = raw.with_columns(polars_input.planned(raw, freq))
         names += ("known_at",)
-    return raw.with_columns(columns), numeric, names
+    return raw, numeric, names
 
 
 def attach(
@@ -273,7 +264,7 @@ class Folds:
         ).sort("unique_id", "ds")
         columns = [_polars_labels.read(parsed, key) for key in self._keys]
         if set(self._keys).intersection(self._fields.known):
-            columns.append(_published(parsed, freq))
+            columns.append(polars_input.planned(parsed, freq))
         self._samples = self.panel.frame.with_columns(columns)
         for key in self._keys:
             self._roles.complete(self._samples, key)

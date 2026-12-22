@@ -4,7 +4,12 @@ The same panel works with `predict`, `run`, `auto_forecast` and `probabilistic`.
 Use a pandas DataFrame or a file with dates in `ds`, numeric observations
 in `y`, and a text `unique_id` for each series. Omit `unique_id` for a single
 series. Use `available_at` for delayed observations. If you supply known future
-features, include `known_at` and their values through the forecast horizon.
+features, include their values through the forecast horizon. Add `known_at`, the
+time at which each row's features were known, if they arrived later than the
+first date of the table. Falak then keeps a backtest from using them too early.
+Without it, they count as planned from the start, as a calendar of holidays
+is. Always add it for forecasts of others, such as the weather: measured
+weather in the past rows would make a backtest look too good.
 Features and weights are numbers, or `True` and `False`, which count as 1
 and 0. A CSV or
 TSV file passed by its path needs 1 and 0 instead.

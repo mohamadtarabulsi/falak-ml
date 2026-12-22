@@ -17,7 +17,12 @@ from falak_ml.forecast import _grouped_archive, _row_errors, _validation
 from falak_ml.forecast import objects
 from falak_ml.forecast._grouped_design import LagGroup
 from falak_ml.forecast.data import DataSource, read_data
-from falak_ml.forecast.panel import _calendar, _series_ids, _timestamps
+from falak_ml.forecast.panel import (
+    _calendar,
+    _series_ids,
+    _timestamps,
+    planned,
+)
 from falak_ml.forecast.regression import _checked
 
 _KEYS = ["unique_id", "ds"]
@@ -124,9 +129,13 @@ class FittedGroupedRegression:
         if "y" in raw and raw.y.notna().any():
             raise ValueError("Future labels must be blank")
         if self._config.inputs:
-            required = {*self._config.inputs, "known_at"}
-            if not required.issubset(raw.columns):
-                raise ValueError("Future rows need all inputs and known_at")
+            raw = planned(raw)
+            missing = set(self._config.inputs).difference(raw.columns)
+            if missing:
+                raise ValueError(
+                    f"Future rows need the inputs {sorted(missing)}. Pass "
+                    "future with one column for each"
+                )
             raw["known_at"] = _timestamps(raw["known_at"])
             late = raw.known_at >= self.origin
             if late.any():

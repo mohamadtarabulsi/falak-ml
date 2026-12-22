@@ -19,6 +19,7 @@ from falak_ml.forecast.panel import (
     _column,
     _normalize,
     _timestamps,
+    planned,
 )
 
 _KEYS = ["unique_id", "ds"]
@@ -130,6 +131,7 @@ def _complete(rows, keys, names) -> np.ndarray:
     complete = np.ones(len(rows), dtype=bool)
     if not names:
         return complete
+    rows = planned(rows)
     required = (*names, "known_at")
     missing = set(required).difference(rows.columns)
     if missing:

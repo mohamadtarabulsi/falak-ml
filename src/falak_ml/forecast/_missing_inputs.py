@@ -18,6 +18,7 @@ from falak_ml.forecast.panel import (
     _numbers,
     _series_ids,
     _timestamps,
+    planned,
 )
 
 
@@ -149,9 +150,7 @@ def find(
     values = {name: _parsed(rows, name, _numbers) for name in names}
     if set(names) == set(config.known):
         origin = grid["ds"].min()
-        given = pd.DataFrame(values).notna().any(axis=None)
-        if given and "known_at" not in rows:
-            raise ValueError("Missing columns: ['known_at']")
+        rows = planned(rows)
         releases = _releases(rows)
         late = ~(releases < origin)
         values = {name: column.mask(late) for name, column in values.items()}

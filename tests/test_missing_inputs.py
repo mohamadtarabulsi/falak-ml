@@ -215,8 +215,9 @@ def test_wrong_rows_are_not_mistaken_for_missing_ones(fitted):
         ValueError, match="repeated future row, a on 2025-04-30"
     ):
         model.predict(pd.concat([future, future.iloc[:1]]))
-    with pytest.raises(ValueError, match="Missing columns: .'known_at'"):
-        model.predict(future.drop(columns="known_at"))
+    pd.testing.assert_frame_equal(
+        model.predict(future.drop(columns="known_at")), model.predict(future)
+    )
     with pytest.raises(ValueError, match="promo requires finite numeric"):
         model.predict(future.assign(promo="yes"))
 

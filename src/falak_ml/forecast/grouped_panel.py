@@ -89,8 +89,8 @@ def _mapping(table, groups, static):
 
 def _prepare_group(block, uid, time, targets, releases, freq, known):
     """Validates a dense calendar and one common observed prefix per key."""
-    features = [*known, "known_at"] if known else []
-    data = block[features].copy()
+    planned = known and "known_at" in block
+    data = block[[*known, *(["known_at"] if planned else [])]].copy()
     data["unique_id"] = uid
     data["ds"] = block[time]
     panels = {}
@@ -262,7 +262,7 @@ def read_grouped(
         raise ValueError("Expected nonempty data, groups and targets")
     releases = _releases(table, targets, releases)
     roles = [*groups, *targets, time, *static, *known]
-    if known:
+    if known and "known_at" in table:
         roles.append("known_at")
     if len(set(roles)) != len(roles) or set(roles).intersection(
         releases.values()

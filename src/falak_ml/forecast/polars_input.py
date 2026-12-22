@@ -226,6 +226,21 @@ def check_groups(frame: pl.DataFrame, fields: Columns) -> pl.DataFrame:
     return frame
 
 
+def planned(frame: pl.DataFrame, freq: str | int) -> pl.Series:
+    """Reads known_at, or fills it in where the table leaves it out.
+
+    Inputs without it count as planned ahead: they were known before the first
+    date of the table, so every forecast may use them.
+    """
+    if "known_at" in frame:
+        return _times(frame["known_at"], freq)
+    engine = _library("polars")
+    first = frame["ds"].cast(engine.Int64).min()
+    early = None if first is None else first - 1
+    stamps = engine.Series("known_at", [early], engine.Int64)
+    return stamps.cast(frame["ds"].dtype).new_from_index(0, frame.height)
+
+
 def _history(
     frame: pl.DataFrame, fields: Columns, freq: str | int
 ) -> pl.DataFrame:
@@ -307,7 +322,7 @@ def read(
         _polars_errors.column(_covariate, frame, key) for key in known
     )
     if known:
-        frame = frame.with_columns(_times(frame["known_at"], freq))
+        frame = frame.with_columns(planned(frame, freq))
     if not future:
         if not allow_missing:
             _polars_errors.complete(frame, known)
