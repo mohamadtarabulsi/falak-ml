@@ -216,6 +216,13 @@ model skips a final refit on the reserved data. The manifest records
 `validation`. The default `validation_windows=0` keeps all eligible data
 for optimization.
 
+Chronos-3 averages several readings of each series: short histories repeated
+four times, a mirrored copy and the differences of a trend. The network's loss
+sees none of that. In 16 samples of 12 series it promised 3.3% less error on
+the held-out windows, where the forecast gained 0.1%. Falak therefore applies
+the same quantile loss to the averaged forecast. That takes about six times as
+long as the network's loss.
+
 ## Reduce optimizer memory with LoRA
 
 Set `lora_rank` on either training function to freeze the checkpoint and

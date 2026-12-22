@@ -13,6 +13,7 @@ import numpy as np
 
 from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import _chronos_lora
+from falak_ml.forecast import _chronos_scores
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast.chronos import _as_float32, _RNG_LOCK
 
@@ -252,6 +253,7 @@ def fit(
     folder: pathlib.Path,
     choices: tuple[np.ndarray, ...] | None,
     selection: _checkpoint_validation.Selection | None,
+    daily: bool,
 ) -> tuple[Any, list[float]]:
     """Trains a fresh pipeline and saves just its config and safe weights."""
     is_t5 = family == "ChronosPipeline"
@@ -277,6 +279,10 @@ def fit(
             target=labels.to(settings.device),
         ).loss
 
+    measure = _chronos_scores.held_out(
+        torch, base, family, settings.cross_learning, daily, score
+    )
+
     @torch.no_grad()
     def evaluate() -> bool:
         if selection is None:
@@ -297,7 +303,7 @@ def fit(
                     np.full(len(rows), cut),
                     channels,
                 )
-                total += len(rows) * score(*batch).item()
+                total += len(rows) * measure(*batch).item()
         network.train()
         mean = total / (len(inputs) * len(selection.cuts))
         return selection.observe(mean, parameters)

@@ -21,7 +21,7 @@ from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
 from falak_ml.forecast import chronos
 from falak_ml.forecast import panel
-from falak_ml.forecast.chronos import _check_fit_cutoff
+from falak_ml.forecast.chronos import _check_fit_cutoff, _daily
 from falak_ml.forecast.data import DataSource
 
 
@@ -108,6 +108,7 @@ def _train(
     folder: pathlib.Path,
     eligible: np.ndarray | None,
     selection: _checkpoint_validation.Selection | None,
+    daily: bool,
 ) -> tuple[pathlib.Path, list[float]]:
     """Fits weights in a private staging area, without optimizer saves.
 
@@ -163,6 +164,7 @@ def _train(
                 folder,
                 choices,
                 selection,
+                daily,
             )
         if not all(
             torch.isfinite(parameter).all().item()
@@ -199,7 +201,12 @@ def _save(
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as folder:
         staged, losses = _train(
-            window, settings, pathlib.Path(folder), eligible, selection
+            window,
+            settings,
+            pathlib.Path(folder),
+            eligible,
+            selection,
+            _daily(freq),
         )
         manifest = dict(
             dataclasses.asdict(settings),

@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from falak_ml.forecast import adapt
+from falak_ml.forecast import chronos
 from tests import test_forecast_chronos_networks as cases
 
 pytest.importorskip("chronos")
@@ -82,6 +83,56 @@ def test_selection(
         expected / "model.safetensors"
     ).items():
         _TORCH.testing.assert_close(weights[key], tensor, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_chronos_three_scores_its_forecast(
+    tmp_path: pathlib.Path, shared: bool
+) -> None:
+    """The held-out loss describes the forecast, not the bare network."""
+    source = _source(tmp_path / "base", "3")
+    history, future = cases.example_panel()
+    data = pd.concat([history, future.assign(y=-1.0)])
+    data["known_at"] = data["ds"].min()
+    fitted = adapt.finetune_chronos(
+        data if shared else data.drop(columns=["price", "known_at"]),
+        tmp_path / "fit",
+        checkpoint=source,
+        freq="MS",
+        horizon=3,
+        origin=future["ds"].min(),
+        known=("price",) if shared else (),
+        cross_learning=shared,
+        batch_size=4,
+        steps=1,
+        validation_windows=1,
+    )
+    record = json.loads((fitted / "falak_fit.json").read_text("utf-8"))
+    grid = json.loads((source / "config.json").read_text("utf-8"))
+    levels = np.array(grid["chronos_config"]["quantiles"])
+    held = history.groupby("unique_id").tail(3)
+    context = history.drop(held.index)
+    predict = chronos.chronos_quantiles(
+        source,
+        quantiles=levels.tolist(),
+        covariates=shared,
+        cross_learning=shared,
+        batch_size=4,
+    )
+    rows = predict(context, held.drop(columns="y"), freq="MS")
+    forecast = rows["prediction"].to_numpy().reshape(2, 3, len(levels))
+    past = context["y"].to_numpy().reshape(2, -1)[:, -24:]
+    center, spread = past.mean(1), past.std(1)
+    actual = np.arcsinh(
+        (held["y"].to_numpy().reshape(2, 3).T - center) / spread
+    )
+    guess = np.arcsinh((forecast.T - center) / spread)
+    error = actual - guess
+    loss = np.where(error > 0, levels[:, None, None], levels[:, None, None] - 1)
+    expected = 2 * (error * loss).sum(0).mean()
+    assert record["validation"]["losses"][0] == pytest.approx(
+        expected, rel=1e-4
+    )
 
 
 def test_window_and_cutoff(tmp_path: pathlib.Path) -> None:
