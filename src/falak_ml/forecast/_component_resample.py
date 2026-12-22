@@ -86,7 +86,7 @@ def _grid(dates, freq, capacity, options):
     if set(options) - {"origin", "offset", "closed", "label"}:
         raise ValueError("Use origin, offset, closed or label to align bins")
     offset = _offset(freq)
-    if isinstance(offset, pd.offsets.Tick):
+    if isinstance(offset, _frequencies.FIXED):
         span = dates[-1].value - dates[0].value
         if span // offset.nanos + 1 > capacity:
             raise ValueError("Resampling exceeds max_cells")

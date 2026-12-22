@@ -79,7 +79,7 @@ def _aligned(origin: pd.Timestamp, start: pd.Timestamp, freq: str) -> bool:
     if start <= origin:
         return start == origin
     offset = _frequencies.rule(freq)
-    if isinstance(offset, pd.tseries.offsets.Tick):
+    if isinstance(offset, _frequencies.FIXED):
         return (start.value - origin.value) % offset.nanos == 0
     return pd.date_range(origin, start, freq=offset)[-1] == start
 

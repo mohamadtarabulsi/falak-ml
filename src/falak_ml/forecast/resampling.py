@@ -30,7 +30,7 @@ def _frequency(freq):
         with warnings.catch_warnings():
             warnings.simplefilter("error", FutureWarning)
             rule = _frequencies.rule(freq)
-        if isinstance(rule, pd.offsets.Tick):
+        if isinstance(rule, _frequencies.FIXED):
             if rule.n > 0 and _DAY % rule.nanos == 0:
                 return rule
         elif rule.n == 1 and isinstance(
@@ -54,8 +54,8 @@ def _rules(fine, coarse):
     """Rejects reversed grids and pairs that could silently split a period."""
     high = _frequency(fine)
     low = _frequency(coarse)
-    if isinstance(high, pd.offsets.Tick):
-        if not isinstance(low, pd.offsets.Tick) or (
+    if isinstance(high, _frequencies.FIXED):
+        if not isinstance(low, _frequencies.FIXED) or (
             high.nanos < low.nanos and low.nanos % high.nanos == 0
         ):
             return high, low

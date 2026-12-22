@@ -84,7 +84,7 @@ def _season(freq: str) -> int:
 
 def _is_long(offset) -> bool:
     """Tells periods of several days or hours, such as two weeks."""
-    return isinstance(offset, pd.offsets.Tick) and offset.n > 1
+    return isinstance(offset, _frequencies.FIXED) and offset.n > 1
 
 
 def unit(offset) -> str:

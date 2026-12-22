@@ -149,7 +149,7 @@ def ends(freq: str) -> bool:
 def label(ds: pd.Series, freq: str) -> pd.Series:
     """Moves every timestamp to the label of its period."""
     offset = _frequencies.rule(freq)
-    if isinstance(offset, pd.offsets.Tick) or freq == "D":
+    if isinstance(offset, _frequencies.FIXED) or freq == "D":
         return ds.dt.floor(freq)
     days = ds.dt.normalize()
     move = offset.rollforward if ends(freq) else offset.rollback
@@ -179,7 +179,7 @@ def places(ds: pd.Series, freq: str | int) -> pd.Series:
     if isinstance(freq, int):
         return ds // freq
     offset = _frequencies.rule(freq)
-    if isinstance(offset, pd.offsets.Tick):
+    if isinstance(offset, _frequencies.FIXED):
         return (ds - ds.min()) // pd.Timedelta(offset)
     dates = pd.date_range(ds.min(), ds.max(), freq=offset)
     place = dates.get_indexer(ds)

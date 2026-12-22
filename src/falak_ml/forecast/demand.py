@@ -47,7 +47,7 @@ class _Demand(ForecasterBase):
     @staticmethod
     def check_frequency(freq: str) -> None:
         """Rejects non-daily data before validating the calendar."""
-        if _frequencies.rule(freq) != pd.offsets.Day():
+        if not _frequencies.daily(freq):
             raise ValueError("Demand forecasts require daily frequency.")
 
     @staticmethod

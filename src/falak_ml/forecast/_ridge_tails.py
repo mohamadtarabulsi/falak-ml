@@ -15,7 +15,7 @@ from falak_ml.forecast import panel
 def steps(start: pd.Timestamp, end: pd.Timestamp, freq: str) -> int:
     """Counts calendar periods without expanding unbounded tick ranges."""
     offset = _frequencies.rule(freq)
-    if isinstance(offset, pd.offsets.Tick):
+    if isinstance(offset, _frequencies.FIXED):
         count, remainder = divmod(end.value - start.value, offset.nanos)
         if remainder:
             raise ValueError("as_of must align with each series calendar")

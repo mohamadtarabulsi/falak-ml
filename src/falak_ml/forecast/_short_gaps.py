@@ -51,7 +51,9 @@ def _dates(frame: pd.DataFrame, freq: str, max_gap: int) -> pd.DatetimeIndex:
     # The earliest series covers the whole span, so its row count bounds the
     # calendar before a mistyped date can allocate one.
     most = len(rows) * (max_gap + 1)
-    if isinstance(offset, pd.offsets.Tick) and (end - start) >= most * offset:
+    if isinstance(offset, _frequencies.FIXED) and (
+        (end - start).value >= most * offset.nanos
+    ):
         raise ValueError(
             f"{first} has too few rows from {start} to {end} for "
             f"max_gap={max_gap} at freq={freq}"

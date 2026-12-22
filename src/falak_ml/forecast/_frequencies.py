@@ -20,6 +20,8 @@ import pandas as pd
 PREFIX = "sessions:"
 _DAY = 86_400_000_000_000
 _LIMIT = 1 << 27
+# Steps of a constant length in UTC. A Day stopped being a Tick in pandas 3.
+FIXED = (pd.offsets.Tick, pd.offsets.Day)
 # New names of fields that pandas 3 no longer wants to be called by the old.
 _FIELDS = {
     "weekday": "day_of_week",
@@ -195,6 +197,12 @@ def infer(dates: pd.DatetimeIndex | pd.TimedeltaIndex) -> str | None:
 def field(dates: pd.DatetimeIndex, name: str) -> pd.Index:
     """Returns one calendar field, such as the weekday, of every date."""
     return getattr(dates, _FIELDS.get(name, name))
+
+
+def daily(freq: str) -> bool:
+    """Tells whether a frequency is one day, also when written as 24h."""
+    offset = rule(freq)
+    return isinstance(offset, FIXED) and offset.nanos == _DAY
 
 
 def spacing(freq: str) -> pd.Timedelta:
