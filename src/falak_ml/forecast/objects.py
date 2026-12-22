@@ -168,10 +168,18 @@ def load_object(
             f"{path.name} stores functions compiled by Python {python}. "
             f"Open it with that version instead of {_python()}."
         )
+    saved = ", ".join(f"{k} {v}" for k, v in metadata["versions"].items())
     try:
         return pickle.loads(payload)
+    except ImportError as error:
+        if not str(error.name).startswith("falak_ml"):
+            raise
+        raise ImportError(
+            f"Cannot rebuild {kind}: {error}. It was saved with {saved}. "
+            "Open it with that version of falak-ml or a later one.",
+            name=error.name,
+        ) from error
     except (AttributeError, TypeError, ValueError, EOFError) as error:
-        saved = ", ".join(f"{k} {v}" for k, v in metadata["versions"].items())
         raise ValueError(
             f"Cannot rebuild {kind}: {error}. It was saved with {saved}."
         ) from error

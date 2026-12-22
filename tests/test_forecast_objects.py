@@ -263,6 +263,29 @@ def test_missing_attribute_names_saved_versions(tmp_path, monkeypatch):
         forecast.load_object(path, trusted=True)
 
 
+@pytest.mark.parametrize(
+    ("module", "message"),
+    [
+        ("falak_ml._later", r"No module .* falak-ml 99\.1, .*that version of"),
+        ("your_code", "^No module named 'your_code'$"),
+    ],
+)
+def test_a_file_from_a_later_version_says_so(
+    tmp_path, monkeypatch, module, message
+):
+    """Its code can be in a module that this version doesn't have yet."""
+    path = tmp_path / "model"
+    later = types.ModuleType(module)
+    later.Model = type("Model", (), {"__module__": module})
+    with monkeypatch.context() as patch:
+        patch.setitem(sys.modules, module, later)
+        patch.setattr(objects, "_version", lambda name, _: "99.1")
+        forecast.save_object(later.Model(), path)
+    with pytest.raises(ImportError, match=message) as caught:
+        forecast.load_object(path, trusted=True)
+    assert caught.value.name == module
+
+
 def test_serve_command_requires_trust(tmp_path, capsys):
     fitted = forecast.fit_regression(
         _data(), forecast.regression(Median()), horizon=2
