@@ -427,6 +427,25 @@ untouched ← fail if log error > mean + t × spread × √(1 + 1 ÷ past window
 See the [implementation](../src/falak_ml/forecast/_trust_checks.py) and
 [tests](../tests/test_trust_report.py).
 
+## Why did a forecast change?
+
+[`explain_change`](why-it-changed.md) divides the difference between two
+forecasts among newer data, corrected data, edited inputs and changed models.
+
+```text
+for each order of the reasons that apply
+    mixture ← everything from the old forecast
+    for reason in order
+        take the ingredient of this reason from the new forecast
+        part[reason] += forecast of the mixture − forecast before the swap
+part ← part ÷ number of orders
+```
+
+The parts add up to the change because every order starts at the old forecast
+and ends at the new one. See the
+[implementation](../src/falak_ml/forecast/_change_worlds.py) and
+[tests](../tests/test_forecast_why_changed.py).
+
 ## Deflated Sharpe variance floor
 
 For a per-observation Sharpe ratio S, skewness g and Pearson kurtosis K,

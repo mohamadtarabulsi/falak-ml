@@ -6,6 +6,15 @@
   sales.csv --horizon "4 weeks"`, or `forecast.auto` in Python. It finds the
   columns, repairs the rows, tests the models on past dates and gives the reason
   for every choice. [`advanced`](docs/advanced.md) leaves every choice to you.
+- [Judge data before training](docs/can-it-be-predicted.md) with
+  `forecast.can_predict` or `falak-ml can-predict`: how much a forecast can gain
+  over repeating old values, which series are noise, and how long training takes.
+- Ask [what happens if an input changes](docs/what-if.md) with
+  `forecast.what_if`, and [why a forecast changed](docs/why-it-changed.md) with
+  `forecast.explain_change`. Its reasons add up to the change.
+- Write a forecast, its history and its accuracy into an
+  [Excel workbook with charts](docs/excel-report.md) with
+  `forecast.write_excel`.
 
 ## 0.6.0
 

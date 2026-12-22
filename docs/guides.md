@@ -9,6 +9,7 @@ Use your browser's Find command to search by topic or filename.
 - [Add a trailing feature and reuse its history](features.md) · `features.md`
 - [Adjust a forecast for promotions or other known effects](covariate-adjustment.md) · `covariate-adjustment.md`
 - [Adjust the learning rate and pause neural training](neural-training.md) · `neural-training.md`
+- [Ask what happens if a price or a plan changes](what-if.md) · `what-if.md`
 - [Backtest a panel on Dask workers](distributed-frame-cv.md) · `distributed-frame-cv.md`
 - [Backtest transformed panel regressions](regression-cv-roles.md) · `regression-cv-roles.md`
 - [Benchmark forecast quantiles](baseline-quantiles.md) · `baseline-quantiles.md`
@@ -117,6 +118,8 @@ Use your browser's Find command to search by topic or filename.
 - [Explain one forecast and compare many](explanation-plots.md) · `explanation-plots.md`
 - [Exponential smoothing for several seasonal cycles](harmonic.md) · `harmonic.md`
 - [Find a repeating cycle](seasonality.md) · `seasonality.md`
+- [Find out whether your data can be forecast](can-it-be-predicted.md) · `can-it-be-predicted.md`
+- [Find out why a forecast changed](why-it-changed.md) · `why-it-changed.md`
 - [Find the dates behind a score](date_scores.md) · `date_scores.md`
 - [Find which sensor changed](component-detector.md) · `component-detector.md`
 - [Fine-tune a forecasting checkpoint](refine.md) · `refine.md`
@@ -294,6 +297,7 @@ Use your browser's Find command to search by topic or filename.
 - [Select and refit a model with Polars](polars-tuning.md) · `polars-tuning.md`
 - [Select ensemble weights on new series](predictor-adapt.md) · `predictor-adapt.md`
 - [Select forecasts by the cost of shortages](tuning-loss.md) · `tuning-loss.md`
+- [Send a forecast as an Excel file](excel-report.md) · `excel-report.md`
 - [Separate outages from short reporting gaps](segments.md) · `segments.md`
 - [Should ensemble weights change with the forecast horizon?](m4-ensemble.md) · `m4-ensemble.md`
 - [Simulate and evaluate joint scenarios](joint.md) · `joint.md`

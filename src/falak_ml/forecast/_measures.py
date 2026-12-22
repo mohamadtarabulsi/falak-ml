@@ -14,6 +14,7 @@ from falak_ml.forecast.anomaly_scoring import anomaly_curves, sample_nll
 from falak_ml.forecast.attention_plots import plot_attention
 from falak_ml.forecast.calibration_metrics import distribution_diagnostics
 from falak_ml.forecast.calibration_metrics import quantile_risk
+from falak_ml.forecast.can_predict import can_predict, Predictability
 from falak_ml.forecast.classification_evaluation import (
     ClassificationEvaluation,
 )
@@ -39,6 +40,7 @@ from falak_ml.forecast.direction import direction_model
 from falak_ml.forecast.error_diagnostics import ResidualDiagnostics
 from falak_ml.forecast.error_diagnostics import residual_diagnostics
 from falak_ml.forecast.evaluation import evaluate
+from falak_ml.forecast.excel import write_excel
 from falak_ml.forecast.explain import Explanation, explain
 from falak_ml.forecast.historical_errors import ResidualReport, residuals
 from falak_ml.forecast.incidents import JointDetector, fit_joint_detector
@@ -65,12 +67,15 @@ from falak_ml.forecast.trial_log import TrialLog
 from falak_ml.forecast.weighted import weighted_scores
 from falak_ml.forecast.window_scores import project_window_scores
 from falak_ml.forecast.wis import interval_scores
+from falak_ml.forecast.what_if import Change, what_if, WhatIf
+from falak_ml.forecast.why_changed import explain_change, ForecastChange
 
 __all__ = [
     "AfterCosts",
     "AlertReport",
     "AnomalyCurves",
     "AnomalyMonitor",
+    "Change",
     "ClassificationEvaluation",
     "ComponentDetector",
     "CusumMonitor",
@@ -78,18 +83,22 @@ __all__ = [
     "EventAggregator",
     "Explanation",
     "FittedAnomalyDetector",
+    "ForecastChange",
     "JointDetector",
     "NoChangeReport",
+    "Predictability",
     "RankCorrelation",
     "ResidualDiagnostics",
     "ResidualReport",
     "Shapley",
     "TrialLog",
     "TrustReport",
+    "WhatIf",
     "aggregate_alerts",
     "anomalies",
     "anomaly_curves",
     "anomaly_scores",
+    "can_predict",
     "class_decisions",
     "class_report",
     "compare_losses",
@@ -107,6 +116,7 @@ __all__ = [
     "evaluate_alerts",
     "evaluate_classification",
     "explain",
+    "explain_change",
     "fit_anomaly_detector",
     "fit_anomaly_monitor",
     "fit_component_detector",
@@ -144,4 +154,6 @@ __all__ = [
     "tolerance_curve",
     "validated_classifier",
     "weighted_scores",
+    "what_if",
+    "write_excel",
 ]

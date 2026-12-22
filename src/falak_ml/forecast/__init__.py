@@ -175,6 +175,8 @@ from falak_ml.forecast._measures import ResidualReport, Shapley
 from falak_ml.forecast._measures import TrialLog, TrustReport
 from falak_ml.forecast._measures import aggregate_alerts, anomalies
 from falak_ml.forecast._measures import anomaly_curves, anomaly_scores
+from falak_ml.forecast._measures import can_predict, Predictability
+from falak_ml.forecast._measures import Change, what_if, WhatIf
 from falak_ml.forecast._measures import class_decisions, class_report
 from falak_ml.forecast._measures import compare_losses, compare_no_change
 from falak_ml.forecast._measures import confusion_matrix, NoChangeReport
@@ -185,6 +187,7 @@ from falak_ml.forecast._measures import direction_model
 from falak_ml.forecast._measures import distribution_diagnostics, evaluate
 from falak_ml.forecast._measures import evaluate_alerts
 from falak_ml.forecast._measures import evaluate_classification, explain
+from falak_ml.forecast._measures import explain_change, ForecastChange
 from falak_ml.forecast._measures import fit_anomaly_detector
 from falak_ml.forecast._measures import fit_anomaly_monitor
 from falak_ml.forecast._measures import fit_component_detector, fit_cusum
@@ -208,7 +211,7 @@ from falak_ml.forecast._measures import score_alerts, scores, shap_values
 from falak_ml.forecast._measures import shapley, stationarity
 from falak_ml.forecast._measures import tolerance_curve
 from falak_ml.forecast._measures import validated_classifier
-from falak_ml.forecast._measures import weighted_scores
+from falak_ml.forecast._measures import weighted_scores, write_excel
 from falak_ml.forecast._parallel import CalibratedPolars
 from falak_ml.forecast._parallel import RaySeriesPartitions
 from falak_ml.forecast._parallel import partition_ray_series
