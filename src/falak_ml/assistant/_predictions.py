@@ -9,6 +9,7 @@ import pandas as pd
 
 from falak_ml import tables
 from falak_ml.assistant import _files
+from falak_ml.assistant import _open_rows
 from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
 from falak_ml.forecast import _messy_text
@@ -191,13 +192,27 @@ def _write(folder: pathlib.Path, predictor, texts: str, frames: dict) -> None:
     predictor.save(folder / "model.falak")
 
 
-def _report(predictor: tables.TablePredictor, *notes: str | None) -> str:
-    """Adds to the report how the answers were read."""
-    lines, notes = [predictor.report()], [note for note in notes if note]
-    if notes:
-        lines += ["", "Answers read differently:"]
-        lines += [f"- {note}" for note in notes]
-    return "\n".join(lines)
+def _listed(title: str, notes: abc.Iterable[str | None]) -> list[str]:
+    """Writes a part of the report, unless there is nothing to say."""
+    lines = [f"- {note}" for note in notes if note]
+    return ["\n".join([title, *lines])] if lines else []
+
+
+def _report(
+    predictor: tables.TablePredictor,
+    doubts: abc.Iterable[str | None],
+    notes: abc.Iterable[str | None],
+) -> str:
+    """Adds doubts about the score, and how the answers were read."""
+    score, *more = predictor.report().split("\n\n")
+    return "\n\n".join(
+        [
+            score,
+            *_listed("Please check:", doubts),
+            *more,
+            *_listed("Answers read differently:", notes),
+        ]
+    )
 
 
 def _summary(
@@ -271,10 +286,11 @@ def predict(
         "leaderboard.csv": predictor.leaderboard(),
         "importance.csv": predictor.importance(known, repeats=2),
     }
-    words = None
+    words, doubts = None, []
     if len(waiting):
         frames["predictions.csv"], words = _answer(predictor, waiting, target)
-    report = _report(predictor, marks, form)
+        doubts = _open_rows.doubts(known, waiting, predictor.columns())
+    report = _report(predictor, doubts, [marks, form])
     done = _files.save(
         folder, lambda path: _write(path, predictor, report, frames), said
     )
