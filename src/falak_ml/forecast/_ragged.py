@@ -155,6 +155,32 @@ class Schema:
         return expected.loc[~required.isin(supplied)].reset_index(drop=True)
 
 
+def _next_dates(frame: pd.DataFrame, freq: str) -> np.ndarray:
+    """Checks each sorted series and returns the date after every row."""
+    lengths = frame.groupby("unique_id", sort=False).size()
+    stops = lengths.cumsum().to_numpy()
+    dates = frame["ds"].to_numpy()
+    # Series with the same first date share the calendar of the longest one.
+    starts = dates[stops - lengths.to_numpy()]
+    longest = lengths.groupby(starts).max().to_dict()
+    calendars = {}
+    result = []
+    for (key, length), stop, start in zip(
+        lengths.items(), stops, pd.DatetimeIndex(starts), strict=True
+    ):
+        if start not in calendars:
+            whole = _calendar(start, longest[start] + 1, freq)
+            calendars[start] = whole.to_numpy()
+        calendar = calendars[start][: length + 1]
+        rows = slice(stop - length, stop)
+        if not np.array_equal(dates[rows], calendar[:-1]):
+            raise _calendar_errors.broken(
+                key, frame["ds"].iloc[rows], pd.DatetimeIndex(calendar)
+            )
+        result.append(calendar[1:])
+    return np.concatenate(result)
+
+
 def checked_history(
     data, freq, known, static, categorical, past, *, sample_weight=None
 ):
@@ -181,13 +207,7 @@ def checked_history(
     grouped = frame.groupby("unique_id", sort=False)
     if fixed and (grouped[list(fixed)].nunique().to_numpy() != 1).any():
         raise ValueError("Static features must be constant within each ID")
-    starts = []
-    for key, rows in grouped:
-        dates = _calendar(rows["ds"].iloc[0], len(rows) + 1, freq)
-        if not np.array_equal(rows["ds"], dates[:-1]):
-            raise _calendar_errors.broken(key, rows["ds"], dates)
-        starts.append(dates[1:].to_numpy())
-    frame["origin"] = np.concatenate(starts)
+    frame["origin"] = _next_dates(frame, freq)
     frame["n_train"] = grouped.cumcount() + 1
     if "available_at" in source:
         frame["available_at"] = _timestamps(source["available_at"])
