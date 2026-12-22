@@ -50,7 +50,7 @@ def _check(config, name, recipe):
         option = refused(config, recipe)
         if option is not None:
             raise ValueError(
-                f"Local candidates cannot use {option}. Remove {name!r} or "
+                f"This model cannot use {option}. Remove {name!r} or "
                 "replace it with a direct or stacked regression"
             )
 

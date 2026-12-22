@@ -71,7 +71,7 @@ def test_masked_models_save_as_python_objects(tmp_path):
     )
     result = _forest({"masked": model})
     path = tmp_path / "sales.falak"
-    with pytest.raises(ValueError, match="requires native"):
+    with pytest.raises(ValueError, match="Model 'masked' .*trusted=True"):
         result.save(path, data_only=True)
     result.save(path)
     _equal(result, forecast.AutoQuantiles.load(path, trusted=True))

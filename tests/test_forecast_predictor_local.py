@@ -108,14 +108,34 @@ def test_three_model_families_roundtrip(tmp_path):
     [{"sample_weight": "weight"}, {"known_by_horizon": {1: ["promo"]}}],
 )
 def test_local_rejects_unsupported_inputs(extra):
+    """Also names a model that trains on all series together."""
     rows = _series()
     rows["weight"] = 1.0
     rows["promo"] = 0.0
     rows["known_at"] = rows.ds - pd.Timedelta(8, "D")
-    with pytest.raises(ValueError, match="Local candidates"):
-        forecast.Predictor(2, known=("promo",), **extra).fit(
-            rows, _models(), windows=2
-        )
+    (option,) = extra
+    predictor = forecast.Predictor(2, known=("promo",), **extra)
+    models = {"weekly": _models()["weekly"], "all": forecast.masked_tabular()}
+    for name, model in models.items():
+        match = f"This model cannot use {option}. Remove {name!r} or replace"
+        with pytest.raises(ValueError, match=match):
+            predictor.fit(rows, {name: model}, windows=2)
+
+
+def test_data_only_names_the_model_and_the_way_out(tmp_path):
+    """A wrapped model has no plain settings, but it can still be saved."""
+    models = _models()
+    models["change"] = forecast.transform(forecast.regression(), differences=1)
+    predictor = forecast.Predictor(2).fit(_series(), models, windows=2)
+    path = tmp_path / "sales.falak"
+    match = "Model 'change' cannot be saved with data_only=True. .*trusted=True"
+    with pytest.raises(ValueError, match=match):
+        predictor.save(path, data_only=True)
+    predictor.save(path)
+    restored = forecast.Predictor.load(path, trusted=True)
+    pd.testing.assert_frame_equal(
+        restored.predict(model="change"), predictor.predict(model="change")
+    )
 
 
 def test_local_regressor_uses_only_released_future_inputs(tmp_path):

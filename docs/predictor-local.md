@@ -103,7 +103,8 @@ A local recipe uses target history and any known inputs supported by that
 recipe. Past-only and static inputs are available to the other candidates.
 Local candidates reject `known_by_horizon` and `sample_weight`, apart from the
 [count models](count-regression.md#give-some-days-less-weight).
-For recipes with known inputs, supply their values and release times at
+`forecast.masked_tabular` and models inside `forecast.transform` reject them
+too. For recipes with known inputs, supply their values and release times at
 prediction.
 
 ## Fit related series together

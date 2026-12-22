@@ -307,7 +307,8 @@ def save(result, path, config, lineup, finish) -> None:
     """Checks that every recipe can be restored before replacing a file."""
     # pylint: disable=protected-access
     models = {
-        name: recipes.encode(model) for name, model in result._models.items()
+        name: errors.described(name, recipes.encode, model)
+        for name, model in result._models.items()
     }
     board = result.leaderboard[_METRICS]
     data = dict(

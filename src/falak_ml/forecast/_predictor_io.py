@@ -118,14 +118,14 @@ def save(path: str | Path, config: fitting.Config, fit: fitting.Fit) -> None:
         with zipfile.ZipFile(target, "w") as bundle:
             large = tables.Writer()
             bundle.writestr("predictor.json", _metadata(config, fit, large))
-            for index, member in enumerate(fit.members.values()):
+            for index, (name, member) in enumerate(fit.members.items()):
                 if isinstance(member, NeuralMember):
                     member.network.save(nested, data_only=True)
                 elif isinstance(member, LocalMember):
-                    nested.write_text(
-                        json.dumps(_local_recipes.encode(member.recipe)),
-                        encoding="utf-8",
+                    data = errors.described(
+                        name, _local_recipes.encode, member.recipe
                     )
+                    nested.write_text(json.dumps(data), encoding="utf-8")
                 else:
                     persistence.save_regression(member, nested, data_only=True)
                 bundle.write(nested, arcname=f"{index}.model")

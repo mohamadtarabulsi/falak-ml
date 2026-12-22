@@ -86,6 +86,9 @@
   work.
 - `forecast.neural` now names the likelihood or the linear model when dropout
   cannot be used with it.
+- A `Predictor` now names the model that cannot use `sample_weight` or
+  `known_by_horizon`, and the model that cannot be saved with `data_only=True`,
+  and says what to do instead.
 
 ## 0.7.0
 

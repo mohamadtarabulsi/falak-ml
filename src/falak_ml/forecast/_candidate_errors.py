@@ -105,6 +105,17 @@ def nobody(summary, failures):
     return ValueError(". ".join([summary, "; ".join(reasons)]))
 
 
+def described(name, encode, recipe):
+    """Writes a recipe as data, or says how else to save the model."""
+    try:
+        return encode(recipe)
+    except ValueError as error:
+        raise ValueError(
+            f"Model {name!r} cannot be saved with data_only=True. Leave that "
+            "out to store Python objects, and open the file with trusted=True"
+        ) from error
+
+
 def report(failures):
     """Returns an independent frame, including when no candidate failed."""
     rows = [dict(model=key, **row) for key, row in (failures or {}).items()]
