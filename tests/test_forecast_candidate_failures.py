@@ -122,12 +122,16 @@ def test_failure_in_final_refit_leaves_previous_state_intact(monkeypatch):
     pd.testing.assert_frame_equal(model.predict(), before)
 
 
-def test_invalid_output_is_never_silently_dropped(monkeypatch):
+def test_invalid_output_is_recorded_and_never_silently_dropped(monkeypatch):
     monkeypatch.setattr(
         neighbors.KNeighborsRegressor, "predict", lambda *_: np.array([np.nan])
     )
     with pytest.raises(ValueError, match="finite"):
-        forecast.Predictor(2).fit(_history(), _models(), on_error="skip")
+        forecast.Predictor(2).fit(_history(), _models())
+    model = forecast.Predictor(2).fit(_history(), _models(), on_error="skip")
+    report = model.failed_models()
+    assert report["model"].item() == "large"
+    assert "1 missing among 1 values" in report["message"].item()
 
 
 def test_release_error_is_never_silently_dropped():

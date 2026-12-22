@@ -198,16 +198,21 @@ train your own model on changes from one step to the next, wrap it in
 
 By default a model error stops training. Pass `on_error="skip"` to
 `fit()` to continue if a candidate fails during validation. This covers any
-error, including the error types of other libraries. Use
+error, including the error types of other libraries, and output that can't be
+used: missing or infinite values, a wrong number of rows, a wrong shape or a
+single number. Nothing is dropped silently. Use
 `predictor.failed_models()` to see the model name, stage, exception type
-and message. Staggered runs also identify the issue date and target count.
+and message. The stage is `fit` or `predict` for a regressor, `forecast` for a
+forecasting function and `transform` for a function passed in `transforms=`.
+Staggered runs also identify the issue date and target count.
 The saved predictor retains up to 512 characters per error message.
 Review these messages before sharing the archive.
 
 Failed attempts use time from the search budget. Only candidates that
 complete validation enter the leaderboard and ensemble. Training still
-stops if no candidate succeeds, a shared data check fails, predictions
-are malformed, or a selected model fails during calibration or final fit.
+stops if no candidate succeeds, a check of the shared data fails, the metric
+or a setting raises an error, or a selected model fails during calibration or
+final fit.
 
 ## Choose how often to retrain
 

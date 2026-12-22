@@ -6,6 +6,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import columnar_spec
 from falak_ml.forecast._regression_features import Array as _Array
 from falak_ml.forecast._regression_features import Features as _Legacy
@@ -146,6 +147,7 @@ def step(
         return spec.advance(values, previous), running
     with np.errstate(over="ignore", invalid="ignore"):
         current, updated = spec.advance(values, previous, running)
-    if not np.isfinite(current).all() or not np.isfinite(updated).all():
-        raise ValueError("Nonfinite lag feature, rescale the input")
+    with errors.checking("predict"):
+        if not np.isfinite(current).all() or not np.isfinite(updated).all():
+            raise ValueError("Nonfinite lag feature, rescale the input")
     return current, updated

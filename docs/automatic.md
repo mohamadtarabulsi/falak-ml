@@ -121,10 +121,9 @@ has the next forecast. Use `--ensemble-size 1` for a single winner. Replace
 
 ## Candidate failures
 
-`on_error="raise"` is the default. With `on_error="skip"`, a fit or
-prediction failure during validation removes the entire candidate from
-the blend. Inspect `result.failures` for the model, stage, exception type
-and message. A failed candidate uses elapsed time and leaves patience
-unchanged. Errors in shared inputs, invalid forecast tables, an empty
-set of successful candidates and failures on holdout or future origins
-still raise.
+`on_error="raise"` is the default. With `on_error="skip"`, a candidate that
+raises an error or returns an unusable forecast table during validation
+leaves the blend entirely. Inspect `result.failures` for the model, stage,
+exception type and message. A failed candidate uses elapsed time and leaves
+patience unchanged. Errors in shared inputs, an empty set of successful
+candidates and failures on holdout or future origins still raise.

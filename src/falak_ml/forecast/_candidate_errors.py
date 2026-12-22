@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: SUL-1.0
 """Isolate model exceptions during optional best-effort validation."""
 
+import contextlib
 import contextvars
 
 import pandas as pd
 
 _ACTIVE = contextvars.ContextVar("capture_estimator_errors", default=False)
 _COLUMNS = ("model", "stage", "error", "message")
-_STAGES = ("fit", "predict", "forecast")
+_STAGES = ("fit", "predict", "forecast", "transform")
 
 
 class EstimatorFailure(Exception):
@@ -38,6 +39,17 @@ def call(stage, function, *args, **kwargs):
         raise EstimatorFailure(stage, error) from error
     finally:
         _ACTIVE.reset(token)
+
+
+@contextlib.contextmanager
+def checking(stage):
+    """Tags an error found while checking what a model returned."""
+    try:
+        yield
+    except Exception as error:
+        if not _ACTIVE.get():
+            raise
+        raise EstimatorFailure(stage, error) from error
 
 
 def capture(validate, lineup):

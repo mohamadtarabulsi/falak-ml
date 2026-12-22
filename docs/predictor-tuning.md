@@ -120,8 +120,8 @@ of `preset` to supply a custom search or Optuna hooks.
 ## Failed trials
 
 By default `tune_predictor` stops at the first error. With
-`on_error="skip"`, a model that fails during validation fitting or
-prediction loses all its windows. Inspect `result.failures` to see the
+`on_error="skip"`, a model that raises an error or returns unusable output
+during validation loses all its windows. Inspect `result.failures` to see the
 model, stage, exception type and message. The same table is available from
 `result.predictor.failed_models()` after saving and loading the predictor.
 

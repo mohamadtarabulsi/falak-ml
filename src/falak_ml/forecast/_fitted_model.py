@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _polars_bands
@@ -291,12 +292,11 @@ class FittedRegression:
             len(leads),
         )
         with np.errstate(over="ignore", invalid="ignore"):
-            values = (
-                self._predict(known, leads, callbacks) * context.scale
-                + context.center
-            )
-        if not np.isfinite(values).all():
-            raise ValueError("Rescaled predictions must be finite")
+            values = self._predict(known, leads, callbacks)
+            values = values * context.scale + context.center
+        with errors.checking("predict"):
+            if not np.isfinite(values).all():
+                raise ValueError("Rescaled predictions must be finite")
         result["reference"] = np.repeat(self._reference, len(dates))
         result["prediction"] = (
             callbacks.output if after_predict is not None else values.ravel()

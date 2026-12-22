@@ -95,12 +95,14 @@ testing on the later holdout and the final refit are outside the budget.
 
 The default `on_error="raise"` stops at the first error. For a mixed search,
 set `on_error="skip"` and inspect `result.failures` for each failed model,
-stage, exception type and message. If a model fails to fit or predict on
-even one validation window, the search discards all its scores. Only models
-that completed the same windows enter the ranking and replay parameters.
+stage, exception type and message. If a model raises any error or returns
+output that can't be used in even one validation window, the search discards
+all its scores. Unusable output has missing or infinite values, the wrong
+rows or the wrong shape. Only models that completed the same windows enter
+the ranking and replay parameters.
 For a custom forecasting callable the entire call is the model boundary.
 
 A failed trial consumes a trial slot and elapsed time, but does not count
 toward patience. The search raises if no candidate succeeds. Shared input
-checks, malformed forecast tables, errors constructing trial recipes and
-the winner's final holdout run remain strict.
+checks, errors constructing trial recipes and the winner's final holdout run
+remain strict.

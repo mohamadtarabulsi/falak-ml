@@ -35,6 +35,18 @@ class _Broken(base.RegressorMixin, base.BaseEstimator):
         return np.full(len(design), self.level_)
 
 
+class _Odd(_Broken):
+    """Changes its predictions with the given function."""
+
+    def __init__(self, change):
+        super().__init__(None)
+        self.change = change
+
+    def predict(self, design):
+        """Returns something other than one number per row."""
+        return self.change(super().predict(design))
+
+
 class _Copied(_Broken):
     """Changes a setting in its constructor, so scikit-learn can't clone it."""
 
@@ -67,6 +79,12 @@ def _fit(model, **options):
     )
 
 
+def _tune(model):
+    models = {"mine": model, "naive": forecast.model("naive")}
+    options = dict(horizon=2, windows=2, holdout=1, on_error="skip")
+    return forecast.tune(_data(), models, **options)
+
+
 @pytest.mark.parametrize("stage", ["fit", "predict"])
 @pytest.mark.parametrize(
     "error", [ValueError, KeyError, AttributeError, MemoryError, SolverError]
@@ -90,9 +108,7 @@ def test_any_error_of_a_function_leaves_the_others():
     failed = _fit(lookup).failed_models()
     assert failed["stage"].item() == "forecast"
     assert failed["error"].item() == "KeyError"
-    models = {"mine": lookup, "naive": forecast.model("naive")}
-    options = dict(horizon=2, windows=2, on_error="skip")
-    tuned = forecast.tune(_data(), models, holdout=1, **options)
+    tuned = _tune(lookup)
     assert tuned.best_model == "naive"
     assert tuned.failures["error"].item() == "KeyError"
 
@@ -129,3 +145,90 @@ def test_a_model_can_handle_the_error_of_another_model():
     result = _fit(backup)
     assert result.failed_models().empty
     assert result.model_names == ("mine", "naive", "ensemble")
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda values: values * np.nan, "2 missing among 2 values"),
+        (lambda values: values / 0, "2 infinite among 2 values"),
+        (lambda values: values[:-1], "shape (1,) instead of (2,)"),
+        (lambda values: values[:, None], "shape (2, 1) instead of (2,)"),
+        (lambda values: values.mean(), "shape () instead of (2,)"),
+        (lambda values: values * 0 + 1.7e308, "Rescaled predictions"),
+    ],
+)
+def test_wrong_output_of_a_regressor_leaves_the_others(change, message):
+    model = forecast.regression(_Odd(change), lags=(1,), strategy="stacked")
+    with np.errstate(divide="ignore"):
+        result = _fit(model)
+        tuned = _tune(model)
+    assert result.weights == {"naive": 1.0}
+    assert tuned.best_model == "naive"
+    for failed in (result.failed_models(), tuned.failures):
+        (row,) = failed.to_dict("records")
+        assert (row["model"], row["stage"]) == ("mine", "predict")
+        assert message in row["message"]
+
+
+def test_a_forecast_that_grows_without_limit_leaves_the_others():
+    model = forecast.lag_regression(
+        _Odd(lambda values: values * 0 + 1e200), lags=(1,), rolling=(3,)
+    )
+    failed = _fit(model).failed_models()
+    assert failed["stage"].item() == "predict"
+    assert "Nonfinite lag feature" in failed["message"].item()
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda rows: None, "None instead of a DataFrame"),
+        (lambda rows: rows.iloc[1:], "1 rows instead of 2"),
+        (lambda rows: rows.assign(prediction=np.nan), "2 missing among 2"),
+        (lambda rows: rows.assign(unique_id=[[], []]), "unhashable"),
+    ],
+)
+def test_wrong_output_of_a_function_leaves_the_others(change, message):
+    def model(history, future, *, freq):
+        assert len(history) and freq
+        return change(future[["unique_id", "ds"]].assign(prediction=1.0))
+
+    for failed in (_fit(model).failed_models(), _tune(model).failures):
+        assert failed["stage"].item() == "forecast"
+        assert message in failed["message"].item()
+
+
+def _divided(values):
+    raise ZeroDivisionError(f"a range of zero in {values.shape[1]} days")
+
+
+@pytest.mark.parametrize(
+    ("function", "message"),
+    [
+        (_divided, "a range of zero in 5 days"),
+        (lambda values: values.mean(), "for 5 values returned shape ()"),
+        (lambda values: values[:, 0] * np.nan, "1 missing among 1 values"),
+    ],
+)
+def test_a_failing_transform_leaves_the_others(function, message, tmp_path):
+    model = forecast.regression(transforms={5: function})
+    result = _fit(model)
+    failed = result.failed_models()
+    assert failed["stage"].item() == "transform"
+    assert message in failed["message"].item()
+    assert _tune(model).failures["stage"].item() == "transform"
+    result.save(tmp_path / "skipped")
+    opened = forecast.Predictor.load(tmp_path / "skipped")
+    pd.testing.assert_frame_equal(opened.failed_models(), failed)
+
+
+def test_an_error_of_the_metric_still_stops():
+    def loss(rows):
+        raise KeyError(f"no price for {len(rows)} rows")
+
+    models = {"ridge": forecast.regression(), "naive": forecast.model("naive")}
+    with pytest.raises(KeyError, match="no price"):
+        forecast.Predictor(2, metric=loss).fit(
+            _data(), models, windows=2, on_error="skip"
+        )

@@ -39,9 +39,9 @@ def _forecast(series, model, origin, horizon, sample_weight, inputs):
         _observed.carry(history, rows, series.freq, series.known, **inputs)
     grid = future[_KEYS].copy()
     grid.attrs.clear()
-    grid["prediction"] = _output.aligned(
-        grid, errors.call("forecast", model, history, future, freq=series.freq)
-    )
+    result = errors.call("forecast", model, history, future, freq=series.freq)
+    with errors.checking("forecast"):
+        grid["prediction"] = _output.aligned(grid, result)
     return _output.annotate(grid, history, origin, horizon)
 
 

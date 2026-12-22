@@ -50,7 +50,8 @@ def _checked(model: Any, design: _Array) -> _Array:
     values = errors.call("predict", _forest_steps.predict, model, design)
     rule = "Regressor must predict one finite value per ID, but"
     rule = f"{rule} {type(model).__name__}"
-    predictions = _model_output.numbers(rule, values, len(design))
+    with errors.checking("predict"):
+        predictions = _model_output.numbers(rule, values, len(design))
     return predictions.astype(float, copy=False)
 
 
@@ -265,8 +266,9 @@ class _Regression(_types.ForecasterBase):
         if self.scale:
             with np.errstate(over="ignore", invalid="ignore"):
                 predictions = predictions * panel.scale + panel.center
-        if not np.isfinite(predictions).all():
-            raise ValueError("Rescaled predictions must be finite.")
+        with errors.checking("predict"):
+            if not np.isfinite(predictions).all():
+                raise ValueError("Rescaled predictions must be finite.")
         return panel.keys.assign(prediction=predictions.ravel()).sort_index()
 
     def _forecast(self, panel: _Window) -> _Array:

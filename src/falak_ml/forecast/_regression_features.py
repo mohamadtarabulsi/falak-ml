@@ -9,6 +9,7 @@ import numpy as np
 from numpy import typing as npt
 import pandas as pd
 
+from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _model_output
 from falak_ml.forecast import _regression_releases
@@ -192,8 +193,10 @@ def _transform(windows: Array, transform: Transform) -> Array:
     rule = "A transform must return one finite value per ID, but"
     rule = f"{rule} the one for {width} values"
     for index, window in enumerate(windows.transpose(1, 0, 2)):
-        feature = transform(window.copy())
-        result[:, index] = _model_output.numbers(rule, feature, size, "iufb")
+        feature = errors.call("transform", transform, window.copy())
+        with errors.checking("transform"):
+            feature = _model_output.numbers(rule, feature, size, "iufb")
+        result[:, index] = feature
     return result
 
 

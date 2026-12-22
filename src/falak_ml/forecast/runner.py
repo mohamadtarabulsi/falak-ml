@@ -8,6 +8,7 @@ import types
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _input_leaks
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _observed
@@ -70,7 +71,8 @@ def forecast_window(
     for name, model in models.items():
         try:
             result = model(history.copy(), future.copy(), freq=data.freq)
-            predictions.append(_output.aligned(grid, result))
+            with errors.checking("forecast"):
+                predictions.append(_output.aligned(grid, result))
         except Exception as error:
             error.add_note(f"Forecaster {name!r} at {origin}")
             raise

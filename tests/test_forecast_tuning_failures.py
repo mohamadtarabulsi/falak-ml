@@ -85,7 +85,7 @@ def test_non_regression_errors(panel):
         _tune(panel, {"bad": broken}, on_error="skip")
 
 
-def test_input_and_output_checks_remain_strict(panel):
+def test_input_checks_remain_strict(panel):
     good = forecast.regression()
     with pytest.raises(ValueError, match="on_error"):
         _tune(panel, on_error=True)
@@ -93,12 +93,17 @@ def test_input_and_output_checks_remain_strict(panel):
         forecast.tune_predictor(panel, forecast.Predictor(2), on_error="pass")
     with pytest.raises(ValueError):
         _tune(panel.drop(columns="y"), {"good": good}, on_error="skip")
-    with pytest.raises(ValueError):
-        _tune(
-            panel,
-            {"bad": lambda *args, **kwargs: None, "good": good},
-            on_error="skip",
-        )
+
+
+def test_a_malformed_table_is_a_failed_candidate(panel):
+    models = {"bad": lambda *_, **__: None, "good": forecast.regression()}
+    with pytest.raises(ValueError, match="got None instead of a DataFrame"):
+        _tune(panel, models)
+    result = _tune(panel, models, on_error="skip")
+    assert result.best_model == "good"
+    failed = result.failures.set_index("model").loc["bad"]
+    assert failed["stage"] == "forecast"
+    assert "got None instead of a DataFrame" in failed["message"]
 
 
 @pytest.mark.parametrize("managed", (False, True))
