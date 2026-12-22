@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: SUL-1.0
 """Explain an automatic forecast in plain words."""
 
+from collections import abc
 import textwrap
 
 import pandas as pd
 
 from falak_ml.forecast import _trust_checks as checks
 from falak_ml.forecast._cleaning_work import day
+from falak_ml.forecast._column_roles import many
 
 _WIDTH = 79
 _SHOWN = 6
@@ -138,16 +140,25 @@ def _choices(result) -> list[str]:
     return lines
 
 
+def named(
+    notes: abc.Iterable[str], date: str | list[str], target: str | list[str]
+) -> list[str]:
+    """Writes cleaning notes with the column names of the source."""
+    date, target = ", ".join(many(date)), ", ".join(many(target))
+    return [
+        note.replace(" in ds ", f" in {date} ").replace(
+            "Read y ", f"Read {target} "
+        )
+        for note in notes
+    ]
+
+
 def _changes(result) -> list[str]:
     """Counts the repairs by reason."""
     counts = result.clean.changes.groupby("reason", sort=False).size()
     lines = [f"Fixed {count:,} x {reason}" for reason, count in counts.items()]
-    date = result.settings.date
-    date = date if isinstance(date, str) else "the date"
-    notes = [
-        note.replace(" in ds ", f" in {date} ") for note in result.clean.notes
-    ]
-    return [*notes, *lines]
+    chosen = result.settings
+    return [*named(result.clean.notes, chosen.date, chosen.target), *lines]
 
 
 def _lean(result) -> list[str]:

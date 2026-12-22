@@ -5,14 +5,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.assistant import _look
 from falak_ml.forecast import auto
 
 
-def _run(data, horizon, **change):
+def _run(data, horizon, target=None, **change):
     quick = {"preset": None, "models": ["seasonal"], "trust": "none"}
     return auto(
         data,
         horizon,
+        target=target,
         quality="fast",
         pretrained=False,
         change={**quick, **change},
@@ -104,3 +106,25 @@ def test_other_goods_get_one_comparison():
     text = _words(_run(_monthly(10), 3))
     assert "That is the same as repeating the last season." in text
     assert "Counting large misses" not in text
+
+
+def _german():
+    """Sales with German dates and decimal commas."""
+    dates = pd.date_range("2026-01-01", periods=60)
+    sales = [f"{value:.2f}".replace(".", ",") for value in np.arange(60) + 0.5]
+    return pd.DataFrame({"Tag": dates.strftime("%d.%m.%Y"), "Umsatz": sales})
+
+
+def test_notes_name_the_columns_of_the_table(tmp_path):
+    path = tmp_path / "umsatz.csv"
+    _german().to_csv(path, index=False)
+    look = _look.look(str(path), None, None)["from_file"]["report"]
+    several = _german().assign(Kosten="1,5")
+    both = _run(several, 7, target=["Umsatz", "Kosten"])
+    for text, target in (
+        (look, "Umsatz"),
+        (_words(_run(_german(), 7)), "Umsatz"),
+        (_words(both), "Umsatz, Kosten"),
+    ):
+        assert "Read 01.03.2026 in Tag as 2026-03-01" in text
+        assert f"Read {target} with a decimal comma" in text
