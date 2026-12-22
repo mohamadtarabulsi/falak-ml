@@ -11,6 +11,7 @@ from falak_ml.forecast import _past_combine
 from falak_ml.forecast import _past_dates
 from falak_ml.forecast import _past_faults
 from falak_ml.forecast import _past_rows
+from falak_ml.forecast import _past_subject
 from falak_ml.forecast import _past_twice
 from falak_ml.forecast._past_words import listed
 
@@ -64,6 +65,27 @@ def _named(table, reference) -> _past_columns.Columns:
             fits.append(name)
     items = tuple(fits) if len(fits) == 1 else ()
     return dataclasses.replace(found, items=items)
+
+
+def _shared(
+    first: tuple[str, ...], second: tuple[str, ...]
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Pairs the item columns of two tables by their names.
+
+    Forecasts without an item are for the total of all actuals.
+    """
+    if len(first) == len(second) == 1:
+        return first, second
+    names = {_past_subject.plain(name): name for name in second}
+    both = [name for name in first if _past_subject.plain(name) in names]
+    if not both and first:
+        ours, theirs = (listed(side) or "nothing" for side in (first, second))
+        raise ValueError(
+            "Can't pair the items of the two tables. Give their column the "
+            f"same name in both, or name it with item=. Found {ours} in the "
+            f"forecasts and {theirs} in the actuals"
+        )
+    return tuple(both), tuple(names[_past_subject.plain(name)] for name in both)
 
 
 def _whole(table, frame, extra: list[str], notes) -> pd.DataFrame:
@@ -123,12 +145,13 @@ def read(
     found = _past_columns.find(
         frame, first, ("date", "forecast"), (_FORECASTS, second)
     )
+    known = {**first, "forecast": found.names["forecast"]}
     truth = _past_columns.find(
-        other, second, ("date", "actual"), (_ACTUALS, first)
+        other, second, ("date", "actual"), (_ACTUALS, known)
     )
     every = _named((frame, found), (other, truth))
     truth = _named((other, truth), (frame, found))
-    items, others = _past_columns.shared(every.items, truth.items)
+    items, others = _shared(every.items, truth.items)
     found = dataclasses.replace(found, items=items)
     split = [name for name in truth.items if name not in others]
     truth = dataclasses.replace(truth, items=others)

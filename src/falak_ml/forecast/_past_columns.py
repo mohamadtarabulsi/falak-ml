@@ -11,19 +11,13 @@ import pandas as pd
 from falak_ml.forecast import _cleaning_work
 from falak_ml.forecast import _column_roles
 from falak_ml.forecast import _messy_text
+from falak_ml.forecast import _past_subject
 from falak_ml.forecast import _past_words
 
 _THING = (
     "unique id|item|sku|product|article|material|part|store|shop|site|location"
     "|region|warehouse|branch|customer|series|id|name"
 )
-_SIZE = "value|values|qty|quantity|units|sales|demand|volume|amount|orders"
-_GUESS = (
-    "forecast|forecasts|fcst|prediction|predictions|predicted|pred|yhat|y hat"
-    "|projection|projected|plan|planned|expected|estimate|estimated|budget"
-    "|p50|q50|median"
-)
-_TRUTH = "actual|actuals|observed|realized|realised|real|outcome|y true"
 _WHEN = "made|created|issued"
 # Checked in this order, and each column is used once.
 _PATTERNS = {
@@ -49,14 +43,18 @@ _PATTERNS = {
         r"(?:(?:unit|selling|sales|list) )?(?:price|cost)"
         r"|(?:price|cost|value) per unit|unit value"
     ),
-    "actual": rf"y|(?:{_TRUTH})(?: (?:{_SIZE}))?|(?:{_SIZE}) (?:{_TRUTH})",
-    "forecast": rf"(?:{_GUESS})(?: (?:{_SIZE}))?|(?:{_SIZE}) (?:{_GUESS})",
+    "actual": _past_subject.ACTUAL,
+    "forecast": _past_subject.FORECAST,
 }
-_LOOSE_ACTUAL = rf"(?:{_SIZE})(?: sold)?|sold|revenue"
 _STARTS = {"start", "starting", "starts", "commencing", "beginning", "of"}
 _SIDE = (
     r"(?:.* )?(lower|low|lo|min|upper|high|hi|max)(?: bound| limit)?"
     r"(?: (\d\d))?"
+)
+# Ranges of the parts of a forecast, which Prophet lists beside its own.
+_TERM = (
+    r"(?:trend|weekly|yearly|daily|holidays|.* terms|.* regressors.*)"
+    r" (?:lower|upper)"
 )
 _PERCENTILE = r"(?:.* )?[pq] ?(\d\d?)"
 _DOTTED = r"\s*\d{1,2}\.\d{1,2}\.\d{2,4}(?:\s.*)?"
@@ -94,19 +92,13 @@ def told(found: Columns, table: str) -> str:
     return f"In {table}, read {read}"
 
 
-def _plain(name: object) -> str:
-    """Writes ForecastQty and forecast_qty as forecast qty."""
-    text = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", str(name))
-    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
-
-
 def closing(name: str) -> bool | None:
     """Tells whether a date column names a period by its last day.
 
     Returns:
         None if the name doesn't say, as in Week.
     """
-    words = set(_plain(name).split())
+    words = set(_past_subject.plain(name).split())
     if words & {"end", "ending", "ends"}:
         return True
     return False if words & _STARTS else None
@@ -114,6 +106,8 @@ def closing(name: str) -> bool | None:
 
 def _edge(text: str) -> tuple[str, str] | None:
     """Reads the side of a range and its number from a column name."""
+    if re.fullmatch(_TERM, text):
+        return None
     if match := re.fullmatch(_PERCENTILE, text):
         share = int(match[1])
         if share == 50:
@@ -166,31 +160,6 @@ def _place_forecast_date(plain, found, taken) -> None:
         taken.add(dated[0])
 
 
-def _numeric(frame: pd.DataFrame, names: abc.Iterable[str]) -> list[str]:
-    """Keeps the columns that hold numbers, also when stored as text."""
-    return [
-        name
-        for name in names
-        if pd.api.types.is_numeric_dtype(frame[name])
-        or _messy_text.looks_numeric(frame[name])
-    ]
-
-
-def _last_resort(frame, plain, found, taken, part) -> None:
-    """Uses the only number column left for a value that has no known name."""
-    if found[part]:
-        return
-    rest = _numeric(frame, [name for name in frame if name not in taken])
-    if part == "actual":
-        loose = [
-            name for name in rest if re.fullmatch(_LOOSE_ACTUAL, plain[name])
-        ]
-        rest = loose[:1] or rest
-    if len(rest) == 1:
-        found[part] = rest
-        taken.update(rest)
-
-
 def _given(chosen: abc.Mapping[str, str | abc.Sequence[str]]) -> list[str]:
     """Lists every column named by the user."""
     return [
@@ -237,13 +206,13 @@ def find(
     _check(frame, chosen)
     single = {key: name for key, name in chosen.items() if key != "item"}
     taken = set(_given(chosen))
-    plain = {name: _plain(name) for name in frame.columns}
+    plain = {name: _past_subject.plain(name) for name in frame.columns}
     bounds, level = _bounds(plain, taken, single)
     taken.update(bounds.values())
     found = _match(plain, taken)
-    for part in ("actual", "forecast"):
-        if part in needed and part not in single:
-            _last_resort(frame, plain, found, taken, part)
+    found.update({part: _given({part: name}) for part, name in single.items()})
+    parts = set(needed).difference(single)
+    _past_subject.fill(frame, found, taken, parts, pair and pair[1])
     items = _given({"item": chosen.get("item", ())}) or found["item"]
     names = {part: rest[0] for part, rest in found.items() if rest}
     names = {**names, **bounds, **single}
@@ -291,29 +260,6 @@ def _require(frame: pd.DataFrame, names, needed, pair) -> None:
             f"Can't tell which column holds the {part} in {table}. {advice}. "
             f"It has {_listed(frame)}"
         )
-
-
-def shared(
-    first: tuple[str, ...], second: tuple[str, ...]
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Pairs the item columns of two tables by their names.
-
-    Forecasts without an item are for the total of all actuals.
-    """
-    if len(first) == len(second) == 1:
-        return first, second
-    names = {_plain(name): name for name in second}
-    both = [name for name in first if _plain(name) in names]
-    if not both and first:
-        ours, theirs = (
-            _past_words.listed(side) or "nothing" for side in (first, second)
-        )
-        raise ValueError(
-            "Can't pair the items of the two tables. Give their column the "
-            f"same name in both, or name it with item=. Found {ours} in the "
-            f"forecasts and {theirs} in the actuals"
-        )
-    return tuple(both), tuple(names[_plain(name)] for name in both)
 
 
 def labels(frame: pd.DataFrame, names: tuple[str, ...]) -> pd.Series:
