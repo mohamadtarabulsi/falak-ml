@@ -108,7 +108,8 @@ def test_stopping_ends_helpers_and_removes_temporary_files(runs, tmp_path):
         "forecast", {"notes": str(notes), "seconds": 60}, long=True
     )
     facts = _facts(notes)
-    assert run.stage == "Working" and all(map(_alive, facts["ids"]))
+    _until(lambda: run.stage == "Working")
+    assert all(map(_alive, facts["ids"]))
     assert pathlib.Path(facts["place"]).name.startswith("falak-ml-")
     run.stop()
     assert run.done.wait(10)

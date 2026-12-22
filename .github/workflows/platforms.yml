@@ -21,6 +21,9 @@ concurrency:
 env:
   OPENBLAS_NUM_THREADS: "1"
   OMP_NUM_THREADS: "1"
+  # Charts are drawn without a window: Python on the Windows computers of
+  # GitHub sometimes finds no Tk.
+  MPLBACKEND: Agg
 jobs:
   tests:
     runs-on: ${{ matrix.system }}
