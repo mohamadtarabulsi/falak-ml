@@ -46,3 +46,28 @@ def test_a_row_without_a_time_is_named(entry):
     wanted = "holds 'unknown', which is no date," if entry else "is blank"
     with pytest.raises(ValueError, match=f"every row. Day {wanted} in 1 row"):
         _folds.split(np.arange(9.0), False, 1, times=days)
+
+
+def _defects(when, count=240):
+    """Heat makes defects, but only on some of the days."""
+    rng = np.random.default_rng(5)
+    days, heat = np.arange(count), rng.normal(50, 10, count)
+    found = np.where(when(days) & (heat > 52), "yes", "no")
+    return pd.DataFrame({"day": days, "heat": heat, "defect": found})
+
+
+def _fast(frame, target):
+    """Trains the quick models, tested on later rows."""
+    model = tables.TablePredictor(target, time="day")
+    return model.fit(frame, preset="fast", n_jobs=1)
+
+
+def test_answers_may_all_be_equal_later_on():
+    """A machine was repaired after a month, or a cost went away."""
+    frame = _defects(lambda days: days < 30)
+    model = _fast(frame, "defect")
+    ranks = model.importance(frame).set_index("input")["importance"]
+    assert ranks["heat"] > 0
+    paid = frame.assign(cost=frame["heat"].where(frame["day"] < 30, 0.0))
+    model = _fast(paid.drop(columns="defect"), "cost")
+    assert model.importance(paid)["input"].tolist() == ["heat"]

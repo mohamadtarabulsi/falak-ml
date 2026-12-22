@@ -60,7 +60,7 @@ class Results:
         """Returns the models tested on the last block of rows in time.
 
         Earlier blocks are added while all answers are the same, since some
-        scores need two.
+        scores need two. If no answer ever differs, all blocks count.
 
         Args:
             actual: Encoded answer of each held-out row.
@@ -71,7 +71,10 @@ class Results:
             for place in places
             if len(np.unique(actual[self.folds >= place])) > 1
         ]
-        return {place: self.parts[place] for place in places[max(enough) :]}
+        return {
+            place: self.parts[place]
+            for place in places[max(enough, default=0) :]
+        }
 
 
 def _train(model, answers, train, targets, test):
