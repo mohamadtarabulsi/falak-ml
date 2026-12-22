@@ -61,3 +61,22 @@ def test_every_score_of_classes_can_be_clear(metric):
     # A single row of the other class says little and must not stop the run.
     actual = np.arange(200) // 199
     assert _reports.clear(answers, actual, good, usual) in (True, False)
+
+
+def test_large_scores_are_written_in_full():
+    """Prices of houses have errors such as 62,430 and not 6.243e+04."""
+    rng = np.random.default_rng(0)
+    size = rng.normal(120, 30, 200)
+    noise = rng.normal(0, 8000, 200)
+    frame = pd.DataFrame({"size": size, "price": 2000 * size + noise})
+    linear = _lineup.models(False, "fast")["linear"]
+    model = tables.TablePredictor("price")
+    model.fit(frame, {"it": linear}, n_jobs=1)
+    found, usual = model.leaderboard()["rmse"]
+    assert (
+        f"RMSE {found:,.0f} against {usual:,.0f}." in model.report()
+        and "e+" not in model.report()
+    )
+    answers = _answers.Answers("regression", "rmse")
+    told = "RMSE 62,430 without it, 8.5 with it"
+    assert _reports.change(answers, 62_430.2, 8.5) == told

@@ -75,12 +75,17 @@ def clear(
     return bool(gain(parts >= 0) > error)
 
 
+def _written(score: float) -> str:
+    """Writes 62430.2 as 62,430 and 0.53249 as 0.5325."""
+    return f"{score:,.0f}" if abs(score) >= 1000 else f"{score:.4g}"
+
+
 def change(answers: _answers.Answers, without: float, error: float) -> str:
     """Compares the losses of quick models without and with a column."""
     flip = _answers.METRICS[answers.task][answers.metric].flip
     before, after = (1 - x if flip else x for x in (without, error))
     name = _NAMES[answers.metric]
-    return f"{name} {before:.4g} without it, {after:.4g} with it"
+    return f"{name} {_written(before)} without it, {_written(after)} with it"
 
 
 def held(answers, actual, predicted, results) -> pd.DataFrame:
@@ -134,7 +139,7 @@ def _comparison(
     elif not sure:
         verdict = "is about as good as"
         advice = ["Don't use it. So small a gain can be chance."]
-    usual, found = (f"{scores[model]:.4g}" for model in ("average", best))
+    usual, found = (_written(scores[model]) for model in ("average", best))
     return [
         f"The best choice, {best}, {verdict} {guess}: {name} {found} against "
         f"{usual}.",
