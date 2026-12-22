@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Whose chance a column of predictions.csv holds."""
+"""What the columns beside a prediction hold."""
 
 import pathlib
 
@@ -80,3 +80,26 @@ def test_many_answers_share_one_column(tmp_path, count):
         assert name in found["files"]["predictions.csv"]
         assert "any other answer" in found["next"]
         assert (table["predicted Kind"] == truth).mean() > 0.5
+
+
+@pytest.mark.parametrize("lowest", [0, -40])
+def test_amounts_stay_above_zero_unless_one_is_below(tmp_path, lowest):
+    """A straight line through skewed amounts starts below zero."""
+    rng = np.random.default_rng(7)
+    count = rng.integers(1, 60, 300)
+    paid = (count * rng.lognormal(1.5, 0.8, 300)).round(2) + lowest
+    frame = pd.DataFrame({"Count": count, "Paid": paid})
+    frame.loc[200:, "Paid"] = np.nan
+    table = prediction_work.saved(
+        prediction_work.predict(tmp_path, frame, "Paid")
+    )
+    names = ["Paid low", "predicted Paid", "Paid high"]
+    if lowest == 0:
+        assert table[names].min().tolist()[:2] == [0, 0]
+    else:
+        assert table["Paid low"].min() < paid.min()
+    assert (table[names].diff(axis=1).iloc[:, 1:] >= 0).all(axis=None)
+    inside = (table["Paid low"] <= paid[200:]) & (
+        paid[200:] <= table["Paid high"]
+    )
+    assert 0.7 < inside.mean() < 0.95

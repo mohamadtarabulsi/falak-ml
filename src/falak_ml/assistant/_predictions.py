@@ -114,25 +114,36 @@ def _chances(
 
 
 def _answer(
-    predictor: tables.TablePredictor, rows: pd.DataFrame, target: str
+    predictor: tables.TablePredictor, rows: pd.DataFrame, known: pd.Series
 ) -> tuple[pd.DataFrame, tuple[str, str]]:
     """Adds the prediction with its range or the chances to new rows.
+
+    Args:
+        predictor: Trained models.
+        rows: Rows to predict.
+        known: Answers of the other rows. If none is below zero, as for
+            prices, no prediction is either.
 
     Returns:
         The rows, and what to say about the file and about using it.
     """
     # Answers show 80 letters of a name, which must include what is added.
-    name = _words.plain(target, 60)
+    name = _words.plain(known.name, 60)
     point = predictor.predict(rows)
-    added = {f"predicted {name}": point}
     try:
         bounds = predictor.predict_range(rows, level=_LEVEL)
-        added[f"{name} low"] = bounds["lower"]
-        added[f"{name} high"] = bounds["upper"]
-        words = _RANGE
     except ValueError:  # Classes have chances instead of a range.
         chances, words = _chances(predictor, rows, point)
-        added |= chances
+        added = {f"predicted {name}": point, **chances}
+    else:
+        words = _RANGE
+        if known.min() >= 0:
+            bounds = bounds.clip(lower=0)
+        added = {
+            f"predicted {name}": bounds["prediction"],
+            f"{name} low": bounds["lower"],
+            f"{name} high": bounds["upper"],
+        }
     while set(rows).intersection(added):
         added = {f"new {label}": values for label, values in added.items()}
     return rows.assign(**added), words
@@ -246,7 +257,9 @@ def predict(
     }
     words, doubts = None, []
     if len(waiting):
-        frames["predictions.csv"], words = _answer(predictor, waiting, target)
+        frames["predictions.csv"], words = _answer(
+            predictor, waiting, known[target]
+        )
         doubts = _open_rows.doubts(known, waiting, columns)
     report = _report(predictor, doubts, [marks, *forms])
     done = _files.save(
