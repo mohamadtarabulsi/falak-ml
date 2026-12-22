@@ -36,7 +36,10 @@ print(forecast.distribution_scores(history, by=("horizon",)))
 ```
 
 - **CRPS** measures how far the entire distribution is from the observed
-  value, in target units. For a single draw it equals absolute error.
+  value, in target units. Falak uses the fair version, which has the same
+  expected value for 20 draws as for 1,000. It can fall below zero for a
+  single outcome. For a single draw it equals absolute error.
+  See [Ferro (2014)](https://doi.org/10.1002/qj.2270).
 - **Brier** sums the squared errors of the three direction probabilities.
   Zero means certainty in the right class. Two means certainty in a wrong
   class. The reference for all leads is the last value released before

@@ -121,6 +121,9 @@
 - Tables, time-to-event and `check_model` read `25/04/2025` and `1.234,50`
   correctly. The whole column decides whether the day or the month comes first
   and which sign marks decimals, and new rows are read in the same way.
+- `crps` of sample forecasts and `energy` scores use the fair formula, so a
+  model is no longer punished for drawing few samples. Scores are slightly
+  lower than in 0.6.0.
 
 ## 0.6.0
 

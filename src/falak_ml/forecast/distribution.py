@@ -103,13 +103,16 @@ def direction_probabilities(frame: pd.DataFrame) -> pd.DataFrame:
 def _sample_scores(
     dates: pd.DataFrame, actual: np.ndarray, values: np.ndarray
 ) -> pd.DataFrame:
-    """Computes empirical CRPS and the three-class Brier score."""
+    """Computes fair CRPS and the three-class Brier score."""
     size = values.shape[1]
-    # The order-statistic form avoids a quadratic pairwise distance matrix.
-    weights = (2.0 * np.arange(size) + 1 - size) / (size * size)
+    # Leaving out each draw's zero distance to itself keeps the expected score
+    # the same for any count. The order-statistic form avoids a quadratic
+    # pairwise distance matrix.
+    weights = (2.0 * np.arange(size) + 1 - size) / (size * max(size - 1, 1))
     residuals = values - actual[:, None]
-    score = np.abs(residuals).mean(axis=1) - np.sort(residuals) @ weights
-    dates["crps"] = np.maximum(0.0, score)
+    dates["crps"] = (
+        np.abs(residuals).mean(axis=1) - np.sort(residuals) @ weights
+    )
     probs = _probabilities(dates, values)
     dates[_DIRECTIONS] = probs
     reference = dates["reference"].to_numpy(dtype=float)
@@ -156,10 +159,12 @@ def distribution_scores(
         by: Optional additional grouping by unique_id or horizon.
 
     Returns:
-        For samples, mean empirical CRPS and multiclass direction Brier
-        score (range zero to two). For each quantile, mean pinball loss
-        and the fraction of actuals at or below that forecast. Each row
-        also records n, the number of evaluated outcomes.
+        For samples, mean fair CRPS and multiclass direction Brier score
+        (range zero to two). Fair CRPS has the same expected value for any
+        number of samples and can fall below zero for a single outcome. For
+        each quantile, mean pinball loss and the fraction of actuals at or
+        below that forecast. Each row also records n, the number of evaluated
+        outcomes.
     """
     if (
         not isinstance(by, abc.Sequence)

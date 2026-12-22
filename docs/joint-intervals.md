@@ -53,9 +53,9 @@ Observed on the locked environment, with each week counting once.
 
 The wider bands still missed the 80% joint target. Twenty weeks give a coarse
 estimate, and a change in demand or error dependence can invalidate the
-historical calibration. The empirical paths scored 2,994.53 on energy and
-232.37 on variogram across the 14 coordinates. Compare those scores against
-another set of paths on exactly these weeks, with lower values preferred.
+historical calibration. `result.scores()` also reports the energy and variogram
+scores of the empirical paths. Compare them with the scores of another set of
+paths on exactly these weeks, with lower values preferred.
 The raw endpoints alone do not define a path distribution.
 
 ## How the calibration works

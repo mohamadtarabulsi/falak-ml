@@ -77,9 +77,9 @@ def test_scores():
     )
     assert (scores.raw_mean_width, scores.mean_width) == (13, 52)
     # Errors are collinear. Distances to truth have mean 2.5 times the
-    # vector norm. All 16 ordered sample pairs average 1.25 times that norm.
+    # vector norm. The 6 sample pairs average 5 / 3 times that norm.
     norm = np.linalg.norm([5, -6, 0, 4])
-    assert scores.energy == pytest.approx(norm * (2.5 - 1.25 / 2))
+    assert scores.energy == pytest.approx(norm * (2.5 - 5 / 6))
     assert scores.variogram > 0
     assert result.scores().n.iat[0] == 2
     with pytest.raises(ValueError, match="No released"):

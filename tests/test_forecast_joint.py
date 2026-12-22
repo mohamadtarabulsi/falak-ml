@@ -50,13 +50,13 @@ def test_joint_scores_distinguish_identical_marginal_forecasts():
     scores = joint_scores(rows).set_index("model")
     assert (scores["n_components"] == 2).all()
     assert (scores["n"] == 1).all()
-    assert scores.at["together", "energy"] == pytest.approx(2**-0.5)
-    assert scores.at["opposite", "energy"] == pytest.approx(2 - 2**-0.5)
+    assert scores.at["together", "energy"] == pytest.approx(0)
+    assert scores.at["opposite", "energy"] == pytest.approx(2 - 2**0.5)
     assert scores.at["together", "variogram"] == 0
     assert scores.at["opposite", "variogram"] == pytest.approx(2.0)
     marginal = joint_scores(rows, by=("unique_id", "horizon"))
     assert len(marginal) == 4
-    assert (marginal["energy"] == 0.5).all()
+    assert (marginal["energy"] == 0).all()
     assert marginal["variogram"].isna().all()
 
 
@@ -68,9 +68,9 @@ def test_blockwise_energy_matches_complete_matrix():
         index="sample", columns="unique_id", values="prediction"
     ).to_numpy()
     distances = np.linalg.norm(paths[:, None, :] - paths[None, :, :], axis=-1)
-    expected = (
-        np.linalg.norm(paths - 1, axis=-1).mean() - 0.5 * distances.mean()
-    )
+    expected = np.linalg.norm(
+        paths - 1, axis=-1
+    ).mean() - 0.5 * distances.sum() / (515 * 514)
     assert joint_scores(samples)["energy"].item() == pytest.approx(expected)
 
 
@@ -243,5 +243,8 @@ def test_scores_remain_finite_for_large_averages():
     )
     scores = joint_scores(pd.concat([rows, later]))
     np.testing.assert_allclose(scores["energy"], 1.1e308 * 2**0.5)
+    narrow = rows["prediction"].where(rows["sample"] == 0, -1.1e308)
+    scores = joint_scores(rows.assign(prediction=narrow), by=("unique_id",))
+    np.testing.assert_allclose(scores["energy"], 0, atol=1e294)
     with pytest.raises(ValueError, match="float64"):
         joint_scores(rows.assign(actual=-1.1e308))

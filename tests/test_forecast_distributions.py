@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: SUL-1.0
 """End-to-end probability forecasts, label integrity and scoring rules."""
 
+from itertools import combinations as pairs
+
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 from sklearn import dummy
 
 from falak_ml import forecast
@@ -42,8 +45,8 @@ def test_sample_reference_scores():
     frame = _evaluation()
     scores = forecast.distribution_scores(frame).iloc[0]
     assert scores["n"] == 2
-    # CRPS = mean absolute error - half mean pairwise distance.
-    assert scores["crps"] == pytest.approx(1.25 - 11 / 16)
+    # Mean absolute error less half the mean distance of distinct draws.
+    assert scores["crps"] == pytest.approx(1.25 - 11 / 12)
     assert scores["brier"] == pytest.approx(0.25**2 + 0.25**2 + 0.5**2)
     probs = forecast.direction_probabilities(frame)
     np.testing.assert_allclose(probs["p_down"], 0.25)
@@ -77,11 +80,68 @@ def test_mixed_sample_counts_and_overlapping_origins():
             truth = rows["actual"].iloc[0]
             brute.append(
                 np.abs(values - truth).mean()
-                - 0.5 * np.abs(values[:, None] - values).mean()
+                - np.mean([abs(a - b) for a, b in pairs(values, 2)]) / 2
             )
         assert scores.loc[scores["model"] == model, "crps"].mean() == (
             pytest.approx(np.mean(brute))
         )
+
+
+def _drawn(count, size, width=1.0):
+    """Draws forecasts and outcomes, both standard normal at width one."""
+    rng = np.random.default_rng(count)
+    actual = rng.normal(size=size)
+    frame = pd.DataFrame(
+        {
+            "model": "normal",
+            "unique_id": np.repeat(np.arange(size), count),
+            "origin": pd.Timestamp("2025-01-01"),
+            "ds": pd.Timestamp("2025-01-02"),
+            "available_at": pd.Timestamp("2025-01-02"),
+            "horizon": 1,
+            "reference": 0.0,
+            "sample": np.tile(np.arange(count), size),
+            "actual": np.repeat(actual, count),
+            "prediction": rng.normal(scale=width, size=size * count),
+        }
+    )
+    return frame, actual
+
+
+@pytest.mark.parametrize("count,size", [(5, 20000), (20, 8000), (1000, 200)])
+def test_crps_does_not_depend_on_the_number_of_samples(count, size):
+    """The average matches the closed form for a normal distribution."""
+    frame, actual = _drawn(count, size)
+    law = stats.norm
+    expected = (
+        actual * (2 * law.cdf(actual) - 1)
+        + 2 * law.pdf(actual)
+        - 1 / np.sqrt(np.pi)
+    )
+    gaps = forecast.date_scores(frame)["crps"].to_numpy() - expected
+    error = gaps.std() / np.sqrt(size)
+    # Dividing by the squared count would add 1 / (count * sqrt(pi)).
+    assert abs(gaps.mean()) < 3 * error
+    assert count == 1000 or error < 0.1 / (count * np.sqrt(np.pi))
+
+
+def test_few_samples_of_the_right_width_beat_many_that_are_too_wide():
+    right, _ = _drawn(20, 6000)
+    wide, _ = _drawn(500, 800, width=1.5)
+    scores = [
+        forecast.distribution_scores(rows)["crps"].item()
+        for rows in (right, wide)
+    ]
+    assert scores[0] == pytest.approx(1 / np.sqrt(np.pi), abs=0.02)
+    assert scores[0] < scores[1]
+
+
+def test_one_sample_scores_its_absolute_error():
+    frame, actual = _drawn(1, 5)
+    np.testing.assert_allclose(
+        forecast.date_scores(frame)["crps"],
+        np.abs(frame["prediction"].to_numpy() - actual),
+    )
 
 
 def test_published_reference_and_bridge():

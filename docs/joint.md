@@ -62,8 +62,9 @@ has meaning only within its own origin and model.
 ## Interpreting the scores
 
 - **Energy** averages Euclidean distances to the observed vector and
-  subtracts half the average distance between all ordered pairs of draws,
-  including self-pairs. For one component it equals empirical CRPS.
+  subtracts half the average distance between two different draws. This fair
+  version doesn't favor a model that draws more paths. For one component it
+  equals the CRPS of `distribution_scores`.
 - **Variogram** compares the square root of the absolute difference between
   two observed components to its mean across samples. The score averages the
   squared discrepancies over unordered component pairs. It is undefined

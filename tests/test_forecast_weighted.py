@@ -112,7 +112,9 @@ def test_probabilistic_losses_match_manual_formulas():
         assert result.loc[model, "wis"] == pytest.approx(wis)
         assert result.loc[model, "mql"] == pytest.approx(wis)
     draws = np.abs(values - np.array([8, 12])).mean(axis=0)
-    distances = np.abs(values[:, None] - values).mean(axis=(0, 1))
+    count = len(values)
+    distances = np.abs(values[:, None] - values).sum(axis=(0, 1))
+    distances = distances / (count * (count - 1))
     crps = np.average(draws - distances / 2, weights=[1, 3])
     assert result.loc["paths", "crps"] == pytest.approx(crps)
     assert result.loc["paths", "brier"] == pytest.approx(

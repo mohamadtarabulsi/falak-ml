@@ -171,7 +171,7 @@ def mix_samples(
 
 
 def _energy(actual, paths):
-    """Evaluates empirical energy score, including self-pairs, in blocks."""
+    """Evaluates the fair energy score, without self-pairs, in blocks."""
     count = len(paths)
     error = distance.cdist(paths, actual[None, :]).mean()
     separation = 0.0
@@ -180,7 +180,7 @@ def _energy(actual, paths):
         separation += distance.pdist(block).sum()
         for end in range(0, start, 512):
             separation += distance.cdist(block, paths[end : end + 512]).sum()
-    return max(0.0, error - separation / count**2)
+    return error - separation / (count * max(count - 1, 1))
 
 
 def _variogram(actual, paths):
@@ -211,8 +211,8 @@ def _losses(actual, values):
 
 
 def _mean(scores):
-    """Averages nonnegative scores without overflowing the intermediate sum."""
-    maximum = scores.max()
+    """Averages scores without overflowing the intermediate sum."""
+    maximum = scores.abs().max()
     if maximum == 0 or np.isnan(maximum):
         return maximum
     return (scores.to_numpy() / maximum).mean() * maximum
@@ -226,6 +226,9 @@ def joint_scores(
 ) -> pd.DataFrame:
     """Scores full sample paths using energy and order one-half variograms.
 
+    The energy score is the fair one: its expected value is the same for any
+    number of samples. It can fall below zero for a single origin.
+
     Args:
         frame: Aligned historical sample rows with actuals and release times.
         by: Additional groups from origin, horizon and unique_id. The default
@@ -235,8 +238,8 @@ def joint_scores(
     Returns:
         Means over n complete origins for each model and requested group.
         n_components counts the coordinates per path, n_samples the draws.
-        Lower is better for each score. A single component yields empirical
-        CRPS and an undefined variogram.
+        Lower is better for each score. A single component yields fair CRPS
+        and an undefined variogram.
     """
     if (
         not isinstance(by, tuple)

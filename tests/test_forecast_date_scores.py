@@ -83,7 +83,7 @@ def test_sample_rows():
     assert rows["p_down"].tolist() == [0.5, 0.0]
     assert rows["p_flat"].tolist() == [0.5, 0.5]
     assert rows["p_up"].tolist() == [0.0, 0.5]
-    assert rows["crps"].tolist() == [1.25, 1.0]
+    assert rows["crps"].tolist() == [0.0, 0.0]
     assert rows["brier"].tolist() == [0.5, 0.5]
     expected = forecast.distribution_scores(frame).iloc[0]
     assert rows["crps"].mean() == expected["crps"]

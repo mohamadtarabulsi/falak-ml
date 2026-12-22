@@ -38,7 +38,7 @@ print(losses[["origin", "ds", "crps", "brier", "p_up", "actual_direction"]])
 | Points | `error` equals prediction minus actual. `absolute_error`, `squared_error` and `smape` measure magnitude. |
 | Points with bounds | `covered` uses both endpoints inclusively. `width` and `covered` are missing until the bounds are available. |
 | Quantiles | Each level gets `pinball` loss and `coverage`, true when the actual is at or below that quantile. |
-| Samples | One row per distribution with empirical `crps`, `p_down`, `p_flat`, `p_up` and three-class `brier` loss. |
+| Samples | One row per distribution with fair `crps`, `p_down`, `p_flat`, `p_up` and three-class `brier` loss. |
 
 `direction=True` compares outcomes to the last published value at the
 origin. Points and individual quantiles also get `predicted_direction` and
