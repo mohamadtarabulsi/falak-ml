@@ -136,12 +136,15 @@ def train(
 
     def objective(starts):
         indices = (starts // windows, starts % windows)
-        losses = _loss(
-            recipe.context,
-            network,
-            *batches.gather(indices, recipe.context, recipe.output_chunk_shift),
-            loss,
-        )
+        with _neural_steps.arithmetic(recipe, device):
+            losses = _loss(
+                recipe.context,
+                network,
+                *batches.gather(
+                    indices, recipe.context, recipe.output_chunk_shift
+                ),
+                loss,
+            )
         return weighting.mean(losses, batches.weights, indices)
 
     if probe is not None and not _probe(

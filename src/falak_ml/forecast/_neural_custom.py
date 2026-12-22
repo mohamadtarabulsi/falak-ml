@@ -52,6 +52,8 @@ def metadata(recipe):
         del fields["conditional"]
     if recipe.devices == 1:
         del fields["devices"]
+    if not recipe.mixed_precision:
+        del fields["mixed_precision"]
     if recipe.tide is None:
         del fields["tide"]
     else:

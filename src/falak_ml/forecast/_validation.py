@@ -7,6 +7,13 @@ import numbers
 import numpy as np
 
 
+def flag(value: object, name: str) -> bool:
+    """Returns a setting that must be True or False."""
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} must be a boolean")
+    return value
+
+
 def positive(value: int, name: str) -> int:
     """Checks period counts without rounding or coercing booleans."""
     if (

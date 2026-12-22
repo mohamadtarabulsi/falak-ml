@@ -57,6 +57,7 @@ def neural(
     calendar: bool = True,
     device: str | None = None,
     devices: int | str = 1,
+    mixed_precision: bool = False,
     validation_windows: int = 0,
     patience: int | None = None,
     min_delta: float = 0.0,
@@ -124,8 +125,7 @@ def neural(
         custom_decoder: Factory taking width for the Transformer query block.
         block_size: Number of leads per prediction block.
         dropout: Hidden dropout rate for nonlinear point models.
-        output_chunk_shift: Periods to skip before the first target. A
-            positive shift needs a single direct prediction block.
+        output_chunk_shift: Periods to skip before a single direct block.
         roll_size: Leads retained per recursive step. Defaults to block_size.
         hidden_size: Hidden width of the encoder and forecast head.
         epochs: Maximum training epochs.
@@ -135,6 +135,7 @@ def neural(
         calendar: Include cyclical calendar features and a weekend indicator.
         device: cpu (default for one device), cuda, mps or auto.
         devices: "all" or a number of NVIDIA GPUs to train on together.
+        mixed_precision: Train in 16 bits, which is faster for wide networks.
         validation_windows: Final blocks reserved for selection by MAE.
         patience: Stop after this many epochs without sufficient improvement.
         min_delta: Absolute validation MAE drop required to reset patience.
@@ -186,8 +187,7 @@ def neural(
         normalize_before: Normalize before each TSMixer residual branch.
         recurrent_dropout: Training mask rate between stacked recurrent cells.
         hidden_fc_sizes: Decoder widths for direct GRU, LSTM and RNN models.
-        activation: Direct recurrent decoder (SiLU) or Transformer and
-            PatchTST feedforward (GELU) activation.
+        activation: Direct recurrent (SiLU) or attention model (GELU) units.
         norm_type: LayerNorm, LayerNormNoBias or RMSNorm for attention models.
         feed_forward: TFT post-attention update. Defaults to a gated network.
         add_relative_index: Give TFT relative historical and future positions.
@@ -203,9 +203,7 @@ def neural(
     rates = _neural_multirate.schedules(
         architecture, context, pooling_kernel_sizes, n_freq_downsample, max_pool
     )
-    family, levels = windows.likelihood(
-        architecture, likelihood, quantile_levels
-    )
+    law, levels = windows.likelihood(architecture, likelihood, quantile_levels)
     max_samples_per_ts, output_chunk_shift = windows.bounds(
         max_samples_per_ts, output_chunk_shift
     )
@@ -222,10 +220,10 @@ def neural(
         *windows.settings(
             device, validation_windows, patience, min_delta, lr_schedule
         ),
-        family,
+        law,
         levels,
         *windows.optimization(
-            family,
+            law,
             loss,
             optimizer,
             weight_decay,
@@ -266,7 +264,7 @@ def neural(
         max_samples_per_ts,
         _validation.positive(stride, "stride"),
         windows.rollout(roll_size, block_size, output_chunk_shift),
-        settings.dropout(dropout, architecture, family),
+        settings.dropout(dropout, architecture, law),
         output_chunk_shift,
         *settings.transformer(
             architecture,
@@ -304,7 +302,7 @@ def neural(
             static_embeddings, categorical_embedding_sizes
         ),
         neural_training.instance_norm(
-            use_reversible_instance_norm, family, architecture
+            use_reversible_instance_norm, law, architecture
         ),
         *custom.factories(
             architecture,
@@ -318,6 +316,7 @@ def neural(
         _neural_tide_options.check(architecture, tide),
         conditional,
         devices,
+        _validation.flag(mixed_precision, "mixed_precision"),
     )
 
 
@@ -348,9 +347,8 @@ def load_neural(
     if objects.stored(path):
         return objects.restored(path, FittedNeural, trusted)
     factory = custom.loader(neural, custom_encoder, custom_decoder)
-    recipe, network, schema, cutoff = pooled.load(
-        path, VERSION, factory, _backend()
-    )
+    saved = pooled.load(path, VERSION, factory, _backend())
+    recipe, network, schema, cutoff = saved
     return FittedNeural(
         recipe, schema.freq, schema.known, cutoff, network, _fields=schema
     )

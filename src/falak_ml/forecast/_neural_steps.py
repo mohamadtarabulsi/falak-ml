@@ -4,11 +4,31 @@
 from __future__ import annotations
 
 from collections import abc
+import contextlib
 
 import torch
 
 from falak_ml.forecast import _neural_collective
 from falak_ml.forecast._neural_resume import Session
+from falak_ml.forecast._neural_windows import Recipe
+
+
+def arithmetic(
+    recipe: Recipe, device: str
+) -> contextlib.AbstractContextManager:
+    """Computes the layers of a network in 16 bits if the recipe says so.
+
+    PyTorch keeps the weights and sensitive steps in 32 bits. The format
+    bfloat16 has the range of 32 bits, so gradients need no scaling.
+    """
+    if not recipe.mixed_precision:
+        return contextlib.nullcontext()
+    kind = torch.device(device).type
+    if kind == "cuda" and not torch.cuda.is_bf16_supported():
+        raise ValueError(
+            "This GPU has no bfloat16 arithmetic. Omit mixed_precision."
+        )
+    return torch.autocast(kind, dtype=torch.bfloat16)
 
 
 def groups(

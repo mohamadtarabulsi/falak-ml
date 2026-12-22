@@ -114,6 +114,7 @@ class Recipe:
     tide: tuple[tuple[str, int | bool], ...] | None = None
     conditional: bool = False
     devices: int | str = 1
+    mixed_precision: bool = False
 
     @property
     def roll(self) -> int:
