@@ -1,6 +1,6 @@
 # Forecast weekly totals with Holt-Winters
 
-Run `python -m pip install '.[diagnostics]'` for the statsmodels backend. Use
+Run `python -m pip install ".[diagnostics]"` for the statsmodels backend. Use
 `holt_winters` to compare point forecasts and `holt_winters_samples` to
 simulate complete paths. Each path carries the changing level, trend and
 seasonal state forward. Sum by path before taking quantiles to estimate

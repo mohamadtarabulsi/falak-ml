@@ -2,7 +2,7 @@
 
 A daily forecast job can load yesterday's model, add newly published sales,
 and forecast the next week without training again. Run this example from the
-repository root after installing `python -m pip install '.[forecast]'`.
+repository root after installing `python -m pip install ".[forecast]"`.
 
 ```python
 from pathlib import Path

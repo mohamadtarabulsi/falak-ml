@@ -3,7 +3,7 @@
 Compare full and low-rank fine-tuning with [pretrained forecasts](chronos.md)
 on the same historical dates. Fit once more on released history when you want
 to save a model. From a checkout, install the optional dependencies with
-`python -m pip install -e '.[chronos]'`.
+`python -m pip install -e ".[chronos]"`.
 
 ## Compare fresh fits at each origin
 

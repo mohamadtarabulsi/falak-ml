@@ -5,7 +5,7 @@ score historical windows, or `spark_run` to do both in one Spark job. Each
 worker fits a fresh model per series and origin. Series can start and end on
 different dates. Each needs a regular calendar at the requested frequency.
 
-Run `python -m pip install '.[spark]'` and a Java runtime supported by
+Run `python -m pip install ".[spark]"` and a Java runtime supported by
 your PySpark version. Use the same Python environment on the driver and all
 workers, including any packages used by custom models.
 

@@ -7,7 +7,7 @@ matter to the total. Both fit by maximum likelihood with statsmodels.
 Install the optional dependency from the project root.
 
 ```bash
-python -m pip install '.[diagnostics]'
+python -m pip install ".[diagnostics]"
 ```
 
 ## Forecast a total from joint paths

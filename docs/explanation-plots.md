@@ -1,6 +1,6 @@
 # Explain one forecast and compare many
 
-Run `python -m pip install '.[diagnostics]'` for the plots. These functions return
+Run `python -m pip install ".[diagnostics]"` for the plots. These functions return
 Matplotlib figures and leave display or file output to the caller.
 
 ## Which inputs moved the prediction?

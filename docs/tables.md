@@ -5,7 +5,7 @@ or a loan. Rows need no dates. To predict future values of a series, use
 [`Predictor`](predictor.md).
 
 ```sh
-python -m pip install '.[tables]'
+python -m pip install ".[tables]"
 ```
 
 This example makes 400 customers whose chance of leaving rises with support

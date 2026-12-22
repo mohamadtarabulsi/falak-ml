@@ -383,6 +383,7 @@ nav = [
       "selection.md",
       "schema.md",
       "leakage.md",
+      "leak-demo.md",
       "reporting.md",
       "experiments.md",
       "monitoring.md",

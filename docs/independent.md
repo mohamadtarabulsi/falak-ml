@@ -76,7 +76,7 @@ Install the distributed extra on the client and every worker. Keep Python,
 Falak ML, Dask and your model libraries at matching versions.
 
 ```sh
-python -m pip install '.[distributed]'
+python -m pip install ".[distributed]"
 ```
 
 Save the sample data from the first example.

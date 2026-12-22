@@ -30,7 +30,7 @@ figure = plot_tolerance_curve(result.backtest, units="absolute")
 figure.savefig("tolerance.png")
 ```
 
-The table uses an inclusive threshold. Run `python -m pip install '.[diagnostics]'`
+The table uses an inclusive threshold. Run `python -m pip install ".[diagnostics]"`
 for the chart, which draws the exact steps without rounding errors to a
 fixed grid. The table alone needs only the forecast extra.
 

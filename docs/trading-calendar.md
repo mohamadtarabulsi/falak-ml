@@ -42,7 +42,7 @@ Friday's price.
 `trading_calendar` accepts exchange codes such as `XNYS` for New York,
 `XLON` for London and `XTKS` for Tokyo. It reads them from
 [exchange_calendars](https://github.com/gerrymanoim/exchange_calendars),
-which you install with `python -m pip install 'falak-ml[calendars]'`.
+which you install with `python -m pip install "falak-ml[calendars]"`.
 
 ```text
 calendar = forecast.trading_calendar("XNYS", start="2015-01-01")

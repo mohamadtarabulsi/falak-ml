@@ -10,7 +10,7 @@ see [shared lag models on Ray and Spark](distributed-worker-lags.md).
 
 ## Inspect rows, fit and refresh
 
-Run `python -m pip install '.[pooled]'`. Save this example as a Python script
+Run `python -m pip install ".[pooled]"`. Save this example as a Python script
 and run it under the usual main guard so Dask can start two local processes.
 
 ```python

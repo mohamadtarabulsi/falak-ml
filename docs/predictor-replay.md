@@ -5,7 +5,7 @@ A model can lead on validation and fall behind when demand changes.
 ensemble on the same later dates. `forecast.replay_predictor` gives you
 each individual forecast so you can find which series or lead changed.
 
-Run `python -m pip install '.[forecast]'`. This example trains two models, reloads
+Run `python -m pip install ".[forecast]"`. This example trains two models, reloads
 the saved [predictor](predictor.md) and measures error over three new weeks.
 
 ```python

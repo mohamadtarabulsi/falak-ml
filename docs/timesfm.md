@@ -3,7 +3,7 @@
 Use Google's pretrained model on a regular series or a panel, with no training
 step. Falak runs the [Transformers implementation](https://huggingface.co/docs/transformers/en/model_doc/timesfm2_5)
 directly. From a source checkout, install the optional dependencies with
-`python -m pip install -e '.[timesfm]'`. The first forecast downloads about
+`python -m pip install -e ".[timesfm]"`. The first forecast downloads about
 925 MB. Keep the same forecaster between calls to reuse its loaded weights.
 
 ## Compare with a seasonal baseline

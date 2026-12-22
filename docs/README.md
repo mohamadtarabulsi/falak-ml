@@ -1,21 +1,19 @@
 # Falak ML documentation
 
-[Installation](install.md) · [First forecast](../README.md#forecast-a-week-of-sales) · [Command line](quickstart.md) · [Model catalog](forecast-catalog.md) · [Forecasting API](forecast-api.md) · [Validation API](api/validation.md) · [All guides](guides.md)
+[Installation](install.md) · [First forecast](../README.md#your-first-forecast) · [Command line](quickstart.md) · [Model catalog](forecast-catalog.md) · [Forecasting API](forecast-api.md) · [Validation API](api/validation.md) · [All guides](guides.md)
 
-To try the current forecasting tools, use Python 3.11 or later and Git.
+Use Python 3.11 or later. New to Python? [Follow the steps](install.md).
 
 ```sh
-git clone --depth 1 https://github.com/mohamadtarabulsi/falak-ml.git
-cd falak-ml
-python -m pip install '.[forecast]'
+python -m pip install "falak-ml[forecast,excel]"
 ```
 
-Run examples from the repository root. For a hosted example, open the
+Individual guides list extra dependencies for their models. Some use files from
+the repository. Get them with
+`git clone --depth 1 https://github.com/mohamadtarabulsi/falak-ml.git` and run
+the examples from that folder. For a hosted example, open the
 [forecast notebook](https://colab.research.google.com/github/mohamadtarabulsi/falak-ml/blob/main/examples/forecast.ipynb)
 or the [leakage notebook](https://colab.research.google.com/github/mohamadtarabulsi/falak-ml/blob/main/examples/leakage.ipynb).
-Individual guides list extra dependencies for their models. When working
-from a checkout, install extras from the same checkout, for example
-`python -m pip install '.[columnar]'`.
 
 ## Where should I start?
 

@@ -7,7 +7,7 @@ rule by repeating the whole search at each historical forecast date.
 Run the [example](../examples/nested_search.py) from the repository root.
 
 ```sh
-python -m pip install 'falak-ml[train]'
+python -m pip install "falak-ml[train]"
 python examples/nested_search.py
 ```
 

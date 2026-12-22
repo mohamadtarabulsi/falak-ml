@@ -118,7 +118,7 @@ can exhaust memory. Choose a window that matches the expected timing error.
 Use `fast_dtw` when the full grid is expensive and the timing shift is
 unknown. It pools adjacent rows, aligns the coarser series and searches
 around the projected path at each finer resolution. The result has the
-same `Alignment` interface as `dtw`. Run `python -m pip install '.[diagnostics]'`
+same `Alignment` interface as `dtw`. Run `python -m pip install ".[diagnostics]"`
 to plot either result.
 
 ```python

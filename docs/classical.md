@@ -1,7 +1,7 @@
 # Prophet, BATS and TBATS
 
 For the original estimators, run
-`python -m pip install '.[prophet,tbats]'` from the repository root. You can install either extra
+`python -m pip install ".[prophet,tbats]"` from the repository root. You can install either extra
 separately. The example below tests each model on the same two weeks,
 fitting one model per series at each weekly cutoff.
 

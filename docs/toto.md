@@ -7,7 +7,7 @@ release cutoffs, batching, fine-tuning and scoring. Install the optional
 dependency on Python 3.12 or newer from a source checkout.
 
 ```bash
-python -m pip install -e '.[toto]'
+python -m pip install -e ".[toto]"
 ```
 
 ## Compare independent and joint forecasts

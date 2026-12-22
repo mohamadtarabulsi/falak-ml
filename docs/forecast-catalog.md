@@ -1,6 +1,6 @@
 # Compare named forecasting models
 
-Run `python -m pip install '.[forecast]'` from the repository root.
+Run `python -m pip install ".[forecast]"` from the repository root.
 Compare four approaches to next week's sales on the same six Mondays.
 
 ```python

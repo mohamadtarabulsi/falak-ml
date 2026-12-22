@@ -304,6 +304,7 @@ Use your browser's Find command to search by topic or filename.
 - [Screen features for leakage](leakage.md) · `leakage.md`
 - [Search across model families](search-presets.md) · `search-presets.md`
 - [Search tabular forecasts](tabular.md) · `tabular.md`
+- [See four leaks caught](leak-demo.md) · `leak-demo.md`
 - [See what ad spend brings and split it better](marketing-spend.md) · `marketing-spend.md`
 - [Select a model for quantile forecasts](quantile-selection.md) · `quantile-selection.md`
 - [Select a model on a Polars table](polars-search.md) · `polars-search.md`

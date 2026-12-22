@@ -1,6 +1,6 @@
 # Forecast promotion weeks with Prophet
 
-Run `python -m pip install '.[prophet]'` and pass the promotion calendar as a
+Run `python -m pip install ".[prophet]"` and pass the promotion calendar as a
 known input. Forecast paths make it possible to estimate the chance
 that a week's total exceeds the available stock.
 

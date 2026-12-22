@@ -1,6 +1,6 @@
 # Forecast with Datadog Toto 1
 
-Install with `python -m pip install -e '.[toto1]'` from a checkout.
+Install with `python -m pip install -e ".[toto1]"` from a checkout.
 [Datadog's original Toto Base](https://huggingface.co/Datadog/Toto-Open-Base-1.0)
 predicts a mixture of Student's t distributions for each of the next 64
 steps. For a rolling comparison against repeating the previous week's values,

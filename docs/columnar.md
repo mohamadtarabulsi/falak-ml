@@ -1,6 +1,6 @@
 # Grouped features with Polars
 
-Run `python -m pip install '.[columnar]'`. Use
+Run `python -m pip install ".[columnar]"`. Use
 `polars_features` to build one-step inputs for each series in a Polars
 DataFrame or LazyFrame. For example, a store can use both the last week of
 sales and the four previous matching weekdays to forecast tomorrow.

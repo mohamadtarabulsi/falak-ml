@@ -2,7 +2,7 @@
 
 Use Google's [PyTorch package](https://github.com/google-research/timesfm)
 to forecast a panel together or each series separately. Install from a
-checkout with `python -m pip install -e '.[timesfm3]'`.
+checkout with `python -m pip install -e ".[timesfm3]"`.
 
 Read the [checkpoint license](https://huggingface.co/google/timesfm-3.0-pytorch)
 before requesting the weights. Google restricts use of this checkpoint to

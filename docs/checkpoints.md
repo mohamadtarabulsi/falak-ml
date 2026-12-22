@@ -11,7 +11,7 @@ never contains the provider's weights.
 
 ## Use a published model
 
-Install the provider with `python -m pip install '.[chronos]'`. The first
+Install the provider with `python -m pip install ".[chronos]"`. The first
 forecast downloads the weights from Hugging Face.
 
 ```python
@@ -87,7 +87,7 @@ returns the forecast in your unit.
 Keep the checkpoint directory alongside your deployment, because the archive
 excludes its path.
 
-Run `python -m pip install '.[toto]'` on Python 3.12 or later. Set `TOTO_DIR` to
+Run `python -m pip install ".[toto]"` on Python 3.12 or later. Set `TOTO_DIR` to
 your local [Toto 2.0](toto.md) checkpoint directory, containing
 `config.json` and `model.safetensors`. The example forecasts a week for
 two related series, saves the full comparison and checks the joint model.

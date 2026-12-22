@@ -1,6 +1,6 @@
 # From observations to a forecast
 
-Start with Python 3.11 or later and `python -m pip install '.[forecast]'`
+Start with Python 3.11 or later and `python -m pip install ".[forecast]"`
 from a checkout. This entire example runs with pandas, NumPy, SciPy and
 scikit-learn. Replace [daily.csv](../examples/daily.csv) with your
 [own data](forecast-panel.md#replace-the-sample). Use one row per

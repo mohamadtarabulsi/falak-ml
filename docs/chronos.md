@@ -3,7 +3,7 @@
 Compare a pretrained model against a seasonal baseline without training a
 network. Falak calls Amazon's [Chronos package](https://github.com/amazon-science/chronos-forecasting)
 directly. From a source checkout, install the optional dependencies with
-`python -m pip install -e '.[chronos]'`. The first forecast downloads the
+`python -m pip install -e ".[chronos]"`. The first forecast downloads the
 selected checkpoint from Hugging Face. Later calls with the same forecaster
 reuse its loaded weights.
 

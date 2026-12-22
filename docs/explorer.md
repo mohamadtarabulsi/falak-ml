@@ -6,7 +6,7 @@ risk for the same date across locations. Press **w** to jump to the largest
 absolute error among released outcomes. Scroll over a panel to zoom every
 time axis together. Press **r** to restore the full range.
 
-Run `python -m pip install '.[diagnostics]'` and use an interactive Matplotlib backend
+Run `python -m pip install ".[diagnostics]"` and use an interactive Matplotlib backend
 for the controls. In a notebook with ipympl installed, run
 `%matplotlib widget` before importing pyplot. Keep the explorer object alive
 while the figure is open. A headless backend still supports `select`, the

@@ -7,7 +7,7 @@ The saved forecast works on a laptop with the `forecast` extra alone.
 
 ## Try both engines
 
-Run `python -m pip install '.[ray,spark]' 'lightgbm>=4.6,<5'` on the driver
+Run `python -m pip install ".[ray,spark]" 'lightgbm>=4.6,<5'` on the driver
 and workers. For a single engine, choose only its extra. Spark Classic
 needs a supported Java runtime and a UTC session. Run this example in a
 fresh directory on a machine with two available CPUs.

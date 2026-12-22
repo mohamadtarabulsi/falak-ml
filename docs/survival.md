@@ -7,7 +7,7 @@ them out would make everything look shorter than it is, and calling today their
 end would be wrong too. The models here use them for what they are.
 
 ```sh
-python -m pip install 'falak-ml[tables]'
+python -m pip install "falak-ml[tables]"
 ```
 
 This example makes 1,000 customers. Support calls make them leave earlier, a

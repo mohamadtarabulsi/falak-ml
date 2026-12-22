@@ -11,7 +11,7 @@ Dask workers. Each call to `fit` trains fresh trees. You can also compare
 Install both engines on the client and workers. From this checkout, run
 
 ```sh
-python -m pip install '.[pooled]' 'xgboost-cpu>=3,<4'
+python -m pip install ".[pooled]" 'xgboost-cpu>=3,<4'
 ```
 
 Save the following script and run it from the repository root. It holds

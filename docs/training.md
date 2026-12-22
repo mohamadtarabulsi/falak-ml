@@ -6,7 +6,7 @@ when you knew it, and the answer you learned later. A **feature** is an
 input such as today's order count. The **target** is the answer, such as
 1 for above the threshold and 0 otherwise.
 
-Install the training extra with `python -m pip install 'falak-ml[train]'`.
+Install the training extra with `python -m pip install "falak-ml[train]"`.
 Run the examples from the repository root. They use synthetic data and write
 only local files. Use fresh output names in existing directories on a
 filesystem that supports hard links. The commands refuse to overwrite files.
@@ -115,7 +115,7 @@ Timing checks cannot validate the meaning of an outcome or detect all
 leaks. Choose your prediction horizon and evaluation plan before comparing
 models. Keep an untouched final period if you tune on these scores. The
 training command runs walk-forward evaluation. Calibration, model cards
-and single-use holdout checks are separate [tools](../README.md#methods-and-references).
+and single-use holdout checks are separate [tools](validation.md#methods-and-references).
 
 ## Create a feature and reuse it on new data
 

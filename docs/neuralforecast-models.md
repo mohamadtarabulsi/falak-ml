@@ -6,7 +6,7 @@ the 34 architectures in [NeuralForecast](https://nixtlaverse.nixtla.io/neuralfor
 on the same backtest as your other candidates. That adds iTransformer, TimesNet,
 TimeXer, TimeMixer, xLSTM, Informer, Autoformer, FEDformer, SOFTS, KAN and
 StemGNN, among others. Install it with
-`python -m pip install 'falak-ml[neuralforecast]'`.
+`python -m pip install "falak-ml[neuralforecast]"`.
 
 ## Compare two networks with a seasonal baseline
 

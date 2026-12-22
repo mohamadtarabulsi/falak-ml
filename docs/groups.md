@@ -51,7 +51,7 @@ Group 1 is always the largest. `predict` places new rows in the same groups.
 - `describe()` and `differences()` say what sets each group apart.
 - `members(2)`, `sizes()` and `outliers()` list items.
 - `map()` gives a flat position per item, and `plot()` draws it. The plot needs
-  `python -m pip install 'falak-ml[diagnostics]'`.
+  `python -m pip install "falak-ml[diagnostics]"`.
 - `columns()` shows how each column was read and why any was left out.
 
 If there are no clear groups, the report says so and all rows are in group 1.

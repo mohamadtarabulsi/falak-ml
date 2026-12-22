@@ -2,7 +2,7 @@
 
 A model that repeats yesterday's demand may miss a weekly pattern. Inspect
 out-of-sample errors separately for each model, series and forecast horizon
-to see which patterns are left. Run `python -m pip install '.[forecast]'` for the
+to see which patterns are left. Run `python -m pip install ".[forecast]"` for the
 tables and `.[diagnostics]` to plot them.
 
 ```python

@@ -10,7 +10,7 @@ runner handles training, this historical test, and the next order in one run.
 From the repository root with Python 3.11 or later, run the following.
 
 ```sh
-python -m pip install '.[forecast]'
+python -m pip install ".[forecast]"
 falak-ml forecast-panel examples/daily.csv \
   --horizon 7 --windows 10 --report --output week
 ```

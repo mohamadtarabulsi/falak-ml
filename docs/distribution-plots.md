@@ -1,6 +1,6 @@
 # Inspect observed and simulated demand
 
-Run `python -m pip install '.[diagnostics]'` for plotting. Each call returns a
+Run `python -m pip install ".[diagnostics]"` for plotting. Each call returns a
 Matplotlib figure with one histogram per selected component.
 
 ## Will three days of demand exceed stock?

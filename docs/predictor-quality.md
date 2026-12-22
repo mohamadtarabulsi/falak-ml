@@ -29,7 +29,7 @@ candidate. Pass `prefer="name"` to `fit`, `fit_quantiles` or `auto_quantiles` to
 one of your own candidates in the same way.
 
 ```sh
-python -m pip install 'falak-ml[chronos]'
+python -m pip install "falak-ml[chronos]"
 ```
 
 ```python

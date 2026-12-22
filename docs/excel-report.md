@@ -1,7 +1,7 @@
 # Send a forecast as an Excel file
 
 `write_excel` writes a workbook that others can open without Python. Install the
-extra first: `python -m pip install 'falak-ml[excel]'`.
+extra first: `python -m pip install "falak-ml[excel]"`.
 
 ```python
 import numpy as np
