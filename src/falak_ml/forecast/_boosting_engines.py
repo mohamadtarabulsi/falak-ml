@@ -3,6 +3,7 @@
 
 import dataclasses
 import numbers
+import types
 from typing import Any
 
 import numpy as np
@@ -10,6 +11,7 @@ import pandas as pd
 
 from falak_ml import _native
 from falak_ml.forecast import _boosting_categories as categories
+from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import _validation
 
 
@@ -24,10 +26,13 @@ class Settings:
     learning_rate: float
     seed: int
     codec: categories.Codec = categories.Codec()
+    devices: int | str = 1
+    device: str | None = None
 
     def __post_init__(self) -> None:
         if self.engine not in ("lightgbm", "xgboost", "catboost"):
             raise ValueError("Expected lightgbm, xgboost or catboost")
+        _tree_devices.check(self.devices, self.device)
         _validation.positive(self.rounds, "rounds")
         _validation.positive(self.patience, "patience")
         if _validation.positive(self.depth, "depth") > 12:
@@ -44,6 +49,12 @@ class Settings:
             or not 0 <= self.seed < 2**31
         ):
             raise ValueError("Expected 0 <= seed < 2**31")
+
+    def placement(self, cells: int) -> dict[str, Any]:
+        """Returns the engine's arguments for a table of this many cells."""
+        return _tree_devices.arguments(
+            self.engine, cells, self.devices, self.device
+        )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -140,88 +151,126 @@ class Learner:
         return self.booster.predict(self.columns.frame(design))
 
 
+def _catboost(
+    library: types.ModuleType,
+    options: Settings,
+    columns: Columns,
+    train: Rows,
+    valid: Rows,
+) -> tuple[Any, int]:
+    """Fits CatBoost and returns its best number of trees."""
+    place = options.placement(train.features.size)
+    booster = library.CatBoostRegressor(
+        iterations=int(options.rounds),
+        learning_rate=float(options.learning_rate),
+        depth=int(options.depth),
+        random_seed=int(options.seed),
+        eval_metric="MAE",
+        use_best_model=True,
+        allow_writing_files=False,
+        verbose=False,
+        **place,
+    )
+    pools = [
+        library.Pool(
+            rows.features,
+            label=rows.target,
+            weight=rows.weights,
+            cat_features=columns.categorical,
+            thread_count=place["thread_count"],
+        )
+        for rows in (train, valid)
+    ]
+    booster.fit(
+        pools[0],
+        eval_set=pools[1],
+        early_stopping_rounds=int(options.patience),
+    )
+    return booster, booster.get_best_iteration() + 1
+
+
+def _lightgbm(
+    library: types.ModuleType,
+    options: Settings,
+    columns: Columns,
+    train: Rows,
+    valid: Rows,
+) -> tuple[Any, int]:
+    """Fits LightGBM and returns its best number of trees."""
+    data = [
+        library.Dataset(
+            rows.features,
+            label=rows.target,
+            weight=rows.weights,
+            categorical_feature=columns.categorical,
+        )
+        for rows in (train, valid)
+    ]
+    booster = library.train(
+        {
+            "objective": "regression",
+            "metric": "mae",
+            "min_data_in_leaf": 2,
+            "max_depth": int(options.depth),
+            "num_leaves": min(31, 2 ** int(options.depth)),
+            "learning_rate": float(options.learning_rate),
+            "seed": int(options.seed),
+            "verbosity": -1,
+            **options.placement(train.features.size),
+        },
+        data[0],
+        num_boost_round=int(options.rounds),
+        valid_sets=[data[1]],
+        callbacks=[
+            library.early_stopping(int(options.patience), verbose=False)
+        ],
+    )
+    return booster, booster.best_iteration
+
+
+def _xgboost(
+    library: types.ModuleType,
+    options: Settings,
+    columns: Columns,
+    train: Rows,
+    valid: Rows,
+) -> tuple[Any, int]:
+    """Fits XGBoost and returns its best number of trees."""
+    del columns  # The frames already mark categorical columns.
+    booster = library.XGBRegressor(
+        n_estimators=int(options.rounds),
+        learning_rate=float(options.learning_rate),
+        max_depth=int(options.depth),
+        random_state=int(options.seed),
+        tree_method="hist",
+        enable_categorical=True,
+        eval_metric="mae",
+        early_stopping_rounds=int(options.patience),
+        **options.placement(train.features.size),
+    )
+    booster.fit(
+        train.features,
+        train.target,
+        sample_weight=train.weights,
+        eval_set=[(valid.features, valid.target)],
+        sample_weight_eval_set=valid.eval_weights,
+        verbose=False,
+    )
+    # Forecasts come from tables in main memory, also after a GPU fit.
+    booster.set_params(device="cpu")
+    return booster, booster.best_iteration + 1
+
+
 def fit(
     options: Settings, columns: Columns, train: Rows, valid: Rows
 ) -> Learner:
     """Fits one early-stopped estimator, using only validation MAE to stop."""
     library = _native.load(options.engine)
-    if options.engine == "catboost":
-        booster = library.CatBoostRegressor(
-            iterations=int(options.rounds),
-            learning_rate=float(options.learning_rate),
-            depth=int(options.depth),
-            random_seed=int(options.seed),
-            thread_count=1,
-            eval_metric="MAE",
-            use_best_model=True,
-            allow_writing_files=False,
-            verbose=False,
-        )
-
-        def pool(rows):
-            return library.Pool(
-                rows.features,
-                label=rows.target,
-                weight=rows.weights,
-                cat_features=columns.categorical,
-                thread_count=1,
-            )
-
-        booster.fit(
-            pool(train),
-            eval_set=pool(valid),
-            early_stopping_rounds=int(options.patience),
-        )
-        best = booster.get_best_iteration() + 1
-    elif options.engine == "lightgbm":
-
-        def dataset(rows):
-            return library.Dataset(
-                rows.features,
-                label=rows.target,
-                weight=rows.weights,
-                categorical_feature=columns.categorical,
-            )
-
-        booster = library.train(
-            {
-                "objective": "regression",
-                "metric": "mae",
-                "min_data_in_leaf": 2,
-                "max_depth": int(options.depth),
-                "num_leaves": min(31, 2 ** int(options.depth)),
-                "learning_rate": float(options.learning_rate),
-                "seed": int(options.seed),
-                "num_threads": 1,
-                "verbosity": -1,
-            },
-            dataset(train),
-            num_boost_round=int(options.rounds),
-            valid_sets=[dataset(valid)],
-            callbacks=[
-                library.early_stopping(int(options.patience), verbose=False)
-            ],
-        )
-        best = booster.best_iteration
-    else:
-        booster = library.XGBRegressor(
-            n_estimators=int(options.rounds),
-            learning_rate=float(options.learning_rate),
-            max_depth=int(options.depth),
-            random_state=int(options.seed),
-            n_jobs=1,
-            tree_method="hist",
-            enable_categorical=True,
-            eval_metric="mae",
-            early_stopping_rounds=int(options.patience),
-        )
-        booster.fit(
-            train.features,
-            train.target,
-            sample_weight=train.weights,
-            eval_set=[(valid.features, valid.target)],
-            sample_weight_eval_set=valid.eval_weights,
-            verbose=False,
-        )
-        best = booster.best_iteration + 1
+    train_engine = {
+        "catboost": _catboost,
+        "lightgbm": _lightgbm,
+        "xgboost": _xgboost,
+    }[options.engine]
+    with _tree_devices.explained(options.engine):
+        booster, best = train_engine(library, options, columns, train, valid)
     return Learner(booster, columns, best)

@@ -12,6 +12,7 @@ from sklearn.utils.validation import has_fit_parameter
 
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import training_budget
 from falak_ml.forecast._regression_features import Array as _Array
 
@@ -200,7 +201,7 @@ class Batch:
     ) -> Any:
         """Fits a fresh estimator, optionally preserving inputs."""
         learner = base.clone(estimator)
-        fit = learner.fit
+        fit = _tree_devices.fitting(learner)
         if fit_kwargs:
             fit = functools.partial(fit, **fit_kwargs)
         # Some estimators center inputs in place if copy_X=False.

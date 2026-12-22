@@ -194,6 +194,8 @@ def boosted_joint(
     ewm: abc.Sequence[float] = (0.3,),
     calendar: bool = True,
     scale: bool = True,
+    devices: int | str = 1,
+    device: str | None = None,
 ) -> _Joint:
     """Predicts all steps together with a native multi-output booster.
 
@@ -210,6 +212,11 @@ def boosted_joint(
         scale: Learn each series as its distance from its own average in units
             of its own spread. Without this the largest series decide most
             splits of a panel.
+        devices: "all" or a number of NVIDIA GPUs for one model. XGBoost
+            uses one GPU.
+        device: cpu, cuda or auto, which uses a GPU if there is one.
+            Defaults to cpu, or to auto if devices is not 1. A processor
+            fit uses every processor.
 
     Returns:
         A forecaster for run and backtest. Each training row requires all
@@ -217,7 +224,16 @@ def boosted_joint(
     """
     if engine not in ("catboost", "xgboost"):
         raise ValueError("Expected catboost or xgboost")
-    options = Settings(engine, rounds, 1, depth, learning_rate, seed)
+    options = Settings(
+        engine,
+        rounds,
+        1,
+        depth,
+        learning_rate,
+        seed,
+        devices=devices,
+        device=device,
+    )
     model = regression(
         strategy="stacked",
         scale=scale,

@@ -12,6 +12,7 @@ import numpy as np
 from falak_ml import _native
 from falak_ml.forecast import _boosting_engines as engines
 from falak_ml.forecast import _global_design as design
+from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import boosting
 from falak_ml.forecast.fitted import FittedRegression, PreparedRegression
 
@@ -61,19 +62,20 @@ def _tree(
         # Continuing a one-tree CatBoost fit resets internal state. Train
         # once and evaluate the same ensemble at each prefix, including
         # when its prior predictions become lags in a recursive forecast.
+        count = _tree_devices.threads("catboost", train.features.size)
         matrix = library.Pool(
             train.features,
             label=train.target,
             weight=train.weights,
             cat_features=columns.categorical,
-            thread_count=1,
+            thread_count=count,
         )
         booster = library.CatBoostRegressor(
             iterations=int(options.rounds),
             learning_rate=float(options.learning_rate),
             depth=int(options.depth),
             random_seed=int(options.seed),
-            thread_count=1,
+            thread_count=count,
             use_best_model=False,
             allow_writing_files=False,
             verbose=False,
@@ -89,8 +91,8 @@ def _tree(
             objective="regression",
             min_data_in_leaf=2,
             num_leaves=min(31, 2 ** int(options.depth)),
-            num_threads=1,
             verbosity=-1,
+            **_tree_devices.on_processors("lightgbm", train.features.size),
         )
         matrix = library.Dataset(
             train.features,
@@ -100,13 +102,16 @@ def _tree(
             params=params,
         )
         return _Tree(library.Booster(params=params, train_set=matrix), columns)
-    params.update(objective="reg:squarederror", tree_method="hist", nthread=1)
+    count = _tree_devices.threads("xgboost", train.features.size)
+    params.update(
+        objective="reg:squarederror", tree_method="hist", nthread=count
+    )
     matrix = library.DMatrix(
         train.features,
         label=train.target,
         weight=train.weights,
         enable_categorical=True,
-        nthread=1,
+        nthread=count,
     )
     return _Tree(
         library.Booster(params=params, cache=[matrix]), columns, matrix

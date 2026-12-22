@@ -9,6 +9,7 @@ import pandas as pd
 from falak_ml import _native
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast import _tree_devices
 from falak_ml.forecast._boosting_engines import Settings
 from falak_ml.forecast.regression import _aligned_inputs, _Regression
 
@@ -189,10 +190,10 @@ def _catboost(library, options, data, likelihood, levels):
         learning_rate=float(options.learning_rate),
         depth=int(options.depth),
         random_seed=int(options.seed),
-        thread_count=1,
         allow_writing_files=False,
         verbose=False,
         loss_function=loss,
+        **options.placement(data.x.size),
     )
     model.fit(data.x, data.y)
     return model
@@ -211,11 +212,13 @@ def _xgboost(library, options, data, likelihood, levels):
         learning_rate=float(options.learning_rate),
         max_depth=int(options.depth),
         random_state=int(options.seed),
-        n_jobs=1,
         tree_method="hist",
+        **options.placement(data.x.size),
         **params,
     )
     model.fit(data.x, data.y)
+    # Forecasts come from tables in main memory, also after a GPU fit.
+    model.set_params(device="cpu")
     return model
 
 
@@ -223,7 +226,8 @@ def train(options, data, likelihood, levels):
     """Fits one estimator with lazy access to its native library."""
     library = _native.load(options.engine)
     fit = _catboost if options.engine == "catboost" else _xgboost
-    return fit(library, options, data, likelihood, levels)
+    with _tree_devices.explained(options.engine):
+        return fit(library, options, data, likelihood, levels)
 
 
 def predict(

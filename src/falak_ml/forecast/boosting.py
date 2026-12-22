@@ -232,6 +232,8 @@ def fit_boosted_regression(
     past: abc.Sequence[str] = (),
     sample_weight: str | None = None,
     issue_at: str | pd.Timestamp | None = None,
+    devices: int | str = 1,
+    device: str | None = None,
 ) -> BoostedRegression:
     """Fits tree boosters with chronological validation and native categories.
 
@@ -272,17 +274,30 @@ def fit_boosted_regression(
             different end dates. Fits direct or stacked models from the
             released prefix of each series. The default strategy is direct
             with issue_at and recursive otherwise.
+        devices: "all" or a number of NVIDIA GPUs for one model. XGBoost
+            uses one GPU.
+        device: cpu, cuda or auto, which uses a GPU if there is one.
+            Defaults to cpu, or to auto if devices is not 1. A processor
+            fit uses every processor.
 
     Returns:
         A forecaster, validation summary and rows used for early stopping.
 
     Raises:
         ImportError: If the selected engine is unavailable.
+        RuntimeError: If the engine or the computer lacks GPU support.
         TypeError: For an unsupported model specification.
         ValueError: For invalid settings, unsuitable input or empty splits.
     """
     options = engines.Settings(
-        engine, rounds, patience, depth, learning_rate, seed
+        engine,
+        rounds,
+        patience,
+        depth,
+        learning_rate,
+        seed,
+        devices=devices,
+        device=device,
     )
     size = _validation.positive(validation_size, "validation_size")
     if model is None:
