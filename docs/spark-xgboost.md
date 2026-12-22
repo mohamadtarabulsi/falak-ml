@@ -78,8 +78,9 @@ print(predictions)
 ```
 
 The file holds numeric tree tables and the context used to predict.
-`restored.update(new_rows)` returns a new forecast state with the same
-trees. To train new trees, repeat the Spark fit on updated histories.
+`restored.update(new_rows)` moves the same object forward by the new days
+and keeps the trees. Save the file again to keep that state. To train new
+trees, repeat the Spark fit on updated histories.
 
 ## Score past windows
 
