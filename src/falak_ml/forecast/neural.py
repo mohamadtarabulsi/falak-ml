@@ -9,13 +9,12 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _devices, _neural_windows as windows
 from falak_ml.forecast import _joint_neural_data as datasets
-from falak_ml.forecast import _neural_windows as windows
 from falak_ml.forecast._neural_windows import backend as _backend
 from falak_ml.forecast import _neural_sampling as sampling
-from falak_ml.forecast import _neural_panel as pooled
 from falak_ml.forecast import _neural_architecture as settings
-from falak_ml.forecast import _neural_custom as custom
+from falak_ml.forecast import _neural_custom as custom, _neural_panel as pooled
 from falak_ml.forecast import _neural_multirate, _neural_tide_options
 from falak_ml.forecast._neural_fitted import FittedNeural, VERSION
 from falak_ml.forecast import _types, _validation, neural_training, objects
@@ -56,7 +55,8 @@ def neural(
     learning_rate: float = 0.003,
     seed: int = 0,
     calendar: bool = True,
-    device: str = "cpu",
+    device: str | None = None,
+    devices: int | str = 1,
     validation_windows: int = 0,
     patience: int | None = None,
     min_delta: float = 0.0,
@@ -124,8 +124,8 @@ def neural(
         custom_decoder: Factory taking width for the Transformer query block.
         block_size: Number of leads per prediction block.
         dropout: Hidden dropout rate for nonlinear point models.
-        output_chunk_shift: Periods skipped after history before the first
-            target. Positive shifts require a single direct prediction block.
+        output_chunk_shift: Periods to skip before the first target. A
+            positive shift needs a single direct prediction block.
         roll_size: Leads retained per recursive step. Defaults to block_size.
         hidden_size: Hidden width of the encoder and forecast head.
         epochs: Maximum training epochs.
@@ -133,7 +133,8 @@ def neural(
         learning_rate: Optimizer step size.
         seed: Seed for network initialization and window shuffling.
         calendar: Include cyclical calendar features and a weekend indicator.
-        device: Training device, cpu, cuda, mps or auto.
+        device: cpu (default for one device), cuda, mps or auto.
+        devices: "all" or a number of NVIDIA GPUs to train on together.
         validation_windows: Final blocks reserved for selection by MAE.
         patience: Stop after this many epochs without sufficient improvement.
         min_delta: Absolute validation MAE drop required to reset patience.
@@ -185,8 +186,8 @@ def neural(
         normalize_before: Normalize before each TSMixer residual branch.
         recurrent_dropout: Training mask rate between stacked recurrent cells.
         hidden_fc_sizes: Decoder widths for direct GRU, LSTM and RNN models.
-        activation: Direct recurrent decoder activation (default SiLU) or
-            Transformer and PatchTST feedforward activation (default GELU).
+        activation: Direct recurrent decoder (SiLU) or Transformer and
+            PatchTST feedforward (GELU) activation.
         norm_type: LayerNorm, LayerNormNoBias or RMSNorm for attention models.
         feed_forward: TFT post-attention update. Defaults to a gated network.
         add_relative_index: Give TFT relative historical and future positions.
@@ -198,6 +199,7 @@ def neural(
     settings.switch(architecture, "tsmixer", "conditional", conditional)
     windows.check_recipe(architecture, calendar, seed, learning_rate)
     context = _validation.positive(context, "context")
+    devices, device = _devices.choose(devices, device)
     rates = _neural_multirate.schedules(
         architecture, context, pooling_kernel_sizes, n_freq_downsample, max_pool
     )
@@ -315,6 +317,7 @@ def neural(
         ),
         _neural_tide_options.check(architecture, tide),
         conditional,
+        devices,
     )
 
 
@@ -381,13 +384,11 @@ def neural_samples(
         num_samples: Trajectories to draw per series before aggregation.
         quantiles: Optional probabilities for marginal prediction quantiles.
         seed: Local sampling seed, independent of model initialization.
-        calibration_windows: Reserve this many forecast horizons for
-            series- and lead-specific rank calibration. Zero disables it.
+        calibration_windows: Horizons for rank calibration by lead, or zero.
         calibration_stride: Steps between origins, defaulting to the horizon.
 
     Returns:
-        A callable for probabilistic. Each series is simulated independently.
-        The autoregressive models feed sampled outcomes into the next step.
+        A callable for probabilistic that simulates each series on its own.
     """
     model, recipe = sampling_model(model)
     sampler = sampling.Sampler.create(
@@ -395,7 +396,6 @@ def neural_samples(
     )
 
     def forecast(history, future, *, freq):
-        """Draws every path through the publication gap before slicing."""
         return sampler.run(_backend(), model, recipe, history, future, freq)
 
     return forecast

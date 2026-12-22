@@ -113,6 +113,7 @@ class Recipe:
     custom_decoder: abc.Callable | None = None
     tide: tuple[tuple[str, int | bool], ...] | None = None
     conditional: bool = False
+    devices: int | str = 1
 
     @property
     def roll(self) -> int:

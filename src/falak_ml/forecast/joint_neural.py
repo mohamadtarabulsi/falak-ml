@@ -358,6 +358,8 @@ def joint_neural(
     )
     if recipe.output_chunk_shift:
         raise ValueError("joint_neural does not support output_chunk_shift")
+    if recipe.devices != 1:
+        raise ValueError("joint_neural trains on one device. Omit devices.")
     return _Joint(recipe)
 
 

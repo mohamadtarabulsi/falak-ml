@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import hashlib
 
@@ -21,25 +22,32 @@ def active() -> Team | None:
     return _CURRENT.get()
 
 
+@contextlib.contextmanager
+def joined(team):
+    """Makes a team the one that training steps report to."""
+    token = _CURRENT.set(team)
+    try:
+        yield team
+    finally:
+        _CURRENT.reset(token)
+
+
 def apply(function, args, kwargs):
     """Propagates rank-local failures through the next synchronization point."""
     if active() is not None:
         # A frame fit can call fit_from_dataset, which calls dataset.fit.
         return function(*args, **kwargs)
-    team = Team()
-    token = _CURRENT.set(team)
-    try:
-        result = function(*args, **kwargs)
-        team.sync(_DONE)
-        return result
-    except BaseException:
-        # An exception from a collective is already visible to its peers.
-        # Sending a second failure message would strand this process.
-        if not team.failed:
-            team.sync(_FAILED)
-        raise
-    finally:
-        _CURRENT.reset(token)
+    with joined(Team()) as team:
+        try:
+            result = function(*args, **kwargs)
+            team.sync(_DONE)
+            return result
+        except BaseException:
+            # An exception from a collective is already visible to its peers.
+            # Sending a second failure message would strand this process.
+            if not team.failed:
+                team.sync(_FAILED)
+            raise
 
 
 def _update(digest, array):
@@ -93,6 +101,8 @@ class Team:
     @staticmethod
     def check(recipe, device) -> None:
         """Rules out rank-specific devices, random masks and custom modules."""
+        if recipe.devices != 1:
+            raise ValueError("Use either devices or distributed=True")
         if device != "cpu":
             raise ValueError("Distributed training requires CPU")
         if recipe.dropout or recipe.recurrent_dropout:
@@ -179,9 +189,20 @@ class Team:
         for total, chunk in zip(totals, chunks, strict=True):
             session.batch(total / len(chunk), len(chunk))
 
-    def check_score(self, score) -> None:
+    @staticmethod
+    def share(batches):
+        """Scores every validation batch on each worker."""
+        return batches
+
+    @staticmethod
+    def total(value: float) -> float:
+        """Returns the sum, which already covers all batches."""
+        return value
+
+    def check_score(self, score):
         """Requires consistent early stopping on the full validation set."""
         self.sync(_SCORE, hashlib.sha256(repr(score).encode()).digest())
+        return score
 
     def verify(self, network) -> None:
         """Checks every rank will return the same selected weights."""

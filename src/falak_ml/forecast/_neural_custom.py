@@ -50,6 +50,8 @@ def metadata(recipe):
     fields = dataclasses.asdict(clean)
     if not recipe.conditional:
         del fields["conditional"]
+    if recipe.devices == 1:
+        del fields["devices"]
     if recipe.tide is None:
         del fields["tide"]
     else:

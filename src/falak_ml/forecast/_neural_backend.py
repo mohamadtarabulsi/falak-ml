@@ -23,6 +23,7 @@ from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast._neural_objective import inputs_for as _inputs
 from falak_ml.forecast._neural_objective import loss_for as _loss
 from falak_ml.forecast import _neural_collective
+from falak_ml.forecast import _neural_devices
 from falak_ml.forecast import _neural_resume
 from falak_ml.forecast import _neural_steps
 from falak_ml.forecast import _neural_weights as weighting
@@ -82,6 +83,7 @@ def _probe(session, valid, objective, probe, size: int) -> bool:
     return True
 
 
+@_neural_devices.spread
 def train(
     recipe: _Neural,
     grid: features.Panel,
@@ -152,7 +154,7 @@ def train(
             _neural_steps.step(session, group, objective, None)
         score = _score(recipe, network, grid, validation, held_out, validate)
         if team is not None:
-            team.check_score(score)
+            score = team.check_score(score)
         session.advance(score)
         if team is not None:
             team.check_stop(session)
@@ -185,9 +187,13 @@ def _evaluate(
     block = recipe.block_size
     total = 0.0
     series = len(grid.targets)
+    batches = range(0, series, recipe.batch_size)
+    team = _neural_collective.active()
+    if team is not None:
+        batches = team.share(batches)
     for stop, origin in validation:
         end = origin + block
-        for start in range(0, series, recipe.batch_size):
+        for start in batches:
             ids = slice(start, start + recipe.batch_size)
             known = grid.known[ids, :end]
             if recipe.output_chunk_shift:
@@ -207,6 +213,8 @@ def _evaluate(
                 offset = origin - validation[0][1]
                 errors *= weights[ids, offset : offset + block]
             total += float(errors.sum())
+    if team is not None:
+        total = team.total(total)
     if weights is not None:
         return total
     return total / (series * len(validation) * block)

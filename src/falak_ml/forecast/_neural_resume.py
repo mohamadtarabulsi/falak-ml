@@ -35,7 +35,7 @@ def fit_signature(
     initial: nn.Module | None = None,
 ) -> str:
     """Binds optimizer state to the same schema, releases, values and recipe."""
-    settings = _neural_custom.metadata(recipe)
+    settings = _neural_custom.metadata(dataclasses.replace(recipe, devices=1))
     del settings["epochs"], settings["device"]
     defaults = dict(
         loss=None,
@@ -152,6 +152,8 @@ class Session:
     _batches: int = 0
     best_writer: abc.Callable[[dict], None] | None = None
     scheduler: torch.optim.lr_scheduler.LRScheduler | None = None
+    # Supplies dropout masks per epoch where devices share the window order.
+    masks: abc.Callable[[int], torch.Generator] | None = None
 
     @property
     def running(self) -> bool:
@@ -177,13 +179,19 @@ class Session:
         self._batches = 0
         self.network.train()
         if self.recipe.dropout or self.recipe.recurrent_dropout:
-            _neural_dropout.configure(self.network, self.generator)
+            masks = self.masks and self.masks(self.epochs)
+            _neural_dropout.configure(self.network, masks or self.generator)
 
     def batch(self, loss: torch.Tensor, size: int) -> None:
         """Accumulates the objective without retaining the backward graph."""
         self._total_loss += loss.detach().item() * size
         self._count += size
         self._batches += 1
+
+    def merge(self, total: abc.Callable[[float], float]) -> None:
+        """Adds the losses that other processes collected this epoch."""
+        self._total_loss = total(self._total_loss)
+        self._count = int(total(self._count))
 
     def _track(self, score: float) -> None:
         if not np.isfinite(score) or score < 0:
