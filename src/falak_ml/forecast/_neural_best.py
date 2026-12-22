@@ -6,11 +6,11 @@ from __future__ import annotations
 import dataclasses
 import os
 from pathlib import Path
-import tempfile
 
 import pandas as pd
 
 from falak_ml import _output
+from falak_ml.forecast import _neural_files as files
 from falak_ml.forecast import _neural_panel as pooled
 from falak_ml.forecast import _ragged
 
@@ -35,14 +35,14 @@ class Best:
             raise FileExistsError("Use a new best_checkpoint path")
         if not self.path.parent.is_dir():
             raise FileNotFoundError(self.path.parent)
+        files.sweep(self.path)
         session.best_writer = self.write
         if session.best:
             self.write(session.best)
 
     def write(self, state: dict) -> None:
         """Makes only complete archives visible to validation observers."""
-        with tempfile.TemporaryDirectory(dir=self.path.parent) as folder:
-            archive = Path(folder) / "model.npz"
+        with files.partial(self.path) as archive:
             pooled.save_weights(
                 self.recipe, self.schema, self.cutoff, state, archive
             )

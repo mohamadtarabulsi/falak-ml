@@ -175,6 +175,12 @@ the epoch budget or change device. The patience counter carries over.
 Older checkpoints lack training losses, so their prior entries appear as
 `None`. Use the same PyTorch version and CPU for reproducible comparisons.
 
+Falak writes each file under a neighboring name that ends in `.partial` and
+renames it once it is complete. If the process is killed during a write, the
+last complete file stays, and the next fit with that path removes the torn
+one. The files get the usual permissions of new files, so a colleague can
+read a checkpoint in a shared folder if your umask allows it.
+
 For a new update with `fitted.fine_tune`, supply the schedule, validation
 and callback options on that call. The update starts with a fresh optimizer
 and a fixed rate by default. To resume it, call `fine_tune` again on the

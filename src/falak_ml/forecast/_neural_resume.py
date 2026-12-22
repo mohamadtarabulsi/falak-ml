@@ -17,10 +17,10 @@ import pandas as pd
 import torch
 from torch import nn
 
-from falak_ml import _output
 from falak_ml.forecast import _neural_custom
 from falak_ml.forecast import _neural_dropout
 from falak_ml.forecast import _neural_extensions
+from falak_ml.forecast import _neural_files as files
 from falak_ml.forecast import _neural_windows as windows
 from falak_ml.forecast import neural_training as training
 
@@ -121,12 +121,6 @@ def _array(archive, key: str, template: torch.Tensor) -> torch.Tensor:
     return torch.from_numpy(value)
 
 
-def _atomic_save(path: pathlib.Path, arrays: dict) -> None:
-    """Leaves the previous complete epoch intact on interrupted writes."""
-    with _output.replacing(path) as stream:
-        np.savez(stream, **arrays)
-
-
 @dataclasses.dataclass
 class Session:
     """Tracks the latest optimizer step and the best validation epoch."""
@@ -221,7 +215,7 @@ class Session:
         loss = self._total_loss / self._count
         self.losses.append(loss)
         if self.path is not None:
-            _atomic_save(self.path, self.state_arrays())
+            files.save(self.path, self.state_arrays())
         if self.best_writer is not None and self._best_epoch() == self.epochs:
             self.best_writer(self.best)
         if self.callbacks:
@@ -367,6 +361,7 @@ class Session:
         if checkpoint is None:
             return
         self.path = pathlib.Path(checkpoint)
+        files.sweep(self.path)
         self.signature = fit_signature(self.recipe, frame, freq, initial)
         if not resume:
             if self.path.exists():

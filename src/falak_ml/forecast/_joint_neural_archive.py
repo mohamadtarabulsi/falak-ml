@@ -18,7 +18,7 @@ from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _joint_neural_backend as backend
 from falak_ml.forecast import _joint_neural_data as datasets
 from falak_ml.forecast import _neural_panel as pooled
-from falak_ml.forecast._neural_resume import _atomic_save
+from falak_ml.forecast import _neural_files
 from falak_ml.forecast import _neural_windows as windows
 
 
@@ -51,7 +51,7 @@ def save(model, network, path):
     }
     arrays["checksum"] = np.asarray(_checksum(metadata, arrays))
     arrays["metadata"] = np.asarray(metadata)
-    _atomic_save(pathlib.Path(path), arrays)
+    _neural_files.save(pathlib.Path(path), arrays)
 
 
 def _names(values):
