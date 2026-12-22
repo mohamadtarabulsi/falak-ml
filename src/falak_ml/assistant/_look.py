@@ -16,6 +16,10 @@ from falak_ml.tables import _columns
 _EXAMPLES = 3
 _MOST_COLUMNS = 100
 _LONGEST = 1000
+_DATELESS = (
+    "Without dates, predict_column can still fill the blanks of one column "
+    "from the others."
+)
 
 
 def _described(frame: pd.DataFrame) -> pd.DataFrame:
@@ -113,6 +117,14 @@ def _plan(
     return lines, problems
 
 
+def _advice(source: str, sheet: str | None, columns: pd.DataFrame) -> list[str]:
+    """Says where the dates could be, or what to do without them."""
+    lines = [_files.unread(source, sheet)]
+    if "date" not in set(columns["read_as"]):
+        lines.append(_DATELESS)
+    return [line for line in lines if line]
+
+
 def look(source: str, target: str | None, sheet: str | None) -> dict:
     """Reads a table and tells what a forecast would make of it."""
     frame = _files.read(source, sheet)
@@ -129,15 +141,15 @@ def look(source: str, target: str | None, sheet: str | None) -> dict:
         problems = [*problems[:20], f"{len(problems) - 20:,} more."]
     if problems:
         lines += ["Please check:", *(f"- {text}" for text in problems)]
+    typed = _columns.convert(frame)
+    described = _described(typed)
     if question:
         lines += ["Not ready for a forecast:", question]
-        if advice := _files.unread(source, sheet):
-            lines.append(advice)
-    typed = _columns.convert(frame)
+        lines += _advice(source, sheet, described)
     found = {
         # Names of columns can hold line breaks.
         "report": "\n".join(_words.plain(line, _LONGEST) for line in lines),
-        "columns": _texts.table(_described(typed), _MOST_COLUMNS),
+        "columns": _texts.table(described, _MOST_COLUMNS),
         "first_rows": _texts.table(typed, 5),
     }
     # The report and the columns speak for all rows, so nothing is missing.

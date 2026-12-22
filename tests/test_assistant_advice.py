@@ -86,3 +86,13 @@ def test_a_workbook_that_is_too_large_is_not_opened_for_advice(
     monkeypatch.setattr(pd, "ExcelFile", None)
     with pytest.raises(ValueError, match="fewer rows"):
         _ask("look", source=book, target=None, sheet=None)
+
+
+def test_a_table_without_dates_leads_to_predict_column(book, tmp_path):
+    path = tmp_path / "people.csv"
+    path.write_text("Name,Left\nLena,yes\nOmar,no\n")
+    report = _look.look(str(path), None, None)["from_file"]["report"]
+    assert "predict_column" in report
+    # This table has dates and only lacks the column to forecast.
+    report = _look.look(book, "Sol", "Sales 2026")["from_file"]["report"]
+    assert "Not ready" in report and "predict_column" not in report
