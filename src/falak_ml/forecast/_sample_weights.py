@@ -5,14 +5,32 @@ from __future__ import annotations
 
 from collections import abc
 
+import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _shared
 from falak_ml.forecast.panel import (
     _numbers,
     _RESERVED,
     _series_ids,
     _timestamps,
 )
+
+_MARK = "forecast_weights"
+
+
+def mark(observed: pd.DataFrame, rows: pd.DataFrame, name: str | None) -> None:
+    """Hands a recipe the weight of each training target, in row order."""
+    if name is not None:
+        observed.attrs[_MARK] = _shared.Shared(rows[name])
+
+
+def grid(history: pd.DataFrame, shape: tuple[int, int]) -> np.ndarray | None:
+    """Arranges a marked history, which is sorted, by series and date."""
+    values = history.attrs.get(_MARK)
+    if values is None:
+        return None
+    return np.asarray(values, dtype=float).reshape(shape)
 
 
 def align(

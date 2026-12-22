@@ -45,6 +45,7 @@ class Runs:
             horizon=config.horizon,
             freq=config.freq,
             known=config.known,
+            sample_weight=config.sample_weight,
             **dates,
         )
 

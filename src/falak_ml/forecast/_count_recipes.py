@@ -5,6 +5,7 @@ import functools
 
 from sklearn import base
 
+from falak_ml.forecast import _pooled
 from falak_ml.forecast import catalog
 
 NAMES = ("poisson", "hurdle", "negative_binomial")
@@ -48,6 +49,19 @@ def _factory(recipe):
             penalty=train.keywords["penalty"],
         )
     raise ValueError("Unsupported count fitting function")
+
+
+def supports_weight(recipe):
+    """Checks every estimator that a count recipe fits to weighted rows."""
+    if not isinstance(recipe, TYPES):
+        return False
+    if isinstance(recipe, _POISSON):
+        return _pooled.supports_weight(recipe.model.estimator.estimator)
+    options = getattr(recipe.train, "keywords", {})
+    if getattr(recipe.train, "func", None) is _HURDLE:
+        learners = options["occurrence"], options["rate"].estimator
+        return all(map(_pooled.supports_weight, learners))
+    return getattr(recipe.train, "func", None) is _NEGATIVE_BINOMIAL
 
 
 def describe(recipe, *, distribution=False):

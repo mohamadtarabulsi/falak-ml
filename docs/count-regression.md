@@ -45,6 +45,45 @@ weekly = paths.groupby("sample")["prediction"].sum()
 print("Chance of exceeding 30 units", (weekly > 30).mean())
 ```
 
+## Give some days less weight
+
+Suppose the till was down on some days and recorded only a few sales. Keep
+those rows, since the calendar must stay complete, and give them weight 0.
+
+```python
+down = rng.random(len(dates)) < 0.2
+sales = history.assign(
+    y=np.where(down, 0, history["y"]), cost=np.where(down, 0.0, 1.0)
+)
+counts = {
+    name: forecast.model(name)
+    for name in ("poisson", "hurdle", "negative_binomial")
+}
+for column in (None, "cost"):
+    predictor = forecast.Predictor(7, sample_weight=column)
+    predictor.fit(sales, counts, windows=2)
+    week = predictor.predict(model="poisson")["prediction"].sum()
+    print(column, round(week, 1))
+```
+
+```text
+None 22.6
+cost 32.0
+```
+
+The rule that made these data gives 29 units a week on average. Without
+weights the forecast repeats the faulty records and comes out too low.
+
+The weights reach every part of the three models: the mean, the chance of a
+sale, the size of a sale and the estimated variance. A row of weight 2 counts
+like two equal rows. Rows of weight 0 are left out of training, but their
+values still enter the lags of later days. For the default Poisson and
+negative binomial models only the ratios between weights matter. The hurdle
+model finds the chance of a sale with a logistic regression whose penalty is
+fixed, so multiplying every weight by 1000 also weakens that penalty. Your own
+estimators must accept `sample_weight`. See
+[training weights](forecast-inputs.md) for the rules on the column.
+
 ## Choose the forecast
 
 - `poisson_model()` and `poisson_quantiles()` fit a separate mean for each

@@ -184,6 +184,39 @@ def _constant_inputs(learner: Any, design: _Array, weights: _Array):
     return fixed, center[fixed]
 
 
+def relative(weights: _Array | None) -> _Array | float:
+    """Scales weights to a mean of one, which leaves their units out."""
+    if weights is None:
+        return 1.0
+    weights = weights / weights.max()
+    return weights / weights.mean()
+
+
+def learn(
+    learner: Any,
+    design: _Array,
+    targets: _Array,
+    weights: _Array | None = None,
+    options: abc.Mapping[str, Any] | None = None,
+) -> Any:
+    """Fits in place, passing weights to every step that accepts them."""
+    fit = _tree_devices.fitting(learner)
+    if options:
+        fit = functools.partial(fit, **options)
+    if weights is None:
+        errors.call("fit", fit, design, targets)
+        return learner
+    # Use explicit pipeline step names regardless of global routing.
+    params = _fit_weights(learner, weights)
+    constants = _constant_inputs(learner, design, weights)
+    with config_context(enable_metadata_routing=False):
+        errors.call("fit", fit, design, targets, **params)
+    if constants is not None:
+        fixed, centers = constants
+        learner.steps[0][1].mean_[fixed] = centers
+    return learner
+
+
 @dataclasses.dataclass(frozen=True)
 class Batch:
     """Stores the design for one estimator and its source row selections."""
@@ -202,26 +235,18 @@ class Batch:
     ) -> Any:
         """Fits a fresh estimator, optionally preserving inputs."""
         learner = base.clone(estimator)
-        fit = _tree_devices.fitting(learner)
-        if fit_kwargs:
-            fit = functools.partial(fit, **fit_kwargs)
+        arrays = (self.design, self.targets, self.weights)
         # Some estimators center inputs in place if copy_X=False.
-        preserve = preserve and not _spares_inputs(learner)
-        design = self.design.copy() if preserve else self.design
-        targets = self.targets.copy() if preserve else self.targets
+        if preserve and not _spares_inputs(learner):
+            arrays = [None if item is None else item.copy() for item in arrays]
+        return learn(learner, *arrays, fit_kwargs)
+
+    def weighted(self) -> tuple[_Array, _Array, _Array | None]:
+        """Returns only the examples that count, with any weights they have."""
         if self.weights is None:
-            errors.call("fit", fit, design, targets)
-        else:
-            # Use explicit pipeline step names regardless of global routing.
-            weights = self.weights.copy() if preserve else self.weights
-            params = _fit_weights(learner, weights)
-            constants = _constant_inputs(learner, design, weights)
-            with config_context(enable_metadata_routing=False):
-                errors.call("fit", fit, design, targets, **params)
-            if constants is not None:
-                fixed, centers = constants
-                learner.steps[0][1].mean_[fixed] = centers
-        return learner
+            return self.design, self.targets, None
+        keep = self.weights > 0
+        return self.design[keep], self.targets[keep], self.weights[keep]
 
 
 def batch(

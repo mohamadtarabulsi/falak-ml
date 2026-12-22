@@ -87,8 +87,10 @@ before fitting. See [neural ensembles](predictor-neural.md) for a full example.
 
 A local recipe uses target history and any known inputs supported by that
 recipe. Past-only and static inputs are available to the other candidates.
-Local candidates reject `sample_weight` and `known_by_horizon`. For recipes
-with known inputs, supply their values and release times at prediction.
+Local candidates reject `known_by_horizon`. They also reject `sample_weight`,
+apart from the [count models](count-regression.md#give-some-days-less-weight).
+For recipes with known inputs, supply their values and release times at
+prediction.
 
 ## Fit related series together
 

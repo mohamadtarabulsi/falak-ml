@@ -64,6 +64,20 @@ def validate_dispersion(dispersion: float | None) -> float | None:
     return dispersion
 
 
+def excess_dispersion(
+    targets: np.ndarray, mean: np.ndarray, relative: np.ndarray | float
+) -> float:
+    """Matches the variance beyond a Poisson law to dispersion × mean²."""
+    denominator = (relative * mean) @ mean
+    if not denominator > 0:
+        return 0.0
+    numerator = np.sum(relative * ((targets - mean) ** 2 - mean))
+    dispersion = max(0.0, float(numerator) / float(denominator))
+    if dispersion > 1e8:
+        raise ValueError("Estimated dispersion exceeds 1e8")
+    return dispersion
+
+
 @dataclasses.dataclass(frozen=True)
 class Recipe:
     """Builds fixed-origin distributions or recursive sample paths."""

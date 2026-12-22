@@ -6,6 +6,7 @@ import dataclasses
 import numpy as np
 from scipy import optimize
 from scipy import special
+from sklearn import pipeline
 from sklearn import preprocessing
 
 from falak_ml.forecast import _count_forecasts as counts
@@ -110,11 +111,15 @@ def _rates(design: np.ndarray, coefficients: np.ndarray) -> np.ndarray:
 def _solve(
     design: np.ndarray,
     targets: np.ndarray,
+    relative: np.ndarray | float,
     start: np.ndarray,
     dispersion: float,
     penalty: float,
 ) -> np.ndarray:
-    """Minimizes mean negative log likelihood plus a ridge penalty."""
+    """Minimizes mean negative log likelihood plus a ridge penalty.
+
+    Relative weights have a mean of one over the rows.
+    """
 
     def objective(parameters: np.ndarray) -> tuple[float, np.ndarray]:
         slope = parameters[1:]
@@ -131,6 +136,7 @@ def _solve(
             loss = rate * (1 + np.maximum(eta - 100, 0)) - targets * eta
             error = rate - targets
         gradient = np.empty_like(parameters)
+        loss, error = relative * loss, relative * error
         gradient[0] = error.mean()
         gradient[1:] = design.T @ error / len(targets) + penalty * slope
         return float(loss.mean() + 0.5 * penalty * (slope @ slope)), gradient
@@ -153,23 +159,27 @@ def fit(
     rows: _pooled.Batch, *, dispersion: float | None, penalty: float
 ) -> Fitted:
     """Estimates dispersion from a Poisson pilot or uses a supplied value."""
-    scaler = preprocessing.StandardScaler()
-    design = scaler.fit_transform(rows.design)
-    targets = rows.targets
+    design, targets, weights = rows.weighted()
+    scaler = _pooled.learn(
+        pipeline.make_pipeline(preprocessing.StandardScaler()),
+        design.copy(),
+        targets,
+        weights,
+    )[0]
     if not targets.any():
         return Fitted(scaler, None, 0.0)
 
+    design = scaler.transform(design)
+    relative = _pooled.relative(weights)
     start = np.zeros(design.shape[1] + 1)
-    start[0] = np.log(targets.mean())
+    start[0] = np.log(np.average(targets, weights=weights))
     if dispersion is None:
-        start = _solve(design, targets, start, 0.0, penalty)
-        mean = _rates(design, start)
-        excess = ((targets - mean) ** 2 - mean).sum()
-        dispersion = counts.validate_dispersion(
-            max(0.0, float(excess / (mean @ mean)))
+        start = _solve(design, targets, relative, start, 0.0, penalty)
+        dispersion = counts.excess_dispersion(
+            targets, _rates(design, start), relative
         )
         if dispersion < 1e-10:
             return Fitted(scaler, start, 0.0)
-    coefficients = _solve(design, targets, start, dispersion, penalty)
+    coefficients = _solve(design, targets, relative, start, dispersion, penalty)
     _rates(design, coefficients)
     return Fitted(scaler, coefficients, dispersion)

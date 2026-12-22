@@ -108,7 +108,12 @@ def fit(config, model, history: pd.DataFrame, training: pd.DataFrame):
         member = NeuralMember(network, history, config.horizon)
     else:
         member = LocalMember(
-            model, history, config.horizon, config.freq, known=config.known
+            model,
+            history,
+            config.horizon,
+            config.freq,
+            known=config.known,
+            sample_weight=config.sample_weight,
         )
     member.validate()
     return member

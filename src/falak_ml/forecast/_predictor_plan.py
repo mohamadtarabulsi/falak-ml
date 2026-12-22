@@ -6,6 +6,7 @@ from collections import abc
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _count_recipes
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _output
 from falak_ml.forecast import _predictor_presets
@@ -23,6 +24,15 @@ def validate_windows(calibration_windows):
         raise ValueError("calibration_windows must be a nonnegative integer")
 
 
+def refused(config, recipe):
+    """Names a training input that a local recipe would have to ignore."""
+    if config.known_by_horizon:
+        return "known_by_horizon"
+    if config.sample_weight and not _count_recipes.supports_weight(recipe):
+        return "sample_weight"
+    return None
+
+
 def lineup(config, models):
     """Checks each recipe against the requested feature roles."""
     candidates = {
@@ -31,14 +41,16 @@ def lineup(config, models):
         )
         for name, item in _output.lineup(models).items()
     }
-    for item in candidates.values():
+    for name, item in candidates.items():
         if isinstance(item, _Neural) and item.output_chunk_shift:
             raise ValueError("Predictor cannot use neural output_chunk_shift")
         if isinstance(item, _Regression | _Neural):
             continue
-        if config.known_by_horizon or config.sample_weight:
+        option = refused(config, item)
+        if option is not None:
             raise ValueError(
-                "Local candidates cannot use known_by_horizon or sample_weight"
+                f"Local candidates cannot use {option}. Remove {name!r} or "
+                "replace it with a direct or stacked regression"
             )
     if config.known_by_horizon and any(
         isinstance(item, _Neural) for item in candidates.values()

@@ -169,8 +169,7 @@ def _read_member(nested, info, history, config, checkpoints):
             or not isinstance(reserved, list)
             or not all(isinstance(item, str) for item in reserved)
             or sorted(set(reserved)) != reserved
-            or config.known_by_horizon
-            or config.sample_weight
+            or plan.refused(config, recipe)
         ):
             raise ValueError("Local member and predictor schema disagree")
         member = LocalMember(
@@ -180,6 +179,7 @@ def _read_member(nested, info, history, config, checkpoints):
             config.freq,
             frozenset(reserved),
             known=config.known,
+            sample_weight=config.sample_weight,
         )
         member.validate()
         return member, recipe

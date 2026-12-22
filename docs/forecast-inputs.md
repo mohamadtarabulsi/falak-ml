@@ -40,6 +40,10 @@ print(scores[["origin", "horizon", "prediction", "actual"]])
   keeps history for refitting. Predictions do not require a cost column.
   A weight of zero removes that target's contribution to the training loss.
   Its value can still appear in later lags. Reported errors stay unweighted.
+- Weights work with regressions, neural models and the
+  [Poisson, hurdle and negative binomial models](count-regression.md).
+  `Predictor` rejects models that take no weights, such as `naive` or
+  `ets`, and names the one to remove.
 - Horizons start at 1 on the first requested date. Unlisted horizons use
   all `known` columns. An empty list suppresses them all on that horizon.
   Every selected value must have been released strictly before issue time.

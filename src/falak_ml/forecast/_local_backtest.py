@@ -12,6 +12,7 @@ from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _origins
 from falak_ml.forecast import _output
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _sample_weights
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _validation
@@ -21,12 +22,14 @@ from falak_ml.forecast.panel import _check_rows
 _KEYS = ["unique_id", "ds"]
 
 
-def _forecast(series, model, origin, horizon):
+def _forecast(series, model, origin, horizon, sample_weight):
     """Refits on the published prefix and scores only the requested leads."""
     history, future = series.window(origin, horizon, include_releases=True)
     # pylint: disable-next=protected-access
     rows = series._rows
-    _short_gaps.mark(history, rows[rows["ds"] <= history["ds"].max()])
+    rows = rows[rows["ds"] <= history["ds"].max()]
+    _short_gaps.mark(history, rows)
+    _sample_weights.mark(history, rows, sample_weight)
     grid = future[_KEYS].copy()
     grid.attrs.clear()
     grid["prediction"] = _output.aligned(
@@ -86,7 +89,16 @@ def _panels(frame, requests, schema, freq, model, ended=False):
 
 
 def plan(
-    history, model, *, horizon, freq, known, windows, step, cutoffs
+    history,
+    model,
+    *,
+    horizon,
+    freq,
+    known,
+    windows,
+    step,
+    cutoffs,
+    sample_weight=None,
 ) -> _side_by_side.Plan:
     """Splits local predictor validation into one call per date and panel.
 
@@ -96,12 +108,16 @@ def plan(
     horizon = _validation.positive(horizon, "horizon")
     count = _origins.windows(windows, step, cutoffs)
     step = horizon if step is None else _validation.positive(step, "step")
-    frame, schema = _ragged.checked_history(history, freq, known, (), (), ())
+    frame, schema = _ragged.checked_history(
+        history, freq, known, (), (), (), sample_weight=sample_weight
+    )
     if _short_gaps.FILLED in history:
         frame[_short_gaps.FILLED] = history[_short_gaps.FILLED].to_numpy()
     requests = _origins.schedule(frame, horizon, count, step, cutoffs)
     calls = [
-        functools.partial(_forecast, series, model, origin, horizon)
+        functools.partial(
+            _forecast, series, model, origin, horizon, sample_weight
+        )
         for series, dates in _split(
             frame, requests, schema, freq, model, cutoffs
         )

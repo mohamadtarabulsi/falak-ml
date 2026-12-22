@@ -8,10 +8,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn import base
-from sklearn import linear_model
-from sklearn import pipeline
-from sklearn import preprocessing
+from sklearn import base, linear_model, pipeline, preprocessing
 
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _forest_steps
@@ -21,6 +18,7 @@ from falak_ml.forecast import _observed, _pooled
 from falak_ml.forecast import _ragged, _types
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _regression_releases
+from falak_ml.forecast import _sample_weights
 from falak_ml.forecast import pooled_features
 from falak_ml.forecast.training_budget import TrainingBudget
 
@@ -247,8 +245,9 @@ class _Regression(_types.ForecasterBase):
         group, inputs = _aligned_inputs(
             history, future, values, origins, panel.known
         )
+        weights = _sample_weights.grid(history, values.shape)
         return _Window(
-            [group],
+            [dataclasses.replace(group, weights=weights)],
             origins[:, -1],
             inputs,
             values[:, -self.spec.width :],

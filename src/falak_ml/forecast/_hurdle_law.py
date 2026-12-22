@@ -112,29 +112,29 @@ def fit(
     dispersion: float | None,
 ) -> Fitted:
     """Fits fresh clones to eligible labels and estimates overdispersion."""
-    sold = rows.targets > 0
+    design, targets, weights = rows.weighted()
+    sold = targets > 0
     classifier = None
     if sold.any() and not sold.all():
-        classifier = base.clone(occurrence).fit(
-            rows.design.copy(), sold.astype(int)
+        classifier = _pooled.learn(
+            base.clone(occurrence), design.copy(), sold.astype(int), weights
         )
-    design = rows.design[sold]
-    extra = rows.targets[sold] - 1
-    fitted = base.clone(rate).fit(design.copy(), extra.copy())
+    prevalence = float(np.average(sold, weights=weights))
+    design = design[sold]
+    extra = targets[sold] - 1
+    if weights is not None:
+        weights = weights[sold]
+    fitted = base.clone(rate).fit(design.copy(), extra.copy(), weights)
     if dispersion is None:
         dispersion = 0.0
         if extra.any():
-            mean = fitted.predict(design)
-            denominator = mean @ mean
-            if denominator > 0:
-                numerator = np.sum((extra - mean) ** 2 - mean)
-                dispersion = max(0.0, float(numerator) / float(denominator))
-                if dispersion > 1e8:
-                    raise ValueError("Estimated dispersion exceeds 1e8")
+            dispersion = _count_forecasts.excess_dispersion(
+                extra, fitted.predict(design), _pooled.relative(weights)
+            )
     # Near the Poisson limit p = 1 / (1 + dispersion * mean) loses precision.
     return Fitted(
         classifier,
         fitted,
         0.0 if dispersion < 1e-10 else dispersion,
-        float(sold.mean()),
+        prevalence,
     )

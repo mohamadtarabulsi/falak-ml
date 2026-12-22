@@ -29,11 +29,20 @@ class _Rate(base.RegressorMixin, base.BaseEstimator):
     def __init__(self, estimator: base.BaseEstimator):
         self.estimator = estimator
 
-    def fit(self, design: np.ndarray, targets: np.ndarray) -> "_Rate":
-        """Fits a fresh regressor unless all eligible labels are zero."""
+    def fit(
+        self,
+        design: np.ndarray,
+        targets: np.ndarray,
+        sample_weight: np.ndarray | None = None,
+    ) -> "_Rate":
+        """Fits a fresh regressor unless all labels that count are zero."""
         self.fitted_ = None
+        rows = _pooled.Batch(design, targets, [], sample_weight)
+        design, targets, weights = rows.weighted()
         if np.any(targets):
-            self.fitted_ = base.clone(self.estimator).fit(design, targets)
+            self.fitted_ = _pooled.learn(
+                base.clone(self.estimator), design, targets, weights
+            )
         return self
 
     def predict(self, design: np.ndarray) -> np.ndarray:

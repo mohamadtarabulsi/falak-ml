@@ -14,6 +14,7 @@ from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _output
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _row_errors
+from falak_ml.forecast import _sample_weights
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _side_by_side
@@ -28,7 +29,7 @@ from falak_ml.forecast.pretrained import _Projection
 _KEYS = ["unique_id", "ds"]
 
 
-def _forecast(recipe, history, future, *, known, freq, origin):
+def _forecast(recipe, history, future, *, known, freq, origin, sample_weight):
     """Gives each fit the same feature and release contract as run()."""
     observed = history[[*_KEYS, "y", *known]].reset_index(drop=True)
     requested = future[_KEYS + known].reset_index(drop=True)
@@ -39,6 +40,7 @@ def _forecast(recipe, history, future, *, known, freq, origin):
     if known:
         observed.attrs["forecast_known_at"] = _shared.times(history["known_at"])
     _short_gaps.mark(observed, history)
+    _sample_weights.mark(observed, history, sample_weight)
     grid = requested[_KEYS].copy()
     return _output.aligned(grid, recipe(observed, requested, freq=freq))
 
@@ -53,6 +55,7 @@ class LocalMember:
     freq: str
     _reserved: frozenset[str] = frozenset()
     known: tuple[str, ...] = dataclasses.field(default=(), kw_only=True)
+    sample_weight: str | None = dataclasses.field(default=None, kw_only=True)
 
     @property
     def _ids(self) -> tuple[str, ...]:
@@ -153,6 +156,7 @@ class LocalMember:
             known=list(self.known),
             freq=self.freq,
             origin=self.origin,
+            sample_weight=self.sample_weight,
         )
 
     def _forecast_alike(self, inputs: pd.DataFrame) -> pd.Series:
