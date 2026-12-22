@@ -187,6 +187,46 @@
   `TablePredictor.importance` works for tables with a time column.
 - Importing or using Falak ML with NumPy 2.5 no longer gives a warning about
   times without a unit.
+- Tables read points between thousands (`1.250 €` beside `850 €`), in the
+  columns and in the rows to predict.
+- Automatic mode reads numbered machines and stores, blank store names, and
+  headers below several rows of titles. Settings that were saved earlier still
+  work after a store opens or takes a long break, and a setting of the wrong
+  kind is explained before any work starts.
+- Predictors on thousands of series check their data and predict many times
+  faster: 10,000 daily series predict in 3 seconds instead of 103. Large
+  predictors save in half a second instead of 37 and open in 5 instead of 14.
+  They store long tables and forests as arrays, which earlier releases cannot
+  open. This release opens their files.
+- LightGBM, XGBoost and CatBoost read the lag table without copies. A fit on
+  10,000 series needs 1.1 GiB instead of 1.8 GiB. `fit_boosted_regression` and
+  `boosted_joint` train on all processors, or on GPUs with `device="cuda"` or
+  `devices="all"`.
+- `Predictor` and `falak-ml auto` test slow models side by side on all
+  processors: 39 seconds instead of 130 for a small sales file, with the same
+  report. Models of single series, such as ETS and Theta, share the processors
+  too.
+- `neural(devices="all")` trains one network on every NVIDIA GPU of a computer,
+  `hub_model(devices="all")` splits the series over them, and
+  `neural(mixed_precision=True)` trains wide networks in 16 bits. Tested with
+  several processes on processors, not yet on GPUs.
+- Fixed: presets picked larger pretrained models on a computer with a GPU but
+  ran them on the processor.
+- New guide: [Train faster and in less memory](docs/speed-and-memory.md).
+  `benchmarks/speed_memory.py` measures time and memory of Falak ML, MLForecast
+  and Darts.
+- A plan for known features that has missing, repeated, extra, shifted, late or
+  unreadable rows now stops with [the series and dates to
+  repair](docs/future.md#read-the-message-for-a-wrong-plan), in pandas and
+  Polars.
+- Fixed `after_predict` in direct and stacked Polars models with `differences`:
+  an edited lead no longer moves the later leads.
+- When a [prediction callback](docs/preprocessing.md#adjust-a-prediction)
+  returns something unusable, the message now says what came back, such as
+  `None`, missing rows or a lost column.
+- `fitted_values` takes `horizon` and `levels` in pandas too, for [one lead or
+  a range from the training
+  errors](docs/preprocessing.md#inspect-fitted-predictions).
 
 ## 0.6.0
 

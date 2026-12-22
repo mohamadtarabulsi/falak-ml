@@ -67,7 +67,7 @@ If a value can't arrive in time, [keep a backup model ready](missing-inputs.md).
 wrong plan stops with the series and dates to repair, before any model runs.
 
 ```python
-wrong = plan.assign(ds=plan["ds"] + pd.Timedelta(hours=6))
+wrong = plan.assign(ds=plan["ds"] + pd.Timedelta(6, "h"))
 try:
     forecast.missing_future(history, wrong, horizon=2, known=["promo"])
 except ValueError as error:

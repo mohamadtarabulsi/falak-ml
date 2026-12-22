@@ -9,7 +9,7 @@ from falak_ml import forecast
 from falak_ml.forecast import _row_errors
 
 _FIRST = pd.Timestamp("2025-02-10")
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 
 
 def _data():
@@ -231,7 +231,7 @@ def _polars_embedded(rows):
             "Expected 2025-02-10 after 2025-02-09, not 2025-02-11",
         ),
         (
-            lambda p: p.assign(ds=p["ds"] + pd.Timedelta(hours=5)),
+            lambda p: p.assign(ds=p["ds"] + pd.Timedelta(5, "h")),
             "not 2025-02-10 05:00:00. Dates with a time zone count in UTC",
         ),
         (

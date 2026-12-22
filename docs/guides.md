@@ -339,6 +339,7 @@ Use your browser's Find command to search by topic or filename.
 - [Train an estimator with named features](learner-input.md) · `learner-input.md`
 - [Train an XGBoost, LightGBM or PyTorch classifier](optional-models.md) · `optional-models.md`
 - [Train and inspect a temporal fusion forecast](tft.md) · `tft.md`
+- [Train faster and in less memory](speed-and-memory.md) · `speed-and-memory.md`
 - [Train on differences and forecast original values](distributed-transforms.md) · `distributed-transforms.md`
 - [Train once and forecast with new observations](neural.md) · `neural.md`
 - [Train one model on related series of different lengths](global.md) · `global.md`

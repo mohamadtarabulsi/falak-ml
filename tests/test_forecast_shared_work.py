@@ -31,7 +31,7 @@ def _series(name, periods, late=None):
     )
     frame["y"] += rng.normal(size=periods)
     if late is not None:
-        frame.loc[late, "available_at"] += pd.Timedelta("3D")
+        frame.loc[late, "available_at"] += pd.Timedelta(3, "D")
     return frame
 
 
@@ -120,9 +120,9 @@ def test_series_forecast_together_match_separate_calls(recipe):
 
 def test_series_in_one_call_need_the_same_requests():
     frame = pd.concat([_series(name, 9) for name in "abcd"], ignore_index=True)
-    frame["origin"] = frame["ds"].max() + pd.Timedelta(days=1)
+    frame["origin"] = frame["ds"].max() + pd.Timedelta(1, "D")
     last = frame["origin"].iloc[0]
-    earlier = last - pd.Timedelta(days=2)
+    earlier = last - pd.Timedelta(2, "D")
     requests = pd.DataFrame(
         [("a", last), ("b", earlier), ("b", last), ("c", last), ("d", last)],
         columns=["unique_id", "origin"],

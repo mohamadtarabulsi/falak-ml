@@ -106,9 +106,7 @@ def _forests(levels):
 def _trees(levels):
     """Combines every boosted and forest model."""
     return (
-        _boosted(levels)
-        | _forests(levels)
-        | _boosted(levels, ("recursive",))
+        _boosted(levels) | _forests(levels) | _boosted(levels, ("recursive",))
     )
 
 
