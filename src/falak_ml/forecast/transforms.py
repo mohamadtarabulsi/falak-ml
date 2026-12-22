@@ -105,41 +105,40 @@ class _Transform(ForecasterBase):
         self, history: pd.DataFrame, *, align: bool = True
     ) -> tuple[pd.DataFrame, dict]:
         """Keeps a common calendar when requested by a panel forecaster."""
-        transformed = []
         states = {}
+        kept = []
         history = history.reset_index(drop=True)
-        for name, frame in history.groupby("unique_id", sort=False):
-            values = frame["y"].to_numpy(dtype=float)
-            power = None
-            if self.boxcox:
-                values, power = _target_power.box_cox(values)
-            if self.log1p:
-                if np.any(values <= -1):
-                    raise ValueError("log1p requires targets above -1")
-                values = np.log1p(values)
-            lags = self.lags
-            if self.selector is not None:
-                lags = self.selector.choose(values)
-            elif lags is None:
-                lags = differencing.automatic(values, self.season)
-            values, anchors, stages = _target_steps.learn(
-                values, lags, self.stages
-            )
-            after = frame.tail(len(values)).copy()
-            center, spread = _location(values, self.scale)
-            after["y"] = (values - center) / spread
-            states[name] = _State(
-                anchors, center, spread, self.log1p, power, stages
-            )
-            transformed.append(after)
-        size = min(map(len, transformed))
-        panel = pd.concat(
-            [frame.tail(size) for frame in transformed]
-            if align
-            else transformed
-        )
+        targets = history["y"].to_numpy(dtype=float)
+        rows = history.groupby("unique_id", sort=False).indices
+        for name in history["unique_id"].unique():
+            values, states[name] = self._learn(targets[rows[name]])
+            kept.append((rows[name][-len(values) :], values))
+        if align:
+            size = min(len(values) for _, values in kept)
+            kept = [(index[-size:], values[-size:]) for index, values in kept]
+        index, values = map(np.concatenate, zip(*kept, strict=True))
+        panel = history.iloc[index].assign(y=values)
         _align_releases(history, panel)
         return panel.reset_index(drop=True), states
+
+    def _learn(self, values: np.ndarray) -> tuple[np.ndarray, _State]:
+        """Fits every step on one series and returns what the model sees."""
+        power = None
+        if self.boxcox:
+            values, power = _target_power.box_cox(values)
+        if self.log1p:
+            if np.any(values <= -1):
+                raise ValueError("log1p requires targets above -1")
+            values = np.log1p(values)
+        lags = self.lags
+        if self.selector is not None:
+            lags = self.selector.choose(values)
+        elif lags is None:
+            lags = differencing.automatic(values, self.season)
+        values, anchors, stages = _target_steps.learn(values, lags, self.stages)
+        center, spread = _location(values, self.scale)
+        state = _State(anchors, center, spread, self.log1p, power, stages)
+        return (values - center) / spread, state
 
     def __call__(
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str

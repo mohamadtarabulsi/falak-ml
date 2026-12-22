@@ -85,6 +85,40 @@ def test_auto():
     np.testing.assert_allclose(rows["prediction"], [70, 71, 9, 9])
 
 
+def test_rows_of_different_series_can_alternate():
+    """Keep the order of the series, the other columns and the row dates."""
+    data = _panel().assign(store=lambda rows: rows["unique_id"] + "!")
+    data = data[(data["unique_id"] == "a") | (data["ds"] > "2024-01-20")]
+    mixed = data.sort_values(["ds", "unique_id"], ascending=[True, False])
+    seen = []
+
+    def check(history, future, *, freq):
+        assert freq == "D"
+        seen.append(history)
+        return future.assign(prediction=0.0)
+
+    model = forecast.transform(check, differences=(1, 7), scale=True)
+    future = pd.DataFrame(
+        {
+            "unique_id": ["b", "a"],
+            "ds": pd.to_datetime(["2024-03-11", "2024-03-11"]),
+        }
+    )
+    rows = model(mixed, future, freq="D").set_index("unique_id")
+    assert rows["prediction"].round(9).to_dict() == {"a": 70, "b": 360}
+    model(data, future, freq="D")
+    for history in seen:
+        assert (history["store"] == history["unique_id"] + "!").all()
+        assert history.groupby("unique_id")["ds"].count().tolist() == [42, 42]
+        assert history.groupby("unique_id")["ds"].max().nunique() == 1
+    pd.testing.assert_frame_equal(
+        *(
+            rows.sort_values(["unique_id", "ds"], ignore_index=True)
+            for rows in seen
+        )
+    )
+
+
 def test_sample_paths():
     """Each reordered path recovers its own levels independently."""
 
