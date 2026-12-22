@@ -39,6 +39,7 @@ from a checkout, install extras from the same checkout, for example
 | Measure a change in one store or region | [Compare it with the others](test-by-region.md#measure-what-happened) | [Plan a test by region](test-by-region.md) |
 | Split an ad budget | [See what each channel brings](marketing-spend.md) | [Confirm it with a test](test-by-region.md) |
 | See which customers, products or series behave alike | [Find groups](groups.md) | [Use the groups in a forecast](groups.md#use-the-groups-in-a-forecast) |
+| Use photos, documents or long texts as inputs | [Add them as columns](photos-and-documents.md) | [Choose a model to read them](photos-and-documents.md#choose-a-model) |
 | Choose a model automatically | [Select a forecast](automatic.md) | [Compare a portfolio](predictor-portfolio.md) |
 | Move an existing workflow to Falak | [Migration guide](migration.md) | [Check compatibility](gaps.md) |
 

@@ -62,13 +62,16 @@ small as noise.
 
 ## What happens during training
 
-1. Each column is read as a number, category, date or text. Columns that are
-   constant, count the rows or differ in every row are left out.
-   `predictor.columns()` lists each choice.
+1. Each column is read as a number, category, date, text,
+   [photo or document](photos-and-documents.md). Columns that are constant,
+   count the rows or differ in every row are left out. `predictor.columns()`
+   lists each choice.
 2. A [`LeakageWarning`](input-leaks.md) names any input that nearly gives the
    answer on its own.
 3. Every model trains on four fifths of the rows and predicts the rest, five
    times. Gaps, categories and words are learned from the training part alone.
+   Rows with the same or nearly the same text stay on one side of each split.
+   Texts that don't improve predictions are left out.
 4. Models are mixed by their predictions for rows they haven't seen. The mix is
    kept only if it beats the best single model on rows that didn't choose its
    weights. `predictor.leaderboard()` shows every score and weight.
@@ -111,6 +114,10 @@ yourself, with `False` for numbers.
 
 For numbers, `predict_range(new, level=0.8)` adds a lower and an upper bound. Its
 width comes from errors on unseen rows and is the same for every row.
+
+The command `falak-ml table train.csv --target price --new new.csv` trains
+on a file and writes the report, every score and the predictions to a new
+folder. `--quality`, `--group` and `--time` work as above.
 
 `save(path)` keeps the fitted predictor. The file holds Python objects, so
 `TablePredictor.load(path, trusted=True)` should only open files you trust.

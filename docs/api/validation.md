@@ -296,6 +296,10 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 
 | Name | Purpose |
 | --- | --- |
+| [`tables.media_settings.MediaModel`](../../src/falak_ml/tables/media_settings.py#L14) | Weights on the Hugging Face Hub, fixed to one revision. |
+| [`tables.media_settings.MediaSettings`](../../src/falak_ml/tables/media_settings.py#L164) | How to read the photo, document and text columns of a table. |
+| [`tables.media_settings.find`](../../src/falak_ml/tables/media_settings.py#L209) | Returns the model behind a name, or nothing for your own function. |
+| [`tables.media_settings.media_models`](../../src/falak_ml/tables/media_settings.py#L239) | Lists the models that MediaSettings can use by name. |
 | [`tables.table_models.InContext`](../../src/falak_ml/tables/table_models.py#L47) | Keeps training rows as examples instead of adjusting any weights. |
 | [`tables.table_models.InContext.fit`](../../src/falak_ml/tables/table_models.py#L53) | Stores the examples that every prediction reads. |
 | [`tables.table_models.InContext.predict`](../../src/falak_ml/tables/table_models.py#L63) | Returns the expected number or the likeliest class. |
@@ -304,16 +308,17 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`tables.table_models.TabSil`](../../src/falak_ml/tables/table_models.py#L158) | TabSil 1.5, released under the Apache 2.0 license. |
 | [`tables.table_models.TabSil.fit`](../../src/falak_ml/tables/table_models.py#L181) | Reads the examples once, so that predictions are quick. |
 | [`tables.table_models.installed`](../../src/falak_ml/tables/table_models.py#L206) | Returns the pretrained models that suit this computer. |
-| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L36) | Compares models on held-out rows and predicts with the best mix. |
-| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L98) | Trains each model on several splits and chooses their mix. |
-| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L190) | Returns the likeliest class or the expected number per row. |
-| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L200) | Returns the chance of each class, one column per class. |
-| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L210) | Returns the expected number with a lower and an upper bound. |
-| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L231) | Ranks models by their score on held-out rows. |
-| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L239) | Lists how each input was read and what was changed. |
-| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L245) | Returns the training rows as predicted by models not fit on them. |
-| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L249) | Ranks inputs by how much shuffling each one hurts the score. |
-| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L304) | Explains the result in plain sentences. |
+| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L47) | Compares models on held-out rows and predicts with the best mix. |
+| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L112) | Trains each model on several splits and chooses their mix. |
+| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L243) | Returns the likeliest class or the expected number per row. |
+| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L253) | Returns the chance of each class, one column per class. |
+| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L263) | Returns the expected number with a lower and an upper bound. |
+| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L284) | Ranks models by their score on held-out rows. |
+| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L292) | Lists how each input was read and what was changed. |
+| [`tables.table_predictor.TablePredictor.unread_files`](../../src/falak_ml/tables/table_predictor.py#L298) | Lists training files that couldn't be read, with the reason. |
+| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L302) | Returns the training rows as predicted by models not fit on them. |
+| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L306) | Ranks inputs by how much shuffling each one hurts the score. |
+| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L362) | Explains the result in plain sentences. |
 
 ## Time until something happens
 

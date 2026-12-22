@@ -9,6 +9,7 @@ MODULES = {
     "auto": "auto",
     "advanced": "advanced",
     "can-predict": "can_predict",
+    "table": "table",
     "time-to-event": "time_to_event",
     "recommend": "recommend",
     "effect": "effect",

@@ -267,6 +267,20 @@ def many(names) -> list[str]:
     return [names] if isinstance(names, str) else list(names or ())
 
 
+def by_name(frame: pd.DataFrame, name: str) -> str:
+    """Finds a column whose name may be typed in another case."""
+    if name in frame:
+        return name
+    alike = [
+        column
+        for column in frame
+        if str(column).strip().casefold() == str(name).strip().casefold()
+    ]
+    if len(alike) != 1:
+        raise ValueError(f"No column {name!r} in {list(frame)}")
+    return alike[0]
+
+
 def find(
     frame: pd.DataFrame,
     date: str | list[str] | None = None,

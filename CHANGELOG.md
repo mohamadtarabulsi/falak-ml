@@ -97,6 +97,11 @@
   other numbers with a common lowest value.
 - `TablePredictor` and `check_model` read a column to predict that is written as
   `$1,250`. Before, only the inputs could be.
+- Use [photos, documents and long texts](docs/photos-and-documents.md) as columns
+  of a table. `TablePredictor` recognizes file names, reads them with a pretrained
+  model you can choose from `tables.media_models()`, keeps copies of a file on
+  one side of each test and drops columns that don't help. `falak-ml table`
+  trains and predicts from files. Fit predictors saved with 0.6.0 again.
 
 ## 0.6.0
 

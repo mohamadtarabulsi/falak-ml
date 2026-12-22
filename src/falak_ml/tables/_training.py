@@ -68,40 +68,96 @@ def _jobs(model, jobs):
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
+class Fold:
+    """Rows for training and testing, ready for any model.
+
+    Attributes:
+        encoder: What was learned from the training rows.
+        train: Positions of the training rows.
+        test: Positions of the test rows.
+        inputs: Encoded training rows.
+        held: Encoded test rows.
+    """
+
+    encoder: _columns.Encoder
+    train: np.ndarray
+    test: np.ndarray
+    inputs: pd.DataFrame
+    held: pd.DataFrame
+
+    def without(self, name: str) -> "Fold":
+        """Leaves out one input."""
+        made = self.encoder.made[name]
+        return dataclasses.replace(
+            self,
+            encoder=self.encoder.without(name),
+            inputs=self.inputs.drop(columns=made),
+            held=self.held.drop(columns=made),
+        )
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
 class Table:
-    """Inputs with encoded answers, ready to train models on any rows."""
+    """Inputs with encoded answers, ready to train models on any rows.
+
+    Attributes:
+        frame: Rows with their inputs.
+        target: Encoded answer of each row.
+        answers: Meaning of the encoded answers.
+        columns: Roles of the inputs.
+        groups: Rows with the same whole number belong together.
+    """
 
     frame: pd.DataFrame
     target: np.ndarray
     answers: _answers.Answers
     columns: tuple[_columns.Column, ...]
+    groups: np.ndarray | None = None
 
-    def _encode(self, rows: np.ndarray):
+    def _learn(self, rows: np.ndarray):
         """Learns how to encode inputs from the given rows only."""
-        encoder = _columns.Encoder(self.columns).fit(self.frame.iloc[rows])
-        return encoder, encoder.transform(self.frame.iloc[rows])
+        encoder = _columns.Encoder(self.columns)
+        frame = self.frame.iloc[rows]
+        lessons = self.answers.lessons(self.target[rows])
+        if lessons is None:
+            return encoder, encoder.fit(frame).transform(frame)
+        groups = None if self.groups is None else self.groups[rows]
+        return encoder, encoder.learn(frame, lessons, groups)
 
-    def check_leaks(self, name: str) -> None:
+    def _fold(self, train: np.ndarray, test: np.ndarray) -> Fold:
+        """Encodes the test rows with what the training rows taught."""
+        encoder, inputs = self._learn(train)
+        held = encoder.transform(self.frame.iloc[test])
+        return Fold(encoder, train, test, inputs, held)
+
+    def encode(
+        self, splits: list[_folds.Split], jobs: int | None
+    ) -> list[Fold]:
+        """Prepares every fold, in parallel when texts or photos are read."""
+        slow = any(item.role in _columns.MEDIA for item in self.columns)
+        tasks = (joblib.delayed(self._fold)(*split) for split in splits)
+        return joblib.Parallel(jobs if slow else 1)(tasks)
+
+    def check_leaks(self, fold: Fold, name: str) -> None:
         """Warns about inputs that give the answer away on their own."""
-        _, inputs = self._encode(np.arange(len(self.frame)))
-        _table_leaks.check(inputs, self.target, self.answers, name)
+        # What a photo shows may well decide the answer.
+        for item in self.columns:
+            if item.role == "image":
+                fold = fold.without(item.name)
+        actual = self.target[fold.train]
+        _table_leaks.check(fold.inputs, actual, self.answers, name)
 
     def compare(
         self,
         lineup: abc.Mapping[str, base.BaseEstimator],
-        splits: list[_folds.Split],
+        folds: list[Fold],
         jobs: int | None,
-        limit: float | None,
+        limit: float | None = None,
     ) -> Results:
         """Trains each model once per fold, skipping models that fail."""
         start = time.perf_counter()
-        encoded = [self._encode(train) for train, _ in splits]
-        held = [
-            encoder.transform(self.frame.iloc[test])
-            for (encoder, _), (_, test) in zip(encoded, splits)
-        ]
         predictions, seconds, failures = {}, {}, {}
-        models: list[dict] = [{} for _ in splits]
+        models: list[dict] = [{} for _ in folds]
         for name, model in lineup.items():
             began = time.perf_counter()
             if limit is not None and predictions and began - start > limit:
@@ -109,9 +165,13 @@ class Table:
                 continue
             tasks = (
                 joblib.delayed(_train)(
-                    model, self.answers, inputs, self.target[train], test
+                    model,
+                    self.answers,
+                    fold.inputs,
+                    self.target[fold.train],
+                    fold.held,
                 )
-                for (_, inputs), (train, _), test in zip(encoded, splits, held)
+                for fold in folds
             )
             try:
                 done = joblib.Parallel(_jobs(model, jobs))(tasks)
@@ -122,19 +182,19 @@ class Table:
                 kept[name] = fitted
             predictions[name] = np.concatenate([found for _, found in done])
             seconds[name] = time.perf_counter() - began
-        sizes = [len(test) for _, test in splits]
+        sizes = [len(fold.test) for fold in folds]
         return Results(
-            np.concatenate([test for _, test in splits]),
-            np.repeat(np.arange(len(splits)), sizes),
+            np.concatenate([fold.test for fold in folds]),
+            np.repeat(np.arange(len(folds)), sizes),
             predictions,
-            [Part(pair[0], kept) for pair, kept in zip(encoded, models)],
+            [Part(fold.encoder, kept) for fold, kept in zip(folds, models)],
             seconds,
             failures,
         )
 
     def refit(self, lineup: abc.Mapping[str, base.BaseEstimator]) -> Part:
         """Trains the chosen models on every row."""
-        encoder, inputs = self._encode(np.arange(len(self.frame)))
+        encoder, inputs = self._learn(np.arange(len(self.frame)))
         models = {
             name: base.clone(model).fit(inputs, self.target)
             for name, model in lineup.items()

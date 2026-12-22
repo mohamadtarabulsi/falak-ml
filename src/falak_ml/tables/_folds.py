@@ -34,6 +34,30 @@ def _count(answers: np.ndarray, classes: bool, folds: int) -> int:
     return max(2, folds)
 
 
+def fewest(answers: np.ndarray, groups: pd.Series) -> int:
+    """Counts the groups of the class that occurs in the fewest groups."""
+    pairs = pd.DataFrame({"answer": answers, "group": groups.to_numpy()})
+    return int(pairs.drop_duplicates()["answer"].value_counts().min())
+
+
+def _grouped(
+    answers: np.ndarray, classes: bool, folds: int, groups: pd.Series
+) -> list[Split]:
+    """Keeps rows of a group on one side of each split."""
+    if groups.isna().any() or groups.nunique() < folds:
+        raise ValueError(f"Expected at least {folds} groups without gaps")
+    rows = np.zeros(len(answers))
+    if not classes:
+        return list(
+            model_selection.GroupKFold(folds).split(rows, groups=groups)
+        )
+    # Every class should be in training and in tests, if it can be.
+    few = fewest(answers, groups)
+    folds = min(folds, few) if few > 1 else folds
+    kind = model_selection.StratifiedGroupKFold(folds)
+    return list(kind.split(rows, answers, groups))
+
+
 def split(
     answers: np.ndarray,
     classes: bool,
@@ -56,17 +80,9 @@ def split(
         if times.isna().any():
             raise ValueError("Expected a time in every row")
         return _ordered(times, folds)
-    rows = np.zeros(len(answers))
     if groups is not None:
-        if groups.isna().any() or groups.nunique() < folds:
-            raise ValueError(f"Expected at least {folds} groups without gaps")
-        kind = (
-            model_selection.StratifiedGroupKFold
-            if classes
-            else model_selection.GroupKFold
-        )
-        return list(kind(folds).split(rows, answers, groups))
+        return _grouped(answers, classes, folds, groups)
     folds = _count(answers, classes, folds)
     kind = model_selection.StratifiedKFold if classes else model_selection.KFold
     splitter = kind(folds, shuffle=True, random_state=0)
-    return list(splitter.split(rows, answers))
+    return list(splitter.split(np.zeros(len(answers)), answers))

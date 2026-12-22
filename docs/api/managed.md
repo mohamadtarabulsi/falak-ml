@@ -172,11 +172,11 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ModelCapabilities.minimum_history`](../../src/falak_ml/forecast/capabilities.py#L81) | Returns a structural lower bound in released rows per series. |
 | [`ModelCapabilities.validate`](../../src/falak_ml/forecast/capabilities.py#L107) | Checks requested capabilities without fitting or loading weights. |
 | [`NewItemForecast.leaderboard`](../../src/falak_ml/forecast/new_items.py#L53) | Compares the models on past launches that they had not seen. |
-| [`NewItemForecast.load`](../../src/falak_ml/forecast/_saved.py#L22) | Opens a saved object of this kind. |
+| [`NewItemForecast.load`](../../src/falak_ml/forecast/_saved.py#L26) | Opens a saved object of this kind. |
 | [`NewItemForecast.paths`](../../src/falak_ml/forecast/new_items.py#L111) | Returns possible sales from today on, for forecast.order_plan. |
 | [`NewItemForecast.predict`](../../src/falak_ml/forecast/new_items.py#L71) | Forecasts more new products without comparing the models again. |
 | [`NewItemForecast.report`](../../src/falak_ml/forecast/new_items.py#L62) | Explains the forecast in plain sentences. |
-| [`NewItemForecast.save`](../../src/falak_ml/forecast/_saved.py#L17) | Stores this object in one file. |
+| [`NewItemForecast.save`](../../src/falak_ml/forecast/_saved.py#L21) | Stores this object in one file. |
 | [`NewItemForecast.similar`](../../src/falak_ml/forecast/new_items.py#L95) | Lists past launches with similar details, the closest first. |
 | [`OnlineForecaster.origin`](../../src/falak_ml/forecast/online.py#L144) | Returns the first forecast date as a timezone-naive UTC timestamp. |
 | [`OnlineForecaster.predict`](../../src/falak_ml/forecast/online.py#L181) | Predicts without advancing the origin or training on guesses. |

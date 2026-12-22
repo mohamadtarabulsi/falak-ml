@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -16,8 +17,11 @@ from falak_ml.tables import _columns
 from falak_ml.tables import _folds
 from falak_ml.tables import _importance
 from falak_ml.tables import _lineup
+from falak_ml.tables import _media_read
+from falak_ml.tables import _media_tables
 from falak_ml.tables import _reports
 from falak_ml.tables import _training
+from falak_ml.tables import media_settings
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -31,6 +35,13 @@ class _State:
     board: pd.DataFrame
     held: pd.DataFrame
     failures: dict[str, str]
+    unread: pd.DataFrame
+    reader: _media_read.Reader | None
+
+
+def _used(columns: tuple[_columns.Column, ...]) -> list[str]:
+    """Names the inputs that models receive."""
+    return [item.name for item in columns if item.role != "ignored"]
 
 
 class TablePredictor(_saved.Saved):
@@ -49,6 +60,7 @@ class TablePredictor(_saved.Saved):
         group: str | None = None,
         time: str | None = None,
         roles: abc.Mapping[str, str] | None = None,
+        media: media_settings.MediaSettings | None = None,
     ):
         """Names the column to predict and any exceptions to the defaults.
 
@@ -64,7 +76,8 @@ class TablePredictor(_saved.Saved):
             time: Column with the time each row was known. Tests then use
                 later rows than training.
             roles: How to read chosen columns instead of detecting it, as
-                number, category, date, text or ignored.
+                number, category, date, text, image, document or ignored.
+            media: How to read columns with photos, documents or long texts.
         """
         self._target = target
         self._task = task
@@ -72,6 +85,7 @@ class TablePredictor(_saved.Saved):
         self._group = group
         self._time = time
         self._roles = dict(roles or {})
+        self._media = media or media_settings.MediaSettings()
         self._fit: _State | None = None
 
     @property
@@ -112,7 +126,8 @@ class TablePredictor(_saved.Saved):
             models: Named scikit-learn models instead of a preset. They
                 receive number and category columns that can hold gaps.
             preset: fast, balanced or best. best adds pretrained table
-                models, which need the kumo extra and download weights.
+                models, which need the table-models extra and download
+                weights.
             folds: Number of test blocks. Every row is tested once, except
                 the earliest ones when time is set.
             time_limit: Seconds after which no further model is started.
@@ -125,27 +140,48 @@ class TablePredictor(_saved.Saved):
         target = frame[self._target]
         answers = _answers.Answers.prepare(target, self._task, self._metric)
         inputs = self._inputs(frame)
-        columns = _columns.inspect(inputs, self._roles)
+        columns = _columns.inspect(inputs, self._roles, files=True)
         lineup = (
             _lineup.models(answers.classes, preset)
             if models is None
             else _lineup.custom(models, answers.classes)
         )
         encoded = answers.encode(target)
+        media = _media_tables.read(
+            inputs, columns, self._media, _media_tables.folder_of(data)
+        )
+        _media_tables.warn_unread(media.unread, 2)
+        groups = None if self._group is None else frame[self._group]
+        if self._time is None:
+            groups, found = _media_tables.together(
+                media, groups, encoded if answers.classes else None, folds
+            )
+            if found is not None:
+                warnings.warn(found, UserWarning, stacklevel=2)
         splits = _folds.split(
             encoded,
             answers.classes,
             folds,
-            None if self._group is None else frame[self._group],
+            groups,
             None if self._time is None else frame[self._time],
         )
-        table = _training.Table(inputs, encoded, answers, columns)
-        table.check_leaks(self._target)
-        results = table.compare(lineup, splits, n_jobs, time_limit)
-        self._fit = self._settle(table, columns, lineup, results)
+        table = _training.Table(
+            media.frame,
+            encoded,
+            answers,
+            media.columns,
+            None if groups is None else pd.factorize(groups)[0],
+        )
+        encoded_folds = table.encode(splits, n_jobs)
+        table.check_leaks(encoded_folds[-1], self._target)
+        table, encoded_folds = _media_tables.useful(
+            table, encoded_folds, lineup, n_jobs
+        )
+        results = table.compare(lineup, encoded_folds, n_jobs, time_limit)
+        self._fit = self._settle(table, media, lineup, results)
         return self
 
-    def _settle(self, table, columns, lineup, results) -> _State:
+    def _settle(self, table, media, lineup, results) -> _State:
         """Keeps the mix only if it beats every single model."""
         answers, actual = table.answers, table.target[results.rows]
         candidates = {
@@ -172,19 +208,36 @@ class TablePredictor(_saved.Saved):
             parts = [table.refit({name: lineup[name] for name in weights})]
         held = _reports.held(answers, actual, scored[best], results)
         return _State(
-            answers, columns, parts, weights, board, held, results.failures
+            answers,
+            table.columns,
+            parts,
+            weights,
+            board,
+            held,
+            results.failures,
+            media.unread,
+            media.reader and media.reader.keep(_used(table.columns)),
         )
+
+    def _seen(self, frame: pd.DataFrame, data) -> pd.DataFrame:
+        """Reads the photos and documents of a table with known columns."""
+        reader = self._state.reader
+        if reader is None:
+            return frame
+        frame, unread = reader.read(frame, _media_tables.folder_of(data))
+        _media_tables.warn_unread(unread, 4)
+        return frame
 
     def _predicted(self, data: sources.DataSource) -> np.ndarray:
         """Averages the chosen models over new rows."""
         state = self._state
         frame = _columns.convert(sources.read_data(data))
-        used = [item.name for item in state.columns if item.role != "ignored"]
+        used = _used(state.columns)
         missing = [name for name in used if name not in frame]
         if missing:
             raise ValueError(f"Missing columns: {missing}")
         return _training.average(
-            state.parts, frame, state.answers, state.weights
+            state.parts, self._seen(frame, data), state.answers, state.weights
         )
 
     def predict(self, data: sources.DataSource) -> pd.Series:
@@ -242,6 +295,10 @@ class TablePredictor(_saved.Saved):
             [dataclasses.asdict(item) for item in self._state.columns]
         )
 
+    def unread_files(self) -> pd.DataFrame:
+        """Lists training files that couldn't be read, with the reason."""
+        return self._state.unread.copy()
+
     def held_out_predictions(self) -> pd.DataFrame:
         """Returns the training rows as predicted by models not fit on them."""
         return self._state.held.copy()
@@ -270,13 +327,14 @@ class TablePredictor(_saved.Saved):
             raise ValueError("Expected at least one shuffle")
         answers = state.answers
         target = answers.encode(frame[self._target])
+        frame = self._seen(frame, data)
         return _importance.rank(
             self._judges(frame),
             frame,
             target,
             answers,
             state.weights,
-            [item.name for item in state.columns if item.role != "ignored"],
+            _used(state.columns),
             repeats,
         )
 
@@ -314,4 +372,8 @@ class TablePredictor(_saved.Saved):
         )
 
     def _ready(self) -> object:
-        return self._state
+        state = self._state
+        parts = {field.name for field in dataclasses.fields(_State)}
+        if vars(state).keys() != parts:
+            raise ValueError("Saved by another version of Falak ML. Fit again.")
+        return state

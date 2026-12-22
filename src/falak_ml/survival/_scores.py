@@ -124,6 +124,12 @@ class Outcome:
 
     times: np.ndarray
 
+    def lessons(self, target: np.ndarray) -> None:
+        """Leaves texts to be summed up without the answers.
+
+        Most rows of a table can still wait for their event.
+        """
+
     def predict(self, model, inputs: pd.DataFrame) -> np.ndarray:
         """Returns curves between zero and one that never rise."""
         curves = np.asarray(model.predict_survival(inputs, self.times), float)

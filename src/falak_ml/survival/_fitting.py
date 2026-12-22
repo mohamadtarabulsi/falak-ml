@@ -165,8 +165,9 @@ def learn(request: Request, frame: pd.DataFrame) -> Fitted:
     tested = np.concatenate([test for _, test in splits])
     outcome = _scores.Outcome(_scores.score_times(rows[tested]))
     table = _training.Table(inputs, rows, outcome, columns)
+    folds = table.encode(splits, request.jobs)
     results = table.compare(
-        request.lineup, splits, request.jobs, request.time_limit
+        request.lineup, folds, request.jobs, request.time_limit
     )
     actual = rows[results.rows]
     board, weights, curves = _choose(outcome, actual, results)

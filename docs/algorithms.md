@@ -469,6 +469,23 @@ still watched, to make up for those that weren't
 ([Graf and others](https://pubmed.ncbi.nlm.nih.gov/10474158/)).
 See the [tests](../tests/test_survival_numbers.py).
 
+## How do table models use a photo or a long text?
+
+A photo becomes hundreds of numbers and a text thousands of word counts, more
+than most table models use well. [Falak](../src/falak_ml/tables/_media_heads.py)
+turns each into a few predictions of the answer, called
+[stacking](https://doi.org/10.1016/S0893-6080%2805%2980023-1).
+
+```text
+for each test block, with the other rows as training rows:
+    for training row i: input[i] ← ridge fit without i's fifth of the rows
+    for test rows: input ← ridge fit on all training rows
+    keep copies of a file in the same block and in the same fifth
+drop the column if quick models do no better with these inputs
+```
+
+See the [tests](../tests/test_media_heads.py).
+
 ## How do sampled shares keep summing to one?
 
 A Dirichlet forecast moves the latest shares and learns one precision for

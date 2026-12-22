@@ -136,6 +136,13 @@ class Answers:
             raise ValueError("Found a class that was not in the training data")
         return codes
 
+    def lessons(self, target: np.ndarray) -> np.ndarray:
+        """Returns what texts and photos should predict, a column each."""
+        if not self.classes:
+            return target.reshape(-1, 1).astype(float)
+        table = np.eye(len(self.labels))[target]
+        return table[:, 1:] if len(self.labels) == 2 else table
+
     def predict(self, model, inputs: pd.DataFrame) -> np.ndarray:
         """Returns one column per class, or one column of numbers."""
         if not self.classes:

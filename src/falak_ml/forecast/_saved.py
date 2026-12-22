@@ -11,7 +11,11 @@ class Saved:
     """Adds save and load to a model or a result."""
 
     def _ready(self) -> object:
-        """Returns what was learned. Models raise before the first fit."""
+        """Returns what was learned.
+
+        Models raise an error before the first fit, or if another version
+        saved them in a way that this one can't use.
+        """
         return self
 
     def save(self, path: str | Path) -> None:
@@ -39,4 +43,5 @@ class Saved:
         result = objects.load_object(path, trusted=trusted, sha256=sha256)
         if not isinstance(result, cls):
             raise ValueError(f"Expected a saved {cls.__name__}")
+        result._ready()  # pylint: disable=protected-access
         return result

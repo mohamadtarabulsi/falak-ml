@@ -367,6 +367,7 @@ Use your browser's Find command to search by topic or filename.
 - [Use figures as they were known on the day](published-data.md) · `published-data.md`
 - [Use fixed series attributes on Dask](distributed-static.md) · `distributed-static.md`
 - [Use inputs that run at different levels](input-levels.md) · `input-levels.md`
+- [Use photos, documents and long texts as inputs](photos-and-documents.md) · `photos-and-documents.md`
 - [Use pretrained models in a predictor](checkpoints.md) · `checkpoints.md`
 - [Walk-forward evaluation performance](performance.md) · `performance.md`
 - [Weight observations during Dask training](distributed-weights.md) · `distributed-weights.md`

@@ -38,6 +38,14 @@ def board(
     return table.drop(columns="loss").reset_index(drop=True)
 
 
+def change(answers: _answers.Answers, without: float, error: float) -> str:
+    """Compares the losses of quick models without and with a column."""
+    flip = _answers.METRICS[answers.task][answers.metric].flip
+    before, after = (1 - x if flip else x for x in (without, error))
+    name = _NAMES[answers.metric]
+    return f"{name} {before:.4g} without it, {after:.4g} with it"
+
+
 def held(answers, actual, predicted, results) -> pd.DataFrame:
     """Lists held-out predictions in the order of the training rows."""
     table = pd.DataFrame({"row": results.rows, "fold": results.folds})
@@ -98,9 +106,9 @@ def explain(target, answers, columns, table, failures, count) -> str:
     lines.append(f"Scores come from {count:,} rows no model was trained on.")
     noted = [item for item in columns if item.note]
     if noted:
-        lines += ["", "Columns read differently:"]
+        lines += ["", "What was noticed about the columns:"]
         for item in noted:
-            lines.append(f"- {item.name}: {item.note} ({item.role})")
+            lines.append(f"- {item.name} ({item.role}): {item.note}")
     if failures:
         lines += ["", "Models left out:"]
         lines += [f"- {name}: {why}" for name, why in failures.items()]
