@@ -233,6 +233,10 @@
   far as they lowered the error. On 200 hourly M4 series its scaled error falls
   from 1.61 to 1.16, the error of the best candidate. `fits` shows the choice,
   and `tested=False` corrects in any case.
+- `patchtstfm_model` returns the median instead of the mean, and both PatchTST-FM
+  functions average the forecasts from the whole history, its last 512 rows and
+  its last 256 rows. The absolute error falls by 2% to 8% on seven public
+  datasets. `point="mean"` and `average=False` give the forecasts of before.
 
 ## 0.7.0
 

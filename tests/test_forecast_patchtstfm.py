@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Checks IBM PatchTST-FM R1 against offline reference forecasts."""
 
+import importlib
 import json
 import pathlib
 from unittest import mock
@@ -67,7 +68,7 @@ def _checkpoint(tmp_path: pathlib.Path) -> pathlib.Path:
 def test_reference(checkpoint: pathlib.Path) -> None:
     """Matches PatchTSTFMForPrediction from granite-tsfm 0.3.12."""
     history, future = _panel()
-    point = patchtstfm.patchtstfm_model(checkpoint, batch_size=1)
+    point = patchtstfm.patchtstfm_model(checkpoint, batch_size=1, point="mean")
     quantiles = patchtstfm.patchtstfm_quantiles(checkpoint)
     predicted = point(history, future.iloc[::-1], freq="D")
     pd.testing.assert_frame_equal(predicted[future.columns], future.iloc[::-1])
@@ -97,6 +98,50 @@ def test_reference(checkpoint: pathlib.Path) -> None:
         ],
         atol=2e-6,
     )
+
+
+def test_median(checkpoint: pathlib.Path) -> None:
+    """Returns the median unless the caller asks for the mean."""
+    history, future = _panel()
+    point = patchtstfm.patchtstfm_model(checkpoint)
+    median = patchtstfm.patchtstfm_quantiles(checkpoint, quantiles=(0.5,))
+    np.testing.assert_array_equal(
+        point(history, future, freq="D").prediction,
+        median(history, future, freq="D").prediction,
+    )
+    with pytest.raises(ValueError, match="point must be"):
+        patchtstfm.patchtstfm_model(checkpoint, point="mode")
+
+
+def test_average(checkpoint: pathlib.Path) -> None:
+    """Averages the forecasts from all, the last 512 and the last 256 rows."""
+    file = checkpoint / "config.json"
+    config = json.loads(file.read_text(encoding="utf-8"))
+    config |= {"context_length": 800, "n_patch": 200}
+    file.write_text(json.dumps(config), encoding="utf-8")
+    tensors = importlib.import_module("safetensors.torch")
+    weights = tensors.load_file(checkpoint / "model.safetensors")
+    name = "backbone.pos_embed.embedding.weight"
+    weights[name] = weights[name].repeat(25, 1)
+    tensors.save_file(weights, checkpoint / "model.safetensors")
+    history, future = _panel(600, 12)
+    single = patchtstfm.patchtstfm_quantiles(checkpoint, average=False)
+    readings = [
+        single(
+            history.groupby("unique_id").tail(rows), future, freq="D"
+        ).prediction
+        for rows in (600, 512, 256)
+    ]
+    assert not np.allclose(readings[0], readings[2])
+    average = patchtstfm.patchtstfm_quantiles(checkpoint)
+    actual = average(history, future, freq="D").prediction
+    np.testing.assert_allclose(actual, np.mean(readings, axis=0), rtol=1e-5)
+    short = history.groupby("unique_id").tail(256)
+    pd.testing.assert_frame_equal(
+        average(short, future, freq="D"), single(short, future, freq="D")
+    )
+    with pytest.raises(ValueError, match="average must be"):
+        patchtstfm.patchtstfm_model(checkpoint, average=1)
 
 
 def test_cutoff(checkpoint: pathlib.Path) -> None:
