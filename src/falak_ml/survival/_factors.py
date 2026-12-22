@@ -119,7 +119,7 @@ def _tried(column: _columns.Column, values: pd.Series) -> list:
     if column.role == "text":
         return []
     if column.role == "category":
-        return given.value_counts().index[:_LEVELS].tolist()
+        return _columns.common(given).index[:_LEVELS].tolist()
     given = _columns.read(column, given).dropna()
     levels = [0.1, 0.3, 0.5, 0.7, 0.9]
     return given.quantile(levels, interpolation="nearest").unique().tolist()

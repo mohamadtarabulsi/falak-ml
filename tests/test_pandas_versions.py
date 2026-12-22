@@ -159,3 +159,12 @@ def test_groups_come_in_the_order_of_each_key():
         [2],
         [1],
     ]
+
+
+def test_equally_common_labels_stay_in_the_order_of_the_rows():
+    # Twenty are enough for the order of value_counts to depend on pandas.
+    labels = [
+        f"shop {place}" for place in np.random.default_rng(0).permutation(20)
+    ]
+    counts = _columns.common(pd.Series([*labels, labels[7]]))
+    assert counts.index.tolist() == [labels[7], *labels[:7], *labels[8:]]

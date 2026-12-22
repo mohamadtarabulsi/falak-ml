@@ -117,8 +117,8 @@ class Encoder:
         for item in self.columns:
             if item.role == "category":
                 filled = _columns.plain_text(frame[item.name])
-                common = filled.value_counts().index[:_MOST_LEVELS]
-                self._levels[item.name] = [*map(str, common), _OTHER]
+                levels = _columns.common(filled).index[:_MOST_LEVELS]
+                self._levels[item.name] = [*map(str, levels), _OTHER]
 
     def _learn_spellings(self, frame: pd.DataFrame) -> None:
         """Compares the names of columns with more of them than levels.

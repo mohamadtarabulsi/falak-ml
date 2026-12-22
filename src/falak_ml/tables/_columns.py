@@ -76,6 +76,16 @@ def plain_text(values: pd.Series) -> pd.Series:
     return trimmed.str.replace(r"^(-?\d+)\.0+$", r"\1", regex=True)
 
 
+def common(values: pd.Series) -> pd.Series:
+    """Counts equal values from the most to the least frequent.
+
+    Values that occur equally often keep the order in which they appear. The
+    order of value_counts alone depends on the version of pandas.
+    """
+    counts = values.value_counts(sort=False)
+    return counts.sort_values(ascending=False, kind="stable")
+
+
 def _padded(filled: pd.Series) -> bool:
     """Finds codes such as 07030, which lose a digit as numbers."""
     return bool(filled.str.fullmatch(_CODES).any())
