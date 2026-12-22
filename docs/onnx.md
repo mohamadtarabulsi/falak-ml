@@ -88,7 +88,8 @@ native checkpoint. Export is available across the native neural catalog
 for the heads above. Operator support depends on the installed compiler
 and runtime. Check forecasts on representative inputs before deployment.
 Each graph has one fixed horizon. Longer horizons increase the number of
-unrolled blocks, compilation time and file size.
+unrolled blocks, compilation time and file size. A conditional TSMixer
+reads the inputs of a whole block, so its horizon has to end with a block.
 
 ## Tensor interface
 

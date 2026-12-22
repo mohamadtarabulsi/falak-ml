@@ -10,6 +10,7 @@ import json
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _neural_future
 from falak_ml.forecast import _neural_panel as pooled
 from falak_ml.forecast import _neural_windows as windows
 from falak_ml.forecast import _observed, _ragged
@@ -227,6 +228,14 @@ def runner_grid(history, future, freq, calendar, fields=None):
             _encode(history, fields)
             return _grid(history, future, fields, calendar)
     return features.make_panel(history, future, freq, calendar)
+
+
+def block_grid(recipe, history, future, freq, fields=None):
+    """Aligns runner tables and completes the last block if dates suffice."""
+    grid = runner_grid(history, future, freq, recipe.calendar, fields)
+    if len(future.columns) > len(_KEYS):
+        return grid
+    return _neural_future.lengthen(grid, recipe, freq)
 
 
 def runner_history(history, schema):

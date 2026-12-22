@@ -129,6 +129,38 @@ def test_metadata(artifact, tmp_path):
         forecast.load_onnx(path)
 
 
+def test_a_network_that_reads_the_whole_block(data, tmp_path, monkeypatch):
+    # pylint: disable=import-outside-toplevel
+    """The horizon ends with a block, except in files that exist already."""
+    for module in ("torch", "onnx", "onnxscript", "onnxruntime"):
+        pytest.importorskip(module)
+    from falak_ml.forecast import _neural_future
+
+    recipe = forecast.neural(
+        "tsmixer", conditional=True, context=5, block_size=4, epochs=1
+    )
+    model = recipe.fit(data[["unique_id", "ds", "y"]])
+    path = tmp_path / "whole.onnx"
+    with pytest.raises(ValueError, match="horizon=8 and use its first 6"):
+        forecast.export_onnx(model, path, horizon=6)
+    history = data[["unique_id", "ds", "y"]]
+    forecast.export_onnx(model, path, horizon=4)
+    pd.testing.assert_frame_equal(
+        forecast.load_onnx(path).predict(history),
+        model.predict(history, horizon=4),
+        rtol=1e-4,
+    )
+    with monkeypatch.context() as patch:
+        # Files of earlier versions fill the rest of the block with zeros.
+        patch.setattr(_neural_future, "reads_block", lambda recipe: False)
+        forecast.export_onnx(model, path, horizon=3)
+        padded = model.predict(history, horizon=3)
+    result = forecast.load_onnx(path).predict(history)
+    pd.testing.assert_frame_equal(result, padded, rtol=1e-4)
+    whole = model.predict(history, horizon=3)
+    assert not np.allclose(result.prediction, whole.prediction)
+
+
 def test_invalid_export(data, tmp_path, monkeypatch):
     """Rejects invalid requests without changing the destination file."""
     path = tmp_path / "existing.onnx"

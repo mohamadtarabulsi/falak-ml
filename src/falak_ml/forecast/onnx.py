@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _distributions
+from falak_ml.forecast import _neural_future
 from falak_ml.forecast import _neural_panel as pooled
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _remote
@@ -83,6 +84,14 @@ def export_onnx(
         raise TypeError("Provide a FittedNeural returned by fit or load_neural")
     horizon = _validation.positive(horizon, "horizon")
     _supported(fitted.recipe)
+    width = _width(fitted.fields, fitted.recipe)
+    later = _neural_future.rest(fitted.recipe, horizon)
+    if width and later and _neural_future.reads_block(fitted.recipe):
+        raise ValueError(
+            f"{fitted.recipe.architecture} reads the inputs of a whole block. "
+            f"Export horizon={horizon + later} and use its first {horizon} "
+            "leads"
+        )
     try:
         exporter = importlib.import_module("falak_ml.forecast._onnx_export")
         importlib.import_module("onnxscript")
@@ -99,7 +108,6 @@ def export_onnx(
             "horizon": horizon,
         }
     )
-    width = _width(fitted.fields, fitted.recipe)
     try:
         proto, verify = exporter.compile_graph(fitted, horizon, width)
         proto.metadata_props.add(key=_METADATA, value=metadata)
@@ -155,7 +163,8 @@ class ONNXForecaster:
             raise ValueError("ONNX requires matching series end dates")
         inputs = {"targets": grid.targets}
         if grid.known.shape[2]:
-            known = grid.known
+            # Files written before whole blocks were required stop earlier.
+            known = grid.known[:, : self.recipe.context + self.horizon]
             if self._version == 1:
                 known = _signed_log(known, self.fields)
             inputs["covariates"] = known

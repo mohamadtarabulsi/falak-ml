@@ -139,6 +139,26 @@ def test_mixed_roles_and_unequal_ends(tmp_path):
     assert result.additivity_error.abs().max() < 1e-10
 
 
+def test_a_plan_through_the_block_shares_the_explanation():
+    """Contributions add up when later days of the plan count as well."""
+    data = _panel()
+    recipe = forecast.neural(
+        "tsmixer", conditional=True, context=4, block_size=3, epochs=1
+    )
+    fitted = recipe.fit(data, known=["promo"], static=["size"])
+    plan = fitted.future_frame(data, horizon=3).assign(
+        promo=1, known_at="2024-01-12"
+    )
+    options = {"max_background": 3, "permutations": 2, "background": "pooled"}
+    result = neural_shap_values(fitted, data, horizon=1, future=plan, **options)
+    rows = result.groupby("unique_id")
+    expected = fitted.predict(data, horizon=1, future=plan)
+    np.testing.assert_allclose(rows.prediction.first(), expected.prediction)
+    np.testing.assert_allclose(
+        rows.base_value.first() + rows.contribution.sum(), expected.prediction
+    )
+
+
 def test_shifted_schedule_matches_manual_baseline():
     """Known values include forecast dates and exclude skipped dates."""
     data = _history(5).assign(promo=[2, 1, 3, 1, 0], known_at="2023-12-01")

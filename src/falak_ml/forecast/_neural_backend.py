@@ -20,6 +20,7 @@ from falak_ml.forecast import _neural_embedding
 from falak_ml.forecast import _neural_likelihood as likelihood
 from falak_ml.forecast import _neural_dropout
 from falak_ml.forecast import _neural_extensions
+from falak_ml.forecast import _neural_future
 from falak_ml.forecast import _neural_scaling
 from falak_ml.forecast._neural_objective import forecast_inputs as _inputs
 from falak_ml.forecast._neural_objective import loss_for as _loss
@@ -234,18 +235,20 @@ def _rollout(
         raise ValueError("Shifted horizon must fit within block_size")
     original_units = recipe.likelihood in _neural_windows.ORIGINAL
     context = recipe.context
-    if targets.shape[1] < context:
-        raise ValueError(f"Prediction needs {context} periods per series")
+    known = _neural_future.visible(recipe, known, targets, horizon)
     result = targets.new_empty((len(targets), context + horizon))
     result[:, :context] = targets[:, -context:]
-    known = _neural_scaling.apply(network, known[:, -result.shape[1] :])
+    known = _neural_scaling.apply(network, known)
     known = _neural_scaling.withhold(network, known, context)
     device = next(network.parameters()).device
     for start in range(0, horizon, recipe.roll):
         offset = start + context
-        stop = offset + recipe.block_size
+        kept = min(recipe.roll, horizon - start)
         past, future, center, scale = _inputs(
-            recipe, network, result[:, start:offset], known[:, start:stop]
+            recipe,
+            network,
+            result[:, start:offset],
+            known[:, start : offset + recipe.block_size],
         )
         past, future = past.to(device), future.to(device)
         past, future = _neural_embedding.embed(network, past, future)
@@ -256,16 +259,15 @@ def _rollout(
                 past, future, factor.to(device), generator, collector
             )
             if collector:
-                values = torch.cat(collector, dim=1).cpu()[:, : recipe.roll]
+                values = torch.cat(collector, dim=1).cpu()[:, :kept]
                 collected.append(
                     laws.unscale(recipe.likelihood, values, center, scale)
                 )
         else:
             value = network(past, future)
-        value = value[:, : recipe.roll].cpu()
-        result[:, offset : offset + recipe.roll] = (
-            value if original_units else center + scale * value
-        )
+        value = value.cpu()
+        value = value if original_units else center + scale * value
+        result[:, offset : offset + kept] = value[:, :kept]
     if not torch.isfinite(result).all():
         raise ValueError(
             "Nonfinite neural predictions. Lower learning_rate or rescale."
@@ -317,7 +319,8 @@ def simulate(
     else:
         generator = np.random.default_rng(seed)
     targets = torch.from_numpy(grid.targets[:, -recipe.context :])
-    known = torch.from_numpy(grid.known[:, -(recipe.context + grid.horizon) :])
+    first = grid.targets.shape[1] - recipe.context
+    known = torch.from_numpy(grid.known[:, first:])
     values = np.empty((len(targets) * count, grid.horizon))
     for start in range(0, len(values), 256):
         stop = min(start + 256, len(values))

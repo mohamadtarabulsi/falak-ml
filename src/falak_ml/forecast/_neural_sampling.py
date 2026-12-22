@@ -28,12 +28,12 @@ def _prefix(history: pd.DataFrame, first: pd.Timestamp) -> pd.DataFrame:
     return prefix
 
 
-def _slice(grid, stop, end):
+def _slice(grid, stop, end, ahead=0):
     """Keeps only released targets and corrects each series' context length."""
     clipped = dataclasses.replace(
         grid,
         targets=grid.targets[:, :stop],
-        known=grid.known[:, :end],
+        known=grid.known[:, : end + ahead],
         horizon=end - stop,
     )
     if hasattr(grid, "lengths"):
@@ -186,7 +186,7 @@ class Sampler:
         stop, first = splits[0]
         periods = pd.DatetimeIndex(history["ds"].unique()).sort_values()
         if model is recipe:
-            grid = datasets.runner_grid(history, future, freq, recipe.calendar)
+            grid = datasets.block_grid(recipe, history, future, freq)
             prefix = _prefix(history, periods[stop])
             if prefix.empty:
                 raise ValueError("Calibration needs released training history")
@@ -205,9 +205,11 @@ class Sampler:
             labels = history.assign(available_at=releases).sort_values(
                 ["unique_id", "ds"]
             )
+        # Only dates are known beyond the horizon of an earlier forecast.
+        ahead = 0 if len(future.columns) > 2 else recipe.block_size
         for stop, start in splits:
             end = start + horizon
-            retrospective = _slice(grid, stop, end)
+            retrospective = _slice(grid, stop, end, ahead)
             seed = int(rng.integers(0, 2**32))
             paths = backend.simulate(
                 recipe, network, retrospective, self.count, seed

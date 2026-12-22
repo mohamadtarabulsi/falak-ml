@@ -61,11 +61,13 @@ Estimating the causal effect of a promotion requires a separate study.
 - Put observed inventory in `past`. The future grid needs no realized stock.
   Supply a release timestamp for the actual promotion plan in `known_at`.
   Every scheduled value supplied for a block must be available at the cutoff.
-- Set `block_size` to the length of the schedule typically available. If a
-  final block is short, the network pads its missing internal feature positions
-  with zeros and returns only the requested leads. Forecasting one lead can
-  give a different answer than taking the first of three. Request a whole
-  block for comparisons across plans of the same length.
+- Set `block_size` to the length of the schedule typically available. For a
+  shorter horizon, pass a plan through the end of the block all the same.
+  `predict` returns the requested leads, and they equal the first leads of a
+  forecast for the whole block. If the plan stops with the horizon, the
+  network pads the missing feature positions with zeros, which it did not see
+  in training. Without `known` columns the dates are enough, so every
+  forecast uses the whole block.
 - Use `num_blocks` for mixer depth, `hidden_size` for its internal channel
   count and `ff_size` for the feedforward layers. `normalize_before=False`
   moves layer normalization after each residual addition. A scalar input

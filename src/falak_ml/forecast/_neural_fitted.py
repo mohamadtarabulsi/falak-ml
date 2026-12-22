@@ -177,8 +177,8 @@ class FittedNeural(
         """Prepares the input panel and evaluation network for one origin."""
         if self.recipe.output_chunk_shift:
             raise ValueError("Use predict for a shifted neural model")
-        grid = datasets.runner_grid(
-            history, future, freq, self.recipe.calendar, self.fields
+        grid = datasets.block_grid(
+            self.recipe, history, future, freq, self.fields
         )
         # Delayed labels require filling earlier dates before the origin.
         origin = future.attrs.get("forecast_origin", grid.keys["ds"].min())

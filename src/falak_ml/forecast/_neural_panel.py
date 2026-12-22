@@ -237,17 +237,18 @@ def prediction(fitted, history, horizon, future):
 
 def _batches(frame, keys, origin, schema, recipe, future):
     """Converts one issue date to one dense input grid per bridge length."""
-    schedule = schema.future(keys if future is None else future, keys, origin)
+    schedule = _neural_future.schedule(schema, recipe, keys, origin, future)
     static = [*schema.static, *(k for k, _ in schema.vocabulary)]
     constants = frame.drop_duplicates("unique_id").set_index("unique_id")
     for name in static:
         schedule[name] = schedule["unique_id"].map(constants[name])
     calendar = recipe.calendar
-    periods = schedule.groupby("unique_id", sort=False).size()
+    periods = keys.groupby("unique_id", sort=False).size()
     for length, group in periods.groupby(periods):
         ids = group.index
         before = frame[frame["unique_id"].isin(ids)]
         after = schedule[schedule["unique_id"].isin(ids)]
+        requested = keys[keys["unique_id"].isin(ids)]
         past = _channels(before, schema, calendar, True)
         ahead = _channels(after, schema, calendar, False)
         size = len(ids)
@@ -255,16 +256,18 @@ def _batches(frame, keys, origin, schema, recipe, future):
         values = np.concatenate(
             (
                 past.reshape(size, recipe.context, width),
-                ahead.reshape(size, length, width),
+                ahead.reshape(size, len(after) // size, width),
             ),
             axis=1,
         )
         grid = features.Panel(
             before["y"].to_numpy(dtype=float, copy=True).reshape(size, -1),
             values,
-            after[_KEYS].reset_index(drop=True),
+            requested.reset_index(drop=True),
             int(length),
         )
+        if not schema.known:
+            grid = _neural_future.lengthen(grid, recipe, schema.freq)
         yield grid, origin
 
 

@@ -137,7 +137,9 @@ def neural_shap_values(
         groups = inputs.players(fitted.fields, grid, lag_block, vary_static)
         plan = _plan(len(groups.labels), method, permutations, seed)
 
-        def sample(key, steps=grid.horizon, source=references):
+        steps = grid.known.shape[1] - fitted.recipe.context
+
+        def sample(key, steps=steps, source=references):
             return source.sample(fitted, steps, key, vary_static, limit, seed)
 
         results.extend(

@@ -37,7 +37,7 @@ class _Neural(Trainable, _types.ForecasterBase):
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> tuple[Any, Any]:
         """Prepares the input panel and evaluation network for one origin."""
-        grid = datasets.runner_grid(history, future, freq, self.calendar)
+        grid = datasets.block_grid(self, history, future, freq)
         return grid, _backend().train(self, grid, history, freq)[0]
 
 

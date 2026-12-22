@@ -57,7 +57,8 @@ The shop published the planned discounts on December 1. Use the actual
 publication timestamps in your data. Falak checks those timestamps before
 accepting the plans. The second block uses the predicted demand from the
 first three days. It needs only the fourth day's known features. Missing
-positions at the end of the block are padded after projection.
+positions at the end of the block are padded after projection. A plan that
+already lists the fifth and sixth day is accepted and changes nothing.
 
 ## Choose the projections
 

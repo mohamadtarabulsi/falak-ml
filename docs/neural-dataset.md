@@ -93,7 +93,11 @@ earlier. The dataset groups series by gap length. Its length counts
 series, and its index lists the requested forecast dates only.
 
 Each call to `predict_from_dataset` rechecks the model cutoff, feature
-schema, context length and calendar setting. The batch size limits series
-per forward batch. The default uses the training batch size. Use
-`output="quantiles"` for a quantile model or `output="parameters"` for a
-parametric likelihood. The default returns point forecasts.
+schema, context length and calendar setting. If the horizon ends inside a
+block, prepare the inputs for a [conditional TSMixer](neural-tsmixer.md) with
+that model itself, since it reads all dates of the block.
+
+The batch size limits series per forward batch. The default uses the
+training batch size. Use `output="quantiles"` for a quantile model or
+`output="parameters"` for a parametric likelihood. The default returns point
+forecasts.
