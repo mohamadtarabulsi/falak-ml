@@ -168,7 +168,9 @@ def test_hidden_files_stay_closed(place, allowed):
         (".", "is a folder"),
         ("model.falak", "is not a table"),
         ("notes.pkl", "is not a table"),
-        ("file:///etc/passwd", "not a file on this computer"),
+        ("file:///etc/passwd", "outside the allowed folders"),
+        ("file://server/sales.csv", "not a file on this computer"),
+        ("file:///a%00b.csv", "Expected the path"),
         ("s3://bucket/sales.csv", "not a file on this computer"),
         ("http://example.com/sales.csv", "not a file on this computer"),
         ("https://example.com/sales.csv", "--allow-web"),
@@ -208,6 +210,25 @@ def test_a_mistake_reveals_no_name_outside(place, allowed):
         with pytest.raises(ValueError, match="outside") as wrong:
             allowed.table("folder/secrets.csv")
         assert "secret.csv" not in str(wrong.value)
+
+
+def test_a_dropped_file_can_come_as_an_address(place, allowed):
+    path = place / "sales" / "Umsatz 50% \u00fc.csv"
+    path.write_text("a\n")
+    assert "%20" in path.as_uri()
+    for start in ("file:///", "file://localhost/", "FILE:/"):
+        name = path.as_uri().replace("file:///", start)
+        assert allowed.table(name) == str(path)
+    hidden = (place / "sales" / ".key.csv").as_uri()
+    with pytest.raises(ValueError, match="hidden"):
+        allowed.table(hidden)
+
+
+def test_past_forecasts_can_come_from_the_web(place, allowed):
+    url = "https://example.com/plan.csv"
+    assert Access([place], web=True).forecast(url) == (url, None)
+    with pytest.raises(ValueError, match="--allow-web"):
+        allowed.forecast(url)
 
 
 def test_the_web_opens_only_on_request(place):

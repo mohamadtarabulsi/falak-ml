@@ -7,6 +7,7 @@ import difflib
 import os
 import pathlib
 import re
+from urllib import request
 
 from falak_ml.assistant import _words
 
@@ -26,6 +27,8 @@ LONGEST_PATH = 4096
 # Bytes that most systems allow in the name of a file or folder.
 _LONGEST_NAME = 255
 _LONGEST_STEM = 200
+# Some programs hand over a dropped file in this form.
+_DROPPED = re.compile(r"(?is)file:(?://(?:localhost)?)?(/(?!/).*)")
 _ADDRESS = re.compile(r"[a-z][a-z0-9+.:-]*:/", re.IGNORECASE)
 
 
@@ -77,6 +80,16 @@ def _check(name: str) -> None:
         raise ValueError("Expected the path of a file or folder")
     if _ADDRESS.match(name) and not pathlib.PureWindowsPath(name).drive:
         raise ValueError(f"{name} is not a file on this computer")
+
+
+def _is_web(name: str) -> bool:
+    return name[:8].lower() == "https://"
+
+
+def _typed(name: str) -> str:
+    """Takes the path from an address such as file:///C:/Users/me/a.csv."""
+    found = _DROPPED.fullmatch(name)
+    return request.url2pathname(found[1]) if found else name
 
 
 def _root(folder: str | os.PathLike) -> pathlib.Path:
@@ -170,8 +183,9 @@ class Access:
 
     def _options(self, name: str) -> list[pathlib.Path]:
         """Returns where a name can be, without a look at anything outside."""
-        _check(name)
-        given = pathlib.Path(name)
+        path = _typed(name)
+        _check(path)
+        given = pathlib.Path(path)
         # A file can be named ~backup.csv. Only ~/ and ~name/ are folders.
         if str(given) == "~" or len(given.parts) > 1:
             given = given.expanduser()
@@ -240,7 +254,7 @@ class Access:
         Raises:
             ValueError: If it is not a table that may be read.
         """
-        if name[:8].lower() == "https://":
+        if _is_web(name):
             if self.web:
                 return f"https://{name[8:]}"
             raise ValueError(
@@ -309,6 +323,8 @@ class Access:
         Args:
             name: Folder of an earlier forecast, or a table from any program.
         """
+        if _is_web(name):
+            return self.table(name), None
         path = self.path(name)
         if os.path.isfile(path):
             path = path.parent if path.name == "forecast.csv" else path
