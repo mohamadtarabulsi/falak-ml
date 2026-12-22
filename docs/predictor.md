@@ -197,7 +197,8 @@ train your own model on changes from one step to the next, wrap it in
 ## Handle a failed candidate
 
 By default a model error stops training. Pass `on_error="skip"` to
-`fit()` to continue if one estimator fails during validation. Use
+`fit()` to continue if a candidate fails during validation. This covers any
+error, including the error types of other libraries. Use
 `predictor.failed_models()` to see the model name, stage, exception type
 and message. Staggered runs also identify the issue date and target count.
 The saved predictor retains up to 512 characters per error message.

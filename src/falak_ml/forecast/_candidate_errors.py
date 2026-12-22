@@ -24,13 +24,20 @@ class EstimatorFailure(Exception):
 
 
 def call(stage, function, *args, **kwargs):
-    """Tags only errors raised inside a model's fit or forecast call."""
+    """Tags any error raised inside a model's fit or forecast call.
+
+    A model that handles an error of another model, such as a fallback, must
+    see that error unchanged. Tagging is therefore off within the call.
+    """
     if not _ACTIVE.get():
         return function(*args, **kwargs)
+    token = _ACTIVE.set(False)
     try:
         return function(*args, **kwargs)
-    except (ValueError, TypeError, ArithmeticError, RuntimeError) as error:
+    except Exception as error:
         raise EstimatorFailure(stage, error) from error
+    finally:
+        _ACTIVE.reset(token)
 
 
 def capture(validate, lineup):

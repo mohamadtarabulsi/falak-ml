@@ -240,7 +240,7 @@ def run(
                     history = _past(source, *args, schema, windows, step)
                 stage = "predict"
                 live = _native(source.frame, *args, schema)
-        except (ValueError, TypeError, ArithmeticError, RuntimeError) as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             if failures is None:
                 raise
             failures[name] = errors.EstimatorFailure(stage, exc).details

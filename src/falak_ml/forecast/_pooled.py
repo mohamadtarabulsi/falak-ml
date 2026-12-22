@@ -234,7 +234,7 @@ class Batch:
         fit_kwargs: abc.Mapping[str, Any] | None = None,
     ) -> Any:
         """Fits a fresh estimator, optionally preserving inputs."""
-        learner = base.clone(estimator)
+        learner = errors.call("fit", base.clone, estimator)
         arrays = (self.design, self.targets, self.weights)
         # Some estimators center inputs in place if copy_X=False.
         if preserve and not _spares_inputs(learner):
