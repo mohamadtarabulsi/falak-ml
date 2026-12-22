@@ -124,6 +124,8 @@ def clean_data(
             orders. Rows of one period are then added up, unless combine says
             otherwise. The last periods of a series that is reported later
             than the others count as missing. By default all of them do.
+            Other columns repeat the value before, but stay blank if they only
+            mark some periods, such as those with a promotion.
         stock: Column with the units left at the end of each period, or a
             yes and no whether the item was in stock. A zero without stock
             becomes blank. A sale that emptied the shelf is raised to the

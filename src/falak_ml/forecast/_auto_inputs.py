@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _auto_dates
+from falak_ml.forecast import _blank_marks as marks
 from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _messy_text as text
@@ -15,11 +16,6 @@ from falak_ml.forecast._column_roles import words
 
 _KEYS = ("unique_id", "ds", "y", "known_at", "available_at")
 _CODES = (["id"], ["code"], ["key"], ["zip"])
-_MOST_WORDS = 8
-_MOST_BLANK = 0.5
-# Share of blanks from which they say something beside a single word.
-_SOME_BLANK = 0.05
-_NO = {"no", "n", "false", "0", "none"}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -51,35 +47,21 @@ def _said(values: pd.Series) -> pd.Series:
     return text.whole(values).astype(str).mask(values.isna(), "")
 
 
-def _means_no(values: pd.Series, number: bool) -> bool:
-    """Tells whether a blank says no, as beside yes or names of promotions.
-
-    Beside several numbers, such as prices, it only means that one is unknown,
-    and so it does if the column also holds the word no.
-    """
-    blank, entries = values.isna().mean(), values.dropna().drop_duplicates()
-    if blank < _SOME_BLANK or len(entries) > (1 if number else _MOST_WORDS):
-        return False
-    said = _said(entries).str.lower()
-    if said.isin(_NO).any():
-        return False
-    yes = "1" if number else said.iloc[0]
-    return bool(blank > _MOST_BLANK or said.eq(yes).all())
-
-
 def _useless(values: pd.Series, number: bool) -> str:
     """Explains why a column cannot serve as an input."""
     if number and words(values.name)[-1:] in _CODES:
         return "not used, as it is a code and not an amount"
-    if _means_no(values, number):
+    if marks.means_no(values):
         return ""
     if values.nunique() < 2:
         return "not used, as it is always the same"
-    if values.isna().mean() > _MOST_BLANK:
+    if values.isna().mean() > marks.MOST_BLANK:
         more = ". Write 0 where a blank means none" if number else ""
         return f"not used, as it is mostly blank{more}"
-    if not number and values.nunique() > _MOST_WORDS:
-        return f"not used, as it has more than {_MOST_WORDS} different texts"
+    if not number and values.nunique() > marks.MOST_WORDS:
+        return (
+            f"not used, as it has more than {marks.MOST_WORDS} different texts"
+        )
     return ""
 
 
@@ -106,7 +88,7 @@ def _planned(rows: pd.DataFrame, history: pd.Series, no: bool) -> pd.Series:
     """
     filled = rows[history.name].notna()
     # Without any entry, only a column that is usually blank says no.
-    if no and (filled.any() or history.isna().mean() > _MOST_BLANK):
+    if no and (filled.any() or history.isna().mean() > marks.MOST_BLANK):
         return rows["_merge"].eq("both")
     return filled
 
@@ -145,7 +127,7 @@ def _add_words(found: Inputs, values: pd.Series, no: bool) -> list[str]:
 def _place(found: Inputs, values: pd.Series, future: pd.DataFrame) -> None:
     """Adds an input by whether the table holds it for all dates ahead."""
     name, number = values.name, _is_number(values)
-    columns, no = [name], _means_no(values, number)
+    columns, no = [name], marks.means_no(values)
     if no or not number:
         columns = _add_words(found, values, no)
     planned = _planned(future, values, no)

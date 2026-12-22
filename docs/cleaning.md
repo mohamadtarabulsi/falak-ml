@@ -116,6 +116,10 @@ counts as missing. So do the last few periods of a store that has orders nearly
 every time and ends before the others, as its report is probably late. When adding up,
 a first or last period that the file only covers in part is left out.
 
+In a period with such a zero, other columns repeat the value before it, as for a
+price. A column that marks some days only, such as `yes` for a promotion, stays
+blank there, which means no.
+
 A week is named by its last day, here Sunday, and `W-SAT` ends it on Saturday.
 `MS` names a month by its first day and `ME` by its last. The printed report
 says so if each date is a last day.

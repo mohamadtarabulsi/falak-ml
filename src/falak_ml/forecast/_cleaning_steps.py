@@ -5,9 +5,8 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _calendar_guess as calendar
-from falak_ml.forecast import _cleaning_late as reports
+from falak_ml.forecast import _cleaning_added as added
 from falak_ml.forecast import _fault_rules as rules
-from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _stock_rules as stocks
 from falak_ml.forecast._cleaning_work import day, integers, KEYS, ROW, STOCK
 from falak_ml.forecast._cleaning_work import Work
@@ -95,7 +94,7 @@ def combine(work: Work, freq, method: str | None, empty) -> str | int:
     if method is not None:
         freq = _reduce(work, freq, _method(method))
         if empty is not None:
-            _dense(work, float(empty), freq)
+            added.fill(work, float(empty), freq)
         return freq
     clash = frame.duplicated(KEYS, keep=False)
     if clash.any():
@@ -142,38 +141,6 @@ def _reduce(work: Work, freq, method: str) -> str:
         if outer:
             _leave_out(work, date, f"{word} period, which is not complete")
     return freq
-
-
-def _dense(work: Work, fill: float, freq) -> None:
-    """Adds a row for every period that a series has none for.
-
-    The last periods of a series that is reported late stay without a row.
-    """
-    frame = work.frame
-    offset = _frequencies.rule(freq)
-    dates = pd.date_range(frame["ds"].min(), frame["ds"].max(), freq=offset)
-    names = frame["unique_id"].unique()
-    grid = pd.MultiIndex.from_product([names, dates], names=KEYS)
-    dense = frame.set_index(KEYS).reindex(grid).reset_index()
-    first = frame.groupby("unique_id")["ds"].min()
-    dense = dense[dense["ds"] >= dense["unique_id"].map(first)]
-    # Later rows only announce inputs, such as a planned promotion.
-    known = frame[frame["y"].notna()]
-    if known.empty:
-        return
-    late = reports.ends(known, freq)
-    last = dense["unique_id"].map(late).fillna(known["ds"].max())
-    dense = dense[dense[ROW].notna() | (dense["ds"] <= last)]
-    absent = dense[ROW].isna()
-    others = frame.columns.difference([ROW, *KEYS, "y"], sort=False)
-    dense[others] = dense.groupby("unique_id")[others].ffill()
-    dense["y"] = dense["y"].mask(absent, fill)
-    if absent.any():
-        work.notes.append(
-            f"Added {int(absent.sum()):,} periods without a row as {fill:g}"
-        )
-    work.notes += reports.note(late)
-    work.frame = dense[frame.columns].reset_index(drop=True)
 
 
 def _leave_out(work: Work, date, reason: str) -> None:
