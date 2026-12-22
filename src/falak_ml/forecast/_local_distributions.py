@@ -160,7 +160,7 @@ def predict(model, history, future, freq):
     for index, (width, rows) in enumerate(groups.items()):
         past = history.iloc[rows].reset_index(drop=True)
         past.attrs = {
-            key: _shared.Shared(history.attrs[key][row] for row in rows)
+            key: _shared.take(history.attrs[key], rows)
             for key in ("forecast_releases", "forecast_known_at")
             if key in history.attrs
         }

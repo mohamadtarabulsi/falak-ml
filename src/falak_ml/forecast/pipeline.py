@@ -44,9 +44,9 @@ def published_history(data: panel.Panel, origin: pd.Timestamp) -> pd.DataFrame:
     if data.known and (history["known_at"] >= origin).any():
         raise ValueError("known_at must be strictly before origin")
     frame = history[["unique_id", "ds", "y", *data.known]]
-    frame.attrs["forecast_releases"] = _shared.Shared(history["available_at"])
+    frame.attrs["forecast_releases"] = _shared.times(history["available_at"])
     if data.known:
-        frame.attrs["forecast_known_at"] = _shared.Shared(history["known_at"])
+        frame.attrs["forecast_known_at"] = _shared.times(history["known_at"])
     return frame
 
 

@@ -1,7 +1,27 @@
 # SPDX-License-Identifier: SUL-1.0
 """Group series that a model of single series can forecast in one call."""
 
+import numpy as np
 import pandas as pd
+
+
+class Rows:
+    """Finds the rows of a few series in a frame that is sorted by series."""
+
+    def __init__(self, frame: pd.DataFrame):
+        self._frame = frame
+        lengths = frame.groupby("unique_id", sort=False).size()
+        stops = lengths.cumsum()
+        self._spans = {
+            name: np.arange(stop - length, stop)
+            for name, length, stop in zip(
+                lengths.index, lengths, stops, strict=True
+            )
+        }
+
+    def of(self, names: list[str]) -> pd.DataFrame:
+        """Returns the rows of the named series, in the given order."""
+        return self._frame.iloc[np.concatenate([self._spans[n] for n in names])]
 
 
 def groups(frame: pd.DataFrame, requests: pd.DataFrame) -> list[list[str]]:

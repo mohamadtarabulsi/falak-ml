@@ -11,7 +11,7 @@ import pandas as pd
 
 from falak_ml.forecast import _frequencies, _validation
 from falak_ml.forecast._panel_numbers import numeric_column as _numbers
-from falak_ml.forecast._shared import Shared
+from falak_ml.forecast._shared import times as _times
 from falak_ml.forecast.data import DataSource, read_data
 
 _KEYS = ["unique_id", "ds"]
@@ -251,9 +251,9 @@ class Panel:
         # Keep publication dates out of the feature matrix.
         released = history["available_at"]
         if include_releases and not released.equals(history["ds"]):
-            observed.attrs["forecast_releases"] = Shared(released)
+            observed.attrs["forecast_releases"] = _times(released)
         if include_releases and self.known:
-            observed.attrs["forecast_known_at"] = Shared(history["known_at"])
+            observed.attrs["forecast_known_at"] = _times(history["known_at"])
         requested = future[columns].reset_index(drop=True)
         if gap:
             requested.attrs["forecast_origin"] = origin

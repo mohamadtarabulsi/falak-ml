@@ -65,8 +65,9 @@ def _panels(frame, requests, schema, freq, model, ended=False):
             calendar[:-1], calendar[-1], freq, schema.known, frame
         ), dates
         return
+    chosen = _alike.Rows(frame)
     for names in _alike.groups(frame, requests):
-        rows = frame[frame["unique_id"].isin(names)]
+        rows = chosen.of(names)
         first = rows[rows["unique_id"] == names[0]]
         series = panel.Panel(
             pd.DatetimeIndex(first["ds"]),

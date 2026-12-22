@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _alike
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _output
 from falak_ml.forecast import _ragged
@@ -129,17 +130,32 @@ class LocalMember:
         )
         requested = future[columns].reset_index(drop=True)
         observed.attrs = {
-            "forecast_releases": _shared.Shared(history["available_at"])
+            "forecast_releases": _shared.times(history["available_at"])
         }
         requested.attrs = {"forecast_origin": self.origin}
         if self.known:
-            observed.attrs["forecast_known_at"] = _shared.Shared(
+            observed.attrs["forecast_known_at"] = _shared.times(
                 history["known_at"]
             )
         _short_gaps.mark(observed, history)
         grid = requested[_KEYS].copy()
         raw = self.recipe(observed, requested, freq=self.freq)
         return _output.aligned(grid, raw)
+
+    def _forecast_alike(self, inputs: pd.DataFrame) -> pd.Series:
+        """Passes series with the same dates together, as validation does."""
+        rows = self.history[[*_KEYS, "available_at"]]
+        last = ~rows["unique_id"].duplicated(keep="last")
+        rows = rows.assign(
+            origin=rows["ds"].shift(-1).where(~last, self.origin)
+        )
+        train, wanted = _alike.Rows(self.history), _alike.Rows(inputs)
+        parts = []
+        for names in _alike.groups(rows, rows[last].assign(origin=self.origin)):
+            future = wanted.of(names)
+            values = self._forecast(train.of(names), future)
+            parts.append(pd.Series(values, index=future.index))
+        return pd.concat(parts).sort_index()
 
     def predict(
         self,
@@ -157,24 +173,20 @@ class LocalMember:
             inputs = result
         else:
             inputs = self._schema.future(future, result, self.origin)
-        series = self.history.groupby("unique_id", sort=True)
-        requested = inputs.groupby("unique_id", sort=True)
         if _local_recipes.batches(self.recipe) or _local_recipes.requires_panel(
             self.recipe
         ):
-            predictions = [self._forecast(self.history, inputs)]
+            predictions = self._forecast(self.history, inputs)
         else:
-            predictions = [
-                self._forecast(train, test)
-                for (_, train), (_, test) in zip(series, requested, strict=True)
-            ]
+            predictions = self._forecast_alike(inputs).to_numpy()
+        series = self.history.groupby("unique_id", sort=True)
         last = series["y"].last().to_numpy(dtype=float)
         result["origin"] = self.origin
         result["horizon"] = np.tile(
             np.arange(1, steps + 1, dtype=np.int64), len(last)
         )
         result["reference"] = np.repeat(last, steps)
-        result["prediction"] = np.concatenate(predictions)
+        result["prediction"] = predictions
         return result
 
     def update(self, data: pd.DataFrame) -> "LocalMember":
