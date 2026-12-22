@@ -123,6 +123,16 @@ def _checked(estimates: list, shapes: list[tuple[int, ...]]) -> list:
     return estimates
 
 
+def _check_levels(levels: list[float], trained: list[float]) -> None:
+    """Rejects quantiles that the provider would clip without an error."""
+    if min(levels) < min(trained) or max(levels) > max(trained):
+        raise ValueError(
+            f"Requested quantiles {levels} exceed the trained range of "
+            f"{min(trained)} to {max(trained)}. Choose levels inside it or a "
+            "Chronos-3 checkpoint, which covers 0.001 to 0.999."
+        )
+
+
 def _infer(
     torch: Any,
     family: str,
@@ -137,11 +147,8 @@ def _infer(
     fast: bool,
 ) -> np.ndarray:
     """Adapts each provider pipeline's supported inputs and quantile output."""
-    if family != "ChronosPipeline" and (
-        min(levels) < min(pipeline.quantiles)
-        or max(levels) > max(pipeline.quantiles)
-    ):
-        raise ValueError("Requested quantiles exceed the trained range.")
+    if family != "ChronosPipeline":
+        _check_levels(levels, pipeline.quantiles)
     joint = family in ("Chronos2Pipeline", "Chronos3Pipeline")
     if not joint and (covariates or cross_learning):
         raise ValueError(

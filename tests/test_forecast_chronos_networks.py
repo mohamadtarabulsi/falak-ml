@@ -270,7 +270,7 @@ def test_bolt_restrictions(tmp_path: pathlib.Path) -> None:
         with pytest.raises(ValueError, match="require Chronos-2"):
             model(history, future, freq="MS")
     quantiles = chronos.chronos_quantiles(tmp_path, quantiles=[0.05, 0.95])
-    with pytest.raises(ValueError, match="trained range"):
+    with pytest.raises(ValueError, match="range of 0.1 to 0.9"):
         quantiles(history, future, freq="MS")
     model = chronos.chronos_model(tmp_path, batch_size=1)
     expected = chronos.chronos_model(tmp_path)(history, future, freq="MS")

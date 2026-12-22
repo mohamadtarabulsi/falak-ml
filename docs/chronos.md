@@ -85,12 +85,12 @@ a CUDA device, install a compatible PyTorch build and set `device="cuda"`.
 With several GPUs, `hub_model(..., devices="all")`
 [splits the series over them](speed-and-memory.md#use-one-gpu-or-several).
 
-| Family | Supported IDs | Forecast inputs |
-| --- | --- | --- |
-| [Chronos-3](https://huggingface.co/amazon/chronos-3) | `amazon/chronos-3-` followed by `tiny`, `mini`, `small`, `base` or `large`. `amazon/chronos-3` is the base size | Target and optional known features |
-| [Chronos-2](https://huggingface.co/amazon/chronos-2) | `amazon/chronos-2`, `autogluon/chronos-2-small`, `autogluon/chronos-2-synth` | Target and optional known features |
-| [Chronos-Bolt](https://huggingface.co/amazon/chronos-bolt-tiny) | `amazon/chronos-bolt-` followed by `tiny`, `mini`, `small` or `base` | Target only |
-| [Chronos-T5](https://huggingface.co/amazon/chronos-t5-tiny) | `amazon/chronos-t5-` followed by `tiny`, `mini`, `small`, `base` or `large` | Target only |
+| Family | Supported IDs | Known features | Steps at once | Quantiles |
+| --- | --- | --- | --- | --- |
+| [Chronos-3](https://huggingface.co/amazon/chronos-3) | `amazon/chronos-3-` followed by `tiny`, `mini`, `small`, `base` or `large`. `amazon/chronos-3` is the base size | Optional | 1,024 | 0.001 to 0.999 |
+| [Chronos-2](https://huggingface.co/amazon/chronos-2) | `amazon/chronos-2`, `autogluon/chronos-2-small`, `autogluon/chronos-2-synth` | Optional | 1,024 | 0.01 to 0.99 |
+| [Chronos-Bolt](https://huggingface.co/amazon/chronos-bolt-tiny) | `amazon/chronos-bolt-` followed by `tiny`, `mini`, `small` or `base` | No | 64 | 0.1 to 0.9 |
+| [Chronos-T5](https://huggingface.co/amazon/chronos-t5-tiny) | `amazon/chronos-t5-` followed by `tiny`, `mini`, `small`, `base` or `large` | No | 64 | Any, from samples |
 
 - For Chronos-2 and Chronos-3, pass `covariates=True` to include numeric
   features. Use `known=("price",)` in `run` or `prepare` and provide prices
@@ -109,7 +109,7 @@ With several GPUs, `hub_model(..., devices="all")`
 - Chronos-T5 estimates quantiles from `num_samples=100` trajectories with
   `seed=0`. Keep the seed, batch size, hardware and package versions fixed
   when comparing runs. Other families estimate quantiles directly and
-  reject levels outside their trained range.
+  reject levels outside the range in the table.
 - Check the model card for training sources before benchmarking on a public
   dataset. The release rules govern inputs at each origin. They cannot
   exclude overlap with a checkpoint's original training data.
