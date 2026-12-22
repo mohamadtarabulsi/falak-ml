@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _plain_words as plain
 from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_presets as presets
@@ -251,7 +252,7 @@ def _labels(table: pd.DataFrame, names: list[str]) -> pd.Series:
     """Joins the columns that name a series like the automatic mode does."""
     if not names:
         return pd.Series("series", table.index)
-    parts = [table[name].astype(str).str.strip() for name in names]
+    parts = [_messy_text.written(table[name]).str.strip() for name in names]
     return parts[0].str.cat(parts[1:], sep=_JOIN) if parts[1:] else parts[0]
 
 

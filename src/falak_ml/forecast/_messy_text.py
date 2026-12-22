@@ -69,6 +69,18 @@ _STRAY = 0.02
 _MIDNIGHT = r"^(\d{4}-\d{2}-\d{2})[T ]00:00(?::00)?[+-]\d{2}:?\d{2}$"
 
 
+def written(values: pd.Series) -> pd.Series:
+    """Writes values as text, and a missing one as nan, NaT or <NA>.
+
+    In pandas 3 astype(str) alone leaves missing values missing, so rows
+    would drop out of groups without a word.
+    """
+    text = values.astype(str)
+    if text.isna().any():
+        text = text.where(text.notna(), values.astype(object).map(str))
+    return text
+
+
 def is_blank(values: pd.Series) -> pd.Series:
     """Marks entries that hold nothing, or a word for it such as n/a."""
     text = values.astype(str).str.strip().str.lower()

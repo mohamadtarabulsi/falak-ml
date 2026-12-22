@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
 from falak_ml.tables import _columns
 
 _YES = ("1", "true", "yes", "y", "t")
@@ -36,7 +37,8 @@ def flags(values: pd.Series, chosen: Any = None) -> np.ndarray:
     if chosen is not None:
         several = pd.api.types.is_list_like(chosen)
         listed = map(str, chosen if several else [chosen])
-        return values.astype(str).str.strip().isin(set(listed)).to_numpy()
+        words = _messy_text.written(values).str.strip()
+        return words.isin(set(listed)).to_numpy()
     refuse(values.isna(), f"with no value in {values.name!r}")
     # The same column can hold True, 1, 1.0 or yes, depending on the file.
     words = values.astype(str).str.strip().str.lower()

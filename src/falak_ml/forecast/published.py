@@ -7,6 +7,7 @@ from collections import abc
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _validation
 from falak_ml.forecast.panel import _timestamps
 
@@ -22,7 +23,9 @@ def _versions(
         raise ValueError("Expected ds, published_at and at least one value")
     table = pd.DataFrame(
         {
-            "unique_id": "" if shared else published["unique_id"].astype(str),
+            "unique_id": (
+                "" if shared else _messy_text.written(published["unique_id"])
+            ),
             "ds": _timestamps(published["ds"]),
             "published_at": _timestamps(published["published_at"]),
         },
@@ -78,7 +81,7 @@ def _decisions(data: pd.DataFrame, horizon: int) -> pd.DataFrame:
     """Dates the earliest forecast of each row, keeping its position."""
     rows = pd.DataFrame({"ds": _timestamps(data["ds"])})
     rows["unique_id"] = data.get("unique_id", pd.Series("", rows.index))
-    rows["unique_id"] = rows["unique_id"].astype(str)
+    rows["unique_id"] = _messy_text.written(rows["unique_id"])
     rows = rows.reset_index(drop=True)
     if rows.duplicated().any():
         raise ValueError("Expected one row per series and date")

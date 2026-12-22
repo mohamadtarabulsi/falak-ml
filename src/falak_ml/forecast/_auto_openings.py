@@ -64,7 +64,8 @@ def _words(new: pd.DataFrame) -> list[str]:
 
 def _later(data: pd.DataFrame, start: pd.Series) -> pd.DataFrame:
     """Keeps the rows from the start of each series on."""
-    begin = data["unique_id"].map(start)
+    # Without any entry, map stops in pandas 3.
+    begin = start.reindex(data["unique_id"]).set_axis(data.index)
     kept = begin.isna() | (data["ds"] >= begin)
     return data[kept].reset_index(drop=True)
 

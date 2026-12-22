@@ -5,6 +5,9 @@ The package must give the same answer with pandas 2 and pandas 3, so the
 expected values here hold for both.
 """
 
+# The changes surface in helpers that several public functions share.
+# pylint: disable=protected-access
+
 import warnings
 
 import numpy as np
@@ -12,9 +15,12 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.checks import _score_checks
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import published
+from falak_ml.survival import _reading
 from falak_ml.tables import _columns
 
 _DAYS = pd.date_range("2024-01-01", periods=4, unit="ns")
@@ -75,6 +81,23 @@ def test_an_unknown_label_gets_no_code_and_no_warning():
     assert codes.dtype == np.int8
 
 
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        (["a", None], ["a", "None"]),
+        (["a", np.nan], ["a", "nan"]),
+        (pd.Series([1, None], dtype="Int64"), ["1", "<NA>"]),
+        (pd.to_datetime(["2024-01-01", None]), ["2024-01-01", "NaT"]),
+        (pd.Categorical(["a", None]), ["a", "nan"]),
+    ],
+)
+def test_a_missing_value_is_written_out(values, expected):
+    text = _messy_text.written(
+        pd.Series(values, dtype=getattr(values, "dtype", object))
+    )
+    assert text.tolist() == expected
+
+
 def test_dates_get_one_type_wherever_they_come_from():
     pytest.importorskip("pyarrow")
     days = pd.Series(_DAYS)
@@ -88,3 +111,22 @@ def test_years_that_only_pandas_3_can_hold_are_no_dates():
     """Postal codes such as 01067 would become dates in the year 1067."""
     codes = pd.Series(["01067", "01069", "0205-03-01", "2025-03-01"])
     assert _columns.read_dates(codes).isna().tolist() == [True] * 3 + [False]
+
+
+def test_rows_without_a_value_stay_in_their_own_group():
+    bins = _score_checks._binned(pd.Series([1.0, 2.0, 3.0, 4.0, np.nan]))
+    assert bins.groupby(bins).size().sum() == 5
+
+
+def test_a_missing_reason_can_mean_that_it_happened():
+    reasons = pd.Series(["moved", None, "price"], dtype=object)
+    assert _reading.flags(reasons, "None").tolist() == [False, True, False]
+
+
+def test_figures_match_series_whose_name_is_missing():
+    rows = pd.DataFrame({"unique_id": ["a", None], "ds": _DAYS[1], "y": 1.0})
+    figures = pd.DataFrame(
+        {"unique_id": ["a", None], "ds": _DAYS[0], "price": [2.0, 3.0]}
+    ).assign(published_at=_DAYS[0])
+    result = published.join_published(rows, figures, horizon=1)
+    assert result["price"].tolist() == [2, 3]

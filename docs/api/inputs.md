@@ -11,7 +11,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Alignment`](../../src/falak_ml/forecast/dtw.py#L21) | An optimal alignment in zero-based input positions. |
 | [`auto_seasonal`](../../src/falak_ml/forecast/seasonality.py#L118) | Builds a seasonal baseline that selects the period at every origin. |
 | [`calendar_lags`](../../src/falak_ml/forecast/calendar_lags.py#L203) | Propose sorted positive lags for an equally spaced regression. |
-| [`check_features`](../../src/falak_ml/forecast/feature_check.py#L153) | Finds features that use data from after their own date. |
+| [`check_features`](../../src/falak_ml/forecast/feature_check.py#L155) | Finds features that use data from after their own date. |
 | [`check_seasonality`](../../src/falak_ml/forecast/seasonality.py#L59) | Screens positive local autocorrelation peaks for a recurring period. |
 | [`clean_data`](../../src/falak_ml/forecast/cleaning.py#L96) | Repairs near-certain faults in a history and reports the doubtful ones. |
 | [`CleanData`](../../src/falak_ml/forecast/cleaning.py#L26) | A repaired history with a record of each change. |
@@ -43,7 +43,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`holiday_features`](../../src/falak_ml/forecast/events.py#L202) | Builds public holiday indicators from the optional holidays package. |
 | [`inspect_gaps`](../../src/falak_ml/forecast/gaps.py#L22) | Lists missing targets on a shared calendar in ID and date order. |
 | [`itakura_window`](../../src/falak_ml/forecast/dtw.py#L57) | Builds an Itakura parallelogram for normalized time positions. |
-| [`join_published`](../../src/falak_ml/forecast/published.py#L92) | Adds figures as they were known when each forecast was made. |
+| [`join_published`](../../src/falak_ml/forecast/published.py#L95) | Adds figures as they were known when each forecast was made. |
 | [`kalman_filter`](../../src/falak_ml/forecast/filtering.py#L205) | Projects a forward filter or a backward smoother into signal space. |
 | [`lag_features`](../../src/falak_ml/forecast/lags.py#L311) | Build one-step features from strictly earlier published observations. |
 | [`lag_regression`](../../src/falak_ml/forecast/pooled_lags.py#L14) | Build a pooled regression model with the transforms from lag_features. |

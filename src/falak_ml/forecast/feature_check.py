@@ -6,6 +6,7 @@ from collections import abc
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast.data import DataSource, read_data
 
 _COLUMNS = ["feature", "periods_ahead", "rows", "unique_id", "ds"]
@@ -82,7 +83,8 @@ def _moved(before: pd.Series, after: pd.Series) -> np.ndarray:
         sizes = np.abs(before[np.isfinite(before)])
         slack = 1e-9 * sizes.max(initial=0.0)
         return ~np.isclose(before, after, rtol=1e-6, atol=slack, equal_nan=True)
-    return before.astype(str).to_numpy() != after.astype(str).to_numpy()
+    before, after = map(_messy_text.written, (before, after))
+    return before.to_numpy() != after.to_numpy()
 
 
 class _Checker:

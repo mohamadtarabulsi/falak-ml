@@ -11,6 +11,7 @@ from falak_ml import monitoring
 from falak_ml.checks import _case
 from falak_ml.checks import _evidence
 from falak_ml.checks import _registry
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import loss_tests
 from falak_ml.forecast._past_words import listed, plural
 from falak_ml.tables import _columns
@@ -94,12 +95,12 @@ def _candidates(case: _case.TableCase) -> dict[str, pd.Series]:
 def _binned(values: pd.Series) -> pd.Series:
     """Splits numbers and dates into four parts of equal size."""
     if pd.api.types.is_numeric_dtype(values):
-        return pd.qcut(values, 4, duplicates="drop").astype(str)
+        return _messy_text.written(pd.qcut(values, 4, duplicates="drop"))
     try:
         dates = _case.as_dates(values)
     except (TypeError, ValueError):
         return values
-    return pd.qcut(dates, 4, duplicates="drop").astype(str)
+    return _messy_text.written(pd.qcut(dates, 4, duplicates="drop"))
 
 
 def groups(case: _case.TableCase) -> _registry.Finding:
