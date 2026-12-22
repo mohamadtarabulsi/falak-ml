@@ -136,6 +136,31 @@ and `seed` on `finetuned_quantiles`. Evaluate the fitted model on a held-out
 period before using it. The training losses are measured on different sampled
 windows.
 
+## Expect small gains
+
+Fine-tuning can make a forecast worse. We trained on 24 hourly, 32 daily and
+32 weekly M4 series and on 12 made-up stores, with three seeds each, and scored
+the dates after the training period. The table shows the change in error (MASE)
+against the original weights.
+
+| Fit | Hourly | Daily | Weekly | Stores |
+| --- | --- | --- | --- | --- |
+| TiRex 2, defaults | -2.0% | 0.0% | +0.4% | -0.2% |
+| T0, defaults | +1.6% | -0.5% | -1.6% | -0.2% |
+| Toto 2, defaults | +0.2% | -0.1% | -0.3% | 0.0% |
+| Toto 2, `steps=100` | +3.5% | -0.7% | -1.2% | -0.3% |
+
+- Compare the fit with the original weights on your own later dates before you
+  use it, as in the first example.
+- Set `validation_windows=2` to return the original weights unless an update
+  scores better on held-out windows. In twelve fits of T0 and TiRex 2 it kept
+  them every time, which avoided the losses but also the gains.
+- Raise the rate of T0 with care. At `learning_rate=1e-4` its error rose by 41%
+  on the hourly series.
+- Low-rank updates need a higher rate and more steps, such as
+  `learning_rate=1e-3` and `steps=100`. That changed the error of Toto 2 by
+  -5.0% on daily and +0.5% on weekly data, and `1e-4` changed almost nothing.
+
 ## Fit low-rank updates
 
 All eight trainers accept `lora_rank` with either scope. For example, this
