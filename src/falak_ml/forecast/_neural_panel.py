@@ -13,6 +13,7 @@ import pandas as pd
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _neural_custom
 from falak_ml.forecast import _neural_categories as compact
+from falak_ml.forecast import _neural_future
 from falak_ml.forecast import _neural_history
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _regression_features as features
@@ -21,7 +22,7 @@ from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast._regression_features import _calendar as cycles
 from falak_ml.forecast.data import read_data
-from falak_ml.forecast.panel import _calendar, _normalize
+from falak_ml.forecast.panel import _normalize
 from falak_ml.forecast._ragged import checked_history
 
 VERSION = 1
@@ -187,28 +188,6 @@ def training(
     return grid, frame, signature, schema, cutoff
 
 
-def _dates(ends, horizon, freq, origin):
-    """Aligns series to the latest origin with an explicit recursive bridge."""
-    pieces = []
-    for key, start in ends.items():
-        # Bound the date range even for an erroneous sub-second frequency.
-        offset = _frequencies.rule(freq)
-        if isinstance(offset, pd.offsets.Tick):
-            gap, phase = divmod(origin.value - start.value, offset.nanos)
-            if phase or gap > 1_000_000:
-                raise ValueError("Expected aligned dates within bridge limit")
-        else:
-            gap = (
-                len(pd.date_range(start, origin, freq=_frequencies.rule(freq)))
-                - 1
-            )
-        dates = _calendar(start, gap + horizon, freq)
-        if dates[gap] != origin:
-            raise ValueError("Expected series on aligned dates")
-        pieces.append(pd.DataFrame({"unique_id": key, "ds": dates}))
-    return pd.concat(pieces, ignore_index=True)
-
-
 def plan(fitted, history, horizon):
     """Checks available inputs and produces keys for all forecast steps."""
     horizon = _validation.positive(horizon, "horizon")
@@ -238,7 +217,7 @@ def plan(fitted, history, horizon):
             raise ValueError("Shifted inference requires a common history end")
         if horizon > fitted.recipe.block_size:
             raise ValueError("Shifted horizon must fit within block_size")
-    keys = _dates(ends, horizon + shift, schema.freq, origin)
+    keys = _neural_future.dates(ends, horizon + shift, schema.freq, origin)
     if shift:
         keys = (
             keys.groupby("unique_id", sort=False)

@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _neural_categories as compact
+from falak_ml.forecast import _neural_future
 from falak_ml.forecast import _neural_history
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _candidate_errors as errors
@@ -17,7 +18,6 @@ from falak_ml.forecast import _ragged
 from falak_ml.forecast._neural_panel import (
     _KEYS,
     _batches,
-    _dates,
     _training_grid,
 )
 from falak_ml.forecast.fitted import FittedRegression
@@ -214,7 +214,7 @@ def neural(
     selected = history[history["unique_id"].isin(bridges.index)]
     frame = selected.groupby("unique_id").tail(recipe.context)
     ends = latest.loc[bridges.index, "origin"].sort_index()
-    keys = _dates(ends, horizon, fields.freq, origin)
+    keys = _neural_future.dates(ends, horizon, fields.freq, origin)
     future = features_table
     if future is not None:
         future = keys.merge(future, on=_KEYS, how="left", validate="1:1")

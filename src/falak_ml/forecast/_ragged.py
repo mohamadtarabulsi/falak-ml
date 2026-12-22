@@ -174,11 +174,36 @@ class Schema:
         return expected.loc[~required.isin(supplied)].reset_index(drop=True)
 
 
+def _on_one_calendar(
+    dates: np.ndarray, lengths: np.ndarray, freq: str
+) -> np.ndarray | None:
+    """Finds the next dates at once if all rows form a single calendar."""
+    distinct = np.sort(pd.unique(dates))
+    try:
+        calendar = _calendar(distinct[0], len(distinct) + 1, freq).to_numpy()
+    except ValueError:
+        return None
+    if not np.array_equal(calendar[:-1], distinct):
+        return None
+    begins = lengths.cumsum() - lengths
+    # Row k of a series belongs k places after its first date.
+    shift = np.searchsorted(calendar, dates[begins]) - begins
+    places = np.arange(len(dates)) + np.repeat(shift, lengths)
+    if places.max() >= len(distinct):
+        return None
+    if not np.array_equal(calendar[places], dates):
+        return None
+    return calendar[places + 1]
+
+
 def _next_dates(frame: pd.DataFrame, freq: str) -> np.ndarray:
     """Checks each sorted series and returns the date after every row."""
     lengths = frame.groupby("unique_id", sort=False).size()
     stops = lengths.cumsum().to_numpy()
     dates = frame["ds"].to_numpy()
+    following = _on_one_calendar(dates, lengths.to_numpy(), freq)
+    if following is not None:
+        return following
     # Series with the same first date share the calendar of the longest one.
     starts = dates[stops - lengths.to_numpy()]
     longest = lengths.groupby(starts).max().to_dict()
