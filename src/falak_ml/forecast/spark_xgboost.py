@@ -208,7 +208,7 @@ def _fit(frame, estimator, settings, count):
 
 
 def fit_spark_xgboost(
-    data: Any, *, as_of: Any, estimator: Any, **options: Any
+    data: Any, *, as_of: Any = None, estimator: Any, **options: Any
 ) -> pooled.Local:
     """Trains pooled CPU histogram trees across Spark workers.
 
@@ -239,6 +239,7 @@ def fit_spark_xgboost(
     if "alpha" in options:
         raise ValueError("alpha applies only to ridge")
     recipe = pooled.recipe(as_of=as_of, **options)
+    data, recipe = spark_pooled.settled(data, recipe)
     if recipe.sample_weight is not None:
         settings["weight_col"] = "weight"
     blocks = _blocks(data, recipe)

@@ -119,7 +119,7 @@ def _fit(ray, groups, params, count, timeout, models):
 def fit_ray_lightgbm(
     shards: abc.Iterable[Any],
     *,
-    as_of: Any,
+    as_of: Any = None,
     estimator: Any,
     num_workers: int = 2,
     max_pending: int = 32,
@@ -132,6 +132,7 @@ def fit_ray_lightgbm(
         shards: A Ray Dataset, or pandas frames or Ray references with each
             series in one shard. The workers exchange eligible training rows.
         as_of: First forecast timestamp, one step after all histories.
+            Defaults to the date after the last row of all series.
             Releases must strictly precede it.
         estimator: LGBMRegressor with max_depth between 1 and 8. May set
             num_leaves, n_estimators, learning_rate, min_child_samples and
@@ -156,6 +157,7 @@ def fit_ray_lightgbm(
     recipe = pooled.recipe(as_of=as_of, **options)
     ray = ray_exec._cluster()
     shards = ray_partitions._whole(ray, shards, limit, 4 * workers)
+    shards, recipe = ray_partitions.settled(ray, shards, recipe, limit)
     blocks, state, rows, _ = ray_xgboost._collect(
         ray, shards, recipe, limit, timeout, False
     )

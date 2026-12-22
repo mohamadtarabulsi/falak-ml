@@ -240,6 +240,9 @@
   series that starts late. It stays out of the windows before it has enough
   history, and a warning names it. `fit_polars(short="skip")` does the same for
   the final fit.
+- Shared fits on Ray and Spark take `short="skip"` to leave out series with too
+  few rows or an early end, and name them in a warning. `as_of` defaults to the
+  date after the last row.
 
 ## 0.7.0
 

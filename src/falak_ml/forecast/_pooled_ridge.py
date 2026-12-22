@@ -40,6 +40,7 @@ class Recipe:
     sample_weight: str | None
     differences: tuple[int, ...] = ()
     log1p: bool = False
+    short: str = "raise"
 
     @property
     def target(self) -> transforms._Transform | None:
@@ -66,7 +67,8 @@ class Recipe:
             raise ValueError(
                 f"All histories must end one period before as_of={self.origin}"
                 f". The period after the last row of {prepared._ids[0]} is "
-                f"{prepared._origin}"
+                f"{prepared._origin}. short='skip' leaves out series that "
+                "end early"
             )
         return prepared
 
@@ -197,9 +199,6 @@ def assemble(
     return target_ops.wrap(base, state.anchors)
 
 
-_INFER = object()
-
-
 def penalty(alpha: float) -> linear_model.Ridge:
     """Validates the penalty and creates an unfitted estimator."""
     if (
@@ -245,7 +244,7 @@ def _lag_options(
 
 def recipe(
     *,
-    as_of: Any = _INFER,
+    as_of: Any = None,
     horizon: int = 1,
     freq: str = "D",
     alpha: float = 1.0,
@@ -262,12 +261,15 @@ def recipe(
     static: abc.Sequence[str] = (),
     past: abc.Sequence[str] = (),
     sample_weight: str | None = None,
+    short: str = "raise",
 ) -> Recipe:
     """Validates a single contract for all workers and final estimation."""
+    if short not in ("raise", "skip"):
+        raise ValueError(f"short must be 'raise' or 'skip', not {short!r}")
     horizon = _validation.positive(horizon, "horizon")
     origin = (
         None
-        if as_of is _INFER
+        if as_of is None
         else _timestamps(pd.Series([as_of], name="as_of")).iloc[0]
     )
     if lag_features is None:
@@ -295,7 +297,14 @@ def recipe(
     if target.lags is None:
         raise ValueError("Expected fixed differencing lags")
     return Recipe(
-        model, schema, origin, horizon, sample_weight, target.lags, log1p
+        model,
+        schema,
+        origin,
+        horizon,
+        sample_weight,
+        target.lags,
+        log1p,
+        short,
     )
 
 

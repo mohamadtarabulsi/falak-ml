@@ -23,10 +23,10 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_polars`](../../src/falak_ml/forecast/polars_fit.py#L20) | Fit panel regressions for the next horizon without a backtest. |
 | [`fit_polars_boosted_cv`](../../src/falak_ml/forecast/polars_boosting.py#L231) | Choose a common tree count across rolling Polars forecast windows. |
 | [`fit_ray_lightgbm`](../../src/falak_ml/forecast/ray_lightgbm.py#L119) | Trains one shared CPU LightGBM model per booster on Ray Core. |
-| [`fit_ray_ridge`](../../src/falak_ml/forecast/ray_pooled.py#L49) | Fits a single global ridge forecasting recipe on Ray Core workers. |
+| [`fit_ray_ridge`](../../src/falak_ml/forecast/ray_pooled.py#L50) | Fits a single global ridge forecasting recipe on Ray Core workers. |
 | [`fit_ray_xgboost`](../../src/falak_ml/forecast/ray_xgboost.py#L257) | Trains shared CPU histogram trees across Ray Core actors. |
-| [`fit_spark_lightgbm`](../../src/falak_ml/forecast/spark_lightgbm.py#L85) | Trains shared CPU LightGBM models across Spark Python workers. |
-| [`fit_spark_ridge`](../../src/falak_ml/forecast/spark_pooled.py#L44) | Fits a single global ridge forecasting recipe on Spark workers. |
+| [`fit_spark_lightgbm`](../../src/falak_ml/forecast/spark_lightgbm.py#L86) | Trains shared CPU LightGBM models across Spark Python workers. |
+| [`fit_spark_ridge`](../../src/falak_ml/forecast/spark_pooled.py#L76) | Fits a single global ridge forecasting recipe on Spark workers. |
 | [`fit_spark_xgboost`](../../src/falak_ml/forecast/spark_xgboost.py#L210) | Trains pooled CPU histogram trees across Spark workers. |
 | [`FittedDistributed`](../../src/falak_ml/forecast/distributed.py#L29) | A checkpointable additive model with optional Dask prediction. |
 | [`horizon_feature_plan`](../../src/falak_ml/forecast/portable_lags.py#L79) | Expands lead restrictions into a complete known_by_horizon mapping. |
@@ -36,7 +36,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`load_distributed`](../../src/falak_ml/forecast/distributed.py#L376) | Restores the origin and trees from a FittedDistributed.save file. |
 | [`load_distributed_snapshot`](../../src/falak_ml/forecast/distributed_snapshot.py#L365) | Verifies a trusted snapshot and restores history on a new Dask client. |
 | [`load_polars`](../../src/falak_ml/forecast/polars_persistence.py#L257) | Restore a saved Polars predictor for offline prediction and updates. |
-| [`partition_ray_series`](../../src/falak_ml/forecast/ray_partitions.py#L169) | Groups arbitrarily split series without fetching histories locally. |
+| [`partition_ray_series`](../../src/falak_ml/forecast/ray_partitions.py#L170) | Groups arbitrarily split series without fetching histories locally. |
 | [`partitioned_lag_features`](../../src/falak_ml/forecast/partitioned.py#L285) | Compute lags using only dates that match the target row's labels. |
 | [`polars_cv`](../../src/falak_ml/forecast/polars_cv.py#L159) | Run rolling-origin forecasts on historical observations. |
 | [`polars_features`](../../src/falak_ml/forecast/columnar.py#L24) | Calculate grouped features from strictly earlier published labels. |
@@ -49,21 +49,21 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PolarsWindow`](../../src/falak_ml/forecast/polars_windows.py#L23) | Compute one feature from a fixed number of published observations. |
 | [`predict_distributed_frame`](../../src/falak_ml/forecast/distributed_prediction.py#L71) | Forecasts existing and new IDs from complete Dask histories. |
 | [`predict_ray_regression`](../../src/falak_ml/forecast/worker_regression.py#L14) | Forecasts with fixed regression weights on Ray workers. |
-| [`predict_ray_ridge`](../../src/falak_ml/forecast/ray_pooled.py#L146) | Fits shared ridge forecasts and keeps predictions on Ray workers. |
+| [`predict_ray_ridge`](../../src/falak_ml/forecast/ray_pooled.py#L153) | Fits shared ridge forecasts and keeps predictions on Ray workers. |
 | [`predict_spark_regression`](../../src/falak_ml/forecast/worker_regression.py#L59) | Forecasts with fixed regression weights on Spark workers. |
-| [`predict_spark_ridge`](../../src/falak_ml/forecast/spark_pooled.py#L138) | Fits pooled ridge regressions and returns worker-side predictions. |
+| [`predict_spark_ridge`](../../src/falak_ml/forecast/spark_pooled.py#L176) | Fits pooled ridge regressions and returns worker-side predictions. |
 | [`PreparedDistributed`](../../src/falak_ml/forecast/distributed_preprocessing.py#L52) | Caches a single forecast origin's examples on a live Dask cluster. |
 | [`PreparedPolars`](../../src/falak_ml/forecast/polars_preprocess.py#L33) | Training batches and prediction context for one fixed history. |
 | [`preprocess_distributed`](../../src/falak_ml/forecast/distributed_preprocessing.py#L163) | Validates a panel and prepares reusable Dask training matrices. |
 | [`preprocess_polars`](../../src/falak_ml/forecast/polars_preprocess.py#L191) | Cache release-checked training examples for repeated fits. |
-| [`preprocess_ray_ridge`](../../src/falak_ml/forecast/ray_pooled.py#L273) | Prepares distributed ridge features and reusable QR factors on Ray. |
-| [`preprocess_spark_ridge`](../../src/falak_ml/forecast/spark_pooled.py#L286) | Prepares distributed ridge features and reusable QR factors on Spark. |
+| [`preprocess_ray_ridge`](../../src/falak_ml/forecast/ray_pooled.py#L280) | Prepares distributed ridge features and reusable QR factors on Ray. |
+| [`preprocess_spark_ridge`](../../src/falak_ml/forecast/spark_pooled.py#L323) | Prepares distributed ridge features and reusable QR factors on Spark. |
 | [`ray_backtest`](../../src/falak_ml/forecast/ray_exec.py#L224) | Evaluates historical forecasts independently in Ray worker processes. |
 | [`ray_predict`](../../src/falak_ml/forecast/ray_exec.py#L189) | Fits a model lineup per ID and returns point forecasts in ID order. |
 | [`ray_run`](../../src/falak_ml/forecast/ray_exec.py#L262) | Fits and scores independent historical and live forecasts on Ray. |
 | [`RayRegressionState`](../../src/falak_ml/forecast/ray_stream.py#L197) | A worker snapshot. Keep earlier handles to branch or roll back. |
 | [`RayRidgeState`](../../src/falak_ml/forecast/ray_stream.py#L322) | Worker state restricted to fitted Ridge regression. |
-| [`RaySeriesPartitions`](../../src/falak_ml/forecast/ray_partitions.py#L139) | A reusable division of complete series on the active Ray cluster. |
+| [`RaySeriesPartitions`](../../src/falak_ml/forecast/ray_partitions.py#L140) | A reusable division of complete series on the active Ray cluster. |
 | [`save_polars`](../../src/falak_ml/forecast/polars_persistence.py#L227) | Atomically save fitted numeric predictors and Polars forecast state. |
 | [`spark_backtest`](../../src/falak_ml/forecast/spark.py#L247) | Fits and scores historical forecasts within each Spark series. |
 | [`spark_predict`](../../src/falak_ml/forecast/spark.py#L211) | Fits fresh forecasters per ID and returns a lazy Spark DataFrame. |
@@ -183,7 +183,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`RayRidgeState.make_future_dataframe`](../../src/falak_ml/forecast/ray_stream.py#L251) | Returns Ray references to unique_id and ds keys in shard order. |
 | [`RayRidgeState.predict`](../../src/falak_ml/forecast/ray_stream.py#L289) | Returns one Ray reference to a prediction DataFrame per shard. |
 | [`RayRidgeState.update`](../../src/falak_ml/forecast/ray_stream.py#L221) | Returns a new state after validating all partitions. |
-| [`RaySeriesPartitions.align`](../../src/falak_ml/forecast/ray_partitions.py#L156) | Returns references for a new batch in original training order. |
+| [`RaySeriesPartitions.align`](../../src/falak_ml/forecast/ray_partitions.py#L157) | Returns references for a new batch in original training order. |
 | [`SparkRegressionState.checkpoint`](../../src/falak_ml/forecast/spark_stream.py#L168) | Returns a portable Spark DataFrame with one binary record per ID. |
 | [`SparkRegressionState.get_missing_future`](../../src/falak_ml/forecast/spark_stream.py#L216) | Returns a lazy Spark DataFrame of absent future keys. |
 | [`SparkRegressionState.make_future_dataframe`](../../src/falak_ml/forecast/spark_stream.py#L203) | Returns a lazy Spark DataFrame of unique_id and ds keys. |

@@ -396,3 +396,19 @@ def test_frozen_windows(session):
 
     rows.loc[19:, "y"] = -5000.0
     np.testing.assert_allclose(predict(rows).prediction, actual.prediction)
+
+
+def test_short_series_and_the_first_date_come_from_the_data(session):
+    """Integer IDs and shuffled rows work, and the warning names the IDs."""
+    data = _data()
+    day = pd.to_datetime(data["ds"]).dt.day
+    young = (data["unique_id"] == 2**53 + 6) & (day < 21)
+    data = data[~young]
+    whole = data[data["unique_id"] < 2**53 + 6]
+    fit = spark_pooled.fit_spark_ridge
+    expected = fit(session.createDataFrame(whole), as_of="2026-01-25")
+    plain = fit(session.createDataFrame(whole))
+    pd.testing.assert_frame_equal(plain.predict(), expected.predict())
+    with pytest.warns(UserWarning, match=f"Left out {2**53 + 6}. .* 7 rows"):
+        model = fit(session.createDataFrame(data), short="skip")
+    pd.testing.assert_frame_equal(model.predict(), expected.predict())

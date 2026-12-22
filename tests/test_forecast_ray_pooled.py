@@ -395,3 +395,35 @@ def test_individual_cutoffs(cluster):
     )
     parts[1].loc[withheld, "y"] = 1e9
     pd.testing.assert_frame_equal(before, predict())
+
+
+def test_the_origin_defaults_to_the_date_after_the_last_row(cluster):
+    """Both spellings give the same model, also for prepared features."""
+    refs = [cluster.put(_frame(i)) for i in range(1, 4)]
+    dated = ray_pooled.fit_ray_ridge(refs, as_of="2026-04-01").predict()
+    plain = ray_pooled.fit_ray_ridge(refs).predict()
+    pd.testing.assert_frame_equal(plain, dated)
+    with ray_pooled.preprocess_ray_ridge(refs) as prepared:
+        pd.testing.assert_frame_equal(prepared.fit().predict(), dated)
+
+
+def test_short_and_ended_series_are_left_out_by_name(cluster):
+    """The other series keep the forecasts that they have alone."""
+    whole = [_frame(i) for i in range(1, 4)]
+    ended = _frame(0).assign(unique_id="ended")
+    ended = ended[ended["ds"] < "2026-03-20"]
+    new = _frame(0).assign(unique_id="new")
+    new = new[new["ds"] > "2026-03-28"]
+    # A shard can hold series of both kinds.
+    shards = [whole[0], pd.concat([whole[1], new]), whole[2], ended]
+    fit = ray_pooled.fit_ray_ridge
+    with pytest.raises(ValueError, match="new.*has 3|ended is 2026-03-20"):
+        fit(shards)
+    with pytest.warns(UserWarning, match="Left out ended, new. .* 7 rows"):
+        model = fit(shards, short="skip")
+    pd.testing.assert_frame_equal(model.predict(), fit(whole).predict())
+    with pytest.raises(ValueError, match="No series has the 7 rows"):
+        fit([new], short="skip")
+    with pytest.raises(ValueError, match="short must be"):
+        fit(whole, short="drop")
+    assert cluster.is_initialized()
