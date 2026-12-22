@@ -281,13 +281,20 @@ class Tools:
                 "of the forecasts"
             ),
         ] = None,
+        freq: Annotated[
+            str | None,
+            options.text(
+                'Time between two dates, such as "D", "W-SUN" or "MS". Only '
+                "needed if an error asks for it"
+            ),
+        ] = None,
         ahead: Annotated[
-            int,
+            int | None,
             options.text(
                 "Periods between making a forecast and its date, if no column "
-                "says so"
+                "says so. 1 if left out"
             ),
-        ] = 1,
+        ] = None,
         level: Annotated[
             float | None,
             options.text("Share that the ranges promise to hold, such as 0.8"),
@@ -304,7 +311,12 @@ class Tools:
 
         def prepare() -> dict[str, Any]:
             source, settings = self._access.forecast(forecasts)
-            chosen = {"combine": combine, "ahead": ahead, "level": level}
+            chosen = {
+                "combine": combine,
+                "freq": freq,
+                "ahead": ahead,
+                "level": level,
+            }
             if settings and not actuals:
                 raise ValueError(
                     "A forecast holds no real values. Pass the table with what "

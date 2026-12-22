@@ -33,7 +33,7 @@ def _file(folder, name, table):
 
 def _check(folder, forecasts, actuals=None, settings=None, **given):
     """Asks for a check and returns the answer with the saved rows."""
-    chosen = {"combine": None, "ahead": 1, "level": None}
+    chosen = dict.fromkeys(["combine", "freq", "ahead", "level"])
     chosen |= {name: given.pop(name) for name in list(given) if name in chosen}
     answer = _past.check(
         _file(folder, "forecasts.csv", forecasts),
@@ -75,6 +75,15 @@ def test_a_forecast_is_checked_against_later_values(run, tmp_path):
         "south",
     }
     assert "next" not in answer
+    with pytest.raises(ValueError, match="knows combine, level of its own"):
+        _check(
+            tmp_path,
+            run / "forecast.csv",
+            later,
+            run / "settings.json",
+            combine="sum",
+            level=0.8,
+        )
 
 
 def test_the_ranges_of_a_forecast_are_judged_by_its_settings(run, tmp_path):
@@ -214,6 +223,9 @@ def test_daily_sales_meet_weekly_forecasts(tmp_path):
     assert not (tmp_path / "check").exists()
     _, table = _check(tmp_path, plan, sales, combine="sum", forecast="plan")
     assert table["actual"].eq(70).all() and table["error"].eq(7).all()
+    # Each forecast can also be for the one day of its date.
+    _, table = _check(tmp_path, plan, sales, freq="D")
+    assert table["actual"].eq(10).all() and len(table) == 4
 
 
 def test_a_check_names_what_it_needs(tmp_path):

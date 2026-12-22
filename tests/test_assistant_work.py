@@ -81,14 +81,22 @@ def test_pretrained_models_need_the_web(tmp_path, monkeypatch):
 
 def test_saved_settings_repeat_a_forecast(run, tmp_path):
     folder = pathlib.Path(run["from_file"]["folder"])
-    again = _forecasts.with_settings(
-        str(folder.parent / "sales.csv"),
-        str(folder / "settings.json"),
-        changes={"level": 0.5},
-        sheet=None,
-        folder=str(tmp_path / "again"),
-        said=work.silent,
-    )["from_file"]["forecast"]["rows"]
+
+    def repeat(changes):
+        return _forecasts.with_settings(
+            str(folder.parent / "sales.csv"),
+            str(folder / "settings.json"),
+            changes=changes,
+            sheet=None,
+            folder=str(tmp_path / "again"),
+            said=work.silent,
+        )["from_file"]
+
+    with pytest.raises(ValueError, match="progress"):
+        repeat({"progress": False})
+    found = repeat({"level": 0.5})
+    assert "Dates: Date (from the saved settings)" in found["report"]
+    again = found["forecast"]["rows"]
     before = run["from_file"]["forecast"]["rows"]
     assert [row[2] for row in again] == [row[2] for row in before]
     widths = [sum(row[4] - row[3] for row in rows) for rows in (before, again)]

@@ -122,7 +122,9 @@ def with_settings(
 ) -> dict:
     """Forecasts a table with a saved settings file."""
     frame = _files.read(source, sheet)
-    chosen = saved.Settings.load(_files.unmoved(settings))
-    chosen = {**dataclasses.asdict(chosen), **(changes or {})}
-    result = autopilot.advanced(frame, chosen, progress=_teller(said))
+    path = _files.unmoved(settings)
+    changes = changes or {}
+    # Explains unknown names. Some of them are other options of advanced.
+    saved.read({**dataclasses.asdict(saved.Settings.load(path)), **changes})
+    result = autopilot.advanced(frame, path, progress=_teller(said), **changes)
     return _finish(result, folder, said)

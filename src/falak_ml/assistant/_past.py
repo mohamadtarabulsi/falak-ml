@@ -70,8 +70,14 @@ def _own(
     real: pd.DataFrame,
     settings: saved.Settings,
     given: abc.Mapping[str, Any],
+    options: abc.Mapping[str, Any],
 ) -> past_forecasts.ForecastCheck:
     """Checks a forecast that Falak made, whose settings say how to read it."""
+    if options:
+        extra = ", ".join(options)
+        raise ValueError(
+            f"Falak ML knows {extra} of its own forecasts. Leave that out"
+        )
     names, happened, freq = _happened(real, settings, given)
     if isinstance(freq, int):
         raise ValueError(
@@ -154,7 +160,8 @@ def check(
         actuals: Table with the real values, if they are in another file.
         settings: Settings file of the forecast, if Falak made it.
         columns: Names of the columns that can't be found by themselves.
-        options: Other options of check_forecasts, for foreign forecasts.
+        options: Other options of check_forecasts, for foreign forecasts. None
+            means that the user did not choose.
         sheet: Excel sheet with the real values.
         folder: New folder for the results.
         said: Receives the current step.
@@ -163,9 +170,12 @@ def check(
     real = _files.read(actuals, sheet) if actuals else None
     said("Comparing the forecasts with what happened")
     answer = {"files": FILES}
+    options = {
+        name: value for name, value in options.items() if value is not None
+    }
     if settings:
         chosen = saved.Settings.load(_files.unmoved(settings))
-        result = _own(guess, real, chosen, columns or {})
+        result = _own(guess, real, chosen, columns or {}, options)
         if chosen.stock:
             answer["next"] = _SOLD_OUT
     else:
