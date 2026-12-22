@@ -184,6 +184,8 @@
   trains the old one.
 - New rows may write their dates in another style than the known table, such as
   `10.12.2025` beside real dates.
+- Tables that were pasted twice are noticed also when they hold lists or no
+  order numbers.
 
 ## 0.7.0
 
