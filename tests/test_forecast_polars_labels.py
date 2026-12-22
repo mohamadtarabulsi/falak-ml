@@ -166,3 +166,23 @@ def test_a_plan_for_some_leads_names_its_column():
 def test_refused_names_are_quoted(options, message):
     with pytest.raises(ValueError, match=message):
         forecast.fit_categorical_polars(_panel(), **{**_OPTIONS, **options})
+
+
+@pytest.mark.parametrize(
+    "days, lead, when",
+    [(0, 1, "before"), (1, 2, "more than 1 period before")],
+)
+def test_late_plans_are_explained(days, lead, when):
+    late = _panel().with_columns(
+        known_at=pl.col("ds") - datetime.timedelta(days=days)
+    )
+    message = f"at lead {lead}. No plan was .* must be {when} ds at this lead"
+    with pytest.raises(ValueError, match=message):
+        forecast.fit_categorical_polars(late, **_OPTIONS)
+    numbers = late.with_columns(promo=(pl.col("promo") == "sale").cast(int))
+    options = {"horizon": 2, "lags": (1, 7), "known": ("promo",)}
+    with pytest.raises(ValueError, match=message):
+        forecast.fit_polars(numbers, **options)
+    ignored = {lead: () for lead in range(days + 1, 3)}
+    fitted = forecast.fit_polars(numbers, known_by_horizon=ignored, **options)
+    assert fitted.make_future_dataframe().height == 4

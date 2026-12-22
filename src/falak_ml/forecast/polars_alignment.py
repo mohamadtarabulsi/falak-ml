@@ -118,3 +118,24 @@ def training(
     return rows.hstack(target.select(selected)).filter(
         (engine.col("release") <= origin) & engine.col("y").is_not_null()
     )
+
+
+def planned(
+    rows: pl.DataFrame, known: tuple[str, ...], lead: int
+) -> pl.DataFrame:
+    """Keep rows whose plan was published before their forecast was made."""
+    engine = _library("polars")
+    result = rows.filter(engine.col("known_at") < engine.col("ds")).drop_nulls(
+        known
+    )
+    if rows.height and result.is_empty():
+        when = "before"
+        if lead > 1:
+            unit = "periods" if lead > 2 else "period"
+            when = f"more than {lead - 1} {unit} before"
+        raise ValueError(
+            f"No released training examples at lead {lead}. No plan was "
+            f"published in time: known_at must be {when} ds at this lead. "
+            "Use known_by_horizon to leave columns out of a lead"
+        )
+    return result

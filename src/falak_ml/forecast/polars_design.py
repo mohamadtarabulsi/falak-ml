@@ -84,9 +84,9 @@ class Design:
             if dict(self.plan.known_by_horizon).get(
                 lead, self.plan.fields.known
             ):
-                rows = rows.filter(
-                    engine.col("known_at") < engine.col("ds")
-                ).drop_nulls(self.plan.fields.known)
+                rows = polars_alignment.planned(
+                    rows, self.plan.fields.known, lead
+                )
         if self.plan.lags.partitions and rows.height:
             history = _history(self.plan, self.panel, origin)
             rows = self.plan.lags.match(history, rows)
