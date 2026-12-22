@@ -7,7 +7,7 @@ compares models on past dates, mixes the best and explains the result.
 ## Install it
 
 New to Python? [Follow the steps for Windows, macOS or Linux](install.md). If you
-already use Python 3.11 to 3.14, type this in a terminal:
+already use Python 3.11 to 3.15, type this in a terminal:
 
 ```sh
 python -m pip install "falak-ml[forecast,excel]"

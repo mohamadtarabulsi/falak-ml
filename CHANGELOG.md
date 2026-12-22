@@ -195,6 +195,10 @@
   `predictions.csv`.
 - Numbers such as `72 °C`, `80 km/h` and `1 250 kg` are read as numbers. Postal
   codes such as `811 01` stay text.
+- Falak ML runs on pandas 3 as well as pandas 2, from 2.2.1, and on Python 3.15.
+  A model saved with pandas 2 opens with pandas 3. If a file from pandas 3 can't
+  be opened with pandas 2, the error names the versions that open it. The extras
+  `statsforecast`, `toto` and `spark` still install pandas 2.
 
 ## 0.7.0
 

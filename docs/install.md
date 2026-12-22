@@ -120,12 +120,12 @@ the terminal window and press Enter. Then run the command again. `dir` on
 Windows and `ls` on macOS and Linux list the files it can see. Check the ending
 too: Windows hides it, so `sales.xlsx` can really be `sales.xlsx.csv`.
 
-### Building or compiling pandas
+### Building or compiling a package
 
-If the install stops for minutes at `Building pandas`, `Preparing metadata` or
-`Failed to build`, your Python is too new. Falak ML builds on pandas 2, which
-has ready-made downloads for Python 3.11 to 3.14 but not for 3.15. Keep
-`--python 3.14` in the command. With pip, make the environment with
+If the install stops for minutes at `Building`, `Preparing metadata` or
+`Failed to build`, your Python is too new for one of the packages.
+[Some extras](#python-315) have no ready-made downloads for Python 3.15 yet.
+Keep `--python 3.14` in the command. With pip, make the environment with
 [Python 3.14](https://www.python.org/downloads/) instead.
 
 ## Use it in your own Python code
@@ -155,7 +155,7 @@ uv tool uninstall falak-ml
 
 ## I already use Python
 
-Use Python 3.11 to 3.14. Make an environment for the project and install from
+Use Python 3.11 to 3.15. Make an environment for the project and install from
 [PyPI](https://pypi.org/project/falak-ml/):
 
 ```sh
@@ -222,6 +222,28 @@ Each extra below pulls in the forecasting dependencies.
 it with [Homebrew](https://brew.sh): `brew install libomp`. Without it, Falak ML
 says so and continues with its other models. The extras `tables`, `pooled` and
 `platform` bring LightGBM.
+
+### Python 3.15
+
+`forecast`, `excel` and most other extras run on Python 3.15. These wait for
+packages without ready-made downloads for it, so use Python 3.14 for them:
+
+- `tables`, `assistant`, `table-models`, `images`, `documents` and `sentences`
+- `neuralforecast`, `prophet`, `statsforecast`, `tbats` and `toto`
+- `onnx`, `ray`, `recommend` and `spark`
+
+Predictions from tables run on 3.15 without CatBoost:
+`python -m pip install "falak-ml[forecast]" lightgbm`.
+
+### pandas 2 or pandas 3
+
+Falak ML runs on pandas 2, from 2.2.1, and on pandas 3. The extras
+`statsforecast`, `toto` and `spark` install pandas 2, because their packages
+don't support pandas 3 yet.
+
+A model saved with pandas 2 opens with pandas 3. The other way round works for
+files with [numbers and settings](persistence.md#save-any-model) and most others.
+If one doesn't open, the error names the versions that saved it.
 
 Some workflows need a separate model package, checkpoint or external
 runtime. The linked guides list the requirements and show how to run each
