@@ -70,10 +70,11 @@ except ValueError as error:
 ```
 
 ```text
-promo requires finite numeric values. Missing or unreadable for series on
-2025-07-15. Missing or published too late: promo in 1 of 7 future rows. Fill in
-the values, or create the predictor with missing_inputs="fallback" to forecast
-such rows with a second model
+promo requires finite numeric values, but 1 of 7 rows are blank. Fill them in,
+or see docs/regression.md#fill-blanks-and-encode-labels-in-each-fold. Missing
+or unreadable for series on 2025-07-15. Missing or published too late: promo in
+1 of 7 future rows. Fill in the values, or create the predictor with
+missing_inputs="fallback" to forecast such rows with a second model
 ```
 
 ## What does it cost?

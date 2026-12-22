@@ -150,3 +150,55 @@ When supplying an estimator, pass a scikit-learn regressor instance or a
 pipeline ending in one. Each fit starts from a fresh clone. Put any learned
 feature preprocessing in the pipeline so it is fitted on the training rows
 of each fold.
+
+## Fill blanks and encode labels in each fold
+
+Inputs have to be numbers. If a weather value is missing or an offer has a
+name, write a number that never occurs and let the pipeline learn what to do
+with it. Each fold then uses the mean and the labels of its own training rows.
+
+```python
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+shop = data.drop(columns="promo").assign(
+    temp=np.where(day % 9 == 4, np.nan, 15 + 8 * np.sin(day / 58)),
+    offer=np.where(day % 11 == 0, "sale", "none"),
+)
+shop["temp"] = shop["temp"].fillna(-999)
+shop["offer"] = shop["offer"].map({"none": 0, "sale": 1})
+
+lags = (1, 7, 14)
+temp = make_pipeline(SimpleImputer(missing_values=-999), StandardScaler())
+inputs = ColumnTransformer(
+    [
+        ("temp", temp, [len(lags)]),
+        ("offer", OneHotEncoder(handle_unknown="ignore"), [len(lags) + 1]),
+    ],
+    remainder="passthrough",
+)
+weather = forecast.regression(
+    make_pipeline(inputs, Ridge()), lags=lags, windows=(), ewm=(),
+    calendar=False,
+)
+scores = forecast.backtest(
+    shop, {"weather": weather}, horizon=7, windows=6, known=("temp", "offer")
+)
+print((scores["prediction"] - scores["actual"]).abs().mean().round(1))
+prepared = forecast.preprocess_regression(
+    shop.dropna(subset="y"), weather, horizon=7, known=["temp", "offer"]
+)
+print(prepared.feature_names)
+```
+
+```text
+5.5
+('lag1', 'lag7', 'lag14', 'known_temp', 'known_offer')
+```
+
+The estimator gets its columns by position, in the order of `feature_names`:
+history features, then the `known` inputs as you listed them, then the
+calendar. A tree model can read -999 as it is.

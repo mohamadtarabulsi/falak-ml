@@ -24,15 +24,42 @@ def _check_precision(values: pd.Series, parsed: pd.Series) -> None:
             raise ValueError(f"{values.name} loses precision as float64")
 
 
+def _is_number(value: object) -> bool:
+    """Tells whether one cell holds a finite real number."""
+    if isinstance(value, (bool, np.bool_)):
+        return False
+    try:
+        return bool(np.isfinite(float(value)))
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def _refusal(values: pd.Series) -> ValueError:
+    """Shows the first cell that is no number, or counts the blank ones."""
+    text = f"{values.name} requires finite numeric values"
+    filled = values[values.notna()]
+    odd = next((cell for cell in filled if not _is_number(cell)), None)
+    if odd is not None:
+        text += f", not {odd!r}"
+        if values.name == "y" and isinstance(odd, str):
+            text += ". forecast.clean_data reads numbers from text"
+    elif values.name != "y" and len(filled) < len(values):
+        text += (
+            f", but {len(values) - len(filled)} of {len(values)} rows are "
+            "blank. Fill them in, or see docs/regression.md"
+            "#fill-blanks-and-encode-labels-in-each-fold"
+        )
+    return ValueError(text)
+
+
 def numeric_column(values: pd.Series) -> pd.Series:
     """Reads finite real numbers and permits blank targets for future rows."""
-    message = f"{values.name} requires finite numeric values"
     if values.dtype == np.dtype(float):
         valid = np.isfinite(values.to_numpy())
         if values.name == "y":
             valid |= np.isnan(values.to_numpy())
         if not valid.all():
-            raise ValueError(message)
+            raise _refusal(values)
         return values
     values = values.mask(values.eq(""))
     if pd.api.types.infer_dtype(values) not in {
@@ -43,15 +70,15 @@ def numeric_column(values: pd.Series) -> pd.Series:
         "string",
         "empty",
     }:
-        raise ValueError(message)
+        raise _refusal(values)
     try:
         # Direct conversion preserves small decimals in fixed-point notation.
         numbers = values.to_numpy(dtype=float, na_value=np.nan)
         parsed = pd.Series(numbers, index=values.index, name=values.name)
     except (TypeError, ValueError, OverflowError) as error:
-        raise ValueError(message) from error
+        raise _refusal(values) from error
     allowed = values.isna() if values.name == "y" else False
     if not (np.isfinite(parsed) | allowed).all():
-        raise ValueError(message)
+        raise _refusal(values)
     _check_precision(values, parsed)
     return parsed

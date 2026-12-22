@@ -93,7 +93,7 @@ def _wrong(plan):
         ),
         "text": (
             plan.assign(promo=yes),
-            ["for 02 on 2025-02-11, such as 'yes'"],
+            ["for 02 on 2025-02-11", "'yes'"],
         ),
         "no release": (
             plan.assign(known_at=plan["known_at"].mask(_at(plan, "04"))),
@@ -315,9 +315,7 @@ def test_boolean_and_identifier_hints():
     history, plan = _data()
     with pytest.raises(ValueError, match="Turn True and False into 1 and 0"):
         forecast.fit_regression(
-            history.assign(promo=history["promo"] > 0),
-            horizon=3,
-            known=["promo"],
+            history.assign(y=history["y"] > 0), horizon=3, known=["promo"]
         )
     mixed = pd.concat([history, plan.assign(unique_id=1)])
     with pytest.raises(ValueError, match=r"with astype\(str\)"):

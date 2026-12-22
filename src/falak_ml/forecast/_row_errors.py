@@ -304,6 +304,7 @@ def unreadable(
     if not bad.any():
         return ValueError(f"{error}. The values have dtype {values.dtype}")
     text = f"{error}. Missing or unreadable for {rows(keys[bad.to_numpy()])}"
-    if not blank[bad].all():
-        text += f", such as {values[bad & ~blank].tolist()[0]!r}"
+    filled = values[bad & ~blank].tolist()
+    if filled and repr(filled[0]) not in str(error):
+        text += f", such as {filled[0]!r}"
     return ValueError(text)
