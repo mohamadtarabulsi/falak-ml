@@ -46,6 +46,8 @@
   regression now shows what to write instead.
 - state_space_arima and sarimax accept a list of lags, for example order=([1,
   12], 1, 0) for last month and the same month last year.
+- covariate_regression(lags=[1, 7]) now works without a covariate table. Its
+  predict trains every lead on the same rows, like multi_models=True in Darts.
 
 ## 0.7.0
 

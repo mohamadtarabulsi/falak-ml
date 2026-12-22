@@ -20,7 +20,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ComponentPipeline`](../../src/falak_ml/forecast/component_pipeline.py#L103) | A sequence of reversible transforms fitted as of one issue time. |
 | [`Components`](../../src/falak_ml/forecast/components.py#L120) | Dense, aligned observations or draws with named series and UTC dates. |
 | [`ComponentTransform`](../../src/falak_ml/forecast/component_transform.py#L153) | Fitted transformation of named components, reusable on new paths. |
-| [`covariate_regression`](../../src/falak_ml/forecast/covariate_lags.py#L320) | Builds a pooled direct regression with per-input signed offsets. |
+| [`covariate_regression`](../../src/falak_ml/forecast/covariate_lags.py#L317) | Builds a pooled direct regression with per-input signed offsets. |
 | [`date_scores`](../../src/falak_ml/forecast/dates.py#L41) | Returns losses keyed by model, series, origin, target date and lead. |
 | [`difference_orders`](../../src/falak_ml/forecast/differencing.py#L148) | Inspects the differences selected for each training series. |
 | [`dtw`](../../src/falak_ml/forecast/dtw.py#L233) | Aligns two ordered series with the minimum sum of local costs. |

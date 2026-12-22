@@ -58,6 +58,26 @@ stock on those dates for convenience. Those values can be blank because
 no requested stock lag reads them. To model several shops, add a matching
 `unique_id` to both tables and keep one row per ID and date.
 
+## Target lags alone
+
+Leave out the table to forecast from past sales only. This continues the
+example above.
+
+```python
+own = forecast.covariate_regression(lags=[1, 7])
+print(own.predict(sales, horizon=2)[["ds", "prediction"]].round(1))
+```
+
+```text
+          ds  prediction
+0 2025-05-01        51.9
+1 2025-05-02        51.9
+```
+
+The model's own `predict` trains every lead on the same rows, like
+`multi_models=True` in Darts. `forecast.regression(strategy="direct")` also
+gives the short leads the newest rows, whose later targets are still unknown.
+
 ## Reading the offsets
 
 Each row uses one fixed reference date, the first target date after
