@@ -115,12 +115,12 @@ def train(
     network = _initialize(recipe, grid, initial, trainable)
     held_out = None if probe else weighting.validation(grid, validation)
     network.to(device)
-    optimizer, scheduler, loss = _neural_extensions.configure(
+    optimizer, schedule, loss = _neural_extensions.configure(
         recipe, network, training_options, checkpoint, resume
     )
     generator = torch.Generator(device="cpu").manual_seed(recipe.seed)
     session = _neural_resume.Session(recipe, network, optimizer, generator)
-    session.scheduler = scheduler
+    session.schedule = schedule
     session.start(frame, freq, checkpoint, resume, callbacks, initial)
 
     if team is not None:
@@ -160,8 +160,6 @@ def train(
         session.advance(score)
         if team is not None:
             team.check_stop(session)
-        if scheduler is not None and session.running:
-            _neural_extensions.advance(scheduler, score)
     result = session.finish(device)
     if team is not None:
         team.verify(session.network)

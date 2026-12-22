@@ -68,7 +68,7 @@ class Session:
     _count: int = 0
     _batches: int = 0
     best_writer: abc.Callable[[dict], None] | None = None
-    scheduler: torch.optim.lr_scheduler.LRScheduler | None = None
+    schedule: _neural_extensions.Schedule | None = None
     # Supplies dropout masks per epoch where devices share the window order.
     masks: abc.Callable[[int], torch.Generator] | None = None
 
@@ -84,7 +84,9 @@ class Session:
 
     def begin(self) -> None:
         """Sets the optimizer rate before drawing the first batch."""
-        if self.scheduler is not None:
+        if self.schedule is not None:
+            if self.epochs:
+                self.schedule.start_epoch(self.scores)
             rate = _neural_extensions.current_rate(self.optimizer)
         else:
             rate = training.rate(self.recipe, self.epochs, self._reductions)
@@ -104,6 +106,13 @@ class Session:
         self._total_loss += loss.detach().item() * size
         self._count += size
         self._batches += 1
+
+    def updated(self) -> None:
+        """Counts an optimizer update and lets a schedule react to it."""
+        self.updates += 1
+        if self.schedule is not None:
+            self.schedule.end_update()
+            _neural_extensions.current_rate(self.optimizer)
 
     def merge(self, total: abc.Callable[[float], float]) -> None:
         """Adds the losses that other processes collected this epoch."""

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import math
 import numbers
 
@@ -12,6 +13,28 @@ from torch import nn, optim
 from torch.optim import lr_scheduler
 
 from falak_ml.forecast import neural_training
+
+
+@dataclasses.dataclass(frozen=True)
+class Schedule:
+    """A user's learning rate scheduler and how often it takes a step."""
+
+    scheduler: lr_scheduler.LRScheduler
+    per_update: bool
+
+    def start_epoch(self, scores: list[float]) -> None:
+        """Steps between epochs, with the latest validation error if used."""
+        if self.per_update:
+            return
+        if isinstance(self.scheduler, lr_scheduler.ReduceLROnPlateau):
+            self.scheduler.step(scores[-1])
+        else:
+            self.scheduler.step()
+
+    def end_update(self) -> None:
+        """Steps after every optimizer update if the user asked for that."""
+        if self.per_update:
+            self.scheduler.step()
 
 
 def _check(recipe, options, checkpoint, resume):
@@ -58,7 +81,7 @@ def _optimizer(recipe, network, factory):
 
 
 def current_rate(optimizer) -> float:
-    """Validates the effective rate before recording an epoch."""
+    """Validates the effective rate before it is recorded."""
     value = optimizer.param_groups[0]["lr"]
     if (
         isinstance(value, bool)
@@ -70,10 +93,11 @@ def current_rate(optimizer) -> float:
     return float(value)
 
 
-def _scheduler(recipe, optimizer, factory):
-    if factory is None:
+def _schedule(recipe, optimizer, options) -> Schedule | None:
+    if options.scheduler is None:
         return None
-    scheduler = factory(optimizer)
+    per_update = options.scheduler_interval == "step"
+    scheduler = options.scheduler(optimizer)
     if not isinstance(scheduler, lr_scheduler.LRScheduler):
         raise TypeError("scheduler must build a PyTorch LRScheduler")
     if scheduler.optimizer is not optimizer:
@@ -83,7 +107,12 @@ def _scheduler(recipe, optimizer, factory):
             raise ValueError(
                 "ReduceLROnPlateau requires validation and mode='min'"
             )
-    return scheduler
+        if per_update:
+            raise ValueError(
+                "ReduceLROnPlateau reads the validation error of an epoch. "
+                "Use scheduler_interval='epoch'."
+            )
+    return Schedule(scheduler, per_update)
 
 
 def configure(recipe, network, options, checkpoint, resume):
@@ -98,15 +127,7 @@ def configure(recipe, network, options, checkpoint, resume):
             raise ValueError("Custom loss cannot have trainable parameters")
         loss = copy.deepcopy(loss).to(next(network.parameters()).device)
     optimizer = _optimizer(recipe, network, options.optimizer)
-    return optimizer, _scheduler(recipe, optimizer, options.scheduler), loss
-
-
-def advance(scheduler, score):
-    """Steps once between epochs, using held-out MAE for plateau schedules."""
-    if isinstance(scheduler, lr_scheduler.ReduceLROnPlateau):
-        scheduler.step(score)
-    else:
-        scheduler.step()
+    return optimizer, _schedule(recipe, optimizer, options), loss
 
 
 def custom_loss(loss, prediction, truth) -> torch.Tensor:

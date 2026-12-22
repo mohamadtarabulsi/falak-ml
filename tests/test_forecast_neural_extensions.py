@@ -2,6 +2,7 @@
 """Checks custom PyTorch training components against built-in baselines."""
 
 import functools
+import math
 
 import numpy as np
 import pandas as pd
@@ -129,6 +130,91 @@ def test_plateau(panel, torch):
     )
     with pytest.raises(ValueError, match="validation"):
         _recipe().fit(panel, training_options=options)
+
+
+def _fit_recording_rates(recipe, panel, torch, **options):
+    """Returns the model and the rate of every optimizer update."""
+    rates = []
+
+    class Recorder(torch.optim.SGD):
+        """Notes the rate that each update uses."""
+
+        def step(self, closure=None):
+            rates.append(self.param_groups[0]["lr"])
+            return super().step(closure)
+
+    model = recipe.fit(
+        panel,
+        training_options=forecast.TrainingOptions(
+            optimizer=Recorder, **options
+        ),
+    )
+    return model, rates
+
+
+def test_scheduler_steps_after_every_update(panel, torch):
+    """One cycle over the whole fit, counted by hand from the window number."""
+    recipe = _recipe(accumulate_grad_batches=2)
+    windows = len(recipe.training_dataset(panel))
+    assert windows == 2 * (24 - 6 + 1)
+    updates = recipe.epochs * math.ceil(windows / 16)
+    cycle = functools.partial(
+        torch.optim.lr_scheduler.OneCycleLR, max_lr=0.05, total_steps=updates
+    )
+    model, rates = _fit_recording_rates(
+        recipe, panel, torch, scheduler=cycle, scheduler_interval="step"
+    )
+    solver = torch.optim.SGD([torch.zeros(1)], lr=0.01)
+    scheduler = cycle(solver)
+    expected = []
+    for _ in range(updates):
+        expected.append(solver.param_groups[0]["lr"])
+        solver.step()
+        scheduler.step()
+    assert rates == expected
+    assert model.training.learning_rates == tuple(rates[::3])
+
+
+def test_step_and_epoch_schedules_agree(panel, torch):
+    """Halving at the last update of an epoch equals halving in between."""
+    recipe = _recipe()
+    size = math.ceil(len(recipe.training_dataset(panel)) / recipe.batch_size)
+    schedule = torch.optim.lr_scheduler.LambdaLR
+    by_epoch, first = _fit_recording_rates(
+        recipe,
+        panel,
+        torch,
+        scheduler=functools.partial(schedule, lr_lambda=lambda n: 0.5**n),
+    )
+    by_step, second = _fit_recording_rates(
+        recipe,
+        panel,
+        torch,
+        scheduler=functools.partial(
+            schedule, lr_lambda=lambda n: 0.5 ** (n // size)
+        ),
+        scheduler_interval="step",
+    )
+    assert first == second
+    assert first[size - 1 : size + 1] == [0.01, 0.005]
+    assert by_epoch.training == by_step.training
+    pd.testing.assert_frame_equal(
+        by_epoch.predict(panel, horizon=2), by_step.predict(panel, horizon=2)
+    )
+
+
+def test_invalid_scheduler_interval(panel, torch):
+    for value in ("batch", None, 1):
+        with pytest.raises(ValueError, match="must be 'epoch' or 'step'"):
+            forecast.TrainingOptions(scheduler_interval=value)
+    with pytest.raises(ValueError, match="needs a scheduler"):
+        forecast.TrainingOptions(scheduler_interval="step")
+    options = forecast.TrainingOptions(
+        scheduler=torch.optim.lr_scheduler.ReduceLROnPlateau,
+        scheduler_interval="step",
+    )
+    with pytest.raises(ValueError, match="error of an epoch"):
+        _recipe(validation_windows=1).fit(panel, training_options=options)
 
 
 def test_conflicts(panel, torch, tmp_path):

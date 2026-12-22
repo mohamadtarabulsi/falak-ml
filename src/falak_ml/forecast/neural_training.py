@@ -28,7 +28,8 @@ class Epoch:
         epoch: One-based epoch number, including any resumed epochs.
         best_epoch: Lowest validation MAE so far, or the current epoch when
             validation is disabled.
-        learning_rate: Step size used throughout this epoch.
+        learning_rate: Step size at the start of this epoch. It stays the same
+            for the whole epoch unless scheduler_interval is "step".
         train_loss: Mean minibatch objective weighted by minibatch size.
         validation_mae: Held-out error in target units, or None.
         epochs_planned: Total budget including any resumed epochs.
@@ -172,7 +173,9 @@ class TrainingOptions:
 
     Attributes:
         optimizer: Factory accepting parameters, lr and weight_decay.
-        scheduler: Factory accepting an optimizer. Stepped between epochs.
+        scheduler: Factory accepting an optimizer, for a changing learning rate.
+        scheduler_interval: When the scheduler takes a step. "epoch" is once
+            between epochs, "step" is after every update of the weights.
         loss: Point objective returning one normalized loss per target.
         distributed: Split each CPU minibatch across an initialized Gloo group.
     """
@@ -181,10 +184,15 @@ class TrainingOptions:
     scheduler: abc.Callable[..., Any] | None = None
     loss: abc.Callable[..., Any] | None = None
     distributed: bool = False
+    scheduler_interval: str = "epoch"
 
     def __post_init__(self) -> None:
         if not isinstance(self.distributed, bool):
             raise TypeError("distributed must be boolean")
+        if self.scheduler_interval not in ("epoch", "step"):
+            raise ValueError("scheduler_interval must be 'epoch' or 'step'")
+        if self.scheduler_interval == "step" and self.scheduler is None:
+            raise ValueError("scheduler_interval='step' needs a scheduler")
         for name in ("optimizer", "scheduler", "loss"):
             component = getattr(self, name)
             if component is not None and not callable(component):
