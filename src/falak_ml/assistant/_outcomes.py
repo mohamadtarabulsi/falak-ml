@@ -6,6 +6,7 @@ import pandas as pd
 from falak_ml.assistant import _words
 from falak_ml.forecast import _messy_text
 from falak_ml.tables import _columns
+from falak_ml.tables import _media_cells
 
 # The word "none" can be an answer, such as a product without a defect.
 # pylint: disable-next=protected-access
@@ -13,6 +14,10 @@ _OPEN = {*_messy_text._BLANK, *"–—", "#n/a", "n.a."} - {"none"}
 _FEWEST = 20
 _YES = {"yes", "y", "true"}
 _NO = {"no", "n", "false"}
+# Share of equal rows that is more than a slip.
+_COPIES = 0.05
+# Share of different values that a column with an amount or a name has.
+_VARIED = 0.9
 
 
 def _text(answers: pd.Series) -> pd.Series:
@@ -28,33 +33,56 @@ def waits(answers: pd.Series) -> pd.Series:
     return text.str.lower().isin(marks)
 
 
+def _single(known: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """Keeps one of several equal rows, as an export can repeat them.
+
+    A model would be tested on copies of its training rows, and seem to know
+    the answers. But rows with a few short answers can be equal by chance. So
+    one column has to differ in nearly all of the rows that are left, and
+    these must not be as few as the brands in a list of sales.
+    """
+    if any(_media_cells.holds_objects(known[name]) for name in known):
+        # Lists of files or whole photos can't be compared like this.
+        return known, []
+    copies = known.duplicated()
+    rows = known[~copies]
+    varied = rows.nunique().max() >= _VARIED * len(rows)
+    few = len(rows) < min(100, len(known) / 5)
+    if copies.mean() <= _COPIES or few or not varied:
+        return known, []
+    return rows, [
+        f"{copies.sum():,} of {len(known):,} rows with an answer are exact "
+        "copies of others. The models learned from one row of each"
+    ]
+
+
 def apart(
     frame: pd.DataFrame, target: str
-) -> tuple[pd.DataFrame, pd.DataFrame, str | None]:
+) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
     """Separates rows with an answer from rows that wait for one.
 
     Returns:
-        Both kinds of rows, and a note on marks such as ? for no answer.
+        Both kinds of rows, and notes on what was left out, such as marks for
+        no answer.
     """
     blank = waits(frame[target])
-    if (~blank).sum() < _FEWEST:
+    known, notes = _single(frame[~blank])
+    if len(known) < _FEWEST:
         raise ValueError(
-            f"Only {(~blank).sum()} rows have a value in {target!r}. At least "
-            f"{_FEWEST} are needed to learn from"
+            f"Only {len(known)} different rows have a value in {target!r}. At "
+            f"least {_FEWEST} are needed to learn from"
         )
-    text, note = _text(frame[target]), None
+    text = _text(frame[target])
     marked = text[blank & text.ne("")]
     if len(marked):
         used = " or ".join(marked.unique())
-        note = (
+        notes.append(
             f"In {len(marked):,} of {len(frame):,} rows, {target} is {used}, "
             "which counts as no answer. If it is an answer, replace it by "
             "another word"
         )
-    known, waiting = (
-        frame[rows].reset_index(drop=True) for rows in (~blank, blank)
-    )
-    return known, waiting.drop(columns=target), note
+    waiting = frame[blank].drop(columns=target).reset_index(drop=True)
+    return known.reset_index(drop=True), waiting, notes
 
 
 def spelled(names: pd.Series) -> tuple[pd.Series, str | None]:

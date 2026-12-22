@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Answers as people type them into the column to predict."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -52,3 +53,54 @@ def test_a_note_on_many_spellings_stays_short():
     given = pd.Series([*names, *names, *map(str.upper, names)], name="Town")
     _, note = _outcomes.spelled(given)
     assert note.endswith("TOWN 2 counts as town 2, and so on")
+
+
+def test_copies_of_a_row_teach_nothing(tmp_path):
+    """Without a link to the answer, no model may seem to know it."""
+    rng = np.random.default_rng(3)
+    frame = pd.DataFrame(
+        {
+            "A": rng.normal(size=150).round(3),
+            "B": rng.normal(size=150).round(3),
+            "Left": rng.choice(["yes", "no"], 150),
+        }
+    )
+    three = pd.concat([frame] * 3).sample(frac=1, random_state=0)
+    three["Left"] = three["Left"].where(three["A"] < 1, "")
+    count = int((frame["A"] < 1).sum())
+    found = prediction_work.predict(tmp_path, three, "Left")
+    assert prediction_work.notes(found) == (
+        f"- {2 * count} of {3 * count} rows with an answer are exact copies "
+        "of others. The models learned from one row of each"
+    )
+    assert f"Scores come from {count} rows" in found["from_file"]["report"]
+    # Every row to predict is kept.
+    assert len(prediction_work.saved(found)) == 3 * (150 - count)
+
+
+def test_equal_answers_to_a_few_questions_are_no_copies():
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame(
+        {name: rng.integers(0, 3, 300) for name in ("Fast", "Kind", "Back")}
+    )
+    known, _, notes = _outcomes.apart(frame, "Back")
+    assert len(known) == 300 and not notes
+    frame["Spent"] = rng.normal(50, 9, 300)
+    frame = pd.concat([frame] * 2).iloc[: 300 + 12]
+    # A few equal rows change little.
+    assert len(_outcomes.apart(frame, "Back")[0]) == 312
+
+
+def test_lists_in_cells_are_not_compared():
+    """A JSON file can list the photos of each house."""
+    frame = pd.DataFrame({"Photos": [["a.jpg"], ["b.jpg"]] * 15})
+    frame["Sold"] = ["yes", "no"] * 15
+    assert len(_outcomes.apart(frame, "Sold")[0]) == 30
+
+
+def test_few_different_rows_are_not_enough():
+    brands = pd.DataFrame({"Brand": list("abcdefg"), "Group": range(7)})
+    assert len(_outcomes.apart(pd.concat([brands] * 9), "Group")[0]) == 63
+    frame = pd.DataFrame({"Size": range(15), "Price": range(15)})
+    with pytest.raises(ValueError, match="Only 15 different rows have a val"):
+        _outcomes.apart(pd.concat([frame] * 4), "Price")

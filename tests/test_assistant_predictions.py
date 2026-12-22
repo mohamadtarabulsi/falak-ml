@@ -84,7 +84,7 @@ def test_photos_are_read_from_the_allowed_folders_only(tmp_path):
 def test_too_few_answers_are_refused(tmp_path):
     frame = prediction_work.customers(30)
     frame.loc[10:, "Left"] = " "
-    with pytest.raises(ValueError, match="Only 10 rows have a value in 'Left'"):
+    with pytest.raises(ValueError, match="Only 9 different rows have a value"):
         prediction_work.predict(tmp_path, frame, "Left")
     with pytest.raises(ValueError, match="No column 'Gone'"):
         prediction_work.predict(tmp_path, frame, "Gone")

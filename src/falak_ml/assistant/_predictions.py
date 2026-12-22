@@ -172,16 +172,16 @@ def _write(folder: pathlib.Path, predictor, texts: str, frames: dict) -> None:
     predictor.save(folder / "model.falak")
 
 
-def _listed(title: str, notes: abc.Iterable[str | None]) -> list[str]:
+def _listed(title: str, notes: list[str]) -> list[str]:
     """Writes a part of the report, unless there is nothing to say."""
-    lines = [f"- {note}" for note in notes if note]
+    lines = [f"- {note}" for note in notes]
     return ["\n".join([title, *lines])] if lines else []
 
 
 def _report(
     predictor: tables.TablePredictor,
-    doubts: abc.Iterable[str | None],
-    notes: abc.Iterable[str | None],
+    doubts: list[str],
+    notes: list[str],
 ) -> str:
     """Adds doubts about the score, and what was read differently."""
     score, *more = predictor.report().split("\n\n")
@@ -243,8 +243,8 @@ def predict(
     (target, group, time), roles = _named(
         frame, (target, group, time), ignore or []
     )
-    known, waiting, marks = _outcomes.apart(frame, target)
-    notes = [*left, marks]
+    known, waiting, notes = _outcomes.apart(frame, target)
+    notes = [*left, *notes]
     if new_rows or new_sheet:
         if len(waiting):
             notes.append(
