@@ -110,6 +110,8 @@
   from StatsForecast and to the pages about ranges, inputs, uneven dates and
   missing days. The promotion example in the StatsForecast guide runs as
   written.
+- The N4SID guide shows how to fit each series on its own with run_independent
+  and which settings match Darts' KalmanForecaster.
 
 ## 0.7.0
 
