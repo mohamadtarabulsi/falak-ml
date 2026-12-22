@@ -123,8 +123,8 @@ print(predictor.predict()[["unique_id", "ds", "prediction"]].head(2).round(1))
 Group 1, 50% of series (30): is lower on Saturday (-47% against +63%), is lower on Sunday (-48% against +71%) and is higher on Wednesday (+20% against -29%).
 Group 2, 50% of series (30): is higher on Saturday (+63% against -47%), is higher on Sunday (+71% against -48%) and is lower on Wednesday (-29% against +20%).
   unique_id         ds  prediction
-0    shop 0 2025-03-24       319.3
-1    shop 0 2025-03-25       323.2
+0    shop 0 2025-03-24       348.4
+1    shop 0 2025-03-25       358.3
 ```
 
 On 4 made-up sets of 60 shops like these, the error of the automatic forecast
