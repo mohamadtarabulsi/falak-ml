@@ -185,6 +185,32 @@ def test_default_uses_feature_roles():
     assert len(result.validation) == 2
 
 
+def test_function_may_difference_the_target():
+    """Reaches what auto_search leaves out and replays the same forecast."""
+    optuna = pytest.importorskip("optuna")
+    data = _data()
+    template = forecast.Predictor(2, metric="mae")
+    space = forecast.auto_search("extra_trees", differences=False)
+
+    def suggest(trial):
+        recipe = space(trial)
+        lag = trial.suggest_categorical("difference", [0, 1])
+        return forecast.transform(recipe, differences=lag) if lag else recipe
+
+    result = tune_predictor(data, template, suggest=suggest, trials=6)
+    tried = {row["difference"] for row in result.parameters.values()}
+    assert tried == {0, 1}
+    # Trees cannot forecast beyond the largest value that they saw.
+    assert result.best_params["difference"] == 1
+    winner = suggest(optuna.trial.FixedTrial(result.best_params))
+    pd.testing.assert_frame_equal(
+        template.fit_single(data, winner).predict().drop(columns="model"),
+        result.predictor.predict().drop(columns="model"),
+    )
+    with pytest.raises(ValueError, match=r"forecast\.transform\(recipe, diff"):
+        tune_predictor(data, template, suggest=forecast.auto_search())
+
+
 def test_validation_and_atomicity():
     """Invalid search settings and failed trials leave the template intact."""
     data = _data()

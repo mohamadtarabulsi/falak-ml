@@ -97,7 +97,11 @@ def _proposal(config, suggest):
             strategies = ("recursive", *strategies)
         return auto_search("ridge", strategies=strategies, differences=False)
     if isinstance(suggest, FamilySearch) and suggest.differences:
-        raise ValueError("Predictor requires auto_search(differences=False)")
+        raise ValueError(
+            "Predictor requires auto_search(differences=False). To try "
+            "differences, pass a function as suggest that returns "
+            "forecast.transform(recipe, differences=1)."
+        )
     if not callable(suggest):
         raise TypeError("suggest must be callable")
     return suggest

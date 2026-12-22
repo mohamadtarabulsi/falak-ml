@@ -96,6 +96,42 @@ of the number of dates. Set `windows` and `validation_refit` to override
 these defaults. Calibration stays outside selection. Use `suggest` instead
 of `preset` to supply a custom search or Optuna hooks.
 
+## Let trials difference the target
+
+`auto_search` changes lags, windows and the estimator here, but not the target.
+To search a [target transform](transforms.md) as well, write the
+callable yourself. It takes an Optuna trial, so install
+`pip install "optuna>=4,<6"` first. This one lets every trial choose between
+the values and their changes from day to day.
+
+```python
+import optuna
+
+space = forecast.auto_search("ridge", differences=False)
+
+
+def suggest(trial):
+    recipe = space(trial)
+    if trial.suggest_categorical("difference", [False, True]):
+        return forecast.transform(recipe, differences=1)
+    return recipe
+
+
+differenced = forecast.tune_predictor(
+    data, forecast.Predictor(2), suggest=suggest, trials=8, windows=3
+)
+print(differenced.validation[["model", "mae"]])
+print(differenced.best_params["difference"])
+winner = suggest(optuna.trial.FixedTrial(differenced.best_params))
+```
+
+The last line rebuilds the winning recipe. Differences help with a level that
+drifts, but not always. With one fixed LightGBM recipe on three panels of 40
+weekly series, they cut the error on later dates by 13% once, raised it by 13%
+once and by 2% once. So let the validation windows decide, and keep a later
+holdout. Inside a callable, `auto_search` does not check that its longest lag,
+two seasons, fits the shortest series. Choose `season_length` accordingly.
+
 ## Search settings and replay
 
 - Omit `suggest` and `preset` to sample Ridge recipes. A custom
