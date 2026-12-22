@@ -482,10 +482,18 @@ def test_dates_in_two_ways_are_explained():
     cells = days.astype(object).where(days.day <= 12, typed)
     frame = pd.DataFrame({"Date": cells, "Sales": range(60)})
     assert _error(frame) == (
-        "Date has dates that are written in different ways. It holds "
-        "'2024-01-01 00:00:00' in row 1 below the header and in 23 more, "
-        "unlike the others. Write all of them like 2025-01-31"
+        "Date holds text such as '01/13/2024' in row 13 below the header and "
+        "in 35 more, but real dates in the others. In Excel, turn the text "
+        "into dates with Data, Text to Columns. Then check the other dates, as "
+        "day and month may be swapped there"
     )
+    total = pd.DataFrame({"Date": ["Total"], "Sales": [1_770]})
+    message = _error(pd.concat([frame, total], ignore_index=True))
+    assert "Date holds 'Total' in row 61 below the header" in message
+    assert "Delete such rows" in message
+    typed = typed.where(days.day <= 20, days.strftime("%d.%m.%Y"))
+    message = _error(frame.assign(Date=typed))
+    assert "written in different ways" in message
 
 
 def test_a_total_below_years_and_months_is_named():

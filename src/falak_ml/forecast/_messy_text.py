@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Read numbers and dates the way people type them into spreadsheets."""
 
+import datetime
 import itertools
 import textwrap
 
@@ -256,6 +257,12 @@ def undated(values: pd.Series) -> pd.Series:
     return values[~text.isin(unique[best.notna()])]
 
 
+def _where(odd: pd.Series) -> str:
+    """Names the first of some rows and counts the others."""
+    more = f" and in {len(odd) - 1:,} more" if len(odd) > 1 else ""
+    return f"in row {odd.index[0] + 1} below the header{more}"
+
+
 def no_date(odd: pd.Series) -> str:
     """Says which rows need a date, and what to do about them.
 
@@ -264,8 +271,7 @@ def no_date(odd: pd.Series) -> str:
     """
     entry = textwrap.shorten(str(odd.iloc[0]), 40, placeholder="...")
     held = "is blank" if is_blank(odd[:1]).all() else f"holds {entry!r}"
-    more = f" and in {len(odd) - 1:,} more" if len(odd) > 1 else ""
-    place = f"{held} in row {odd.index[0] + 1} below the header{more}"
+    place = f"{held} {_where(odd)}"
     if held != "is blank" and undated(odd[:1]).empty:
         return (
             f"{odd.name} has dates that are written in different ways. It "
@@ -274,6 +280,28 @@ def no_date(odd: pd.Series) -> str:
     return (
         f"{odd.name} {place}, where a date belongs. Delete such rows if they "
         "are totals or notes. Otherwise write their dates like the others"
+    )
+
+
+def _check_kinds(values: pd.Series) -> None:
+    """Raises an error if some dates are real and others are text.
+
+    Excel turns 1/3/2025 into a date but leaves 13/3/2025 as text if it
+    expects the month first. Then the real dates are most likely wrong too.
+    """
+    values = values[~is_blank(values)]
+    real = values.map(lambda entry: isinstance(entry, datetime.date))
+    typed = values[~real]
+    odd = undated(typed) if real.any() else typed
+    if len(odd) >= len(typed) / 2:
+        return
+    if len(odd):
+        raise ValueError(no_date(odd))
+    raise ValueError(
+        f"{values.name} holds text such as {typed.iloc[0]!r} {_where(typed)}, "
+        "but real dates in the others. In Excel, turn the text into dates with "
+        "Data, Text to Columns. Then check the other dates, as day and month "
+        "may be swapped there"
     )
 
 
@@ -302,6 +330,7 @@ def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
     if stamps.isna().any():
         found = [read for read in _formats(unique) if read.notna().all()]
         if not found:
+            _check_kinds(values)
             odd = undated(values)
             if len(odd) < len(given) / 2:
                 raise ValueError(no_date(odd))
