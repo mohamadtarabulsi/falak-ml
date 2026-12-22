@@ -12,6 +12,7 @@ from falak_ml import forecast
 from falak_ml.forecast import _alike
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _predictor_local
+from falak_ml.forecast import _predictor_presets
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _shared
@@ -211,3 +212,24 @@ def test_only_tree_libraries_train_on_the_shared_table():
     assert not np.shares_memory(seen[0], design)
     assert np.shares_memory(seen[1], design)
     np.testing.assert_array_equal(design, before)
+
+
+def test_released_rows_before_each_date():
+    """Values published at the requested date itself do not count."""
+    dates = pd.date_range("2025-01-01", periods=5)
+    released = [dates[0], dates[1], dates[3], dates[3], dates[4]]
+    frame = pd.DataFrame(
+        {
+            "unique_id": ["a"] * 5 + ["b"] * 5,
+            "released_at": [*released, *dates],
+        }
+    )
+    requests = pd.DataFrame(
+        {
+            "unique_id": ["b", "a", "a", "a"],
+            "origin": [dates[4], dates[3], dates[4], dates[0]],
+        }
+    )
+    # pylint: disable-next=protected-access
+    counts = _predictor_presets._released(frame, requests)
+    assert counts.tolist() == [4, 2, 4, 0]

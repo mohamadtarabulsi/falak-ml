@@ -68,6 +68,24 @@ def season(freq):
         return 1
 
 
+def _released(frame: pd.DataFrame, requests: pd.DataFrame) -> pd.Series:
+    """Counts the rows of each series released before each requested date."""
+    rows = frame[["unique_id", "released_at"]].assign(
+        count=frame.groupby("unique_id").cumcount() + 1
+    )
+    found = pd.merge_asof(
+        requests[["unique_id", "origin"]]
+        .reset_index(names="row")
+        .sort_values("origin"),
+        rows.sort_values("released_at", kind="stable"),
+        left_on="origin",
+        right_on="released_at",
+        by="unique_id",
+        allow_exact_matches=False,
+    )
+    return found.set_index("row")["count"].fillna(0).astype(int).sort_index()
+
+
 def _limits(config, history, windows, step, cutoffs):
     """Bounds lookback using released prefixes at every requested date."""
     count = _origins.windows(windows, step, cutoffs)
@@ -86,15 +104,10 @@ def _limits(config, history, windows, step, cutoffs):
     # Bound lookback separately for recursive and multi-step models. A
     # reporting delay can grow between folds, increasing the longest lead
     # even if the released prefix never shrinks.
-    minimum = int(frame.groupby("unique_id").size().min())
-    multi = minimum
-    release = frame.groupby("unique_id")["released_at"]
-    for key, rows in requests.groupby("unique_id"):
-        dates = release.get_group(key)
-        sizes = dates.searchsorted(rows["origin"], side="left")
-        elapsed = rows["n_train"].to_numpy()
-        minimum = min(minimum, int(sizes.min()))
-        multi = min(multi, int((sizes - (elapsed - sizes)).min()))
+    longest = int(frame.groupby("unique_id").size().min())
+    sizes = _released(frame, requests)
+    minimum = min(longest, int(sizes.min()))
+    multi = min(longest, int((2 * sizes - requests["n_train"]).min()))
     if minimum < 1:
         raise ValueError("Insufficient released history at the first origin")
     return minimum, multi
