@@ -23,6 +23,9 @@ RESULTS = (
 # Anybody can have a report.txt. Beside it, a run writes one of these.
 _SIGNS = ("model.falak", "settings.json", "leaderboard.csv", "checks.csv")
 LONGEST_PATH = 4096
+# Bytes that most systems allow in the name of a file or folder.
+_LONGEST_NAME = 255
+_LONGEST_STEM = 200
 _ADDRESS = re.compile(r"[a-z][a-z0-9+.:-]*:/", re.IGNORECASE)
 
 
@@ -32,6 +35,23 @@ def suffix(name: str | os.PathLike) -> str:
     if path.suffix.lower() == ".gz":
         path = path.with_suffix("")
     return path.suffix.lower()
+
+
+def _exists(path: pathlib.Path) -> bool:
+    """Tells whether a path leads to something.
+
+    Unlike the method of pathlib it is the same in every version of Python.
+
+    Raises:
+        PermissionError: If a folder on the way is closed.
+    """
+    try:
+        path.stat()
+    except PermissionError:
+        raise
+    except (OSError, ValueError):  # For example a name that is too long.
+        return False
+    return True
 
 
 def is_result(folder: str | os.PathLike) -> bool:
@@ -132,8 +152,8 @@ class Access:
         parts = self._below(path).parts
         found = path.parents[len(parts) - 1] if parts else path
         for part in parts:
-            known = found.is_dir() and self._holds(found.resolve())
-            if known and not (found / part).exists():
+            known = os.path.isdir(found) and self._holds(found.resolve())
+            if known and not _exists(found / part):
                 names = [n for n in os.listdir(found) if n[0] != "."]
                 part = _words.match(part, names, LONGEST_PATH)
             found /= part
@@ -163,7 +183,7 @@ class Access:
         """
         near = self._options(name)
         for paths in (near, map(self._shown, near)):
-            found = {path.resolve(): path for path in paths if path.exists()}
+            found = {path.resolve(): path for path in paths if _exists(path)}
             # A dot has no name. It means the folders themselves.
             if len(found) > 1 and pathlib.PurePath(name).name:
                 places = " and ".join(map(str, found.values()))
@@ -218,9 +238,9 @@ class Access:
                 "--allow-web"
             )
         path = self.path(name)
-        if path.is_dir():
+        if os.path.isdir(path):
             raise ValueError(f"{name} is a folder. Name one table in it")
-        if not path.is_file():
+        if not os.path.isfile(path):
             others = self._neighbors(name)
             near = _meant(name, (p for p in others if suffix(p) in READABLE))
             raise ValueError(
@@ -239,9 +259,9 @@ class Access:
             ValueError: If there is none.
         """
         path = self.path(name)
-        if path.is_dir():
+        if os.path.isdir(path):
             path = self.path(str(path / "settings.json"))
-        if path.suffix.lower() != ".json" or not path.is_file():
+        if path.suffix.lower() != ".json" or not os.path.isfile(path):
             raise ValueError(
                 f"{name} holds no saved settings. Pass the settings.json that "
                 "an earlier forecast wrote"
@@ -258,7 +278,7 @@ class Access:
             ValueError: If the folder does not hold a result.
         """
         folder = self.path(name)
-        if folder.is_file():
+        if os.path.isfile(folder):
             folder = folder.parent
         if not is_result(folder):
             near = _meant(name, filter(os.path.isdir, self._neighbors(name)))
@@ -269,7 +289,7 @@ class Access:
         return {
             entry: str(self.path(str(folder / entry)))
             for entry in RESULTS
-            if (folder / entry).is_file()
+            if os.path.isfile(folder / entry)
         }
 
     def forecast(self, name: str) -> tuple[str, str | None]:
@@ -279,7 +299,7 @@ class Access:
             name: Folder of an earlier forecast, or a table from any program.
         """
         path = self.path(name)
-        if path.is_file():
+        if os.path.isfile(path):
             path = path.parent if path.name == "forecast.csv" else path
         if not is_result(path):
             return self.table(name), None
@@ -290,12 +310,20 @@ class Access:
 
     def _beside(self, source: str, ending: str) -> pathlib.Path:
         """Names a folder after a table and puts it beside the table."""
-        name = pathlib.PurePath(source.partition("?")[0]).name.split(".")[0]
-        # A file name can hold line breaks and other tricks.
-        name = re.sub(r"[^\w ()+-]+", "_", name) or "table"
         place = pathlib.Path(source).parent
         if source.startswith("https://"):
+            source = source.partition("?")[0]
             place = self.folders[0].resolve()
+        name = pathlib.PurePath(source).name
+        if name[-3:].lower() == ".gz":
+            name = name[:-3]
+        # Files of two months can be named 2026.01.csv and 2026.02.csv.
+        if suffix(name) in READABLE:
+            name = pathlib.PurePath(name).stem
+        # A file name can hold line breaks and other tricks.
+        name = re.sub(r"[^\w ()+-]+", "_", name) or "table"
+        # The ending and a number need room, too.
+        name = name.encode()[:_LONGEST_STEM].decode(errors="ignore")
         return place / f"{name}-{ending}"
 
     def new_folder(self, name: str | None, source: str, ending: str) -> str:
@@ -311,13 +339,19 @@ class Access:
             ValueError: If the folder exists or can't be created.
         """
         path = self.path(name) if name else self._beside(source, ending)
-        if name and path.exists():
+        if name and _exists(path):
             raise ValueError(
                 f"{name} already exists, and nothing is ever replaced. Choose "
                 "a new name"
             )
-        ready = next(folder for folder in path.parents if folder.exists())
-        if not os.access(ready, os.W_OK):
+        ready = next(folder for folder in path.parents if _exists(folder))
+        parts = path.relative_to(ready).parts
+        if any(len(p.encode(errors="replace")) > _LONGEST_NAME for p in parts):
+            raise ValueError(
+                f"{_words.plain(name)} is too long for the name of a folder. "
+                "Pass output with a shorter one"
+            )
+        if not os.path.isdir(ready) or not os.access(ready, os.W_OK):
             raise ValueError(
                 f"Can't write in {ready}. Pass output with a new folder that "
                 "lies in a place where the user can save files"
