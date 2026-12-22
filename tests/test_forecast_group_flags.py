@@ -3,11 +3,12 @@
 
 import numpy as np
 import pandas as pd
-import polars as pl
 import pytest
 
 from falak_ml import forecast
 from falak_ml.forecast import lag_transforms as lt
+
+pl = pytest.importorskip("polars")
 
 _GROUPS = [
     forecast.LagGroup({1: [lt.RollingMean(3)]}, groupby=["online"]),

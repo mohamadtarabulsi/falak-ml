@@ -4,7 +4,7 @@
 The final counts take one to five days to arrive. A fixed one-row gap lets
 the model train on counts it would still be waiting for.
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mohamadtarabulsi/falak-ml/blob/main/examples/leakage.ipynb)
+[Run it in Google Colab](https://colab.research.google.com/github/mohamadtarabulsi/falak-ml/blob/main/examples/leakage.ipynb)
 [Preview the scikit-learn notebook](../examples/leakage.ipynb) · [Scan a CSV](quickstart.md#scan-your-own-csv) · [Train a model](quickstart.md#train-from-csv)
 
 | Training cutoff | Unavailable labels across the same 42 test days |
