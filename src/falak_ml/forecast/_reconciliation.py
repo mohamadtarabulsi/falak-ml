@@ -123,7 +123,7 @@ def apply(
     )
     grid["available_at"] = past["available_at"].reset_index(drop=True)
     grid = grid.sort_values(["model", "horizon", "origin", "unique_id"])
-    grid.drop(columns="selected_model", errors="ignore", inplace=True)
+    grid = grid.drop(columns="selected_model", errors="ignore")
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             for field in ("actual", "reference"):

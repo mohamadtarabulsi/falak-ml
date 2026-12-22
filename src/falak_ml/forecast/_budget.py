@@ -154,8 +154,8 @@ class Budget:
             raise errors.nobody("No model completed validation", failures)
         result = pd.concat(frames, ignore_index=True)
         if score is None:
-            result.sort_values(
-                self._keys, kind="stable", ignore_index=True, inplace=True
+            result = result.sort_values(
+                self._keys, kind="stable", ignore_index=True
             )
         return result
 

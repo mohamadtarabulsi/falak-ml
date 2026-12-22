@@ -111,15 +111,16 @@ def test_later_versions_leave_earlier_forecasts_alone() -> None:
     """The bits of a forecast can't depend on what is published after it."""
     table = _table()
     options = dict(horizon=3, windows=8, step=1, **_ROLES)
+    order = ["unique_id", "origin", "ds"]
     before = forecast.backtest_staggered(table, _model(), **options)
+    before = before.sort_values(order)
     for origin in sorted(before["origin"].unique())[2:9:3]:
         changed = table.copy()
         late = changed["available_at"] >= origin
         changed.loc[late, ["y", "visits", "weight"]] *= 1000
         changed.loc[changed["known_at"] >= origin, "price"] = 1e6
         after = forecast.backtest_staggered(changed, _model(), **options)
-        for frame in (before, after):
-            frame.sort_values(["unique_id", "origin", "ds"], inplace=True)
+        after = after.sort_values(order)
         old = before["origin"].to_numpy() <= origin
         assert (
             before["prediction"][old].to_numpy().tobytes()
@@ -225,7 +226,9 @@ def test_delayed_fit_reads_inputs_of_rows_with_a_late_label(tmp_path) -> None:
     # The file holds nothing that was still unpublished.
     held = json.loads(zipfile.ZipFile(path).read("delayed.json"))["history"]
     rows = pd.DataFrame(held["data"], columns=held["columns"])
-    assert (rows[["available_at", "known_at"]] < origin.isoformat()).all(None)
+    assert (rows[["available_at", "known_at"]] < origin.isoformat()).all(
+        axis=None
+    )
 
 
 def test_versions_of_inputs_alone_need_no_label_times() -> None:

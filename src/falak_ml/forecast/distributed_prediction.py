@@ -63,7 +63,7 @@ def _predict(
             )
         )
     result = pd.concat(forecasts, ignore_index=True)
-    result.sort_values(["unique_id", "ds"], inplace=True)
+    result = result.sort_values(["unique_id", "ds"])
     result.index = pd.RangeIndex(start, start + len(result))
     return result
 
