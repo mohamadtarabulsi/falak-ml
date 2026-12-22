@@ -106,6 +106,9 @@
   quantiles, so an 80% range keeps its width at later steps. On a process with
   a known answer it now holds 79% instead of 74%. Series that were never
   negative stay at zero or above.
+- The built-in classifier of `run_classification` no longer gives a chance of
+  zero to a state that then happens. On a made-up process its log loss falls
+  from 4.54 to 0.94, where 0.9 is about the best possible.
 
 ## 0.6.0
 

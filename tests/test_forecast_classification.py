@@ -95,6 +95,27 @@ def test_known_covariate_changes_prediction():
         fc.predict_proba(data, **options)
 
 
+def test_default_classifier_leaves_room_for_surprises():
+    """States drawn with fixed chances never get a chance of zero."""
+    chances = np.array([0.6, 0.35, 0.05])
+    rng = np.random.default_rng(4)
+    size = 240
+    data = pd.DataFrame(
+        {
+            "ds": np.tile(pd.date_range("2023", periods=size), 3),
+            "unique_id": np.repeat(["a", "b", "c"], size),
+            "y": rng.choice(_CLASSES, size=3 * size, p=chances),
+        }
+    )
+    past = fc.backtest_classification(
+        data, classes=_CLASSES, horizon=2, windows=20
+    )
+    assert past[_PROB].to_numpy().min() > 0
+    truth = -np.log(chances[[_CLASSES.index(y) for y in past.actual]]).mean()
+    score = fc.classification_scores(past).log_loss.item()
+    assert score == pytest.approx(truth, rel=0.1)
+
+
 def test_unpublished_labels():
     """Even one late series cuts off the whole panel at the first gap."""
     data = _data()

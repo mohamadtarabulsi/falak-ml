@@ -58,7 +58,9 @@ that state with certainty. Equal probabilities favor the first class in
 the supplied order.
 
 Omit `models` to use extra trees or pass named scikit-learn classifiers with
-`predict_proba`. Each estimator is cloned and trained independently for each
+`predict_proba`. The built-in trees keep at least 10 examples in every leaf.
+Trees grown to single examples often give a chance of zero to a state that
+then happens, so set `min_samples_leaf` on your own trees too. Each estimator is cloned and trained independently for each
 origin and lead, pooling examples across series. The estimator sees contiguous
 integer class codes, one-hot lags, the publication delay in periods, numeric
 covariates and optional calendar features for the target date. The series ID
