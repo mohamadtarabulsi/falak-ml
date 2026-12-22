@@ -18,8 +18,8 @@ from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
-from falak_ml.forecast.intermittent import _estimate
 from falak_ml.forecast.intermittent import intermittent
+from falak_ml.forecast.intermittent import rate
 
 
 def _published(history: pd.DataFrame, panel: features.Panel) -> np.ndarray:
@@ -66,9 +66,7 @@ class _Intervals:
 
     def _point(self, y: np.ndarray) -> float:
         """Matches the scaling and bounds of the point model."""
-        scale = y.max()
-        rate = _estimate(self.method, y / (scale or 1.0), **self.options)
-        return min(rate, 1.0) * scale
+        return rate(self.method, y, **self.options)
 
     def _scores(
         self, y: np.ndarray, published: np.ndarray, h: int

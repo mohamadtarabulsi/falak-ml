@@ -57,6 +57,20 @@ def test_aggregate_alignment():
     )
 
 
+@pytest.mark.parametrize("method", ["croston_optimized", "adida", "imapa"])
+def test_last_level_repeats_exactly(method):
+    """Fall steadily, so that following the last value fits best."""
+    bands = forecast.intermittent_quantiles(method, quantiles=(0.5,))
+    for start in np.linspace(101.13, 190.77, 40):
+        history = np.round(start * 0.99 ** np.arange(40), 2)
+        assert _predict(method, history).tolist() == [history[-1]] * 2
+    flat = pd.DataFrame(
+        {"ds": pd.date_range("2023-03-01", periods=30), "y": 19.99}
+    )
+    rows = forecast.probabilistic(flat, {"f": bands}, horizon=2)
+    assert rows.prediction.tolist() == [19.99] * 2
+
+
 def test_sales_decay():
     """A discontinued item decays in TSB even without a new arrival."""
     history = [0, 2, 0, 2]

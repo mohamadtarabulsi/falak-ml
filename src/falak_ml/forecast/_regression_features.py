@@ -199,6 +199,20 @@ def _transform(windows: Array, transform: Transform) -> Array:
     return result
 
 
+def exact_scale(values: Array) -> Array:
+    """Finds a divisor per series that gives every value back bit for bit.
+
+    Dividing by the largest value and multiplying again can move a repeated
+    value by roundoff, which would count as a predicted change. A power of
+    two divides exactly. A constant series is divided by its own size, since
+    averages and smoothed levels of ones are exact.
+    """
+    peak = np.max(np.abs(values), axis=1, keepdims=True)
+    power = np.ldexp(1.0, np.frexp(peak)[1] - 1)
+    flat = values.min(axis=1) == values.max(axis=1)
+    return np.where(flat[:, None] & (peak > 0), peak, power)
+
+
 def _rolling_deviation(values: Array, width: int, deviations: Array) -> Array:
     """Avoids scaling accumulated rolling roundoff into a predictor.
 

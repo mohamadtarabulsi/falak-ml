@@ -96,6 +96,13 @@ def _estimate(
     return float(np.mean([_aggregate(values, k) for k in range(1, width + 1)]))
 
 
+def rate(method: str, values: features.Array, **options: Any) -> float:
+    """Estimates demand per period, at most the largest past demand."""
+    scale = features.exact_scale(values[None])[0, 0]
+    values = values / scale
+    return min(_estimate(method, values, **options), values.max()) * scale
+
+
 @dataclasses.dataclass(frozen=True)
 class _Intermittent:
     """Stores fixed parameters without carrying fitted levels across origins."""
@@ -110,14 +117,10 @@ class _Intermittent:
         panel = features.target_panel(history, future, freq)
         if (panel.targets < 0).any():
             raise ValueError("Intermittent demand must be nonnegative.")
-        scales = panel.targets.max(axis=1)
         rates = [
-            _estimate(self.method, row / (scale or 1.0), **self.options)
-            for row, scale in zip(panel.targets, scales, strict=True)
+            rate(self.method, row, **self.options) for row in panel.targets
         ]
-        panel.keys["prediction"] = np.repeat(
-            np.minimum(rates, 1) * scales, panel.horizon
-        )
+        panel.keys["prediction"] = np.repeat(rates, panel.horizon)
         return panel.keys.sort_index()
 
 

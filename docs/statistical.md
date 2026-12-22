@@ -33,6 +33,10 @@ windows are counts of observations. Set them to match the sampling rate.
 | `seasonal_mean`, `seasonal_trend` | Estimate a separate level or trend by position in a cycle of `period=7` |
 | `fft` | Extrapolate Fourier components with `harmonics=3` and optional linear detrending (`detrend=False`) |
 
+`naive` returns the last value exactly. Averages of equal values return
+that value too, so a price that did not move is forecast as unchanged and
+not as a tiny rise or fall.
+
 Smoothing parameters stay fixed across the backtest. To choose them on
 earlier dates and test on a later holdout, see [tuning](tuning.md).
 

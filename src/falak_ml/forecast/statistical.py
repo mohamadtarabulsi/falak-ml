@@ -78,7 +78,10 @@ def _moving_average(
     series = np.empty((len(values), window + horizon))
     series[:, :window] = values[:, -window:]
     for stop in range(window, window + horizon):
-        series[:, stop] = series[:, stop - window : stop].mean(axis=1)
+        recent = series[:, stop - window : stop]
+        # Averaging the changes keeps equal values exactly where they are.
+        changes = recent - recent[:, :1]
+        series[:, stop] = recent[:, 0] + changes.mean(axis=1)
     return series[:, window:]
 
 
@@ -94,9 +97,12 @@ def _phase_means(values: features.Array, period: int) -> features.Array:
     """Averages matching phases, including a partially observed final cycle."""
     cycles, tail = divmod(values.shape[1], period)
     end = cycles * period
-    totals = values[:, :end].reshape(len(values), cycles, period).sum(axis=1)
-    totals[:, :tail] += values[:, end:]
-    return totals / (cycles + (np.arange(period) < tail))
+    first = values[:, :period]
+    # Averaging the changes keeps equal values exactly where they are.
+    changes = values[:, :end].reshape(len(values), cycles, period)
+    totals = (changes - first[:, None]).sum(axis=1)
+    totals[:, :tail] += values[:, end:] - first[:, :tail]
+    return first + totals / (cycles + (np.arange(period) < tail))
 
 
 def _line(
@@ -195,8 +201,7 @@ class _Statistical:
     ) -> pd.DataFrame:
         """Normalizes each series independently before computing forecasts."""
         panel = features.target_panel(history, future, freq)
-        scale = np.max(np.abs(panel.targets), axis=1, keepdims=True)
-        scale[scale == 0] = 1
+        scale = features.exact_scale(panel.targets)
         values = panel.targets / scale
         if self.method == "fft":
             _require(values, 2)

@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import baselines
+from falak_ml.forecast import predictor as predictors
 from falak_ml.forecast import runner
 from falak_ml.forecast import statistical
 
@@ -210,3 +212,58 @@ def test_method_and_option_names() -> None:
 def test_unrepresentable_forecast() -> None:
     with pytest.raises(ValueError, match="nonfinite"):
         _predict("drift", [-1e308, 1e308], 1)
+
+
+def _prices(changes: float, seed: int = 7) -> np.ndarray:
+    """Simulates prices in cents that move on the given share of days."""
+    rng = np.random.default_rng(seed)
+    steps = rng.uniform(-0.2, 0.2, 300) * (rng.random(300) < changes)
+    return np.round(5000 * np.exp(steps.cumsum())) / 100
+
+
+@pytest.mark.parametrize(
+    ("method", "options"), [("naive", {}), ("moving_average", {"window": 1})]
+)
+def test_last_value_repeats_exactly(method: str, options: dict) -> None:
+    """Counts a roundoff in the repeated value as a predicted move."""
+    prices = _prices(1.0)
+    for stop in range(200, 300):
+        actual = _predict(method, prices[:stop], 3, **options)
+        assert actual.tolist() == [prices[stop - 1]] * 3
+
+
+def test_averages_of_equal_values_are_exact() -> None:
+    """Keeps a flat window or weekday at its value beside other levels."""
+    rng = np.random.default_rng(3)
+    for level in np.round(rng.uniform(1, 200, 100), 2):
+        recent = [level / 3, 250.01] + [level] * 7
+        assert _predict("moving_average", recent, 9).tolist() == [level] * 9
+        week = [level, level, 2 * level, 0.1 * level] * 5 + [level]
+        actual = _predict("seasonal_mean", week, 4, period=4)
+        assert actual.tolist() == [week[i % 4] for i in range(21, 25)]
+
+
+@pytest.mark.parametrize("method", sorted({*statistical.METHODS} - {"zero"}))
+def test_constant_series_stay_at_their_value(method: str) -> None:
+    for level in (19.99, 0.1, -7.77, 1234.56, 5e-324, 1.7e308):
+        assert _predict(method, [level] * 60, 3).tolist() == [level] * 3
+
+
+def test_direction_of_last_value_forecasts() -> None:
+    """Matches the seasonal model and a count made by hand."""
+    dates = pd.date_range("2025-01-01", periods=300)
+    prices = {f"shop {k}": _prices(0.2, seed=k) for k in range(4)}
+    data = pd.concat(
+        pd.DataFrame({"unique_id": name, "ds": dates, "y": values})
+        for name, values in prices.items()
+    )
+    models = {
+        "last": statistical.statistical_model("naive"),
+        "seasonal": baselines.seasonal(1),
+    }
+    predictor = predictors.Predictor(1).fit(data, models, windows=60)
+    board = predictor.leaderboard().set_index("model")
+    recent = np.array([values[-61:] for values in prices.values()])
+    misses = np.mean(recent[:, 1:] != recent[:, :-1])
+    assert board.at["last", "miss_rate"] == pytest.approx(misses)
+    assert board.at["last", "score"] == board.at["seasonal", "score"]
