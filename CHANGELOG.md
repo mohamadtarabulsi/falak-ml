@@ -53,6 +53,8 @@
 - falak-ml forecast now names the columns it found and says which to rename to
   ds and y.
 - A file at an http or https address can now be read without the cloud extra.
+- clean_data and the automatic report now point out a single value that is more
+  than 4 times any other value of its series. Nothing is changed.
 
 ## 0.7.0
 

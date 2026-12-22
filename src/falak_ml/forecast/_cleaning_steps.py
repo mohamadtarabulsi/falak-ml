@@ -194,6 +194,11 @@ def judge(work: Work, chosen: tuple[str, ...]) -> None:
     _blank(work, rules.stuck(values, groups), "stuck", chosen)
     if STOCK not in work.frame:
         _guess_empty(work, values, groups, nothing, chosen)
+    work.doubt(
+        rules.lone(np.where(slips != 0, np.nan, values), groups),
+        "{value:,.10g} on {start} is more than "
+        f"{rules.LONE} times any other value. Blank it if it is a mistake",
+    )
     _inputs(work, groups)
     _copies(work)
 

@@ -75,6 +75,7 @@ print(predictor.predict().head())
 | Zeros in a series that is hardly ever zero | Reported | `zeros` |
 | One value repeated far longer than usual | Reported | `stuck` |
 | A long run of zeros in a series that sells nearly every time | Reported | `stockouts` |
+| One value more than 4 times larger than any other of its series | Reported | |
 | Two series with the same latest 50 values | Reported | |
 | Values dated in the future | Reported | |
 | A code such as -999 in another column | Reported | |
@@ -130,6 +131,8 @@ A value is judged by the rows before it and at most three rows after it, so
 scores on past dates stay honest. Three steps do look at the whole file. The
 first rows of a series, 18 for monthly data, are judged together. A series with
 many suspected typos keeps them, because so many are unlikely to be mistakes. A change of unit is applied to all older rows.
+Reports that change nothing, such as the one on a single large value, may use
+every row.
 
 ## How well does it work?
 

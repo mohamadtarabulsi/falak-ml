@@ -15,6 +15,10 @@ import pandas as pd
 
 # Rows in a new unit before it counts as a change and not a slip.
 RUN = 4
+# How many times larger than any other a value has to be to need a look. Fewer
+# than 1 in 1,000 clean public series, whole or cut short, hold such a value.
+LONE = 4
+_ENOUGH = 10
 _WIDTH = 13
 _ROUNDS = 3
 _FEWEST = 30
@@ -228,6 +232,24 @@ def missing_codes(
         high = values > top + 2 * reach
         outside = high | (values < 0) & ((low >= 0) | (values < low - reach))
     return np.isinf(values) | (nines & outside)
+
+
+def lone(values: np.ndarray, groups: Groups) -> np.ndarray:
+    """Marks a value that is LONE times larger than any other of its series.
+
+    A yearly peak repeats and a promotion fills several rows, so both have
+    company. Series with negative values or mostly zeros are left alone. The
+    verdict uses the whole series, so it must never change a value.
+    """
+    seen = np.where(np.isfinite(values), values, np.nan)
+    by = pd.Series(seen).groupby(groups.codes, sort=False)
+    usual = (by.count() >= _ENOUGH) & (by.min() >= 0) & (by.median() > 0)
+    order = np.lexsort((np.nan_to_num(seen, nan=-np.inf), groups.codes))
+    last = np.cumsum(by.size()) - 1
+    top, second = order[last], order[last - 1]
+    mask = np.zeros(len(values), dtype=bool)
+    mask[top[usual & (seen[top] > LONE * seen[second])]] = True
+    return mask
 
 
 def _started(run: np.ndarray, verdict: np.ndarray) -> np.ndarray:

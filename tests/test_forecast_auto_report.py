@@ -206,3 +206,13 @@ def test_a_forecast_worse_than_the_average_says_so():
         "That is the same as repeating last week. The average of the past "
         f"misses by {less:.0%} less, so use that instead." in _words(result)
     )
+
+
+def test_a_lone_value_is_listed():
+    data = _around(100, season=30)
+    mistake = data["Store"].eq("s1") & data["Date"].eq("2026-03-10")
+    data.loc[mistake, "Sales"] = 1204
+    assert (
+        "s1: 1,204 on 2026-03-10 is more than 4 times any other value. "
+        "Blank it if it is a mistake" in _words(_run(data, 7))
+    )
