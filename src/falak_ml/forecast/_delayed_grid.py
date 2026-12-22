@@ -9,6 +9,7 @@ import pandas as pd
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _horizon_features
 from falak_ml.forecast import _input_scales as input_scales
+from falak_ml.forecast import _panel_numbers
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _staggered_training as training
@@ -62,6 +63,16 @@ class State:
     members: dict[int, FittedRegression]
 
 
+def _numbers(source: pd.DataFrame, held: pd.DataFrame) -> pd.DataFrame:
+    """Reads the text of a file as numbers, like the rows a fit holds."""
+    names = held.select_dtypes(float).columns.intersection(source.columns)
+    for name in names:
+        filled = source[name].notna() & source[name].ne("")
+        numbers = _panel_numbers.numeric_column(source.loc[filled, name])
+        source[name] = numbers.reindex(source.index)
+    return source
+
+
 def _released(data, origin, freq, previous, known):
     """Uses only dates to identify the released prefix before reading values.
 
@@ -82,6 +93,7 @@ def _released(data, origin, freq, previous, known):
         if not source["unique_id"].isin(previous.bridges.index).all():
             raise ValueError("Updates must use fitted IDs")
         held = previous.observations
+        source = _numbers(source, held)
         columns = held.columns.intersection(source.columns)
         # A file sent again repeats rows that the fit already holds.
         again = pd.MultiIndex.from_frame(source[columns]).isin(

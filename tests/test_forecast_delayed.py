@@ -178,6 +178,24 @@ def test_update_replays_contiguous_releases(tmp_path):
     pd.testing.assert_frame_equal(expected.predict(), reloaded.predict())
 
 
+def test_update_reads_numbers_in_a_file(tmp_path):
+    """The text of a CSV file counts as numbers, also for repeated rows."""
+    data = _history()
+    model = _recipe("direct")
+    want = fit_delayed(data, model, origin=_ORIGIN + _DAY).predict()
+    for rows in (data.iloc[[49]], data):
+        predictor = fit_delayed(data, model, origin=_ORIGIN)
+        rows.to_csv(tmp_path / "sales.csv", index=False)
+        predictor.update(tmp_path / "sales.csv", origin=_ORIGIN + _DAY)
+        pd.testing.assert_frame_equal(predictor.predict(), want)
+    (tmp_path / "sales.csv").write_text(
+        "unique_id,ds,y,available_at\na,2024-02-19,twelve,2024-02-20\n"
+    )
+    predictor = fit_delayed(data, model, origin=_ORIGIN)
+    with pytest.raises(ValueError, match="y requires .* not 'twelve'"):
+        predictor.update(tmp_path / "sales.csv", origin=_ORIGIN + _DAY)
+
+
 def test_invalid_history_or_issue():
     """Checks label release chronology, feature availability and calendars."""
     data = _history()
