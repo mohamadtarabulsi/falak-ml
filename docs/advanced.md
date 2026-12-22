@@ -51,7 +51,7 @@ Nothing is decided for you here. Still open:
   max_gap: Most missing periods in a row to fill in training
   cut_gaps: Whether to use only the rows after a longer gap, or else stop
   keep_ended: Whether to learn from series that stopped, or else leave them out
-  skip_closed: Whether to leave out weekdays on which a series usually has no value
+  skip_closed: Whether to leave out weekdays and hours at which a series usually has no value
   min_history: Rows that a series needs to join training
   metric: Error that ranks the models
   season: Rows per season, such as 7 for daily data
@@ -102,9 +102,11 @@ print(result.forecast.round(1).to_string(index=False))
 `preset` adds a whole [set of models](predictor-quality.md). `weights` fixes
 your own mix, such as `{"ridge": 0.7, "seasonal": 0.3}`.
 
-`skip_closed` is for shops that close on some weekdays. If a series had almost no
-value on Sundays in its last 12 weeks, its Sundays get no forecast, and the
-report says so. Set it to `False` to forecast every date.
+`skip_closed` is for shops that close on some weekdays or at night. If a series
+had almost no value on Sundays in its last 12 weeks, its Sundays get no forecast,
+and the report says so. Set it to `False` to forecast every date. As there is
+nothing to learn from, a closed day then gets about the value of the last open
+day.
 
 ## Leaks still raise a warning
 

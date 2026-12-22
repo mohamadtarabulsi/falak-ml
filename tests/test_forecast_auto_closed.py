@@ -22,7 +22,8 @@ _QUICK = {
 _SUNDAY = 6
 _NOTE = (
     "usually no value on Sundays, so these days get no forecast. Set "
-    "skip_closed to false to include them"
+    "skip_closed to false to include them. They then get about the value of "
+    "the last open day"
 )
 
 
@@ -209,7 +210,8 @@ def test_each_shop_skips_only_its_own_closed_days():
         "Center and Dock usually have no value on Sundays, so these days get "
         "no forecast",
         "East usually has no value on Mondays and Saturdays, so these days "
-        "get no forecast. Set skip_closed to false to include them",
+        "get no forecast. Set skip_closed to false to include them. They then "
+        "get about the value of the last open day",
     )
 
 

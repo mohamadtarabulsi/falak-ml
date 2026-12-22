@@ -87,7 +87,8 @@ sales-forecast/settings.json and pass it to advanced.
 - **What was done** gives each choice and its reason. Check that the date, the
   column to forecast and the series are what you meant.
 - **Left out** lists columns that did not help or that gave the answer away, and
-  weekdays on which a store is closed. `--set skip_closed=false` keeps those.
+  weekdays and hours at which a store is closed. `--set skip_closed=false` keeps
+  those, with about the value of the last open day.
 - **Please check** lists doubtful or missing values and failed checks. Look at
   these first. This list and the one above appear only when needed.
 

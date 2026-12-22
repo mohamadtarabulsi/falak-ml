@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _calendar_guess as calendar
+from falak_ml.forecast import _opening_times as opening
 from falak_ml.forecast._cleaning_work import day
 
 _SHORTEST_GAP = 3
@@ -49,9 +50,19 @@ def measure(data: pd.DataFrame, freq: str | int) -> Shape:
     return Shape(table, rows["ds"].max())
 
 
-def limit(season: int) -> int:
-    """Returns the longest pause worth filling with the last value."""
-    return max(_SHORTEST_GAP, season)
+def limit(freq: str | int, season: int, shut: pd.DataFrame) -> int:
+    """Returns the longest pause worth filling with earlier values.
+
+    It lasts a season or three periods, or three days of shorter ones, besides
+    the usual closing time.
+
+    Args:
+        freq: Calendar of the rows.
+        season: Periods in a season.
+        shut: Times without a value, made by closed.
+    """
+    daily = max(1, opening.times(freq) // 7)
+    return max(_SHORTEST_GAP * daily, season) + opening.longest(shut)
 
 
 def cut(

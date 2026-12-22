@@ -176,14 +176,16 @@ def history(plan: Plan, data: pd.DataFrame, published: bool) -> pd.DataFrame:
     freq = plan.values["freq"]
     period = 1 if isinstance(freq, int) else _predictor_presets.season(freq)
     season = plan.put("season", period, "the usual cycle of this calendar")
-    longest = plan.fixed.get("max_gap", _auto_history.limit(season))
+    shut = _auto_dates.closed(data, freq)
+    limit = _auto_history.limit(freq, season, shut)
+    longest = plan.fixed.get("max_gap", limit)
     if plan.put("cut_gaps", True, "a long pause says little about later"):
         data, _ = _auto_history.cut(data, freq, longest)
     shape = _auto_history.measure(data, freq)
     ended = shape.behind > longest
     # Keep the limit and not the gaps of today, as later tables have others.
     gap = max(longest, int(shape.table["pause"].max()))
-    plan.put("max_gap", gap, "shorter pauses take the last value before them")
+    plan.put("max_gap", gap, "shorter pauses take the values before them")
     reason = f"{int(ended.sum())} series stopped before {day(shape.last)}"
     if not ended.any():
         reason = "all series go on"

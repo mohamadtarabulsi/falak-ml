@@ -35,8 +35,8 @@ class AutoResult:
 
     Attributes:
         forecast: One row per series and date with forecast, low and high,
-            under the column names of the source. Weekdays on which a series
-            is closed have no row.
+            under the column names of the source. Weekdays and hours at
+            which a series is closed have no row.
         settings: Every setting. Save, edit and pass them to advanced.
         choices: The same settings as a table, with the reason for each.
         clean: The repaired rows, and a list of every change.
