@@ -27,6 +27,31 @@ def test_other_periods_are_not_a_day(freq):
     assert not _frequencies.daily(freq)
 
 
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("H", "h"),
+        ("15T", "15min"),
+        ("1D12H", "36h"),
+        ("M", "ME"),
+        ("Q-MAR", "QE-MAR"),
+        ("AS-JUL", "YS-JUL"),
+    ],
+)
+def test_a_model_saved_with_an_old_frequency_name_still_opens(old, new):
+    with pytest.warns(FutureWarning, match="pandas 3 reads"):
+        offset = _frequencies.rule(old)
+    assert offset == pd.tseries.frequencies.to_offset(new)
+
+
+@pytest.mark.parametrize("freq", ["D", "W-MON", "QS-APR", "2h", "-1h"])
+def test_current_frequency_names_give_no_warning(freq):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        offset = _frequencies.rule(freq)
+    assert offset == pd.tseries.frequencies.to_offset(freq)
+
+
 def test_calendar_columns_use_names_that_pandas_keeps():
     sales = pd.DataFrame({"ds": _DAYS, "y": 1.0})
     with warnings.catch_warnings():

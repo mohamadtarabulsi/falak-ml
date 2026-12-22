@@ -10,6 +10,7 @@ import binascii
 from collections import abc
 import functools
 import importlib
+import re
 from typing import Any
 import warnings
 import zlib
@@ -22,6 +23,29 @@ _DAY = 86_400_000_000_000
 _LIMIT = 1 << 27
 # Steps of a constant length in UTC. A Day stopped being a Tick in pandas 3.
 FIXED = (pd.offsets.Tick, pd.offsets.Day)
+# Names that pandas 3 no longer reads. Models saved earlier can hold them.
+_RENAMED = {
+    "H": "h",
+    "T": "min",
+    "S": "s",
+    "L": "ms",
+    "U": "us",
+    "N": "ns",
+    "BH": "bh",
+    "CBH": "cbh",
+    "SM": "SME",
+    "M": "ME",
+    "BM": "BME",
+    "CBM": "CBME",
+    "Q": "QE",
+    "BQ": "BQE",
+    "A": "YE",
+    "Y": "YE",
+    "BA": "BYE",
+    "BY": "BYE",
+    "AS": "YS",
+    "BAS": "BYS",
+}
 # New names of fields that pandas 3 no longer wants to be called by the old.
 _FIELDS = {
     "weekday": "day_of_week",
@@ -183,6 +207,17 @@ def rule(freq) -> pd.offsets.BaseOffset | None:
     """Returns the pandas offset for a frequency or a trading calendar."""
     if isinstance(freq, str) and freq.startswith(PREFIX):
         return _decode(str(freq))
+    if isinstance(freq, str):
+        # Leave anchors alone, such as the month in Q-MAR.
+        name = re.sub(
+            r"(?<![-A-Za-z])[A-Z]+(?![A-Za-z])",
+            lambda old: _RENAMED.get(old[0], old[0]),
+            freq,
+        )
+        if name != freq:
+            advice = f"pandas 3 reads {name!r} instead of {freq!r}"
+            warnings.warn(advice, FutureWarning, stacklevel=2)
+            freq = name
     return pd.tseries.frequencies.to_offset(freq)
 
 
