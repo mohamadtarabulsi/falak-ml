@@ -5,6 +5,8 @@ import numpy as np
 import pytest
 from sklearn import base, linear_model, preprocessing
 
+from falak_ml.forecast.polars_fitted import PolarsFitted
+from falak_ml.forecast.polars_preprocess import preprocess_polars
 from falak_ml.forecast.polars_run import fit_polars, polars_run
 
 pl = pytest.importorskip("polars")
@@ -273,3 +275,77 @@ def test_numeric_range():
     )
     with pytest.raises(ValueError, match="Inverse transform"):
         model.predict()
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"scale": "standard"},
+        {"scale": "robust"},
+        {"scale": "minmax"},
+        {"scale": "standard", "boxcox": True},
+        {"target_transforms": [("difference", 24), "standard"]},
+        {"scale": True, "differences": "auto", "season_length": 24},
+        {"global_transformer": preprocessing.PowerTransformer()},
+    ],
+)
+def test_row_order(options, tmp_path):
+    """Get equal bits from the same rows in any order, also once saved."""
+    levels = np.random.default_rng(4).lognormal(7, 1, size=(3, 200))
+    data = {
+        "unique_id": np.repeat(["a", "b", "c"], 200).tolist(),
+        "ds": np.tile(np.arange(200), 3),
+        "y": levels.ravel(),
+    }
+    # Polars does not know that this table is in order. A sort marks it.
+    plain = pl.DataFrame(data)
+    ordered = plain.sort("unique_id", "ds")
+    layouts = {
+        "marked": ordered,
+        "reversed": plain.reverse(),
+        "shuffled": plain.sample(fraction=1, shuffle=True, seed=1),
+        "chunks": pl.concat([plain[:77], plain[77:]], rechunk=False),
+        "lazy": ordered.lazy(),
+    }
+    options = {"freq": 1, "horizon": 1, "lags": [1], **options}
+    expected = preprocess_polars(plain, **options).to_frame()
+    for name, layout in layouts.items():
+        actual = preprocess_polars(layout, **options).to_frame()
+        assert actual.equals(expected), name
+    fitted = fit_polars(ordered, **options)
+    fitted.save(tmp_path / "model")
+    restored = PolarsFitted.load(tmp_path / "model", trusted=True)
+    assert restored.predict().equals(fitted.predict())
+
+
+def test_row_order_at_the_difference_rule():
+    """Choose the same differences where the last digit of a sum decides."""
+    walk, noise = np.random.default_rng(0).normal(size=(2, 200))
+    walk = walk.cumsum()
+
+    def pick(level, marked=False):
+        data = pl.DataFrame(
+            {
+                "unique_id": ["a"] * 200,
+                "ds": np.arange(200),
+                "y": walk + level * noise,
+            }
+        )
+        return preprocess_polars(
+            data.sort("unique_id", "ds") if marked else data,
+            freq=1,
+            horizon=1,
+            lags=[1],
+            differences="auto",
+        ).to_frame()
+
+    # With more noise a difference stops helping. Find the exact level.
+    low, high = 0.0, 50.0
+    while low < (middle := (low + high) / 2) < high:
+        if pick(middle).height == 198:
+            low = middle
+        else:
+            high = middle
+    for level, height in ((low, 198), (high, 199)):
+        assert pick(level).height == height
+        assert pick(level, marked=True).equals(pick(level))

@@ -238,7 +238,8 @@ predictions from all members to update group features together.
   Numbers can be integers, floats, Decimals or text.
   Series can start on different dates. Each needs an unbroken history
   through the same final date and enough history for every forecast
-  origin and requested feature. IDs become strings.
+  origin and requested feature. IDs become strings. Rows can come in any
+  order. The order never changes a forecast.
   CSV input preserves leading zeros. Only future rows can have null targets.
 - For dates, use Polars Date, Datetime or ISO dates and timestamps. Outputs use UTC
   timestamps without a timezone at nanosecond resolution. The default

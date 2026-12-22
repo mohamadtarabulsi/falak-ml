@@ -19,6 +19,9 @@
 - Corrected line links and descriptions of changes in THIRD_PARTY_NOTICES.md.
   The guides now say which kinds of interpolation resample offers and that a
   training budget draws rows from the whole history.
+- Polars forecasts no longer depend on the order of the rows. With
+  scale="standard" or Box-Cox, sorted and shuffled copies of the same table
+  could give LightGBM different splits and different forecasts.
 
 ## 0.7.0
 
