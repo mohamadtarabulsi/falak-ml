@@ -68,7 +68,7 @@ and arguments. Always give the full path. Repeat `--folder` for more folders.
 | "What is in sales.xlsx, and is anything wrong with it?" | `look_at_file` |
 | "Can next month's sales be forecast at all?" | `can_predict` |
 | "Forecast the next three months for each store." | `forecast_file` |
-| "New rows came in. Do the same forecast again." | `forecast_with_settings` |
+| "New rows came in. Same forecast again, for 4 weeks." | `forecast_with_settings` |
 | "Which customers will leave? The new ones are in the sheet Open." | `predict_column` |
 | "How good was the plan in plan.xlsx?" | `check_forecast` |
 | "Explain that report. Show me the rows for the airport." | `open_result` |
@@ -87,8 +87,8 @@ value and the settings. A good answer tells you:
   say so and ask again.
 - **The error on past dates, beside a simple guess.** "Missed by 8%, which is
   27% less than repeating last week." If Falak did not beat the simple guess,
-  use the simple guess.
-- **A range.** About 8 of 10 real values should land in it.
+  use the simple guess. The same goes for the average of the past.
+- **A range.** About 8 of 10 real values should land in it, date by date.
 
 [Read the report](auto.md#read-the-report) explains each line. If a number of
 the assistant isn't in the folder, trust the folder.
