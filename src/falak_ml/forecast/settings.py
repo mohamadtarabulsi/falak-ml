@@ -10,9 +10,19 @@ import types
 import typing
 from typing import Any
 
+from falak_ml.forecast import _auto_horizon
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _remote
 
 _VERSION = 1
+_CALENDARS = {
+    "hourly": "h",
+    "daily": "D",
+    "weekly": "W-SUN",
+    "monthly": "MS",
+    "quarterly": "QS",
+    "yearly": "YS",
+}
 
 
 def _said(help_text: str) -> Any:
@@ -145,11 +155,35 @@ class Settings:
         return read(body)
 
 
+def plain(values: abc.Mapping[str, Any]) -> dict[str, Any]:
+    """Reads values the way people write them.
+
+    A calendar can be a word such as weekly, and a list with one name can be
+    the name alone.
+    """
+    values = dict(values)
+    if isinstance(freq := values.get("freq"), str):
+        values["freq"] = _CALENDARS.get(freq.strip().lower(), freq)
+    for name, hint in typing.get_type_hints(Settings).items():
+        if hint == list[str] and isinstance(values.get(name), str):
+            values[name] = [values[name]]
+    return values
+
+
+def _is_calendar(freq: str | int) -> bool:
+    """Tells whether pandas or this package knows a calendar."""
+    try:
+        return isinstance(freq, int) or bool(_frequencies.rule(freq))
+    except ValueError:
+        return False
+
+
 def check(values: abc.Mapping[str, Any]) -> None:
-    """Explains a value of the wrong type."""
+    """Explains a value of the wrong type and an unknown calendar."""
     hints = typing.get_type_hints(Settings)
     for name, value in values.items():
-        if not _fits(value, hints[name]):
+        fits = _fits(value, hints[name])
+        if not fits or (name == "freq" and not _is_calendar(value)):
             said = Settings.__dataclass_fields__[name].metadata["help"]
             raise ValueError(f"{name} cannot be {value!r}. {said}")
 
@@ -172,15 +206,17 @@ def missing(values: abc.Mapping[str, Any]) -> str:
 
 
 def read(values: "Settings | abc.Mapping[str, Any]") -> Settings:
-    """Checks a mapping of settings.
+    """Checks a mapping of settings, whose horizon may be a time.
 
     Raises:
-        ValueError: If settings are missing or unknown.
+        ValueError: If settings are missing, unknown or of the wrong type.
     """
     if isinstance(values, Settings):
         return values
-    values = {k: v for k, v in values.items() if k != "version"}
+    values = plain({k: v for k, v in values.items() if k != "version"})
     problems = missing(values)
     if problems:
         raise ValueError(problems)
-    return Settings(**values)
+    check({"freq": values["freq"]})
+    horizon = _auto_horizon.lasting(values["horizon"], values["freq"])
+    return Settings(**{**values, "horizon": horizon})

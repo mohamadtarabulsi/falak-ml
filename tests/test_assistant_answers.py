@@ -49,3 +49,13 @@ def test_a_renamed_column_can_be_passed_as_it_was_shown(run, tmp_path):
     changes = {"date": "day of sale"}
     found = _again(run, tmp_path, path, changes=changes)["from_file"]
     assert "- Dates: Day of sale (you chose it)" in found["report"]
+
+
+def test_both_tools_take_another_horizon_in_words(run, tmp_path):
+    changes = {"horizon": "2 weeks"}
+    again = _again(run, tmp_path, changes=changes)["from_file"]
+    first = work.forecast(
+        tmp_path, work.sales(), changes={**work.QUICK, **changes}
+    )["from_file"]
+    assert first["report"].startswith("Sales, 2026-05-01 to 2026-05-14")
+    assert again["forecast"] == first["forecast"]

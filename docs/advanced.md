@@ -148,6 +148,10 @@ print(width > (result.forecast["high"] - result.forecast["low"]).mean())
 True
 ```
 
+`horizon="4 weeks"` makes the same forecast for a longer time. The past dates to
+test on are then chosen again, as a longer horizon leaves room for fewer. For
+another calendar, start again with `auto` and `change={"freq": "weekly"}`.
+
 The file works in a terminal too, and the results go to a new folder. For this
 table, first run `sales.to_csv("sales.csv", index=False)` in Python:
 

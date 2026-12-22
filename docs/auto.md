@@ -134,10 +134,11 @@ Replace any other setting with `--set`, for example for wider ranges:
 falak-ml auto sales.csv --horizon "1 week" --set level=0.95 --output wide
 ```
 
-In Python, pass `change={"level": 0.95}`. `--quality fast` takes less time and
-`--quality best` looks longer. If the `chronos` extra is installed, `auto`
-downloads a pretrained model. `--no-pretrained` (`pretrained=False` in Python)
-leaves it out.
+In Python, pass `change={"level": 0.95}`. `--set freq=weekly` turns daily rows
+into one value per week, and `freq=monthly` into one per month. `--quality fast`
+takes less time and `--quality best` looks longer. If the `chronos` extra is
+installed, `auto` downloads a pretrained model. `--no-pretrained`
+(`pretrained=False` in Python) leaves it out.
 
 ## Run saved settings again
 

@@ -14,13 +14,17 @@ from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _auto_report
 from falak_ml.forecast import _auto_trials
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _pretrained_presets
 from falak_ml.forecast import _progress
 from falak_ml.forecast import trust
 from falak_ml.forecast.cleaning import CleanData
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.predictor import Predictor
-from falak_ml.forecast.settings import check, read, Settings
+from falak_ml.forecast.settings import check, plain, read, Settings
+
+# Settings that depend on the horizon and the length of the history.
+_TESTS = ("windows", "calibration_windows", "min_history")
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -149,7 +153,8 @@ def auto(
         pretrained: Whether to use a downloaded model. By default it is used
             if the chronos extra is installed.
         change: Settings to use in place of the automatic choice, such as
-            {"combine": "mean", "level": 0.9}.
+            {"combine": "mean", "level": 0.9}, or {"freq": "weekly"} for one
+            value per week.
         progress: Whether to tell on stderr what is running, or a function
             that takes each message.
 
@@ -163,13 +168,14 @@ def auto(
     if quality not in _auto_plan.PRESETS:
         choices = tuple(_auto_plan.PRESETS)
         raise ValueError(f"quality accepts {choices}, not {quality!r}")
-    change = dict(change or {})
+    change = plain(change or {})
     unknown = change.keys() - Settings.__dataclass_fields__.keys()
     if unknown:
         raise ValueError(
             f"Unknown settings {sorted(unknown)}. Choose from "
             f"{list(Settings.__dataclass_fields__)}"
         )
+    horizon = change.pop("horizon", horizon)
     check(change)
     if pretrained is None:
         pretrained = _pretrained_presets.available()
@@ -216,6 +222,30 @@ def _choose(
     return _finish(prepared, settings, plan.table(settings), notes)
 
 
+def _check_calendar(old: Settings, new: Settings, change) -> None:
+    """Refuses a calendar that the other settings were not made for."""
+    others = {"horizon", "season", "combine"}
+    if old.freq == new.freq or others <= change.keys():
+        return
+    if _frequencies.rule(old.freq) != _frequencies.rule(new.freq):
+        raise ValueError(
+            f"These settings are for the calendar {old.freq}. For {new.freq}, "
+            "start again with an automatic forecast, or change horizon, season "
+            "and combine as well"
+        )
+
+
+def _tested(
+    source: pd.DataFrame, settings: Settings, change: abc.Mapping[str, Any]
+) -> Settings:
+    """Chooses the past dates to test on that suit another horizon."""
+    fixed = {name: change[name] for name in _TESTS if name in change}
+    plan = _auto_plan.Plan(dataclasses.asdict(settings), fixed=fixed)
+    settings = dataclasses.replace(settings, min_history=0)
+    _auto_plan.tests(plan, engine.prepare(source, settings).history)
+    return plan.settings()
+
+
 def advanced(
     data: DataSource,
     settings: Settings | abc.Mapping[str, Any] | str | os.PathLike[str],
@@ -226,14 +256,16 @@ def advanced(
     """Forecasts a table with settings that are all yours.
 
     Nothing is chosen for you. Leaks and other problems still show up as
-    warnings and in the trust report.
+    warnings and in the trust report. Another horizon for saved settings also
+    changes the past dates to test on, unless you pass those, too.
 
     Args:
         data: File or table in any form that read_data accepts.
         settings: Settings, a mapping, or a file written by Settings.save.
         progress: Whether to tell on stderr what is running, or a function
             that takes each message.
-        **change: Settings that replace those in the first argument.
+        **change: Settings that replace those in the first argument. The
+            horizon can be a time such as "4 weeks".
 
     Returns:
         The same kind of result as auto.
@@ -241,21 +273,28 @@ def advanced(
     Raises:
         ValueError: If a setting is missing. The message explains each one.
     """
-    reason = "you chose it"
+    reason, start = "you chose it", settings
     if isinstance(settings, (str, os.PathLike)):
-        settings, reason = Settings.load(settings), "from the saved settings"
+        start, reason = Settings.load(settings), "from the saved settings"
     elif not isinstance(settings, Settings):
-        settings = {**settings, **change}
-    settings = read(settings)
-    settings = read({**dataclasses.asdict(settings), **change})
-    choices = pd.DataFrame(
-        [
-            (name, value, "you chose it" if name in change else reason)
-            for name, value in dataclasses.asdict(settings).items()
-        ],
-        columns=["setting", "value", "reason"],
-    )
+        start = read({**settings, **change})
+    settings = read({**dataclasses.asdict(start), **change})
+    _check_calendar(start, settings, change)
+    reasons = dict.fromkeys(dataclasses.asdict(settings), reason)
     with _progress.shown(progress):
         _progress.say("Reading the table")
-        prepared = engine.prepare(data, settings)
+        source = read_data(data)
+        if settings.horizon != start.horizon:
+            settings = _tested(source, settings, change)
+            again = "chosen again for the new horizon"
+            reasons |= dict.fromkeys(_TESTS, again)
+        reasons |= dict.fromkeys(change, "you chose it")
+        choices = pd.DataFrame(
+            [
+                (name, value, reasons[name])
+                for name, value in dataclasses.asdict(settings).items()
+            ],
+            columns=["setting", "value", "reason"],
+        )
+        prepared = engine.prepare(source, settings)
         return _finish(prepared, settings, choices, ())

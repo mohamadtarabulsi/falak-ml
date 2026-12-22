@@ -99,7 +99,9 @@ def count(
 
 
 def lasting(
-    horizon: int | str, freq: str | int, last: pd.Timestamp | int
+    horizon: int | str,
+    freq: str | int,
+    last: pd.Timestamp | int | None = None,
 ) -> int | str:
     """Returns the horizon to save, so that it means the same in a later run.
 
