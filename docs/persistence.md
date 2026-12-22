@@ -224,8 +224,9 @@ call `fit_regression` again with the training data.
 ## Reload an ensemble
 
 A [Predictor](predictor.md) stores each member's training options alongside
-its fitted state. Use the same `history` as above to save the ensemble,
-restore it, then refit using the latest observations.
+its fitted state. Use `history` and `latest` from the first example on this
+page to save the ensemble, restore it, then refit using the latest
+observations.
 
 ```python
 models = {
