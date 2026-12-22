@@ -8,8 +8,9 @@ import pandas as pd
 import pytest
 from sklearn import base
 
-from falak_ml.forecast import lag_transforms as lt
+from falak_ml.forecast import lag_transforms as lt, polars_lags
 from falak_ml.forecast.lags import lag_features
+from falak_ml.forecast.polars_preprocess import preprocess_polars
 from falak_ml.forecast.polars_run import fit_polars, polars_run
 
 pl = pytest.importorskip("polars")
@@ -80,6 +81,76 @@ def test_training_parity():
     table = pd.concat(rows)
     np.testing.assert_allclose(actual.inputs_, table.iloc[:, :-1], atol=1e-11)
     np.testing.assert_allclose(actual.targets_, table["y"])
+
+
+@pytest.mark.parametrize(
+    "ids, release, expected",
+    [
+        ("aaa", [1, 2, 3], True),
+        ("aaa", [1, 2, None], True),
+        ("aabb", [1, None, 1, None], True),
+        ("aaa", [1, 3, None], False),
+        ("aaa", [1, None, 3], False),
+        ("aabb", [2, None, 1, None], False),
+    ],
+)
+def test_late_labels_are_found(ids, release, expected):
+    """Only the empty row that ends a series may have no release."""
+    frame = pl.DataFrame(
+        {
+            "unique_id": list(ids),
+            "step": [ids[:i].count(key) for i, key in enumerate(ids)],
+            "release": release,
+        }
+    )
+    # pylint: disable-next=protected-access
+    assert polars_lags._on_time(frame) is expected
+
+
+def test_shifts_stop_at_the_start_of_a_series():
+    """The first rows of a series see nothing of the series above them."""
+    data = _data(12).with_columns(available_at=pl.col("ds"))
+    rows = preprocess_polars(
+        data, horizon=1, freq=1, lags=(3,), rolling=(2,), statistics=("max",)
+    ).to_frame()
+    y = {(key, day): value for key, day, value, _ in data.rows()}
+    expected = [
+        (key, day, y[key, day - 3], max(y[key, day - 1], y[key, day - 2]))
+        for key, day in y
+        if (key, day - 3) in y
+    ]
+    actual = rows.select("unique_id", "ds", "lag3", "rolling_max_2").rows()
+    assert actual == expected
+
+
+def test_release_checks_run_only_for_late_labels(monkeypatch):
+    """Without late labels, the checks change no bit and are left out."""
+    checks = []
+    shared = polars_lags._Windows  # pylint: disable=protected-access
+    original = shared.table
+
+    def table(windows, frame):
+        checks.append(sum(name.startswith("_late") for name in windows.scores))
+        return original(windows, frame)
+
+    monkeypatch.setattr(shared, "table", table)
+    options = dict(
+        horizon=1,
+        freq=1,
+        lags=(1, 3),
+        rolling=(2, 5),
+        seasonal=((3, 2),),
+        expanding=True,
+        quantiles=(0.3,),
+        lag_transforms={2: [lt.RollingStd(4, min_samples=2)]},
+    )
+    data = _data(30).with_columns(available_at=pl.col("ds"))
+    quick = preprocess_polars(data, **options).to_frame()
+    assert set(checks) == {0}
+    monkeypatch.setattr(polars_lags, "_on_time", lambda _: False)
+    slow = preprocess_polars(data, **options).to_frame()
+    assert checks[-1] > 0
+    assert quick.height and quick.equals(slow)
 
 
 @pytest.mark.parametrize("strategy", ["direct", "recursive", "stacked"])

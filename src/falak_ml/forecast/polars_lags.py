@@ -14,54 +14,44 @@ if TYPE_CHECKING:
     import polars as pl
 
 
+def _blocks(frame: pl.DataFrame) -> pl.DataFrame:
+    """Number the series, so that each window reads one run of rows."""
+    engine = _library("polars")
+    # Rows arrive sorted by series and step. Windows over a sorted integer
+    # skip the lookup of every row's label.
+    return frame.select(
+        "step",
+        "release",
+        "y",
+        unique_id=engine.col("unique_id").rle_id().set_sorted(),
+    )
+
+
+def _on_time(frame: pl.DataFrame) -> bool:
+    """Whether every label was published before the following step."""
+    engine = _library("polars")
+    key = engine.col("unique_id")
+    release = engine.col("release")
+    # Only the forecast slot that ends a series has no release.
+    slot = release.is_null() & (key != key.shift(-1)).fill_null(True)
+    ready = (release == engine.col("step") + 1).fill_null(False)
+    return frame.select((ready | slot).all()).item()
+
+
+def earlier(values: pl.Expr, age: int) -> pl.Expr:
+    """Read a value age rows above, or null above the start of a series."""
+    engine = _library("polars")
+    key = engine.col("unique_id")
+    return engine.when(key == key.shift(age)).then(values.shift(age))
+
+
 def _lag(size: int, lag: int) -> pl.Expr:
     """Shift only within a series, masking still-unpublished values."""
     engine = _library("polars")
     if lag >= size:
         return engine.lit(None, dtype=engine.Float64)
-    source = engine.col("y")
     ready = engine.col("release") <= engine.col("step") + lag
-    source = engine.when(ready).then(source)
-    return source.shift(lag).over("unique_id")
-
-
-def _rolling(
-    size: int,
-    window: columnar_spec.Window,
-    statistics: tuple[str, ...],
-) -> abc.Iterator[pl.Expr]:
-    """Group seasonal windows by both series and cycle position."""
-    engine = _library("polars")
-    if window.span >= size:
-        for stat in statistics:
-            yield engine.lit(None, dtype=engine.Float64).alias(
-                window.name(stat)
-            )
-        return
-    step = engine.col("step")
-    groups = [engine.col("unique_id")]
-    if window.period > 1:
-        groups.append(step % window.period)
-    source = engine.col("y")
-    release = engine.col("release")
-    ready = release.rolling_max(window.length).shift(window.offset) <= step
-    # A value published only after leaving a window must never enter
-    # the running sum, even for an earlier row that gets masked.
-    source = (
-        engine.when(release <= step + window.span).then(source).otherwise(0.0)
-    )
-    for stat in statistics:
-        if stat.startswith("q"):
-            score = source.rolling_quantile(
-                float(stat[1:]),
-                interpolation="linear",
-                window_size=window.length,
-            )
-        else:
-            score = getattr(source, f"rolling_{stat}")(window.length)
-        result = score.shift(window.offset)
-        result = engine.when(ready).then(result)
-        yield result.over(groups).alias(window.name(stat))
+    return earlier(engine.when(ready).then(engine.col("y")), lag)
 
 
 def _prefix_std(source: pl.Expr, count: pl.Expr) -> pl.Expr:
@@ -94,41 +84,74 @@ def _prefix(source: pl.Expr, spec: lag_plan.Window, size: int) -> pl.Expr:
     return getattr(source, f"cum_{stat}")()
 
 
-def _window(size: int, spec: lag_plan.Window, age: int) -> pl.Expr:
-    """Aggregate in seasonal phases, then shift by age in original periods."""
-    engine = _library("polars")
-    if age + (spec.minimum - 1) * spec.period >= size:
-        return engine.lit(None, engine.Float64)
-    step = engine.col("step")
-    release = engine.col("release")
-    source = engine.col("y")
-    keys = [engine.col("unique_id")]
-    if spec.period > 1:
-        keys.append(step % min(size, spec.period))
-    if spec.width is None:
-        latest = release.cum_max()
-        score = _prefix(source, spec, size)
-    else:
-        width = min(size, spec.width)
-        latest = release.rolling_max(width, min_samples=spec.minimum)
-        # Exclude observations that will expire before publication even
-        # from intermediate sums. Their magnitude cannot affect rounding.
-        span = min(size, age + (width - 1) * spec.period)
-        source = engine.when(release <= step + span).then(source).otherwise(0.0)
-        stat = spec.statistic
-        if stat.startswith("q"):
-            score = source.rolling_quantile(
-                float(stat[1:]),
-                interpolation="linear",
-                window_size=width,
-                min_samples=spec.minimum,
-            )
+def _fixed(source: pl.Expr, spec: lag_plan.Window, width: int) -> pl.Expr:
+    """Aggregate the last rows of a series or of one seasonal phase."""
+    stat = spec.statistic
+    if stat.startswith("q"):
+        return source.rolling_quantile(
+            float(stat[1:]),
+            interpolation="linear",
+            window_size=width,
+            min_samples=spec.minimum,
+        )
+    return getattr(source, f"rolling_{stat}")(width, min_samples=spec.minimum)
+
+
+@dataclasses.dataclass
+class _Windows:
+    """Share the inputs and release checks of windows on one panel."""
+
+    size: int
+    on_time: bool
+    inputs: dict[str, pl.Expr] = dataclasses.field(default_factory=dict)
+    scores: dict[str, pl.Expr] = dataclasses.field(default_factory=dict)
+    outputs: dict[str, pl.Expr] = dataclasses.field(default_factory=dict)
+
+    def add(self, name: str, spec: lag_plan.Window, age: int) -> None:
+        """Aggregate in seasonal phases, then shift by age in periods."""
+        engine = _library("polars")
+        size = self.size
+        if age + (spec.minimum - 1) * spec.period >= size:
+            self.outputs[name] = engine.lit(None, engine.Float64)
+            return
+        step = engine.col("step")
+        release = engine.col("release")
+        keys = ["unique_id"]
+        if spec.period > 1:
+            keys.append(f"_phase{spec.period}")
+            self.inputs[keys[1]] = step % min(size, spec.period)
+        if spec.width is None:
+            latest = release.cum_max()
+            score = _prefix(engine.col("y"), spec, size)
         else:
-            score = getattr(source, f"rolling_{stat}")(
-                width, min_samples=spec.minimum
+            width = min(size, spec.width)
+            latest = release.rolling_max(width, min_samples=spec.minimum)
+            # Exclude observations that will expire before publication even
+            # from intermediate sums. Their magnitude cannot affect rounding.
+            span = min(size, age + (width - 1) * spec.period)
+            self.inputs[f"_source{span}"] = (
+                engine.when(release <= step + span)
+                .then(engine.col("y"))
+                .otherwise(0.0)
             )
-    ready = latest <= step + age
-    return engine.when(ready).then(score).over(keys)
+            score = _fixed(engine.col(f"_source{span}"), spec, width)
+        self.scores[name] = score.over(keys)
+        value = engine.col(name)
+        if not self.on_time:
+            check = f"_latest{spec.period}_{spec.width}_{spec.minimum}"
+            self.scores[check] = latest.over(keys)
+            value = engine.when(engine.col(check) <= step + age).then(value)
+        self.outputs[name] = earlier(value, age)
+
+    def table(self, frame: pl.DataFrame) -> pl.DataFrame:
+        """Evaluate the shared columns before the windows that read them."""
+        # Older Polars versions reject a window inside another window.
+        if self.inputs:
+            frame = frame.with_columns(**self.inputs)
+        if self.scores:
+            frame = frame.with_columns(**self.scores)
+        # The key keeps every row when all outputs are missing constants.
+        return frame.select("unique_id", **self.outputs).drop("unique_id")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -166,41 +189,41 @@ class Lags:
             names.append("ewm_mean")
         return (*names, *self.transforms.outputs)
 
+    @property
+    def points(self) -> tuple[int, ...]:
+        """List requested lags and those that only feed a combination."""
+        return (*self.spec.lags, *sorted(self.transforms.points))
+
+    def requests(self) -> abc.Iterator[tuple[lag_plan.Window, str, int]]:
+        """Describe every window with its column name and age in periods."""
+        spec = self.spec
+        for window in spec.windows:
+            for stat in spec.fixed:
+                request = lag_plan.Window(
+                    stat, window.period, window.length, window.length
+                )
+                age = window.offset * window.period
+                yield request, window.name(stat), age
+        for stat in spec.prefix:
+            yield lag_plan.Window(stat), f"expanding_{stat}", spec.offset
+        if spec.ewm is not None:
+            smooth = lag_plan.Window("mean", alpha=float(spec.ewm))
+            yield smooth, "ewm_mean", spec.offset
+        for window, names in self.transforms.windows.items():
+            for name, age in names.items():
+                yield window, name, age
+
     def features(self, frame: pl.DataFrame, size: int) -> pl.DataFrame:
         """Build the visible inputs before row-local combinations."""
-        spec = self.spec
-        transforms = self.transforms
-        expressions = [
-            _lag(size, lag).alias(f"lag{lag}")
-            for lag in (*spec.lags, *sorted(transforms.points))
-        ]
-        for window in spec.windows:
-            expressions.extend(_rolling(size, window, spec.fixed))
-        shifts = {}
-        for stat in spec.prefix:
-            score = _window(size, lag_plan.Window(stat), spec.offset)
-            shifts[f"expanding_{stat}"] = spec.offset
-            expressions.append(score.alias(f"expanding_{stat}"))
-        if spec.ewm is not None:
-            shifts["ewm_mean"] = spec.offset
-            smooth = lag_plan.Window("mean", alpha=float(spec.ewm))
-            expressions.append(
-                _window(size, smooth, spec.offset).alias("ewm_mean")
-            )
-        for window, requests in transforms.windows.items():
-            for name, age in requests.items():
-                shifts[name] = age
-                expressions.append(_window(size, window, age).alias(name))
-        # Separate windows and shifts for Polars versions without nested
-        # windows. Seasonal groups differ from the final shift groups.
         engine = _library("polars")
-        values = frame.select("unique_id", *expressions)
-        if shifts:
-            values = values.with_columns(
-                engine.col(name).shift(min(size, age)).over("unique_id")
-                for name, age in shifts.items()
-            )
-        values = values.drop("unique_id")
+        transforms = self.transforms
+        frame = _blocks(frame)
+        windows = _Windows(size, _on_time(frame))
+        for lag in self.points:
+            windows.outputs[f"lag{lag}"] = _lag(size, lag)
+        for window, name, age in self.requests():
+            windows.add(name, window, age)
+        values = windows.table(frame)
         if self.custom:
             extra = [request.evaluate(frame) for request in self.custom]
             values = (

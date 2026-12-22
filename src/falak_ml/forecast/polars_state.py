@@ -19,6 +19,7 @@ from falak_ml.forecast import (
     polars_grid,
     polars_group,
     polars_input,
+    polars_lags,
     polars_targets,
 )
 from falak_ml.forecast.data import _library
@@ -163,7 +164,7 @@ class Plan:
             if key in self.fields.past and not self.targets.differences:
                 ready = engine.col("release") <= engine.col("step") + 1
                 source = engine.when(ready).then(source)
-            expressions.append(source.shift(1).over("unique_id").alias(key))
+            expressions.append(polars_lags.earlier(source, 1).alias(key))
         features = frame.select(*_KEYS, "step", *expressions).hstack(lags)
         values = engine.exclude(*_KEYS, "step")
         if features.width > 3 and not all(

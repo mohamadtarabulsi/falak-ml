@@ -59,8 +59,10 @@ class Pool:
         engine = _library("polars")
         if self.groups:
             # Fill group labels on prediction slots without looking ahead.
+            labels = [engine.col(name) for name in self.groups]
             frame = frame.with_columns(
-                engine.col(*self.groups).forward_fill().over("unique_id")
+                engine.coalesce(label, polars_lags.earlier(label, 1))
+                for label in labels
             )
             key = engine.struct(*self.groups)
         else:
