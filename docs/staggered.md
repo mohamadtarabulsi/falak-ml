@@ -57,8 +57,8 @@ Stacked models share one estimator across the required leads. There must be
 at least one eligible training example per fitted lead across the pool.
 Every requesting ID needs enough observations for its own lag features.
 
-To pool windows with a [neural model](neural-panel.md), install the
-`neural` extra and use the same calls. Each fit needs at least
+To pool windows with a [neural model](neural-panel.md), [install
+PyTorch](neural.md) and use the same calls. Each fit needs at least
 `context + block_size` released rows per participating series. Models
 with internal validation require a common training end at each fit.
 Leave `validation_windows=0` for different training ends.
