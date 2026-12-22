@@ -85,7 +85,7 @@ table-models = [
 ]
 recommend = ["falak-ml[forecast]", "implicit>=0.7.2,<0.8"]
 recommend-order = ["falak-ml[forecast]", "torch>=2.6,<3"]
-images = ["falak-ml[tables]", "timm>=1.0.20,<2", "pillow>=10"]
+images = ["falak-ml[tables]", "timm>=1.0.20,<2", "torchvision>=0.21,<1", "pillow>=10"]
 documents = ["falak-ml[tables]", "model2vec>=0.6,<1", "pypdf>=5,<8"]
 sentences = ["falak-ml[documents]", "sentence-transformers>=5,<7"]
 cloud = ["falak-ml[forecast]", "fsspec>=2024.6"]
@@ -126,6 +126,7 @@ neural = [
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
