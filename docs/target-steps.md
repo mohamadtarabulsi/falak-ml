@@ -83,5 +83,7 @@ Differences are supported for points and complete sample paths.
 `steps` replaces the built-in local options such as `differences`, `log1p`
 and `scale`. For example, `steps=[1, 7]` is equivalent to
 `differences=(1, 7)`. Integer-only sequences use the existing portable
-archive format. Local estimator objects are limited to in-memory pandas
-forecasts. Portable archives and distributed execution reject these steps.
+archive format. A model with estimator steps is saved as [Python
+objects](persistence.md#save-any-model), so load it with `trusted=True`.
+Saving with `data_only=True` rejects these steps. Distributed training offers
+[its own transforms](distributed-transforms.md).

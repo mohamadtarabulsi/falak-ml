@@ -136,6 +136,22 @@ def test_refuse_application_functions_without_replacing_archive(tmp_path):
     assert first == forecast.FittedEncoder.load(path)
 
 
+def test_own_function_needs_a_trusted_load(tmp_path):
+    """An encoder with a user's function returns as Python objects."""
+    data = _calendar()
+    fitted = forecast.SequentialEncoder(
+        custom={"holiday": lambda date: date.day == 1}
+    ).fit(data)
+    path = tmp_path / "own"
+    fitted.save(path)
+    with pytest.raises(ValueError, match="trusted=True"):
+        forecast.FittedEncoder.load(path)
+    restored = forecast.FittedEncoder.load(path, trusted=True)
+    pd.testing.assert_frame_equal(
+        restored.transform(data), fitted.transform(data)
+    )
+
+
 def test_destination_failure_cleans_temporary_file(tmp_path):
     """A failed rename preserves earlier files and removes its partial copy."""
     directory = tmp_path / "unwritable"

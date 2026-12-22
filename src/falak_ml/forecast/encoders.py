@@ -139,10 +139,12 @@ class FittedEncoder:
     def save(
         self, path: str | os.PathLike[str], *, data_only: bool = False
     ) -> None:
-        """Save fitted built-in features and their release cutoff as JSON.
+        """Save fitted features and their release cutoff.
 
-        Custom timestamp functions require application code and cannot be
-        saved. A failed save leaves an existing file untouched.
+        Built-in features are saved as JSON. Custom timestamp functions are
+        saved as Python objects, which load only with trusted=True, or
+        rejected with data_only=True. A failed save leaves an existing file
+        untouched.
         """
         with objects.fallback(self, path, data_only):
             _encoder_archive.save(path, self, self._plan)

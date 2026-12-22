@@ -140,10 +140,11 @@ records UTC timestamps as integer nanoseconds. Avoid editing them in tools
 that round large integers. Loading checks the schema and scales but cannot
 detect a valid file from a different training run.
 
-Saving supports built-in cyclic, calendar and position fields. If the
-encoder uses a custom function such as `closing_days`, saving raises
-`ValueError`. Keep that function and its original fit data and settings
-in the application so you can reconstruct its features.
+An encoder with your own function, such as `closing_days`, is saved as
+Python objects. Load it with `FittedEncoder.load(path, trusted=True)` in a
+program that defines or imports the same function. With `data_only=True`,
+saving raises `ValueError` instead. See [saving any
+model](persistence.md#save-any-model).
 
 ## What gets fitted
 
