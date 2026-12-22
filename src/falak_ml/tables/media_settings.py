@@ -179,7 +179,8 @@ class MediaSettings:
             the current folder are tried by default.
         only_in: Folders that hold every file that may be opened, for tables
             from people you don't trust. Files elsewhere and hidden files
-            count as missing. By default a table can name any file.
+            count as missing, and files over 50 MB are left out. By default a
+            table can name any file.
         allow_urls: Whether to download files that are web addresses. Turn
             it on only for tables whose addresses you trust.
         keep_copies_together: Whether rows that share a photo, a document

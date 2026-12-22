@@ -77,7 +77,8 @@ does the same and writes the report, the scores and the predictions to a folder.
 - **Contents.** Bytes, Pillow images, NumPy arrays of whole numbers up to 255,
   and the `{"bytes": ..., "path": ...}` cells of Hugging Face datasets.
 - **Tables from other people.** A table can name any file on your computer. Pass
-  `MediaSettings(only_in=["photos"])` to open files in these folders only.
+  `MediaSettings(only_in=["photos"])` to open files in these folders only, and
+  none over 50 MB.
 - **Web addresses.** They are only opened with `MediaSettings(allow_urls=True)`.
   Turn that on for tables you trust.
 

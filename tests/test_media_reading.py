@@ -109,6 +109,18 @@ def test_files_outside_the_chosen_folders_stay_closed(tmp_path):
     assert _media_cells.Files([allowed], False).load(str(closed)) == b"closed"
 
 
+def test_large_files_of_strangers_are_left_out(tmp_path, monkeypatch):
+    """Such a file could fill the memory. Your own table may name any size."""
+    monkeypatch.setattr(_media_cells, "_MOST_BYTES", 4)
+    (tmp_path / "a.txt").write_bytes(b"1234")
+    (tmp_path / "b.txt").write_bytes(b"12345")
+    files = _media_cells.Files([tmp_path], False, only_in=[tmp_path])
+    assert files.load("a.txt") == b"1234"
+    with pytest.raises(ValueError, match="larger than 50 MB"):
+        files.load("b.txt")
+    assert _media_cells.Files([tmp_path], False).load("b.txt") == b"12345"
+
+
 def test_web_addresses_need_permission(tmp_path, monkeypatch):
     """Nothing is downloaded unless the user allows it."""
     asked = []

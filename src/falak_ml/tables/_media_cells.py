@@ -188,7 +188,7 @@ class Files:
             folders: Where relative names start.
             urls: Whether web addresses may be downloaded.
             only_in: Folders that hold every file that may be opened, or None
-                if a table may name any file.
+                if a table may name any file of any size.
         """
         self._folders = tuple(folders)
         self._urls = urls
@@ -239,7 +239,8 @@ class Files:
         """Returns the content of a file.
 
         Raises:
-            ValueError: The file is missing or may not be downloaded.
+            ValueError: The file is missing, too large or may not be
+                downloaded.
             OSError: Reading or downloading failed.
         """
         if isinstance(item, bytes):
@@ -248,7 +249,10 @@ class Files:
             return _media_photos.stored(item.picture)
         if is_url(item):
             return self._download(item)
-        return self._find(item).read_bytes()
+        path = self._find(item)
+        if self._only_in is not None and path.stat().st_size > _MOST_BYTES:
+            raise ValueError("is larger than 50 MB")
+        return path.read_bytes()
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
