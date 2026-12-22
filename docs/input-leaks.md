@@ -95,9 +95,12 @@ date, the total of the coming week or a gap filled with the next known value.
 These appear with `combines` under `match`, and `periods_ahead` gives the latest
 target they use. The check asks whether targets that came out later explain what
 is left of the input after earlier targets, the season and the trend. Averages of
-past values pass. The same test runs on inputs that keep one value per week or
-month. An input is reported when under 3% stays unexplained. The targets it tries
-lie within one season of the input's date, at least 7 and at most 24 periods.
+past values pass. In a smooth series, such as meter readings, this week's targets
+almost give away the value of two weeks ago. So the check repeats each match with
+the three newest targets that were out at the known time, and reports it only if it
+still holds. The same test runs on inputs that keep one value per week or month. An
+input is reported when under 3% stays unexplained. The targets it tries lie within
+one season of the input's date, at least 7 and at most 24 periods.
 
 We planted 10 averages, totals, mixes and filled gaps in each of 19 public
 datasets. The check found 189 of the 190, and raised no alarm on the real inputs or

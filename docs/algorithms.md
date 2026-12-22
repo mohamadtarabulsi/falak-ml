@@ -453,7 +453,8 @@ for each offset up to one horizon, in each series:
 otherwise, in each series:
     past ← season, trend and nearby targets released before the input was known
     left ← error of regressing the input on past and the other nearby targets
-    flag the input if left < 0.03 × error of regressing it on past alone
+    flag the input if left < 0.03 × error of regressing it on past alone,
+        also with the three newest released targets in past
 ```
 
 See the [implementation](../src/falak_ml/forecast/_input_leaks.py) and

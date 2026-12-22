@@ -6,6 +6,8 @@ import numpy as np
 _MOST_SERIES = 50
 _WIDEST = 24
 _BLOCKS = 10
+# Three released targets give the level, slope and bend of a smooth series.
+_NEWEST = 3
 # Averages, totals and mixes of the target leave nothing. Real inputs in public
 # forecasting tasks left almost 4% or more.
 _SHARE = 0.03
@@ -29,15 +31,15 @@ def _rest(columns: np.ndarray, x: np.ndarray) -> float:
 def _share(x: np.ndarray, before: np.ndarray, after: np.ndarray) -> float:
     """Returns how much of x stays unknown once later targets are known too.
 
-    NaN means that earlier targets already explain x, as with an honest lag,
-    or that there are too few rows to tell.
+    One means that earlier targets already explain x, as with an honest lag.
+    NaN means that there is nothing to compare or too few rows to tell.
     """
     both = np.column_stack([before, after])
     if len(x) < 2 * both.shape[1] or not after.shape[1] or not np.ptp(x):
         return np.nan
     usual = _rest(before, x)
     if usual < 1e-10 * x.var():
-        return np.nan
+        return 1.0
     return float(np.sqrt(_rest(both, x) / usual))
 
 
@@ -70,6 +72,38 @@ class _Series:
         rows = rows[(rows + offset >= 0) & (rows + offset < len(rows))]
         return bool(np.all(known[rows] < self.released[rows + offset]))
 
+    def _newest(self, known: np.ndarray) -> np.ndarray:
+        """Returns the last three targets that were out at each known time."""
+        # One target can come out long after the ones that follow it.
+        released = np.minimum.accumulate(self.released[::-1])[::-1]
+        count = np.searchsorted(released, known, side="right")
+        row = count[:, None] - np.arange(1, _NEWEST + 1)
+        return np.where(row >= 0, self.y[np.maximum(row, 0)], np.nan)
+
+    def _explain(self, x, known, before, after) -> float:
+        """Returns the share of x that later targets leave unexplained.
+
+        Any targets close to an old value of a smooth series almost give it.
+        So a match must hold with the newest released targets in before too.
+        """
+        share = _share(x, before, after)
+        if np.isnan(share) or share >= _SHARE:
+            return share
+        newest = self._newest(known)
+        full = np.isfinite(newest).all(axis=1)
+        before = before[full]
+        # The regression can't handle a column that is there twice.
+        fresh = [
+            column
+            for column in newest[full].T
+            if not (before.T == column).all(axis=1).any()
+        ]
+        # A short history leaves room for the very newest targets only.
+        room = len(before) // 2 - before.shape[1] - after.shape[1]
+        both = np.column_stack([before, *fresh[: max(room, 0)]])
+        again = _share(x[full], both, after[full])
+        return share if np.isnan(again) else again
+
     def window(self, x: np.ndarray, known: np.ndarray, width: int) -> tuple:
         """Explains x by the targets around its date.
 
@@ -83,7 +117,9 @@ class _Series:
         early = [near[at] for at in offsets if at not in late]
         before = np.column_stack([self.calendar, *early])[full]
         after = np.array([near[at][full] for at in late]).T
-        share = _share(x[full], before, after) if late else np.nan
+        share = np.nan
+        if late:
+            share = self._explain(x[full], known[full], before, after)
         if np.isnan(share) or share >= _SHARE:
             return share, 0
         # The fewest later targets that suffice tell how far x looks ahead.

@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.forecast import _leak_formulas
 
 
 def _sales(ids: int = 4, days: int = 120, seed: int = 0) -> pd.DataFrame:
@@ -134,6 +135,81 @@ def test_a_rounded_average_is_found_in_a_short_history():
     match = "'note' can be computed from several targets, up to the one 1 per"
     with pytest.warns(forecast.LeakageWarning, match=match):
         predictor.fit_single(frame, forecast.regression(lags=(1, 7)))
+
+
+def _smooth(kind: str, early: int, change) -> pd.DataFrame:
+    """Simulates smooth series with one input known some days early."""
+    rng, day = np.random.default_rng(1), np.arange(300)
+    dates = pd.date_range("2024-01-01", periods=300)
+    parts = []
+    for name in range(6):
+        noise = rng.normal(size=300)
+        if kind == "meter reading":
+            wave = np.sin(2 * np.pi * day / 365 + rng.uniform(0, 6))
+            y = np.cumsum(20 + 10 * wave + 3 * noise)
+        else:
+            growth = 1 + np.exp(-(day - rng.uniform(100, 200)) / 30)
+            y = (1000 + 20000 / growth) * (1 + _WOBBLE[kind] * noise)
+        part = pd.DataFrame({"unique_id": name, "ds": dates, "y": y})
+        part["known_at"] = dates - pd.Timedelta(early, "D")
+        parts.append(part.assign(note=change(part["y"])).dropna())
+    return pd.concat(parts, ignore_index=True)
+
+
+_WOBBLE = {"active users": 0.003, "steady growth": 0.0001}
+_SMOOTH = ("meter reading", *_WOBBLE)
+
+
+@pytest.mark.parametrize("kind", _SMOOTH)
+@pytest.mark.parametrize("age", (7, 8, 14))
+def test_an_old_value_of_a_smooth_series_is_fair(kind, age):
+    predictor = forecast.Predictor(7, known=["note"])
+    fair = _smooth(kind, age, lambda y: y.shift(age))
+    assert predictor.check_inputs(fair).empty
+    # A few values that were confirmed much later change nothing.
+    first = fair["ds"].dt.day == 1
+    released = fair["ds"].mask(first, fair["ds"].max())
+    assert predictor.check_inputs(fair.assign(available_at=released)).empty
+
+
+def test_the_newest_released_targets_match_a_plain_search():
+    rng = np.random.default_rng(0)
+    days = np.datetime64("2025-01-01") + np.arange(60)
+    released = days + rng.integers(0, 12, 60)
+    known = days - rng.integers(0, 5, 60)
+    y = rng.normal(size=60)
+    # pylint: disable-next=protected-access
+    newest = _leak_formulas._Series(y, released, 7)._newest(known)
+    padded = np.append([np.nan] * 3, y)
+    for row, time in enumerate(known):
+        last = max(np.flatnonzero(released <= time), default=-1)
+        expected = padded[[last + 3, last + 2, last + 1]]
+        np.testing.assert_array_equal(newest[row], expected)
+
+
+@pytest.mark.parametrize("kind", _SMOOTH)
+def test_an_older_average_of_a_smooth_series_is_fair(kind):
+    fair = _smooth(kind, 14, lambda y: y.shift(14).rolling(7).mean())
+    assert forecast.Predictor(7, known=["note"]).check_inputs(fair).empty
+
+
+@pytest.mark.parametrize("kind", _SMOOTH)
+@pytest.mark.parametrize("early", (7, 14))
+@pytest.mark.parametrize("name", ("average around today", "total of next week"))
+def test_leaks_in_smooth_series_are_found(kind, early, name):
+    frame = _smooth(kind, early, _MIXES[name][1])
+    found = forecast.Predictor(7, known=["note"]).check_inputs(frame)
+    assert found[["match", "series"]].values.tolist() == [["combines", 6]]
+
+
+def test_an_average_that_ends_a_day_too_late_is_found():
+    frame = _sales()
+    frame["note"] = _by_series(frame, lambda y: y.shift(5).rolling(2).mean())
+    frame["known_at"] = frame["ds"] - pd.Timedelta(7, "D")
+    found = forecast.Predictor(3, known=["note"]).check_inputs(frame)
+    assert found[["match", "periods_ahead"]].values.tolist() == [
+        ["combines", -5]
+    ]
 
 
 @pytest.mark.parametrize("seed", range(5))
