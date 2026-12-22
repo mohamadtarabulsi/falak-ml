@@ -5,7 +5,7 @@ for Tuesday becomes available at 18:00 UTC on Tuesday. At midnight on
 Wednesday, Tuesday's count can help predict both Wednesday and Thursday.
 Wednesday's count is still unknown. A two-day lag works for both leads.
 
-Run `python -m pip install ".[forecast]"`. The example needs no
+Run `python -m pip install "falak-ml[forecast]"`. The example needs no
 external forecasting library or network connection.
 
 ## Forecast two days of orders

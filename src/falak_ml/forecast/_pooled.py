@@ -21,12 +21,23 @@ from falak_ml.forecast._regression_features import Array as _Array
 # Largest range of a steady input, as a share of the target's deviation.
 _STEADY = 0.01
 
+# Changes smaller than this share of the deviation are rounding errors.
+_ROUNDING = 1e-6
 
-def standardize(values: _Array) -> tuple[_Array, _Array, _Array]:
-    """Calculates finite, per-series target statistics from training only."""
+
+def standardize(values: _Array, step: int = 0) -> tuple[_Array, _Array, _Array]:
+    """Calculates finite, per-series target statistics from training only.
+
+    With a step, the scale is the deviation of changes over that many periods.
+    A series that changes by the same amount each time keeps its usual scale.
+    """
     with np.errstate(over="ignore", invalid="ignore"):
         center = values.mean(axis=1, keepdims=True)
         scale = values.std(axis=1, keepdims=True)
+        if step:
+            changes = values[:, step:] - values[:, :-step]
+            spread = changes.std(axis=1, keepdims=True)
+            scale = np.where(spread > _ROUNDING * scale, spread, scale)
         scale[scale == 0] = 1
         targets = (values - center) / scale
     if not np.isfinite(scale).all() or not np.isfinite(targets).all():

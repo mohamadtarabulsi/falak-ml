@@ -60,6 +60,8 @@ nav = [
   { "Start here" = [
     { "Overview" = "README.md" },
     { "Install" = "install.md" },
+    { "Put in your data and get a finished model" = "start.md" },
+    { "Open a saved model and use it again" = "saved-models.md" },
     { "Forecast sales from a spreadsheet" = "auto.md" },
     { "Ask Claude or ChatGPT for a forecast" = "assistant.md" },
     "can-it-be-predicted.md",
@@ -81,6 +83,7 @@ nav = [
   ] },
   { "Prepare data" = [
     "cleaning.md",
+    "unusual.md",
     { "Load your data" = [
       "forecast-panel.md",
       "grouped-panel.md",

@@ -1,9 +1,9 @@
 # Prophet, BATS and TBATS
 
 For the original estimators, run
-`python -m pip install ".[prophet,tbats,statsforecast]"` from the repository
-root. You can install each extra separately. The example below tests each model
-on the same two weeks, fitting one model per series at each weekly cutoff.
+`python -m pip install "falak-ml[prophet,tbats,statsforecast]"`. You can install
+each extra separately. The example below tests each model on the same two weeks,
+fitting one model per series at each weekly cutoff.
 
 ```python
 from falak_ml import forecast

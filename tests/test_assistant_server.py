@@ -49,6 +49,9 @@ def test_a_whole_conversation(shop):
             "list_files",
             "look_at_file",
             "can_predict",
+            "list_questions",
+            "answer_question",
+            "find_guide",
             "forecast_file",
             "forecast_with_settings",
             "predict_column",
@@ -120,6 +123,52 @@ def test_a_whole_conversation(shop):
     report = first.structured_content["from_file"]["report"]
     assert report.startswith("Sold, 2026-03-12 to 2026-03-18, 2 series")
     assert report in first.content[0].text
+
+
+def test_every_question_of_the_command_line_can_be_asked(shop):
+    """The assistant fills in the blanks and reads the tables afterwards."""
+    names = pd.read_csv(shop / "sales.csv")["Product"].unique()
+    pd.DataFrame({"Product": names, "On hand": 5}).to_csv(
+        shop / "stock.csv", index=False
+    )
+    (shop.parent / "secret.csv").write_text("Product,On hand\nTea,1\n")
+
+    async def steps(client):
+        offered = await client.call_tool(
+            "list_questions", {"file": "sales.csv"}
+        )
+        rows = offered.structured_content["from_file"]["questions"]["rows"]
+        numbers = {row[1].partition("?")[0]: row[0] for row in rows}
+        assert not any("model that I already" in text for text in numbers)
+        order = {
+            "file": "sales.csv",
+            "question": numbers["How much should I order"],
+        }
+        for wrong, message in (
+            (["../secret.csv"], "outside the allowed"),
+            (["stock.csv", "--trusted"], "does not fit"),
+        ):
+            refused = await client.call_tool(
+                "answer_question", {**order, "answers": wrong}
+            )
+            assert refused.is_error
+            assert message in refused.content[0].text
+        answer = await client.call_tool(
+            "answer_question", {**order, "answers": ["stock.csv", "2"]}
+        )
+        found = answer.structured_content
+        assert not answer.is_error, answer.content[0].text
+        assert "orders.csv" in found["files"]
+        assert "Tea" in found["from_file"]["report"]
+        opened = await client.call_tool(
+            "open_result",
+            {"folder": found["from_file"]["folder"], "file": "orders.csv"},
+        )
+        assert not opened.is_error, opened.content[0].text
+        guide = await client.call_tool("find_guide", {"words": "holidays"})
+        assert "/events/" in guide.content[0].text
+
+    _talk(steps, "--folder", shop)
 
 
 def test_text_in_cells_is_marked_as_data(shop):

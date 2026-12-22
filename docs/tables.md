@@ -5,7 +5,7 @@ or a loan. Rows need no dates. To predict future values of a series, use
 [`Predictor`](predictor.md).
 
 ```sh
-python -m pip install ".[tables]"
+python -m pip install "falak-ml[tables]"
 ```
 
 This example makes 400 customers whose chance of leaving rises with support
@@ -84,7 +84,7 @@ small as noise.
 
 If nothing beats always guessing the average, the report says not to use the
 model. It says the same if the gain is so small that it can be chance: smaller
-than its standard error over the rows.
+than 1.65 times its standard error over the rows.
 
 ## Choose how long to train
 
@@ -124,7 +124,13 @@ yourself, with `False` for numbers.
 
 - `TablePredictor("price", metric="mae")` ranks models by average error in the
   units of the target. Numbers use `rmse` or `mae`. Classes use `log_loss`,
-  `accuracy`, `balanced_accuracy` or, for two classes, `roc_auc`.
+  `accuracy`, `balanced_accuracy` or, for two classes, `roc_auc`. Or pass your
+  own function of the answers and the predictions that is lower when they are
+  better, such as `metric=lambda y, p: abs(y - p).max()`. For classes it gets the
+  chances, one column per class.
+- `sample_weight="trust"` names a column that says how much each row counts in
+  training, such as 0.5 for rows you trust half as much. Scores count every row
+  once.
 - `group="customer"` keeps all rows of a customer on one side of each split.
   Without it, a model can recognize the customer and look better than it is.
 - `time="signed_on"` tests each model on later rows than it was trained on, then
@@ -132,12 +138,21 @@ yourself, with `False` for numbers.
   occurred. `importance` then judges the inputs on the latest rows.
 - `roles={"store_id": "category"}` overrides how a column is read.
 
+Two calls score rows that were not in the training table. `evaluate(later)` gives
+every score of the mix, and `leaderboard(later)` compares the models. Train with
+`fit(data, keep="all")` to have all models in it, not only those in the mix, and
+to predict with one of them: `predict(new, model="forest")`.
+
 For numbers, `predict_range(new, level=0.8)` adds a lower and an upper bound. Its
 width comes from errors on unseen rows and is the same for every row.
 
+Rows without an answer, with an empty cell in the column to predict, are left
+out of the training, and a warning says how many.
+
 The command `falak-ml table train.csv --target price --new new.csv` trains
 on a file and writes the report, every score and the predictions to a new
-folder. `--quality`, `--group` and `--time` work as above.
+folder. Without `--new`, it predicts the rows of `train.csv` whose `price` is
+empty. `--quality`, `--group` and `--time` work as above.
 
 `save(path)` keeps the fitted predictor. The file holds Python objects, so
 `TablePredictor.load(path, trusted=True)` should only open files you trust.

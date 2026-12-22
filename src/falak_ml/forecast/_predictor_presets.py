@@ -6,17 +6,20 @@
 # recipes and distinct forecast dates for automatic validation refits.
 """Build predictor portfolios from histories available at validation time."""
 
+import functools
 from typing import Literal
 
 import pandas as pd
 
+from falak_ml import _other_names
 from falak_ml.forecast import _lineup_rows
 from falak_ml.forecast import _origins
 from falak_ml.forecast import _pretrained_presets as pretrained
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _target_change
 from falak_ml.forecast import _validation
 from falak_ml.forecast import catalog
-from falak_ml.forecast.calendar_lags import seasonal_period
+from falak_ml.forecast.calendar_lags import calendar_lags, seasonal_period
 
 Refit = bool | int | Literal["auto", "preset"]
 
@@ -29,6 +32,8 @@ _BASES = {
     "pretrained_ensemble": "high_quality",
     "best": "high_quality",
 }
+# Metrics that count every unit of error the same, however large the miss.
+_ABSOLUTE = ("mae", "mase", "wape")
 # These presets choose their validation dates and refits automatically.
 AUTOMATIC = ("best_quality", "best")
 _NAMES = (
@@ -149,45 +154,93 @@ def _locals(config, minimum, period, preset):
     return choices
 
 
-def _options(config, limit, period):
-    """Limits lags to the released history and skips cycles without dates."""
+def cycles(freq, limit):
+    """Lists recent lags and those near past cycles."""
+    try:
+        return calendar_lags(freq, lag_ub=max(1, limit))
+    except ValueError:
+        # Whole numbers as time steps have no cycle that is known.
+        return ()
+
+
+def _options(config, limit, period, *, calendar=True):
+    """Limits lags to the released history and skips cycles without dates.
+
+    Lags near past cycles take up to half of the history, so that enough rows
+    are left to learn from. With inputs known ahead, few lags leave more rows
+    to learn what the inputs do. A series with min_history rows can use them
+    too.
+    """
     lags = {1, 2, 7, period}
+    if not config.known:
+        rows = min(limit, config.min_history or limit)
+        lags.update(cycles(config.freq, rows // 2))
     return dict(
         lags=tuple(sorted(lag for lag in lags if lag <= limit)),
         windows=(7,) if limit >= 7 else (),
-        calendar=not config.freq.endswith("ns"),
+        calendar=calendar and not config.freq.endswith("ns"),
+    )
+
+
+def _changes(config, limit, period, build):
+    """Builds a model of the change since the last value or season.
+
+    Changes need no calendar, as it repeats in them. Inputs known ahead, such
+    as promotions, explain the level, not the change from another promotion.
+    """
+    if config.known:
+        return build(_options(config, limit, period))
+    model = build(_options(config, limit, period, calendar=False))
+    return _target_change.apply(model, _target_change.reach(model, period))
+
+
+def _boosting(config, strategy, options):
+    """Trains boosted trees on the kind of error that ranks the models."""
+    learner = {}
+    if config.objective.metric in _ABSOLUTE:
+        learner["loss"] = "absolute_error"
+    return _lineup_rows.slow(
+        "hist_boosting", strategy=strategy, estimator_kwargs=learner, **options
     )
 
 
 def _pooled(config, preset, limit, direct_limit, period, stacked):
     """Builds eligible pooled models after accounting for reporting delays."""
-    options = _options(config, limit, period)
-    defaults = config.defaults(**options)
-    choices = {"ridge": defaults["ridge"]}
+    build = functools.partial(_changes, config, limit, period)
+    choices = {
+        "ridge": build(lambda options: config.defaults(**options)["ridge"])
+    }
     if preset == "fast":
         return choices
-    choices["extra_trees"] = defaults["extra_trees"]
+    choices["extra_trees"] = build(
+        lambda options: config.defaults(**options)["extra_trees"]
+    )
     strategy = "stacked" if stacked else "recursive"
-    choices["hist_boosting"] = _lineup_rows.slow(
-        "hist_boosting", strategy=strategy, **options
+    choices["hist_boosting"] = build(
+        lambda options: _boosting(config, strategy, options)
     )
     if preset == "comprehensive":
         for name in ("boosting", "random_forest"):
-            choices[name] = _lineup_rows.slow(
-                name, strategy=strategy, **options
-            )
+            slow = functools.partial(_lineup_rows.slow, name, strategy=strategy)
+            choices[name] = build(lambda options, slow=slow: slow(**options))
     if (
         preset in ("comprehensive", *_QUALITY)
         and direct_limit >= 1
         and config.horizon > 1
     ):
-        direct = _options(config, direct_limit, period)
-        choices["direct_ridge"] = catalog.model(
-            "ridge", strategy="direct", **direct
+        choices["direct_ridge"] = _changes(
+            config,
+            direct_limit,
+            period,
+            lambda options: catalog.model(
+                "ridge", strategy="direct", **options
+            ),
         )
         if preset in _HIGH:
-            choices["direct_hist_boosting"] = _lineup_rows.slow(
-                "hist_boosting", strategy="direct", **direct
+            # Demand around a steady level needs one model of the level.
+            direct = _options(config, direct_limit, period)
+            choices["direct_hist_boosting"] = _boosting(
+                config, "direct", direct
             )
     if preset == "neural":
         context = min(28, limit)
@@ -246,7 +299,8 @@ def recipes(config, history, windows, step, cutoffs, preset, *, later=()):
     if preset is not None and (
         not isinstance(preset, str) or preset not in _NAMES
     ):
-        raise ValueError(f"Expected preset in {_NAMES}")
+        advice = _other_names.preset(preset)
+        raise ValueError(f"Expected preset in {_NAMES}.{advice}")
     if preset == "neural" and config.known_by_horizon:
         raise ValueError("Neural candidates cannot use known_by_horizon")
     if preset in _BASES:

@@ -1,6 +1,6 @@
 # Estimate a signal and fill gaps on a time grid
 
-Use `pip install ".[forecast]"`. Supply one value per row or a
+Use `pip install "falak-ml[forecast]"`. Supply one value per row or a
 wide numeric frame with one column per component. Use an increasing, unique
 time index. Insert absent dates as rows with NaN so that moving windows and
 Kalman transitions count the missing steps. For example, use

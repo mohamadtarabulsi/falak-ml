@@ -14,6 +14,7 @@ from sklearn import linear_model
 from sklearn import pipeline
 from sklearn import preprocessing
 
+from falak_ml import _other_names
 from falak_ml.tables import _boosters
 from falak_ml.tables import _scaling
 from falak_ml.tables import table_models
@@ -131,7 +132,8 @@ def models(
         minor: Columns that pretrained models leave out to save time.
     """
     if preset not in PRESETS:
-        raise ValueError(f"Expected preset in {PRESETS}")
+        advice = _other_names.preset(preset, tables=True)
+        raise ValueError(f"Expected preset in {PRESETS}.{advice}")
     kind = bool(classes)
     lineup = {"average": average(kind), "linear": _linear(kind)}
     readers = {}

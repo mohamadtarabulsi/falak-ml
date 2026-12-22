@@ -7,7 +7,7 @@ row counts and bounded history per series.
 
 ## Train on two workers
 
-Run `python -m pip install ".[ray]" 'xgboost-cpu>=3.2,<4'` on every
+Run `python -m pip install "falak-ml[ray]" 'xgboost-cpu>=3.2,<4'` on every
 node. Use identical versions of Python and the packages throughout. Run this
 example from a fresh directory on a machine with two free CPUs. On a running
 cluster, use your existing Ray session and pass object references from your

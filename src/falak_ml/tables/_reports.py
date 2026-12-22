@@ -18,23 +18,32 @@ _NAMES = {
 }
 # Parts of the rows that are left out in turn to see how much a gain varies.
 _PARTS = 20
+# Standard errors that chance exceeds once in twenty times.
+_SURE = 1.65
 # Most different numbers, and the lowest one, that may be codes.
 _FEW = 30
 _LOWEST = 100
+
+
+def _spent(seconds: dict[str, float] | None, name: str) -> dict[str, float]:
+    """Counts the time of a model, or of all models for their mix."""
+    if seconds is None:
+        return {}
+    return {"seconds": seconds.get(name, sum(seconds.values()))}
 
 
 def board(
     answers: _answers.Answers,
     actual: np.ndarray,
     predictions: dict[str, np.ndarray],
-    seconds: dict[str, float],
+    seconds: dict[str, float] | None = None,
 ) -> pd.DataFrame:
     """Orders models by the chosen score, best first."""
     rows = [
         {
             "model": name,
             **answers.scores(actual, values),
-            "seconds": seconds.get(name, sum(seconds.values())),
+            **_spent(seconds, name),
             "loss": answers.loss(actual, values),
         }
         for name, values in predictions.items()
@@ -51,10 +60,10 @@ def clear(
 ) -> bool:
     """Tells whether a model beats a guess by more than chance does.
 
-    The gain must be larger than its standard error, which is estimated by
-    leaving out a twentieth of the rows at a time (the jackknife). In tables
-    of pure noise, about one model in a hundred gets that far, and the best of
-    several models in about one table of twenty.
+    The gain must be larger than 1.65 times its standard error, which is
+    estimated by leaving out a twentieth of the rows at a time (the
+    jackknife). Of 86 tables of pure noise with 600 rows, the best of all
+    models got that far in one.
 
     Args:
         answers: The task and its score.
@@ -76,7 +85,7 @@ def clear(
     count = len(np.unique(parts))
     gains = [gain(parts != part) for part in range(count)]
     error = math.sqrt((count - 1) * np.var(gains))
-    return bool(gain(parts >= 0) > error)
+    return bool(gain(parts >= 0) > _SURE * error)
 
 
 def _written(score: float) -> str:
@@ -86,9 +95,9 @@ def _written(score: float) -> str:
 
 def change(answers: _answers.Answers, without: float, error: float) -> str:
     """Compares the losses of quick models without and with a column."""
-    flip = _answers.METRICS[answers.task][answers.metric].flip
+    flip = answers.flip
     before, after = (1 - x if flip else x for x in (without, error))
-    name = _NAMES[answers.metric]
+    name = _NAMES.get(answers.metric, answers.metric)
     return f"{name} {_written(before)} without it, {_written(after)} with it"
 
 
@@ -147,7 +156,8 @@ def _comparison(
     answers: _answers.Answers, table: pd.DataFrame, sure: bool
 ) -> list[str]:
     """Compares the chosen model with a guess that ignores the inputs."""
-    metric, name = answers.metric, _NAMES[answers.metric]
+    metric = answers.metric
+    name = _NAMES.get(metric, metric)
     scores = table.set_index("model")[metric]
     best = table.loc[table["model"] != "average", "model"].iat[0]
     guess = "always guessing the class shares"

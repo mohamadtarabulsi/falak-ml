@@ -102,6 +102,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`tolerance_curve`](../../src/falak_ml/forecast/tolerance.py#L69) | Reports the fraction of predictions within each error tolerance. |
 | [`TrialLog`](../../src/falak_ml/forecast/trial_log.py#L44) | An append-only file that counts what you tried on your data. |
 | [`TrustReport`](../../src/falak_ml/forecast/trust.py#L38) | Results of the checks that a forecast should survive before use. |
+| [`unusual_dates`](../../src/falak_ml/forecast/unusual_dates.py#L85) | Compares each value with the same weekday or month around it. |
+| [`UnusualDates`](../../src/falak_ml/forecast/unusual_dates.py#L20) | Values that differ from what the days around them suggest. |
 | [`validated_classifier`](../../src/falak_ml/forecast/classifier_validation.py#L27) | Reserves the last eligible forecast origins for inner validation. |
 | [`weighted_scores`](../../src/falak_ml/forecast/weighted.py#L129) | Compares models on paired forecasts from possibly staggered series. |
 | [`what_if`](../../src/falak_ml/forecast/what_if.py#L236) | Compares the forecast for a plan with forecasts for changed plans. |
@@ -157,4 +159,5 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`TrialLog.table`](../../src/falak_ml/forecast/trial_log.py#L95) | Lists the entries in the order they were recorded. |
 | [`TrustReport.failures`](../../src/falak_ml/forecast/trust.py#L49) | Names of the failed checks. |
 | [`TrustReport.passed`](../../src/falak_ml/forecast/trust.py#L56) | Whether no check failed and at least one ran. |
+| [`UnusualDates.report`](../../src/falak_ml/forecast/unusual_dates.py#L35) | Lists the most unusual values in plain words. |
 | [`WhatIf.report`](../../src/falak_ml/forecast/what_if.py#L51) | Answers the question of each scenario in a few sentences. |

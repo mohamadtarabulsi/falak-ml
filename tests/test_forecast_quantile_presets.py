@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """The boosted presets stay quick on long data without losing accuracy."""
 
+import collections
 import functools
 
 import numpy as np
@@ -133,17 +134,22 @@ def test_best_uses_the_quick_trees(sizes):
     forecast.auto_quantiles(
         data, preset="best", horizon=2, freq="h", windows=1, quantiles=(0.5,)
     )
-    assert len(sizes) == 4 and max(sizes) < 400
+    assert len(sizes) == 6 and max(sizes) < 400
 
 
 def test_weights_and_saved_files_keep_the_same_model(tmp_path, sizes):
     data = _panel(2, 420)
     options = dict(quantiles=(0.2, 0.8), windows=1, ensemble=False)
-    forecast.Predictor(6, freq="h").fit_quantiles(data, **options)
+    plain = forecast.Predictor(6, freq="h").fit_quantiles(data, **options)
+    usual = collections.Counter(sizes)
+    sizes.clear()
     result = forecast.Predictor(
         6, freq="h", sample_weight="weight"
     ).fit_quantiles(data.assign(weight=1.0), **options)
-    assert sizes[: len(sizes) // 2] == sizes[len(sizes) // 2 :]
+    # The masked model knows no weights, so it isn't compared.
+    assert collections.Counter(sizes) < usual
+    models = set(plain.leaderboard["model"])
+    assert models - set(result.leaderboard["model"]) == {"masked"}
     path = tmp_path / "ranges"
     result.save(path, data_only=True)
     loaded = forecast.AutoQuantiles.load(path)
@@ -152,3 +158,25 @@ def test_weights_and_saved_files_keep_the_same_model(tmp_path, sizes):
     pd.testing.assert_frame_equal(
         loaded.predict_quantiles(later), result.predict_quantiles(later)
     )
+
+
+def test_the_masked_model_skips_a_season_it_cannot_know():
+    """Weeks of half a year hold no yearly cycle, days hold a weekly one."""
+    # pylint: disable=protected-access
+    for freq, size, calendar in (
+        ("W", 30, False),
+        ("W", 80, True),
+        ("D", 80, 1),
+    ):
+        data = pd.DataFrame(
+            {
+                "unique_id": "a",
+                "ds": pd.date_range("2025-01-05", periods=size, freq=freq),
+                "y": np.arange(size) % 9.0,
+            }
+        )
+        options = dict(freq=freq, known=(), horizon=range(1, 4))
+        models = candidates.lineup(None, _LEVELS, options=options, data=data)
+        model = models["masked"].model.models[0]
+        assert model.calendar == calendar
+        assert set(range(1, 17)) <= set(model.lags)

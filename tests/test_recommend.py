@@ -70,6 +70,29 @@ def test_repeat_shows_bought_items():
     assert set(first["reason"]) == {"Chosen before"}
 
 
+def test_lists_follow_customers_who_buy_the_same_again():
+    """Food is shown again, films are not, and the report says which."""
+    rng = np.random.default_rng(0)
+    customer = rng.integers(0, 60, 3000)
+    food = pd.DataFrame(
+        {
+            "customer": customer,
+            "item": customer % 12 * 5 + rng.integers(0, 5, 3000),
+            "time": pd.date_range("2025-01-01", periods=3000, freq="h"),
+        }
+    )
+    model = recommend.Recommender().fit(food, ["again"])
+    lists = model.recommend(count=3)
+    bought = set(zip(food["customer"], food["item"]))
+    assert set(zip(lists["customer"], lists["item"])) <= bought
+    assert "may show what a customer already chose" in model.report()
+    films = food.drop_duplicates(["customer", "item"])
+    fresh = recommend.Recommender().fit(films, ["popular"])
+    lists = fresh.recommend(count=3)
+    assert not bought & set(zip(lists["customer"], lists["item"]))
+    assert "already chose" not in fresh.report()
+
+
 def test_reasons_name_a_past_choice(fitted):
     events = _events()
     lists = fitted.recommend([5, 6], count=5)

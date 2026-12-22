@@ -270,3 +270,40 @@ def test_unknown_price_is_refused_for_holdout():
     data.loc[data.ds == "2024-01-29", "known_at"] = pd.Timestamp("2024-01-28")
     with pytest.raises(ValueError, match="known|published|available"):
         _run(data, masked_tabular())
+
+
+def test_series_that_start_later_keep_all_their_rows():
+    """A series on its own learns the same as next to an even one."""
+    history, future = _frames(count=12)
+    short = history.assign(unique_id="short").iloc[4:]
+    model = masked_tabular(_Seen(), lags=(1, 2))
+    both = pd.concat([history, short], ignore_index=True)
+    grid = pd.concat(
+        [future, future.assign(unique_id="short")], ignore_index=True
+    )
+    rows = model(both, grid, freq="D")
+    assert len(rows) == len(grid)
+    # Each date after the first of a series gives one example.
+    assert rows["prediction"].eq(11 + 7).all()
+
+
+def test_max_samples_limits_the_training_rows():
+    history, future = _frames(count=12)
+    model = masked_tabular(_Seen(), lags=(1, 2), max_samples=5)
+    assert model(history, future, freq="D")["prediction"].eq(5).all()
+    with pytest.raises(ValueError, match="max_samples"):
+        masked_tabular(max_samples=0)
+
+
+class _Seen(base.RegressorMixin, base.BaseEstimator):
+    """Predicts how many rows it was trained on."""
+
+    def fit(self, design, targets):
+        """Counts the rows."""
+        assert len(design) == len(targets)
+        self.rows_ = len(targets)
+        return self
+
+    def predict(self, design):
+        """Repeats the count."""
+        return np.full(len(design), float(self.rows_))

@@ -20,7 +20,10 @@ def _problem():
     first = rng.gamma(2, 1, 40)
     spend = first, first + rng.gamma(2, 1, 40)
     options = _spend_design.Shapes(
-        np.array([0.0, 0.5, 0.8]), np.array([1.0, 2, 0.5]), np.log([0.5, 1, 2])
+        decay=np.array([0.0, 0.5, 0.8]),
+        half=np.array([1.0, 2, 0.5]),
+        bend=np.array([1.0, 0.5, 0.75]),
+        weight=np.log([0.5, 1, 2]),
     )
     columns = np.hstack(
         [_spend_design.responses(channel, options) for channel in spend]
@@ -156,6 +159,26 @@ def test_spend_finds_the_channel_that_works() -> None:
     assert curve["sales"].iat[0] == 0
     assert (curve["sales"].diff().dropna() > 0).all()
     assert (curve["sales"].diff().diff().dropna() < 1e-9).all()
+
+
+def test_spend_that_works_best_at_first() -> None:
+    """The range holds the return of a curve that rises like a square root."""
+    held = []
+    for seed in range(3):
+        rng = np.random.default_rng(seed)
+        tv, web = rng.gamma(3, 100, 150), rng.gamma(2, 80, 150)
+        added = np.column_stack([52 * tv**0.5, 55 * web**0.5])
+        noise = rng.normal(0, 150, 150)
+        dates = pd.date_range("2023-01-02", periods=150, freq="7D")
+        data = pd.DataFrame({"ds": dates, "tv": tv, "web": web})
+        data["sales"] = 3000 + added.sum(axis=1) + noise
+        table = effects.spend_effect(
+            data, ["tv", "web"], "sales", models=["curves"]
+        ).channels()
+        truth = added.sum(axis=0) / [tv.sum(), web.sum()]
+        held += list(table["return_low"] < truth)
+        held += list(truth < table["return_high"])
+    assert np.mean(held) > 0.9
 
 
 def test_spend_takes_a_known_return_seriously() -> None:

@@ -126,6 +126,7 @@ Use your browser's Find command to search by topic or filename.
 - [Explain one forecast and compare many](explanation-plots.md) · `explanation-plots.md`
 - [Exponential smoothing for several seasonal cycles](harmonic.md) · `harmonic.md`
 - [Find a repeating cycle](seasonality.md) · `seasonality.md`
+- [Find days and rows that are far from usual](unusual.md) · `unusual.md`
 - [Find groups of customers, products or series](groups.md) · `groups.md`
 - [Find out what an action changed](effects.md) · `effects.md`
 - [Find out whether your data can be forecast](can-it-be-predicted.md) · `can-it-be-predicted.md`
@@ -268,6 +269,7 @@ Use your browser's Find command to search by topic or filename.
 - [Move from MLForecast to Falak](from-mlforecast.md) · `from-mlforecast.md`
 - [Normalize each forecast context separately](neural-revin.md) · `neural-revin.md`
 - [One model trained across workers](forecast-pooled.md) · `forecast-pooled.md`
+- [Open a saved model and use it again](saved-models.md) · `saved-models.md`
 - [Open selected models from a saved predictor](predictor-store.md) · `predictor-store.md`
 - [Plan for bursts of arrivals](negative-binomial.md) · `negative-binomial.md`
 - [Plan for intermittent demand over a replenishment window](intermittent-paths.md) · `intermittent-paths.md`
@@ -283,6 +285,7 @@ Use your browser's Find command to search by topic or filename.
 - [Prepare a training panel](predictor-history.md) · `predictor-history.md`
 - [Prepare distributed training rows once](distributed-preprocessing.md) · `distributed-preprocessing.md`
 - [Prophet, BATS and TBATS](classical.md) · `classical.md`
+- [Put in your data and get a finished model](start.md) · `start.md`
 - [Rank Polars forecasts by value and direction](polars-ranking.md) · `polars-ranking.md`
 - [Recalibrate quantiles at each forecast origin](recalibration.md) · `recalibration.md`
 - [Recommend what each customer should see next](recommend.md) · `recommend.md`

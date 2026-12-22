@@ -7,7 +7,7 @@ Toto 1, Toto 2 and TiRex 2 can also learn from all series together.
 
 ## Compare a fit against unseen weeks
 
-From a checkout, run `python -m pip install -e ".[patchtstfm]"`. Use a
+From a checkout, run `python -m pip install "falak-ml[patchtstfm]"`. Use a
 daily CSV with `unique_id`, `ds`, `y` and optionally `available_at`.
 Allow enough history before the final four weeks to fit the model and compute
 the weekly baseline. The first call downloads the pinned IBM weights.

@@ -12,7 +12,7 @@ pass `engine="xgboost"`. For CatBoost, see [rolling validation](catboost-cv.md)
 or the [single-window workflow](boosting.md).
 
 ```sh
-python -m pip install ".[forecast]" "lightgbm>=4.6,<5"
+python -m pip install "falak-ml[forecast]" "lightgbm>=4.6,<5"
 ```
 
 ## Reserve a final week

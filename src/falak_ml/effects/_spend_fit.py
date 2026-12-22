@@ -54,6 +54,7 @@ class Fit:
         size: Average sales per period that each channel adds, per draw.
         full: Sales per period that a channel could add at most, per draw.
         half: Spend per period that brings half of that, per draw.
+        bend: Steepness of the first bit of spend, per draw.
         paths: Average sales added per period and channel.
         assumed: Spread of the size before seeing the sales.
         noise: Typical sales per period that stay unexplained.
@@ -62,17 +63,19 @@ class Fit:
     size: np.ndarray
     full: np.ndarray
     half: np.ndarray
+    bend: np.ndarray
     paths: np.ndarray
     assumed: np.ndarray
     noise: float
 
     def adds(self, spend: np.ndarray) -> np.ndarray:
         """Returns sales added per period at steady spend, per draw."""
-        return self.full * spend / (spend + self.half)
+        return self.full * _spend_design.reached(spend, self.half, self.bend)
 
     def next_return(self, spend: np.ndarray) -> np.ndarray:
         """Returns sales added by one more unit of spend, per draw."""
-        return self.full * self.half / (spend + self.half) ** 2
+        share = _spend_design.reached(spend, self.half, self.bend)
+        return self.full * self.bend * share * (1 - share) / spend
 
 
 def _beliefs(data: Data, rows: int, scale: float) -> _spend_sampler.Beliefs:
@@ -134,6 +137,7 @@ def fit(data: Data, model: str, rows: int | None = None) -> Fit:
         size,
         size / scaling[chosen],
         options.half[draws.shape] * levels,
+        options.bend[draws.shape],
         columns @ weights,
         beliefs.spread * scale,
         float(np.median(draws.noise) * scale),

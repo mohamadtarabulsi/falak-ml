@@ -7,10 +7,10 @@ leaves them out if they don't improve predictions for rows it hasn't seen.
 
 | Install | To read |
 | --- | --- |
-| `python -m pip install ".[tables]"` | The words of texts and of `.txt`, `.md` and `.docx` files |
-| `python -m pip install ".[images]"` | Photos. Includes PyTorch |
-| `python -m pip install ".[documents]"` | PDF files, and the meaning of words. Without PyTorch |
-| `python -m pip install ".[sentences]"` | The same with models that read whole sentences. Includes PyTorch |
+| `python -m pip install "falak-ml[tables]"` | The words of texts and of `.txt`, `.md` and `.docx` files |
+| `python -m pip install "falak-ml[images]"` | Photos. Includes PyTorch |
+| `python -m pip install "falak-ml[documents]"` | PDF files, and the meaning of words. Without PyTorch |
+| `python -m pip install "falak-ml[sentences]"` | The same with models that read whole sentences. Includes PyTorch |
 
 This example draws 150 crates of fruit. Their price rises with their weight,
 which is in the table, and with the ripeness, which only the photo shows.

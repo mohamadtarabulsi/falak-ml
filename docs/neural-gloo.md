@@ -6,8 +6,8 @@ forward and backward passes dominate training time. Each worker can load
 a panel into memory or read windows from an external store. For small jobs,
 use a single process to avoid the cost of exchanging gradients.
 
-Run `python -m pip install ".[forecast]"` and a PyTorch build with Gloo. Save the
-following as `train.py` and run
+Run `python -m pip install "falak-ml[forecast]"` and a PyTorch build with
+Gloo. Save the following as `train.py` and run
 `torchrun --standalone --nproc-per-node=2 train.py` in a fresh directory.
 
 ```python

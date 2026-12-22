@@ -34,8 +34,11 @@ _TASKS = {
     "predict": ("_predictions", "predict"),
     "check": ("_past", "check"),
     "open": ("_results", "show"),
+    "questions": ("_menu", "offered"),
+    "answer": ("_menu", "answer"),
+    "guide": ("_menu", "guide"),
 }
-_WITH_STAGES = ("judge", "forecast", "settings", "predict", "check")
+_WITH_STAGES = ("judge", "forecast", "settings", "predict", "check", "answer")
 _EXTRAS = {
     "openpyxl": "excel",
     "pyarrow": "columnar",

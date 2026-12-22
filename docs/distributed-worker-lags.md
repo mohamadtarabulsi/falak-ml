@@ -7,11 +7,11 @@ and worker prediction functions take the same mapping for a fresh fit.
 
 ## Check two stores against a local model
 
-Run `python -m pip install ".[ray]"` and run this script with Python. For Spark,
-run `python -m pip install ".[spark]"` and Java, then run the script with
-`ENGINE=spark`. Use a fresh directory for each run. Both examples save a
-portable model and check its predictions after stopping the workers.
-They also cap the forecasts on workers at the stores' daily capacity.
+Run `python -m pip install "falak-ml[ray]"` and run this script with Python.
+For Spark, run `python -m pip install "falak-ml[spark]"` and Java, then run
+the script with `ENGINE=spark`. Use a fresh directory for each run. Both
+examples save a portable model and check its predictions after stopping the
+workers. They also cap the forecasts on workers at the stores' daily capacity.
 
 ```python
 import os

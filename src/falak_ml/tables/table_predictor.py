@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 from sklearn import base
 
+from falak_ml import _other_names
+from falak_ml.forecast import _callers
 from falak_ml.forecast import _saved
 from falak_ml.forecast import data as sources
 from falak_ml.tables import _answers
@@ -53,6 +55,9 @@ def _used(columns: tuple[_columns.Column, ...]) -> list[str]:
     return [item.name for item in columns if item.role != "ignored"]
 
 
+@_other_names.explained(
+    _other_names.TABLE_ARGUMENTS, _other_names.TABLE_METHODS
+)
 class TablePredictor(_saved.Saved):
     """Compares models on held-out rows and predicts with the best mix.
 
@@ -65,11 +70,12 @@ class TablePredictor(_saved.Saved):
         target: str,
         *,
         task: str | None = None,
-        metric: str | None = None,
+        metric: str | abc.Callable | None = None,
         group: str | None = None,
         time: str | None = None,
         roles: abc.Mapping[str, str] | None = None,
         media: media_settings.MediaSettings | None = None,
+        sample_weight: str | None = None,
     ):
         """Names the column to predict and any exceptions to the defaults.
 
@@ -78,7 +84,10 @@ class TablePredictor(_saved.Saved):
             task: binary, multiclass or regression. Detected by default.
             metric: Score that ranks models. Classes use log_loss, accuracy,
                 balanced_accuracy or, with two classes, roc_auc. Numbers use
-                rmse or mae. The first of each is the default.
+                rmse or mae. The first of each is the default. Or pass a
+                function of the answers and the predictions that is lower
+                when they are better. For classes it gets the chances, one
+                column per class.
             group: Column whose rows belong together, such as a customer.
                 No group is split between training and test rows. It isn't
                 used as an input.
@@ -87,6 +96,9 @@ class TablePredictor(_saved.Saved):
             roles: How to read chosen columns instead of detecting it, as
                 number, category, date, text, image, document or ignored.
             media: How to read columns with photos, documents or long texts.
+            sample_weight: Column that says how much each row counts in
+                training. Scores count every row once. It isn't used as an
+                input.
         """
         self._target = target
         self._task = task
@@ -95,6 +107,7 @@ class TablePredictor(_saved.Saved):
         self._time = time
         self._roles = dict(roles or {})
         self._media = media or media_settings.MediaSettings()
+        self._weight = sample_weight
         self._fit: _State | None = None
 
     @property
@@ -104,19 +117,30 @@ class TablePredictor(_saved.Saved):
         return self._fit
 
     def _inputs(self, frame: pd.DataFrame) -> pd.DataFrame:
-        """Leaves out the answer and the column that groups rows."""
-        apart = [self._target, self._group]
+        """Leaves out the answer, the groups and the weights of rows."""
+        apart = [self._target, self._group, getattr(self, "_weight", None)]
         return frame.drop(columns=[name for name in apart if name in frame])
 
-    def _read(self, data: sources.DataSource, known=()) -> pd.DataFrame:
-        """Loads rows with an answer and checks the named columns."""
+    def _read(
+        self, data: sources.DataSource, known=()
+    ) -> tuple[pd.DataFrame, np.ndarray]:
+        """Loads the rows with an answer and says where they were."""
         frame = sources.read_data(data).reset_index(drop=True)
         frame = _columns.convert(frame, [self._target], known)
         named = [self._target, self._group, self._time]
         missing = [name for name in named if name and name not in frame]
         if missing:
             raise ValueError(f"Missing columns: {missing}")
-        return frame
+        rows = _answers.given(frame[self._target])
+        if len(rows) == len(frame):
+            return frame, rows
+        warnings.warn(
+            f"Left out {len(frame) - len(rows):,} rows without an answer in "
+            f"{self._target!r}",
+            UserWarning,
+            stacklevel=_callers.depth(),
+        )
+        return frame.iloc[rows].reset_index(drop=True), rows
 
     def fit(
         self,
@@ -127,11 +151,13 @@ class TablePredictor(_saved.Saved):
         folds: int = 5,
         time_limit: float | None = None,
         n_jobs: int | None = -1,
+        keep: str = "blend",
     ) -> "TablePredictor":
         """Trains each model on several splits and chooses their mix.
 
         Args:
-            data: Table or file with the target and input columns.
+            data: Table or file with the target and input columns. Rows
+                without an answer are left out, with a warning.
             models: Named scikit-learn models instead of a preset. They
                 receive number and category columns that can hold gaps.
             preset: fast, balanced or best. best adds pretrained table
@@ -142,12 +168,16 @@ class TablePredictor(_saved.Saved):
             time_limit: Seconds to train for. Boosted trees stop in time and
                 slower models are left out. No limit by default.
             n_jobs: Folds to train at once, or -1 for one per processor.
+            keep: "blend" keeps the models of the best mix. "all" keeps every
+                model, so that predict and leaderboard can use each one.
 
         Returns:
             This predictor. A failed fit keeps the previous one.
         """
+        if keep not in ("blend", "all"):
+            raise ValueError(f"keep must be 'blend' or 'all', not {keep!r}")
         budget = _budget.Budget(time_limit)
-        frame = self._read(data)
+        frame, rows = self._read(data)
         target = frame[self._target]
         answers = _answers.Answers.prepare(target, self._task, self._metric)
         inputs = self._inputs(frame)
@@ -162,14 +192,15 @@ class TablePredictor(_saved.Saved):
         media = _media_tables.read(
             inputs, columns, self._media, _media_tables.folder_of(data)
         )
-        _media_tables.warn_unread(media.unread, 2)
+        media = media.at(rows)
+        _media_tables.warn_unread(media.unread)
         groups = None if self._group is None else frame[self._group]
         if self._time is None:
             groups, found = _media_tables.together(
                 media, groups, encoded if answers.classes else None, folds
             )
             if found is not None:
-                warnings.warn(found, UserWarning, stacklevel=2)
+                warnings.warn(found, UserWarning, stacklevel=_callers.depth())
         splits = _folds.split(
             encoded,
             answers.classes,
@@ -184,6 +215,7 @@ class TablePredictor(_saved.Saved):
             media.columns,
             None if groups is None else pd.factorize(groups)[0],
             ordered=self._time is not None,
+            weights=self._weights(frame),
         )
         encoded_folds = table.encode(splits, n_jobs)
         table.check_leaks(encoded_folds[-1], self._target)
@@ -192,10 +224,25 @@ class TablePredictor(_saved.Saved):
         )
         table.plan_ahead(lineup, encoded_folds[-1], budget)
         results = table.compare(lineup, encoded_folds, n_jobs, budget)
-        self._fit = self._settle(table, media, results)
+        self._fit = self._settle(table, media, results, rows, keep)
         return self
 
-    def _settle(self, table, media, results) -> _State:
+    def _weights(self, frame: pd.DataFrame) -> np.ndarray | None:
+        """Reads how much each row counts."""
+        name = self._weight
+        if name is None:
+            return None
+        if name not in frame:
+            raise ValueError(f"Missing columns: {[name]}")
+        weights = pd.to_numeric(frame[name], errors="coerce")
+        weights = weights.to_numpy(dtype=float, na_value=np.nan)
+        if not (np.isfinite(weights) & (weights >= 0)).all():
+            raise ValueError(f"{name} needs a number from 0 up in every row")
+        if not weights.any():
+            raise ValueError(f"{name} is 0 in every row")
+        return weights
+
+    def _settle(self, table, media, results, rows, keep) -> _State:
         """Keeps the mix only if it beats every single model."""
         answers, actual = table.answers, table.target[results.rows]
         candidates = {
@@ -220,9 +267,11 @@ class TablePredictor(_saved.Saved):
         judges = dict(enumerate(results.parts))
         if self._time is not None:
             judges = results.latest(actual)
-        judges = {fold: part.keep(weights) for fold, part in judges.items()}
+        kept = candidates if keep == "all" else weights
+        judges = {fold: part.keep(kept) for fold, part in judges.items()}
         parts = table.serve(list(judges.values()))
         held = _reports.held(answers, actual, scored[best], results)
+        held["row"] = rows[held["row"]]
         return _State(
             answers,
             table.columns,
@@ -243,26 +292,55 @@ class TablePredictor(_saved.Saved):
         if reader is None:
             return frame
         frame, unread = reader.read(frame, _media_tables.folder_of(data))
-        _media_tables.warn_unread(unread, 4)
+        _media_tables.warn_unread(unread)
         return frame
 
-    def _predicted(self, data: sources.DataSource) -> np.ndarray:
+    def _kept(self) -> list[str]:
+        """Names the models that can predict new rows."""
+        parts = self._state.parts
+        return list(
+            dict.fromkeys(name for part in parts for name in part.models)
+        )
+
+    def _mix(self, model: str | None) -> dict[str, float]:
+        """Returns the weights of the best mix, or one model alone."""
+        if model is None or model == "ensemble":
+            return self._state.weights
+        kept = self._kept()
+        if model in kept:
+            return {model: 1.0}
+        advice = "Choose one of these"
+        if model in set(self._state.board["model"]):
+            advice = "Fit with keep='all' to use the others"
+        raise ValueError(f"{model!r} isn't in {kept}. {advice}")
+
+    def _predicted(
+        self, data: sources.DataSource, model: str | None = None
+    ) -> np.ndarray:
         """Averages the chosen models over new rows."""
-        state = self._state
+        state, weights = self._state, self._mix(model)
         rows = sources.read_data(data)
         frame = _columns.convert(rows, known=state.columns)
         used = _used(state.columns)
         missing = [name for name in used if name not in frame]
         if missing:
             raise ValueError(f"Missing columns: {missing}")
-        _new_rows.warn(state.columns, rows, 3)
+        _new_rows.warn(state.columns, rows)
         return _training.average(
-            state.parts, self._seen(frame, data), state.answers, state.weights
+            state.parts, self._seen(frame, data), state.answers, weights
         )
 
-    def predict(self, data: sources.DataSource) -> pd.Series:
-        """Returns the likeliest class or the expected number per row."""
-        values, answers = self._predicted(data), self._state.answers
+    def predict(
+        self, data: sources.DataSource, *, model: str | None = None
+    ) -> pd.Series:
+        """Returns the likeliest class or the expected number per row.
+
+        Args:
+            data: Table or file with the input columns.
+            model: Name of one model in the leaderboard. The best mix by
+                default.
+        """
+        values, answers = self._predicted(data, model), self._state.answers
         found = values[:, 0]
         if answers.classes:
             labels = pd.Index(answers.labels)
@@ -270,14 +348,24 @@ class TablePredictor(_saved.Saved):
         index = data.index if isinstance(data, pd.DataFrame) else None
         return pd.Series(found, index=index, name=self._target)
 
-    def predict_chances(self, data: sources.DataSource) -> pd.DataFrame:
-        """Returns the chance of each class, one column per class."""
+    def predict_chances(
+        self, data: sources.DataSource, *, model: str | None = None
+    ) -> pd.DataFrame:
+        """Returns the chance of each class, one column per class.
+
+        Args:
+            data: Table or file with the input columns.
+            model: Name of one model in the leaderboard. The best mix by
+                default.
+        """
         answers = self._state.answers
         if not answers.classes:
             raise ValueError("Chances need a column of classes")
         index = data.index if isinstance(data, pd.DataFrame) else None
         return pd.DataFrame(
-            self._predicted(data), index=index, columns=list(answers.labels)
+            self._predicted(data, model),
+            index=index,
+            columns=list(answers.labels),
         )
 
     def predict_range(
@@ -301,13 +389,68 @@ class TablePredictor(_saved.Saved):
             }
         )
 
-    def leaderboard(self) -> pd.DataFrame:
+    @property
+    def target(self) -> str:
+        """Name of the column that is predicted."""
+        return self._target
+
+    def leaderboard(
+        self, data: sources.DataSource | None = None
+    ) -> pd.DataFrame:
         """Ranks models by their score on held-out rows.
 
         The row named average always predicts the class shares or the mean.
         The ensemble was scored with weights chosen on other rows.
+
+        Args:
+            data: New rows with known answers to score instead. It ranks the
+                models that were kept, which are all of them after fit with
+                keep="all".
         """
-        return self._state.board.copy()
+        state = self._state
+        if data is None:
+            return state.board.copy()
+        actual, found = self._scored(data)
+        table = _reports.board(state.answers, actual, found)
+        table["weight"] = table["model"].map(state.weights).fillna(0.0)
+        return table
+
+    def evaluate(self, data: sources.DataSource) -> dict[str, float]:
+        """Scores the predictions for new rows with known answers.
+
+        Args:
+            data: Table or file with the target and input columns. Use rows
+                that weren't in the training table.
+
+        Returns:
+            Every score of the task by name, the chosen metric first. Errors
+            and log loss are better when they are lower, the rest when they
+            are higher.
+        """
+        actual, found = self._scored(data, blend_only=True)
+        return self._state.answers.scores(actual, found["ensemble"])
+
+    def _scored(self, data: sources.DataSource, blend_only: bool = False):
+        """Predicts rows with known answers with each kept model."""
+        state = self._state
+        frame, _ = self._read(data, state.columns)
+        actual = state.answers.encode(frame[self._target])
+        frame = self._seen(frame, data)
+        names = state.weights if blend_only else self._kept()
+        found = {
+            name: _training.average(
+                state.parts, frame, state.answers, {name: 1.0}
+            )
+            for name in names
+        }
+        mix = _blend.mix(found, state.weights)
+        if blend_only:
+            return actual, {"ensemble": mix}
+        if len(state.weights) > 1:
+            found["ensemble"] = mix
+        usual = state.answers.shares or [state.held["actual"].mean()]
+        found["average"] = np.tile(np.asarray(usual, float), (len(actual), 1))
+        return actual, found
 
     def columns(self) -> pd.DataFrame:
         """Lists how each input was read and what was changed."""
@@ -348,14 +491,14 @@ class TablePredictor(_saved.Saved):
             are counted as losses by taking them from one.
         """
         state = self._state
-        frame = self._read(data, state.columns)
+        frame, rows = self._read(data, state.columns)
         if repeats < 1:
             raise ValueError("Expected at least one shuffle")
         answers = state.answers
         target = answers.encode(frame[self._target])
         frame = self._seen(frame, data)
         return _importance.rank(
-            self._judges(frame),
+            self._judges(frame, rows),
             frame,
             target,
             answers,
@@ -364,23 +507,27 @@ class TablePredictor(_saved.Saved):
             repeats,
         )
 
-    def _judges(self, frame: pd.DataFrame):
+    def _judges(self, frame: pd.DataFrame, rows: np.ndarray):
         """Pairs rows with models that have not been trained on them."""
-        if not self._fit_rows(frame):
+        places = self._fit_rows(frame, rows)
+        if places is None:
             return [(self._state.parts, np.arange(len(frame)))]
-        held = self._state.held
+        folds = self._state.held["fold"].to_numpy()
         return [
-            ([part], held.loc[held["fold"] == fold, "row"].to_numpy())
+            ([part], places[folds == fold])
             for fold, part in self._state.judges.items()
         ]
 
-    def _fit_rows(self, frame: pd.DataFrame) -> bool:
-        """Recognizes the training table by its answers."""
+    def _fit_rows(
+        self, frame: pd.DataFrame, rows: np.ndarray
+    ) -> np.ndarray | None:
+        """Finds the tested rows if this is the training table."""
         held = self._state.held
-        if len(frame) <= held["row"].max():
-            return False
-        found = frame[self._target].to_numpy()[held["row"]]
-        return len(held) > 1 and bool((found == held["actual"]).all())
+        places = pd.Index(rows).get_indexer(held["row"])
+        if len(held) < 2 or (places < 0).any():
+            return None
+        found = frame[self._target].to_numpy()[places]
+        return places if bool((found == held["actual"]).all()) else None
 
     def report(self) -> str:
         """Explains the result in plain sentences."""

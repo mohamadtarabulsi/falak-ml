@@ -55,7 +55,8 @@ def test_help_needs_no_optional_package(name, tmp_path):
     result = _run(name, "--help", folder=tmp_path)
     assert result.returncode == 0, result.stderr
     # A server names a new folder for each of its results.
-    assert ("--folder" if name == "serve" else "--output") in result.stdout
+    option = {"serve": "--folder", "find": "words"}.get(name, "--output")
+    assert option in result.stdout
 
 
 def test_a_missing_package_is_named_with_its_install_line(tmp_path):

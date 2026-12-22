@@ -14,9 +14,9 @@ too late to use.
 
 ## Train, predict and refresh
 
-Run `python -m pip install ".[pooled]"` and run this file as a Python script.
-Two Dask workers prepare the training rows. The client receives the fitted
-model and the small result table.
+Run `python -m pip install "falak-ml[pooled]"` and run this file as a Python
+script. Two Dask workers prepare the training rows. The client receives the
+fitted model and the small result table.
 
 ```python
 import dask.dataframe as dd

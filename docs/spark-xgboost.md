@@ -7,7 +7,7 @@ per series. You can move it to a laptop to predict or ingest new observations.
 
 ## Train and save
 
-Run `python -m pip install ".[spark]" 'xgboost-cpu>=3.2,<4'` on the
+Run `python -m pip install "falak-ml[spark]" 'xgboost-cpu>=3.2,<4'` on the
 driver and each worker. Use Spark Classic with a supported Java runtime
 and the same Python packages throughout. Run this example in a fresh
 directory. On a cluster, use the existing Spark session and read from a

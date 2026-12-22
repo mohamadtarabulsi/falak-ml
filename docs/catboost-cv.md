@@ -6,7 +6,7 @@ names go directly to CatBoost as categories. Each fold learns the event
 vocabulary from its own positive-weight training examples.
 
 ```sh
-python -m pip install ".[forecast]" "catboost>=1.2.8,<2"
+python -m pip install "falak-ml[forecast]" "catboost>=1.2.8,<2"
 ```
 
 ## Forecast two days of sales

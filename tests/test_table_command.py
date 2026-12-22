@@ -107,3 +107,33 @@ def test_a_spreadsheet_from_a_beginner_works(tmp_path, capsys):
             *(tmp_path / "rents.csv", "--target", "rent"),
             *("--output", tmp_path / "other"),
         )
+
+
+def test_blank_answers_are_filled_in(tmp_path, capsys):
+    """The rows without an answer are predicted, not learned as a class."""
+    homes = _homes(tmp_path)
+    kinds = pd.Series(np.where(homes["price"] > 16, "large", "small"))
+    homes["price"] = kinds.where(homes.index % 10 != 3, " ")
+    homes.to_csv(tmp_path / "kinds.csv", index=False)
+    _run(tmp_path / "kinds.csv", "--target", "price")
+    printed = capsys.readouterr().out
+    assert "which of 2 classes price is: large, small" in printed
+    assert "Predicted price in 8 rows" in printed
+    found = pd.read_csv(tmp_path / "kinds-table" / "predictions.csv")
+    np.testing.assert_allclose(found["size"], homes["size"].iloc[3::10])
+    assert (found["price"].to_numpy() == kinds.iloc[3::10]).mean() > 0.7
+    tested = pd.read_csv(tmp_path / "kinds-table" / "held_out.csv")
+    assert tested["row"].tolist() == [n for n in range(80) if n % 10 != 3]
+
+
+def test_photos_of_rows_without_an_answer_are_found(tmp_path, monkeypatch):
+    """File names count from the folder of the table for blank rows too."""
+    pytest.importorskip("PIL.Image")
+    monkeypatch.setattr(_media_embed, "installed", lambda model: False)
+    shop = media_data.shop(tmp_path, 60)
+    shop.loc[55:, "price"] = np.nan
+    shop.to_csv(tmp_path / "shop.csv", index=False)
+    _run(tmp_path / "shop.csv", "--target", "price")
+    output = tmp_path / "shop-table"
+    assert len(pd.read_csv(output / "predictions.csv")) == 5
+    assert not (output / "unread_files.csv").exists()

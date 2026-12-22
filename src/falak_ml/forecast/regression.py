@@ -224,6 +224,11 @@ class _Regression(_types.ForecasterBase):
     scale_inputs: input_scales.Option = None
     training_budget: TrainingBudget | None = None
 
+    @property
+    def change_step(self) -> int:
+        """Returns the steps that a learned change covers, or 0 for levels."""
+        return getattr(self.estimator, "change_step", 0)
+
     def prepare(
         self, history: pd.DataFrame, future: pd.DataFrame, freq: str
     ) -> _Window:
@@ -237,7 +242,9 @@ class _Regression(_types.ForecasterBase):
         if values.shape[1] < required:
             raise ValueError(f"Need at least {required} observations per ID.")
         if self.scale:
-            values, center, divisor = _pooled.standardize(values)
+            values, center, divisor = _pooled.standardize(
+                values, self.change_step
+            )
         else:
             center = np.zeros((len(values), 1))
             divisor = np.ones((len(values), 1))

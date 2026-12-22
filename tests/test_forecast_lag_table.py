@@ -131,6 +131,14 @@ def test_groups_can_stand_alone_and_count_steps():
     assert single["unique_id"].unique().tolist() == ["series"]
 
 
+def test_groups_need_no_publication_date():
+    data = _sales()
+    known = lag_features(data, groups=_GROUPS[2:3])
+    plain = lag_features(data.drop(columns="known_at"), groups=_GROUPS[2:3])
+    names = known.columns.intersection(plain.columns)
+    pd.testing.assert_frame_equal(plain[names], known[names])
+
+
 def test_clashes_and_wrong_plans_are_refused():
     data = _sales()
     with pytest.raises(ValueError, match="Duplicate lag feature groupby_reg"):
@@ -144,5 +152,3 @@ def test_clashes_and_wrong_plans_are_refused():
             lag_features(data, groups=groups)
     with pytest.raises(ValueError, match="no column 'area'"):
         lag_features(data, groups=[LagGroup(_WEEK, groupby=["area"])])
-    with pytest.raises(ValueError, match="known_at"):
-        lag_features(data.drop(columns="known_at"), groups=_GROUPS[2:3])

@@ -5,7 +5,7 @@ A weekly fit and a daily forecast can share one model. Set `step=1` and
 The same trees see updated lag values as observations arrive. Use
 `refit=False` to train once or `refit=True` to train at every origin.
 
-Install `.[pooled]` on the client and workers. Save this example as a
+Install `falak-ml[pooled]` on the client and workers. Save this example as a
 Python file and run it from the repository root. The workers need TCP
 access to each other. The example uses a short schedule to compare
 forecasts for the next two days across three overlapping windows.

@@ -2,9 +2,9 @@
 
 When ordering too little costs three times as much as ordering too much,
 optimize that cost directly. Scale errors by each shop's recent average sales
-so a busy shop does not dominate the search. This example uses the
-[two-shop panel](../examples/daily.csv) and the last four weeks of history
-at each forecast origin. Install `.[forecast]` and `optuna` from the repository
+so a busy shop does not dominate the search. This example uses the [two-shop
+panel](../examples/daily.csv) and the last four weeks of history at each
+forecast origin. Install `falak-ml[forecast]` and `optuna` from the repository
 root to run the example.
 
 ```python

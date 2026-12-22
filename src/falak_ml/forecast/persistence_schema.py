@@ -92,11 +92,14 @@ def describe(fitted: FittedRegression) -> dict:
     if not schema["known_by_horizon"]:
         del schema["known_by_horizon"]
     scaled = input_scales.selected(fitted._schema)
+    step = fitted._model.change_step
+    # Without earlier changes as inputs, it is a model of version 0.7.0.
+    old = step == 1 and not fitted._model.estimator.pairs
     return {
         "version": _VERSION,
         **({"compact": True} if compact else {}),
         **({"scaled_inputs": scaled} if scaled else {}),
-        **({"changes": True} if _target_change.applied(fitted._model) else {}),
+        **({"changes": True if old else step} if step else {}),
         "model": _description(fitted._model),
         "schema": schema,
         "ids": fitted._ids,
@@ -308,15 +311,22 @@ def _learner(
     return estimator, result | {"engine": data["booster"]["family"]}
 
 
-def _switches(data: dict, model: _Regression) -> dict[str, bool]:
+def _switches(data: dict, model: _Regression) -> dict[str, Any]:
     """Checks the options that an archive holds only when they are on."""
     if "compact" in data and (
         data["compact"] is not True or model.spec.width <= 1
     ):
         raise ValueError("Invalid compact history")
-    if data.get("changes", True) is not True:
+    changes = data.get("changes", 0)
+    # Version 0.7.0 knew only changes from the last value and wrote true.
+    if type(changes) not in (bool, int) or (
+        "changes" in data and not _target_change.supported(model, changes)
+    ):
         raise ValueError("Invalid target of the model")
-    return {name: name in data for name in ("changes", "compact")}
+    return {
+        "changes": (int(changes), changes is not True) if changes else None,
+        "compact": "compact" in data,
+    }
 
 
 def parse(data: dict) -> Layout:

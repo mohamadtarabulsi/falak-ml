@@ -47,13 +47,13 @@ print(result.report())
 ```text
 tv truly returns 1.48
 radio truly returns 0.49
-Spend on tv and radio brought about 19.2% of sales (90% range 9.24% to 34.7%).
+Spend on tv and radio brought about 23.5% of sales (90% range 10.9% to 42.8%).
 
 Return over all spend, counting delayed sales:
-- tv: 1.55 back per 1 spent (90% range 0.799 to 2.79). The next 1 spent brings about 0.918.
-- radio: 0.943 back per 1 spent (90% range 0.07 to 2.86). The next 1 spent brings about 0.644.
+- tv: 1.95 back per 1 spent (90% range 0.907 to 3.69). The next 1 spent brings about 0.909.
+- radio: 1.07 back per 1 spent (90% range 0.0656 to 3.32). The next 1 spent brings about 0.587.
 
-Test on later periods: the usual error is 29.5 with spend and 40 without it.
+Test on later periods: the usual error is 29.4 with spend and 40 without it.
 
 Watch out:
 - These numbers come from watching, not from an experiment. If you spend more when you expect to sell more anyway, the returns look too high, and nothing in the data shows it.
@@ -69,12 +69,12 @@ print(result.split().round(1).to_string(index=False))
 
 ```text
 channel  return  return_low  return_high  next_return
-     tv    1.55        0.80         2.79         0.92
-  radio    0.94        0.07         2.86         0.64
+     tv    1.95        0.91         3.69         0.91
+  radio    1.07        0.07         3.32         0.59
 channel   now  suggested  sales_change   low  high  chance
-     tv  96.8      117.7          17.9  12.4  24.6     1.0
-  radio  59.0       38.1         -14.9 -44.5  -1.1     0.0
-  total 155.8      155.8           2.9 -25.8  18.7     0.7
+     tv  96.8      119.5          19.0  13.1  25.9     1.0
+  radio  59.0       36.3         -15.2 -45.9  -0.8     0.0
+  total 155.8      155.8           3.8 -27.0  19.9     0.7
 ```
 
 `return` counts all sales per unit spent. `next_return` is what one more unit
@@ -103,8 +103,8 @@ print(tested.channels()[columns].round(2).to_string(index=False))
 
 ```text
 channel  return  return_low  return_high  next_return
-     tv    1.53        0.80         2.76         0.91
-  radio    0.51        0.31         0.71         0.39
+     tv    1.88        0.89         3.55         0.90
+  radio    0.52        0.32         0.71         0.32
 ```
 
 ## Models to compare
@@ -140,13 +140,14 @@ the 90% range of a channel held its true return.
 
 | Spend | Range held the truth |
 | --- | --- |
-| Varies by itself, 2 to 5 channels, weekly or daily | 89% to 97% |
-| Rises and falls with the season | 93% |
-| Never levels off | 82% |
-| Follows demand that isn't in the table | 34% |
+| Varies by itself, 2 to 5 channels, weekly or daily | 91% to 96% |
+| Rises and falls with the season | 90% |
+| Works best at first, like a square root | 87% |
+| Never levels off | 90% |
+| Follows demand that isn't in the table | 18% |
 
-In the last case returns came out at 3.2 on average instead of 1.8, and no check
-noticed. This is why an experiment is worth its price.
+In the last case returns came out 56% too high on average, and no check noticed.
+This is why an experiment is worth its price.
 
 ## From the command line
 

@@ -4,7 +4,7 @@ Look up your class or argument and copy the line next to it. The names are
 those of MLForecast 1.1.0.
 
 ```sh
-python -m pip install ".[forecast,columnar]"
+python -m pip install "falak-ml[forecast,columnar]"
 ```
 
 Run this from the repository root. `columnar` adds Polars, the table package

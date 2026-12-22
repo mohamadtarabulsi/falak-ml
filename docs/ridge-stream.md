@@ -51,7 +51,7 @@ delivery = observations("a", "2026-03-17", 2)
 
 ### Ray
 
-Run `python -m pip install ".[ray]" pyarrow` for the Parquet example.
+Run `python -m pip install "falak-ml[ray]" pyarrow` for the Parquet example.
 Give each series one home shard. Supply the
 same shard order on every call and an empty pandas frame for any shard
 with no updates. Each input can also be a Ray object reference. Only the
@@ -104,9 +104,10 @@ finally:
 
 ### Spark
 
-Run `python -m pip install ".[spark]"` with a supported Java runtime. Use Spark
-Classic and the same Python environment on each worker. The input rows can
-be repartitioned freely. Workers join new data to cached state by series ID.
+Run `python -m pip install "falak-ml[spark]"` with a supported Java runtime.
+Use Spark Classic and the same Python environment on each worker. The input
+rows can be repartitioned freely. Workers join new data to cached state by
+series ID.
 
 ```python
 from pyspark.sql import SparkSession

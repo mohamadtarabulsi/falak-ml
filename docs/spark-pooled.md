@@ -8,7 +8,7 @@ For independent models or rolling backtests, see [Spark per series](spark.md).
 
 ## Train on Spark and predict offline
 
-Run `python -m pip install ".[spark]"` and a Java runtime supported by
+Run `python -m pip install "falak-ml[spark]"` and a Java runtime supported by
 PySpark. Use Spark Classic with the same Python environment on the driver
 and workers. The following example runs two local Spark tasks at a time.
 On a cluster, use the existing session and a Spark table instead.

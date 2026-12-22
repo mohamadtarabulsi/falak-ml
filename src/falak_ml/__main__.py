@@ -31,6 +31,7 @@ from falak_ml import dataset
 from falak_ml import leakage
 from falak_ml import monitoring
 from falak_ml import schema
+from falak_ml._commands import start
 
 try:
     from falak_ml import training
@@ -344,7 +345,7 @@ def main() -> None:
         # Escape a name it can't write instead of failing after the training.
         sys.stdout.reconfigure(errors="backslashreplace")
     parser = _arguments.build_parser(__doc__)
-    args = parser.parse_args()
+    args = parser.parse_args(start.routed(sys.argv[1:]))
     if args.command is None:
         parser.print_help()
         return

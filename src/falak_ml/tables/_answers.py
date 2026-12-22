@@ -68,6 +68,16 @@ METRICS = {
 }
 
 
+def given(values: pd.Series) -> np.ndarray:
+    """Finds the rows that hold an answer."""
+    blank = values.isna()
+    if not pd.api.types.is_numeric_dtype(values):
+        blank |= values.astype(str).str.strip().eq("")
+    if blank.all():
+        raise ValueError(f"No row has an answer in {values.name!r}")
+    return np.flatnonzero(~blank)
+
+
 def _detect(values: pd.Series) -> str:
     """Treats words and a few whole numbers as classes."""
     distinct = values.nunique()
@@ -82,6 +92,23 @@ def _detect(values: pd.Series) -> str:
     if whole and few and values.value_counts().min() > 1:
         return "multiclass"
     return "regression"
+
+
+def _metric_name(metric: str | typing.Callable | None, task: str) -> str:
+    """Settles the name of the score that ranks models."""
+    names = tuple(METRICS[task])
+    if callable(metric):
+        name = getattr(metric, "__name__", type(metric).__name__)
+        if name in names:
+            raise ValueError(f"Falak has a metric called {name}. Rename yours")
+        return name
+    metric = metric or names[0]
+    if metric not in names:
+        raise ValueError(
+            f"Expected metric in {names}, or a function of the answers and "
+            "the predictions that is lower when they are better"
+        )
+    return metric
 
 
 def known(found: np.ndarray) -> np.ndarray:
@@ -101,16 +128,21 @@ class Answers:
         labels: Class labels in the order of the predicted chances. Empty
             for regression.
         shares: Share of each class in the training rows.
+        own: The user's loss, whose name is then the metric.
     """
 
     task: str
     metric: str
     labels: tuple = ()
     shares: tuple = ()
+    own: typing.Callable[[np.ndarray, np.ndarray], float] | None = None
 
     @classmethod
     def prepare(
-        cls, values: pd.Series, task: str | None, metric: str | None
+        cls,
+        values: pd.Series,
+        task: str | None,
+        metric: str | typing.Callable | None,
     ) -> "Answers":
         """Checks the answers and settles the task and score."""
         if values.isna().any():
@@ -120,14 +152,13 @@ class Answers:
         task = task or _detect(values)
         if task not in TASKS:
             raise ValueError(f"Expected task in {TASKS}")
-        metric = metric or next(iter(METRICS[task]))
-        if metric not in METRICS[task]:
-            raise ValueError(f"Expected metric in {tuple(METRICS[task])}")
+        own = metric if callable(metric) else None
+        metric = _metric_name(metric, task)
         if task == "regression":
             numbers = pd.to_numeric(values).to_numpy(dtype=float)
             if not np.isfinite(numbers).all():
                 raise ValueError("Expected finite answers")
-            return cls(task, metric)
+            return cls(task, metric, own=own)
         counts = values.value_counts(normalize=True).sort_index()
         labels = tuple(counts.index.tolist())
         if task == "binary" and len(labels) != 2:
@@ -139,7 +170,7 @@ class Answers:
                 f"Each class needs at least two rows, but {once[0]!r} is in "
                 f"one row of {values.name!r} only. Correct or clear that cell"
             )
-        return cls(task, metric, labels, tuple(counts))
+        return cls(task, metric, labels, tuple(counts), own)
 
     @property
     def classes(self) -> bool:
@@ -188,13 +219,30 @@ class Answers:
             predicted = self.name(predicted)
         return metric.loss(actual, predicted)
 
+    def _own_loss(self, actual, predicted) -> float:
+        """Hands labels and one column per class to the user's function."""
+        if not self.classes:
+            return float(self.own(actual, predicted[:, 0]))
+        labels = pd.Index(self.labels)
+        chances = pd.DataFrame(predicted, columns=labels)
+        return float(self.own(labels[actual].to_numpy(), chances))
+
+    @property
+    def flip(self) -> bool:
+        """Whether a higher score is better."""
+        return self.own is None and METRICS[self.task][self.metric].flip
+
     def loss(self, actual: np.ndarray, predicted: np.ndarray) -> float:
         """Returns the chosen score as a loss."""
+        if self.own is not None:
+            return self._own_loss(actual, predicted)
         return self._loss(METRICS[self.task][self.metric], actual, predicted)
 
     def scores(self, actual: np.ndarray, predicted: np.ndarray) -> dict:
         """Reports every score of the task in its usual direction."""
         found = {}
+        if self.own is not None:
+            found[self.metric] = self._own_loss(actual, predicted)
         for name, metric in METRICS[self.task].items():
             loss = self._loss(metric, actual, predicted)
             found[name] = 1 - loss if metric.flip else loss

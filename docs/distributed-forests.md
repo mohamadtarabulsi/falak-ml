@@ -10,7 +10,7 @@ serve as a distributed estimator.
 From this checkout, install the Dask dependencies and XGBoost.
 
 ```sh
-python -m pip install ".[pooled]" 'xgboost-cpu>=3,<4'
+python -m pip install "falak-ml[pooled]" 'xgboost-cpu>=3,<4'
 ```
 
 Run this script from the repository root. It trains on two series and

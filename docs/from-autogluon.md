@@ -5,7 +5,7 @@ those of AutoGluon 1.6.4, first for `TimeSeriesPredictor`, then for
 [`TabularPredictor`](#tables-without-dates).
 
 ```sh
-python -m pip install ".[forecast,statsforecast]" "lightgbm>=4.6,<5"
+python -m pip install "falak-ml[forecast,statsforecast]" "lightgbm>=4.6,<5"
 ```
 
 Run this from the repository root. `statsforecast` adds the library that
@@ -164,7 +164,7 @@ These are the closest calls, not copies. Compare them on your own data.
 | `LinearStackerEnsemble` | `forecast.quantile_ensemble(past, future, by=())` | One weight per model for all levels |
 | `TabularEnsemble` | `forecast.quantile_ensemble(past, future, by=(), method="pooled")` | The model that mixes is fixed. |
 | `PerQuantileTabularEnsemble` | `forecast.quantile_ensemble(past, future, method="boosted")` | The model that mixes is fixed. |
-| `MedianEnsemble` | None | |
+| `MedianEnsemble` | None | Take the median of `fitted.predict(model=name)` over the names in `fitted.leaderboard()`. |
 | `medium_quality`, `high_quality`, `best_quality` | `forecast.Predictor(7).fit(train, preset="medium_quality")` | The same three names, but without networks and pretrained models |
 | `chronos2`, `chronos2_small`, `bolt_tiny`, `bolt_mini`, `bolt_small`, `bolt_base` | [Chronos](chronos.md) | `forecast.chronos_model()` is `chronos2_small`, and `forecast.chronos_model("amazon/chronos-bolt-tiny")` is `bolt_tiny`. |
 | `chronos2_ensemble`, `experimental_quality` | None | [Train the model further](adapt.md) and pass both versions in `models`. |
@@ -221,7 +221,7 @@ fitted = fit()
 | `eval_metric="MASE"` | `forecast.Predictor(7, metric="mase", metric_period=7).fit(train, quick)` | Also `mae`, `rmse`, `wape`, `mape`, `smape`, `rmsse`, `rmsle` or your own function |
 | `eval_metric="WQL"`, `"SQL"` | `forecast.Predictor(7).fit_quantiles(train, ranges, quantiles=levels)` | WQL only |
 | `quantile_levels` | `fit(calibration_windows=2).predict_quantiles(quantiles=levels)` | Falak learns the ranges from the errors of extra past weeks. |
-| `known_covariates_names=["promo"]` | `forecast.Predictor(7, known=["promo"]).fit(train, quick).predict(later.drop(columns="y"))` | `known_at` says when each value became known. Numbers only |
+| `known_covariates_names=["promo"]` | `forecast.Predictor(7, known=["promo"]).fit(train, quick).predict(later.drop(columns="y"))` | A `known_at` column, when each value became known, is optional. Words and blank cells work too. |
 | Past covariates | `forecast.Predictor(7, past=["visits"]).fit(train, quick).predict()` | Falak ignores columns that you don't name. |
 | Static features | `forecast.Predictor(7, categorical=["region"]).fit(train, quick).predict()` | Repeat the value on each row. Numbers go in `static`. |
 | `hyperparameters={"Naive": {}}` | `forecast.Predictor(7).fit(train, {"last": forecast.model("naive")})` | Your own names, any number of versions of a model |
@@ -276,24 +276,32 @@ table = TablePredictor("left").fit(people, {"gbm": gbm})
 | AutoGluon | Falak code | Good to know |
 | --- | --- | --- |
 | `TabularPredictor("left").fit(people)` | `TablePredictor("left").fit(people, preset="fast")` | The default, `balanced`, adds LightGBM, CatBoost and XGBoost if installed. |
-| `presets="extreme_quality"` | None | `preset="best"` adds pretrained models too, but other ones. |
+| `presets="extreme_quality"` | `TablePredictor("left").fit(people, preset="fast")` | Write `preset="best"`. It adds pretrained models too, but other ones. |
 | `hyperparameters={"GBM": {}}` | `TablePredictor("left").fit(people, {"gbm": gbm})` | Any scikit-learn model |
-| `eval_metric` | `TablePredictor("left", metric="roc_auc")` | Also `log_loss`, `accuracy`, `balanced_accuracy`. For numbers `rmse` and `mae` |
+| `eval_metric` | `TablePredictor("left", metric="roc_auc")` | Also `log_loss`, `accuracy`, `balanced_accuracy` or your own function. For numbers `rmse` and `mae` |
+| `sample_weight="trust"` | `TablePredictor("left", sample_weight="trust").fit(people.assign(trust=1.0), {"gbm": gbm})` | Counts in training. Scores count every row once. |
+| `groups` | `TablePredictor("left", group="months").fit(people, {"gbm": gbm})` | |
 | `num_bag_folds=8`, `time_limit=60` | `TablePredictor("left").fit(people, {"gbm": gbm}, folds=8, time_limit=60)` | |
 | `predict`, `predict_proba` | `table.predict_chances(people)` | `table.predict(people)` gives the likeliest answer. |
 | `problem_type="quantile"` | `TablePredictor("months").fit(people, {"gbm": trees}).predict_range(people)` | One range of the same width for all rows |
+| `predict(people, model="LightGBM")` | `table.predict(people, model="gbm")` | Fit with `keep="all"` to keep the models outside the mix. |
 | `leaderboard()` | `table.leaderboard()` | Scores on held-out rows |
+| `leaderboard(test)` | `table.leaderboard(people)` | The models that were kept |
 | `feature_importance(test)` | `table.importance(people)` | |
 | `predict_oof()` | `table.held_out_predictions()` | |
-| `evaluate(test)` | None | Use `sklearn.metrics` on the predictions. |
+| `evaluate(test)` | `table.evaluate(people)` | All scores of the task |
 
 ## What Falak can't do today
 
 | Missing in Falak | What to do instead |
 | --- | --- |
-| Gaps or text in inputs such as `promo` | Fill them first and turn text into numbers. For gaps in the sales, pass `max_gap=5` to `Predictor`. |
+| Gaps in the sales themselves | Pass `max_gap=5` to `Predictor`. |
 | Series that end on different dates in `Predictor` | [`StaggeredPredictor`](staggered-predictor.md) |
 | Ranking a quality preset by its ranges | `fit_quantiles` with models that give ranges |
 | Progress messages during `fit` | None |
 | Stopping a model that takes too long | `time_limit` only keeps the next one from starting. |
-| Tables: row weights, your own metrics, tuning, a second layer of models, prediction with one chosen model | For one tuned model, use scikit-learn. |
+| Tables: a second layer of models | One layer is mixed. |
+| Tables: tuning | Pass a search from scikit-learn as a model. |
+
+If you pass an argument, method or preset of AutoGluon to `Predictor` or
+`TablePredictor`, the error says what to write instead.

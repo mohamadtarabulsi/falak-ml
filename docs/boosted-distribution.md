@@ -9,7 +9,7 @@ CatBoost. To use XGBoost, install `xgboost>=2.0` and set `engine="xgboost"`.
 The Gaussian option requires CatBoost.
 
 ```sh
-python -m pip install ".[forecast]" 'catboost>=1.2'
+python -m pip install "falak-ml[forecast]" 'catboost>=1.2'
 ```
 
 ## Backtest a delivery schedule

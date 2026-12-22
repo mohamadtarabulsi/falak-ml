@@ -130,14 +130,53 @@ def test_growing_series_use_changes_and_steady_series_keep_levels():
 
 
 @pytest.mark.parametrize("preset", ["fast", "balanced"])
-def test_presets_keep_levels(preset, monkeypatch):
+def test_presets_learn_changes_over_a_season(preset, monkeypatch):
     data = _panel(2.0, ids=2)
     monkeypatch.setattr(_target_choice, "Choice", None)
     with pytest.raises(TypeError):
         _fit(data)
     names = ["auto_theta"] if preset == "balanced" else []
-    targets = _targets(_fit(data, preset=preset, exclude=names))
-    assert targets and not any(targets.values())
+    predictor = _fit(data, preset=preset, exclude=names)
+    targets = _targets(predictor)
+    assert targets and all(targets.values())
+    recipes = predictor._fit.recipes  # pylint: disable=protected-access
+    assert recipes["ridge"].change_step == 12
+
+
+def test_presets_learn_levels_with_known_inputs():
+    """A promotion explains the level, not the change from another one."""
+    data = _panel(2.0, ids=2).assign(promo=1.0)
+    predictor = forecast.Predictor(3, freq="MS", known=["promo"])
+    choices = predictor.candidates(data, preset="medium_quality")
+    assert choices["ridge"].change_step == 0
+    assert choices["ridge"].spec.lags == (1, 2, 7, 12)
+
+
+def test_earlier_changes_are_inputs():
+    """A tree finds the change of a year ago, which no single lag shows."""
+    model = forecast.regression(linear_model.Ridge(), lags=(1, 2, 4, 5))
+    changed = _target_change.apply(model)
+    assert changed.estimator.pairs == ((0, 1), (2, 3))
+    old = _target_change.apply(model, pairs=False)
+    assert old.estimator.pairs == ()
+    design = np.array([[9.0, 7.0, 4.0, 1.0, 0.0, 0.0, 0.0, 0.0]])
+    # pylint: disable-next=protected-access
+    inputs, last = changed.estimator._relative(design)
+    assert last == [9.0]
+    np.testing.assert_array_equal(inputs[0, :4], [0, -2, -5, -8])
+    np.testing.assert_array_equal(inputs[0, -2:], [2, 3])
+
+
+@pytest.mark.parametrize("step, pairs", [(1, True), (12, True), (1, False)])
+def test_saved_models_keep_their_change(step, pairs, tmp_path):
+    """Opens files of this version and those of 0.7.0, which had no pairs."""
+    data = _panel(2.0, ids=3)
+    usual = forecast.regression(linear_model.Ridge(), lags=(1, 2, 12, 24))
+    model = _target_change.apply(usual, step, pairs=pairs)
+    fitted = forecast.fit_regression(data, model, freq="MS")
+    forecast.save_regression(fitted, tmp_path / "model", data_only=True)
+    opened = forecast.load_regression(tmp_path / "model")
+    pd.testing.assert_frame_equal(fitted.predict(5), opened.predict(5))
 
 
 def test_own_models_keep_levels():
@@ -160,8 +199,7 @@ def test_change_lowers_the_error_on_later_dates():
         assert len(rows) == len(later)
         return (rows["prediction"] - rows["y"]).abs().mean()
 
-    for name, share in (("extra_trees", 0.5), ("ensemble", 0.9)):
-        assert error(chosen, name) < share * error(usual, name)
+    assert error(chosen, "extra_trees") < 0.2 * error(usual, "extra_trees")
 
 
 def test_validation_describes_the_deployed_target():

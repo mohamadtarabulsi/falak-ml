@@ -6,6 +6,7 @@ optional packages only inside execute, so that the program starts without them.
 """
 
 MODULES = {
+    "start": "start",
     "auto": "auto",
     "advanced": "advanced",
     "can-predict": "can_predict",
@@ -18,5 +19,9 @@ MODULES = {
     "check-model": "check_model",
     "model-trial": "model_trial",
     "order-plan": "order_plan",
+    "use": "use",
+    "clean": "clean",
+    "unusual": "unusual",
+    "find": "find",
     "serve": "serve",
 }
