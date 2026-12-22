@@ -90,6 +90,15 @@ simple guess: the last value, the recent trend, or the value one or seven
 seasons ago. In 17 public forecasting tasks with real inputs such as weather, prices
 and promotions, the closest input left 55%.
 
+A copy of the target with some blank days counts too. The check looks at the days on
+which the target moved, away from both the day before and one season earlier. A copy
+equals the target on over 80% of them, and is blank on most of the others. Blank means
+zero, or the same value as the day before. `unexplained` is then the share of these
+days that differ. A plan that was usually carried out passes, as its exceptions hold
+other numbers and most of its free days stay free. Where zeros or repeated values are
+common, as in flags, rare orders and shops closed on Sundays, a blank can't be told
+apart, and such a copy can be missed.
+
 An input can also combine several targets, such as an average centered on its
 date, the total of the coming week or a gap filled with the next known value.
 These appear with `combines` under `match`, and `periods_ahead` gives the latest
@@ -115,9 +124,10 @@ few. An open or closed flag can explain most of a store's sales without giving
 them away.
 
 The check reads the newest 400 rows of up to 200 evenly chosen series, or 50 for
-combined targets, and needs 20 rows per series. It can miss a leak spread over several columns, a strongly
-curved relationship or a value revised after the date you recorded. An empty
-result is a good sign and not a proof.
+combined targets, and needs 20 rows per series. It can miss a leak spread over several
+columns, a strongly curved relationship, a copy in other units with blank days or a
+value revised after the date you recorded. An empty result is a good sign and not a
+proof.
 
 ## Check features you build yourself
 

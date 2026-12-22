@@ -450,6 +450,8 @@ usual ← error of the best guess from the last value, trend or season
 for each offset up to one horizon, in each series:
     left ← error of regressing the target on the input and previous target
     flag the input if left < 0.2 × usual
+    moved ← targets unlike the one before and the one a season earlier
+    flag the input if it equals over 80% of moved and is blank on the others
 otherwise, in each series:
     past ← season, trend and nearby targets released before the input was known
     left ← error of regressing the input on past and the other nearby targets

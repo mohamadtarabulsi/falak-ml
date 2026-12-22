@@ -241,6 +241,135 @@ def test_an_average_that_ends_a_day_too_late_is_found():
     ]
 
 
+def _roster(rng, period: int, changed: float) -> np.ndarray:
+    """Repeats a staff plan with some shifts replaced at random."""
+    plan = np.resize(rng.integers(5, 40, period), 400)
+    swap = rng.random(400) < changed
+    return np.where(swap, rng.integers(5, 40, 400), plan)
+
+
+def _steps(rng) -> np.ndarray:
+    """Keeps one of many prices for some days before it changes."""
+    change = np.where(rng.random(400) < 0.25, np.arange(400), 0)
+    return rng.integers(10, 60, 400)[np.maximum.accumulate(change)]
+
+
+_TARGETS = {
+    "sales": lambda rng: 100 + 9 * rng.normal(size=400).cumsum(),
+    "counts": lambda rng: rng.poisson(9, 400),
+    "sparse demand": lambda rng: rng.poisson(9, 400) * (rng.random(400) < 0.1),
+    "rare counts": lambda rng: rng.poisson(0.5, 400),
+    "ratings": lambda rng: rng.integers(1, 6, 400),
+    "yes or no": lambda rng: rng.integers(0, 2, 400),
+    "one or two": lambda rng: rng.integers(1, 3, 400),
+    "price steps": _steps,
+    "three prices": lambda rng: rng.choice([7.99, 9.99, 12.99], 400),
+    "daily roster": lambda rng: _roster(rng, 24, 0.2),
+    "weekly roster": lambda rng: _roster(rng, 7, 0.2),
+    "two-week roster": lambda rng: _roster(rng, 14, 0.05),
+}
+
+
+def _noted(kind: str, change, early: int = 14, freq: str = "D"):
+    """Simulates a target with one input made from it or beside it."""
+    rng = np.random.default_rng(4)
+    dates = pd.date_range("2024-01-01", periods=400 + early, freq=freq)
+    parts = []
+    for name in range(4):
+        y = pd.Series(_TARGETS[kind](rng).astype(float))
+        part = pd.DataFrame({"unique_id": name, "ds": dates[early:], "y": y})
+        part = part.assign(known_at=dates[:-early], note=change(y, rng))
+        parts.append(part.dropna())
+    return pd.concat(parts, ignore_index=True)
+
+
+def _blanked(share: float, fill):
+    """Replaces some values, as when nobody filled in the form that day."""
+    return lambda y, rng: y.mask(rng.random(400) < share, fill(y, rng))
+
+
+@pytest.mark.parametrize("used", (0.2, 0.4))
+def test_a_plan_with_work_on_free_days_is_fair(used):
+    """Zeros of an honest plan are right on most free days."""
+    frame = _noted("counts", lambda y, rng: y)
+    free = np.arange(len(frame)) % 7 == 6
+    frame["note"] = np.where(free, 0.0, frame["y"])
+    kept = np.random.default_rng(5).random(len(frame)) < used
+    frame["y"] = frame["y"].where(~free | kept, 0.0)
+    assert forecast.Predictor(7, known=["note"]).check_inputs(frame).empty
+
+
+_FILLS = {
+    "zero": lambda y, rng: 0.0 * y,
+    "last value": lambda y, rng: y.shift(1).bfill(),
+}
+
+
+@pytest.mark.parametrize("kind", ("sales", "counts"))
+@pytest.mark.parametrize("fill", _FILLS)
+@pytest.mark.parametrize("share", (0.02, 0.05, 0.1))
+def test_a_copy_with_blank_days_is_found(kind, fill, share):
+    frame = _noted(kind, _blanked(share, _FILLS[fill]))
+    found = forecast.Predictor(7, known=["note"]).check_inputs(frame)
+    assert found[["match", "periods_ahead", "series"]].values.tolist() == [
+        ["repeats", 0, 4]
+    ]
+    assert found["unexplained"].item() < 0.2
+
+
+def test_blank_days_are_found_in_a_roster_at_any_frequency():
+    frame = _noted("daily roster", _blanked(0.05, _FILLS["zero"]), freq="h")
+    predictor = forecast.Predictor(6, freq="h", known=["note"])
+    assert predictor.check_inputs(frame)["series"].item() == 4
+
+
+_FAIR = {
+    "old value": lambda y, rng: y.shift(14),
+    "unrelated flag": lambda y, rng: rng.integers(0, 2, 400).astype(float),
+    "rare flag": lambda y, rng: (rng.random(400) < 0.1).astype(float),
+    # Seven of eight days went as planned. The others had another number.
+    "plan": _blanked(0.12, lambda y, rng: rng.permutation(y)),
+}
+
+
+@pytest.mark.parametrize("kind", _TARGETS)
+@pytest.mark.parametrize("name", _FAIR)
+def test_inputs_that_often_equal_the_target_are_fair(kind, name):
+    frame = _noted(kind, _FAIR[name])
+    assert forecast.Predictor(7, known=["note"]).check_inputs(frame).empty
+
+
+@pytest.mark.parametrize(
+    ("freq", "period"), (("D", 7), ("D", 14), ("h", 24), ("W-SUN", 52))
+)
+def test_a_repeating_plan_with_extra_shifts_is_fair(freq, period):
+    rng = np.random.default_rng(6)
+    turn = np.arange(400) % period
+    plan = rng.integers(5, 40, period)[turn] * (turn % 7 > 0)
+    # Somebody worked on some of the days off, which the plan has as zero.
+    extra = (plan == 0) & (rng.random(400) < 0.3)
+    dates = pd.date_range("2024-01-01", periods=430, freq=freq)
+    frame = pd.DataFrame({"unique_id": "a", "ds": dates[30:], "plan": plan})
+    frame["y"] = np.where(extra, rng.integers(5, 40, 400), plan)
+    frame["known_at"] = dates[:-30]
+    predictor = forecast.Predictor(6, freq=freq, known=["plan"])
+    assert predictor.check_inputs(frame).empty
+
+
+def test_a_plan_that_missed_only_steady_days_is_fair():
+    def plan(y, rng):
+        other = (y == y.shift(1)) & (rng.random(400) < 0.15)
+        return y.mask(other, rng.permutation(y))
+
+    frame = _noted("price steps", plan)
+    assert forecast.Predictor(7, known=["note"]).check_inputs(frame).empty
+
+
+def test_a_price_plan_without_the_late_changes_is_fair():
+    frame = _noted("price steps", _blanked(0.12, _FILLS["last value"]))
+    assert forecast.Predictor(7, known=["note"]).check_inputs(frame).empty
+
+
 @pytest.mark.parametrize("seed", range(5))
 def test_honest_inputs_pass(seed):
     frame = _sales(seed=seed)
@@ -299,6 +428,9 @@ def test_predictable_values_carry_no_answer():
     day = frame.groupby("unique_id").cumcount()
     frame["cost"] = day.astype(float)
     frame["y"] = 4.0 * (day % 2)
+    assert forecast.Predictor(2, known=["cost"]).check_inputs(frame).empty
+    frame["y"] = frame["cost"]
+    frame["cost"] *= day % 20 > 0
     assert forecast.Predictor(2, known=["cost"]).check_inputs(frame).empty
 
 

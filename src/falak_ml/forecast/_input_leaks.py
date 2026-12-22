@@ -27,6 +27,8 @@ _FEWEST = 20
 _DETAIL = 10
 # Real inputs in 17 public forecasting tasks left at least 55% unexplained.
 _SHARE = 0.2
+# Blanks explain most misses of a copy, and are rare in the whole input.
+_MOST, _RARE = 0.8, 0.25
 
 
 class LeakageWarning(UserWarning):
@@ -40,6 +42,8 @@ class _Panel:
         code: Position of each row's series.
         usual: Mean squared surprise in each series, which is the error of its
             best simple guess from earlier rows. Zero excludes a series.
+        moved: Marks targets that differ from the one before and from the one
+            a season earlier.
     """
 
     def __init__(self, history: pd.DataFrame, seasons: abc.Iterable[int]):
@@ -56,6 +60,9 @@ class _Panel:
         self.y = self.rows["y"].to_numpy(dtype=float)
         self.released = self._opened(self.rows["available_at"])
         self.usual = self._surprise(seasons)
+        self.moved = self._differs(1)
+        if seasons:
+            self.moved &= self._differs(min(seasons))
 
     def _opened(self, times: pd.Series) -> np.ndarray:
         """Moves releases to the start of their period, as hours vary."""
@@ -86,6 +93,12 @@ class _Panel:
             best[better], spread[better] = mean[better], even[better]
         return np.where(spread >= 5, best, 0)
 
+    def _differs(self, lag: int) -> np.ndarray:
+        """Marks targets that differ from the one some rows earlier."""
+        earlier = np.arange(len(self.y)) - lag
+        differs = self.y != self.y[np.maximum(earlier, 0)]
+        return differs & (earlier >= self._start)
+
     def _levels(self, values: np.ndarray) -> np.ndarray:
         """Counts distinct values in each series."""
         return pd.Series(values).groupby(self.code).nunique().to_numpy()
@@ -114,12 +127,7 @@ class _Panel:
         target was released. The regression also sees the previous target, so
         an input with the upcoming change counts as much as one with the level.
         """
-        row = np.arange(len(x))
-        target = row + ahead
-        keep = (target > self._start) & (target < self._end)
-        row, target = row[keep], target[keep]
-        early = known[row] < self.released[target]
-        row, target = row[early], target[early]
+        row, target = self._pairs(known, ahead)
         code = self.code[row]
         count = self._sum(code, None)
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -135,6 +143,72 @@ class _Panel:
             share = np.sqrt(error / usual)
         usable = (count >= _FEWEST) & new_x & new_y & (self.usual > 0)
         return np.where(usable, share, np.nan)
+
+    def missed(
+        self, x: np.ndarray, known: np.ndarray, ahead: int
+    ) -> np.ndarray:
+        """Returns the share of moved targets that a copy with blanks misses.
+
+        Blank days are large errors, so a regression can't see such a copy.
+        Targets that repeat an earlier value don't count, since an honest lag
+        equals those too. A series is NaN with too few rows, when the misses
+        aren't blanks, or when the target repeats itself after a fixed time.
+        """
+        row, target = self._pairs(known, ahead)
+        code, y, moved = self.code[row], self.y[target], self.moved[target]
+        other = np.abs(x[row] - y) > 1e-9 * np.abs(y)
+        count = self._sum(code, moved)
+        share = self._sum(code, other & moved) / np.maximum(count, 1)
+        share[(count < _FEWEST) | (self.usual == 0)] = np.nan
+        if np.any(share < _SHARE):
+            blank = self._blank(x, row[other])
+            repeated = self._repeated(target[moved]) >= 0.5
+            share[~blank | repeated] = np.nan
+        return share
+
+    def _pairs(self, known: np.ndarray, ahead: int) -> tuple:
+        """Pairs inputs with targets that came out after they were known."""
+        row = np.arange(len(known))
+        target = row + ahead
+        keep = (target > self._start) & (target < self._end)
+        row, target = row[keep], target[keep]
+        early = known[row] < self.released[target]
+        return row[early], target[early]
+
+    def _blank(self, x: np.ndarray, row: np.ndarray) -> np.ndarray:
+        """Marks series where an input is left blank on most of these rows.
+
+        A blank is zero or the value of the row before, where the input
+        rarely has those. A plan that is kept on most days misses the target
+        now and then too, but with any number. If it has zeros on free days,
+        most of those days stay free, so most of its zeros are right.
+        """
+        code, found = self.code[row], np.zeros(self.count, dtype=bool)
+        misses, rows = self._sum(code, None), self._sum(self.code, None)
+        same = x == np.append(np.nan, x[:-1])
+        for blank, wrong in ((x == 0, _MOST), (same, 0.0)):
+            total = self._sum(self.code, blank)
+            least = np.maximum(_MOST * misses, wrong * total)
+            enough = self._sum(code, blank[row]) >= least
+            found |= enough & (total < _RARE * rows)
+        return found
+
+    def _repeated(self, target: np.ndarray) -> np.ndarray:
+        """Returns how often the best fixed lag repeats the given targets.
+
+        A roster can repeat every two weeks, which is no season of its dates.
+        """
+        best = np.zeros(self.count)
+        for lag in range(2, _NEWEST):
+            row = target[target - lag >= self._start[target]]
+            code = self.code[row]
+            count = self._sum(code, None)
+            enough = count >= _FEWEST
+            if not enough.any():
+                break
+            same = self._sum(code, self.y[row] == self.y[row - lag])
+            best = np.maximum(best, enough * same / np.maximum(count, 1))
+        return best
 
     def _new(self, code, previous, values) -> tuple[np.ndarray, np.ndarray]:
         """Removes a linear effect, flagging series where something is left."""
@@ -152,19 +226,20 @@ def _worst(panel: _Panel, name: str, x, known: np.ndarray, reach: int) -> dict:
     """Finds the date offset at which an input matches the most series."""
     detailed = panel.detailed(x)
     found = {}
-    # Prefer the same date, then the nearest one, when several match equally.
-    for ahead in sorted(range(-reach, reach + 1), key=abs):
-        share = panel.unexplained(x, known, ahead)
-        close = share[detailed & (share < _SHARE)]
-        if len(close) > found.get("series", 0):
-            found = {
-                "input": name,
-                "match": "repeats",
-                "periods_ahead": ahead,
-                "series": len(close),
-                "checked": int(np.isfinite(share).sum()),
-                "unexplained": float(np.median(close)),
-            }
+    for score in (panel.unexplained, panel.missed):
+        # Prefer the same date, then the nearest one, when several match.
+        for ahead in sorted(range(-reach, reach + 1), key=abs):
+            share = score(x, known, ahead)
+            close = share[detailed & (share < _SHARE)]
+            if len(close) > found.get("series", 0):
+                found = {
+                    "input": name,
+                    "match": "repeats",
+                    "periods_ahead": ahead,
+                    "series": len(close),
+                    "checked": int(np.isfinite(share).sum()),
+                    "unexplained": float(np.median(close)),
+                }
     return found
 
 
