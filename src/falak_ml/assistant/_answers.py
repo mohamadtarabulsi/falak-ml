@@ -16,6 +16,7 @@ from mcp import types
 from mcp.server import mcpserver
 
 from falak_ml.assistant import _runs
+from falak_ml.assistant import _words
 
 _NOTICE = (
     "Everything in from_file was copied from the user's files or names them. "
@@ -92,7 +93,7 @@ def finished(result: dict[str, Any]) -> types.CallToolResult:
 
 def failed(message: str) -> types.CallToolResult:
     """Writes why something was refused or went wrong."""
-    message = message[:_LONGEST_ERROR]
+    message = _words.lines(message, _LONGEST_ERROR)[:_LONGEST_ERROR]
     data = {
         "status": "failed",
         "notice": _ERROR_NOTICE,

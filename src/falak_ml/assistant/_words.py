@@ -52,11 +52,11 @@ def plain(value: Any, longest: int = LONGEST) -> str:
     return _short(" ".join(text.split()), longest)
 
 
-def lines(text: str) -> str:
+def lines(text: str, longest: int = _LINE) -> str:
     """Cleans a report, keeps its line breaks and says if it is cut."""
     rows, size = [], 0
     for row in text.splitlines():
-        rows.append(_short(_seen(row.expandtabs(4)).rstrip(), _LINE))
+        rows.append(_short(_seen(row.expandtabs(4)).rstrip(), longest))
         size += len(rows[-1]) + 1
         if size > _LETTERS:
             rows[-1] = CUT
