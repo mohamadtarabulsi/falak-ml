@@ -73,6 +73,10 @@ outcomes once released. Inspect `result.predictions` for individual errors.
 If you revise the search after seeing these errors, reserve fresh dates
 for the next evaluation.
 
+Every series must cover the same dates. Use
+[`tune_predictor`](predictor-tuning.md) for series that start on different
+dates.
+
 `result.parameters` records grid arguments or sampled settings by trial
 name. Explicit model mappings leave it empty. Keep the factory code and
 any fixed settings alongside the sampled values to replay a trial.

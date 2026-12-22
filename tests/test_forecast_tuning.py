@@ -68,6 +68,33 @@ def test_overlapping_horizons_and_late_labels():
     pd.testing.assert_frame_equal(result.validation, changed.validation)
 
 
+def test_series_with_different_starts():
+    """Names the search that accepts them, but not for a missing date."""
+    whole = _data().assign(unique_id="a")
+    late = whole.iloc[8:].assign(unique_id="b")
+    models = {"naive": forecast.model("naive")}
+    advice = "tune_predictor searches series that start on different dates"
+
+    def tune(second):
+        data = pd.concat([whole, second])
+        return forecast.tune(data, models, horizon=1, windows=5, holdout=3)
+
+    with pytest.raises(ValueError, match="same dense calendar at D.*" + advice):
+        tune(late)
+    result = forecast.tune_predictor(
+        pd.concat([whole, late]),
+        forecast.Predictor(1),
+        suggest=lambda _: forecast.model("ridge"),
+        trials=1,
+        windows=5,
+    )
+    assert set(result.predictor.predict()["unique_id"]) == {"a", "b"}
+    with pytest.raises(ValueError, match="same dense calendar") as caught:
+        tune(late.drop(index=20))
+    assert "tune_predictor" not in str(caught.value)
+    tune(whole.assign(unique_id="b"))
+
+
 def test_direction_and_grid():
     models = forecast.grid(_constant, value=[44, 80], calls=[[]])
     assert list(models) == ["trial-1", "trial-2"]
