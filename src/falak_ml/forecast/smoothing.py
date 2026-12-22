@@ -10,6 +10,7 @@ import pandas as pd
 from scipy import optimize
 
 from falak_ml.forecast import _innovations
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
@@ -59,7 +60,9 @@ def _local(method: abc.Callable) -> Forecaster:
         """Reestimates the model from the caller's training window only."""
         panel = features.target_panel(history, future, freq)
         panel.keys["prediction"] = np.asarray(
-            [method(series, panel.horizon) for series in panel.targets]
+            _per_series.each(
+                panel, lambda y: method(y, panel.horizon), panel.targets
+            )
         ).ravel()
         return panel.keys.sort_index()
 
@@ -114,7 +117,7 @@ def _fit(
                 best = score
                 selected = update, params.tolist(), future
     if selected is None:
-        raise ValueError("No valid smoothing model for this series.")
+        raise _per_series.NoFitError("No valid smoothing model.")
     update, params, future = selected
     if draw is not None:
         # Only draw shocks once the winning structure and gains are fixed.
@@ -123,7 +126,9 @@ def _fit(
     with np.errstate(over="ignore", invalid="ignore"):
         forecasts = np.asarray(future) * scale
     if not np.isfinite(forecasts).all():
-        raise ValueError("Smoothing forecast outside the finite range.")
+        raise _per_series.NoFitError(
+            "Smoothing forecast outside the finite range."
+        )
     return forecasts
 
 

@@ -9,6 +9,7 @@ import numbers
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
@@ -98,7 +99,9 @@ def _restore(values, center, scale):
     with np.errstate(over="ignore"):
         restored = center + scale * values
     if not np.isfinite(restored).all():
-        raise ValueError("Harmonic forecast outside the finite number range.")
+        raise _per_series.NoFitError(
+            "Harmonic forecast outside the finite number range."
+        )
     restored.flags.writeable = False
     return restored
 
@@ -235,7 +238,11 @@ def harmonic(
         """Learn from released targets only and project through any gap."""
         panel = features.target_panel(history, future, freq)
         panel.keys["prediction"] = np.stack(
-            [_fit(y, *settings).predict(panel.horizon) for y in panel.targets]
+            _per_series.each(
+                panel,
+                lambda y: _fit(y, *settings).predict(panel.horizon),
+                panel.targets,
+            )
         ).ravel()
         return panel.keys.sort_index()
 

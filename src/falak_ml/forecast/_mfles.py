@@ -8,6 +8,7 @@ import numbers
 import numpy as np
 from scipy import signal
 
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _validation
 
 
@@ -209,5 +210,7 @@ def predict(
         predicted = _boost(target / scale, known, periods, settings) * scale
         result = np.exp(predicted) if settings.multiplicative else predicted
     if not np.isfinite(result).all():
-        raise ValueError("MFLES extrapolation exceeds numeric range")
+        raise _per_series.NoFitError(
+            "MFLES extrapolation exceeds numeric range"
+        )
     return result

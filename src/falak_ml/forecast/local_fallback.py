@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _output
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _regression_releases
 from falak_ml.forecast import _shared
@@ -15,7 +16,6 @@ from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 _KEYS = ["unique_id", "ds"]
-_NUMERICAL = (np.linalg.LinAlgError, FloatingPointError, OverflowError)
 _LOG = logging.getLogger(__name__)
 
 
@@ -70,7 +70,7 @@ class _Fallback:
         else:
             try:
                 raw = self.model(history, future, freq=freq)
-            except _NUMERICAL as error:
+            except _per_series.RECOVERABLE as error:
                 reason = type(error).__name__
             else:
                 result["prediction"] = _output.aligned(result, raw)
@@ -122,8 +122,9 @@ def local_fallback(
 
     Returns:
         A forecaster with a fallback reason column and a warning per skipped
-        or failed series. Only linear algebra errors, floating point errors
-        and overflow during the model call trigger numerical recovery.
+        or failed series. Recovery covers models that find no usable fit
+        (NoFitError), linear algebra errors, floating point errors and
+        overflow during the model call.
     """
     if not callable(model) or isinstance(model, _Fallback):
         raise TypeError("Expected one unwrapped local forecaster")

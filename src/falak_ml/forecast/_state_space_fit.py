@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 
 from falak_ml.forecast import _diagnostic_inputs
+from falak_ml.forecast import _per_series
 
 Trend = str | tuple[int, ...]
 
@@ -119,7 +120,7 @@ def fit(
         not result.mle_retvals["converged"]
         or not np.isfinite(result.params).all()
     ):
-        raise ValueError(
+        raise _per_series.NoFitError(
             "State-space fit did not converge. Try simpler orders, "
             "rescale the inputs or increase maxiter."
         )

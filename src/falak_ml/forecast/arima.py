@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Conditional autoregressive integrated moving averages for regular panels."""
 
-from collections import abc
 import dataclasses
 
 import numpy as np
@@ -10,6 +9,7 @@ from scipy import optimize
 from scipy import signal
 
 from falak_ml.forecast import _local_windows
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
@@ -209,18 +209,21 @@ def _states(
     candidates: tuple[_Specification, ...],
     validation: int,
     max_iter: int,
-) -> abc.Iterator[_Conditional]:
+) -> list[_Conditional]:
     """Selects and refits once for each series at this origin."""
     groups = _local_windows.folds(
         history, panel, model="ARIMA", minimum=2, width=validation
     )
-    for series, known in zip(panel.targets, panel.known):
+
+    def estimate(series, known):
         chosen = candidates[0]
         if validation:
             chosen = _select(
                 candidates, series, known, next(groups)[0], max_iter
             )
-        yield _estimate(chosen, series, known, max_iter)
+        return _estimate(chosen, series, known, max_iter)
+
+    return _per_series.each(panel, estimate, panel.targets, panel.known)
 
 
 def _builder(

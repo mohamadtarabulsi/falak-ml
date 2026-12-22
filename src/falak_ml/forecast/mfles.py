@@ -12,6 +12,7 @@ import pandas as pd
 from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _local_windows
 from falak_ml.forecast import _mfles
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
 
@@ -98,8 +99,33 @@ class _Model(ForecasterBase):
     grid: tuple[_mfles.Settings, ...]
     search: _Search | None = None
 
+    def _rank(self, values, known, windows):
+        """Scores each candidate for one series on every requested window."""
+        results = []
+        for candidate in self.grid:
+            if candidate.multiplicative and values.min() <= 0:
+                continue
+            scores = []
+            for cut, origin, stop in windows:
+                predicted = _mfles.predict(
+                    values[:cut], known[:stop], self.periods, candidate
+                )
+                scores.append(
+                    _score(
+                        values[origin:stop],
+                        predicted[origin - cut :],
+                        self.search.metric,
+                    )
+                )
+            scale = max(scores) or 1.0
+            mean = np.mean(np.asarray(scores) / scale) * scale
+            results.append((candidate, float(mean)))
+        if not results:
+            raise ValueError("Multiplicative MFLES requires positive targets")
+        return results
+
     def _select(self, panel, history, future):
-        """Ranks candidates per series, evaluating every requested window."""
+        """Lists the scores of every series and marks the best candidate."""
         rows = []
         width = self.search.width
         if width is None:
@@ -114,33 +140,10 @@ class _Model(ForecasterBase):
             windows=self.search.windows,
             stride=self.search.stride,
         )
-        for idx, windows in enumerate(groups):
-            values = panel.targets[idx]
-            known = panel.known[idx]
-            uid = panel.keys["unique_id"].iloc[idx * panel.horizon]
-            results = []
-            for candidate in self.grid:
-                if candidate.multiplicative and values.min() <= 0:
-                    continue
-                scores = []
-                for cut, origin, stop in windows:
-                    predicted = _mfles.predict(
-                        values[:cut], known[:stop], self.periods, candidate
-                    )
-                    scores.append(
-                        _score(
-                            values[origin:stop],
-                            predicted[origin - cut :],
-                            self.search.metric,
-                        )
-                    )
-                scale = max(scores) or 1.0
-                mean = np.mean(np.asarray(scores) / scale) * scale
-                results.append((candidate, float(mean)))
-            if not results:
-                raise ValueError(
-                    "Multiplicative MFLES requires positive targets"
-                )
+        ranked = _per_series.each(
+            panel, self._rank, panel.targets, panel.known, groups
+        )
+        for uid, results in zip(panel.keys["unique_id"].unique(), ranked):
             winner = np.argmin([score for _, score in results])
             for position, (candidate, score) in enumerate(results):
                 rows.append((uid, candidate, score, position == winner))
@@ -181,12 +184,13 @@ class _Model(ForecasterBase):
                 )
                 if selected
             ]
-        predictions = [
-            _mfles.predict(values, known, self.periods, candidate)
-            for values, known, candidate in zip(
-                panel.targets, panel.known, settings
-            )
-        ]
+        predictions = _per_series.each(
+            panel,
+            lambda y, x, chosen: _mfles.predict(y, x, self.periods, chosen),
+            panel.targets,
+            panel.known,
+            settings,
+        )
         panel.keys["prediction"] = np.asarray(predictions).ravel()
         return panel.keys.sort_index()
 

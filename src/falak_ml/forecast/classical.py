@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _prophet_draws
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _sample_panel
@@ -290,24 +291,18 @@ def _prophet_pipeline(
             periods=panel.known.shape[1],
             freq=_frequencies.rule(freq),
         )
-        predictions = []
-        for target, known in zip(panel.targets, panel.known, strict=True):
+
+        def fit(target, known):
+            """Fit one series on its own calendar and inputs."""
             frame = pd.DataFrame(known.copy(), columns=columns)
             for name in conditions:
                 frame[name] = frame[name].astype(bool)
             frame.insert(0, "ds", dates)
-            predictions.append(
-                _prophet_fit(
-                    frame,
-                    target,
-                    settings,
-                    seasons,
-                    country,
-                    seed,
-                    terms,
-                    _report,
-                )
+            return _prophet_fit(
+                frame, target, settings, seasons, country, seed, terms, _report
             )
+
+        predictions = _per_series.each(panel, fit, panel.targets, panel.known)
         if _report:
             return _component_frame(panel, predictions)
         if sampling is not None:
@@ -365,11 +360,13 @@ def _smoothing(family, periods, options):
         if panel.targets.shape[1] < 2:
             raise ValueError(f"{family} needs at least two observations.")
         estimator = getattr(_provider("tbats"), family)
-        predictions = []
-        for target in panel.targets:
+
+        def fit(target):
+            """Search the model structure of one series."""
             model = estimator(**settings).fit(target.copy())
-            predictions.append(model.forecast(steps=panel.horizon))
-        return _results(panel, predictions)
+            return model.forecast(steps=panel.horizon)
+
+        return _results(panel, _per_series.each(panel, fit, panel.targets))
 
     return forecast
 

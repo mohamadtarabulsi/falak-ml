@@ -10,11 +10,18 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _diagnostic_inputs
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _sample_panel
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast.classical import _results
+
+
+def _require_positive(target: np.ndarray) -> None:
+    """Checks one series before any of them is fitted."""
+    if (target <= 0).any():
+        raise ValueError("Multiplicative components require positive y.")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -30,11 +37,8 @@ class _Recipe:
             raise ValueError("Holt-Winters does not use known regressors.")
         period = self.settings["seasonal_periods"]
         trend = self.settings["trend"]
-        if (
-            "mul" in (trend, self.settings["seasonal"], error)
-            and (panel.targets <= 0).any()
-        ):
-            raise ValueError("Multiplicative components require positive y.")
+        if "mul" in (trend, self.settings["seasonal"], error):
+            _per_series.each(panel, _require_positive, panel.targets)
         length = panel.targets.shape[1]
         if length < 2 or period and length < 2 * period:
             raise ValueError("Supply at least two observations or two cycles.")
@@ -144,7 +148,12 @@ def holt_winters(
         panel = features.make_panel(history, future, freq, calendar=False)
         model.check(panel, error=None)
         return _results(
-            panel, [model.fit(y).forecast(panel.horizon) for y in panel.targets]
+            panel,
+            _per_series.each(
+                panel,
+                lambda y: model.fit(y).forecast(panel.horizon),
+                panel.targets,
+            ),
         )
 
     return forecast

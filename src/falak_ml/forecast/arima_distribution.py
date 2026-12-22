@@ -81,8 +81,8 @@ def _forecast(
     ) -> pd.DataFrame:
         """Generates distributions for all steps, including reporting gaps."""
         panel = features.make_panel(history, future, freq, calendar=False)
-        states = _states(history, panel, candidates, validation, max_iter)
         with np.errstate(over="ignore", invalid="ignore"):
+            states = _states(history, panel, candidates, validation, max_iter)
             values = np.concatenate(
                 [output.values(state, i) for i, state in enumerate(states)]
             )

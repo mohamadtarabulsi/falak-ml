@@ -10,6 +10,7 @@ import pandas as pd
 
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _distributions
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
 
@@ -102,10 +103,9 @@ def make_predictor(
                 "ConformalIntervals.h must equal the forecast horizon "
                 "including the publication gap."
             )
-        predictions = []
-        for index, (target, known) in enumerate(
-            zip(panel.targets, panel.known, strict=True)
-        ):
+
+        def fit(target, known, index):
+            """Calls the estimator on one series."""
             options = {}
             if covariates:
                 options.update(
@@ -125,14 +125,17 @@ def make_predictor(
                     "Expected a StatsForecast forecast dictionary."
                 )
             if coverage is None:
-                predictions.append(_vector(output, "mean", horizon))
-            else:
-                bounds = _bounds(output, levels, horizon)
-                columns = [
-                    bounds[level][int(q > 0.5)]
-                    for level, q in zip(coverage, quantiles, strict=True)
-                ]
-                predictions.append(np.column_stack(columns))
+                return _vector(output, "mean", horizon)
+            bounds = _bounds(output, levels, horizon)
+            columns = [
+                bounds[level][int(q > 0.5)]
+                for level, q in zip(coverage, quantiles, strict=True)
+            ]
+            return np.column_stack(columns)
+
+        predictions = _per_series.each(
+            panel, fit, panel.targets, panel.known, range(len(panel.targets))
+        )
         order = np.argsort(panel.keys.index)
         values = np.concatenate(predictions)[order]
         rows = panel.keys.sort_index()

@@ -11,6 +11,7 @@ from scipy import special
 
 from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _distributions
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _state_space_fit as fitting
 from falak_ml.forecast import _validation
@@ -136,7 +137,9 @@ class _StateSpace(ForecasterBase):
         if (np.ptp(target, axis=0) == 0).any() or (
             np.linalg.matrix_rank(design) < design.shape[1]
         ):
-            raise ValueError("Constant target or collinear model inputs.")
+            raise _per_series.NoFitError(
+                "Constant target or collinear model inputs."
+            )
         return fitting.fit(
             target,
             known,
@@ -166,8 +169,9 @@ class _StateSpace(ForecasterBase):
                 )
         rng = np.random.default_rng(self.output.seed)
         width = 1 if self.seasonal else size
-        predictions = []
-        for index in range(0, size, width):
+
+        def forecast(index):
+            """Fits the block of series that starts at one row."""
             target = panel.targets[index : index + width].T.copy()
             initial = None
             if self.difference:
@@ -182,7 +186,13 @@ class _StateSpace(ForecasterBase):
             output = self.output.values(fit, panel.horizon, test, initial, rng)
             if not np.isfinite(output).all():
                 raise ValueError("Non-finite state-space forecasts.")
-            predictions.append(output.transpose(1, 0, 2))
+            return output.transpose(1, 0, 2)
+
+        predictions = (
+            _per_series.each(panel, forecast, range(size))
+            if self.seasonal
+            else [forecast(0)]
+        )
         values = np.concatenate(predictions).reshape(len(panel.keys), -1)
         rows = panel.keys.sort_index()
         if self.output.quantiles:

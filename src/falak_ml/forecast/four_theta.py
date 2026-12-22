@@ -12,6 +12,7 @@ from scipy import optimize, signal
 
 from falak_ml import _arrays
 from falak_ml.forecast._types import Forecaster
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _validation
 from falak_ml.forecast.seasonality import check_seasonality
 from falak_ml.forecast.smoothing import _local
@@ -182,7 +183,9 @@ def _predict(
             _arrays.in_range(result)
             return result
     except FloatingPointError as error:
-        raise ValueError("FourTheta forecast exceeds numeric range") from error
+        raise _per_series.NoFitError(
+            "FourTheta forecast exceeds numeric range."
+        ) from error
 
 
 def four_theta(

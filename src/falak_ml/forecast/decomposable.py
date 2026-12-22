@@ -13,6 +13,7 @@ from scipy import special
 
 from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
 
@@ -156,6 +157,7 @@ class _Decomposable(ForecasterBase):
         scale = float(np.max(np.abs(targets))) or 1.0
         return targets / scale, scale
 
+    @_per_series.numerical("Numerical failure in calendar fit.")
     def _fit(
         self, targets: Array, known: Array, trend: Array, seasonal: Array
     ) -> Array:
@@ -213,16 +215,14 @@ class _Decomposable(ForecasterBase):
         days = np.asarray((dates - dates[0]) / _DAY)
         trend = _trend(dates, days, size, self.changes)
         seasonal = _seasonal(days, dates[:size], self.cycles)
-        try:
-            with np.errstate(over="raise", invalid="raise", divide="raise"):
-                estimates = np.vstack(
-                    [
-                        self._fit(y, x, trend, seasonal)
-                        for y, x in zip(panel.targets, panel.known)
-                    ]
-                )
-        except (FloatingPointError, np.linalg.LinAlgError) as error:
-            raise ValueError("Numerical failure in calendar fit.") from error
+        estimates = np.vstack(
+            _per_series.each(
+                panel,
+                lambda y, x: self._fit(y, x, trend, seasonal),
+                panel.targets,
+                panel.known,
+            )
+        )
         np.asarray_chkfinite(estimates)
         result = panel.keys
         result[["trend", "seasonal", "events", "prediction"]] = estimates

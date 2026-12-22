@@ -38,6 +38,9 @@
 - An unknown name in forecast.model now gives one short line with the closest
   Falak call. Names from Darts, StatsForecast, MLForecast, NeuralForecast and
   AutoGluon lead to the right one.
+- When a local model cannot fit one series, the message now names that series
+  and points to forecast.local_fallback where it helps. local_fallback now also
+  covers models that find no usable fit.
 
 ## 0.7.0
 
