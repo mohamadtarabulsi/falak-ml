@@ -161,8 +161,8 @@ class PolarsFitted:
         """Predict selected leads using an optional new covariate plan.
 
         Args:
-            future: CSV, Parquet or Polars data with one row per expected
-                series and timestamp, selected covariates and known_at.
+            future: Polars or pandas table, CSV or Parquet path with one row
+                per series and date, selected covariates and known_at.
                 Omit to use future rows supplied at fit time.
             horizon: Optional lead limit or explicit ordered leads. Recursive
                 models may extend beyond the fitted horizon.

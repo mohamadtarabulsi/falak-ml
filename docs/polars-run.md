@@ -24,7 +24,8 @@ print(result.backtest.filter(result.backtest["unique_id"] == "east"))
 print(result.future)
 ```
 
-The inputs can be a CSV or Parquet path, a Polars DataFrame or a LazyFrame.
+The inputs can be a CSV or Parquet path, a Polars DataFrame or LazyFrame, or
+a [pandas DataFrame](#start-from-a-pandas-table).
 Falak selects the required columns before collecting lazy inputs in memory.
 Reading, feature engineering, joins and scoring use Polars. Each estimator
 receives NumPy arrays. The workflow makes no conversion to pandas.
@@ -104,6 +105,40 @@ Each call uses the same origin until you advance the history.
 For `polars_run` with covariates, append the future plan to the input with
 null `y`. The final fit is available as `result.fitted`. Call
 `result.fitted.predict()` to reuse the supplied plan or pass a replacement.
+
+## Start from a pandas table
+
+Pass a pandas DataFrame wherever these functions take a Polars table. The
+results are Polars tables. Call `.to_pandas()` on them to go back.
+
+```python
+import pandas as pd
+
+visits = pd.DataFrame(
+    {
+        "ds": pd.date_range("2025-01-01", periods=28),
+        "y": [40, 47, 51, 45, 56, 70, 65] * 4,
+    }
+)
+model = fit_polars(visits, horizon=2, lags=(6, 7))  # The same weekdays.
+forecasts = model.predict().to_pandas()
+print(forecasts[["ds", "prediction"]].round(1))
+```
+
+```text
+          ds  prediction
+0 2025-01-29        40.0
+1 2025-01-30        47.0
+```
+
+Falak copies the columns that it needs, so later edits to your table leave the
+model unchanged. NaN and `pd.NA` count as missing. Text and category IDs work
+alike. Dates with a time zone become UTC. If yours are calendar days, drop the
+zone first with `visits["ds"].dt.tz_localize(None)`.
+
+The index is not read. If it holds `ds` or `unique_id`, pass
+`visits.reset_index()`. If it holds dates without that name, pass
+`visits.rename_axis("ds").reset_index()`.
 
 ## Advance history without refitting
 

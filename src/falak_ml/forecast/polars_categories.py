@@ -211,7 +211,7 @@ def fit_categorical_polars(
     """Fit Polars regressions with fixed one-hot columns for selected fields.
 
     Args:
-        data: Polars panel, lazy input, CSV or Parquet path.
+        data: Polars or pandas panel, lazy input, CSV or Parquet path.
         models: Named regression estimators. Defaults to ridge.
         horizon: Maximum lead or sparse increasing leads.
         categorical: Fields in known, past or static that hold strings,

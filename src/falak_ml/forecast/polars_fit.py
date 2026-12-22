@@ -59,8 +59,9 @@ def fit_polars(
     """Fit panel regressions for the next horizon without a backtest.
 
     Args:
-        data: CSV, Parquet or Polars panel with ds, y and optional unique_id,
-            available_at and future covariate rows with null y.
+        data: Polars or pandas table, LazyFrame or path of a CSV or Parquet
+            file with ds, y and optional unique_id, available_at and future
+            covariate rows with null y.
         models: Named scikit-learn regressors. Defaults to ridge regression.
         horizon: Number of target periods or increasing one-based leads
             such as [1, 7]. Recursive strategies compute intermediate steps.

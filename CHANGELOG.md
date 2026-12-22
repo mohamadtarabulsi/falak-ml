@@ -22,6 +22,9 @@
 - Polars forecasts no longer depend on the order of the rows. With
   scale="standard" or Box-Cox, sorted and shuffled copies of the same table
   could give LightGBM different splits and different forecasts.
+- fit_polars, polars_run, polars_cv, tune_polars, predict and the other Polars
+  functions now accept a pandas DataFrame directly. If dates sit in the index, a
+  column mixes types or dates are periods, the message says what to write.
 
 ## 0.7.0
 

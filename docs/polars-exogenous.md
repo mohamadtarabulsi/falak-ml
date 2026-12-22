@@ -53,7 +53,7 @@ the calendar contiguous.
 
 ## Choose the inputs and cutoffs
 
-- Pass a Polars DataFrame, LazyFrame, CSV or Parquet path. Lazy input is
+- Pass a Polars or pandas table, LazyFrame, CSV or Parquet path. Lazy input is
   collected once. Supply `ds`, optional `unique_id` and one or more complete
   numeric measurements. Keep `y` and `available_at` in the target table.
 - Use a shared regular calendar. Set `freq` to a fixed UTC step such as

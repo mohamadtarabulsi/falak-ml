@@ -210,9 +210,9 @@ def transform_exog_polars(
     """Build exogenous features with explicit release times in Polars.
 
     Args:
-        df: Polars DataFrame, LazyFrame, CSV or Parquet path. Include ds,
-            optional unique_id and numeric measurements. Supply known_at or
-            a more specific <column>_known_at to override release at ds.
+        df: Polars or pandas table, LazyFrame, CSV or Parquet path. Include
+            ds, optional unique_id and numeric measurements. Supply known_at
+            or a more specific <column>_known_at to override release at ds.
         lags: Positive point lags. Use () for window features alone.
         lag_transforms: Per-lag operations on each covariate. Offset and
             Combine use the publication dates of their actual inputs.

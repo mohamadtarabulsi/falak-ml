@@ -217,7 +217,7 @@ def tune_polars(
     """Select a Polars regressor on historical forecasts and refit the winner.
 
     Args:
-        data: Polars DataFrame, LazyFrame, CSV or Parquet history.
+        data: Polars, pandas, LazyFrame, CSV or Parquet history.
         models: Ordered mapping of candidate names to untrained regressors.
         horizon: Lead count or a strictly increasing list of positive leads.
         windows: Number of historical origins for selecting the winner.

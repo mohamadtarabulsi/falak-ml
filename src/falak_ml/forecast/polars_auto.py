@@ -29,7 +29,7 @@ def auto_polars(
     """Select and refit a native Polars regression on rolling forecasts.
 
     Args:
-        data: Polars DataFrame, LazyFrame, CSV or Parquet history.
+        data: Polars, pandas, LazyFrame, CSV or Parquet history.
         horizon: Number of steps or increasing list of leads to compare.
         windows: Number of origins for model selection before any holdout.
         preset: "portable" for six serializable regressors or "expanded"
