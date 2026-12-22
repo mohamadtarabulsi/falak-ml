@@ -76,8 +76,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`TimeFeatures`](../../src/falak_ml/forecast/time_features.py#L23) | Prepared inputs for forecast.run or forecast.backtest. |
 | [`to_arrow`](../../src/falak_ml/forecast/data.py#L122) | Exports a result table to Arrow without the pandas row index. |
 | [`to_polars`](../../src/falak_ml/forecast/data.py#L139) | Converts a forecast table to a Polars DataFrame. |
-| [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L288) | Builds a frequency from the days or bars on which a market trades. |
-| [`TradingCalendar`](../../src/falak_ml/forecast/_frequencies.py#L161) | A frequency string that lists every session of a market. |
+| [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L294) | Builds a frequency from the days or bars on which a market trades. |
+| [`TradingCalendar`](../../src/falak_ml/forecast/_frequencies.py#L167) | A frequency string that lists every session of a market. |
 | [`transform`](../../src/falak_ml/forecast/transforms.py#L268) | Fits target transformations on the released history at each origin. |
 | [`transform_exog`](../../src/falak_ml/forecast/exogenous.py#L213) | Build lagged covariates and their earliest release times. |
 | [`window_transform`](../../src/falak_ml/forecast/window.py#L228) | Derive one series per selected component and expression. |
@@ -202,4 +202,4 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StepIndex.encode`](../../src/falak_ml/forecast/step_index.py#L158) | Returns a copy with integer labels replaced by exact timestamps. |
 | [`StepIndex.freq`](../../src/falak_ml/forecast/step_index.py#L78) | Returns the frequency string to use with the encoded data. |
 | [`StepIndex.stamp`](../../src/falak_ml/forecast/step_index.py#L96) | Encodes an observation or forecast origin on the step grid. |
-| [`TradingCalendar.sessions`](../../src/falak_ml/forecast/_frequencies.py#L169) | Returns every session in order. |
+| [`TradingCalendar.sessions`](../../src/falak_ml/forecast/_frequencies.py#L175) | Returns every session in order. |

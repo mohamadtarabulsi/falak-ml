@@ -96,10 +96,16 @@ class Timeline(pd.offsets.BaseOffset):
         return self.stamps[position]
 
     def _apply(self, other):
-        return self._move(pd.Timestamp(other))
+        time = pd.Timestamp(other)
+        # date_range reads the result in the unit of the time it passed.
+        return self._move(time).as_unit(time.unit, round_ok=False)
 
     def _apply_array(self, dtarr):
         return self._move(pd.DatetimeIndex(dtarr)).to_numpy()
+
+    # pandas 3.1 calls the same two methods by these names.
+    _add_datetime = _apply
+    _add_datetime_ndarray = _apply_array
 
     def is_on_offset(self, dt):
         """Returns whether a time is one of the sessions."""
