@@ -188,6 +188,18 @@ def complete(data: DataSource, config) -> pd.DataFrame:
     return result
 
 
+def misplaced(rows: pd.DataFrame, origin: pd.Timestamp) -> ValueError:
+    """Says where new rows start instead, and what to do with older ones."""
+    name, first = rows.sort_values("ds").iloc[0][["unique_id", "ds"]]
+    advice = "Add the rows in between"
+    if first < origin:
+        advice = "Leave out the rows before, or pass all to predict_panel"
+    return ValueError(
+        f"Updates must start at {origin}, not {first} (series {name}). "
+        f"{advice}"
+    )
+
+
 def append(
     history: pd.DataFrame, data: DataSource, config, origin: pd.Timestamp
 ) -> pd.DataFrame:
@@ -195,7 +207,7 @@ def append(
     source = read_data(data).reset_index(drop=True).copy(deep=False)
     frame = _normalize(source, ())
     if (frame["ds"] < origin).any():
-        raise ValueError(f"Updates must start at {origin}")
+        raise misplaced(frame, origin)
     source[_KEYS] = frame[_KEYS]
     if "available_at" in source:
         source["available_at"] = _released(source, frame["y"].notna())

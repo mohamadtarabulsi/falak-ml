@@ -369,6 +369,10 @@ validation results, votes and calibration errors stay fixed in both cases.
 To repeat selection and calibration after new data arrives, run `fit` on
 the enlarged training history.
 
+`update` takes only the new rows. If you receive the whole table every time,
+call `restored.predict_panel(table)` instead. The forecasts are the same and
+the predictor stays as it was.
+
 A saved predictor contains **the training history**, validation and calibration
 rows, model settings and the fitted models. Treat the file with the same care as your
 source data. Models that Falak knows how to rebuild are stored as numbers and

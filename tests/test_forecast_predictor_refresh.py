@@ -100,7 +100,7 @@ def test_release_and_continuity_at_refit_end(source):
     """An unreleased final label or a gap must fail before any new fit."""
     batch = _data(source.origin, 8)
     before = source.predict()
-    with pytest.raises(ValueError, match="consecutive"):
+    with pytest.raises(ValueError, match="Add the rows in between"):
         refresh_predictor(source, batch.iloc[1:])
     batch.loc[7, "available_at"] += pd.Timedelta(1, "D")
     with pytest.raises(ValueError, match="available_at"):

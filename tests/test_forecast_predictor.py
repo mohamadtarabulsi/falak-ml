@@ -87,6 +87,32 @@ def test_selection_matches_saved_members_and_future_observations(tmp_path):
     )
 
 
+@pytest.mark.parametrize("max_gap", [0, 1])
+def test_update_says_which_rows_to_change(max_gap):
+    train, new = _split()
+    model = forecast.Predictor(3, max_gap=max_gap)
+    model.fit(train, models=_single(), windows=2)
+    whole = pd.concat([train, new])
+    renamed = new.assign(unique_id=new["unique_id"].replace("b", "c"))
+    cases = [
+        (whole, "start at 2024-03-13 00:00:00, not 2024-01-01.*predict_panel"),
+        (pd.concat([new, renamed.tail(5)]), "the fitted series, not c$"),
+    ]
+    if not max_gap:
+        late = new["ds"] > new["ds"].min()
+        cases.append((new[late], "not 2024-03-14.*Add the rows in between"))
+        one = late | (new["unique_id"] == "a")
+        cases.append((new[one], "not 2024-03-14.*series b.*in between"))
+        cases.append((new[new["unique_id"] == "a"], "None for b$"))
+    for rows, message in cases:
+        with pytest.raises(ValueError, match=message):
+            model.update(rows)
+    # The advice for a complete table gives the forecast after an update.
+    found = model.predict_panel(whole, models=["linear"])
+    expected = model.update(new).predict(model="linear")
+    np.testing.assert_array_equal(found["prediction"], expected["prediction"])
+
+
 def test_update_is_contiguous_and_atomic():
     train, obs = _split()
     model = forecast.Predictor(3).fit(train, models=_single(), windows=2)
