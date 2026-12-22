@@ -53,7 +53,7 @@ def test_steps(cluster):
     )
     cases.check(missing[0], grids[0].tail(1).copy())
     assert missing[1].empty
-    with pytest.raises(ValueError, match="Duplicate"):
+    with pytest.raises(ValueError, match="More than one row"):
         duplicate = pd.concat([grids[0], grids[0]])
         cluster.get(new.get_missing_future([duplicate, grids[1]], 2))
     with pytest.raises(ValueError, match="Unexpected"):
