@@ -1,7 +1,7 @@
 # Compare forecasts on your own data
 
-Follow the [GitHub installation steps](quickstart.md#compare-daily-forecasts)
-for the forecast command and training dependencies. Run these examples from
+Follow the [GitHub installation steps](install.md#install-from-github) to get
+the forecast command and the sample files. Run these examples from
 the repository root. To try your data, replace `examples/daily.csv` with
 the path to your file.
 
