@@ -126,6 +126,43 @@ def test_encoder_learns_words_from_training_rows_only():
     assert list(lonely.transform(rare)) == ["note words"]
 
 
+def test_encoder_compares_the_spelling_of_many_names():
+    ranks = ["I", "II", "III", "IV"]
+    jobs = ["Police Officer", "Nurse", "Librarian", "Bus Operator"]
+    sides = ["North", "South", "East", "West"]
+    places = [f"{side} {number}" for side in sides for number in range(4)]
+    names = [f"{j} {r} {p}" for j in jobs for r in ranks for p in places]
+    frame = pd.DataFrame({"job": names * 5, "place": places * 80})
+    encoder = _encoding.Encoder(_columns.inspect(frame, {}))
+    learned = encoder.learn(frame, np.zeros((len(frame), 1)))
+    found = encoder.transform(frame.iloc[::-1])
+    pd.testing.assert_frame_equal(
+        found, learned.iloc[::-1].reset_index(drop=True)
+    )
+    spelled = found.filter(like="job spelling").to_numpy()
+    assert 1 < spelled.shape[1] <= 20
+    alone = encoder.transform(frame.iloc[[7]]).filter(like="job spelling")
+    row = found.filter(like="job spelling").iloc[[-8]].reset_index(drop=True)
+    pd.testing.assert_frame_equal(alone, row)
+    # Going backward, 64 bus operators come before 64 librarians.
+    drivers, readers = spelled[:64], spelled[64:128]
+    inside = np.linalg.norm(drivers - drivers.mean(axis=0), axis=1)
+    apart = np.linalg.norm(drivers.mean(axis=0) - readers.mean(axis=0))
+    assert inside.max() < apart
+    # Every place has its own level already.
+    assert not any("place spelling" in name for name in found)
+    fewer = encoder.without("job").transform(frame)
+    assert fewer.columns.tolist() == ["place"]
+
+
+@pytest.mark.parametrize("ending", ["", " Ltd"])
+def test_encoder_skips_names_without_different_shared_parts(ending):
+    marks = [chr(0x4E00 + index) for index in range(251)]
+    frame = pd.DataFrame({"code": [mark + ending for mark in marks] * 2})
+    encoder = _encoding.Encoder(_columns.inspect(frame, {}))
+    assert list(encoder.learn(frame, np.zeros((502, 1)))) == ["code"]
+
+
 def test_encoder_keeps_the_most_common_levels():
     many = pd.DataFrame({"id": [str(value) for value in range(300)] * 2})
     many.loc[600] = "299"

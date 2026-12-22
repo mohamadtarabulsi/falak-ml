@@ -5,11 +5,13 @@ import copy
 
 import numpy as np
 import pandas as pd
+from sklearn import pipeline
 
 from falak_ml.tables import _columns
 from falak_ml.tables import _media_cells
 from falak_ml.tables import _media_heads
 from falak_ml.tables import _media_photos
+from falak_ml.tables import _patterns
 
 _HEADS = {
     "words": _media_heads.WordHead,
@@ -18,6 +20,10 @@ _HEADS = {
 # Histogram trees accept at most 255 categories including missing ones.
 _MOST_LEVELS = 250
 _OTHER = "(other)"
+
+
+def _spelling(name: str, index: int) -> str:
+    return f"{name} spelling {index}"
 
 
 def _calendar(name: str, dates: pd.Series) -> dict[str, np.ndarray]:
@@ -82,13 +88,14 @@ class Encoder:
         self.made: dict[str, list[str]] = {}
         self._levels: dict[str, list[str]] = {}
         self._heads: dict[str, dict] = {}
+        self._spellings: dict[str, pipeline.Pipeline] = {}
         self._label = "prediction"
 
     def without(self, name: str) -> "Encoder":
         """Returns an encoder that leaves one input out."""
         fewer = copy.copy(self)
         fewer.columns = tuple(i for i in self.columns if i.name != name)
-        for part in ("made", "_levels", "_heads"):
+        for part in ("made", "_levels", "_heads", "_spellings"):
             kept = {k: v for k, v in getattr(self, part).items() if k != name}
             setattr(fewer, part, kept)
         return fewer
@@ -99,6 +106,21 @@ class Encoder:
                 filled = _columns.plain_text(frame[item.name])
                 common = filled.value_counts().index[:_MOST_LEVELS]
                 self._levels[item.name] = [*map(str, common), _OTHER]
+
+    def _learn_spellings(self, frame: pd.DataFrame) -> None:
+        """Compares the names of columns with more of them than levels.
+
+        Where each name has a level, spelling adds little and costs time.
+        """
+        for item in self.columns:
+            if item.role != "category":
+                continue
+            names = _columns.plain_text(frame[item.name]).fillna("")
+            patterns = None
+            if names.nunique() > _MOST_LEVELS:
+                patterns = _patterns.learn(names)
+            if patterns is not None:
+                self._spellings[item.name] = patterns
 
     def fit(self, frame: pd.DataFrame) -> "Encoder":
         """Learns categories and topics of texts without any answers."""
@@ -125,6 +147,7 @@ class Encoder:
                 texts and photos are turned into predictions.
         """
         self._learn_levels(frame)
+        self._learn_spellings(frame)
         learned = {}
         for item in self.columns:
             if item.role in _columns.MEDIA:
@@ -185,20 +208,29 @@ class Encoder:
         if item.role == "date":
             return _calendar(name, _columns.read(item, values))
         if item.role == "category":
-            return {name: self._category(item.name, values)}
+            return self._names(item.name, values)
         if item.role == "image":
             seen = "vectors" in self._heads[item.name]
             return {} if seen else _looks(name, values)
         lengths = [len(text.split()) for text in _phrases(values)]
         return {f"{name} words": np.array(lengths, dtype=float)}
 
-    def _category(self, name: str, values: pd.Series) -> pd.Categorical:
+    def _names(self, name: str, values: pd.Series) -> dict:
+        """Returns a category and, if there are many, how it is spelled."""
+        filled = _columns.plain_text(values)
+        found = {str(name): self._category(name, filled)}
+        if name in self._spellings:
+            places = _patterns.place(self._spellings[name], filled.fillna(""))
+            for index, column in enumerate(places.T, start=1):
+                found[_spelling(name, index)] = column
+        return found
+
+    def _category(self, name: str, filled: pd.Series) -> pd.Categorical:
         """Groups rare and new values, keeping missing ones missing.
 
         A value that differs from a known one only in case counts as that one.
         CSV files from Excel hold TRUE, for example, and its own files True.
         """
-        filled = _columns.plain_text(values)
         levels = self._levels[name]
         # The most common spelling comes first and wins.
         alike = {level.casefold(): level for level in reversed(levels)}
