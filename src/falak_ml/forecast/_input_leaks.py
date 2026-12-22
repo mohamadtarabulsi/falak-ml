@@ -3,13 +3,12 @@
 
 from collections import abc
 import contextlib
-import inspect
-import pathlib
 import warnings
 
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _callers
 from falak_ml.forecast import _leak_formulas
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import encoders
@@ -228,14 +227,6 @@ def scan(config, history: pd.DataFrame, models=None) -> pd.DataFrame:
     return pd.DataFrame([row for row in found if row], columns=COLUMNS)
 
 
-def _depth() -> int:
-    """Counts the calls between check and the user's own line of code."""
-    package = pathlib.Path(__file__).parents[1]
-    calls = inspect.stack(context=0)[1:]
-    inside = [package in pathlib.Path(call.filename).parents for call in calls]
-    return [*inside, False].index(False) + 1
-
-
 def _sentence(row) -> str:
     """Explains one finding and what to do about it."""
     when = "on the same date"
@@ -263,5 +254,5 @@ def check(config, history: pd.DataFrame, models=None) -> None:
         f"{details}. Remove it, or correct the time when it became known. "
         "Accuracy on past dates may not hold for new forecasts.",
         LeakageWarning,
-        stacklevel=_depth(),
+        stacklevel=_callers.depth(),
     )

@@ -2,10 +2,14 @@
 
 Use `neural(...).fit(...)` to share the same network across series. The
 training table can have different starts and ends. Each series must be
-regular at the declared frequency, with at least `context + block_size`
-rows. A training example uses a full context and target block from a
-single series. Longer histories supply more examples. Padding contributes
-neither observations nor loss.
+regular at the declared frequency. A training example uses a full context
+and target block from a single series. Longer histories supply more
+examples. Padding contributes neither observations nor loss.
+
+A series with fewer than `context + block_size` rows, plus any validation
+blocks, holds no example. `fit` leaves it out and names it in a warning. The
+fitted model can still forecast it once it has `context` rows. For even
+shorter series, set [min_history on a Predictor](short-items.md).
 
 Install [PyTorch and the forecast extra](neural.md) and try two daily series.
 

@@ -54,3 +54,74 @@ def test_a_late_release_ends_training_for_every_start(starts):
     pd.testing.assert_frame_equal(
         model.predict(data, horizon=2), before.predict(data, horizon=2)
     )
+
+
+@pytest.mark.parametrize("weight", [None, "cost"])
+def test_a_short_series_is_left_out_and_still_gets_a_forecast(weight):
+    """The weights equal those of a fit without the new store."""
+    data = _panel().assign(cost=lambda rows: 1.0 + rows["ds"].dt.day % 3)
+    with pytest.warns(UserWarning, match="Left out of training") as caught:
+        model = _recipe().fit(data, sample_weight=weight)
+    message = str(caught[0].message)
+    assert "new (5 rows)" in message
+    assert "needs 6 rows for context=4 and block_size=2" in message
+    assert caught[0].filename == __file__
+    alone = _recipe().fit(_long(data), sample_weight=weight)
+    assert model.training == alone.training
+    with pytest.warns(UserWarning, match="new .5 rows"):
+        tuned = alone.fine_tune(data, sample_weight=weight)
+    expected = alone.fine_tune(_long(data), sample_weight=weight)
+    assert tuned.training == expected.training
+    history = data.drop(columns="cost")
+    result = model.predict(history, horizon=3)
+    assert result["unique_id"].tolist() == ["a"] * 3 + ["b"] * 3 + ["new"] * 3
+    pd.testing.assert_frame_equal(result, alone.predict(history, horizon=3))
+
+
+def test_a_label_of_a_series_left_out_stays_unknown():
+    """No input column stands for a category without training rows."""
+    data = _panel()
+    with pytest.warns(UserWarning, match="Left out of training"):
+        model = _recipe().fit(data, categorical=["kind"])
+    assert model.fields.vocabulary == (("kind", ("office", "school")),)
+    assert len(model.predict(_long(data), horizon=2)) == 4
+    with pytest.raises(ValueError, match="unknown category"):
+        model.predict(data, horizon=2)
+
+
+def test_held_out_blocks_count_for_the_minimum():
+    """Validation takes its last rows before windows are formed."""
+    data = _panel(short=9)
+    recipe = _recipe(validation_windows=2)
+    with pytest.warns(UserWarning, match="new .9 rows.*needs 10 rows"):
+        model = recipe.fit(data)
+    assert model.training == recipe.fit(_long(data)).training
+    # One row more fills a window, so no warning and different weights.
+    longer = recipe.fit(_panel(short=10))
+    assert longer.training != model.training
+
+
+def test_separate_validation_rows_leave_the_same_series_out():
+    """Neither the labels nor the validation score contain the new store."""
+    data = _panel(short=9)
+    recipe = _recipe(validation_windows=2)
+    train = data["ds"] < "2024-01-17"
+    tables = {"validation_data": data[~train], "categorical": ["kind"]}
+    with pytest.warns(UserWarning, match="new .5 rows"):
+        model = recipe.fit(data[train], **tables)
+    tables["validation_data"] = _long(tables["validation_data"])
+    alone = recipe.fit(_long(data[train]), **tables)
+    assert model.training == alone.training
+    assert model.fields == alone.fields
+
+
+def test_no_series_with_a_training_window():
+    """The message names the closest series and the settings at fault."""
+    data = _panel(short=5).groupby("unique_id").tail(5)
+    data = data[(data["unique_id"] != "a") | (data["ds"] > "2024-01-16")]
+    message = (
+        "at least 7 periods per series for context=4 and block_size=2, plus "
+        "output_chunk_shift=1. The longest series, b, has 5"
+    )
+    with pytest.raises(ValueError, match=message):
+        _recipe(output_chunk_shift=1).fit(data)

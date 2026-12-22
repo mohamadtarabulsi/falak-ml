@@ -9,6 +9,7 @@ import json
 import pandas as pd
 
 from falak_ml.forecast import _neural_categories as compact
+from falak_ml.forecast import _neural_history
 from falak_ml.forecast import _ragged
 from falak_ml.forecast._neural_panel import (
     _cutoff,
@@ -83,6 +84,11 @@ def training(
         validation_data, *args, sample_weight=validation_weight
     )
     cutoff = _split(train, holdout, recipe, schema)
+    ids = pd.Index(train["unique_id"].unique())
+    train, schema = _neural_history.trainable(train, schema, ids, recipe, 0)
+    if train["unique_id"].nunique() < len(ids):
+        kept = holdout["unique_id"].isin(train["unique_id"])
+        holdout = holdout[kept].reset_index(drop=True)
     key = _weights(train, holdout, sample_weight, validation_weight)
     frame = pd.concat([train, holdout], ignore_index=True).sort_values(
         ["unique_id", "ds"], ignore_index=True

@@ -166,20 +166,24 @@ def training(
     known = tuple(sorted(_ragged.names(known)))
     base = _normalize(source, known)
     ends = base.groupby("unique_id")["ds"].agg(["min", "max"])
-    if not (static or categorical or past) and ends.nunique().max() == 1:
+    plain = not (static or categorical or past) and ends.nunique().max() == 1
+    if plain:
         prepared = panel.prepare(source, freq=freq, known=known)
-        origin = prepared.next_date
-        frame = _neural_history.released(prepared.frame, origin)
+        frame, origin = prepared.frame, prepared.next_date
         schema = _ragged.Schema(freq, known, (), (), ())
-        signature = freq
     else:
         frame, schema = checked_history(
             source, freq, known, static, categorical, past
         )
         origin = frame["origin"].max()
-        frame = _neural_history.released(frame, origin)
         if recipe.validation_windows and ends["max"].nunique() > 1:
             raise ValueError("Internal validation requires common end dates")
+    frame = _neural_history.released(frame, origin)
+    frame, schema = _neural_history.trainable(
+        frame, schema, ends.index, recipe, recipe.validation_windows
+    )
+    signature = freq
+    if not plain:
         schema = fitted_fields or schema
         _encode(frame, schema)
         signature = json.dumps(dataclasses.asdict(schema))

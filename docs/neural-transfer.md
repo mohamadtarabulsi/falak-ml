@@ -81,7 +81,8 @@ forecast origin.
   weight.
 
 Supply enough consecutive data for each series to form a complete window
-of `context + block_size` observations. The saved model contains learned
+of `context + block_size` observations. `fine_tune` leaves out a shorter
+series and names it in a warning. The saved model contains learned
 weights and a feature schema. Supply historical context on each call.
 Target scaling is recomputed from each window's own context. Numeric side
 inputs keep the level and spread measured in the first fit, so the learned

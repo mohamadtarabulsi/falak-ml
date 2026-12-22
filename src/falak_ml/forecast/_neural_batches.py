@@ -48,8 +48,10 @@ class WindowBatches:
             count = validation[0][0]
         windows = count - length + 1
         if windows <= padding.max():
+            key = np.unique(frame["unique_id"])[padding.argmax()]
             raise ValueError(
-                f"Training needs at least {length} periods per series"
+                f"Training needs at least {length} periods per series before "
+                f"any validation. {key} has {count - padding.max()}"
             )
         valid, weights = _neural_weights.batches(
             grid,
