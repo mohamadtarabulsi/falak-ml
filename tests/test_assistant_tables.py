@@ -3,6 +3,7 @@
 
 import json
 import os
+import pathlib
 
 import numpy as np
 import pandas as pd
@@ -178,7 +179,10 @@ def test_the_list_shows_tables_and_results_but_nothing_hidden(tmp_path):
         (tmp_path / "link.csv").symlink_to(tmp_path / "a.csv")
     found = _listing.files([str(tmp_path)])
     rows = found["from_file"]["files"]["rows"]
-    kinds = {path[len(str(tmp_path)) + 1 :]: kind for path, kind, *_ in rows}
+    kinds = {
+        pathlib.Path(path).relative_to(tmp_path).as_posix(): kind
+        for path, kind, *_ in rows
+    }
     assert kinds == {
         "a.csv": "table",
         "deep/b.xlsx": "table",

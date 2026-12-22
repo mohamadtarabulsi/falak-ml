@@ -35,13 +35,22 @@ MEMORY = (
 def _signal(process: subprocess.Popen, number: int) -> None:
     """Signals a process and everything that it started."""
     if os.name == "nt":
-        command = ["taskkill", "/F", "/T", "/PID", str(process.pid)]
-        subprocess.run(command, capture_output=True, check=False)
+        # The worker has told Windows to end its helpers with it.
+        process.kill()
         return
     try:
         os.killpg(process.pid, number)
     except ProcessLookupError:
         pass
+
+
+def _remove(folder: str) -> None:
+    """Deletes a folder, on Windows once nobody uses it anymore."""
+    end = time.monotonic() + 1
+    shutil.rmtree(folder, ignore_errors=True)
+    while os.path.exists(folder) and time.monotonic() < end:
+        time.sleep(0.05)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def _environment(folder: str, web: bool) -> dict[str, str]:
@@ -123,8 +132,10 @@ class Run:
                 process.stdin.flush()
                 self._listen(process)
                 code = self._end(process)
+        # Windows keeps the folder until the last helper has ended.
+        _remove(folder)
         if self._draft is not None:
-            shutil.rmtree(self._draft, ignore_errors=True)
+            _remove(self._draft)
         if self.result is None and self.error is None and not self.stopped:
             self.error = "The run ended early. The log of the server says more"
             if code == -_KILL:

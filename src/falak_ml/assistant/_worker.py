@@ -13,7 +13,6 @@ import json
 import os
 import pathlib
 import signal
-import subprocess
 import sys
 import threading
 import traceback
@@ -63,16 +62,31 @@ class _Channel:
         self.send(stage=name, **more)
 
 
+def keep_helpers() -> None:
+    """Lets Windows end the helpers of this process together with it.
+
+    Windows ends every process of a job once nobody holds the job anymore.
+    This process never lets go of it, so that happens however it ends.
+    """
+    jobs = importlib.import_module("win32job")
+    job = jobs.CreateJobObject(None, "")
+    kind = jobs.JobObjectExtendedLimitInformation
+    limits = jobs.QueryInformationJobObject(job, kind)
+    flag = jobs.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    limits["BasicLimitInformation"]["LimitFlags"] = flag
+    jobs.SetInformationJobObject(job, kind, limits)
+    this = importlib.import_module("win32api").GetCurrentProcess()
+    jobs.AssignProcessToJobObject(job, this)
+    job.Detach()
+
+
 def _end_with_server(pipe: int) -> None:
     """Waits until the server is gone, then ends this task."""
     while os.read(pipe, 1024):
         pass
-    if os.name == "nt":
-        command = ["taskkill", "/F", "/T", "/PID", str(os.getpid())]
-        subprocess.run(command, capture_output=True, check=False)
     # The server starts each task as the head of a new group. Never signal a
-    # group that belongs to somebody else.
-    elif os.getpgrp() == os.getpid():
+    # group that belongs to somebody else. Windows has no such groups.
+    if os.name != "nt" and os.getpgrp() == os.getpid():
         os.killpg(os.getpid(), signal.SIGTERM)
     # Leave without waiting for models that are still being trained.
     # pylint: disable-next=protected-access
@@ -153,6 +167,8 @@ def main(channel: _Channel) -> None:
     pipe = os.dup(0)
     os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
     threading.Thread(target=_end_with_server, args=[pipe], daemon=True).start()
+    if os.name == "nt":
+        keep_helpers()
     try:
         channel.send(result=_run(request, channel))
     # The user must get an answer whatever goes wrong in a library.

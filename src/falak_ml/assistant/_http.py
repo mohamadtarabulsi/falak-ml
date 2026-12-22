@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Opens the server to other programs on this computer, and only to them."""
 
+import errno
 import hmac
 import os
 import secrets
@@ -51,10 +52,21 @@ def run(server: mcpserver.MCPServer, port: int) -> None:
     Args:
         server: Server with its tools.
         port: Free port of this computer.
+
+    Raises:
+        ValueError: If another program uses the port.
     """
     token = os.environ.get(_VARIABLE) or secrets.token_urlsafe(24)
-    # Fails with a clear message if the port is taken.
-    socket.create_server((_HOST, port)).close()
+    try:
+        socket.create_server((_HOST, port)).close()
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE:
+            raise
+        # Each system has its own words for this.
+        raise ValueError(
+            f"Port {port} is in use. Close the program that uses it, or pick "
+            "another number"
+        ) from error
     print(
         f"Address: http://{_HOST}:{port}/mcp\n"
         f"Header: Authorization: Bearer {token}\n"

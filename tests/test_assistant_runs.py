@@ -2,10 +2,12 @@
 """Runs work in their own process, one long one at a time, and end cleanly."""
 
 from concurrent.futures import process
+import importlib
 import json
 import os
 import pathlib
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -16,9 +18,18 @@ import pytest
 from falak_ml.assistant import _runs
 from falak_ml.assistant import _worker
 
+# Windows has no such signal, so its tests leave it out.
+_KILL = getattr(signal, "SIGKILL", None)
+_ENDS = [signal.SIGTERM, _KILL] if _KILL else [signal.SIGTERM]
+# What Windows calls the right to ask about a process and its answer.
+_ASK = 0x1000
+_STILL_ACTIVE = 259
 # Stands in for the worker. It starts a helper as joblib does.
 _WORKER = """
 import json, os, pathlib, subprocess, sys, time
+if os.name == "nt":
+    from falak_ml.assistant import _worker
+    _worker.keep_helpers()
 request = json.loads(sys.stdin.readline())["arguments"]
 def send(**message):
     print(json.dumps(message), flush=True)
@@ -69,16 +80,31 @@ def _until(condition, seconds=10):
         time.sleep(0.02)
 
 
+def _works_on_windows(number):
+    """Tells whether a process of Windows still works."""
+    windows = importlib.import_module("win32api")
+    try:
+        found = windows.OpenProcess(_ASK, False, number)
+    except windows.error:
+        return False
+    code = importlib.import_module("win32process").GetExitCodeProcess(found)
+    return code == _STILL_ACTIVE
+
+
 def _alive(number):
     """Tells whether a process still works."""
+    if os.name == "nt":
+        return _works_on_windows(number)
     try:
         os.kill(number, 0)
-    except ProcessLookupError:
+        if sys.platform == "linux":
+            # Nobody may have collected the exit code yet.
+            place = pathlib.Path(f"/proc/{number}/stat")
+            text = place.read_text(encoding="ascii")
+            return text.rpartition(")")[2].split()[0] != "Z"
+    # It may also end between these steps.
+    except (ProcessLookupError, FileNotFoundError):
         return False
-    if sys.platform == "linux":
-        # Nobody may have collected the exit code yet.
-        text = pathlib.Path(f"/proc/{number}/stat").read_text(encoding="ascii")
-        return text.rpartition(")")[2].split()[0] != "Z"
     return True
 
 
@@ -101,7 +127,6 @@ def test_the_answer_does_not_wait_for_a_slow_exit(runs):
     assert run.done.wait(10) and time.monotonic() - begun < 5
 
 
-@pytest.mark.skipif(os.name == "nt", reason="uses POSIX process groups")
 def test_stopping_ends_helpers_and_removes_temporary_files(runs, tmp_path):
     notes = tmp_path / "notes.json"
     run = runs.start(
@@ -118,7 +143,6 @@ def test_stopping_ends_helpers_and_removes_temporary_files(runs, tmp_path):
     assert not pathlib.Path(facts["place"]).exists()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="uses POSIX process groups")
 def test_helpers_do_not_outlive_a_finished_run(runs, tmp_path):
     notes = tmp_path / "notes.json"
     run = runs.start("look", {"notes": str(notes), "answer": {}}, long=False)
@@ -126,13 +150,12 @@ def test_helpers_do_not_outlive_a_finished_run(runs, tmp_path):
     _until(lambda: not any(map(_alive, _facts(notes)["ids"])))
 
 
-@pytest.mark.skipif(os.name == "nt", reason="uses POSIX signals")
-@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGKILL])
+@pytest.mark.parametrize("number", _ENDS)
 def test_a_run_that_ends_early_leaves_no_half_result(runs, tmp_path, number):
     (tmp_path / "other").mkdir()
     draft = tmp_path / ".draft"
     order = {"draft": str(draft), "seconds": 60}
-    if number == signal.SIGKILL:
+    if number == _KILL:
         order |= {"seconds": 0.2, "signal": number}
     run = runs.start("forecast", order, long=True)
     _until((draft / "report.txt").exists)
@@ -150,6 +173,23 @@ def test_the_server_waits_for_the_end_of_its_files(runs, tmp_path):
     runs.stop()
     assert run.gone.is_set()
     assert not pathlib.Path(_facts(notes)["place"]).exists()
+
+
+def test_a_folder_in_use_is_deleted_as_soon_as_it_is_free(
+    tmp_path, monkeypatch
+):
+    delete = shutil.rmtree
+    tries = []
+
+    def later(folder, ignore_errors):
+        tries.append(folder)
+        if len(tries) == 3:
+            delete(folder, ignore_errors)
+
+    monkeypatch.setattr(_runs.shutil, "rmtree", later)
+    # pylint: disable-next=protected-access
+    _runs._remove(str(tmp_path))
+    assert not tmp_path.exists() and len(tries) == 3
 
 
 def test_long_runs_take_turns_and_quick_ones_pass(runs):
@@ -183,7 +223,7 @@ def test_too_many_waiting_runs_are_refused(runs):
 
 @pytest.mark.skipif(os.name == "nt", reason="uses POSIX signals")
 def test_a_run_that_dies_says_why(runs):
-    full = runs.start("look", {"signal": signal.SIGKILL}, long=False)
+    full = runs.start("look", {"signal": _KILL}, long=False)
     odd = runs.start("look", {}, long=False)
     assert full.done.wait(10) and "memory was full" in full.error
     assert odd.done.wait(10) and "ended early" in odd.error
@@ -217,7 +257,9 @@ def test_libraries_stay_off_the_network(web, tmp_path, runs):
     assert variables.get("HF_HUB_OFFLINE") == (None if web else "1")
     assert variables["PYTHONSAFEPATH"] == "1"
     assert variables["TMPDIR"] == variables["JOBLIB_TEMP_FOLDER"]
-    assert os.path.realpath(variables["TMPDIR"]) == facts["place"]
+    # Windows and macOS have more than one name for the same folder.
+    places = map(os.path.realpath, (variables["TMPDIR"], facts["place"]))
+    assert len(set(places)) == 1
 
 
 def test_a_module_beside_the_table_is_never_run(tmp_path, monkeypatch):
@@ -252,7 +294,7 @@ def test_errors_say_what_the_user_can_do(error, message):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="uses POSIX process groups")
-def test_a_worker_ends_when_its_server_is_gone():
+def test_a_worker_ends_when_its_server_is_gone(tmp_path):
     command = [sys.executable, "-m", "falak_ml.assistant._worker"]
     with subprocess.Popen(
         command,
@@ -261,12 +303,13 @@ def test_a_worker_ends_when_its_server_is_gone():
         text=True,
         start_new_session=True,
     ) as worker:
-        # An endless pipe in place of a file keeps the worker busy.
-        inside, outside = os.pipe()
+        # A file that nobody writes to keeps the worker busy.
+        endless = tmp_path / "report.txt"
+        os.mkfifo(endless)
         request = {
             "task": "open",
             "arguments": {
-                "files": {"report.txt": f"/proc/{os.getpid()}/fd/{inside}"},
+                "files": {"report.txt": str(endless)},
                 "file": "report.txt",
                 "only": None,
                 "start": 0,
@@ -279,5 +322,3 @@ def test_a_worker_ends_when_its_server_is_gone():
         assert worker.poll() is None
         worker.stdin.close()
         assert worker.wait(10) == -signal.SIGTERM
-        os.close(inside)
-        os.close(outside)

@@ -26,6 +26,10 @@ from tests import assistant_client
 
 # pylint: enable=wrong-import-position
 
+# Windows has no such signals, so its tests leave them out.
+_KILL = getattr(signal, "SIGKILL", None)
+_ENDS = ["closed", signal.SIGTERM, _KILL] if _KILL else ["closed"]
+
 
 @pytest.fixture(name="shop")
 def fixture_shop(tmp_path):
@@ -33,7 +37,9 @@ def fixture_shop(tmp_path):
 
 
 def _workers(parent):
-    """Lists the processes that a server started."""
+    """Lists the processes that a server started, except on Windows."""
+    if os.name == "nt":
+        return []
     found = subprocess.run(
         ["ps", "-eo", "pid=,ppid=,stat="],
         capture_output=True,
@@ -56,8 +62,7 @@ def _gone(process):
     return True
 
 
-@pytest.mark.skipif(os.name == "nt", reason="uses POSIX signals")
-@pytest.mark.parametrize("end", ["closed", signal.SIGTERM, signal.SIGKILL])
+@pytest.mark.parametrize("end", _ENDS)
 def test_nothing_is_left_when_the_server_ends(shop, end):
     """Claude closes the pipe first and then sends signals."""
     scratch = shop.parent / "scratch"
@@ -87,9 +92,10 @@ def test_nothing_is_left_when_the_server_ends(shop, end):
         order = {"file": "sales.csv", "horizon": "7", "quality": "best"}
         call = {"name": "forecast_file", "arguments": order}
         send({"id": 2, "method": "tools/call", "params": call})
-        assistant_client.until(lambda: _workers(server.pid))
+        assistant_client.until(lambda: any(scratch.iterdir()))
         time.sleep(1)
-        (worker,) = _workers(server.pid)
+        workers = _workers(server.pid)
+        assert len(workers) == 1 or os.name == "nt"
         if end == "closed":
             server.stdin.close()
         else:
@@ -97,9 +103,10 @@ def test_nothing_is_left_when_the_server_ends(shop, end):
         code = server.wait(10)
         assert code == (0 if end == "closed" else -end)
 
-    assistant_client.until(lambda: _gone(worker))
+    assistant_client.until(lambda: all(map(_gone, workers)))
     assert not (shop / "sales-forecast").exists()
-    if end != signal.SIGKILL:
+    if end != _KILL:
+        # Windows can't delete the folder of a process that still works.
         assert not list(scratch.iterdir())
 
 
