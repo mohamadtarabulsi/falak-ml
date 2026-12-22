@@ -6,7 +6,7 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING
 
-from falak_ml.forecast import _validation, polars_input
+from falak_ml.forecast import _polars_labels, _validation, polars_input
 from falak_ml.forecast.data import _library
 from falak_ml.forecast.polars_cv import released
 
@@ -17,6 +17,38 @@ if TYPE_CHECKING:
     from falak_ml.forecast.polars_partial import IncrementalPolars
 
 # pylint: disable=protected-access
+
+
+def observed(rows: pl.DataFrame, task: str) -> None:
+    """Requires an outcome in every row that is used to judge forecasts."""
+    missing = rows.filter(rows["y"].is_null())
+    if missing.height:
+        raise ValueError(
+            f"{task}. y is missing for {_polars_labels.place(missing)}. "
+            "Fill in the value, or pass a plan to predict instead"
+        )
+
+
+def _check_starts(rows: pl.DataFrame, origins: pl.DataFrame) -> None:
+    """Requires new rows that continue the history of every series."""
+    engine = _library("polars")
+    starts = rows.group_by("unique_id").agg(ds=engine.col("ds").min())
+    both = origins.join(starts, on="unique_id", how="full", coalesce=True)
+    wrong = both.filter(~engine.col("origin").eq_missing(engine.col("ds")))
+    if wrong.is_empty():
+        return
+    name, origin, start = wrong.sort("unique_id").row(0)
+    if origin is None:
+        problem = "is a new series"
+    elif start is None:
+        problem = "has no rows"
+    else:
+        origin, start = map(_polars_labels.date, (origin, start))
+        problem = f"starts on {start} but its origin is {origin}"
+    raise ValueError(
+        "Supply every series beginning at its current origin. "
+        f"{name} {problem}"
+    )
 
 
 def replay(
@@ -38,15 +70,8 @@ def replay(
         plan.freq,
         allow_missing=bool(plan.known_by_horizon),
     )
-    if rows["y"].null_count():
-        raise ValueError("Recalibration requires complete observations")
-    starts = (
-        rows.group_by("unique_id")
-        .agg(origin=engine.col("ds").min())
-        .sort("unique_id")
-    )
-    if not starts.equals(active.origins):
-        raise ValueError("Supply every series beginning at its current origin")
+    observed(rows, "Recalibration requires complete observations")
+    _check_starts(rows, active.origins)
     panel = polars_input.align(rows, plan.freq, plan.horizon)
     first = panel.count - plan.horizon - (count - 1) * stride
     ticks = engine.col("step")

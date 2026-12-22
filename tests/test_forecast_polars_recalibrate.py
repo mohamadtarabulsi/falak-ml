@@ -138,6 +138,32 @@ def test_reject_invalid_replays():
     assert source.origins.rows() == [("a", 48), ("b", 48)]
 
 
+def test_refused_rows_are_named():
+    """Say which series and date stop a recalibration or a transfer."""
+    source = forecast.calibrate_polars(
+        _rows(0, 48), freq=1, horizon=2, windows=4
+    )
+    later = pl.concat([_rows(48, 56, "a"), _rows(49, 56, "b")])
+    for message, rows in {
+        "b has no rows": _rows(48, 56, "a"),
+        "c is a new series": _rows(48, 56, "abc"),
+        "b starts on 49 but its origin is 48": later,
+    }.items():
+        with pytest.raises(ValueError, match=f"current origin. {message}"):
+            source.recalibrate(rows)
+    planned = _rows(48, 58).with_columns(y=pl.when(pl.col("ds") < 56).then("y"))
+    message = "y is missing for a on 56 and 3 more rows. Fill in the value, or"
+    with pytest.raises(ValueError, match=f"observations. {message}"):
+        source.recalibrate(planned)
+    hole = _rows(48, 58).with_columns(y=pl.when(pl.col("ds") != 52).then("y"))
+    with pytest.raises(ValueError, match="a on 52 and 1 more row. Fill in the"):
+        source.recalibrate(hole)
+    branch = planned.with_columns(unique_id="b" + pl.col("unique_id"))
+    message = message.replace(" a on", " ba on")
+    with pytest.raises(ValueError, match=f"history. {message}"):
+        source.transfer(branch)
+
+
 def test_deployed_blend(tmp_path):
     """Keep learned ID-specific weights and update both interval levels."""
     run = forecast.polars_run(

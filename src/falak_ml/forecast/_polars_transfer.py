@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from falak_ml.forecast import (
     _polars_calendar,
+    _polars_recalibrate,
     polars_input,
     polars_scores,
     polars_state,
@@ -48,8 +49,7 @@ def recalibrate(
         plan.freq,
         allow_missing=bool(plan.known_by_horizon),
     )
-    if rows["y"].null_count():
-        raise ValueError("Transfer requires complete history")
+    _polars_recalibrate.observed(rows, "Transfer requires complete history")
     if not source._reserved.isdisjoint(rows["unique_id"].unique()):
         raise ValueError("Transfer requires new series IDs")
     panel = polars_input.align(rows, plan.freq, plan.horizon)

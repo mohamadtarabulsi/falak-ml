@@ -15,15 +15,19 @@ if TYPE_CHECKING:
 _FILL = "Give every row a label, such as none."
 
 
-def _place(frame: pl.DataFrame) -> str:
+def date(value: object) -> str:
+    """Writes a timestamp without the parts that say nothing."""
+    if hasattr(value, "tzinfo"):
+        value = value.replace(tzinfo=None)
+    return str(value).removesuffix(" 00:00:00")
+
+
+def place(frame: pl.DataFrame) -> str:
     """Names the first of the given rows and counts the others."""
     row = frame.row(0, named=True)
     parts = [str(row["unique_id"])] if "unique_id" in row else []
     if "ds" in row:
-        date = row["ds"]
-        if hasattr(date, "tzinfo"):
-            date = date.replace(tzinfo=None)
-        parts.append(f"on {date}".removesuffix(" 00:00:00"))
+        parts.append("on " + date(row["ds"]))
     text = " ".join(parts) or "one row"
     more = frame.height - 1
     if more:
@@ -55,7 +59,7 @@ def read(frame: pl.DataFrame, key: str) -> pl.Series:
     if blank.any():
         raise ValueError(
             f"Expected nonempty categorical labels. {key} is blank for "
-            f"{_place(frame.filter(blank))}. {_FILL}"
+            f"{place(frame.filter(blank))}. {_FILL}"
         )
     return labels
 
@@ -72,7 +76,7 @@ def complete(frame: pl.DataFrame, key: str, planned: bool) -> None:
             else f"Missing past or static values for {key}. It has"
         )
         raise ValueError(
-            f"{message} no label for {_place(frame.filter(absent))}. {_FILL}"
+            f"{message} no label for {place(frame.filter(absent))}. {_FILL}"
         )
 
 
@@ -85,7 +89,7 @@ def fixed(
         raise ValueError(
             f"Unseen static category in {key}. The training data has no "
             f"{labels.filter(new)[0]!r}, the label of "
-            f"{_place(frame.filter(new))}. Fit again to add it."
+            f"{place(frame.filter(new))}. Fit again to add it."
         )
     if {"unique_id", "y"}.issubset(frame.columns):
         polars_input.check_groups(frame, polars_input.Columns(static=(key,)))
