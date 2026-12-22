@@ -7,6 +7,7 @@ import pandas as pd
 
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _input_scales as input_scales
+from falak_ml.forecast import _predictor_trained
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _staggered_training as training_grids
@@ -106,6 +107,8 @@ def fit(config, model, history: pd.DataFrame, training: pd.DataFrame):
         features.pop("known_by_horizon")
         network = model.fit(training, **features)
         member = NeuralMember(network, history, config.horizon)
+    elif _predictor_trained.supports(model):
+        member = _predictor_trained.fit(config, model, history)
     else:
         member = LocalMember(
             model,

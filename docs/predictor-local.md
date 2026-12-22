@@ -46,6 +46,10 @@ series. The archive stores its recipe and history. Each call fits local
 models to the available history, so a local statistical model can take
 longer to predict than a prefit regression. Updates give the local model new
 observations while the regression keeps its coefficients until `refit_full()`.
+A regression with [date features](encoders.md) or
+[target transforms](transforms.md) around it keeps them too. With both, put the
+date features outside, as in `dates.wrap(forecast.transform(model, log1p=True))`.
+In any other order the model trains again at every prediction.
 
 ## Compare your own forecasting function
 

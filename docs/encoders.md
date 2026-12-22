@@ -51,6 +51,29 @@ runner's `known` argument. Generated columns need no entry in `known`.
 With a neural recipe that reserves validation blocks, the encoder fits
 before the first validation origin and excludes any pending labels there.
 
+## Forecast every week without training again
+
+A [`Predictor`](predictor.md) accepts the same wrapped model. It fits the
+features and the regression once, then uses them for later forecasts.
+
+```python
+new = store["ds"] >= "2025-04-24"
+predictor = forecast.Predictor(horizon=7)
+predictor.fit_single(store[~new], models["ridge"])
+print(predictor.predict()["prediction"].round(1).tolist())
+predictor.update(store[new])
+print(predictor.predict()["prediction"].round(1).tolist())
+```
+
+```text
+[28.0, 26.7, 20.8, 20.6, 33.5, 34.5, 33.1]
+[26.2, 25.4, 20.6, 19.1, 28.3, 30.5, 30.4]
+```
+
+`update` adds the new sales to the lags and keeps the coefficients.
+`refit_full()` trains again on everything. [`Predictor.save`](persistence.md)
+stores the features and your functions with the model.
+
 ## Reuse the same transformations for neural inference
 
 For a trained network keep its fitted encoders with the model. Here both
