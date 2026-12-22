@@ -12,7 +12,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
@@ -50,7 +50,8 @@ jobs:
           uv pip check
           mkdir "$RUNNER_TEMP/suite"
           tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/suite" --strip-components=1
-          (cd "$RUNNER_TEMP/suite" && python -m pytest -Werror)
+          (cd "$RUNNER_TEMP/suite" && find tests -name 'test_*.py' | sort |
+            xargs -P 4 -n 24 python -m pytest -q -Werror)
           (cd dist && sha256sum *.tar.gz *.whl > SHA256SUMS)
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
