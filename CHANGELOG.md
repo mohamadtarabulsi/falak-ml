@@ -114,6 +114,8 @@
   and which settings match Darts' KalmanForecaster.
 - A new guide, docs/from-darts.md, names the Falak call for each of the 64 model
   classes of Darts 0.48.1 and for its common options.
+- A new guide, docs/from-mlforecast.md, names the Falak call for each class, lag
+  transform, target transform and common option of MLForecast 1.1.0.
 
 ## 0.7.0
 

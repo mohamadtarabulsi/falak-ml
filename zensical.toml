@@ -74,6 +74,7 @@ nav = [
     { "Move from another library" = [
       "migration.md",
       { "From Darts" = "from-darts.md" },
+      { "From MLForecast" = "from-mlforecast.md" },
     ] },
     { "Check what is covered" = "gaps.md" },
   ] },

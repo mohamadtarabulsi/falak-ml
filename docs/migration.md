@@ -16,7 +16,7 @@ environment with `uv sync --locked --group benchmarks --extra forecast`.
 | Existing workflow | First Falak step |
 | --- | --- |
 | Darts | Look up your model and options in [Move from Darts](from-darts.md). Use [components](components.md) for multiple targets and [sample paths](paths.md) for distributions. |
-| MLForecast fit and predict | Recreate the lag matrix with [lag features](lags.md) and compare [pooled regression](global.md) on the same cutoffs. |
+| MLForecast | Look up your arguments in [Move from MLForecast](from-mlforecast.md) and compare both on the same dates. |
 | AutoGluon TimeSeriesPredictor | Choose the horizon, fit a [Predictor](predictor.md) and save it for use on new observations. |
 
 For a minimal baseline, install `.[forecast]` from the repository root

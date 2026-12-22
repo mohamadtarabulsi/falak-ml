@@ -10,7 +10,6 @@ import re
 from typing import Any, NamedTuple
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from falak_ml import forecast
@@ -33,7 +32,22 @@ SKLearnClassifierModel SKLearnModel StatsForecastModel T0Model TBATS TCNModel
 TFTModel TSMixerModel Theta TiDEModel TiRex2Model TiRexModel TimesFM2p5Model
 TimesFM3Model TransformerModel VARIMA XGBClassifierModel XGBModel
 """
-_NAMES = {"from-darts.md": _DARTS}
+# Public class names of MLForecast 1.1.0 and its modules.
+_MLFORECAST = """
+AutoCatboost AutoDifferences AutoElasticNet AutoLasso AutoLightGBM
+AutoLinearRegression AutoMLForecast AutoModel AutoRandomForest AutoRidge
+AutoSeasonalDifferences AutoSeasonalityAndDifferences AutoXGBoost
+BaseTargetTransform Combine DaskLGBMForecast DaskXGBForecast Differences
+DistributedMLForecast ExpandingMax ExpandingMean ExpandingMin
+ExpandingQuantile ExpandingStd ExponentiallyWeightedMean
+GlobalSklearnTransformer Lag LightGBMCV LocalBoxCox LocalMinMaxScaler
+LocalRobustScaler LocalStandardScaler LookupLag MLForecast Offset
+PredictionIntervals RayLGBMForecast RayXGBForecast RollingMax RollingMean
+RollingMin RollingQuantile RollingStd SaveFeatures SeasonalRollingMax
+SeasonalRollingMean SeasonalRollingMin SeasonalRollingQuantile
+SeasonalRollingStd SparkLGBMForecast SparkXGBForecast TransferConformal
+"""
+_NAMES = {"from-darts.md": _DARTS, "from-mlforecast.md": _MLFORECAST}
 
 # These would download weights or take seconds, so the test only builds them.
 _BUILD_ONLY = re.compile(
@@ -100,16 +114,24 @@ def _names(page: str) -> tuple[dict[str, Any], set[str]]:
     return names, missing
 
 
+def _open(page: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prepares for the code of a guide or skips it without its package."""
+    monkeypatch.chdir(_ROOT)
+    monkeypatch.setenv("LOKY_MAX_CPU_COUNT", "1")  # threads of LightGBM
+    if page == "from-mlforecast.md":
+        pytest.importorskip("polars")
+
+
 def _execute(code: str | ast.Module, names: dict[str, Any]) -> None:
     """Runs code of a guide in this repository."""
     exec(compile(code, "guide", "exec"), names)  # pylint: disable=exec-used
 
 
-def _check_table(table: pd.DataFrame) -> None:
-    """Checks that a result holds rows and complete forecasts."""
+def _check_table(table: Any) -> None:
+    """Checks that a pandas or Polars result holds complete forecasts."""
     assert len(table)
-    for column in {"prediction", "probability"} & set(table):
-        assert np.isfinite(table[column].astype(float)).all()
+    for column in {"prediction", "probability"} & set(table.columns):
+        assert np.isfinite(np.asarray(table[column], dtype=float)).all()
 
 
 _ROWS = [
@@ -125,7 +147,7 @@ def test_blocks_print_what_the_guide_shows(
     page: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Runs the example of a guide and compares the printed output."""
-    monkeypatch.chdir(_ROOT)
+    _open(page, monkeypatch)
     names: dict[str, Any] = {"forecast": forecast}
     shown = [block for block in _read(page)[0] if block.output]
     assert shown
@@ -154,8 +176,7 @@ def test_each_cell_runs(
     page: str, row: _Row, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Builds the object of each cell and forecasts two short series."""
-    monkeypatch.chdir(_ROOT)
-    monkeypatch.setenv("LOKY_MAX_CPU_COUNT", "1")  # threads of LightGBM
+    _open(page, monkeypatch)
     names, missing = _names(page)
     if absent := missing & set(re.findall(r"\w+", row.code)):
         pytest.skip(f"Not installed: {absent}")
@@ -164,6 +185,8 @@ def test_each_cell_runs(
         if row.kind == "Falak model" and not _BUILD_ONLY.search(row.code):
             result = forecast.predict(names["sales"], {"m": result}, horizon=7)
             assert len(result) == 14
+        elif row.code.startswith("fit(") and hasattr(result, "predict"):
+            result = result.predict()
     except ImportError as error:
         if "falak_ml" in str(error):
             raise
