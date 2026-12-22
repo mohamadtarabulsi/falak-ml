@@ -79,6 +79,11 @@ whether the revised ensemble helps.
 - Earlier observations remain available for training. Fresh validation
   replaces the old scores and weights. After a transfer the new fits and
   validation use only the active panel.
+- Series set apart by [`min_history`](short-items.md) or
+  [`keep_ended`](ended-series.md) come along. A short series still gets its
+  forecast, and joins training and validation once it has enough rows. An
+  ended series still trains the models. The result equals `fit` with the same
+  windows on all rows seen so far.
 - The default `calibration_windows=0` clears previous calibration errors.
   Reserve enough new blocks to estimate the requested tails when calling
   `predict_intervals` or `predict_quantiles`.

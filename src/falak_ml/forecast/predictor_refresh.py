@@ -6,6 +6,7 @@ import copy
 import numpy as np
 
 from falak_ml.forecast import _predictor_plan as plan
+from falak_ml.forecast import _series_split
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.predictor import Predictor
@@ -65,9 +66,10 @@ def refresh_predictor(
     state = result._state
     horizon = result._config.horizon
     step = horizon if step is None else _validation.positive(step, "step")
-    prefix = plan.selection_history(
-        state.history, int(calibration_windows) * horizon
-    )
+    # The state keeps short and ended series beside the shared history.
+    rows = _series_split.together(state)
+    history, _, _ = _series_split.split(result._config, rows)
+    prefix = plan.selection_history(history, int(calibration_windows) * horizon)
     # pylint: enable=protected-access
     required = horizon + (windows - 1) * step
     fresh = prefix["ds"].ge(cutoff).groupby(prefix["unique_id"]).sum()
@@ -77,7 +79,7 @@ def refresh_predictor(
             f"after accounting for release delays, found {fresh.min()}"
         )
     return result.fit(
-        state.history,
+        rows,
         state.recipes,
         windows=windows,
         step=step,

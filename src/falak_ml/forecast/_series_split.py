@@ -30,6 +30,11 @@ class Apart:
         return _short_series.join(history, self.ended)
 
 
+def together(fit) -> pd.DataFrame:
+    """Returns the stored rows of every series, short and ended included."""
+    return Apart(fit.short, fit.ended).join(_short_series.panel(fit))
+
+
 def split(
     config, data: DataSource, tuning_data: DataSource | None = None
 ) -> tuple[DataSource, DataSource | None, Apart]:
