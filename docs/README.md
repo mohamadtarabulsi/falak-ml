@@ -26,6 +26,8 @@ from a checkout, install extras from the same checkout, for example
 | Predict next week's sales | [Fit a predictor](predictor.md) | [Save, refit and update](predictor-refit.md) |
 | Fix a messy file | [Clean it and read what changed](cleaning.md) | [Fit a predictor](predictor.md) |
 | Check a file for future information | [Run the CSV checks](quickstart.md#scan-your-own-csv) | [Record when each value was known](forecast-exogenous.md) |
+| Check past forecasts from any tool or person | [Compare them with what happened](check-forecasts.md) | [Watch new ones](monitor.md) |
+| Check a finished model before using it | [Pick checks and run them](check-a-model.md) | [Check for drift](monitoring.md) |
 | Evaluate a model I already have | [Score existing predictions](evaluation.md) | [Inspect errors against released outcomes](explorer.md) |
 | Train a classifier on my own labels | [Train from CSV](quickstart.md#train-from-csv) | [Validate a custom model](validation.md) |
 | Predict a column when rows have no dates | [Train on a table](tables.md) | [Choose how long to train](tables.md#choose-how-long-to-train) |
@@ -50,7 +52,7 @@ from a checkout, install extras from the same checkout, for example
 
 ## Explain, deploy and monitor
 
-- **Diagnostics** · [Trust report](trust-report.md) · [What if a price changes](what-if.md) · [Why a forecast changed](why-it-changed.md) · [Excel report](excel-report.md) · [Feature importance](predictor-importance.md) · [Historical SHAP values](historical-shap.md) · [Attention weights](tft.md) · [Detect anomalies](anomalies.md) · [Monitor live forecasts](monitor.md) · [Check for drift](monitoring.md)
+- **Diagnostics** · [Trust report](trust-report.md) · [What if a price changes](what-if.md) · [Why a forecast changed](why-it-changed.md) · [Excel report](excel-report.md) · [Check past forecasts](check-forecasts.md) · [Check a finished model](check-a-model.md) · [Feature importance](predictor-importance.md) · [Historical SHAP values](historical-shap.md) · [Attention weights](tft.md) · [Detect anomalies](anomalies.md) · [Monitor live forecasts](monitor.md) · [Check for drift](monitoring.md)
 - **Production** · [Save a fit](persistence.md) · [Serve predictions](serving.md) · [ONNX](onnx.md) · [MLflow](mlflow.md) · [Online updates](online.md) · [Adapt ensemble weights](live-predictor.md)
 - **Distributed data** · [Build features on workers](distributed-frame.md) · [Backtest](distributed-frame-cv.md) · [Tune](distributed-frame-tuning.md) · [Predict](distributed-prediction.md)
 - **Scale** · [Polars](polars-run.md) · [Distributed tuning and checkpoints](distributed-fit.md) · [Train from a database](neural-store.md) · [Dask](forecast-pooled.md) · [Ray](ray-pooled.md) · [Spark](spark-pooled.md)

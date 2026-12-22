@@ -361,6 +361,26 @@ otherwise, in each series:
 See the [implementation](../src/falak_ml/forecast/_input_leaks.py) and
 [tests](../tests/test_forecast_input_leaks.py).
 
+## Does a forecast know more than it should?
+
+[`check_forecasts`](check-forecasts.md) looks for forecasts that were written
+after the date they carry. A forecast for three weeks ahead can't know what
+happens next week.
+
+```text
+for each distance back from the target, up to six periods:
+    use the forecasts made before that earlier period was over
+    scale every value by the usual level and spread of its item
+    news ← what a straight line through the last known value and the simple
+           guess for the target and for the earlier period can't explain
+    left ← share of the forecast's news that the earlier actual leaves open
+    usual ← share that the target's own actual leaves open
+    flag the forecasts if left < 0.2 and left < usual / 2
+```
+
+See the [implementation](../src/falak_ml/forecast/_past_doubts.py) and
+[tests](../tests/test_forecast_past_forecasts.py).
+
 ## How are table models mixed without fooling themselves?
 
 [`TablePredictor`](../src/falak_ml/tables/_blend.py) follows

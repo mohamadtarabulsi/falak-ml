@@ -177,6 +177,7 @@ from falak_ml.forecast._measures import aggregate_alerts, anomalies
 from falak_ml.forecast._measures import anomaly_curves, anomaly_scores
 from falak_ml.forecast._measures import can_predict, Predictability
 from falak_ml.forecast._measures import Change, what_if, WhatIf
+from falak_ml.forecast._measures import check_forecasts, ForecastCheck
 from falak_ml.forecast._measures import class_decisions, class_report
 from falak_ml.forecast._measures import compare_losses, compare_no_change
 from falak_ml.forecast._measures import confusion_matrix, NoChangeReport

@@ -10,6 +10,30 @@ from falak_ml.forecast import _trust_checks as checks
 from falak_ml.forecast.data import DataSource
 
 
+def summary(table: pd.DataFrame) -> str:
+    """Counts the checks that passed, failed or could not run."""
+    counts = table["status"].value_counts()
+    return ", ".join(
+        f"{counts[name]} {word}"
+        for name, word in (
+            (checks.PASS, "passed"),
+            (checks.FAIL, "failed"),
+            (checks.UNKNOWN, "not checked"),
+        )
+        if name in counts
+    )
+
+
+def lines(table: pd.DataFrame) -> list[str]:
+    """Writes each check with its finding and the next step."""
+    text = []
+    for row in table.itertuples():
+        text.append(f"{row.status.upper():<12} {row.check}: {row.finding}")
+        if row.next_step:
+            text.append(" " * 13 + f"Next: {row.next_step}")
+    return text
+
+
 @dataclasses.dataclass(frozen=True, eq=False)
 class TrustReport:
     """Results of the checks that a forecast should survive before use.
@@ -34,22 +58,8 @@ class TrustReport:
         return not self.failures and (self.table["status"] == checks.PASS).any()
 
     def __str__(self):
-        counts = self.table["status"].value_counts()
-        title = ", ".join(
-            f"{counts[name]} {word}"
-            for name, word in (
-                (checks.PASS, "passed"),
-                (checks.FAIL, "failed"),
-                (checks.UNKNOWN, "not checked"),
-            )
-            if name in counts
-        )
-        lines = [f"Trust report: {title}", ""]
-        for row in self.table.itertuples():
-            lines.append(f"{row.status.upper():<12} {row.check}: {row.finding}")
-            if row.next_step:
-                lines.append(" " * 13 + f"Next: {row.next_step}")
-        return "\n".join(lines)
+        title = f"Trust report: {summary(self.table)}"
+        return "\n".join([title, "", *lines(self.table)])
 
 
 def build(
@@ -60,15 +70,15 @@ def build(
 ) -> TrustReport:
     """Runs the checks from the cheapest to the slowest."""
     rows = checks.evidence(fit)
-    lines = [
+    found = [
         checks.inputs(config, fit),
         *checks.simple(config, fit, rows),
         checks.ranges(fit),
     ]
     if retrain:
-        lines += [
+        found += [
             checks.shuffled(config, fit, rows),
             checks.stable(config, fit, rows),
         ]
-    lines.append(checks.final_look(config, fit, rows, test))
-    return TrustReport(pd.DataFrame(lines))
+    found.append(checks.final_look(config, fit, rows, test))
+    return TrustReport(pd.DataFrame(found))

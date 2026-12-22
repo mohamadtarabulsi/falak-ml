@@ -12,6 +12,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 - [Conformal prediction and interval coverage](#conformal-prediction-and-interval-coverage)
 - [Statistical diagnostics and error measures](#statistical-diagnostics-and-error-measures)
 - [Monitoring, reporting and model cards](#monitoring-reporting-and-model-cards)
+- [Checks of a finished model](#checks-of-a-finished-model)
 - [Tables without dates](#tables-without-dates)
 - [Time until something happens](#time-until-something-happens)
 
@@ -275,6 +276,17 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`reporting.Report`](../../src/falak_ml/reporting.py#L16) | Results for a fixed estimator and a fixed set of test windows. |
 | [`reporting.Report.html`](../../src/falak_ml/reporting.py#L31) | Returns an offline report without raw predictions or input values. |
 | [`reporting.analyze`](../../src/falak_ml/reporting.py#L118) | Measures feature importance by retraining in each expanding window. |
+
+## Checks of a finished model
+
+| Name | Purpose |
+| --- | --- |
+| [`checks.model_check.ModelCheck`](../../src/falak_ml/checks/model_check.py#L30) | Results of the checks on one model. |
+| [`checks.model_check.ModelCheck.failures`](../../src/falak_ml/checks/model_check.py#L43) | Names of the failed checks. |
+| [`checks.model_check.ModelCheck.passed`](../../src/falak_ml/checks/model_check.py#L49) | Whether no check failed and at least one passed. |
+| [`checks.model_check.ModelCheck.report`](../../src/falak_ml/checks/model_check.py#L54) | Writes every finding in plain words, failures first. |
+| [`checks.model_check.ModelCheck.save`](../../src/falak_ml/checks/model_check.py#L65) | Writes report.txt and checks.csv into a new folder. |
+| [`checks.model_check.check_model`](../../src/falak_ml/checks/model_check.py#L144) | Runs checks on a finished model and never trains or changes it. |
 
 ## Tables without dates
 

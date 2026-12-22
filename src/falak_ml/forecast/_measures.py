@@ -52,6 +52,7 @@ from falak_ml.forecast.monitor import fit_window_detector
 from falak_ml.forecast.neural_shap import neural_shap_values
 from falak_ml.forecast.no_change import compare_no_change
 from falak_ml.forecast.no_change import NoChangeReport
+from falak_ml.forecast.past_forecasts import check_forecasts, ForecastCheck
 from falak_ml.forecast.trust import TrustReport
 from falak_ml.forecast.rank_correlations import rank_correlation
 from falak_ml.forecast.rank_correlations import RankCorrelation
@@ -84,6 +85,7 @@ __all__ = [
     "Explanation",
     "FittedAnomalyDetector",
     "ForecastChange",
+    "ForecastCheck",
     "JointDetector",
     "NoChangeReport",
     "Predictability",
@@ -99,6 +101,7 @@ __all__ = [
     "anomaly_curves",
     "anomaly_scores",
     "can_predict",
+    "check_forecasts",
     "class_decisions",
     "class_report",
     "compare_losses",

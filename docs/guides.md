@@ -28,8 +28,10 @@ Use your browser's Find command to search by topic or filename.
 - [Catch unusually low or high readings across series](signal-limits.md) · `signal-limits.md`
 - [Change the forecast frequency](resampling.md) · `resampling.md`
 - [Change the forecast horizon after fitting in Polars](polars-horizon.md) · `polars-horizon.md`
+- [Check a finished model](check-a-model.md) · `check-a-model.md`
 - [Check a forecast recipe before training](capabilities.md) · `capabilities.md`
 - [Check each feature before training and prediction](schema.md) · `schema.md`
+- [Check past forecasts against what happened](check-forecasts.md) · `check-forecasts.md`
 - [Check that a model beats no change](no-change.md) · `no-change.md`
 - [Check that a model ranks stocks correctly](rank-correlation.md) · `rank-correlation.md`
 - [Check the next forecast dates before training](future.md) · `future.md`

@@ -21,6 +21,14 @@
   log-normal, random forest and boosted models with one curve for everyone and
   warns about columns filled in afterwards. `CausePredictor` handles several
   causes.
+- [Compare past forecasts with what happened](docs/check-forecasts.md), from any
+  tool or person, with `forecast.check_forecasts` or `falak-ml
+  check-forecasts`: how far off they were, whether repeating old values would
+  have done better, and what looks too good to be true.
+- [Check a finished model](docs/check-a-model.md) without training it, with
+  `checks.check_model` or `falak-ml check-model`. Pick checks by name, such as
+  inputs that give the answer away or groups where it fails, and add your own
+  with `checks.register`.
 - The linear model of `TablePredictor` no longer bends the effect of counts and
   other numbers with a common lowest value.
 

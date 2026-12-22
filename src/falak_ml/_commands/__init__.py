@@ -10,4 +10,6 @@ MODULES = {
     "advanced": "advanced",
     "can-predict": "can_predict",
     "time-to-event": "time_to_event",
+    "check-forecasts": "check_forecasts",
+    "check-model": "check_model",
 }
