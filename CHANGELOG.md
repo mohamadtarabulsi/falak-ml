@@ -35,7 +35,8 @@
 - [Check a finished model](docs/check-a-model.md) without training it, with
   `checks.check_model` or `falak-ml check-model`. Pick checks by name, such as
   inputs that give the answer away or groups where it fails, and add your own
-  with `checks.register`. It also covers models of when something happens.
+  with `checks.register`. It also covers models of when something happens, and
+  recommendations.
 - [Decide what to order](docs/order-plan.md) with `forecast.order_plan` or
   `falak-ml order-plan`: how many units of each item, when, and the chance of
   running out, within packs, minimum orders, shelf life and a shared budget. A

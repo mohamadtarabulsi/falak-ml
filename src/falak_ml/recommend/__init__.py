@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Recommends to each customer what to see next."""
 
+from falak_ml.recommend import _model_checks
 from falak_ml.recommend._catalog import models
 from falak_ml.recommend._filters import Bought
 from falak_ml.recommend._filters import Disliked
@@ -32,3 +33,5 @@ __all__ = [
     "Seen",
     "Variety",
 ]
+
+_model_checks.fill()

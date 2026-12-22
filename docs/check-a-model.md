@@ -69,6 +69,8 @@ that fits the task runs. `check.failures` names the failed checks,
   and `windows` set how far and how often.
 - A fitted [`survival.SurvivalPredictor`](survival.md). Leave out `target`, as
   it knows its own columns.
+- A fitted [`recommend.Recommender` or `Pipeline`](recommend.md). The data are
+  the events that came after the training.
 
 ```sh
 falak-ml check-model model.joblib new-rows.csv --target price --trusted
@@ -80,8 +82,8 @@ Opening a joblib or pickle file runs code from it. `--trusted`, or
 ## Pick checks
 
 `checks.checks()` lists them all. `checks.checks("forecast")` lists those for a
-task, and `checks.checks("survival")` those for predicting when something
-happens.
+task, such as `"survival"` for predicting when something happens or
+`"recommend"` for recommendations.
 
 | Name | What must hold | Tasks |
 | --- | --- | --- |
@@ -131,13 +133,13 @@ def few_blanks(case):
     return checks.passed(text)
 
 
-checks.register("blanks", "Few blank values", few_blanks, tasks=["survival"])
-data = pd.DataFrame({"months": [3, 8, None], "died": [1, 0, 1]})
-print(checks.check_model(None, data, task="survival"))
+checks.register("blanks", "Few blank values", few_blanks, tasks=["surveys"])
+data = pd.DataFrame({"age": [31, 58, None], "happy": [1, 0, 1]})
+print(checks.check_model(None, data, task="surveys"))
 ```
 
 ```text
-Model check (survival): 1 failed
+Model check (surveys): 1 failed
 
 FAIL         Few blank values: 17% of the values are blank.
              Next: Fill them.

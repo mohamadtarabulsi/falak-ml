@@ -46,8 +46,9 @@ format, and an unknown suffix is read as CSV.
 | `.xlsx`, `.xlsm` | Excel workbook | `falak-ml[excel]` |
 | `.parquet`, `.pq`, `.arrow`, `.ipc`, `.feather` | Columnar table | `falak-ml[columnar]` |
 
-Text can be in any encoding that Excel writes, and formats can also end in `.gz`. For a workbook with several sheets, pass
-its name or position, such as `forecast.read_data("sales.xlsx", sheet="2025")`.
+Text can be in any encoding that Excel writes, and its suffix can also end in
+`.gz`. For a workbook with several sheets, pass its name or position, such as
+`forecast.read_data("sales.xlsx", sheet="2025")`.
 Format Excel ID cells as text to keep leading zeros.
 
 ## Read and save in cloud storage

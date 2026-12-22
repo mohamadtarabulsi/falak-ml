@@ -29,6 +29,8 @@ class Fitted:
 class Served:
     """Recommends, explains, saves and loads."""
 
+    check_task = "recommend"  # The checks that checks.check_model runs.
+
     def __init__(self):
         self._fit: Any = None
 

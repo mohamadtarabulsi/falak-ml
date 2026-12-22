@@ -124,6 +124,19 @@ two rows were kept aside until the methods were nearly final.
 | Amazon game reviews | 0.010 | 0.016 `popular-lately` | 0.018 |
 | Amazon tool reviews | 0.007 | 0.010 `popular-lately` | 0.013 |
 
+## Check it again later
+
+New items appear and tastes change. Pass the events that came after the
+training to see whether the lists still beat the most popular items and still
+know what customers choose:
+
+```sh
+falak-ml check-model recommender.falak new-orders.csv --trusted
+```
+
+In Python, call `checks.check_model(model, new_events)`. See
+[Check a finished model](check-a-model.md).
+
 ## What to watch out for
 
 - The test shows what customers chose without your lists. Only a live

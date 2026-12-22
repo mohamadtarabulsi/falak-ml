@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+import importlib
 from typing import Any
 
 import pandas as pd
@@ -17,6 +18,8 @@ PASS, FAIL, UNKNOWN = (
 CLASSES = ("binary", "multiclass")
 TABLES = (*CLASSES, "regression")
 FORECAST = "forecast"
+# Packages that add checks for a task of the same name when imported.
+OTHERS = ("survival", "recommend")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -75,7 +78,7 @@ def register(
     """Adds a check, or replaces the one with the same name and task.
 
     check_model runs it for every model with one of the given tasks. A task of
-    your own is a new word, such as "survival". check_model learns it from its
+    your own is a new word, such as "photos". check_model learns it from its
     task argument or from an attribute check_task on the model.
 
     Args:
@@ -98,6 +101,12 @@ def reuse(names: abc.Sequence[str], source: str, task: str) -> None:
         register(name, item.title, item.run, tasks=[task])
 
 
+def _load(task: str | None) -> None:
+    """Imports the packages that add the checks of a task, or of all."""
+    for name in OTHERS if task is None else {task} & {*OTHERS}:
+        importlib.import_module(f"falak_ml.{name}")
+
+
 def checks(task: str | None = None) -> pd.DataFrame:
     """Lists the checks to choose from.
 
@@ -108,6 +117,7 @@ def checks(task: str | None = None) -> pd.DataFrame:
     Returns:
         One row per check with its name, what must hold and the tasks.
     """
+    _load(task)
     found = [
         {
             "name": item.name,

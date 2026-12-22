@@ -208,6 +208,7 @@ def check_model(
     """
     model = _opened(model, trusted)
     falak = isinstance(model, table_predictor.TablePredictor)
+    falak |= hasattr(model, "check_task")
     table = _loaded(data, falak or _models.forecasts(model))
     training = _loaded(training, falak)
     task = task or _task(model, table, target)
