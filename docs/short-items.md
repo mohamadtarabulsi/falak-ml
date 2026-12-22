@@ -64,7 +64,9 @@ is known before fitting.
 
 `Predictor` checks each model on earlier dates, so a new product with a few
 rows stops the whole fit. Set `min_history` to train and compare models on
-the longer series only. Every series still gets a forecast.
+the longer series only. Every series still gets a forecast. The error names
+a `min_history` or a number of windows that works for your data, including
+the rows that `calibration_windows` takes.
 
 ```python
 from falak_ml import forecast

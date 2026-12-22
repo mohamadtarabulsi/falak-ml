@@ -168,6 +168,8 @@
 - `evaluate`, `evaluate_quantiles`, `evaluate_intervals` and
   `feature_importance` now score the rows that have an outcome and warn how many
   were left out.
+- The error for a short history now names a number of windows or a `min_history`
+  that works, calibration windows included.
 
 ## 0.7.0
 

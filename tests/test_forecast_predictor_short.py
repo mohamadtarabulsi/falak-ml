@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Predictors that keep short series out of training and still forecast them."""
 
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -220,3 +222,41 @@ def test_gaps_and_integer_steps():
     numbered = forecast.Predictor(3, freq=1, min_history=20)
     numbered.fit(steps, preset="fast", windows=2)
     assert numbered.predict()["ds"].tolist() == [91, 92, 93] * 4
+
+
+def _advice(text):
+    """Reads each alternative of an error as predictor and fit options."""
+    for choice in re.search("Use (.*)", text)[1].split(", or "):
+        found = dict(re.findall(r"(windows|min_history)=(\d+)", choice))
+        least = int(found.pop("min_history", 0))
+        yield least, {name: int(value) for name, value in found.items()}
+
+
+@pytest.mark.parametrize(
+    "sizes, options, message",
+    [
+        ((14, 40), {}, "needs 17, 4 of them for .* Use windows=2, or Pred"),
+        ((14, 15), {}, "needs 17, 4 of them for .* Use windows=2$"),
+        ((16, 40), {"delay": 1}, "needs 18, 5 of them .* Use windows=2, or"),
+        ((14, 40), {"step": 5}, "needs 19, 4 of them .* Use windows=2, or"),
+        ((4, 40), {"windows": 1}, "needs 9, 4 of them .* Use Predictor"),
+        ((4, 40), {"windows": "auto"}, "needs 9, 4 of them .* Use Predictor"),
+        ((4, 15), {}, "needs 17, 4 of them .* Use windows=2 and Predictor"),
+        ((3, 7), {}, "needs 17, 4 of them .* Use a shorter horizon"),
+    ],
+)
+def test_settings_named_for_short_histories_work(sizes, options, message):
+    data = pd.concat([_series("new", sizes[0]), _series("old", sizes[1])])
+    models = {"naive": forecast.model("naive")}
+    options = {"models": models, "calibration_windows": 1} | options
+    delay = pd.Timedelta(options.pop("delay", 0), "D")
+    data["available_at"] = (data["ds"] + delay).clip(upper=data["ds"].max())
+    with pytest.raises(
+        ValueError, match=f"new has {sizes[0]} .*{message}"
+    ) as e:
+        forecast.Predictor(4).fit(data, **options)
+    if "horizon" in message:
+        return
+    for least, changes in _advice(str(e.value)):
+        predictor = forecast.Predictor(4, min_history=least)
+        assert len(predictor.fit(data, **options | changes).predict()) == 8

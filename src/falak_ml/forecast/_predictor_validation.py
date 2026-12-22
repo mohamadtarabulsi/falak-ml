@@ -103,7 +103,7 @@ def resolve(
     width = horizon * int(calibration)
     if automatic:
         history = config.normalize(data)
-        prefix = plan.selection_history(history, width)
+        prefix = plan.selection(config, history, 1, step, None, width)
         count = automatic_count(config, prefix, spacing, requirements)
         return history, count, step, None
 

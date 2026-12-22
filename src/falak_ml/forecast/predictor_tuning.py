@@ -210,9 +210,8 @@ def tune_predictor(
         validation_refit, preset, windows, cutoffs
     )
     _refit_schedule.interval(validation_refit, "validation_refit")
-    prefix = plan.selection_history(
-        history, config.horizon * int(calibration_windows)
-    )
+    width = config.horizon * int(calibration_windows)
+    prefix = plan.selection(config, history, windows, step, cutoffs, width)
     if preset is not None:
         suggest = _portfolio_presets.search(
             config,

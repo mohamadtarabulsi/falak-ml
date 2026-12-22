@@ -8,8 +8,10 @@ import pandas as pd
 
 from falak_ml.forecast import _count_recipes
 from falak_ml.forecast import _input_scales as input_scales
+from falak_ml.forecast import _origins
 from falak_ml.forecast import _output
 from falak_ml.forecast import _predictor_presets
+from falak_ml.forecast import _validation
 from falak_ml.forecast.neural import _Neural
 from falak_ml.forecast.regression import _Regression
 
@@ -94,7 +96,11 @@ def selection_history(history, width):
         return history
     series = history.groupby("unique_id")
     if series.size().min() <= width:
-        raise ValueError("Not enough history for calibration_windows")
+        raise ValueError(
+            "Not enough history for calibration_windows. "
+            f"{series.size().idxmin()} has {series.size().min()} rows and "
+            f"they take the last {width}. Use fewer or a shorter horizon"
+        )
     start = history.loc[
         series.cumcount(ascending=False) == width - 1, "ds"
     ].min()
@@ -104,6 +110,33 @@ def selection_history(history, width):
     prefix = history[history["ds"] < cutoff]
     if prefix["unique_id"].nunique() != series.ngroups:
         raise ValueError("Not enough released history before calibration")
+    return prefix
+
+
+def selection(config, history, windows, step, cutoffs, width):
+    """Trims the panel and checks that the validation windows still fit.
+
+    Args:
+        config: Settings of the predictor.
+        history: Normalized rows of every series.
+        windows: Requested number of validation windows.
+        step: Distance between them, by default the horizon.
+        cutoffs: Explicit forecast dates that replace the windows.
+        width: Last rows of each series reserved for calibration.
+    """
+    if cutoffs is not None:
+        return selection_history(history, width)
+    count = _origins.windows(windows, step, None)
+    step = (
+        config.horizon if step is None else _validation.positive(step, "step")
+    )
+    sizes = history.groupby("unique_id").size()
+    prefix = None
+    if sizes.min() > width:
+        prefix = selection_history(history, width)
+        # Late releases can take more rows than the calibration windows.
+        width = (sizes - prefix.groupby("unique_id").size()).max()
+    _origins.check(sizes, config.horizon, count, step, width)
     return prefix
 
 
@@ -153,7 +186,7 @@ def prepare(
     """Constructs the same selection prefix and lineup for previews and fits."""
     validate_windows(calibration_windows)
     width = int(calibration_windows) * config.horizon
-    prefix = selection_history(history, width)
+    prefix = selection(config, history, windows, step, cutoffs, width)
     if models is None:
         models = _predictor_presets.recipes(
             config, prefix, windows, step, cutoffs, preset

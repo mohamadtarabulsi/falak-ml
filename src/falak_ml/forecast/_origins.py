@@ -69,6 +69,12 @@ def distinct(count, cutoffs):
     return pairs.get_level_values("origin").nunique()
 
 
+def check(sizes, horizon, count, step, reserved=0):
+    """Requires a training row before the first window of every series."""
+    if sizes.min() - reserved <= horizon + (count - 1) * step:
+        raise _calendar_errors.short(sizes, horizon, count, step, reserved)
+
+
 def schedule(frame, horizon, count, step, cutoffs):
     """Selects the row preceding each complete forecast horizon."""
     grouped = frame.groupby("unique_id")
@@ -91,8 +97,6 @@ def schedule(frame, horizon, count, step, cutoffs):
                 f"Expected complete horizons in selection data for {missing}"
             )
         return matches
+    check(grouped.size(), horizon, count, step)
     last = horizon + (count - 1) * step
-    sizes = grouped.size()
-    if sizes.min() <= last:
-        raise _calendar_errors.short(sizes, last + 1)
     return frame[tail.between(horizon, last) & ((tail - horizon) % step == 0)]

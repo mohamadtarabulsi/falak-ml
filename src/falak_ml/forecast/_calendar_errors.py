@@ -145,13 +145,44 @@ def uneven(frame: pd.DataFrame) -> ValueError:
     return ValueError(message)
 
 
-def short(sizes: pd.Series, needed: int) -> ValueError:
-    """Names the series that limits the validation windows."""
+def short(
+    sizes: pd.Series, horizon: int, windows: int, step: int, reserved: int
+) -> ValueError:
+    """Names the series that limits validation and settings that work.
+
+    Args:
+        sizes: Rows of each series.
+        horizon: Periods per forecast.
+        windows: Validation windows that were requested.
+        step: Periods between two windows.
+        reserved: Last rows kept for calibration windows.
+    """
+
+    def needed(count):
+        return reserved + horizon + (count - 1) * step + 1
+
+    # How many windows fit the shortest and the longest series.
+    fewest, most = (
+        min((rows - needed(1)) // step + 1, windows)
+        for rows in (sizes.min(), sizes.max())
+    )
+    apart = (
+        f"Predictor(min_history={needed(max(most, 1))}) to keep short series "
+        "out of validation and still forecast them"
+    )
+    if fewest > 0:
+        advice = f"windows={fewest}"
+        if most == windows:
+            advice += f", or {apart}"
+    elif most > 0:
+        advice = apart if most == windows else f"windows={most} and {apart}"
+    else:
+        advice = "a shorter horizon"
+    share = f", {reserved} of them for calibration_windows" if reserved else ""
     return ValueError(
         "Not enough history for horizon, windows and step. "
         f"{sizes.idxmin()} has {sizes.min()} rows and validation needs "
-        f"{needed}. Use fewer windows, or Predictor(min_history={needed}) "
-        "to keep short series out of validation and still forecast them"
+        f"{needed(windows)}{share}. Use {advice}"
     )
 
 
