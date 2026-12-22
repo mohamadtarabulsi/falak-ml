@@ -25,7 +25,6 @@ _CHECKPOINTS = {
     "toto",
     "toto1",
 }
-_FINETUNE = {"chronos", "t0", "patchtstfm", "timesfm", "tirex2", "toto1"}
 # Checkpoints that also read inputs without future values.
 _PAST = {"t0", "timesfm3", "tirex2"}
 _RESTRICTED = {"tirex", "timesfm3"}
@@ -100,7 +99,7 @@ def _checkpoint(name: str, options: dict) -> dict:
         joint=options.get("joint", False)
         or options.get("cross_learning", False),
         quantiles=f"{name}_quantiles",
-        finetune=f"finetune_{name}" if name in _FINETUNE else None,
+        finetune=f"finetune_{name}",
         restricted=name in _RESTRICTED,
         notes=tuple(notes),
     )

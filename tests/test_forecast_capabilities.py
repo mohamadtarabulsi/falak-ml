@@ -29,7 +29,7 @@ def _data(count):
 
 
 def test_discover_without_fitting():
-    """Every exposed companion resolves to a public function."""
+    """Every companion is a public function and no trainer is left out."""
     names = forecast.model_names()
     assert {
         "mfles",
@@ -46,6 +46,8 @@ def test_discover_without_fitting():
         for function in (info.samples, info.quantiles, info.finetune):
             if function:
                 assert callable(getattr(forecast, function))
+        trainer = f"finetune_{name}"
+        assert (info.finetune == trainer) == hasattr(forecast, trainer)
     with pytest.raises(dataclasses.FrozenInstanceError):
         forecast.model_capabilities("naive").known = True
 
