@@ -285,13 +285,13 @@ class Session:
             raise ValueError("Invalid epoch history")
         self._replay(metadata)
         self.generator.set_state(
-            files.tensor(archive, "generator", self.generator.get_state())
+            states.tensor(archive, "generator", self.generator.get_state())
         )
         state = self.network.state_dict()
         for key, value in state.items():
-            state[key] = files.tensor(archive, "last." + key, value)
+            state[key] = states.tensor(archive, "last." + key, value)
             if self.scores:
-                self.best[key] = files.tensor(archive, "best." + key, value)
+                self.best[key] = states.tensor(archive, "best." + key, value)
         self.network.load_state_dict(state)
         if self.components.stateful:
             self.rates = _history(metadata["rates"], self.epochs)

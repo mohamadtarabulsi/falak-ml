@@ -12,7 +12,6 @@ import secrets
 import zipfile
 
 import numpy as np
-import torch
 
 _DIGITS = 8
 # A writer touches its file all the time. After this many seconds it is dead.
@@ -94,15 +93,3 @@ def reading(path: pathlib.Path) -> abc.Iterator[np.lib.npyio.NpzFile]:
             f"({type(error).__name__}: {error}). Choose another checkpoint "
             "path to train from the start."
         ) from error
-
-
-def tensor(archive, key: str, template: torch.Tensor) -> torch.Tensor:
-    """Requires numeric state matching a freshly initialized tensor."""
-    value = archive[key]
-    if (
-        value.shape != tuple(template.shape)
-        or value.dtype != template.detach().cpu().numpy().dtype
-        or not np.isfinite(value).all()
-    ):
-        raise ValueError(f"Invalid state for {key}")
-    return torch.from_numpy(value)

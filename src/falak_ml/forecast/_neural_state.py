@@ -15,7 +15,17 @@ import numpy as np
 import torch
 from torch import nn
 
-from falak_ml.forecast import _neural_files as files
+
+def tensor(archive, key: str, template: torch.Tensor) -> torch.Tensor:
+    """Requires numeric state matching a freshly initialized tensor."""
+    value = archive[key]
+    if (
+        value.shape != tuple(template.shape)
+        or value.dtype != template.detach().cpu().numpy().dtype
+        or not np.isfinite(value).all()
+    ):
+        raise ValueError(f"Invalid state for {key}")
+    return torch.from_numpy(value)
 
 
 def save_adam(
@@ -43,15 +53,13 @@ def load_adam(
         prefix = f"adam.{key}."
         if key not in names:
             continue
-        step = files.tensor(archive, prefix + "step", torch.tensor(0.0))
+        step = tensor(archive, prefix + "step", torch.tensor(0.0))
         if step.item() < 1 or not step.item().is_integer():
             raise ValueError("Invalid optimizer step")
         optimizer.state[param] = {
             "step": step,
             **{
-                field: files.tensor(archive, prefix + field, param).to(
-                    param.device
-                )
+                field: tensor(archive, prefix + field, param).to(param.device)
                 for field in ("exp_avg", "exp_avg_sq")
             },
         }
