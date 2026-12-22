@@ -2,6 +2,7 @@
 """Compares classical point forecasts with direct estimator calls."""
 
 import sys
+import types
 
 import numpy as np
 import pandas as pd
@@ -144,8 +145,6 @@ def test_short_history(model):
 def test_unsupported_features():
     """Check features before asking a provider to fit."""
     history, future = _data(known=True)
-    with pytest.raises(ValueError, match="regressors"):
-        forecast.tbats()(history, future, freq="D")
     with pytest.raises(ValueError, match="cap"):
         forecast.prophet(growth="logistic")(history, future, freq="D")
     with pytest.raises(ValueError, match="string"):
@@ -160,6 +159,50 @@ def test_unsupported_features():
             future.assign(ds=future.ds.dt.tz_localize("UTC")),
             freq="D",
         )
+
+
+class _LastWeek:
+    """Repeats the last seven targets through the interface of tbats."""
+
+    def __init__(self, **_):
+        self.values = None
+
+    def fit(self, values):
+        """Keep the last week."""
+        self.values = values[-7:]
+        return self
+
+    def forecast(self, steps):
+        """Continue the week."""
+        return np.resize(self.values, steps)
+
+
+@pytest.mark.parametrize("family", ["BATS", "TBATS"])
+def test_inputs_for_other_models(monkeypatch, family):
+    """Compare a target-only model with one that uses a known column."""
+    provider = types.SimpleNamespace(**{family: _LastWeek})
+    monkeypatch.setitem(sys.modules, "tbats", provider)
+    history, _ = _data(known=True)
+    history["known_at"] = pd.Timestamp("2024-01-01")
+    models = {
+        "plain": getattr(forecast, family.lower())([7]),
+        "ridge": forecast.model("ridge", lags=(1, 7)),
+    }
+    fitted = forecast.Predictor(3, known=("campaign",)).fit(
+        history, models, windows=2, ensemble_size=1
+    )
+    assert set(fitted.leaderboard()["model"]) >= set(models)
+    rows = forecast.backtest(
+        history, models, horizon=3, windows=2, known=("campaign",)
+    )
+    rows = rows[rows.model == "plain"].reset_index(drop=True)
+    alone = forecast.backtest(
+        history, {"plain": models["plain"]}, horizon=3, windows=2
+    )
+    np.testing.assert_array_equal(rows.prediction, alone.prediction)
+    lagged = history.set_index(["unique_id", "ds"]).y
+    for name, date, value in zip(rows.unique_id, rows.ds, rows.prediction):
+        assert value == lagged[name, date - pd.Timedelta(7, "D")]
 
 
 def _riyadh(length=40, known=False):

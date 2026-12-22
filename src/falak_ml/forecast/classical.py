@@ -323,10 +323,8 @@ def _smoothing(family, periods, options):
     settings["seasonal_periods"] = cycles or None
 
     def forecast(history, future, *, freq):
-        """Reject extra features since neither estimator accepts regressors."""
-        panel = features.make_panel(history, future, freq, calendar=False)
-        if panel.known.shape[2]:
-            raise ValueError(f"{family} does not support known regressors.")
+        """Fit the targets only, since neither estimator accepts regressors."""
+        panel = features.target_panel(history, future, freq)
         if panel.targets.shape[1] < 2:
             raise ValueError(f"{family} needs at least two observations.")
         estimator = getattr(_provider("tbats"), family)
@@ -350,6 +348,7 @@ def tbats(periods: abc.Sequence[float] = (), **options: Any) -> Forecaster:
 
     Returns:
         A per-series point forecaster with optional ARMA errors and Box-Cox.
+        It ignores known inputs. Use adjust_covariates to include them.
     """
     return _smoothing("TBATS", periods, options)
 
@@ -363,5 +362,6 @@ def bats(periods: abc.Sequence[int] = (), **options: Any) -> Forecaster:
 
     Returns:
         A per-series point forecaster with optional ARMA errors and Box-Cox.
+        It ignores known inputs. Use adjust_covariates to include them.
     """
     return _smoothing("BATS", periods, options)

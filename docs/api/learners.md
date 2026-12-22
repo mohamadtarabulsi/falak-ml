@@ -21,7 +21,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`backtest_class_paths`](../../src/falak_ml/forecast/fitted_classification.py#L213) | Refits at each historical origin, using fit_classification options. |
 | [`backtest_classification`](../../src/falak_ml/forecast/classification.py#L268) | Returns only the historical rows of run_classification. |
 | [`backtest_multivariate_classification`](../../src/falak_ml/forecast/multivariate_classification.py#L281) | Refits at each origin and returns backtest_class_paths tables by target. |
-| [`bats`](../../src/falak_ml/forecast/classical.py#L357) | Build a seasonal state space forecaster from the tbats package. |
+| [`bats`](../../src/falak_ml/forecast/classical.py#L356) | Build a seasonal state space forecaster from the tbats package. |
 | [`BoostedRegression`](../../src/falak_ml/forecast/boosting.py#L29) | Keeps the fitted trees and the validation evidence used to stop them. |
 | [`BoostingCV`](../../src/falak_ml/forecast/boosting_cv.py#L34) | Holds a refit and the evidence used to choose its boosting budget. |
 | [`chronos_model`](../../src/falak_ml/forecast/chronos.py#L340) | Builds a median forecaster for run() with chronos_quantiles options. |
@@ -116,7 +116,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`t0_model`](../../src/falak_ml/forecast/t0.py#L120) | Uses the t0_quantiles options to forecast the median. |
 | [`t0_quantiles`](../../src/falak_ml/forecast/t0.py#L81) | Builds a T0 quantile forecaster with optional future covariates. |
 | [`tabular_models`](../../src/falak_ml/forecast/tabular.py#L70) | Builds ordered candidates for Predictor.fit or backtesting. |
-| [`tbats`](../../src/falak_ml/forecast/classical.py#L344) | Build a trigonometric seasonal forecaster from the tbats package. |
+| [`tbats`](../../src/falak_ml/forecast/classical.py#L342) | Build a trigonometric seasonal forecaster from the tbats package. |
 | [`ThetaFit`](../../src/falak_ml/forecast/theta.py#L139) | A fitted univariate model with states on the deseasonalized scale. |
 | [`timesfm3_model`](../../src/falak_ml/forecast/timesfm3.py#L158) | Uses the timesfm3_quantiles options to forecast the median. |
 | [`timesfm3_quantiles`](../../src/falak_ml/forecast/timesfm3.py#L109) | Builds a TimesFM 3 forecaster for ordered quantile levels. |

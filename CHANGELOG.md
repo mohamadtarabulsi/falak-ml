@@ -100,6 +100,10 @@
   instead of 3, which lowers the error on hourly and half-hourly data with sharp
   peaks. Pass max_harmonics=3 for the old behaviour. Saved predictors keep their
   setting.
+- forecast.tbats and forecast.bats now ignore known inputs instead of stopping
+  the whole comparison, so you can compare them with Prophet on a table with
+  prices or promotions. forecast.adjust_covariates(forecast.tbats(...)) adds the
+  inputs.
 
 ## 0.7.0
 

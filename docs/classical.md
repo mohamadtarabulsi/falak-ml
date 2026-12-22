@@ -36,11 +36,13 @@ print(forecast.scores(rows)[["model", "mae", "rmse"]].round(2))
   [event or holiday columns](events.md) made with
   `timezone="America/Chicago"` as known inputs.
 - [BATS and TBATS](https://github.com/intive-DataScience/tbats) measure
-  periods in observations and use only target history. BATS needs integer
-  periods. TBATS supports fractional and multiple periods, for example
-  `[7, 365.25]` for several years of daily data. Both use one worker by
-  default. To search over ARMA errors and the Box-Cox transform, omit the
-  two `False` settings in the example.
+  periods in observations. BATS needs integer periods. TBATS supports
+  fractional and multiple periods, for example `[7, 365.25]` for several
+  years of daily data. Both ignore known inputs, so you can compare them with
+  Prophet on the same table. To use the inputs, pass
+  `forecast.adjust_covariates(forecast.tbats([7]))`, which fits a regression
+  on them first. Both use one worker by default. To search over ARMA errors
+  and the Box-Cox transform, omit the two `False` settings in the example.
 
 These builders produce point forecasts. For uncertainty bands, use
 [calibration errors from earlier windows](asymmetric.md). To run without
