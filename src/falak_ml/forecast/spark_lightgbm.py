@@ -3,6 +3,7 @@
 
 import functools
 import importlib
+import itertools
 import json
 import re
 import socket
@@ -11,13 +12,28 @@ from typing import Any
 import numpy as np
 
 from falak_ml.forecast import _pooled_ridge as pooled
+from falak_ml.forecast import _spark_frames as spark_frames
 from falak_ml.forecast import _validation
 from falak_ml.forecast import _worker_lightgbm as lgb
-from falak_ml.forecast import spark_pooled
 from falak_ml.forecast import spark_xgboost
 
 # Reuse the projection, eligibility, numeric examples and portable context.
 # pylint: disable=protected-access
+
+
+def _sizes(index, arrays):
+    """Counts the examples of one partition."""
+    yield index, sum(len(matrix) for _, matrix, _ in arrays)
+
+
+def _stripes(index, arrays, *, starts, workers):
+    """Deals the examples to workers in turn, across all partitions."""
+    row = starts[index]
+    for _, matrix, weights in arrays:
+        for shift in range(min(workers, len(matrix))):
+            part = slice(shift, None, workers)
+            yield (row + shift) % workers, (matrix[part], weights[part])
+        row += len(matrix)
 
 
 def _train(rows, *, params, timeout):
@@ -26,9 +42,7 @@ def _train(rows, *, params, timeout):
     rank = context.partitionId()
     host = context.getTaskInfos()[rank].address.rsplit(":", 1)[0]
     host = socket.gethostbyname(host)
-    features, weights = zip(*(([*x, y], w) for _, x, y, w in rows), strict=True)
-    matrix = np.asarray(features, dtype=np.float32)
-    weights = np.asarray(weights, dtype=np.float32)
+    matrix, weights = map(np.concatenate, zip(*rows, strict=True))
     with lgb.reserve() as handle:
         info = lgb.summary(host, handle, matrix, weights)
         peers = [
@@ -39,12 +53,15 @@ def _train(rows, *, params, timeout):
         yield forest
 
 
-def _fit(rows, workers, params, timeout):
+def _fit(arrays, workers, params, timeout):
     """Stripes rows across a fixed number of concurrent worker tasks."""
     task = functools.partial(_train, params=params, timeout=timeout)
+    sizes = dict(arrays.mapPartitionsWithIndex(_sizes).collect())
+    starts = dict(zip(sizes, itertools.accumulate(sizes.values(), initial=0)))
     (forest,) = (
-        rows.zipWithIndex()
-        .map(lambda item: (item[1], item[0]))
+        arrays.mapPartitionsWithIndex(
+            functools.partial(_stripes, starts=starts, workers=workers)
+        )
         .partitionBy(workers)
         .values()
         .barrier()
@@ -54,9 +71,9 @@ def _fit(rows, workers, params, timeout):
     return forest
 
 
-def _check_slots(source, workers):
+def _check_slots(data, workers):
     """Prevents an unschedulable local barrier from blocking for minutes."""
-    context = source.sparkSession.sparkContext
+    context = data.sparkSession.sparkContext
     local = re.fullmatch(r"local(?:\[(\d+)(?:,\s*\d+)?\])?", context.master)
     if local:
         threads = int(local.group(1) or 1)
@@ -99,30 +116,22 @@ def fit_spark_lightgbm(
     if "alpha" in options:
         raise ValueError("alpha applies only to ridge")
     recipe = pooled.recipe(as_of=as_of, **options)
-    source, aliases = spark_pooled._source(data, recipe)
-    _check_slots(source, workers)
-    partition = functools.partial(
-        spark_xgboost._partition,
-        recipe=recipe,
-        columns=source.columns,
-        aliases=aliases,
-    )
-    storage = importlib.import_module("pyspark").StorageLevel
-    blocks = source.rdd.mapPartitions(partition).persist(
-        storage.MEMORY_AND_DISK
-    )
+    blocks = spark_xgboost._blocks(data, recipe)
     try:
+        _check_slots(data, workers)
         state, counts = spark_xgboost._metadata(blocks, recipe.model.strategy)
         if min(counts) < workers:
             raise ValueError(
                 "Expected at least one training example per worker"
             )
-        rows = blocks.flatMap(spark_xgboost._training_rows)
+        arrays = blocks.select("arrays").rdd.flatMap(spark_frames.unpack)
         models = []
         for lead in range(1, len(counts) + 1):
-            selected = rows
+            selected = arrays
             if len(counts) > 1:
-                selected = rows.filter(lambda row, step=lead: row[0] == step)
+                selected = arrays.filter(
+                    lambda item, step=lead: item[0] == step
+                )
             models.append(_fit(selected, workers, params, timeout))
     finally:
         blocks.unpersist()

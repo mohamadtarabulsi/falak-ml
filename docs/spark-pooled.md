@@ -98,8 +98,9 @@ with tempfile.TemporaryDirectory() as directory:
 
 ## Memory and precision for an offline model
 
-Training starts immediately. Spark partitions by series ID. Each worker
-must fit a complete series and a batch of histories in memory. Workers use
+Training starts immediately. Spark partitions by series ID and exchanges
+batches of rows with the Python workers through Arrow. Each worker must fit
+a complete series and a batch of histories in memory. Workers use
 weighted centering and QR decomposition, then merge factors with a correction
 for differences in group means. This preserves the pooled least squares
 objective, subject to floating-point rounding. The driver receives reduced

@@ -4,7 +4,6 @@
 from collections import abc
 import functools
 import importlib
-import operator
 import re
 from typing import Any
 
@@ -14,6 +13,7 @@ from falak_ml.forecast import _booster_archive
 from falak_ml.forecast import _booster_tables
 from falak_ml.forecast import _pooled_ridge as pooled
 from falak_ml.forecast import _ridge_reduce
+from falak_ml.forecast import _spark_frames as spark_frames
 from falak_ml.forecast import _validation
 from falak_ml.forecast import spark_pooled
 
@@ -105,16 +105,10 @@ def _matrices(block, leads, stacked):
             yield lead, _float32(rows), weights
 
 
-def _partition(
-    rows: abc.Iterator,
-    *,
-    recipe: pooled.Recipe,
-    columns: list[str],
-    aliases: dict[str, str],
-) -> abc.Iterator:
+def _partition(frames: abc.Iterator, *, recipe: pooled.Recipe) -> abc.Iterator:
     """Keeps training matrices on workers and separates bounded metadata."""
     stacked = recipe.model.strategy == "stacked"
-    for frame in spark_pooled._frames(rows, columns, aliases):
+    for frame in frames:
         try:
             block = recipe.prepare(frame)
             leads = (
@@ -127,22 +121,51 @@ def _partition(
             for lead, matrix, weights in arrays:
                 counts[lead - 1] += len(matrix)
                 positive[lead - 1] |= weights.any()
-            yield arrays, (state, counts, positive)
+            state = (state, counts, positive)
+            yield spark_frames.record(state=state, arrays=arrays)
         except (TypeError, ValueError) as error:
-            yield [], str(error)
+            yield spark_frames.record(state=str(error), arrays=[])
             return
 
 
-def _training_rows(batch):
-    """Converts worker arrays to Spark rows with a fixed feature order."""
-    for lead, matrix, weights in batch[0]:
-        for row, weight in zip(matrix, weights, strict=True):
-            yield lead, row[:-1].tolist(), float(row[-1]), float(weight)
+def _blocks(data: Any, recipe: pooled.Recipe) -> Any:
+    """Prepares every history once and keeps the matrices on workers."""
+    source, aliases = spark_pooled._source(data, recipe)
+    partition = functools.partial(_partition, recipe=recipe)
+    return spark_frames.cached(
+        spark_frames.convert(
+            source, aliases, partition, "state binary, arrays binary"
+        )
+    )
+
+
+def _training_rows(batches, *, lead):
+    """Views worker arrays as Spark rows with a fixed feature order."""
+    arrow = importlib.import_module("pyarrow")
+    for arrays in spark_frames.objects(batches):
+        for step, matrix, weights in arrays:
+            if lead not in (None, step):
+                continue
+            count, width = len(matrix), matrix.shape[1] - 1
+            edges = np.arange(count + 1, dtype=np.int32) * width
+            features = arrow.ListArray.from_arrays(
+                edges, matrix[:, :-1].ravel()
+            )
+            yield arrow.RecordBatch.from_arrays(
+                [
+                    features,
+                    arrow.array(matrix[:, -1]),
+                    arrow.array(weights),
+                ],
+                names=["features", "label", "weight"],
+            )
 
 
 def _metadata(blocks, strategy):
     """Checks pooled eligibility and returns the context for offline use."""
-    partials = blocks.map(operator.itemgetter(1)).collect()
+    partials = [
+        spark_frames.unpack(row) for row in blocks.select("state").collect()
+    ]
     if not partials:
         raise ValueError("Expected at least one Spark history")
     for item in partials:
@@ -216,23 +239,17 @@ def fit_spark_xgboost(
     recipe = pooled.recipe(as_of=as_of, **options)
     if recipe.sample_weight is not None:
         settings["weight_col"] = "weight"
-    source, aliases = spark_pooled._source(data, recipe)
-    partition = functools.partial(
-        _partition, recipe=recipe, columns=source.columns, aliases=aliases
-    )
-    storage = importlib.import_module("pyspark").StorageLevel
-    blocks = source.rdd.mapPartitions(partition).persist(
-        storage.MEMORY_AND_DISK
-    )
+    blocks = _blocks(data, recipe)
     try:
         state, counts = _metadata(blocks, recipe.model.strategy)
-        frame = source.sparkSession.createDataFrame(
-            blocks.flatMap(_training_rows),
-            "lead int, features array<float>, label float, weight float",
-        )
         estimators = tuple(
             _fit(
-                frame.filter(frame.lead == lead) if len(counts) > 1 else frame,
+                blocks.select("arrays").mapInArrow(
+                    functools.partial(
+                        _training_rows, lead=lead if len(counts) > 1 else None
+                    ),
+                    "features array<float>, label float, weight float",
+                ),
                 estimator,
                 settings,
                 count,

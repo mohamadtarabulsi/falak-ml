@@ -82,6 +82,15 @@ def test_rolling(session):
         (bridge.Py4JJavaError, errors.PythonException), match="available_at"
     ):
         state.update(session.createDataFrame(bad))
+    for sort in ("string", "int"):
+        unnamed = session.createDataFrame(frame.iloc[16:17]).selectExpr(
+            f"cast(NULL AS {sort}) AS unique_id",
+            *(f"`{name}`" for name in frame if name != "unique_id"),
+        )
+        with pytest.raises(
+            (bridge.Py4JJavaError, errors.PythonException), match="non-null"
+        ):
+            state.update(unnamed)
     new = state.update(session.createDataFrame(frame.iloc[16:19]))
     state.unpersist(blocking=True)
     with pytest.raises(

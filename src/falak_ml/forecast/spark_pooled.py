@@ -5,8 +5,6 @@ from collections import abc
 import dataclasses
 import functools
 import importlib
-import itertools
-import operator
 from typing import Any
 
 import pandas as pd
@@ -16,19 +14,8 @@ from falak_ml.forecast import _prediction_hooks as hooks
 from falak_ml.forecast import _ridge_frozen as frozen
 from falak_ml.forecast import _ridge_preprocessing as prep
 from falak_ml.forecast import _ridge_windows as windows_api
+from falak_ml.forecast import _spark_frames as spark_frames
 from falak_ml.forecast import spark
-
-
-def _batches(rows: abc.Iterator, limit: int = 8192) -> abc.Iterator[list]:
-    """Amortizes pandas overhead and never splits an individual history."""
-    records = []
-    for _, group in itertools.groupby(rows, key=operator.itemgetter(0)):
-        records.extend(group)
-        if len(records) >= limit:
-            yield records
-            records = []
-    if records:
-        yield records
 
 
 def _source(data: Any, recipe: pooled.Recipe):
@@ -39,22 +26,16 @@ def _source(data: Any, recipe: pooled.Recipe):
     source, aliases = spark._source(  # pylint: disable=protected-access
         data, schema.known, extra=schema.static + schema.past + weights
     )
-    grouped = source.repartition("unique_id").sortWithinPartitions("unique_id")
-    return grouped, aliases
+    return spark_frames.grouped(source), aliases
 
 
-def _partition(
-    rows: abc.Iterator,
-    *,
-    recipe: pooled.Recipe,
-    columns: list[str],
-    aliases: dict[str, str],
+def _summarize(
+    frames: abc.Iterator[pd.DataFrame], *, recipe: pooled.Recipe
 ) -> abc.Iterator[pooled.Partial | str]:
     """Keeps raw data on workers and forwards ordinary validation errors."""
-    for batch in _batches(rows):
-        frame = pd.DataFrame.from_records(batch, columns=columns)
+    for frame in frames:
         try:
-            yield pooled.summarize(frame.rename(columns=aliases), recipe)
+            yield pooled.summarize(frame, recipe)
         except (TypeError, ValueError) as error:
             yield str(error)
             return
@@ -140,32 +121,18 @@ def fit_spark_ridge(
         sample_weight=sample_weight,
     )
     source, aliases = _source(data, recipe)
-    partition = functools.partial(
-        _partition, recipe=recipe, columns=source.columns, aliases=aliases
-    )
-    result = source.rdd.mapPartitions(partition).treeAggregate(
-        None, pooled.merge, pooled.merge
-    )
+    task = functools.partial(_summarize, recipe=recipe)
+    result = spark_frames.reduce(source, aliases, task, pooled.merge)
     return pooled.finish(result, recipe, "Spark")
 
 
-def _frames(rows, columns, aliases):
-    """Constructs small batches of complete histories within one partition."""
-    for batch in _batches(rows):
-        frame = pd.DataFrame.from_records(batch, columns=columns)
-        yield frame.rename(columns=aliases)
-
-
-def _outputs(frame, request, plan, models, mode, callbacks):
-    """Converts worker results to Python rows matching the Spark schema."""
-    result = windows_api.predict(frame, request, plan, models, callbacks)
-    # pylint: disable-next=protected-access
-    result = spark._result(result, result, mode, "available_at" in frame)
-    for row in result.itertuples(index=False, name=None):
-        yield tuple(
-            value.to_pydatetime() if isinstance(value, pd.Timestamp) else value
-            for value in row
-        )
+def _outputs(frames, *, request, plan, models, mode, callbacks):
+    """Converts worker results to frames matching the Spark schema."""
+    for frame in frames:
+        result = windows_api.predict(frame, request, plan, models, callbacks)
+        # pylint: disable-next=protected-access
+        result = spark._result(result, result, mode, "available_at" in frame)
+        yield spark_frames.results(result)
 
 
 def predict_spark_ridge(
@@ -227,30 +194,22 @@ def dispatch(
     callbacks: hooks.Callbacks,
 ) -> Any:
     """Schedules checked requests and retains predictions on workers."""
-    spec = request.spec
-    schema = spec.schema
-    weights = () if spec.sample_weight is None else (spec.sample_weight,)
-    # pylint: disable=protected-access
-    source, aliases = spark._source(
-        data, schema.known, extra=schema.static + schema.past + weights
-    )
-    partition = functools.partial(
-        _frames, columns=source.columns, aliases=aliases
-    )
-    grouped = source.repartition("unique_id").sortWithinPartitions("unique_id")
-    frames = grouped.rdd.mapPartitions(partition)
+    source, aliases = _source(data, request.spec)
     scan = functools.partial(windows_api.scan, request=request, check_ids=False)
     plan = windows_api.checked(
-        frames.map(scan).treeAggregate(
-            None, windows_api.merge, windows_api.merge
+        spark_frames.reduce(
+            source, aliases, functools.partial(map, scan), windows_api.merge
         )
     )
     if fitted is None:
         contract = functools.partial(
             windows_api.contract, request=request, plan=plan
         )
-        total = frames.map(contract).treeAggregate(
-            None, windows_api.combine, windows_api.combine
+        total = spark_frames.reduce(
+            source,
+            aliases,
+            functools.partial(map, contract),
+            windows_api.combine,
         )
         models = windows_api.solve(total, request)
     else:
@@ -264,36 +223,36 @@ def dispatch(
         mode=mode,
         callbacks=callbacks,
     )
-    return data.sparkSession.createDataFrame(
-        frames.flatMap(outputs), schema=spark._schema(mode, False, False)
-    )
+    # pylint: disable-next=protected-access
+    schema = spark._schema(mode, False, False)
+    return spark_frames.convert(source, aliases, outputs, schema)
 
 
-def _prepare(rows, *, recipe, columns, aliases):
-    """Yields paired designs and factors in complete-series batches."""
-    for frame in _frames(rows, columns, aliases):
+def _prepare(frames, *, recipe):
+    """Stores each design in its own row and the merged factors in the last."""
+    total = None
+    for frame in frames:
         try:
-            yield prep.prepare(frame, recipe)
+            block, part = prep.prepare(frame, recipe)
         except (TypeError, ValueError) as error:
-            yield None, str(error)
-            return
+            total = str(error)
+            break
+        yield spark_frames.record(part=None, block=block)
+        total = pooled.merge(total, part)
+    yield spark_frames.record(part=total, block=None)
 
 
-def _inspect(pair, *, columns):
-    """Emits rows with native Python dates for the Spark SQL schema."""
-    frame = prep.inspect(pair[0], columns)
-    for row in frame.itertuples(index=False, name=None):
-        yield tuple(
-            value.to_pydatetime() if isinstance(value, pd.Timestamp) else value
-            for value in row
-        )
+def _inspect(batches, *, columns):
+    """Lists the examples of stored designs in the Spark column order."""
+    for block in spark_frames.objects(batches):
+        frame = prep.inspect(block, columns)
+        if len(frame):
+            yield spark_frames.results(frame)
 
 
 @dataclasses.dataclass(eq=False, repr=False)
 class PreparedSparkRidge(prep.PreparedRidge):
-    """Reusable pooled factors and feature blocks in a persisted Spark RDD."""
-
-    _session: Any
+    """Reusable pooled factors and feature blocks in a persisted Spark table."""
 
     def to_frame(self) -> Any:
         """Returns a distributed Spark DataFrame of eligible examples."""
@@ -313,10 +272,9 @@ class PreparedSparkRidge(prep.PreparedRidge):
                 for name in self._columns
             ]
         )
-        rows = self._blocks.flatMap(
-            functools.partial(_inspect, columns=self._columns)
-        )
-        return self._session.createDataFrame(rows, schema)
+        blocks = self._blocks.where("block IS NOT NULL").select("block")
+        inspect = functools.partial(_inspect, columns=self._columns)
+        return blocks.mapInArrow(inspect, schema)
 
     def close(self) -> None:
         """Unpersists cached designs without invalidating fitted models."""
@@ -342,20 +300,16 @@ def preprocess_spark_ridge(
     """
     recipe = pooled.recipe(as_of=as_of, **kwargs)
     source, aliases = _source(data, recipe)
-    partition = functools.partial(
-        _prepare, recipe=recipe, columns=source.columns, aliases=aliases
-    )
-    storage = importlib.import_module("pyspark").StorageLevel
-    blocks = source.rdd.mapPartitions(partition).persist(
-        storage.MEMORY_AND_DISK
+    prepare = functools.partial(_prepare, recipe=recipe)
+    blocks = spark_frames.cached(
+        spark_frames.convert(
+            source, aliases, prepare, "part binary, block binary"
+        )
     )
     try:
-        result = blocks.map(operator.itemgetter(1)).treeAggregate(
-            None, pooled.merge, pooled.merge
-        )
-        return PreparedSparkRidge(
-            recipe, prep.checked(result, "Spark"), blocks, source.sparkSession
-        )
+        parts = blocks.where("part IS NOT NULL").select("part")
+        result = spark_frames.merged(parts, pooled.merge)
+        return PreparedSparkRidge(recipe, prep.checked(result, "Spark"), blocks)
     except BaseException:
         blocks.unpersist()
         raise

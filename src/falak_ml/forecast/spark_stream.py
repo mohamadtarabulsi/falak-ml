@@ -9,12 +9,11 @@ import importlib
 from collections import abc
 from typing import Any, Self
 
-import pandas as pd
-
 from falak_ml.forecast import _distributed_transforms as target_ops
 from falak_ml.forecast import _prediction_hooks as hooks
 from falak_ml.forecast import _ridge_checkpoint as checkpoints
 from falak_ml.forecast import _ridge_stream as stream
+from falak_ml.forecast import _spark_frames as spark_frames
 from falak_ml.forecast import _validation
 from falak_ml.forecast import spark
 from falak_ml.forecast import transfer
@@ -26,15 +25,13 @@ _FIELDS = (
 )
 
 
-def _rows(rows, *, names):
-    """Collects a single key on a worker, never a partition or global table."""
-    return pd.DataFrame.from_records(list(rows), columns=names)
-
-
-def _key(row):
-    if row[0] is None:
-        raise ValueError("Expected non-null unique_id")
-    return str(row[0]), row
+def _split(frames):
+    """Separates the keys of each worker batch."""
+    for frame in frames:
+        if frame["unique_id"].isna().any():
+            raise ValueError("Expected non-null unique_id")
+        for uid, rows in frame.groupby("unique_id", sort=False):
+            yield spark_frames.record(item=(str(uid), rows))
 
 
 def _groups(
@@ -53,12 +50,9 @@ def _groups(
     source, aliases = spark._source(data, known, extra=extra)
     if future:
         source = source.drop("y")
-    names = tuple(aliases.get(name, name) for name in source.columns)
-    return (
-        source.rdd.map(_key)
-        .groupByKey()
-        .mapValues(functools.partial(_rows, names=names))
-    )
+    source = spark_frames.grouped(source)
+    rows = spark_frames.convert(source, aliases, _split, "item binary")
+    return rows.rdd.map(spark_frames.unpack)
 
 
 def _start(frame, *, core):
