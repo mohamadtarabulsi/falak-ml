@@ -260,9 +260,9 @@ def run(
             break
     if not kept:
         if search is not None and search.skipped_models:
-            raise ValueError(
-                f"No candidate succeeded within the time limit: {failures}"
+            raise errors.nobody(
+                "No candidate succeeded within the time limit", failures
             )
-        raise ValueError(f"All quantile candidates failed: {failures}")
+        raise errors.nobody("All quantile candidates failed", failures)
     validation = pd.concat(past, ignore_index=True) if windows else None
     return validation, pd.concat(future, ignore_index=True), kept

@@ -146,9 +146,7 @@ class Budget:
             ):
                 break
         if not frames:
-            raise ValueError(
-                f"No model completed validation. Failures {failures}"
-            )
+            raise errors.nobody("No model completed validation", failures)
         result = pd.concat(frames, ignore_index=True)
         if score is None:
             result.sort_values(

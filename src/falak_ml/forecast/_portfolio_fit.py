@@ -123,9 +123,7 @@ def deploy(
         recipes.update(lineup)
         members.update(fitted)
     if not members:
-        raise ValueError(
-            f"No portfolio member completed fitting. Failures {failures}"
-        )
+        raise errors.nobody("No portfolio member completed fitting", failures)
 
     rows = pd.concat(validation, ignore_index=True)
     counts, choice = _votes(rows, ensemble_size, config.objective, preset)

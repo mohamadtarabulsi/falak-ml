@@ -163,7 +163,8 @@ def test_isolate_late_estimator_failure(monkeypatch, tmp_path, missing):
 
     with pytest.raises(ValueError, match="late estimator failure"):
         tune("raise")
-    with pytest.raises(ValueError, match="No portfolio member"):
+    message = "No portfolio member .*'bad' failed in fit with ValueError: late"
+    with pytest.raises(ValueError, match=message):
         tune("skip", include_good=False)
     result = tune("skip")
     assert result.failures.empty

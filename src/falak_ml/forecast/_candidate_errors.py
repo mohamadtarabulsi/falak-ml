@@ -61,6 +61,15 @@ def capture(validate, lineup):
         _ACTIVE.reset(token)
 
 
+def nobody(summary, failures):
+    """Builds the error for a run without a usable candidate."""
+    reasons = []
+    for name, row in (failures or {}).items():
+        stage, error, message = (row[key] for key in _COLUMNS[1:])
+        reasons.append(f"{name!r} failed in {stage} with {error}: {message}")
+    return ValueError(". ".join([summary, "; ".join(reasons)]))
+
+
 def report(failures):
     """Returns an independent frame, including when no candidate failed."""
     rows = [dict(model=key, **row) for key, row in (failures or {}).items()]

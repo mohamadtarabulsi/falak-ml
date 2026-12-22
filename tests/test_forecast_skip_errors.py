@@ -134,6 +134,24 @@ def test_a_library_error_does_not_stop_fit_quantiles():
     assert "naive" in result.model_names
 
 
+def test_fit_quantiles_lists_every_model_when_all_fail():
+    def broken(*_, **__):
+        raise SolverError("no solution")
+
+    message = (
+        r"All quantile candidates failed\. "
+        r"'mine' failed in fit with SolverError: no solution; "
+        r"'other' failed in fit with SolverError: no solution"
+    )
+    with pytest.raises(ValueError, match=message):
+        forecast.Predictor(1).fit_quantiles(
+            _data(),
+            {"mine": broken, "other": broken},
+            windows=2,
+            on_error="skip",
+        )
+
+
 def test_stopping_the_program_still_works():
     with pytest.raises(KeyboardInterrupt):
         _fit(_regression(_Broken("fit", KeyboardInterrupt)))

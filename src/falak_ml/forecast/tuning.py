@@ -161,7 +161,7 @@ def _search(
         if budget.finished(row, trials, skipped=len(failures or {})):
             break
     if not scores:
-        raise ValueError(f"No model completed validation. Failures {failures}")
+        raise errors.nobody("No model completed validation", failures)
     ranking = pd.concat(scores).sort_values(
         objective.keys, kind="stable", ignore_index=True
     )

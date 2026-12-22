@@ -216,6 +216,7 @@ leaderboard because its validation was complete. Training still stops if no
 candidate succeeds, a check of the shared data fails, the metric or a setting
 raises an error, or a model with a weight fails during calibration or the
 final fit. A predictor that was fitted before then keeps its last state.
+If no candidate succeeds, the error lists each one with its reason.
 
 ## Choose how often to retrain
 

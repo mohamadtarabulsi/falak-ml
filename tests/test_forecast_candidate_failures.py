@@ -182,6 +182,21 @@ def test_an_error_that_hits_every_model_still_stops_the_final_fit(monkeypatch):
         forecast.Predictor(2).fit(_history(), lineup, on_error="skip")
 
 
+def test_every_failed_candidate_is_listed_with_its_reason():
+    def broken(*_, **__):
+        raise KeyError("store_7")
+
+    lineup = {"large": _models()["large"], "mine": broken}
+    with pytest.raises(ValueError) as caught:
+        forecast.Predictor(2).fit(_history(), lineup, on_error="skip")
+    text = str(caught.value)
+    assert text.startswith(
+        "No model completed validation. "
+        "'large' failed in predict with ValueError: Expected n_neighbors"
+    )
+    assert text.endswith("; 'mine' failed in forecast with KeyError: 'store_7'")
+
+
 def test_invalid_output_is_recorded_and_never_silently_dropped(monkeypatch):
     monkeypatch.setattr(
         neighbors.KNeighborsRegressor, "predict", lambda *_: np.array([np.nan])
