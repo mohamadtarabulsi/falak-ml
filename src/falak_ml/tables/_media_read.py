@@ -323,7 +323,9 @@ class Reader:
         """
         chosen = (self.settings.folder, folder, ".")
         folders = [pathlib.Path(item) for item in chosen if item is not None]
-        files = _media_cells.Files(folders, self.settings.allow_urls)
+        files = _media_cells.Files(
+            folders, self.settings.allow_urls, self.settings.only_in
+        )
         store = _media_store.Store(self.settings.cache)
         changed, unread = frame.copy(deep=False), []
         for name, role in self.roles.items():

@@ -176,17 +176,55 @@ def role(values: pd.Series) -> str | None:
 class Files:
     """Loads files by name, trying each folder in turn."""
 
-    def __init__(self, folders: abc.Sequence[pathlib.Path], urls: bool):
+    def __init__(
+        self,
+        folders: abc.Sequence[pathlib.Path],
+        urls: bool,
+        only_in: abc.Sequence[str | os.PathLike] | None = None,
+    ):
+        """Names the folders.
+
+        Args:
+            folders: Where relative names start.
+            urls: Whether web addresses may be downloaded.
+            only_in: Folders that hold every file that may be opened, or None
+                if a table may name any file.
+        """
         self._folders = tuple(folders)
         self._urls = urls
+        self._only_in = None
+        if only_in is not None:
+            real = map(os.path.realpath, only_in)
+            self._only_in = {*map(os.path.abspath, only_in), *real}
+
+    def _permits(self, path: str) -> bool:
+        """Tells whether a full path may be opened, without a look at it."""
+        if self._only_in is None:
+            return True
+        given = pathlib.PurePath(path)
+        inside = [
+            given.relative_to(folder)
+            for folder in self._only_in
+            if given.is_relative_to(folder)
+        ]
+        return any(
+            not any(part.startswith(".") for part in below.parts)
+            for below in inside
+        )
 
     def _find(self, name: str) -> pathlib.Path:
         """Returns the first existing file with this name."""
         for folder in self._folders:
-            path = folder / pathlib.Path(name).expanduser()
-            if path.is_file():
-                return path
-        raise ValueError("doesn't exist")
+            path = os.path.abspath(folder / pathlib.Path(name).expanduser())
+            # Even a look at a path can reach another computer.
+            if not self._permits(path):
+                continue
+            path = os.path.realpath(path)
+            if self._permits(path) and os.path.isfile(path):
+                return pathlib.Path(path)
+        if self._only_in is None:
+            raise ValueError("doesn't exist")
+        raise ValueError("doesn't exist in the folders that may be used")
 
     def _download(self, address: str) -> bytes:
         if not self._urls:

@@ -90,6 +90,25 @@ def test_folders_are_tried_in_turn(tmp_path):
         files.load("one")
 
 
+def test_files_outside_the_chosen_folders_stay_closed(tmp_path):
+    """A table can't make the reader open what the user did not allow."""
+    for name in ("open", "open/.keys", "closed"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "a.txt").write_bytes(name.encode())
+    allowed, closed = tmp_path / "open", tmp_path / "closed" / "a.txt"
+    (allowed / "link.txt").symlink_to(closed)
+    (tmp_path / "way").symlink_to(allowed)
+    files = _media_cells.Files([allowed], False, [tmp_path / "way"])
+    assert files.load("a.txt") == b"open"
+    assert files.load(str(allowed / "a.txt")) == b"open"
+    assert files.load(str(tmp_path / "way" / "a.txt")) == b"open"
+    names = ("../closed/a.txt", "link.txt", ".keys/a.txt", "missing.txt")
+    for name in (*names, str(closed), "~/a.txt"):
+        with pytest.raises(ValueError, match="folders that may be used"):
+            files.load(name)
+    assert _media_cells.Files([allowed], False).load(str(closed)) == b"closed"
+
+
 def test_web_addresses_need_permission(tmp_path, monkeypatch):
     """Nothing is downloaded unless the user allows it."""
     asked = []

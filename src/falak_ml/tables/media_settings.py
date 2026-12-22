@@ -177,6 +177,9 @@ class MediaSettings:
             Python ends.
         folder: Where relative file names start. The folder of the table and
             the current folder are tried by default.
+        only_in: Folders that hold every file that may be opened, for tables
+            from people you don't trust. Files elsewhere and hidden files
+            count as missing. By default a table can name any file.
         allow_urls: Whether to download files that are web addresses. Turn
             it on only for tables whose addresses you trust.
         keep_copies_together: Whether rows that share a photo, a document
@@ -193,6 +196,7 @@ class MediaSettings:
     text: str | Reader | None = DEFAULTS["text"]
     cache: str | os.PathLike | None = None
     folder: str | os.PathLike | None = None
+    only_in: abc.Sequence[str | os.PathLike] | None = None
     allow_urls: bool = False
     keep_copies_together: bool = True
     most_passages: int = 16
