@@ -66,6 +66,7 @@ about the rest by name.
 | --- | --- | --- | --- |
 | `t0`, `tirex2` | Yes | Yes | Any first dates |
 | `timesfm3` | Yes | Yes | Equal lengths. With `joint=True` any first dates |
+| `chronos`, version 2 and 3 | With `covariates=True` | No | Any first dates |
 | `tirex`, `toto1` | No | No | Any first dates |
 | `toto` | With `covariates=True` | No | Any first dates |
 | `patchtstfm` | No | No | Equal lengths |

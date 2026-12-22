@@ -11,17 +11,29 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import chronos
 from falak_ml.forecast import t0
 from falak_ml.forecast import timesfm3
 from falak_ml.forecast import tirex
+from tests import test_forecast_chronos_networks
 from tests import test_forecast_t0
 from tests import test_forecast_timesfm3
 from tests import test_forecast_tirex
 
-# Builds Falak's model for the same weights from inference options.
+# Builds Falak's model for the same weights. "inputs" says if any are declared.
 Factory = abc.Callable[..., abc.Callable[..., pd.DataFrame]]
 # Medians of one series, given its target with optional past and known inputs.
 Reference = abc.Callable[..., np.ndarray]
+
+
+def _factory(model: abc.Callable, folder: pathlib.Path) -> Factory:
+    """Wraps a model that reads any declared inputs without an option."""
+
+    def factory(joint: bool = False, inputs: bool = True):
+        del inputs
+        return model(folder, joint=joint)
+
+    return factory
 
 
 def _t0(folder: pathlib.Path) -> tuple[Reference, Factory]:
@@ -35,7 +47,7 @@ def _t0(folder: pathlib.Path) -> tuple[Reference, Factory]:
         )
         return result.quantiles.numpy()[0, 0, :, 0]
 
-    return reference, functools.partial(t0.t0_model, folder)
+    return reference, _factory(t0.t0_model, folder)
 
 
 def _tirex2(folder: pathlib.Path) -> tuple[Reference, Factory]:
@@ -63,7 +75,7 @@ def _tirex2(folder: pathlib.Path) -> tuple[Reference, Factory]:
         )
         return result[0][0, 1]
 
-    return reference, functools.partial(tirex.tirex2_model, folder)
+    return reference, _factory(tirex.tirex2_model, folder)
 
 
 def _timesfm3(folder: pathlib.Path) -> tuple[Reference, Factory]:
@@ -83,10 +95,50 @@ def _timesfm3(folder: pathlib.Path) -> tuple[Reference, Factory]:
         )
         return result.quantiles[:, 4]
 
-    return reference, functools.partial(timesfm3.timesfm3_model, folder)
+    return reference, _factory(timesfm3.timesfm3_model, folder)
 
 
-_BUILD = {"t0": _t0, "tirex2": _tirex2, "timesfm3": _timesfm3}
+def _chronos(family: str, folder: pathlib.Path) -> tuple[Reference, Factory]:
+    provider = pytest.importorskip("chronos")
+    torch = pytest.importorskip("torch")
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(46)
+        network = test_forecast_chronos_networks.tiny_network(family)
+    network.save_pretrained(folder)
+    pipeline = provider.BaseChronosPipeline.from_pretrained(folder)
+
+    def reference(target: np.ndarray, horizon: int, past=None, known=None):
+        item = {"target": target}
+        if known is not None:
+            item["future_covariates"] = {"known": known[0, -horizon:]}
+            item["past_covariates"] = {"known": known[0, :-horizon]}
+        if past is not None:
+            item.setdefault("past_covariates", {})["past"] = past[0]
+        options = {"trend_differencing": True} if family == "3" else {}
+        result, _ = pipeline.predict_quantiles(
+            [item],
+            prediction_length=horizon,
+            quantile_levels=[0.5],
+            unrolled_quantiles=[0.1, 0.5, 0.9],
+            **options,
+        )
+        return result[0][0, :, 0].numpy()
+
+    def factory(joint: bool = False, inputs: bool = True):
+        return chronos.chronos_model(
+            folder, cross_learning=joint, covariates=inputs
+        )
+
+    return reference, factory
+
+
+_BUILD = {
+    "chronos-2": functools.partial(_chronos, "2"),
+    "chronos-3": functools.partial(_chronos, "3"),
+    "t0": _t0,
+    "tirex2": _tirex2,
+    "timesfm3": _timesfm3,
+}
 
 
 @functools.cache

@@ -23,11 +23,14 @@ class Reads:
     Attributes:
         starts: Whether one call takes series with different first dates, as
             NaN before each start.
+        known: Whether it takes inputs with future values. False ignores all
+            inputs without a warning.
         past: Whether it takes inputs that are unknown after the origin.
         least: Smallest standard deviation of a target that it reads as it is.
     """
 
     starts: bool = False
+    known: bool = True
     past: bool = False
     least: float = 1e-3
 
@@ -114,9 +117,10 @@ def read(
         Targets, known and past inputs in units that 32 bits can represent.
         Series that start later have NaN before their first date.
     """
-    _warn(history, reads.past)
+    if reads.known:
+        _warn(history, reads.past)
     panel = _regression_features.padded_panel(
-        history, future, freq, use_known=True
+        history, future, freq, use_known=reads.known
     )
     targets = _pretrained_gaps.fill(history, panel.targets, freq)
     past = _past(history, targets.shape, reads.past)

@@ -92,30 +92,6 @@ def test_save_and_reload(provider, tmp_path):
     pd.testing.assert_frame_equal(restored.predict(model="chronos"), expected)
 
 
-def test_gaps_reach_the_model_as_missing_values(provider):
-    """Chronos reads gaps itself. Other candidates still get filled targets."""
-    data = _rows(long=30, short=20)
-    data = data.drop(index=[5, 12, 26, 40]).reset_index(drop=True)
-    seen = []
-
-    def last(history, future, *, freq):
-        assert freq == "D"
-        seen.append(history["y"].isna().any())
-        return future.assign(prediction=1.0)
-
-    predictor = forecast.Predictor(2, max_gap=2).fit(
-        data,
-        {"chronos": forecast.hub_model("chronos", _ID), "last": last},
-        windows=2,
-    )
-    predictor.predict(model="chronos")
-    first, live = provider.targets[0], provider.targets[-1]
-    assert np.flatnonzero(np.isnan(first[0])).tolist() == [5, 12]
-    assert np.flatnonzero(np.isnan(live[0])).tolist() == [5, 12, 26]
-    assert np.flatnonzero(np.isnan(live[1])).tolist() == [10]
-    assert seen and not any(seen)
-
-
 def test_one_copy_of_the_weights(monkeypatch):
     """A median and a quantile recipe load the same checkpoint once."""
     torch = pytest.importorskip("torch")

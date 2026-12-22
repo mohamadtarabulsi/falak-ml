@@ -15,8 +15,8 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _checkpoint_forecast
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _pretrained_weights
-from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _toto_context
 from falak_ml.forecast import _validation
 from falak_ml.forecast.chronos import _RNG_LOCK
@@ -115,7 +115,7 @@ def _load(
 
 
 def _windows(
-    panel: _regression_features.Panel,
+    panel: _pretrained_inputs.Inputs,
     first: np.ndarray,
     rows: np.ndarray,
     patch: int,
@@ -163,7 +163,7 @@ def _inputs(
 def _forecast(
     torch: Any,
     model: Any,
-    panel: _regression_features.Panel,
+    panel: _pretrained_inputs.Inputs,
     columns: list[int],
     *,
     joint: bool,
@@ -241,14 +241,13 @@ def toto_quantiles(
     load = _pretrained_weights.Weights(
         functools.partial(_load, checkpoint, revision, device)
     )
+    reads = _pretrained_inputs.Reads(starts=True, known=covariates)
 
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Forecasts the full requested horizon including reporting delays."""
-        panel = _regression_features.padded_panel(
-            history, future, freq, use_known=covariates
-        )
+        panel = _pretrained_inputs.read(history, future, freq, reads)
         if covariates and not panel.known.shape[-1]:
             raise ValueError("Expected at least one known covariate.")
         with _LOCK:
@@ -263,9 +262,8 @@ def toto_quantiles(
                 batch_size=batch_size,
                 device=device,
             )
-        ordered = forecasts.reshape(len(future), -1)[
-            np.argsort(panel.keys.index)
-        ]
+        ordered = panel.restore(forecasts).reshape(len(future), -1)
+        ordered = ordered[np.argsort(panel.keys.index)]
         rows = np.repeat(np.arange(len(future)), len(levels))
         result = future[["unique_id", "ds"]].iloc[rows].reset_index(drop=True)
         result["quantile"] = np.tile(levels, len(future))

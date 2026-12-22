@@ -264,6 +264,20 @@ def test_different_first_dates(checkpoint: pathlib.Path) -> None:
         joint(history, future, freq="D")
 
 
+def test_small_units(checkpoint: pathlib.Path) -> None:
+    """The network's own constant doesn't drown changes far below 1."""
+    history, future = _panel()
+    model = toto1.toto1_model(checkpoint)
+    results = [
+        model(history.assign(y=history["y"] * unit), future, freq="D")[
+            "prediction"
+        ]
+        / unit
+        for unit in (30, 0.01)
+    ]
+    np.testing.assert_allclose(results[1], results[0], rtol=1e-2)
+
+
 def test_invalid_inputs(checkpoint: pathlib.Path) -> None:
     history, future = _panel()
     with pytest.raises(ValueError, match="known covariates"):

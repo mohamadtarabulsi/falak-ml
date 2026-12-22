@@ -2,7 +2,6 @@
 """Forecasts dense panels directly with Amazon Chronos checkpoints."""
 
 from collections import abc
-import dataclasses
 import functools
 import json
 import pathlib
@@ -16,8 +15,8 @@ from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _chronos_rounds
 from falak_ml.forecast import _chronos_source
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _pretrained_weights
-from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
 
 # fork_rng changes process-wide state. Serialize calls across these factories.
@@ -59,9 +58,7 @@ def _as_float32(values: np.ndarray) -> np.ndarray:
 
 
 def _inputs(
-    panel: _regression_features.Panel,
-    targets: np.ndarray,
-    covariates: bool,
+    panel: _pretrained_inputs.Inputs, targets: np.ndarray, covariates: bool
 ) -> list[dict[str, Any]]:
     """Separates released history from the complete future feature path."""
     starts = np.isfinite(targets).argmax(axis=1)
@@ -69,26 +66,17 @@ def _inputs(
         {"target": row[start:]}
         for row, start in zip(targets, starts, strict=True)
     ]
-    if covariates:
-        length = targets.shape[1] + panel.horizon
-        features = _as_float32(panel.known[:, -length:])
-        for item, start, matrix in zip(items, starts, features, strict=True):
-            past, future = {}, {}
-            for index, values in enumerate(matrix.T):
-                past[str(index)] = values[start : -panel.horizon].copy()
-                future[str(index)] = values[-panel.horizon :].copy()
-            item.update(past_covariates=past, future_covariates=future)
+    if not covariates:
+        return items
+    length = targets.shape[1] + panel.horizon
+    known = panel.known[:, -length:].astype(np.float32)
+    for item, start, matrix in zip(items, starts, known, strict=True):
+        past, future = {}, {}
+        for index, row in enumerate(matrix.T):
+            past[str(index)] = row[start : -panel.horizon].copy()
+            future[str(index)] = row[-panel.horizon :].copy()
+        item.update(past_covariates=past, future_covariates=future)
     return items
-
-
-def _observed(history: pd.DataFrame, targets: np.ndarray) -> np.ndarray:
-    """Empties filled targets, since Chronos can read missing values."""
-    filled = history.attrs.get("forecast_filled")
-    if filled is None:
-        return targets
-    rows = history[["unique_id", "ds"]].assign(filled=filled)
-    grid = rows.pivot(index="unique_id", columns="ds", values="filled")
-    return np.where(grid.eq(True).to_numpy(), np.nan, targets)
 
 
 def _devices(torch: Any, device: str) -> list[int]:
@@ -164,7 +152,7 @@ def _infer(
     torch: Any,
     family: str,
     pipeline: Any,
-    panel: _regression_features.Panel,
+    panel: _pretrained_inputs.Inputs,
     levels: list[float],
     covariates: bool,
     cross_learning: bool,
@@ -181,7 +169,8 @@ def _infer(
         raise ValueError(
             "Covariates and cross-learning require Chronos-2 or Chronos-3."
         )
-    targets = _as_float32(panel.targets[:, -pipeline.model_context_length :])
+    targets = panel.targets[:, -pipeline.model_context_length :]
+    targets = targets.astype(np.float32, order="C")
     options = dict(prediction_length=panel.horizon, quantile_levels=levels)
     shape = (panel.horizon, len(levels))
     if joint:
@@ -278,6 +267,7 @@ def chronos_quantiles(
     load = _pretrained_weights.Weights(
         functools.partial(_load, checkpoint, revision, device, fast=fast)
     )
+    reads = _pretrained_inputs.Reads(starts=True, known=covariates)
     # A backtest repeats the horizon, so warn once per forecaster.
     warned: set[int] = set()
 
@@ -285,12 +275,7 @@ def chronos_quantiles(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Forecasts only from the supplied history and known future inputs."""
-        panel = _regression_features.padded_panel(
-            history, future, freq, use_known=covariates
-        )
-        panel = dataclasses.replace(
-            panel, targets=_observed(history, panel.targets)
-        )
+        panel = _pretrained_inputs.read(history, future, freq, reads)
         _check_fit_cutoff(checkpoint, history, future)
         if covariates and not panel.known.shape[-1]:
             raise ValueError("Expected known covariates in both panels.")
@@ -330,7 +315,8 @@ def chronos_quantiles(
                     ],
                     axis=0,
                 )
-        ordered = values.reshape(len(future), -1)[np.argsort(panel.keys.index)]
+        ordered = panel.restore(values).reshape(len(future), -1)
+        ordered = ordered[np.argsort(panel.keys.index)]
         rows = np.repeat(np.arange(len(future)), len(levels))
         result = future[["unique_id", "ds"]].iloc[rows].reset_index(drop=True)
         result["quantile"] = np.tile(levels, len(future))

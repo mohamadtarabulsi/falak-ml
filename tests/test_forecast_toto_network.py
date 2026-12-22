@@ -12,7 +12,7 @@ import pytest
 
 from falak_ml.forecast import finetune_toto, finetuned_model
 from falak_ml.forecast import finetuned_quantiles
-from falak_ml.forecast import panel, probabilistic, toto
+from falak_ml.forecast import panel, Predictor, probabilistic, toto
 from falak_ml.forecast._refine_heads import _toto2_output
 from falak_ml.forecast.toto import _provider
 
@@ -244,13 +244,43 @@ def test_pinned_download_and_reuse(tmp_path, revision) -> None:
 
 
 @pytest.mark.usefixtures("network")
+@pytest.mark.parametrize("scale, level", [(1e-12, 0), (1e18, 0), (1, 1e9)])
+def test_units(tmp_path, scale, level) -> None:
+    """The unit of a table changes its forecasts by that unit only."""
+    history, future = panel.prepare(_rows(20)).window(
+        pd.Timestamp("2025-01-16"), 5
+    )
+    forecast = toto.toto_model(tmp_path)
+    expected = forecast(history, future, freq="D")["prediction"]
+    history = history.assign(y=history["y"] * scale + level)
+    result = forecast(history, future, freq="D")["prediction"]
+    np.testing.assert_allclose((result - level) / scale, expected, atol=0.05)
+
+
+@pytest.mark.usefixtures("network")
+def test_gaps(tmp_path) -> None:
+    """A gap in a daily cycle gets the values of the day before."""
+    data = _rows(120)
+    data["ds"] = np.tile(pd.date_range("2025", periods=120, freq="h"), 2)
+    data["y"] = np.sin(data["ds"].dt.hour / 12 * np.pi)
+    lost = data.drop(index=range(100, 110))
+    models = {"toto": toto.toto_model(tmp_path)}
+    results = [
+        Predictor(4, freq="h", max_gap=10).fit(rows, models=models, windows=1)
+        for rows in (data, lost)
+    ]
+    first, second = (item.predict()["prediction"] for item in results)
+    np.testing.assert_allclose(first, second, atol=1e-5)
+
+
+@pytest.mark.usefixtures("network")
 def test_input_and_device_errors(tmp_path) -> None:
-    """Rejects overflow and unavailable CUDA."""
+    """Rejects infinite targets and unavailable CUDA."""
     plan = panel.prepare(_rows())
     history, future = plan.window(pd.Timestamp("2025-01-10"), 3)
     forecast = toto.toto_model(tmp_path)
-    with pytest.raises(ValueError, match="float32"):
-        forecast(history.assign(y=1e60), future, freq="D")
+    with pytest.raises(ValueError, match="finite"):
+        forecast(history.assign(y=np.inf), future, freq="D")
     with mock.patch.object(_TORCH.cuda, "is_available", return_value=False):
         with pytest.raises(ValueError, match="CUDA"):
             toto.toto_model(tmp_path, device="cuda")(history, future, freq="D")

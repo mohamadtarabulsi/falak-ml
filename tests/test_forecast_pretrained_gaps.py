@@ -3,10 +3,10 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from falak_ml import forecast
 from falak_ml.forecast import _pretrained_gaps
-from falak_ml.forecast import t0
 from tests import pretrained_networks
 
 _DAY = 24
@@ -60,9 +60,10 @@ def test_start_of_history() -> None:
     np.testing.assert_allclose(result[60:64], cycle[60:64], atol=1e-12)
 
 
-def test_predictor(tmp_path) -> None:
+@pytest.mark.parametrize("name", ["chronos-2", "t0"])
+def test_predictor(name, tmp_path) -> None:
     """A network forecasts from the values that Falak chose."""
-    reference, _ = pretrained_networks.build("t0", tmp_path / "t0")
+    reference, factory = pretrained_networks.build(name, tmp_path / name)
     cycle = 10 + _hourly(6)
     data = pd.DataFrame(
         {
@@ -73,8 +74,8 @@ def test_predictor(tmp_path) -> None:
     )
     lost = data.drop(index=range(100, 110))
     predictor = forecast.Predictor(6, freq="h", max_gap=10)
-    model = t0.t0_model(tmp_path / "t0")
-    result = predictor.fit(lost, models={"t0": model}, windows=1).predict()
+    models = {"network": factory(inputs=False)}
+    result = predictor.fit(lost, models=models, windows=1).predict()
     np.testing.assert_allclose(
         result["prediction"], reference(cycle, 6), rtol=1e-5
     )

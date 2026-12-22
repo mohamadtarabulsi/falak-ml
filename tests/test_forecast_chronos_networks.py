@@ -301,8 +301,6 @@ def test_released_window(tmp_path: pathlib.Path) -> None:
     actual = forecast(*changed.window(origin, 2), freq="MS")
     pd.testing.assert_frame_equal(actual, expected)
     assert len(actual[actual.ds >= origin]) == 4
-    with pytest.raises(ValueError, match="float32"):
-        forecast(released.assign(y=1.0e45), grid, freq="MS")
 
 
 @pytest.mark.parametrize(

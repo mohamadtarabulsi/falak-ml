@@ -198,7 +198,12 @@ def _predictor(
         return values[0, ..., None]
 
     return _checkpoint_forecast.predictors(
-        loader, infer, quantiles, device, _pretrained_inputs.Reads(starts=True)
+        loader,
+        infer,
+        quantiles,
+        device,
+        # The network adds 0.1 to the variance of each series.
+        _pretrained_inputs.Reads(starts=True, least=0.5),
     )
 
 

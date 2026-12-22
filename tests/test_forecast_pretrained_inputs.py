@@ -13,7 +13,9 @@ _HORIZON = 5
 
 
 @pytest.fixture(
-    name="family", params=("t0", "tirex2", "timesfm3"), scope="module"
+    name="family",
+    params=("t0", "tirex2", "timesfm3"),
+    scope="module",
 )
 def _family(request, tmp_path_factory):
     folder = tmp_path_factory.getbasetemp() / f"network-{request.param}"
@@ -76,7 +78,7 @@ def test_native_inputs(family, names) -> None:
         known=tuple(name for name in names if name == "promo"),
         past=tuple(name for name in names if name == "visits"),
     )
-    result = factory()(past, future, freq="D")
+    result = factory(inputs=bool(names))(past, future, freq="D")
     np.testing.assert_allclose(
         result["prediction"], _expected(reference, data, *names), rtol=1e-4
     )
@@ -87,7 +89,7 @@ def test_joint_starts(family) -> None:
     _, factory = family
     data = _sales(50, 31)
     past, future = _window(data, known=(), past=())
-    result = factory(joint=True)(past, future, freq="D")
+    result = factory(joint=True, inputs=False)(past, future, freq="D")
     assert np.isfinite(result["prediction"]).all()
 
 
