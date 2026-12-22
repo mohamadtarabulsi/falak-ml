@@ -2,6 +2,7 @@
 """Compares forecasts made in the past with what happened."""
 
 from collections import abc
+import dataclasses
 import json
 from typing import Any
 
@@ -12,7 +13,10 @@ from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _auto_table
+from falak_ml.forecast import _calendar_guess
 from falak_ml.forecast import _column_roles
+from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _past_dates
 from falak_ml.forecast import _table_layout
 from falak_ml.forecast import past_forecasts
 from falak_ml.forecast import settings as saved
@@ -28,6 +32,10 @@ _SOLD_OUT = (
     "Sales of days that sold out count as they are, so a good forecast of the "
     "demand looks too high on them. Tell the user."
 )
+_COPY = (
+    "This table looks like a forecast of Falak ML. Pass the folder of that "
+    "forecast instead, since only its settings say when it was made."
+)
 # Repairs that can't hide a real surprise.
 _REPAIRS = ("duplicates", "codes", "unfinished")
 # Settings of a forecast that say how to read the table.
@@ -35,6 +43,7 @@ _READING = ("date", "target", "series", "freq", "combine", "empty")
 # What a table with real values can call the date, target and series.
 _PARTS = {"date": "date", "actual": "target", "item": "series"}
 _MADE = "first date"
+_WEEK = "week ending"
 _SHOWN = 5
 
 
@@ -69,10 +78,27 @@ def _check_names(real: pd.DataFrame, keys: abc.Mapping[str, Any]) -> None:
         )
 
 
-def _happened(
+def _single(rows: pd.DataFrame, plan, cleaned: pd.DataFrame) -> pd.DataFrame:
+    """Prepares real values that are not added up to periods yet.
+
+    The check needs them to see which periods they cover in full.
+    """
+    rows = rows[rows["unique_id"].notna()]
+    if "duplicates" in plan.values["fix"]:
+        rows = rows.drop_duplicates()
+    freq, none = plan.values["freq"], pd.Series(dtype=object)
+    rows = rows.assign(ds=_past_dates.dates(rows, "ds", [], none))
+    if _frequencies.spacing(freq) <= pd.Timedelta(1, "D"):
+        # The table of periods leaves out the day that is not over yet.
+        labels = _calendar_guess.label(rows["ds"], freq)
+        rows = rows[labels.isin(cleaned["ds"])]
+    return rows
+
+
+def _fixed(
     real: pd.DataFrame, settings: saved.Settings, given: abc.Mapping[str, Any]
-) -> tuple[_auto_table.Names, pd.DataFrame, str | int]:
-    """Reads the real values the way the forecast read its table."""
+) -> dict[str, Any]:
+    """Says how the forecast read its table, with the names of the new one."""
     fixed = {name: getattr(settings, name) for name in _READING}
     for part, value in given.items():
         if part not in _PARTS:
@@ -82,12 +108,40 @@ def _happened(
             )
         fixed[_PARTS[part]] = _words.named(value, real)
     _check_names(real, fixed)
+    return fixed
+
+
+def _happened(
+    guess: pd.DataFrame,
+    real: pd.DataFrame,
+    settings: saved.Settings,
+    given: abc.Mapping[str, Any],
+    notes: list[str],
+) -> tuple[_auto_table.Names, pd.DataFrame, abc.Mapping[str, Any]]:
+    """Reads the real values the way the forecast read its table."""
+    fixed = _fixed(real, settings, given)
+    dates = _column_roles.many(fixed["date"])
+    if len(dates) == 1:
+        own = {"date": guess.columns[-4]}
+        real = _past_dates.settle(real, {"date": dates[0]}, guess, own, notes)
     plan = _auto_plan.Plan(fixed={**fixed, "stock": None}, repairs=_REPAIRS)
-    rows = _auto_plan.rows(plan, real)[0].data[["unique_id", "ds", "y"]]
+    cleaned = _auto_plan.rows(plan, real)[0]
     keys = {name: plan.values[name] for name in ("date", "target", "series")}
     counted = _auto_table.counted(real, keys["target"])
-    names = _auto_table.shape(counted, **keys)[1]
-    return names, names.restore(rows.dropna()), plan.values["freq"]
+    rows, names = _auto_table.shape(counted, **keys)
+    if plan.values["combine"]:
+        rows = _single(rows, plan, cleaned.data)
+    else:
+        rows = cleaned.data.dropna(subset="y")
+    # Only the reading of the dates can go wrong without a sign.
+    notes += [
+        note.replace(" in ds ", f" in {names.date} ")
+        for note in cleaned.notes
+        if note.startswith("Read") and " in ds " in note
+    ]
+    # Copies are gone by now, so equal rows are separate sales.
+    rows = names.restore(rows[["unique_id", "ds", "y"]])
+    return names, rows.assign(row=rows.index), plan.values
 
 
 def _own(
@@ -103,7 +157,9 @@ def _own(
         raise ValueError(
             f"Falak ML knows {extra} of its own forecasts. Leave that out"
         )
-    names, happened, freq = _happened(real, settings, given)
+    notes: list[str] = []
+    names, happened, chosen = _happened(guess, real, settings, given, notes)
+    freq, combine = chosen["freq"], chosen["combine"]
     if isinstance(freq, int):
         raise ValueError(
             "Checks need dates, and this forecast counts rows. Compare the "
@@ -116,19 +172,18 @@ def _own(
             f"The forecast has the columns {list(guess)}, but the real values "
             f"name their series by {items}. Both need the same ones"
         )
-    keys = [*items, names.date]
-    guess = guess.set_axis([*keys, *guess.columns[-3:]], axis=1)
-    guess[_MADE] = pd.to_datetime(guess[names.date])
-    if items:
-        groups = guess.groupby(items, dropna=False)
-        guess[_MADE] = groups[_MADE].transform("min")
-    else:
-        guess[_MADE] = guess[_MADE].min()
+    # Weeks that Falak ML adds up are named by their last day.
+    weekly = combine and freq.startswith("W")
+    date = _WEEK if weekly else names.date
+    guess = guess.set_axis([*items, date, *guess.columns[-3:]], axis=1)
+    # All series are forecast from the last date of the whole table.
+    guess[_MADE] = pd.to_datetime(guess[date]).min()
+    happened = happened.set_axis([*items, date, names.target, "row"], axis=1)
     ranged = guess["low"].notna().any()
-    return past_forecasts.check_forecasts(
+    result = past_forecasts.check_forecasts(
         guess,
-        happened.rename(columns={"y": names.target}),
-        date=names.date,
+        happened,
+        date=date,
         item=items or None,
         forecast="forecast",
         actual=names.target,
@@ -136,8 +191,10 @@ def _own(
         lower="low" if ranged else None,
         upper="high" if ranged else None,
         level=settings.level if ranged else None,
+        combine=combine,
         freq=freq,
     )
+    return dataclasses.replace(result, notes=(*notes, *result.notes))
 
 
 def _foreign(guess, real, given, options) -> past_forecasts.ForecastCheck:
@@ -206,6 +263,8 @@ def check(
             answer["next"] = _SOLD_OUT
     else:
         result = _foreign(guess, real, columns or {}, options)
+        if list(guess.columns[-3:]) == ["forecast", "low", "high"]:
+            answer["next"] = _COPY
     parts = _summary(result)
     done = _files.save(folder, result.save, said)
     return {**answer, "from_file": {"folder": done, **parts}}

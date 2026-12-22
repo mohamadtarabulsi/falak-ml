@@ -3,6 +3,7 @@
 
 import itertools
 import pathlib
+import shutil
 
 import numpy as np
 import pandas as pd
@@ -33,6 +34,7 @@ def _file(folder, name, table):
 
 def _check(folder, forecasts, actuals=None, settings=None, **given):
     """Asks for a check and returns the answer with the saved rows."""
+    folder.mkdir(exist_ok=True)
     chosen = dict.fromkeys(["combine", "freq", "ahead", "level"])
     chosen |= {name: given.pop(name) for name in list(given) if name in chosen}
     answer = _past.check(
@@ -256,6 +258,73 @@ def test_a_check_names_what_it_needs(tmp_path):
         _check(tmp_path, made, old)
     with pytest.raises(ValueError, match="No column 'Gone'"):
         _check(tmp_path, made, actual="Gone")
+
+
+def test_dates_with_the_day_first_meet_the_forecast(run, tmp_path):
+    later = work.sales(120, ahead=7)
+    new = later[later["Date"] >= "2026-05-01"]
+    for table in (later, new):
+        table = table.assign(Date=table["Date"].dt.strftime("%d/%m/%Y"))
+        answer, rows = _check(
+            tmp_path / str(len(table)),
+            run / "forecast.csv",
+            table,
+            run / "settings.json",
+        )
+        assert len(rows) == 14
+        truth = new.sort_values(["Store", "Date"])["Sales"]
+        assert sorted(rows["actual"]) == sorted(truth)
+    text = "Read 07/05/2026 in Date as 2026-05-07"
+    assert text in answer["from_file"]["report"]
+
+
+def test_weeks_that_the_real_values_cover_in_part_are_left_out(tmp_path):
+    days = work.sales(133, ahead=14)
+    # Weeks end on Sunday, and the forecast starts on Monday, 11 May.
+    history = days[days["Date"] < "2026-05-11"]
+    changes = {**work.QUICK, "freq": "W", "combine": "sum"}
+    found = work.forecast(tmp_path, history, changes=changes)
+    run = pathlib.Path(found["from_file"]["folder"])
+    truth = days[days["Date"].between("2026-05-11", "2026-05-17")]
+    truth = truth.groupby("Store")["Sales"].sum()
+    # A table can start with the last days of the week before.
+    for first in ("2026-01-01", "2026-05-08"):
+        table = days[days["Date"] >= first]
+        answer, rows = _check(
+            tmp_path / first, run / "forecast.csv", table, run / "settings.json"
+        )
+        assert np.allclose(rows.set_index("item")["actual"], truth)
+        text = "The week 2026-05-17 runs from 2026-05-11 to 2026-05-17"
+        assert text in answer["from_file"]["report"]
+    for first, last in (("2026-05-01", "05-16"), ("2026-05-12", "05-17")):
+        table = days[days["Date"].between(first, f"2026-{last}")]
+        with pytest.raises(ValueError, match="no week of the forecasts in f"):
+            _check(
+                tmp_path / last,
+                run / "forecast.csv",
+                table,
+                run / "settings.json",
+            )
+
+
+def test_every_series_is_forecast_from_the_last_common_date(run, tmp_path):
+    folder = tmp_path / "copy"
+    shutil.copytree(run, folder)
+    table = pd.read_csv(folder / "forecast.csv")
+    closed = (table["Store"] == "north") & (table["Date"] == "2026-05-01")
+    table[~closed].to_csv(folder / "forecast.csv", index=False)
+    later = work.sales(120, ahead=7)
+    _, rows = _check(
+        tmp_path, folder / "forecast.csv", later, folder / "settings.json"
+    )
+    assert set(rows["origin"]) == {"2026-05-01"}
+    assert rows.groupby("item")["ahead"].min().to_dict() == {
+        "north": 2,
+        "south": 1,
+    }
+    # The table alone does not say when the forecast was made.
+    answer, _ = _check(tmp_path / "alone", folder / "forecast.csv", later)
+    assert "Pass the folder of that forecast" in answer["next"]
 
 
 def _judge(folder, frame, horizon="2 weeks", **options):
