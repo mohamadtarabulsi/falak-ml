@@ -27,13 +27,13 @@ See the [end-to-end example](predictor.md) for the training, evaluation, predict
 | [`compare_no_change`](../src/falak_ml/forecast/_predictor_reports.py#L133) | Tests whether any model beats repeating the last released value. |
 | [`ended_series`](../src/falak_ml/forecast/_predictor_reports.py#L80) | Lists the series kept by keep_ended and the windows they reached. |
 | [`ensemble_stages`](../src/falak_ml/forecast/_predictor_reports.py#L107) | Returns the selection boundaries and votes of each fitted stage. |
-| [`evaluate`](../src/falak_ml/forecast/_predictor_reports.py#L226) | Scores a complete new horizon without reselecting or updating. |
+| [`evaluate`](../src/falak_ml/forecast/_predictor_reports.py#L226) | Scores the next horizon without reselecting or updating. |
 | [`evaluate_intervals`](../src/falak_ml/forecast/_predictor_ranges.py#L127) | Scores coverage, width and misses per model on one new horizon. |
-| [`evaluate_panel`](../src/falak_ml/forecast/_predictor_reports.py#L305) | Scores independent panel predictions with the configured objective. |
+| [`evaluate_panel`](../src/falak_ml/forecast/_predictor_reports.py#L306) | Scores independent panel predictions with the configured objective. |
 | [`evaluate_quantiles`](../src/falak_ml/forecast/_predictor_ranges.py#L112) | Scores each model's calibrated quantiles on one new horizon. |
 | [`failed_models`](../src/falak_ml/forecast/_predictor_reports.py#L160) | Lists skipped validation candidates and the model errors raised. |
 | [`fallback_report`](../src/falak_ml/forecast/_predictor_reports.py#L148) | Shows how much accuracy the backup model for missing inputs costs. |
-| [`feature_importance`](../src/falak_ml/forecast/_predictor_reports.py#L242) | Measures held-out loss increases for a frozen candidate or blend. |
+| [`feature_importance`](../src/falak_ml/forecast/_predictor_reports.py#L243) | Measures held-out loss increases for a frozen candidate or blend. |
 | [`filled`](../src/falak_ml/forecast/_predictor_reports.py#L66) | Returns the values that max_gap placed in the current history. |
 | [`fit`](../src/falak_ml/forecast/predictor.py#L201) | Compares candidates on rolling windows and refits on all history. |
 | [`fit_quantiles`](../src/falak_ml/forecast/_predictor_quantiles.py#L26) | Selects a distribution without changing any fitted point models. |
@@ -49,7 +49,7 @@ See the [end-to-end example](predictor.md) for the training, evaluation, predict
 | [`model_best`](../src/falak_ml/forecast/_predictor_reports.py#L53) | Returns the validation leader or the sole unvalidated candidate. |
 | [`model_names`](../src/falak_ml/forecast/_predictor_reports.py#L85) | Returns completed candidates in search order, then the blend. |
 | [`origin`](../src/falak_ml/forecast/_predictor_reports.py#L61) | Returns the next forecast date. |
-| [`panel_predictions`](../src/falak_ml/forecast/_predictor_reports.py#L279) | Forecasts and joins actuals on independent rolling windows. |
+| [`panel_predictions`](../src/falak_ml/forecast/_predictor_reports.py#L280) | Forecasts and joins actuals on independent rolling windows. |
 | [`predict`](../src/falak_ml/forecast/_predictor_reports.py#L206) | Forecasts with the frozen blend or a named candidate. |
 | [`predict_intervals`](../src/falak_ml/forecast/_predictor_ranges.py#L92) | Calibrates lower and upper bounds separately from signed errors. |
 | [`predict_panel`](../src/falak_ml/forecast/_predictor_reports.py#L190) | Forecasts from released histories for current IDs, new IDs or both. |

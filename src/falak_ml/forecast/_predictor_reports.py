@@ -229,10 +229,11 @@ class Reports(_predictor_ranges.Ranges):
         *,
         models: abc.Sequence[str] | str | None = None,
     ) -> pd.DataFrame:
-        """Scores a complete new horizon without reselecting or updating.
+        """Scores the next horizon without reselecting or updating.
 
         Supply observed targets and any declared known features, with the
         exact keys from make_future_dataframe. Targets never enter predict.
+        Rows with a blank y are not scored, and a warning counts them.
         Pass one name or a sequence to run only those models. Requesting
         "ensemble" includes its voted members with the original weights.
         """
@@ -255,7 +256,7 @@ class Reports(_predictor_ranges.Ranges):
     ) -> pd.DataFrame:
         """Measures held-out loss increases for a frozen candidate or blend.
 
-        Supply the complete next horizon as for evaluate. Sampling selects
+        Supply the next horizon as for evaluate. Sampling selects
         whole series. The time limit in seconds applies between rounds.
         See docs/predictor-importance.md for methods, scores and intervals.
         """

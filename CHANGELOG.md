@@ -165,6 +165,9 @@
   saved earlier.
 - `Predictor` with `freq=1` and `mase` or `rmsse` can show its leaderboard,
   evaluate, and be saved and opened again.
+- `evaluate`, `evaluate_quantiles`, `evaluate_intervals` and
+  `feature_importance` now score the rows that have an outcome and warn how many
+  were left out.
 
 ## 0.7.0
 

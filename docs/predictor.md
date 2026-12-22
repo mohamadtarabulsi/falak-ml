@@ -51,6 +51,8 @@ measurements describe the original search and survive saving and loading.
 They exclude shared preparation and blending. Blank times mark unmeasured
 stages, including those in older archives.
 `evaluate(test)` scores the next horizon and leaves the predictor unchanged.
+Rows with a blank `y` do not count. A warning says how many there are, and
+the column `n` counts the scored rows of each model.
 Call `validation_predictions()` to inspect individual predictions and targets.
 
 ### Read the ensemble's score with care
@@ -470,8 +472,8 @@ correlations among inputs, so the difference cannot establish causation.
 
 - Pass `model="ridge"` for a named candidate and `features=["promo"]` for
   a subset. The default tests each declared covariate with the ensemble.
-- Like `evaluate`, this requires the complete next observed horizon.
-  Targets enter scoring only. Known features shuffle across series and
+- Like `evaluate`, this takes the rows of the next horizon and leaves out
+  those with a blank `y`. Targets enter scoring only. Known features shuffle across series and
   dates where the lead permits the feature. Each eligible row must have
   been published strictly before the forecast origin.
 - Past features shuffle their last released observations across series.

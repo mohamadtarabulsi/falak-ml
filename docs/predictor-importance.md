@@ -60,7 +60,8 @@ calendar upgrade would improve sales forecasts.
 ## Keep the comparison fair
 
 - Provide every row from `predictor.make_future_dataframe()`, observed
-  targets and any required known inputs. Predictions use the original
+  targets and any required known inputs. Leave `y` blank where the outcome
+  is unknown, so that row is not scored. Predictions use the original
   fitted models. Outcomes enter only when scoring. Each allowed future
   input must have been published strictly before the forecast origin.
   Validation covers the full horizon even for shops left out of a sample.

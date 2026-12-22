@@ -195,13 +195,13 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PredictorStore.compare_no_change`](../../src/falak_ml/forecast/_predictor_reports.py#L133) | Tests whether any model beats repeating the last released value. |
 | [`PredictorStore.ended_series`](../../src/falak_ml/forecast/_predictor_reports.py#L80) | Lists the series kept by keep_ended and the windows they reached. |
 | [`PredictorStore.ensemble_stages`](../../src/falak_ml/forecast/_predictor_reports.py#L107) | Returns the selection boundaries and votes of each fitted stage. |
-| [`PredictorStore.evaluate`](../../src/falak_ml/forecast/_predictor_reports.py#L226) | Scores a complete new horizon without reselecting or updating. |
+| [`PredictorStore.evaluate`](../../src/falak_ml/forecast/_predictor_reports.py#L226) | Scores the next horizon without reselecting or updating. |
 | [`PredictorStore.evaluate_intervals`](../../src/falak_ml/forecast/_predictor_ranges.py#L127) | Scores coverage, width and misses per model on one new horizon. |
-| [`PredictorStore.evaluate_panel`](../../src/falak_ml/forecast/_predictor_reports.py#L305) | Scores independent panel predictions with the configured objective. |
+| [`PredictorStore.evaluate_panel`](../../src/falak_ml/forecast/_predictor_reports.py#L306) | Scores independent panel predictions with the configured objective. |
 | [`PredictorStore.evaluate_quantiles`](../../src/falak_ml/forecast/_predictor_ranges.py#L112) | Scores each model's calibrated quantiles on one new horizon. |
 | [`PredictorStore.failed_models`](../../src/falak_ml/forecast/_predictor_reports.py#L160) | Lists skipped validation candidates and the model errors raised. |
 | [`PredictorStore.fallback_report`](../../src/falak_ml/forecast/_predictor_reports.py#L148) | Shows how much accuracy the backup model for missing inputs costs. |
-| [`PredictorStore.feature_importance`](../../src/falak_ml/forecast/_predictor_reports.py#L242) | Measures held-out loss increases for a frozen candidate or blend. |
+| [`PredictorStore.feature_importance`](../../src/falak_ml/forecast/_predictor_reports.py#L243) | Measures held-out loss increases for a frozen candidate or blend. |
 | [`PredictorStore.filled`](../../src/falak_ml/forecast/_predictor_reports.py#L66) | Returns the values that max_gap placed in the current history. |
 | [`PredictorStore.fit_summary`](../../src/falak_ml/forecast/predictor_store.py#L167) | Returns stored scores and timings without loading any estimator. |
 | [`PredictorStore.get_model`](../../src/falak_ml/forecast/_predictor_reports.py#L176) | Returns an independent copy of one fitted candidate. |
@@ -212,7 +212,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PredictorStore.model_best`](../../src/falak_ml/forecast/_predictor_reports.py#L53) | Returns the validation leader or the sole unvalidated candidate. |
 | [`PredictorStore.model_names`](../../src/falak_ml/forecast/_predictor_reports.py#L85) | Returns completed candidates in search order, then the blend. |
 | [`PredictorStore.origin`](../../src/falak_ml/forecast/predictor_store.py#L161) | Returns the next forecast date without loading a candidate. |
-| [`PredictorStore.panel_predictions`](../../src/falak_ml/forecast/_predictor_reports.py#L279) | Forecasts and joins actuals on independent rolling windows. |
+| [`PredictorStore.panel_predictions`](../../src/falak_ml/forecast/_predictor_reports.py#L280) | Forecasts and joins actuals on independent rolling windows. |
 | [`PredictorStore.persist`](../../src/falak_ml/forecast/predictor_store.py#L214) | Caches the voting members, named candidates or all with None. |
 | [`PredictorStore.persisted_models`](../../src/falak_ml/forecast/predictor_store.py#L185) | Lists cached candidates in search order. |
 | [`PredictorStore.predict`](../../src/falak_ml/forecast/_predictor_reports.py#L206) | Forecasts with the frozen blend or a named candidate. |
