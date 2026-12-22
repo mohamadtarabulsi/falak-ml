@@ -104,12 +104,19 @@ def failed(message: str) -> types.CallToolResult:
 
 def running(run: _runs.Run) -> types.CallToolResult:
     """Says how far a run is that takes longer than one call may take."""
+    advice = _KEEP_WAITING
+    if run.behind:
+        advice += (
+            f" Run {run.behind} has to end first. It can come from another "
+            "program of the user. Ask whether it is still needed. If not, "
+            f"call stop_run with {run.behind}."
+        )
     data = {
         "status": "running",
         "run": run.name,
         "stage": run.stage,
         "seconds": run.seconds,
-        "next": _KEEP_WAITING,
+        "next": advice,
     }
     return _answer([f"{key}: {value}" for key, value in data.items()], data)
 

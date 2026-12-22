@@ -2,6 +2,8 @@
 """Does each task in a process of its own that can be stopped at any time."""
 
 import collections
+from collections import abc
+import functools
 import json
 import os
 import secrets
@@ -77,12 +79,14 @@ class Run:
         done: Set when the answer is there.
         gone: Set when the process and its files are gone, too.
         long: Whether it trains models.
+        behind: Name of the run that has to end first, while this one waits.
     """
 
     def __init__(self, request: dict[str, Any], long: bool, web: bool):
         self.name = secrets.token_hex(4)
         self.long = long
         self.stage = _STARTING
+        self.behind: str | None = None
         self.result: dict | None = None
         self.error: str | None = None
         self.stopped = False
@@ -102,13 +106,28 @@ class Run:
         """Whole seconds since the run was asked for."""
         return int(time.monotonic() - self._begun)
 
-    def work(self, slots: threading.Semaphore) -> None:
-        """Waits for a free slot and does the task."""
+    @property
+    def works(self) -> bool:
+        """Whether its process is there."""
+        return self._process is not None
+
+    def work(
+        self,
+        slots: threading.Semaphore,
+        ahead: abc.Callable[[], str | None],
+    ) -> None:
+        """Waits for a free slot and does the task.
+
+        Args:
+            slots: Taken for as long as the task runs.
+            ahead: Names a run that has a slot.
+        """
         try:
             free = slots.acquire(blocking=False)
             while not free and not self.stopped:
-                self.stage = _WAITING
+                self.stage, self.behind = _WAITING, ahead()
                 free = slots.acquire(timeout=0.1)
+            self.behind = None
             if free:
                 try:
                     self._work()
@@ -215,11 +234,14 @@ class Runs:
         Raises:
             ValueError: If too many runs are waiting.
         """
-        waiting = [run for run in self._runs.values() if not run.done.is_set()]
+        waiting = [
+            run.name for run in self._runs.values() if not run.done.is_set()
+        ]
         if long and len(waiting) > _MOST_WAITING:
+            names = ", ".join(waiting)
             raise ValueError(
                 f"{len(waiting)} runs are not finished yet. Wait for one or "
-                "stop one first"
+                f"stop one first: {names}"
             )
         ended = [
             run
@@ -232,8 +254,16 @@ class Runs:
         # A signal can end the server as soon as the thread works.
         self._runs[run.name] = run
         slots = self._long if long else self._quick
-        threading.Thread(target=run.work, args=[slots], daemon=True).start()
+        ahead = functools.partial(self._working, long)
+        threading.Thread(
+            target=run.work, args=[slots, ahead], daemon=True
+        ).start()
         return run
+
+    def _working(self, long: bool) -> str | None:
+        """Names the first run of a kind that has its turn."""
+        runs = [run for run in list(self._runs.values()) if run.long == long]
+        return next((run.name for run in runs if run.works), None)
 
     def get(self, name: str) -> Run:
         """Finds a run by its name.

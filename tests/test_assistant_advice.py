@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Messages of the assistant's tools say what to do next."""
 
+import types
+
 import pandas as pd
 import pytest
 
@@ -118,3 +120,12 @@ def test_an_error_hides_what_a_person_cannot_see():
     assert unseen not in answer.content[0].text
     assert len(answers.failed("x" * 10**5).content[0].text) < 5000
     assert len(answers.failed("x\n" * 10**5).content[0].text) < 5000
+
+
+def test_a_waiting_run_says_which_one_can_be_stopped():
+    answers = pytest.importorskip("falak_ml.assistant._answers")
+    run = types.SimpleNamespace(name="b", stage="", seconds=1, behind="ab12")
+    said = dict(answers.running(run).structured_content)["next"]
+    assert "stop_run with ab12" in said and "Ask whether" in said
+    run.behind = None
+    assert "ab12" not in str(answers.running(run).structured_content)

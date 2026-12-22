@@ -208,10 +208,13 @@ def test_long_runs_take_turns_and_quick_ones_pass(runs):
     _until(lambda: first.stage == "Working")
     second = runs.start("forecast", {"answer": {}}, long=True)
     _until(lambda: second.stage == "Waiting for another run to finish")
+    assert (first.behind, second.behind) == (None, first.name)
     quick = runs.start("look", {"answer": {}}, long=False)
     assert quick.done.wait(10) and not second.done.is_set()
-    first.stop()
+    # Whoever waits can stop the run that is in the way.
+    runs.get(second.behind).stop()
     assert second.done.wait(10) and second.result == {}
+    assert first.stopped and second.behind is None
 
 
 def test_a_waiting_run_can_be_stopped(runs, tmp_path):
@@ -225,10 +228,13 @@ def test_a_waiting_run_can_be_stopped(runs, tmp_path):
 
 
 def test_too_many_waiting_runs_are_refused(runs):
-    for _ in range(6):
+    names = [
+        runs.start("forecast", {"seconds": 60}, long=True).name
+        for _ in range(6)
+    ]
+    with pytest.raises(ValueError, match="6 runs are not finished") as wrong:
         runs.start("forecast", {"seconds": 60}, long=True)
-    with pytest.raises(ValueError, match="6 runs are not finished yet"):
-        runs.start("forecast", {"seconds": 60}, long=True)
+    assert all(name in str(wrong.value) for name in names)
     assert runs.start("look", {"answer": {}}, long=False).done.wait(10)
 
 
