@@ -230,6 +230,9 @@ predictions from all members to update group features together.
   `ms`, `us` or `ns`, optionally preceded by a positive integer such as
   `15min`. See [calendar offsets](polars-calendar.md) for business days,
   weekly anchors and month, quarter or year boundaries. Align dates in UTC.
+  Days that start at local midnight stop being regular in UTC when clocks
+  change, so drop their time zone first, in each date column, with
+  `pl.col("ds").dt.replace_time_zone(None)`.
 - The origin is the first target timestamp. A label must have
   `available_at` strictly before the fit origin to train a model. This
   column defaults to `ds`. A lag or window also needs every contributing
