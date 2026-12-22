@@ -564,6 +564,29 @@ with the history and the chances don't.
 
 See the [steps](../src/falak_ml/recommend/_steps.py) and
 [tests](../tests/test_recommend_pipeline.py).
+## When are groups in data real?
+
+[`GroupFinder`](groups.md) looks for gaps on rows that did not shape the
+groups. Every method and number of groups takes the same test.
+
+```text
+for 3 random halvings, both ways round:
+    fit on one half, place the other half in its groups
+    for each pair of groups, on the other half:
+        middle ← rows between the groups, where the first half was emptiest
+        sides ← rows in the inner half of each group
+        surety ← binomial z-score that middle is emptier than both sides
+    keep the least sure pair
+stability ← mean adjusted Rand index between the groups of two halves
+real ← mean surety × √2 ≥ 1.2 and stability ≥ 0.5
+answer ← finest real division that respects any with twice its surety,
+         or "no clear groups"
+```
+
+With categories, the middle must also be emptier than after shuffling them. No
+false alarm was raised in 475 [made-up data sets](groups.md#how-often-is-it-right)
+without groups. See the [implementation](../src/falak_ml/groups/_compare.py)
+and [tests](../tests/test_groups_choice.py).
 
 ## Deflated Sharpe variance floor
 

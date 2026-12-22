@@ -36,7 +36,8 @@ _MOSTLY_ZERO = 0.5
 _SPARSE = ["croston_sba", "tsb", "imapa"]
 _ADDED = set(
     "sales demand units quantity qty orders revenue amount visitors visits "
-    "traffic passengers count paid spent spend income turnover profit".split()
+    "traffic passengers count paid spent spend income turnover profit "
+    "total".split()
 )
 
 
@@ -78,7 +79,7 @@ class Plan:
         return pd.DataFrame(found, columns=["setting", "value", "reason"])
 
 
-def _combine(target: list[str], table: pd.DataFrame) -> tuple[str, str]:
+def combination(target: list[str], table: pd.DataFrame) -> tuple[str, str]:
     """Decides whether rows of the same period add up."""
     found = {word for name in target for word in _column_roles.words(name)}
     if target == [_column_roles.COUNT]:
@@ -129,7 +130,7 @@ def _joined(plan: Plan, table: pd.DataFrame, freq) -> tuple:
     combine, reason = None, "every date appears once in each series"
     if "combine" not in plan.fixed and _auto_table.repeated(table, freq):
         targets = _column_roles.many(plan.values["target"])
-        combine, reason = _combine(targets, table)
+        combine, reason = combination(targets, table)
     combine = plan.put("combine", combine, reason)
     value, reason = None, "periods without rows count as missing"
     if combine == "sum":

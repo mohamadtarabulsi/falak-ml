@@ -123,6 +123,7 @@ Use your browser's Find command to search by topic or filename.
 - [Explain one forecast and compare many](explanation-plots.md) · `explanation-plots.md`
 - [Exponential smoothing for several seasonal cycles](harmonic.md) · `harmonic.md`
 - [Find a repeating cycle](seasonality.md) · `seasonality.md`
+- [Find groups of customers, products or series](groups.md) · `groups.md`
 - [Find out what an action changed](effects.md) · `effects.md`
 - [Find out whether your data can be forecast](can-it-be-predicted.md) · `can-it-be-predicted.md`
 - [Find out why a forecast changed](why-it-changed.md) · `why-it-changed.md`

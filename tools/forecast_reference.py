@@ -72,6 +72,7 @@ _SECTIONS = {
     "Time until something happens": "survival",
     "Recommendations": "recommend",
     "Cause and effect": "effects",
+    "Groups of customers, products and series": "groups",
 }
 
 

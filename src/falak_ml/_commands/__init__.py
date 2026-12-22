@@ -12,6 +12,7 @@ MODULES = {
     "time-to-event": "time_to_event",
     "recommend": "recommend",
     "effect": "effect",
+    "groups": "groups",
     "check-forecasts": "check_forecasts",
     "check-model": "check_model",
     "order-plan": "order_plan",

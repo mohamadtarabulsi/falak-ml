@@ -18,7 +18,7 @@ _DATES = (
 _TARGETS = (
     "y target sales demand units quantity qty orders revenue amount close "
     "consumption load usage visitors visits traffic passengers count price "
-    "volume value"
+    "volume value total paid spent income turnover"
 ).split()
 _SERIES = (
     "unique_id id series item sku product store shop site station sensor "
@@ -26,6 +26,8 @@ _SERIES = (
     "customer client account brand category department dept family group name "
     "code"
 ).split()
+# Whole numbers under one of these names count the rows of a list.
+_NUMBERED = set("invoice order transaction receipt ticket".split())
 # A column of units left has one of these words and no others than the second.
 _STOCK = {"stock", "inventory", "hand"}
 _STOCK_WORDS = _STOCK | set(
@@ -151,7 +153,10 @@ def _is_code(values: pd.Series, name: str) -> bool:
     """Tells whether whole numbers under this name are labels, not amounts."""
     return (
         pd.api.types.is_integer_dtype(values)
-        and _rank(name, _SERIES) < len(_SERIES)
+        and (
+            _rank(name, _SERIES) < len(_SERIES)
+            or bool(_NUMBERED & {*words(name)})
+        )
         and _rank(name, _TARGETS) == len(_TARGETS)
     )
 

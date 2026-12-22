@@ -17,6 +17,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 - [Time until something happens](#time-until-something-happens)
 - [Recommendations](#recommendations)
 - [Cause and effect](#cause-and-effect)
+- [Groups of customers, products and series](#groups-of-customers-products-and-series)
 
 ## Data, features and time-ordered labels
 
@@ -415,3 +416,24 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`effects.uplift.UpliftPredictor.policies`](../../src/falak_ml/effects/uplift.py#L208) | Compares treating nobody, everyone, random rows and chosen rows. |
 | [`effects.uplift.UpliftPredictor.by`](../../src/falak_ml/effects/uplift.py#L218) | Returns the measured effect within each group of a column. |
 | [`effects.uplift.UpliftPredictor.report`](../../src/falak_ml/effects/uplift.py#L242) | Explains the result in plain sentences. |
+
+## Groups of customers, products and series
+
+| Name | Purpose |
+| --- | --- |
+| [`groups.group_finder.GroupFinder`](../../src/falak_ml/groups/group_finder.py#L54) | Finds groups of similar rows, series or customers, if there are any. |
+| [`groups.group_finder.GroupFinder.fit`](../../src/falak_ml/groups/group_finder.py#L106) | Compares methods and keeps the best groups. |
+| [`groups.group_finder.GroupFinder.predict`](../../src/falak_ml/groups/group_finder.py#L141) | Returns the group of each item, counted from 1, the largest group. |
+| [`groups.group_finder.GroupFinder.add_to`](../../src/falak_ml/groups/group_finder.py#L172) | Returns the data with the group of each item as a new column. |
+| [`groups.group_finder.GroupFinder.members`](../../src/falak_ml/groups/group_finder.py#L204) | Lists the items with their group, all or those of one group. |
+| [`groups.group_finder.GroupFinder.sizes`](../../src/falak_ml/groups/group_finder.py#L213) | Counts the items of each group. |
+| [`groups.group_finder.GroupFinder.differences`](../../src/falak_ml/groups/group_finder.py#L217) | Lists what sets each group apart from the rest, strongest first. |
+| [`groups.group_finder.GroupFinder.describe`](../../src/falak_ml/groups/group_finder.py#L224) | Returns one plain sentence per group. |
+| [`groups.group_finder.GroupFinder.outliers`](../../src/falak_ml/groups/group_finder.py#L231) | Lists items that are far from all others, the farthest first. |
+| [`groups.group_finder.GroupFinder.map`](../../src/falak_ml/groups/group_finder.py#L245) | Returns a flat position per item, so that similar ones are close. |
+| [`groups.group_finder.GroupFinder.plot`](../../src/falak_ml/groups/group_finder.py#L249) | Draws the map as a Matplotlib figure. Needs matplotlib. |
+| [`groups.group_finder.GroupFinder.leaderboard`](../../src/falak_ml/groups/group_finder.py#L258) | Lists every method and number of groups with its test scores. |
+| [`groups.group_finder.GroupFinder.columns`](../../src/falak_ml/groups/group_finder.py#L263) | Shows how each column was read and why any was left out. |
+| [`groups.group_finder.GroupFinder.report`](../../src/falak_ml/groups/group_finder.py#L267) | Explains the groups and how far to trust them. |
+| [`groups.group_finder.GroupFinder.save`](../../src/falak_ml/groups/group_finder.py#L285) | Stores the fitted finder in one file, with the fitted items. |
+| [`groups.group_finder.GroupFinder.load`](../../src/falak_ml/groups/group_finder.py#L291) | Opens a saved finder. |
