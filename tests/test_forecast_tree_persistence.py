@@ -124,3 +124,33 @@ def test_forest_threshold_rounding():
         table.predict(np.array([[1e100]]))
     with pytest.raises(ValueError, match="finite"):
         table.predict(np.array([[np.nan]]))
+
+
+class _Counted(np.ndarray):
+    """Counts how many table cells are read."""
+
+    cells = 0
+
+    def __getitem__(self, key):
+        result = super().__getitem__(key)
+        _Counted.cells += np.size(result)
+        return result
+
+
+def test_finished_trees_are_not_read_at_every_level():
+    """One deep tree must not repeat the work of many shallow ones."""
+    depth, shallow = 40, 200
+    chain = [
+        row
+        for level in range(depth)
+        # Each left child is a leaf. Every other row goes on to the right.
+        for row in ([0, level, 2], [-1, level, 0])
+    ]
+    nodes = [*chain, [-1, depth, 0], *[[-1, 1, 0]] * shallow]
+    table = np.array(nodes, dtype=float).view(_Counted)
+    forest = _tree_tables.Forest(table, 0.5, 1, False)
+    _Counted.cells = 0
+    rows = np.array([[-3.0], [0.0], [0.5], [17.5], [99.0]])
+    expected = np.array([0, 0, 1, 18, depth]) + shallow + 0.5
+    np.testing.assert_array_equal(forest.predict(rows), expected)
+    assert _Counted.cells < 4 * len(rows) * (shallow + depth)

@@ -93,6 +93,28 @@ class Forest:
             level = np.concatenate((parents + 1, parents + offsets))
             owners = np.tile(owners, 2)
 
+    def _leaves(self, part: np.ndarray) -> np.ndarray:
+        """Finds the leaf of every row and tree, following open paths only."""
+        feature, threshold, right = self.nodes.T
+        feature, right = feature.astype(int), right.astype(int)
+        compare = np.less if self.engine == "xgboost" else np.less_equal
+        values = part.ravel()
+        nodes = np.tile(self.roots, len(part))
+        rows = np.arange(len(part)) * self.width
+        rows = np.repeat(rows, len(self.roots))
+        leaves = nodes.copy()
+        paths = np.arange(len(nodes))
+        while True:
+            columns = feature[nodes]
+            inner = np.flatnonzero(columns >= 0)
+            if not inner.size:
+                return leaves.reshape(len(part), -1)
+            paths, rows = paths[inner], rows[inner]
+            nodes, columns = nodes[inner], columns[inner]
+            test = compare(values[rows + columns], threshold[nodes])
+            nodes = nodes + np.where(test, 1, right[nodes])
+            leaves[paths] = nodes
+
     def predict(self, design: np.ndarray) -> np.ndarray:
         """Traverses trees in bounded batches without loading native models."""
         if design.shape[1] != self.width or not np.isfinite(design).all():
@@ -116,19 +138,7 @@ class Forest:
         size = max(1, 262144 // len(self.roots))
         for start in range(0, len(values), size):
             part = design[start : start + size]
-            indices = np.tile(self.roots, (len(part), 1))
-            while True:
-                rows, trees = np.nonzero(self.nodes[indices, 0] >= 0)
-                if not rows.size:
-                    break
-                feature, threshold, right = self.nodes[indices[rows, trees]].T
-                inputs = part[rows, feature.astype(int)]
-                if self.engine == "xgboost":
-                    test = inputs < threshold
-                else:
-                    test = inputs <= threshold
-                indices[rows, trees] += np.where(test, 1, right).astype(int)
-            scores = self.nodes[indices, 1]
+            scores = self.nodes[self._leaves(part), 1]
             if initial:
                 scores = np.column_stack(
                     (np.full(len(part), self.intercept), scores)
