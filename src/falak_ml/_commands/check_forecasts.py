@@ -55,6 +55,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--level", type=float, help="share that the ranges claim, such as 0.8"
     )
+    parser.add_argument(
+        "--combine",
+        choices=("sum", "mean", "last", "first", "min", "max"),
+        help="how to combine actuals of shorter periods, such as days",
+    )
     parser.add_argument("--season", type=int, help="periods in one season")
     parser.add_argument("--freq", help="spacing of the dates, such as D or MS")
 
@@ -76,6 +81,7 @@ def execute(args: argparse.Namespace) -> None:
         forecast=forecast,
         ahead=args.ahead,
         level=args.level,
+        combine=args.combine,
         season=args.season,
         freq=args.freq,
         **{name: getattr(args, name) for name in _COLUMNS},

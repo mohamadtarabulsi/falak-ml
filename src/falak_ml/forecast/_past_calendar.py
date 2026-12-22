@@ -70,7 +70,7 @@ def _season(freq: str) -> int:
     return presets.season(freq)
 
 
-def _unit(offset) -> str:
+def unit(offset) -> str:
     """Names one period, where a business month is a month."""
     if isinstance(offset, pd.offsets.Tick):
         return _UNITS.get(offset.name, "period")
@@ -126,5 +126,5 @@ def build(
         raise ValueError(f"{odd:%Y-%m-%d} is not on the calendar {freq}")
     dates = dates.as_unit("ns")
     return Calendar(
-        dates, _ends(dates, offset), season or _season(freq), _unit(offset)
+        dates, _ends(dates, offset), season or _season(freq), unit(offset)
     )

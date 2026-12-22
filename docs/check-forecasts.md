@@ -67,7 +67,7 @@ Columns are found by their usual names, such as Date, SKU, Forecast and
 Actual. The notes at the end of the report say which column was read as what.
 Name a column yourself when a note is wrong.
 
-| Option | What it names |
+| Option | What it sets |
 | --- | --- |
 | `date`, `item` | The period and the thing that is forecast |
 | `forecast`, `actual` | The forecast and the outcome |
@@ -76,6 +76,11 @@ Name a column yourself when a note is wrong.
 | `model` | Who or what made the forecast |
 | `lower`, `upper`, `level` | A range and the share of outcomes it should hold |
 | `price` | The value of one unit, to rank errors by money |
+| `combine` | How to turn daily actuals into one for each week or month |
+
+Weekly forecasts can be checked against daily sales with `combine="sum"`, or
+`--combine sum` in the command. Weeks and months that the sales cover only in
+part are left out.
 
 To compare forecasters, name a `model` column or pass several columns, such as
 `forecast=["Team", "System"]`. They are ranked on the targets that all of them

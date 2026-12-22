@@ -10,6 +10,7 @@ import pandas as pd
 from falak_ml import _folder
 from falak_ml.forecast import _past_checks
 from falak_ml.forecast import _past_columns
+from falak_ml.forecast import _past_combine
 from falak_ml.forecast import _past_report
 from falak_ml.forecast import _past_rows
 from falak_ml.forecast import _past_words
@@ -213,7 +214,7 @@ def _two_tables(frame, other, chosen, notes):
     notes.append(_told(truth, "the actuals"))
     table = _past_rows.read_forecasts(frame, found, notes)
     known = _past_rows.read_actuals(other, truth, notes)
-    return table, _past_rows.outcomes(known), found.level
+    return table, known, found.level
 
 
 def _loaded(data: DataSource) -> pd.DataFrame:
@@ -239,6 +240,7 @@ def check_forecasts(
     upper: str | None = None,
     level: float | None = None,
     price: str | None = None,
+    combine: str | None = None,
     freq: str | None = None,
     season: int | None = None,
 ) -> ForecastCheck:
@@ -266,6 +268,9 @@ def check_forecasts(
         level: Share of outcomes that the ranges claim to hold, such as 0.8.
         price: Column with the value of one unit. Errors are then ranked by
             money instead of units.
+        combine: How to turn several actuals into one for each period of the
+            forecasts, if they are in a second table. Use "sum" for daily
+            sales and weekly forecasts, or mean, last, first, min or max.
         freq: Pandas frequency of the dates. Worked out by default.
         season: Periods in one season. By default a week for days, a year for
             weeks, months and quarters, and a day for hours.
@@ -275,7 +280,8 @@ def check_forecasts(
 
     Raises:
         ValueError: Columns, dates or items that can't be matched, several
-            forecasts for one target and distance, or no usable row.
+            forecasts for one target and distance, actuals of shorter periods
+            than the forecasts without combine, or no usable row.
     """
     if level is not None and not 0 < level < 1:
         raise ValueError("Expected level strictly between zero and one")
@@ -296,10 +302,14 @@ def check_forecasts(
     notes: list[str] = []
     frame = _loaded(forecasts)
     if actuals is None:
+        if combine is not None:
+            raise ValueError("Combining needs the actuals in a second table")
         table, known, found = one_table(frame, chosen, notes)
     else:
         other = _loaded(actuals)
         table, known, found = _two_tables(frame, other, chosen, notes)
+        known = _past_combine.fit(table, known, freq, combine, notes)
+        known = _past_rows.outcomes(known)
     past = _past_rows.prepare(
         table,
         known,

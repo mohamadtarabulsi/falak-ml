@@ -110,8 +110,8 @@ def outcomes(table: pd.DataFrame) -> pd.DataFrame:
     if clash.any():
         item, ds = known.loc[clash, ["item", "ds"]].iloc[0]
         raise ValueError(
-            f"{item} has several actual values for {_day(ds)}. Add them up "
-            "first, for example with forecast.clean_data(..., combine='sum')"
+            f"{item} has several actual values for {_day(ds)}. Put the "
+            'actuals in a second table and pass combine="sum" to add them up'
         )
     if known.empty:
         raise ValueError("No row has both a date and an actual value")
