@@ -707,6 +707,26 @@
 - Panels with integer columns that hold many zeros are read faster.
 - Reopened forest and boosting models predict about three times faster.
 
+### Dask and Spark
+
+- Falak exchanges tables with Spark workers through Arrow.
+- Spark tables with a `TIMESTAMP` column work in every session time zone. Falak
+  reads the date and hour that the session shows. Keep hourly data in UTC.
+- Shared fits on Dask, Ray and Spark name the earliest and latest end when
+  series end on different dates.
+- The Spark XGBoost guide shows how to score past windows.
+- The guide says that `update` moves a restored fit forward in place.
+- The LightGBM and XGBoost fits on Spark go on after a training process is
+  lost.
+- Shared fits on Dask go on after a worker stops during training.
+- A saved Dask search no longer keeps the scores of a step in which a worker
+  was lost or replaced. It repeats that step.
+- Saving a Dask snapshot goes on when a worker stops while it writes.
+- Opening a model file as a Dask snapshot says which function opens it.
+- Tables with text dates are read faster. 365,000 dates take 0.1 s instead of
+  1.0 s.
+- XGBoost fits on Dask name the setting that is out of range.
+
 ## 0.6.0
 
 - New name: Falak Validate is now Falak ML. Install `falak-ml`, import

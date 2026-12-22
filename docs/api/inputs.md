@@ -173,13 +173,13 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedPipeline.training`](../../src/falak_ml/forecast/pipeline.py#L81) | Returns the transformed history with publication metadata. |
 | [`FittedPipeline.transform`](../../src/falak_ml/forecast/pipeline.py#L175) | Transforms all configured columns without refitting or filtering. |
 | [`FittedPipeline.transform_future`](../../src/falak_ml/forecast/pipeline.py#L182) | Transforms future features known strictly before the fit origin. |
-| [`GapPanel.all_rows`](../../src/falak_ml/forecast/panel.py#L156) | Return a copy of all observations and any future covariate rows. |
+| [`GapPanel.all_rows`](../../src/falak_ml/forecast/panel.py#L165) | Return a copy of all observations and any future covariate rows. |
 | [`GapPanel.backtest`](../../src/falak_ml/forecast/gaps.py#L163) | Scores only real outcomes with the options of forecast.backtest. |
 | [`GapPanel.filled`](../../src/falak_ml/forecast/gaps.py#L65) | Returns a separate audit table of replacements and their donors. |
 | [`GapPanel.frame`](../../src/falak_ml/forecast/gaps.py#L70) | Returns only observed targets on the retained calendar. |
 | [`GapPanel.predict`](../../src/falak_ml/forecast/gaps.py#L195) | Forecasts the next horizon without requiring historical scores. |
 | [`GapPanel.run`](../../src/falak_ml/forecast/gaps.py#L123) | Compares forecasts on observed outcomes and predicts the next dates. |
-| [`GapPanel.window`](../../src/falak_ml/forecast/panel.py#L171) | Returns training rows and the prediction grid as of origin. |
+| [`GapPanel.window`](../../src/falak_ml/forecast/panel.py#L180) | Returns training rows and the prediction grid as of origin. |
 | [`MIDAS.inverse_transform`](../../src/falak_ml/forecast/midas.py#L127) | Rebuilds the higher-frequency series from complete slot groups. |
 | [`MIDAS.ratio`](../../src/falak_ml/forecast/midas.py#L98) | Returns the exact count of high-frequency slots per period. |
 | [`MIDAS.transform`](../../src/falak_ml/forecast/midas.py#L103) | Stacks values and publication times in slot-major component order. |
