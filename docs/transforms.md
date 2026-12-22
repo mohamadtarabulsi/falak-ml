@@ -28,11 +28,12 @@ It applies these steps in order.
 1. `log1p=True` takes the natural logarithm of one plus the target. Every
    value must exceed −1.
 2. `differences=(1, 7)` takes first differences, then the weekly changes in
-   those differences. The training series loses eight rows. Use `"auto"`
-   to try the seasonal lag, if supplied, then lag one. Each step requires
-   at least eight rows and three lag lengths. Falak keeps the change only
-   if it cuts the population variance by more than half. This heuristic can
-   choose different steps for different series.
+   those differences. The training series loses eight rows. With `"auto"`
+   Falak picks one lag or none for each series. It compares two guesses for
+   the season ahead, last season's values and the latest value. If last season
+   is closer, the lag is `season_length`, otherwise one. The change is kept if
+   it has less than half the variance of the levels. The season needs three
+   full cycles of history and lag one needs eight rows.
 3. `scale=True` or `"standard"` uses the mean and population standard deviation.
    `"robust"` uses the median and interquartile range. `"minmax"` subtracts
    the minimum and divides by the range. A zero denominator becomes one.
@@ -123,6 +124,11 @@ Wrap a regression in the same recipe before calling
 date. All must end together.
 
 ```python
+import pandas as pd
+
+table = pd.read_csv(training, parse_dates=["ds"])
+last_week = table["ds"] > table["ds"].max() - pd.Timedelta(7, "D")
+history, observations = table[~last_week], table[last_week]
 recipe = forecast.transform(
     forecast.regression(lags=[1, 7]), differences=[1, 7], log1p=True
 )

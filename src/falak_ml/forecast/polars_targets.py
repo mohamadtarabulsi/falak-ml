@@ -9,10 +9,8 @@ from typing import Any, TYPE_CHECKING
 
 import numpy as np
 
-from falak_ml.forecast import _polars_steps
-from falak_ml.forecast import _target_power
-from falak_ml.forecast import _validation
-from falak_ml.forecast import polars_power
+from falak_ml.forecast import _polars_steps, _target_power, _validation
+from falak_ml.forecast import differencing, polars_power
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
@@ -233,26 +231,37 @@ class Targets:
         frame, _ = dataclasses.replace(self, scale=False).prepare(
             history, origin
         )
-        y = _library("polars").col("y")
-        selected = []
-        if frame["y"].null_count():
+        size = frame.group_by("unique_id").len()["len"].min()
+        if frame["y"].null_count() or size < 8:
             return ()
-        for lag in ((season, 1) if season > 1 else (1,)):
-            if max(8, 3 * lag) > frame.group_by("unique_id").len()["len"].min():
-                continue
-            checks = frame.group_by("unique_id").agg(
-                level=y.var(ddof=0), change=y.diff(lag).var(ddof=0)
-            )
-            if not (
-                checks["level"].is_finite() & checks["change"].is_finite()
-            ).all():
-                raise ValueError("Variance exceeds numeric range")
-            if (
-                checks["change"] < checks["level"] * 0.5
-            ).sum() * 2 > checks.height:
-                selected.append(lag)
-                frame, _ = _difference(frame, origin, lag)
-        return tuple(selected)
+        if season < 2 or size < 3 * season:
+            season = 1
+        engine = _library("polars")
+        y = engine.col("y")
+        votes = frame.group_by("unique_id").agg(
+            level=y.var(ddof=0),
+            first=y.diff(1).var(ddof=0),
+            season=y.diff(season).var(ddof=0),
+            last=y.diff(season).pow(2).mean(),
+            drift=engine.mean_horizontal(
+                y.diff(step).pow(2).mean()
+                for step in differencing.spans(season)
+            ),
+        )
+        if not all(
+            votes.select(engine.selectors.float().is_finite().all()).row(0)
+        ):
+            raise ValueError("Variance exceeds numeric range")
+        seasonal = engine.col("last") < engine.col("drift")
+        change = engine.when(seasonal).then("season").otherwise("first")
+        lags = votes.filter(change < engine.col("level") * 0.5).select(
+            engine.when(seasonal).then(season).otherwise(1)
+        )
+        # Every series has one vote. A majority has to want a difference.
+        if 2 * lags.height <= votes.height:
+            return ()
+        yearly = 2 * (lags.to_series() == season).sum() >= lags.height
+        return (season,) if yearly else (1,)
 
     def prepare(
         self,

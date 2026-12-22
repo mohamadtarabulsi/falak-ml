@@ -71,6 +71,34 @@ def _limit(value: int, name: str) -> int:
     raise ValueError(f"{name} must be a nonnegative integer")
 
 
+def spans(season: int) -> list[int]:
+    """Returns up to eight distances from one step to a whole season."""
+    distances = np.linspace(1, season, min(season, 8)).astype(int)
+    return np.unique(distances).tolist()
+
+
+def automatic(values: np.ndarray, season: int | None) -> tuple[int, ...]:
+    """Picks one lag, or none if its changes vary over half as much.
+
+    The season wins if last season's value is closer than the latest one is
+    on average over a season ahead. A wandering level then gets lag one.
+    """
+    size = len(values)
+    if size < 8:
+        return ()
+
+    def distance(lag):
+        return np.mean((values[lag:] - values[:-lag]) ** 2)
+
+    lag = 1
+    if season and season > 1 and size >= max(8, 3 * season):
+        drift = np.mean([distance(step) for step in spans(season)])
+        if distance(season) < drift:
+            lag = season
+    change = values[lag:] - values[:-lag]
+    return (lag,) if np.var(change) < 0.5 * np.var(values) else ()
+
+
 @dataclasses.dataclass(frozen=True)
 class Selector:
     """Applies a seasonal strength rule followed by KPSS tests at 5%."""

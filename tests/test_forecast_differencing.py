@@ -84,3 +84,64 @@ def test_bad_settings(kwargs):
         forecast.transform(
             forecast.model("naive"), **{"differences": "kpss", **kwargs}
         )
+
+
+def _by_hand(values, season):
+    """The documented rule, one pair of rows at a time."""
+
+    def gap(lag):
+        pairs = zip(values, values[lag:], strict=False)
+        return sum((new - old) ** 2 for old, new in pairs) / (len(values) - lag)
+
+    lag = 1
+    steps = range(1, season + 1) if season <= 8 else range(1, 16, 2)
+    if len(values) >= 3 * season:
+        drift = sum(map(gap, steps)) / len(steps)
+        lag = season if gap(season) < drift else 1
+    change = [b - a for a, b in zip(values, values[lag:], strict=False)]
+    return (lag,) if np.var(change) < np.var(values) / 2 else ()
+
+
+@pytest.mark.parametrize("season", [7, 15])
+@pytest.mark.parametrize("size", [8, 20, 21, 44, 45, 120])
+def test_automatic_rule(season, size):
+    """Agree with a plain loop in pandas and Polars alike."""
+    pl = pytest.importorskip("polars")
+    rng = np.random.default_rng([season, size])
+    cycle = 6 * np.sin(2 * np.pi * np.arange(size) / season)
+    noise = rng.normal(size=size)
+    chosen = set()
+    for values in (
+        50 + noise,
+        50 + noise.cumsum(),
+        50 + cycle + noise,
+        50 + cycle + noise.cumsum(),
+        50 + 0.4 * np.arange(size) + noise,
+        50 + 0.4 * np.arange(size) + cycle + noise,
+    ):
+        lags = differencing.automatic(values, season)
+        assert lags == _by_hand(values.tolist(), season)
+        table = pl.DataFrame(
+            {"unique_id": ["a"] * size, "ds": np.arange(size), "y": values}
+        )
+        design = forecast.preprocess_polars(
+            table,
+            freq=1,
+            horizon=1,
+            lags=(1,),
+            differences="auto",
+            season_length=season,
+            max_history=size,
+        )
+        assert design.differences == lags
+        chosen.add(lags)
+    if size == 120:
+        assert chosen == {(), (1,), (season,)}
+
+
+def test_a_wandering_level_gets_one_first_difference():
+    """A seasonal lag also halves its variance and used to add noise."""
+    values = np.random.default_rng(3).normal(size=300).cumsum()
+    changes = values[7:] - values[:-7]
+    assert np.var(changes) < np.var(values) / 2
+    assert differencing.automatic(values, 7) == (1,)

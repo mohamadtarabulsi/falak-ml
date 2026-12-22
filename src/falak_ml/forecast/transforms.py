@@ -56,19 +56,6 @@ class _State:
         return np.expm1(values) if self.log1p else values
 
 
-def _auto(values: np.ndarray, season: int | None) -> tuple[int, ...]:
-    """Selects lags that cut the population variance by more than half."""
-    selected = []
-    for lag in ([season, 1] if season and season > 1 else [1]):
-        if len(values) < max(8, 3 * lag):
-            continue
-        difference = values[lag:] - values[:-lag]
-        if np.var(difference) < 0.5 * np.var(values):
-            selected.append(lag)
-            values = difference
-    return tuple(selected)
-
-
 def _location(values: np.ndarray, scale: str | bool) -> tuple[float, float]:
     """Computes the location and scale using only the training slice."""
     if scale == "robust":
@@ -134,7 +121,7 @@ class _Transform(ForecasterBase):
             if self.selector is not None:
                 lags = self.selector.choose(values)
             elif lags is None:
-                lags = _auto(values, self.season)
+                lags = differencing.automatic(values, self.season)
             values, anchors, stages = _target_steps.learn(
                 values, lags, self.stages
             )
@@ -293,8 +280,9 @@ def transform(
         model: Point, sample or quantile forecaster. Differencing requires a
             point or sample model because marginal quantiles do not add.
         differences: Lag or ordered lags, such as (1, 7). The default leaves
-            levels unchanged. "auto" checks the optional seasonal lag then
-            lag one, retaining each when it more than halves variance.
+            levels unchanged. "auto" takes the seasonal lag or lag one,
+            whichever carries old values forward better, if the changes
+            have less than half the variance of the levels.
             "kpss" selects seasonal differences by strength and first
             differences by a 5% level-stationarity test.
         season_length: Period for automatic seasonal differencing. With

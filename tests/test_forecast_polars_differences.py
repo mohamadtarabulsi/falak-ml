@@ -13,10 +13,16 @@ from falak_ml.forecast.polars_run import fit_polars, polars_run
 pl = pytest.importorskip("polars")
 
 
-def _series(power=1, *, start=0, stop=24, name="A"):
+def _level(kind, ds):
+    """Levels without noise: flat, one more a day or a cycle of four days."""
+    cycle = np.array([5.0, 9.0, 2.0, 7.0])[ds % 4]
+    return {"flat": ds * 0.0 + 1, "trend": ds + 1.0, "cycle": cycle + ds}[kind]
+
+
+def _series(kind="trend", *, start=0, stop=24, name="A"):
     ds = np.arange(start, stop)
     return pl.DataFrame(
-        {"unique_id": [name] * len(ds), "ds": ds, "y": (ds + 1.0) ** power}
+        {"unique_id": [name] * len(ds), "ds": ds, "y": _level(kind, ds)}
     )
 
 
@@ -26,11 +32,13 @@ def _options():
     )
 
 
-@pytest.mark.parametrize("power,expected", [(0, ()), (1, (4,)), (2, (4, 1))])
+@pytest.mark.parametrize(
+    "kind, expected", [("flat", ()), ("trend", (1,)), ("cycle", (4,))]
+)
 @pytest.mark.parametrize("strategy", ["recursive", "direct", "stacked"])
-def test_manual_match(power, expected, strategy):
-    """Check seasonal and first differences on polynomial trends."""
-    data = _series(power)
+def test_manual_match(kind, expected, strategy):
+    """Take the season only where last season's value is the closer one."""
+    data = _series(kind)
     options = _options()
     fit = fit_polars(data.lazy(), strategy=strategy, **options)
     assert fit.differences == expected
@@ -39,18 +47,21 @@ def test_manual_match(power, expected, strategy):
     fixed = fit_polars(data, strategy=strategy, **options)
     assert fit.predict().equals(fixed.predict())
     np.testing.assert_allclose(
-        fit.predict()["prediction"], np.array([25.0, 27.0]) ** power
+        fit.predict()["prediction"], _level(kind, np.array([24, 26]))
     )
 
 
 def test_panel_vote():
     """Require a strict majority, even with different start dates."""
-    data = pl.concat([_series(), _series(0, start=2, name="B")])
+    data = pl.concat([_series("cycle"), _series("flat", start=2, name="B")])
     options = _options()
     assert not fit_polars(data, **options).differences
     panel = pl.concat([data, _series(start=1, name="C")])
+    # Two of three want a difference. The season wins the tie between lags.
+    assert fit_polars(panel, **options).differences == (4,)
+    panel = pl.concat([panel, _series(name="D"), _series(name="E")])
     prepared = preprocess_polars(panel.lazy(), **options)
-    assert prepared.differences == (4,)
+    assert prepared.differences == (1,)
     assert (
         prepared.fit().predict().equals(fit_polars(panel, **options).predict())
     )
@@ -82,17 +93,19 @@ def test_release_and_refit():
 
 def test_save_update_transfer(tmp_path):
     """Persist the actual lags and retain them on different series."""
-    fit = fit_polars(_series(2), **_options())
+    fit = fit_polars(_series("cycle"), **_options())
     path = tmp_path / "forecast.falak"
     fit.save(path)
     loaded = load_polars(path)
-    assert loaded.differences == (4, 1)
+    assert loaded.differences == (4,)
     for model in (fit, loaded):
-        model.update(_series(2, start=24, stop=26))
-        moved = model.transfer(_series(0, stop=26, name="C"))
-        assert moved.differences == (4, 1)
+        model.update(_series("cycle", start=24, stop=26))
+        moved = model.transfer(_series("flat", stop=26, name="C"))
+        assert moved.differences == (4,)
     assert fit.predict().equals(loaded.predict())
-    np.testing.assert_allclose(loaded.predict()["prediction"], [729.0, 841.0])
+    np.testing.assert_allclose(
+        loaded.predict()["prediction"], _level("cycle", np.array([26, 28]))
+    )
 
 
 def test_short_history():

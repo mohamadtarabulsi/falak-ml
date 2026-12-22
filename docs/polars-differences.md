@@ -36,17 +36,23 @@ print(result.future)
 1. Take the training history up to the forecast origin, applying
    `max_history` if set. Only values released strictly before that origin
    qualify. Any gaps among these targets make the fit skip differencing.
-2. Apply any log or Box-Cox transform. Try the seasonal lag first if
-   `season_length` exceeds one, then try lag one. Each trial needs at least
-   eight observations and three full lag lengths per series at that stage.
-3. Keep a lag if it reduces population variance by more than half for a
-   strict majority of series. Each series gets one vote. Run the next
-   trial on the result. Apply scaling last if requested.
+2. Apply any log or Box-Cox transform. For each series compare two ways to
+   guess the values of the next season: repeat last season, or repeat the
+   latest value. The better one names the lag, `season_length` or one. The
+   season needs three full cycles in every series, lag one needs eight rows.
+3. A series votes for its lag if the changes have less than half the variance
+   of the levels, and against differencing otherwise. Falak differences the
+   panel if a strict majority wants to, by the lag with more votes. A tie goes
+   to the season. Apply scaling last if requested.
 
-This heuristic can miss seasonal patterns on short or heterogeneous panels.
-Compare validation errors with explicit lags or `differences=()` to judge
-whether it helps. Forecasts and scores use original target units. Sparse
-direct forecasts may train intermediate leads to invert differences.
+The rule never takes two differences. After a seasonal one, lags as model
+inputs already carry the recent level, and a second difference mostly adds
+noise. It can miss seasonal patterns on short or heterogeneous panels, and all
+series share one choice. [`forecast.transform`](transforms.md) chooses for each
+series by itself. Compare validation errors with explicit lags or
+`differences=()` to judge whether it helps. Forecasts and scores use original
+target units. Sparse direct forecasts may train intermediate leads to invert
+differences.
 
 Inspect `differences` on the prepared data or fitted model. Skipped refits,
 updates, transfer, subsets and saved models retain that sequence. If the
