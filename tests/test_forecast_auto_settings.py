@@ -27,6 +27,7 @@ _VALUES = {
     "max_gap": 0,
     "cut_gaps": True,
     "keep_ended": False,
+    "skip_closed": True,
     "min_history": 0,
     "metric": "mae",
     "season": 7,

@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 
 from falak_ml.forecast import _auto_engine as engine
+from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_history
 from falak_ml.forecast import _auto_inputs
 from falak_ml.forecast import _auto_table
@@ -183,6 +184,7 @@ def history(plan: Plan, data: pd.DataFrame, published: bool) -> pd.DataFrame:
     elif published:
         reason += ", and a pretrained model has no use for them"
     keep = plan.put("keep_ended", bool(ended.any()) and not published, reason)
+    plan.put("skip_closed", True, "a closed day needs no forecast")
     return _auto_history.stopped(data, freq, plan.values["max_gap"], keep)[0]
 
 
@@ -257,15 +259,19 @@ def tests(plan: Plan, data: pd.DataFrame) -> None:
 
 
 def inputs(
-    plan: Plan, data: pd.DataFrame, skipped: dict[str, str]
+    plan: Plan,
+    source: pd.DataFrame,
+    data: pd.DataFrame,
+    skipped: dict[str, str],
 ) -> dict[str, str]:
     """Sorts the extra columns and returns the reasons for unused ones."""
     data = data.drop(columns=list(skipped))
     last = data.loc[data["y"].notna(), "ds"].max()
-    freq = plan.values["freq"]
-    dates = _auto_inputs.ahead(last, freq, plan.values["horizon"])
-    going = _auto_history.going(data, freq, plan.values["max_gap"])
-    found = _auto_inputs.sort(data, last, dates, going)
+    names = ("freq", "horizon", "max_gap", "skip_closed")
+    ahead = _auto_dates.ahead(
+        source, data, **{name: plan.values[name] for name in names}
+    )
+    found = _auto_inputs.sort(data, last, ahead)
     reasons = {
         "known": "filled in for every future date",
         "past": "not filled in for future dates, so only the past counts. Add "

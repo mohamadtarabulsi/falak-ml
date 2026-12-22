@@ -7,8 +7,14 @@ import pytest
 
 from falak_ml.forecast import advanced, auto
 
-# Two quick models keep these runs short.
-_QUICK = {"preset": None, "models": ["seasonal", "ridge"], "trust": "none"}
+# Two quick models and few past dates keep these runs short.
+_QUICK = {
+    "preset": None,
+    "models": ["seasonal", "ridge"],
+    "trust": "none",
+    "windows": 2,
+    "calibration_windows": 4,
+}
 _FIRST = "2026-04-11"  # First of the seven dates to forecast.
 
 
@@ -74,6 +80,17 @@ def test_a_store_that_closed_for_good_needs_no_plan(planned):
     assert result.settings.known == ["Promo=yes"]
     assert set(result.forecast["Store"]) == {"north", "south"}
     _follows(result, data)
+
+
+def test_a_plan_may_leave_out_closed_days(settings):
+    data = _plan()
+    closed = data["Store"].eq("north") & data["Date"].dt.dayofweek.eq(6)
+    result = _run(data[~closed])
+    assert result.settings.known == ["Promo=yes"]
+    assert result.forecast.groupby("Store").size().tolist() == [6, 7]
+    _follows(result, data)
+    with pytest.raises(ValueError, match="north has no Promo on 2026-04-12"):
+        advanced(data[~closed], settings, skip_closed=False)
 
 
 def test_a_plan_that_ends_early_names_the_date_and_two_ways_on(settings):

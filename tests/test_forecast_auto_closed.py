@@ -5,12 +5,24 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from falak_ml.forecast import advanced, auto
+from falak_ml.assistant import _look
+from falak_ml.forecast import advanced, auto, clean_data
+from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _scaled_errors
 
-# Two quick models keep these runs short.
-_QUICK = {"preset": None, "models": ["seasonal", "ridge"], "trust": "none"}
+# Two quick models and few past dates keep these runs short.
+_QUICK = {
+    "preset": None,
+    "models": ["seasonal", "ridge"],
+    "trust": "none",
+    "windows": 2,
+    "calibration_windows": 4,
+}
 _SUNDAY = 6
+_NOTE = (
+    "usually no value on Sundays, so these days get no forecast. Set "
+    "skip_closed to false to include them"
+)
 
 
 def _sales(days=119, store="Center", size=100):
@@ -39,9 +51,10 @@ def _run(data, horizon="1 week", **change):
 @pytest.mark.parametrize("weekday", [3, 6])
 def test_a_step_without_any_real_value_still_gets_a_range(weekday):
     # Every past week starts on a Thursday, so one step never has a value.
-    result = _run(_without(_sales(), weekday))
+    result = _run(_without(_sales(), weekday), skip_closed=False)
     table = result.forecast.set_index(result.forecast["Date"].dt.dayofweek)
-    table = table.drop(index=weekday, errors="ignore")
+    assert table.loc[weekday, "low"] < table.loc[weekday, "high"]
+    table = table.drop(index=weekday)
     assert len(table) == 6
     truth = np.where(table.index == 5, 140, 100)
     assert np.abs(table["forecast"] - truth).max() < 3
@@ -122,3 +135,178 @@ def test_your_own_limit_for_gaps_decides_which_rows_count():
     filled = _run(data[~long], cut_gaps=False)
     assert filled.settings.max_gap == 12
     assert not any("starts on" in note for note in filled.notes)
+
+
+def _words(result):
+    """Joins the wrapped lines of the report."""
+    return " ".join(str(result).split())
+
+
+def test_a_closed_day_gets_no_forecast_and_a_note(tmp_path):
+    data = _without(_sales(), _SUNDAY)
+    result = _run(data)
+    table = result.forecast
+    # From Thursday to Wednesday, without the Sunday.
+    assert table["Date"].dt.dayofweek.tolist() == [3, 4, 5, 0, 1, 2]
+    assert table["forecast"].sum() == pytest.approx(640, rel=0.02)
+    assert (table["low"] < table["high"]).all()
+    text = _words(result)
+    assert text.startswith("Sales, 2026-04-30 to 2026-05-06, 1 series =")
+    assert f"Left out - There is {_NOTE}" in text
+    assert "have no value" not in text
+    folder = result.save(tmp_path / "run")
+    saved = pd.read_csv(folder / "forecast.csv", parse_dates=["Date"])
+    pd.testing.assert_frame_equal(saved, table.reset_index(drop=True))
+    again = advanced(data, folder / "settings.json")
+    pd.testing.assert_frame_equal(again.forecast, table)
+    # The report on the disk ends with another hint for the next step.
+    assert _NOTE in " ".join((folder / "report.txt").read_text().split())
+
+
+def test_each_shop_skips_only_its_own_closed_days():
+    shops = {
+        "Center": (_SUNDAY,),
+        "Dock": (_SUNDAY,),
+        "East": (0, 5),
+        "Harbor": (),
+    }
+    data = pd.concat(
+        _without(_sales(store=name, size=size), *days)
+        for size, (name, days) in zip((100, 200, 300, 400), shops.items())
+    )
+    result = _run(data, "2 weeks")
+    groups = result.forecast.groupby("Store")
+    assert groups.size().to_dict() == {
+        "Center": 12,
+        "Dock": 12,
+        "East": 10,
+        "Harbor": 14,
+    }
+    for name, days in shops.items():
+        found = set(groups.get_group(name)["Date"].dt.dayofweek)
+        assert found == {*range(7)} - {*days}
+    expected = [2 * 640, 2 * 1280, 2 * 1500, 2 * 2960]
+    np.testing.assert_allclose(groups["forecast"].sum(), expected, rtol=0.02)
+    assert ", 4 series" in str(result).splitlines()[0]
+    assert result.notes == (
+        "Center and Dock usually have no value on Sundays, so these days get "
+        "no forecast",
+        "East usually has no value on Mondays and Saturdays, so these days "
+        "get no forecast. Set skip_closed to false to include them",
+    )
+
+
+def test_a_closed_monday_among_weekdays():
+    result = _run(_without(_sales(), 0, 5, _SUNDAY))
+    assert result.settings.freq == "B"
+    assert result.forecast["Date"].dt.dayofweek.tolist() == [3, 4, 1, 2]
+
+
+def test_nothing_is_left_to_forecast():
+    data = _without(_sales(115), _SUNDAY)  # Ends on a Saturday.
+    with pytest.raises(ValueError, match="Pass a longer horizon, or set skip"):
+        _run(data, "1 day")
+    assert len(_run(data, "1 day", skip_closed=False).forecast) == 1
+
+
+def _shut(data):
+    """Names the closed weekdays of a single series."""
+    rows = data.rename(columns={"Date": "ds", "Sales": "y", "Store": "x"})
+    found = _auto_dates.closed(rows.assign(unique_id="a"), "D")
+    return [day for day, off in found.loc["a"].items() if off]
+
+
+def test_what_counts_as_closed():
+    data = _sales(200)
+    weekday, week = data["Date"].dt.dayofweek, np.arange(200) // 7
+    sunday = weekday.eq(_SUNDAY)
+    assert not _shut(data)
+    assert _shut(data[~sunday]) == [_SUNDAY]
+    # One special opening does not make a habit, and old ones say nothing.
+    assert _shut(data[~sunday | (week == 24)]) == [_SUNDAY]
+    assert _shut(data[~sunday | (week < 14)]) == [_SUNDAY]
+    # Nor does a day off, or a shop that opens every other Sunday.
+    assert not _shut(data[~sunday | (week % 2 == 0)])
+    assert _shut(data[~sunday & (week != 24)]) == [_SUNDAY]
+    # Four weeks are enough, and three could be holidays.
+    assert _shut(data[~sunday][:24]) == [_SUNDAY]
+    assert not _shut(data[~sunday][:18])
+    # A blank value is no value.
+    assert _shut(data.assign(Sales=data["Sales"].mask(sunday))) == [_SUNDAY]
+
+
+def test_a_new_shop_follows_the_others_only_if_they_agree():
+    closed = _without(_sales(), _SUNDAY)
+    new = closed[closed["Date"] > "2026-04-10"]
+    shops = {"Dock": closed, "East": closed, "New": new, "Sun": _sales()}
+
+    def shut(*names):
+        rows = pd.concat([shops[name].assign(unique_id=name) for name in names])
+        rows = rows.rename(columns={"Date": "ds", "Sales": "y"})
+        return _auto_dates.closed(rows, "D")[_SUNDAY].to_dict()
+
+    assert shut("New") == {"New": False}
+    assert shut("Dock", "East", "New") == {"Dock": 1, "East": 1, "New": 1}
+    assert shut("Dock", "New", "Sun") == {"Dock": 1, "New": 0, "Sun": 0}
+
+
+def test_days_that_are_missing_by_chance_are_not_closed():
+    rng = np.random.default_rng(0)
+    dates = np.tile(pd.date_range("2026-01-01", periods=84), 500)
+    names = np.repeat(np.arange(500).astype(str), 84)
+    rows = pd.DataFrame({"unique_id": names, "ds": dates, "y": 1.0})
+    for share, most in ((0.1, 0), (0.3, 2), (0.6, 10)):
+        kept = rows[rng.random(len(rows)) > share]
+        found = _auto_dates.closed(kept, "D")
+        assert found.any(axis=1).sum() <= most
+
+
+def test_missing_days_are_counted_in_a_look_and_in_the_report(tmp_path):
+    data = pd.concat([_without(_sales(), _SUNDAY), _sales(store="Harbor")])
+    rng = np.random.default_rng(1)
+    center = data["Store"].eq("Center").to_numpy()
+    gone = np.r_[
+        rng.choice(np.flatnonzero(center)[1:-1], 3, replace=False),
+        rng.choice(np.flatnonzero(~center)[1:-1], 5, replace=False),
+    ]
+    kept = np.ones(len(data), dtype=bool)
+    kept[gone] = False
+    path = tmp_path / "shops.csv"
+    data[kept].to_csv(path, index=False)
+    # Center has 17 Sundays in 119 days, which do not count as missing.
+    line = "8 of 221 days in 2 series have no value, 5 of them in Harbor"
+    look = _look.look(str(path), None, None)["from_file"]["report"]
+    assert f"\n{line}.\nCenter usually has no value on Sundays" in look
+    text = _words(_run(data[kept]))
+    assert f"Please check - {line}" in text
+
+
+@pytest.mark.parametrize(
+    ("freq", "text"),
+    [
+        ("D", "2 of 40 days have no value"),
+        ("h", "2 of 40 hours have no value"),
+        ("W-WED", "2 of 40 weeks have no value"),
+        ("ME", "2 of 40 months have no value"),
+        ("15min", "2 of 40 periods have no value"),
+        (1, "2 of 40 periods have no value"),
+    ],
+)
+def test_missing_periods_have_a_name(freq, text):
+    dates = np.arange(1, 41)
+    if freq != 1:
+        dates = pd.date_range("2022-01-01", periods=40, freq=freq)
+    values = np.arange(40) % 9 + 5.0
+    rows = pd.DataFrame({"unique_id": "a", "ds": dates, "y": values})
+    # A repaired value has a line of its own.
+    rows.loc[30, "y"] = -999
+
+    def absent(*places):
+        clean = clean_data(rows.drop(index=[*places]), freq=freq)
+        assert clean.data["y"].isna().sum() == 1
+        assert not _auto_dates.closed(clean.data, freq).any(axis=None)
+        return _auto_dates.absent(clean, None)
+
+    assert not absent()
+    assert absent(7, 20) == [text]
+    assert absent(7) == [text.replace("2 of", "1 of").replace("have", "has")]

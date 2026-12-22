@@ -31,13 +31,14 @@ class AutoResult:
 
     Attributes:
         forecast: One row per series and date with forecast, low and high,
-            under the column names of the source.
+            under the column names of the source. Weekdays on which a series
+            is closed have no row.
         settings: Every setting. Save, edit and pass them to advanced.
         choices: The same settings as a table, with the reason for each.
         clean: The repaired rows, and a list of every change.
         trust: Checks for leaks, luck and bad ranges, if they ran.
         predictor: The trained models, ready to save or update.
-        notes: Rows and columns that were left out.
+        notes: Rows, dates and columns that were left out.
         prepared: The rows used for training, the known inputs of the dates to
             forecast and the column names of the source.
     """
@@ -193,7 +194,7 @@ def _choose(
     )
     history = _auto_plan.history(plan, clean.data, pretrained)
     _auto_plan.tests(plan, history)
-    skipped = _auto_plan.inputs(plan, history, skipped)
+    skipped = _auto_plan.inputs(plan, clean.data, history, skipped)
     slower = _auto_plan.models(plan, history, quality, pretrained)
     settings = plan.settings()
     prepared = engine.prepare(source, settings)

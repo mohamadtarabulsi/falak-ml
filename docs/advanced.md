@@ -51,6 +51,7 @@ Nothing is decided for you here. Still open:
   max_gap: Most missing periods in a row to fill in training
   cut_gaps: Whether to use only the rows after a longer gap, or else stop
   keep_ended: Whether to learn from series that stopped, or else leave them out
+  skip_closed: Whether to leave out weekdays on which a series usually has no value
   min_history: Rows that a series needs to join training
   metric: Error that ranks the models
   season: Rows per season, such as 7 for daily data
@@ -77,9 +78,9 @@ settings = {
     "fix": [],
     "known": ["Promotion"], "past": [], "static": [], "categorical": [],
     "flags": {}, "max_gap": 0, "cut_gaps": False, "keep_ended": False,
-    "min_history": 0, "metric": "mae", "season": 7, "preset": None,
-    "models": ["seasonal", "ridge"], "weights": {}, "windows": 4,
-    "calibration_windows": 4, "level": 0.8, "lowest": 0.0,
+    "skip_closed": True, "min_history": 0, "metric": "mae", "season": 7,
+    "preset": None, "models": ["seasonal", "ridge"], "weights": {},
+    "windows": 4, "calibration_windows": 4, "level": 0.8, "lowest": 0.0,
     "time_limit": None, "trust": "none",
 }
 result = forecast.advanced(sales, settings)
@@ -100,6 +101,10 @@ print(result.forecast.round(1).to_string(index=False))
 `models` takes any name from the [model catalog](forecast-catalog.md), and
 `preset` adds a whole [set of models](predictor-quality.md). `weights` fixes
 your own mix, such as `{"ridge": 0.7, "seasonal": 0.3}`.
+
+`skip_closed` is for shops that close on some weekdays. If a series had almost no
+value on Sundays in its last 12 weeks, its Sundays get no forecast, and the
+report says so. Set it to `False` to forecast every date.
 
 ## Leaks still raise a warning
 

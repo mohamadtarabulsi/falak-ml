@@ -6,6 +6,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_history
 from falak_ml.forecast import _auto_inputs
 from falak_ml.forecast import _auto_table
@@ -25,14 +26,16 @@ class Prepared:
 
     Attributes:
         history: Rows with a target.
-        future: Known inputs of the dates to forecast, if there are any.
+        future: Known inputs of the dates ahead, if there are any.
+        ahead: Series and dates to forecast.
         clean: Record of the repairs.
         names: Column names of the source.
-        notes: Rows that were set aside.
+        notes: Rows and dates that were set aside.
     """
 
     history: pd.DataFrame
     future: pd.DataFrame | None
+    ahead: _auto_dates.Ahead
     clean: cleaning.CleanData
     names: _auto_table.Names
     notes: list[str]
@@ -65,10 +68,18 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
     table, ended = _auto_history.stopped(
         table, settings.freq, settings.max_gap, settings.keep_ended
     )
-    notes += ended
+    ahead = _auto_dates.ahead(
+        result.data,
+        table,
+        freq=settings.freq,
+        horizon=settings.horizon,
+        max_gap=settings.max_gap,
+        skip_closed=settings.skip_closed,
+    )
+    notes += [*ended, *ahead.notes]
     last = table.loc[table["y"].notna(), "ds"].max()
-    history, future = _auto_inputs.prepare(table, settings, last)
-    return Prepared(history, future, result, names, notes)
+    history, future = _auto_inputs.prepare(table, settings, last, ahead)
+    return Prepared(history, future, ahead, result, names, notes)
 
 
 def declare(settings: Settings) -> predictors.Predictor:
@@ -144,6 +155,7 @@ def forecast(
     else:
         rows = fitted.predict(prepared.future)
         rows = rows.assign(lower=np.nan, upper=np.nan)
+    rows = rows.merge(prepared.ahead.wanted, on=["unique_id", "ds"])
     rows = rows[["unique_id", "ds", "prediction", "lower", "upper"]]
     rows = rows.rename(
         columns={"prediction": "forecast", "lower": "low", "upper": "high"}

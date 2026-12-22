@@ -6,7 +6,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast import _auto_history
+from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast._cleaning_work import day
@@ -39,14 +39,6 @@ class Inputs:
     skipped: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
-def ahead(last, freq: str | int, horizon: int) -> pd.Index:
-    """Returns the dates to forecast."""
-    if isinstance(freq, int):
-        return pd.Index(last + freq * np.arange(1, horizon + 1))
-    offset = _frequencies.rule(freq)
-    return pd.date_range(last, periods=horizon + 1, freq=offset)[1:]
-
-
 def _useless(values: pd.Series, number: bool) -> str:
     """Explains why a column cannot serve as an input."""
     if number and words(values.name)[-1:] in _CODES:
@@ -73,28 +65,21 @@ def _constant(history: pd.DataFrame) -> set[str]:
     return set(counts.index[counts == 1])
 
 
-def _ahead(data: pd.DataFrame, going: pd.Index, dates: pd.Index):
-    """Returns the rows to forecast by date, blank where the table has none."""
-    keys = pd.MultiIndex.from_product([dates, going], names=["ds", "unique_id"])
-    return keys.to_frame(index=False).merge(data, "left", ["ds", "unique_id"])
-
-
-def sort(data: pd.DataFrame, last, dates: pd.Index, going: pd.Index) -> Inputs:
+def sort(data: pd.DataFrame, last, ahead: _auto_dates.Ahead) -> Inputs:
     """Assigns a role to every column besides the keys and the target.
 
     A column counts as known ahead only if the table already holds its value
-    for every future date of the series that go on. Otherwise the model may
-    use what was observed up to each forecast date.
+    for every date to forecast. Otherwise the model may use what was observed
+    up to each forecast date.
 
     Args:
         data: Cleaned rows, including future ones without a target.
         last: Last date with a target.
-        dates: Dates to forecast.
-        going: Series to forecast.
+        ahead: Series and dates to forecast.
     """
     found = Inputs()
     history = data[data["ds"] <= last]
-    future = _ahead(data, going, dates)
+    future = ahead.wanted.merge(data, "left")
     constant = _constant(history)
     for name in data.columns.difference(_KEYS, sort=False):
         values, number = history[name], _is_number(history[name])
@@ -141,33 +126,31 @@ def _known_at(ds: pd.Series, freq: str | int, horizon: int) -> pd.Series:
     return pd.Series(every[calendar.places(ds, freq)], ds.index)
 
 
-def _check_plan(rows: pd.DataFrame, settings, dates: pd.Index) -> None:
-    """Explains a known input that ends before the forecast does.
-
-    Args:
-        rows: Rows to forecast by date, blank where the table has none.
-        settings: Settings with the known inputs.
-        dates: Dates to forecast.
-    """
-    blank = rows[settings.known].isna()
+def _check_plan(
+    data: pd.DataFrame, known: list[str], ahead: _auto_dates.Ahead
+) -> None:
+    """Explains a known input that ends before the forecast does."""
+    rows = ahead.wanted.merge(data, "left")
+    blank = rows[known].isna()
     if not blank.any(axis=None):
         return
     place = blank.any(axis=1).idxmax()
-    known = blank.columns[blank.loc[place]][0]
+    first = blank.columns[blank.loc[place]][0]
     series, date = rows.loc[place, ["unique_id", "ds"]]
     # A text column has one input per word, such as color=red.
-    name = known.split("=")[0]
+    name = first.split("=")[0]
     several = rows["unique_id"].nunique() > 1
     who = f"{series} has no {name}" if several else "it has no value"
-    ready = dates.get_loc(date)
+    ready = ahead.dates.get_loc(date)
     other = (
         f"ask for a horizon of at most {ready}"
         if ready
-        else f"take {known!r} out of the setting known to forecast without it"
+        else f"take {first!r} out of the setting known to forecast without it"
     )
+    end = day(rows["ds"].iloc[-1])
     raise ValueError(
         f"{name} is an input known ahead, but {who} on {day(date)}. "
-        f"Fill it in up to {day(dates[-1])}, or {other}"
+        f"Fill it in up to {end}, or {other}"
     )
 
 
@@ -178,17 +161,20 @@ def _calendar(first, last, freq: str | int) -> pd.Index:
     return pd.date_range(first, last, freq=_frequencies.rule(freq))
 
 
-def _complete(data: pd.DataFrame, going: pd.Index, dates: pd.Index, settings):
+def _complete(
+    data: pd.DataFrame, ahead: _auto_dates.Ahead, settings
+) -> pd.DataFrame:
     """Gives every date a row, so that its inputs can be filled.
 
     Series that go on reach the last date to forecast. The others end with
     their own history.
     """
-    wanted = data["unique_id"].isin(going) | (data["ds"] < dates[0])
-    wanted &= data["ds"] <= dates[-1]
-    data = data[wanted].reset_index(drop=True)
-    every = _calendar(data["ds"].min(), dates[-1], settings.freq)
+    begin, end = ahead.dates[[0, -1]]
+    used = data["unique_id"].isin(ahead.going) | (data["ds"] < begin)
+    data = data[used & (data["ds"] <= end)].reset_index(drop=True)
+    every = _calendar(data["ds"].min(), end, settings.freq)
     spans = data.groupby("unique_id")["ds"].agg(["min", "max"])
+    spans.loc[ahead.going, "max"] = end
     first = every.get_indexer(spans["min"])
     sizes = every.get_indexer(spans["max"]) - first + 1
     ends = np.cumsum(sizes)
@@ -209,7 +195,7 @@ def _complete(data: pd.DataFrame, going: pd.Index, dates: pd.Index, settings):
 
 
 def prepare(
-    data: pd.DataFrame, settings, last
+    data: pd.DataFrame, settings, last, ahead: _auto_dates.Ahead
 ) -> tuple[pd.DataFrame, pd.DataFrame | None]:
     """Splits the table at the last target and fills blank inputs.
 
@@ -220,6 +206,7 @@ def prepare(
         data: Cleaned rows sorted by series and date.
         settings: Settings with the role of each column.
         last: Last date with a target.
+        ahead: Series and dates to forecast.
 
     Returns:
         The history, and the known inputs of the dates to forecast.
@@ -228,11 +215,9 @@ def prepare(
         ValueError: If a known input ends too early.
     """
     data = _flag(data, settings.flags)
-    freq, dates = settings.freq, ahead(last, settings.freq, settings.horizon)
     if settings.known:
-        going = _auto_history.going(data, freq, settings.max_gap)
-        _check_plan(_ahead(data, going, dates), settings, dates)
-        data = _complete(data, going, dates, settings)
+        _check_plan(data, settings.known, ahead)
+        data = _complete(data, ahead, settings)
     numbers = [*settings.known, *settings.past, *settings.static]
     used = [*numbers, *settings.categorical]
     data[numbers] = data[numbers].astype(float)
@@ -246,10 +231,12 @@ def prepare(
         keep.append("available_at")
     if settings.known:
         if "known_at" not in data:
-            data["known_at"] = _known_at(data["ds"], freq, settings.horizon)
+            data["known_at"] = _known_at(
+                data["ds"], settings.freq, settings.horizon
+            )
         keep.append("known_at")
     history = data.loc[data["ds"] <= last, keep]
     if not settings.known:
         return history, None
     columns = ["unique_id", "ds", "known_at", *settings.known]
-    return history, data.loc[data["ds"].isin(dates), columns]
+    return history, data.loc[data["ds"].isin(ahead.dates), columns]

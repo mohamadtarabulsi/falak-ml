@@ -91,6 +91,9 @@ class Settings:
     keep_ended: bool = _said(
         "Whether to learn from series that stopped, or else leave them out"
     )
+    skip_closed: bool = _said(
+        "Whether to leave out weekdays on which a series usually has no value"
+    )
     min_history: int = _said("Rows that a series needs to join training")
     metric: str = _said("Error that ranks the models")
     season: int = _said("Rows per season, such as 7 for daily data")

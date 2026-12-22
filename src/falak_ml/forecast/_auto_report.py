@@ -6,6 +6,7 @@ import textwrap
 
 import pandas as pd
 
+from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _trust_checks as checks
 from falak_ml.forecast._cleaning_work import day
 from falak_ml.forecast._column_roles import many
@@ -182,6 +183,14 @@ def _lean(result) -> list[str]:
     return []
 
 
+def _gaps(result) -> list[str]:
+    """Counts the periods without a value, besides closed weekdays."""
+    clean, shut = result.clean, None
+    if result.settings.skip_closed:
+        shut = _auto_dates.closed(clean.data, clean.freq)
+    return _auto_dates.absent(clean, shut)
+
+
 def _doubts(result) -> list[str]:
     """Collects everything that needs a look."""
     found = result.clean.findings
@@ -190,7 +199,7 @@ def _doubts(result) -> list[str]:
         bad = result.trust.table
         bad = bad[bad["status"] == checks.FAIL]
         lines += [f"{row.check}? No. {row.finding}" for row in bad.itertuples()]
-    lines += _lean(result)
+    lines += [*_gaps(result), *_lean(result)]
     if not result.settings.calibration_windows:
         lines.append("The history is too short for a range around the forecast")
     return lines
@@ -229,7 +238,8 @@ def write(result, step: str | None = None) -> str:
     chosen, table = result.settings, result.forecast
     name = chosen.target if isinstance(chosen.target, str) else "Forecast"
     dates = table[chosen.date if isinstance(chosen.date, str) else "date"]
-    count = len(table) // chosen.horizon
+    # The last columns are the date, the forecast and its range.
+    count = max(1, (~table.iloc[:, :-4].duplicated()).sum())
     title = (
         f"{name}, {day(dates.min())} to {day(dates.max())}, "
         f"{count:,} series"
