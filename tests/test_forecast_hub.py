@@ -116,6 +116,30 @@ def test_gaps_reach_the_model_as_missing_values(provider):
     assert seen and not any(seen)
 
 
+def test_one_copy_of_the_weights(monkeypatch):
+    """A median and a quantile recipe load the same checkpoint once."""
+    torch = pytest.importorskip("torch")
+    loads = []
+
+    def load(_, checkpoint, *args, **options):
+        del args, options
+        loads.append(checkpoint)
+        return "Chronos3Pipeline", _Provider()
+
+    monkeypatch.setattr(_chronos_source, "dependencies", lambda: (None, torch))
+    monkeypatch.setattr(_chronos_source, "load", load)
+    history = _rows(a=30)
+    future = pd.DataFrame({"unique_id": ["a"], "ds": ["2025-01-31"]})
+    future["ds"] = pd.to_datetime(future["ds"])
+    recipes = [
+        forecast.hub_model("chronos", _ID, quantiles=quantiles)
+        for quantiles in (None, (0.1, 0.9))
+    ]
+    for recipe in recipes:
+        recipe(history, future, freq="D")
+    assert loads == [_ID]
+
+
 def test_average_of_both_passes(provider):
     """Averages separate and shared forecasts. One series needs one pass."""
     model = forecast.hub_model("chronos", _ID, cross_learning="both")

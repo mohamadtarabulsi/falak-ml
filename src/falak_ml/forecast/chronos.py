@@ -16,6 +16,7 @@ from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _chronos_rounds
 from falak_ml.forecast import _chronos_source
+from falak_ml.forecast import _pretrained_weights
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
 
@@ -88,6 +89,29 @@ def _observed(history: pd.DataFrame, targets: np.ndarray) -> np.ndarray:
     rows = history[["unique_id", "ds"]].assign(filled=filled)
     grid = rows.pivot(index="unique_id", columns="ds", values="filled")
     return np.where(grid.eq(True).to_numpy(), np.nan, targets)
+
+
+def _devices(torch: Any, device: str) -> list[int]:
+    """Lists the GPU whose random state a call must leave unchanged."""
+    return [torch.cuda.current_device()] if device == "cuda" else []
+
+
+def _load(
+    checkpoint: str | pathlib.Path,
+    revision: str | None,
+    device: str,
+    *,
+    fast: bool,
+) -> tuple[str, Any]:
+    """Loads a pipeline, in 16 bits if the caller and processor allow it."""
+    provider, torch = _chronos_source.dependencies()
+    options = {}
+    if fast and _chronos_source.half_precision(torch, device):
+        options["dtype"] = torch.bfloat16
+    with _RNG_LOCK, torch.random.fork_rng(devices=_devices(torch, device)):
+        return _chronos_source.load(
+            provider, checkpoint, revision, device, **options
+        )
 
 
 def _daily(freq: str) -> bool:
@@ -251,20 +275,11 @@ def chronos_quantiles(
     if not isinstance(fast, bool):
         raise ValueError("fast must be boolean.")
 
-    @functools.cache
-    def load() -> tuple[str, Any]:
-        provider, torch = _chronos_source.dependencies()
-        options = {}
-        if fast and _chronos_source.half_precision(torch, device):
-            options["dtype"] = torch.bfloat16
-        return _chronos_source.load(
-            provider, checkpoint, revision, device, **options
-        )
-
-    @functools.cache
-    def check_length(steps: int) -> None:
-        # A backtest repeats the horizon, so warn once per forecaster.
-        _chronos_rounds.warn(steps, load()[1].model_prediction_length)
+    load = _pretrained_weights.Weights(
+        functools.partial(_load, checkpoint, revision, device, fast=fast)
+    )
+    # A backtest repeats the horizon, so warn once per forecaster.
+    warned: set[int] = set()
 
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
@@ -282,10 +297,14 @@ def chronos_quantiles(
         _, torch = _chronos_source.dependencies()
         if device == "cuda" and not torch.cuda.is_available():
             raise ValueError("CUDA is unavailable. Select device='cpu'.")
-        devices = [torch.cuda.current_device()] if device == "cuda" else []
+        family, pipeline = load()
+        if panel.horizon not in warned:
+            warned.add(panel.horizon)
+            _chronos_rounds.warn(
+                panel.horizon, pipeline.model_prediction_length
+            )
+        devices = _devices(torch, device)
         with _RNG_LOCK, torch.random.fork_rng(devices=devices):
-            family, pipeline = load()
-            check_length(panel.horizon)
             torch.default_generator.manual_seed(seed)
             if devices:
                 torch.cuda.manual_seed(seed)

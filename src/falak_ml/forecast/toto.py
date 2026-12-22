@@ -15,10 +15,14 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _checkpoint_forecast
+from falak_ml.forecast import _pretrained_weights
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _toto_context
 from falak_ml.forecast import _validation
 from falak_ml.forecast.chronos import _RNG_LOCK
+
+# The provider reuses a mutable decoding cache across long forecasts.
+_LOCK = threading.Lock()
 
 _DEFAULT = "Datadog/Toto-2.0-4m"
 REVISIONS = {
@@ -234,12 +238,9 @@ def toto_quantiles(
     if not isinstance(joint, bool) or not isinstance(covariates, bool):
         raise ValueError("joint and covariates must be booleans.")
 
-    # The provider reuses a mutable decoding cache across long forecasts.
-    lock = threading.Lock()
-
-    @functools.cache
-    def load() -> tuple[Any, Any]:
-        return _load(checkpoint, revision, device)
+    load = _pretrained_weights.Weights(
+        functools.partial(_load, checkpoint, revision, device)
+    )
 
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
@@ -250,7 +251,7 @@ def toto_quantiles(
         )
         if covariates and not panel.known.shape[-1]:
             raise ValueError("Expected at least one known covariate.")
-        with lock:
+        with _LOCK:
             torch, model = load()
             forecasts = _forecast(
                 torch,

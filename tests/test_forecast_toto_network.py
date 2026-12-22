@@ -233,6 +233,8 @@ def test_pinned_download_and_reuse(tmp_path, revision) -> None:
         pd.testing.assert_frame_equal(
             first, forecast(history, future, freq="D")
         )
+        # A recipe with other settings shares the weights.
+        toto.toto_quantiles(revision=revision)(history, future, freq="D")
     get.assert_called_once_with(
         repo_id="Datadog/Toto-2.0-4m",
         revision=revision or "8306a9801cf98c0f5ffe4b2dcc8f496e616d84d9",
