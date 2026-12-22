@@ -191,6 +191,8 @@
   does a real last row whose number happens to be the sum of the others.
 - A note asks about numbers such as `1.250 kg`, which can mean one or a
   thousand, and about another currency in the new rows.
+- Each of several long answers has its own column with its chance in
+  `predictions.csv`.
 
 ## 0.7.0
 

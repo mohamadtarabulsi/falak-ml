@@ -123,13 +123,33 @@ def _new(
     return rows, [*notes, note]
 
 
+def _short(labels: abc.Iterable[str]) -> list[str]:
+    """Shortens answers so that each still has a name of its own.
+
+    Long answers that begin alike also keep their ends, and get a number if
+    those are alike too.
+    """
+    names = [_words.plain(label, 60) for label in labels]
+    if len(set(names)) == len(names):
+        return names
+    whole = [_words.plain(label, 10_000) for label in labels]
+    names = [
+        text if len(text) <= 60 else f"{text[:30]}…{text[-29:]}"
+        for text in whole
+    ]
+    return [
+        name if names.count(name) == 1 else f"{name} ({place})"
+        for place, name in enumerate(names, start=1)
+    ]
+
+
 def _chances(
     predictor: tables.TablePredictor, rows: pd.DataFrame, point: pd.Series
 ) -> tuple[dict, tuple[str, str]]:
     """Names each chance by its answer, or says that it is of the prediction."""
     chances = predictor.predict_chances(rows)
     if chances.shape[1] <= _MOST_CHANCES:
-        names = [f"chance of {_words.plain(label, 60)}" for label in chances]
+        names = [f"chance of {name}" for name in _short(chances)]
         return dict(zip(names, chances.to_numpy().T)), _EACH
     # A rare class can be named although another one is likelier.
     places = np.arange(len(rows)), chances.columns.get_indexer(point)

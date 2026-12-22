@@ -53,6 +53,48 @@ def test_numbers_are_described_without_chances(tmp_path):
     assert "range" in found["files"]["predictions.csv"]
 
 
+_LONG = "The customer has asked for the contract to end by the last of the"
+
+
+@pytest.mark.parametrize(
+    "answers, shown",
+    [
+        (
+            [f"{_LONG} month", f"{_LONG} year", "Open"],
+            [
+                "by the last of the month",
+                "by the last of the year",
+                "Open",
+            ],
+        ),
+        # Even the ends can be the same.
+        (
+            [f"{_LONG} month, or {word} {_LONG}" for word in ("not", "yes")],
+            ["(1)", "(2)"],
+        ),
+    ],
+)
+def test_long_answers_have_a_chance_each(tmp_path, answers, shown):
+    rng = np.random.default_rng(3)
+    size = rng.integers(0, 10 * len(answers), 300)
+    noise = rng.integers(-3, 4, 300)
+    kinds = (size + noise).clip(0, 10 * len(answers) - 1) // 10
+    frame = pd.DataFrame({"Size": size, "Kind": np.array(answers)[kinds]})
+    frame.loc[250:, "Kind"] = ""
+    found = prediction_work.predict(tmp_path, frame, "Kind")
+    table = prediction_work.saved(found)
+    model = pathlib.Path(found["from_file"]["folder"]) / "model.falak"
+    predictor = tables.TablePredictor.load(model, trusted=True)
+    chances = predictor.predict_chances(table[["Size"]])
+    assert set(chances) == set(answers) and len(table.columns) == 2 + len(shown)
+    for label, end in zip(answers, shown):
+        place = 2 + list(chances).index(label)
+        np.testing.assert_allclose(table.iloc[:, place], chances[label])
+        name = table.columns[place]
+        assert name.startswith("chance of ") and len(name) <= 80
+        assert name.endswith(end)
+
+
 @pytest.mark.parametrize("count", [5, 6])
 def test_many_answers_share_one_column(tmp_path, count):
     """Its name says that it is the chance of the predicted answer."""
