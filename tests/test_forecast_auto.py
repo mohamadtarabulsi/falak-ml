@@ -190,6 +190,8 @@ def test_the_shortest_histories_say_how_much_is_needed(horizon):
     [
         ({"quality": "great"}, "quality accepts"),
         ({"change": {"levle": 0.9}}, r"Unknown settings \['levle'\]"),
+        ({"change": {"max_gap": None}}, "max_gap cannot be None. Most missing"),
+        ({"change": {"windows": "5"}}, "windows cannot be '5'. Past dates"),
         ({"change": {"level": "high"}}, "level cannot be"),
     ],
 )

@@ -20,7 +20,7 @@ from falak_ml.forecast import trust
 from falak_ml.forecast.cleaning import CleanData
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.predictor import Predictor
-from falak_ml.forecast.settings import read, Settings
+from falak_ml.forecast.settings import check, read, Settings
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -155,7 +155,8 @@ def auto(
         The forecast, a report, and all settings to repeat or edit the run.
 
     Raises:
-        ValueError: If the target is unclear or the history is too short.
+        ValueError: If the target is unclear, the history is too short or a
+            setting cannot hold its value.
     """
     if quality not in _auto_plan.PRESETS:
         choices = tuple(_auto_plan.PRESETS)
@@ -167,6 +168,7 @@ def auto(
             f"Unknown settings {sorted(unknown)}. Choose from "
             f"{list(Settings.__dataclass_fields__)}"
         )
+    check(change)
     if pretrained is None:
         pretrained = _pretrained_presets.available()
     given = {"target": target, "date": date, "series": series}

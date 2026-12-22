@@ -110,12 +110,7 @@ class Settings:
     trust: str = _said("Trust report: quick, full or none")
 
     def __post_init__(self) -> None:
-        for name, hint in typing.get_type_hints(type(self)).items():
-            value = getattr(self, name)
-            if not _fits(value, hint):
-                field = type(self).__dataclass_fields__[name]
-                said = field.metadata["help"]
-                raise ValueError(f"{name} cannot be {value!r}. {said}")
+        check(vars(self))
 
     def save(self, path: str | os.PathLike[str]) -> None:
         """Writes a JSON file with one line per setting.
@@ -145,6 +140,15 @@ class Settings:
         if not isinstance(body, dict) or body.pop("version", 1) != _VERSION:
             raise ValueError(f"{path} does not hold settings of version 1")
         return read(body)
+
+
+def check(values: abc.Mapping[str, Any]) -> None:
+    """Explains a value of the wrong type."""
+    hints = typing.get_type_hints(Settings)
+    for name, value in values.items():
+        if not _fits(value, hints[name]):
+            said = Settings.__dataclass_fields__[name].metadata["help"]
+            raise ValueError(f"{name} cannot be {value!r}. {said}")
 
 
 def missing(values: abc.Mapping[str, Any]) -> str:
