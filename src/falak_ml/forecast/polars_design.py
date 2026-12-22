@@ -139,8 +139,7 @@ class Design:
         self, origin: int
     ) -> tuple[polars_state.State, abc.Iterator[tuple[int, pl.DataFrame]]]:
         """Prepare prediction state and released training rows as of origin."""
-        design = self
-        transformed = None
+        design, transformed = self, None
         if self.plan.targets.active:
             history = _history(self.plan, self.panel, origin)
             transformed = self.plan.transform(history, origin)
@@ -149,8 +148,10 @@ class Design:
         if self.features is None:
             features = _features(self.plan, design.panel, origin)
             design = dataclasses.replace(design, features=features)
+        # Rolling sums must start where they will after saving and opening.
+        issued = design.features if self.plan.width is None else None
         state = polars_state.state(
-            self.plan, self.panel, origin, design.features, transformed
+            self.plan, self.panel, origin, issued, transformed
         )
         return state, design.batches(origin)
 

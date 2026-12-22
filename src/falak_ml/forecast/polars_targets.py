@@ -81,8 +81,11 @@ def _stats(frame: pl.DataFrame, scale: str | bool) -> pl.DataFrame:
         center, spread = y.mean(), y.std(ddof=0)
     else:
         center, spread = engine.lit(0.0), engine.lit(1.0)
+    # Unsorted groups or split columns could change the last digit.
     stats = (
-        frame.group_by("unique_id")
+        frame.sort("unique_id", maintain_order=True)
+        .rechunk()
+        .group_by("unique_id")
         .agg(center=center, spread=spread)
         .sort("unique_id")
     )

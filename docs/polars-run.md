@@ -123,6 +123,7 @@ For offline use call `fitted.save("model.falak")` and reload with
 `restored = load_polars("model.falak")`. The archive contains
 prediction weights, transform settings, history and any attached plan.
 Call `restored.predict(plan)` or `restored.update(arrival)` as before.
+Its forecasts equal those of the model you saved, to the last digit.
 Supported estimators include Ridge, RandomForest and ExtraTrees regressors.
 Files are unencrypted. Keep them private. Checksums detect corruption only.
 
