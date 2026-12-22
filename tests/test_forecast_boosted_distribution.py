@@ -33,7 +33,7 @@ def _frames():
 
 
 def _options():
-    return dict(lags=(1,), windows=(), ewm=(), calendar=False)
+    return dict(lags=(1,), windows=(), ewm=(), calendar=False, scale=False)
 
 
 def _design(history, future, *, joint=True):
@@ -256,3 +256,42 @@ def test_native_delayed_origin_ignores_unreleased_outcomes(engine, joint):
     assert set(first.horizon) == ({1, 2, 3} if joint else {1, 3})
     assert not first.actual.equals(second.actual)
     pd.testing.assert_series_equal(first.prediction, second.prediction)
+
+
+@pytest.mark.parametrize(
+    "engine,kind",
+    [
+        ("catboost", "joint"),
+        ("catboost", "quantile"),
+        ("catboost", "gaussian"),
+        ("xgboost", "joint"),
+        ("xgboost", "quantile"),
+    ],
+)
+def test_units_of_one_series_do_not_change_the_others(engine, kind):
+    """Counting one store in thousands only rescales its own forecast."""
+    pytest.importorskip(engine)
+    rng = np.random.default_rng(31)
+    dates = pd.date_range("2024-01-01", periods=120)
+    frame = pd.DataFrame(
+        {
+            "unique_id": np.repeat(["a", "b", "c"], len(dates)),
+            "ds": np.tile(dates, 3),
+            "y": rng.normal(size=360) + np.tile(dates.dayofweek, 3),
+        }
+    )
+    settings = dict(engine=engine, rounds=15, depth=3)
+    if kind == "joint":
+        recipe = boosted_joint(**settings)
+    else:
+        recipe = boosted_quantiles(likelihood=kind, **settings)
+    last = frame["ds"] > dates[-4]
+    future = frame.loc[last, ["unique_id", "ds"]]
+    first = recipe(frame[~last], future, freq="D")
+    big = frame["unique_id"] == "b"
+    frame.loc[big, "y"] = frame["y"] * 1000 + 5000
+    second = recipe(frame[~last], future, freq="D")
+    expected = first["prediction"].where(
+        first["unique_id"] != "b", first["prediction"] * 1000 + 5000
+    )
+    np.testing.assert_allclose(second["prediction"], expected, rtol=1e-4)

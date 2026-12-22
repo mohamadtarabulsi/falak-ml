@@ -19,9 +19,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`auto_quantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L153) | Compares native quantiles and sampled paths on rolling origins. |
 | [`AutoQuantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L25) | Quantile selection evidence and recipe for subsequent forecast dates. |
 | [`baseline_quantiles`](../../src/falak_ml/forecast/baseline_quantiles.py#L58) | Build a fast marginal quantile benchmark for each series. |
-| [`boosted_joint`](../../src/falak_ml/forecast/boosted_distribution.py#L178) | Predicts all steps together with a native multi-output booster. |
-| [`boosted_quantiles`](../../src/falak_ml/forecast/boosted_distribution.py#L221) | Learns all quantiles or Gaussian parameters in a single native fit. |
-| [`boosted_samples`](../../src/falak_ml/forecast/boosted_distribution.py#L260) | Draws independent marginal samples using boosted_quantiles options. |
+| [`boosted_joint`](../../src/falak_ml/forecast/boosted_distribution.py#L183) | Predicts all steps together with a native multi-output booster. |
+| [`boosted_quantiles`](../../src/falak_ml/forecast/boosted_distribution.py#L230) | Learns all quantiles or Gaussian parameters in a single native fit. |
+| [`boosted_samples`](../../src/falak_ml/forecast/boosted_distribution.py#L269) | Draws independent marginal samples using boosted_quantiles options. |
 | [`calibrate_classification`](../../src/falak_ml/forecast/classification_calibration.py#L182) | Recalibrates model probabilities from released out-of-sample forecasts. |
 | [`calibrate_joint_intervals`](../../src/falak_ml/forecast/joint_intervals.py#L238) | Calibrates a simultaneous forecast region and draws empirical paths. |
 | [`ClassificationReplay`](../../src/falak_ml/forecast/classification_calibration.py#L22) | Contains released forecasts and comparable evaluations on those rows. |
@@ -32,7 +32,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ets_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L70) | Simulates conditional paths from the same fitted state as ets. |
 | [`exceedance_probabilities`](../../src/falak_ml/forecast/exceedance.py#L70) | Estimates strict exceedance probabilities and flags alarms. |
 | [`exceedance_scores`](../../src/falak_ml/forecast/exceedance.py#L135) | Scores threshold decisions against paired published observations. |
-| [`FittedBooster`](../../src/falak_ml/forecast/boosted_distribution.py#L275) | Reuses trained numeric trees with fresh lags and known covariates. |
+| [`FittedBooster`](../../src/falak_ml/forecast/boosted_distribution.py#L284) | Reuses trained numeric trees with fresh lags and known covariates. |
 | [`forest_quantiles`](../../src/falak_ml/forecast/forest_distribution.py#L275) | Estimates conditional quantiles from all labels sharing terminal leaves. |
 | [`forest_samples`](../../src/falak_ml/forecast/forest_distribution.py#L309) | Simulates paths from a one-step quantile regression forest. |
 | [`gaussian_quantiles`](../../src/falak_ml/forecast/gaussian_quantiles.py#L125) | Add validation-based Gaussian quantiles to point forecasts. |
@@ -89,10 +89,10 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`AutoQuantiles.save`](../../src/falak_ml/forecast/auto_quantiles.py#L82) | Writes native recipes, validation evidence and live predictions. |
 | [`AutoQuantiles.validation_predictions`](../../src/falak_ml/forecast/_quantile_evidence.py#L27) | Returns released rolling forecasts, including out-of-fold blends. |
 | [`AutoQuantiles.validation_scores`](../../src/falak_ml/forecast/_quantile_evidence.py#L35) | Rescores released validation rows by series, horizon or both. |
-| [`FittedBooster.distribution`](../../src/falak_ml/forecast/boosted_distribution.py#L313) | Returns updated conditional parameters for a marginal booster. |
-| [`FittedBooster.load`](../../src/falak_ml/forecast/boosted_distribution.py#L325) | Restores a model without importing the training engine. |
-| [`FittedBooster.predict`](../../src/falak_ml/forecast/boosted_distribution.py#L298) | Predicts on a complete future grid without refitting. |
-| [`FittedBooster.save`](../../src/falak_ml/forecast/boosted_distribution.py#L321) | Writes a bounded numeric archive without training examples. |
+| [`FittedBooster.distribution`](../../src/falak_ml/forecast/boosted_distribution.py#L323) | Returns updated conditional parameters for a marginal booster. |
+| [`FittedBooster.load`](../../src/falak_ml/forecast/boosted_distribution.py#L337) | Restores a model without importing the training engine. |
+| [`FittedBooster.predict`](../../src/falak_ml/forecast/boosted_distribution.py#L310) | Predicts on a complete future grid without refitting. |
+| [`FittedBooster.save`](../../src/falak_ml/forecast/boosted_distribution.py#L331) | Writes a bounded numeric archive without training examples. |
 | [`JointIntervals.scores`](../../src/falak_ml/forecast/joint_intervals.py#L30) | Compares raw and adjusted bands on identical, fully observed issues. |
 | [`NeuralDistribution.residuals`](../../src/falak_ml/forecast/neural_distribution.py#L36) | Compares historical medians using only outcomes released by as_of. |
 | [`NeuralDistribution.samples`](../../src/falak_ml/forecast/neural_distribution.py#L46) | Returns a combined table ready for distribution_scores. |

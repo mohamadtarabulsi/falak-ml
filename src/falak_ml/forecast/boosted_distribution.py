@@ -98,12 +98,17 @@ class _Joint:
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Fits one estimator with a complete target vector per origin."""
-        keys, design = outputs.prepare(
+        keys, design, units = outputs.prepare(
             self.model, history, future, freq, joint=True
         )
-        keys["prediction"] = outputs.predict(
-            self.options, design, "joint", ()
-        ).ravel()
+        raw = outputs.predict(self.options, design, "joint", ())
+        return self.decode(keys, units.restore(raw, "joint"))
+
+    def decode(self, keys, raw):
+        """Assigns one column per lead to the rows of the future grid."""
+        if not np.isfinite(raw).all():
+            raise ValueError("Nonfinite booster prediction")
+        keys["prediction"] = raw.ravel()
         return keys.sort_index()
 
 
@@ -121,13 +126,13 @@ class _Marginal:
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> BoostedDistribution:
         """Fits once on released history and returns all marginal parameters."""
-        keys, design = outputs.prepare(
+        keys, design, units = outputs.prepare(
             self.model, history, future, freq, joint=False
         )
         raw = outputs.predict(
             self.options, design, self.likelihood, self.levels
         )
-        return self.decode(keys, raw)
+        return self.decode(keys, units.restore(raw, self.likelihood))
 
     def decode(self, keys, raw):
         """Decodes raw distribution scores."""
@@ -186,6 +191,7 @@ def boosted_joint(
     windows: abc.Sequence[int] = (7,),
     ewm: abc.Sequence[float] = (0.3,),
     calendar: bool = True,
+    scale: bool = True,
 ) -> _Joint:
     """Predicts all steps together with a native multi-output booster.
 
@@ -199,6 +205,9 @@ def boosted_joint(
         windows: Window lengths for target rolling means and deviations.
         ewm: Smoothing factors for exponentially weighted target means.
         calendar: Whether to include target-date calendar features.
+        scale: Learn each series as its distance from its own average in units
+            of its own spread. Without this the largest series decide most
+            splits of a panel.
 
     Returns:
         A forecaster for run and backtest. Each training row requires all
@@ -209,7 +218,7 @@ def boosted_joint(
     options = Settings(engine, rounds, 1, depth, learning_rate, seed)
     model = regression(
         strategy="stacked",
-        scale=False,
+        scale=scale,
         lags=lags,
         windows=windows,
         ewm=ewm,
@@ -279,30 +288,31 @@ class FittedBooster:
     _recipe: _Joint | _Marginal
     _schema: Schema
     _trees: tuple[Forest, ...]
+    _units: outputs.Units
 
     def _raw(self, history, future):
         future = self._schema.align(history, future)
-        keys, query = outputs.query(
+        keys, query, units = outputs.query(
             self._recipe.model,
             history,
             future,
             self._schema.freq,
             joint=isinstance(self._recipe, _Joint),
+            fitted=self._units,
         )
         with np.errstate(over="ignore", invalid="ignore"):
             raw = np.column_stack([tree.predict(query) for tree in self._trees])
         if not np.isfinite(raw).all():
             raise ValueError("Nonfinite booster prediction")
-        return keys, raw
+        likelihood = getattr(self._recipe, "likelihood", "joint")
+        return keys, units.restore(raw, likelihood)
 
     def predict(
         self, history: pd.DataFrame, future: pd.DataFrame
     ) -> pd.DataFrame:
         """Predicts on a complete future grid without refitting."""
         if isinstance(self._recipe, _Joint):
-            keys, raw = self._raw(history, future)
-            keys["prediction"] = raw.ravel()
-            return keys.sort_index()
+            return self._recipe.decode(*self._raw(history, future))
         result = self.distribution(history, future)
         if self._recipe.draws is not None:
             return result.samples(
@@ -320,7 +330,9 @@ class FittedBooster:
 
     def save(self, path: str | Path) -> None:
         """Writes a bounded numeric archive without training examples."""
-        _boosted_archive.write(path, self._recipe, self._schema, self._trees)
+        _boosted_archive.write(
+            path, self._recipe, self._schema, self._trees, self._units
+        )
 
     @classmethod
     @_remote.reads
@@ -333,7 +345,7 @@ def _fit(recipe, history, horizon, freq, bridge):
     """Fits the same native objective and extracts numeric prediction tables."""
     schema, future = Schema.training(history, freq, horizon, bridge)
     count, width = _boosted_archive.dimensions(recipe, schema)
-    _, design = outputs.prepare(
+    _, design, units = outputs.prepare(
         recipe.model, history, future, freq, joint=isinstance(recipe, _Joint)
     )
     native = outputs.train(
@@ -343,4 +355,4 @@ def _fit(recipe, history, horizon, freq, bridge):
         getattr(recipe, "levels", ()),
     )
     trees = _boosted_trees.convert(native, recipe.options.engine, count, width)
-    return FittedBooster(recipe, schema, trees)
+    return FittedBooster(recipe, schema, trees, units)

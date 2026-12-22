@@ -114,6 +114,10 @@
 - `regression_backtest` with `refit=False` or `refit=k` forecasts all dates
   between two fits together: 1,800 hourly dates take 0.4 instead of 18.7
   seconds.
+- `boosted_joint`, `boosted_quantiles` and `boosted_samples` learn each series
+  at its own scale. The error of their quantiles falls by 60% on 60 hourly
+  series and by 5% to 18% on 80 daily ones. `scale=False` keeps the old
+  behavior, and saved files load as before.
 
 ## 0.6.0
 

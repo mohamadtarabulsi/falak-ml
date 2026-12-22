@@ -97,7 +97,8 @@ def _fixture(horizon=1, bridge=0):
     schema = Schema(
         ("promo", "price"), pd.Timestamp("2022-02-18"), "D", horizon, bridge
     )
-    data = _boosted_archive.metadata(boosted_joint(rounds=1, depth=1), schema)
+    recipe = boosted_joint(rounds=1, depth=1, scale=False)
+    data = _boosted_archive.metadata(recipe, schema)
     data["trees"] = [
         {"offset": 0.5, "nodes": _nodes([[-1, index, 0]])}
         for index in range(horizon)
@@ -143,6 +144,66 @@ def test_publication_bridge_and_schema(tmp_path):
             ),
             future,
         )
+
+
+@pytest.mark.parametrize("engine", ["catboost", "xgboost"])
+def test_saved_levels_outlast_the_fitting_history(engine, tmp_path):
+    """Known series keep their level. A new one uses its own history."""
+    pytest.importorskip(engine)
+    history, future = _panel(2)
+    history["y"] = history["y"] * 10 + 100
+    fitted = boosted_quantiles(engine=engine, rounds=9, depth=3).fit(
+        history, horizon=2
+    )
+    fitted.save(tmp_path / "trees.json")
+    restored = FittedBooster.load(tmp_path / "trees.json")
+    expected = fitted.predict(history, future)
+    pd.testing.assert_frame_equal(restored.predict(history, future), expected)
+    # Eight days hold every lag but say little about the usual level.
+    recent = history.groupby("unique_id").tail(8)
+    short = restored.predict(recent, future)
+    np.testing.assert_allclose(short.prediction, expected.prediction, 1e-6)
+    scaled = history.assign(y=history["y"] * 50 - 7)
+    renamed = {"unique_id": {"a": "x", "b": "y"}}
+    other = restored.predict(scaled.replace(renamed), future.replace(renamed))
+    np.testing.assert_allclose(
+        other.prediction, expected.prediction * 50 - 7, 1e-6
+    )
+
+
+def test_older_files_keep_their_raw_targets(tmp_path):
+    history, future = _panel()
+    data = _fixture()
+    del data["settings"]["scale"]
+    result = _load(tmp_path, data).predict(history, future)
+    np.testing.assert_array_equal(result.prediction, [0.5, 0.5])
+
+
+@pytest.mark.parametrize(
+    "units",
+    [
+        None,
+        [],
+        {"ids": ["a"], "center": [0.0]},
+        {"ids": ["a"], "center": [0.0], "scale": [0.0]},
+        {"ids": ["a"], "center": [0.0], "scale": [np.inf]},
+        {"ids": ["a", "a"], "center": [0.0, 0.0], "scale": [1.0, 1.0]},
+        {"ids": [None], "center": [0.0], "scale": [1.0]},
+        {"ids": ["a"], "center": ["b"], "scale": [1.0]},
+    ],
+)
+def test_scaled_files_need_valid_levels(tmp_path, units):
+    data = _fixture()
+    data["settings"]["scale"] = True
+    with pytest.raises(ValueError, match="Invalid fitted booster"):
+        _load(tmp_path, {**data, "units": units})
+    good = {"ids": ["a"], "center": [2.0], "scale": [4.0]}
+    history, future = _panel()
+    model = _load(tmp_path, {**data, "units": good})
+    assert model.predict(history, future).prediction.iloc[0] == 0.5 * 4 + 2
+    data["settings"]["scale"] = False
+    with pytest.raises(ValueError, match="Invalid fitted booster"):
+        _load(tmp_path, {**data, "units": good})
 
 
 def test_no_engine_for_fit(monkeypatch):

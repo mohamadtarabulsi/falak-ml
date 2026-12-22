@@ -98,8 +98,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`prophet`](../../src/falak_ml/forecast/classical.py#L137) | Build a point forecaster using the Prophet package. |
 | [`prophet_samples`](../../src/falak_ml/forecast/classical.py#L169) | Simulate Prophet paths with trend and observation uncertainty. |
 | [`regression`](../../src/falak_ml/forecast/regression.py#L311) | Makes a global regression forecaster for one or many aligned series. |
-| [`regression_backtest`](../../src/falak_ml/forecast/regression_cv.py#L202) | Backtests global regressors and optionally records each training fit. |
-| [`RegressionBacktest`](../../src/falak_ml/forecast/regression_cv.py#L30) | Keeps out-of-sample predictions separate from training diagnostics. |
+| [`regression_backtest`](../../src/falak_ml/forecast/regression_cv.py#L203) | Backtests global regressors and optionally records each training fit. |
+| [`RegressionBacktest`](../../src/falak_ml/forecast/regression_cv.py#L31) | Keeps out-of-sample predictions separate from training diagnostics. |
 | [`run_classification`](../../src/falak_ml/forecast/classification.py#L178) | Backtests and refits direct multiclass forecasts at each origin. |
 | [`sample_quantiles`](../../src/falak_ml/forecast/joint.py#L70) | Converts each model's paths to linearly interpolated marginal quantiles. |
 | [`sarimax`](../../src/falak_ml/forecast/state_space.py#L200) | Fits one maximum-likelihood SARIMAX model per series. |

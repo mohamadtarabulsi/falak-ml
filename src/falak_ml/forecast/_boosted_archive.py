@@ -2,12 +2,14 @@
 """Versioned numeric archives for fitted joint and distribution forecasts."""
 
 import base64
+import dataclasses
 import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._boosted_outputs import Units
 from falak_ml.forecast._boosted_schema import Schema
 from falak_ml.forecast._boosted_trees import MAX_BYTES
 from falak_ml.forecast._tree_tables import Forest
@@ -56,6 +58,7 @@ def _settings(recipe):
         "windows": list(map(int, spec.windows)),
         "ewm": list(map(float, spec.ewm)),
         "calendar": bool(recipe.model.calendar),
+        "scale": bool(recipe.model.scale),
     }
     if hasattr(recipe, "levels"):
         result.update(
@@ -85,9 +88,11 @@ def _encode(data):
     ).encode("ascii")
 
 
-def write(path, recipe, schema, trees):
+def write(path, recipe, schema, trees, units):
     """Stores little-endian numeric tables alongside the prediction schema."""
     data = metadata(recipe, schema)
+    if recipe.model.scale:
+        data["units"] = dataclasses.asdict(units)
     data["trees"] = [
         {
             "offset": tree.intercept,
@@ -121,6 +126,15 @@ def _decode(item, recipe, width):
     return forest
 
 
+def _units(item, recipe):
+    """Requires the numbers of each series exactly when a model uses them."""
+    if (item is None) == recipe.model.scale:
+        raise ValueError("Expected averages and spreads for scaled models only")
+    if item is None:
+        return Units()
+    return Units(**{key: tuple(values) for key, values in item.items()})
+
+
 def _unique(pairs):
     fields = dict(pairs)
     if len(fields) != len(pairs):
@@ -139,6 +153,9 @@ def read(path, builder):
         if not isinstance(data, dict) or data["format"] != "falak-boosted-v1":
             raise ValueError("Unsupported format")
         rows = data.pop("trees")
+        units = data.pop("units", None)
+        # Files from before 0.7 hold models of the raw targets.
+        data["settings"].setdefault("scale", False)
         if (
             not isinstance(data["known"], list)
             or not isinstance(data["origin"], str)
@@ -159,7 +176,7 @@ def read(path, builder):
         if not isinstance(rows, list) or len(rows) != count:
             raise ValueError("Unexpected output count")
         trees = tuple(_decode(row, recipe, width) for row in rows)
-        return recipe, schema, trees
+        return recipe, schema, trees, _units(units, recipe)
     except (
         TypeError,
         AttributeError,

@@ -65,8 +65,11 @@ the schedule for the whole horizon, including later days known in advance.
 CatBoost uses [MultiRMSE](https://catboost.ai/docs/en/concepts/loss-functions-multiregression).
 XGBoost uses its experimental [multi-output trees](https://xgboost.readthedocs.io/en/stable/tutorials/multioutput.html).
 The outputs correspond to leads of one series, with training pooled across
-series. Longer horizons increase the feature width and reduce the number of
-complete training rows. The recipes expect an aligned panel and refit on
+series. Each series is learned as its distance from its own average, in units
+of its own spread, so stores of any size share the same trees. Pass
+`scale=False` to learn the raw values, for example when only a few series
+matter and they are the largest. Longer horizons increase the feature width
+and reduce the number of complete training rows. The recipes expect an aligned panel and refit on
 each call. For repeated predictions, train once with `fit` below.
 
 ## Reuse one fit for intervals and samples
@@ -127,6 +130,10 @@ names in both frames. Set `forecast_known_at` in each frame's `attrs` to
 the row-aligned release times when available. Every input must be public
 strictly before the first requested day. Without release metadata, callers
 must enforce this constraint before passing data to the model.
+
+The file also keeps the average and spread of every fitted series, so a
+short recent history is enough later. A series that is new to the model is
+measured on the history you pass for it. Pass all of it.
 
 The versioned JSON file stores validated numeric tables. Only training
 requires the chosen engine. Loading and inference use Falak and NumPy

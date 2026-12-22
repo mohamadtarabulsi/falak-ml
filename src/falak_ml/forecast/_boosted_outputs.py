@@ -22,6 +22,55 @@ class Design:
     query: np.ndarray
 
 
+@dataclasses.dataclass(frozen=True)
+class Units:
+    """Average and spread of each series in the history of a fit."""
+
+    ids: tuple[str | int, ...] = ()
+    center: tuple[float, ...] = ()
+    scale: tuple[float, ...] = ()
+
+    def __post_init__(self):
+        sizes = {len(self.ids), len(set(self.ids)), len(self.center)}
+        if (
+            sizes != {len(self.scale)}
+            or not all(isinstance(key, (str, int)) for key in self.ids)
+            or not np.isfinite((self.center, self.scale)).all()
+            or min(self.scale, default=1) <= 0
+        ):
+            raise ValueError("Expected one average and spread per series")
+
+    def restore(self, raw: np.ndarray, likelihood: str) -> np.ndarray:
+        """Returns raw booster outputs to the units of each series."""
+        rows = len(raw) // len(self.ids)
+        center = np.repeat(self.center, rows)[:, None]
+        scale = np.repeat(self.scale, rows)[:, None]
+        with np.errstate(over="ignore", invalid="ignore"):
+            if likelihood != "gaussian":
+                return raw * scale + center
+            # The second output is the logarithm of the standard deviation.
+            return np.column_stack(
+                (raw[:, :1] * scale + center, raw[:, 1:] + np.log(scale))
+            )
+
+
+def _scaled(panel, scale: bool, fitted: Units) -> tuple[np.ndarray, Units]:
+    """Keeps the numbers of a fit and measures only series new to it."""
+    values = panel.targets
+    ids = panel.keys["unique_id"].iloc[:: panel.horizon].tolist()
+    center, spread = np.zeros(len(ids)), np.ones(len(ids))
+    if scale:
+        _, measured, divisor = _pooled.standardize(values)
+        center, spread = measured[:, 0], divisor[:, 0]
+        known = dict(zip(fitted.ids, zip(fitted.center, fitted.scale)))
+        for row, key in enumerate(ids):
+            center[row], spread[row] = known.get(
+                key, (center[row], spread[row])
+            )
+        values = (values - center[:, None]) / spread[:, None]
+    return values, Units(tuple(ids), tuple(center), tuple(spread))
+
+
 def _joint(group: _pooled.Training, inputs: np.ndarray, horizon: int) -> Design:
     """Keeps a row only if all horizon-specific features were then available."""
     size, count = group.targets.shape
@@ -83,22 +132,19 @@ def _stacked_query(group, inputs):
     return matrix.reshape(size * horizon, -1)
 
 
-def query(model, history, future, freq, *, joint):
+def query(model, history, future, freq, *, joint, fitted):
     """Builds only the scoring rows, without constructing training targets."""
     panel = features.make_panel(history, future, freq, model.calendar)
     if panel.targets.shape[1] < model.spec.width:
         raise ValueError(
             f"Need at least {model.spec.width} observations per ID."
         )
+    values, units = _scaled(panel, model.scale, fitted)
     group, inputs = _aligned_inputs(
-        history,
-        future,
-        panel.targets,
-        model.spec.history(panel.targets),
-        panel.known,
+        history, future, values, model.spec.history(values), panel.known
     )
     build = _joint_query if joint else _stacked_query
-    return panel.keys, build(group, inputs)
+    return panel.keys, build(group, inputs), units
 
 
 def prepare(
@@ -108,18 +154,15 @@ def prepare(
     freq: str,
     *,
     joint: bool,
-) -> tuple[pd.DataFrame, Design]:
+) -> tuple[pd.DataFrame, Design, Units]:
     """Builds a release-aware training frame and validates native precision."""
     panel = features.make_panel(history, future, freq, model.calendar)
     required = model.spec.width + panel.horizon
     if panel.targets.shape[1] < required:
         raise ValueError(f"Need at least {required} observations per ID.")
+    values, units = _scaled(panel, model.scale, Units())
     group, inputs = _aligned_inputs(
-        history,
-        future,
-        panel.targets,
-        model.spec.history(panel.targets),
-        panel.known,
+        history, future, values, model.spec.history(values), panel.known
     )
     build = _joint if joint else _stacked
     design = build(group, inputs, panel.horizon)
@@ -130,7 +173,7 @@ def prepare(
             )
     if len(design.x) < 2:
         raise ValueError("Need at least two eligible training rows")
-    return panel.keys, design
+    return panel.keys, design, units
 
 
 def _catboost(library, options, data, likelihood, levels):
