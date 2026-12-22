@@ -2,10 +2,13 @@
 """Portable, numeric tree ensembles for one-dimensional regression."""
 
 import dataclasses
+import functools
 from typing import Any
 
 import numpy as np
 from sklearn import ensemble
+
+from falak_ml.forecast import _tree_walks
 
 # The catalog uses this leaf cap even when maximum depth is unspecified.
 HISTOGRAM_LEAVES = 31
@@ -93,27 +96,15 @@ class Forest:
             level = np.concatenate((parents + 1, parents + offsets))
             owners = np.tile(owners, 2)
 
-    def _leaves(self, part: np.ndarray) -> np.ndarray:
-        """Finds the leaf of every row and tree, following open paths only."""
-        feature, threshold, right = self.nodes.T
-        feature, right = feature.astype(int), right.astype(int)
-        compare = np.less if self.engine == "xgboost" else np.less_equal
-        values = part.ravel()
-        nodes = np.tile(self.roots, len(part))
-        rows = np.arange(len(part)) * self.width
-        rows = np.repeat(rows, len(self.roots))
-        leaves = nodes.copy()
-        paths = np.arange(len(nodes))
-        while True:
-            columns = feature[nodes]
-            inner = np.flatnonzero(columns >= 0)
-            if not inner.size:
-                return leaves.reshape(len(part), -1)
-            paths, rows = paths[inner], rows[inner]
-            nodes, columns = nodes[inner], columns[inner]
-            test = compare(values[rows + columns], threshold[nodes])
-            nodes = nodes + np.where(test, 1, right[nodes])
-            leaves[paths] = nodes
+    @functools.cached_property
+    def _walk(self) -> _tree_walks.Walk:
+        """Keeps the trees in a faster layout for the next predictions."""
+        strict = self.engine == "xgboost"
+        return _tree_walks.Walk(self.nodes, self.roots, strict)
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Leaves the faster layout out of copies and saved objects."""
+        return {k: v for k, v in vars(self).items() if k != "_walk"}
 
     def predict(self, design: np.ndarray) -> np.ndarray:
         """Traverses trees in bounded batches without loading native models."""
@@ -137,16 +128,13 @@ class Forest:
         values = np.empty(len(design))
         size = max(1, 262144 // len(self.roots))
         for start in range(0, len(values), size):
-            part = design[start : start + size]
-            scores = self.nodes[self._leaves(part), 1]
+            scores = self._walk.values(design[start : start + size])
+            if self.engine == "xgboost" and len(self.nodes) > 1:
+                scores = scores.astype(np.float32)
             if initial:
-                scores = np.column_stack(
-                    (np.full(len(part), self.intercept), scores)
-                )
-                if self.engine == "xgboost" and len(self.nodes) > 1:
-                    scores = scores.astype(np.float32)
+                scores[0] += scores.dtype.type(self.intercept)
             # A pairwise reduction could change the branches of a later lead.
-            values[start : start + size] = np.cumsum(scores, axis=1)[:, -1]
+            values[start : start + size] = np.cumsum(scores, axis=0)[-1]
         if self.average:
             values /= len(self.roots)
         return values if initial else values + self.intercept
