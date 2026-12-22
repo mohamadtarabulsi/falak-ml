@@ -49,7 +49,11 @@ The example ranks trials by direction miss rate and breaks ties with mean
 absolute error. Set `direction=False` to optimize the value metric alone.
 Exact ties favor the earlier trial. All trials see the same validation origins
 and release schedule. `validation_refit=2` retrains the regression on the first
-and third validation windows. The default retrains every window. See
+and third validation windows. The default retrains every window.
+`validation_refit=False` trains once per trial: 20 LightGBM trials with three
+windows on 40 weekly series took 14 instead of 39 seconds on 4 processors.
+The ranking of the trials can change. On two of three panels the same trial
+won, on the third a worse one. See
 [validation refits](predictor-refits.md) for the supported model types.
 
 Four two-day blocks at the end of the training panel are reserved for
