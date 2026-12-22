@@ -7,10 +7,9 @@ import pandas as pd
 
 from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _cleaning_steps
+from falak_ml.forecast import _column_roles as roles
 from falak_ml.forecast import _messy_text as text
 from falak_ml.forecast._cleaning_work import integers
-from falak_ml.forecast._column_roles import COUNT
-from falak_ml.forecast._column_roles import many
 
 _FIELDS = ("unique_id", "ds", "y")
 _JOIN = " / "
@@ -44,16 +43,6 @@ def _check(values: pd.Series, read: pd.Series, empty: pd.Series) -> None:
         raise ValueError(text.no_date(odd))
 
 
-def _steps(values: pd.Series) -> pd.Series:
-    """Reads periods that are numbered, also as text."""
-    values = text.whole(values)
-    entries = values.dropna().astype(str)
-    steps = entries[entries.str.fullmatch(r"(\d{1,3}|\d{5,7})(\.0)?")]
-    if pd.api.types.is_numeric_dtype(values) or len(steps) <= len(entries) / 2:
-        return values
-    return text.whole(steps.astype(float).reindex(values.index))
-
-
 def _dates(
     frame: pd.DataFrame, names: list[str], empty: pd.Series
 ) -> pd.Series:
@@ -64,33 +53,37 @@ def _dates(
     """
     if len(names) == 1:
         source = frame[names[0]]
-        values = _steps(source)
+        values = text.steps(source)
         read = values if integers(values) else text.dates(values)[0]
         _check(source, read, empty)
         return values
     parts = {}
     for unit, name in zip(("year", "month", "day"), names):
-        parts[unit] = text.numbers(frame[name])[0]
+        parts[unit] = pd.to_numeric(frame[name], errors="coerce")
+        if parts[unit].isna().all():
+            parts[unit] = text.numbers(frame[name])[0]
         _check(frame[name], parts[unit], empty)
     return pd.to_datetime({"day": 1, **parts})
 
 
-def _text(values: pd.Series) -> pd.Series:
+def _labels(values: pd.Series) -> pd.Series:
     """Writes labels the way they look, without the .0 of whole numbers."""
-    return text.whole(values).astype(str).str.strip()
+    labels = text.whole(values).astype(str).str.strip()
+    # Blank cells differ between file formats, such as nan, None or nothing.
+    return labels.mask(values.isna() | labels.eq(""), f"no {values.name}")
 
 
 def label(frame: pd.DataFrame, names: list[str]) -> pd.Series:
     """Joins the columns that name a series."""
-    first, *others = [_text(frame[name]) for name in names]
+    first, *others = [_labels(frame[name]) for name in names]
     return first.str.cat(others, sep=_JOIN) if others else first
 
 
 def counted(frame: pd.DataFrame, target: str | list[str]) -> pd.DataFrame:
     """Adds a column of ones if the target is the number of rows."""
-    if COUNT not in many(target) or COUNT in frame:
+    if roles.COUNT not in roles.many(target) or roles.COUNT in frame:
         return frame
-    return frame.assign(**{COUNT: 1})
+    return frame.assign(**{roles.COUNT: 1})
 
 
 def shape(
@@ -115,7 +108,7 @@ def shape(
     frame = frame.reset_index(drop=True)
     empty = text.empty_rows(frame)
     frame.loc[empty] = None
-    dates, targets = many(date), many(target)
+    dates, targets = roles.many(date), roles.many(target)
     frame = counted(frame, target)
     rest = frame.columns.difference([*dates, *targets, *series], sort=False)
     # Another column may already use the name of a field.
@@ -181,17 +174,36 @@ def repeated(table: pd.DataFrame, freq: str | int | None) -> bool:
     return bool(rows.duplicated(["unique_id", "ds"]).any())
 
 
+def _is_amount(table: pd.DataFrame, name: str) -> bool:
+    """Tells numbers with a useful average from texts and labels.
+
+    A few whole numbers that tell the rows of a date apart are labels too,
+    such as the numbers of three machines.
+    """
+    values = table[name]
+    if not (
+        pd.api.types.is_numeric_dtype(values) or text.looks_numeric(values)
+    ):
+        return False
+    values = roles.typed(values)
+    if roles.is_label(values, name):
+        return False
+    whole = pd.api.types.is_integer_dtype(values)
+    if not whole or values.nunique() > len(table) / roles.FEWEST:
+        return True
+    same = table.duplicated(["unique_id", "ds", name]).mean()
+    return same > roles.REPEATED
+
+
 def mixed(table: pd.DataFrame, freq: str | int) -> list[str]:
-    """Names the text columns that differ between the rows of one period."""
+    """Names the texts and labels that differ between rows of one period."""
+    table = table.dropna(subset="ds").drop_duplicates()
     others = table.columns.difference(_FIELDS, sort=False)
-    names = [
-        name
-        for name in others
-        if not pd.api.types.is_numeric_dtype(table[name])
-        and not text.looks_numeric(table[name])
-    ]
-    if not names or integers(table["ds"]):
+    names = [name for name in others if not _is_amount(table, name)]
+    if not names:
         return names
-    period = calendar.label(text.dates(table["ds"])[0], freq)
+    period = table["ds"]
+    if not integers(period):
+        period = calendar.label(text.dates(period)[0], freq)
     counts = table.groupby([table["unique_id"], period])[names].nunique()
     return list(counts.columns[(counts > 1).any()])

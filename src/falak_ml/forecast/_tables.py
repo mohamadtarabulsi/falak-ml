@@ -121,7 +121,12 @@ def _workbook(path: pathlib.Path, sheet: str | int) -> pd.DataFrame:
         na_values=[""],
         engine="openpyxl",
     )
-    return table.infer_objects().rename(columns=str)
+    for name in table:
+        kind = pd.api.types.infer_dtype(table[name], skipna=True)
+        # Beside a blank, whole numbers would become floats such as 3.0.
+        if kind != "integer" or not table[name].hasnans:
+            table[name] = table[name].infer_objects()
+    return table.rename(columns=str)
 
 
 def _encoding(path: pathlib.Path, opener: abc.Callable) -> str:

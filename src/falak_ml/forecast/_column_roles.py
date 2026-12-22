@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Work out which columns hold the dates, the target and the series."""
 
-from collections import abc
 import dataclasses
 import itertools
 import re
@@ -11,6 +10,7 @@ import pandas as pd
 from falak_ml.forecast import _cleaning_work
 from falak_ml.forecast import _messy_text as text
 from falak_ml.forecast import _stock_rules
+from falak_ml.forecast import _table_layout
 
 _DATES = (
     "ds date datetime timestamp day week month quarter period time year"
@@ -37,12 +37,12 @@ _STOCK_WORDS = _STOCK | set(
 # The target that counts rows, such as visits or tickets, in place of a column.
 COUNT = "rows"
 _SAMPLE = 200
-# Column names that an error lists at most.
-_SHOWN = 5
+# Share of rows that may lack a date in a calendar, such as a total.
+_FAULTY = 0.1
 # Rows that a series needs on average, so that order numbers are none.
 FEWEST = 5
 # Share of rows that may repeat a date before a series column is needed.
-_REPEATED = 0.02
+REPEATED = 0.02
 
 
 @dataclasses.dataclass(frozen=True)
@@ -64,31 +64,33 @@ class Roles:
 
 def words(name: str) -> list[str]:
     """Splits a column name such as salesAmount or Store_ID."""
-    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", str(name))
     return re.findall(r"[a-z]+", spaced.lower())
 
 
 def _rank(name: str, known: list[str]) -> int:
     """Returns the position of the best known word, or the list length."""
-    name = str(name)
-    if name.lower() in known:
-        return known.index(name.lower())
+    if str(name).lower() in known:
+        return known.index(str(name).lower())
     places = [known.index(word) for word in words(name) if word in known]
     return min(places, default=len(known))
 
 
 def typed(values: pd.Series) -> pd.Series:
-    """Reads numbers stored as text, but keeps codes such as 007."""
+    """Reads numbers stored as text, but keeps codes such as 007.
+
+    Numbers of 17 digits or more are codes too, since floats would mix them up.
+    """
     if pd.api.types.infer_dtype(values, skipna=True) not in text.KINDS:
         return values
-    ready = pd.api.types.is_numeric_dtype(values)
-    if not ready and values.astype(str).str.match(r"\s*[+-]?0\d").any():
+    if pd.api.types.is_numeric_dtype(values):
+        return text.whole(values)
+    if values.astype(str).str.match(r"\s*([+-]?0\d|\d{17})").any():
         return values
     try:
-        numbers = text.numbers(values)[0]
+        return text.whole(text.numbers(values)[0])
     except ValueError:
         return values
-    return numbers if numbers.isna().any() else text.whole(numbers)
 
 
 def _is_date(values: pd.Series) -> bool:
@@ -107,28 +109,50 @@ def _is_date(values: pd.Series) -> bool:
     return True
 
 
-def _is_mostly_date(values: pd.Series) -> bool:
-    """Tells whether over half of the entries are dates, as above a total."""
+def _faults(values: pd.Series) -> tuple[float, float]:
+    """Returns the share of blank rows, and of entries that are no dates."""
     if pd.api.types.is_numeric_dtype(values):
-        return False
-    return len(text.undated(values)) < (~text.is_blank(values)).sum() / 2
+        return 0.0, 1.0
+    if pd.api.types.is_datetime64_any_dtype(values):
+        return values.isna().mean(), 0.0
+    given = values[~text.is_blank(values)]
+    # The first entries settle most columns of text.
+    for entries in (given[:_SAMPLE], given):
+        odd = len(text.undated(entries)) / max(len(entries), 1)
+        if entries.empty or odd > 0.5:
+            return 0.0, 1.0
+    return 1 - len(given) / len(values), odd
 
 
 def _is_step(values: pd.Series, name: str) -> bool:
     """Tells whether whole numbers count periods, as years do."""
-    return _rank(name, _DATES) < len(_DATES) and (
-        _cleaning_work.integers(values) and values.nunique() > 12
-    )
+    if _rank(name, _DATES) == len(_DATES) or values.nunique() <= 12:
+        return False
+    steps = text.steps(values)
+    return _cleaning_work.integers(steps) and steps.isna().mean() <= _FAULTY
 
 
 def _dated(
-    frame: pd.DataFrame, test: abc.Callable[[pd.Series], bool] = _is_date
+    frame: pd.DataFrame, blank: float, odd: float
 ) -> tuple[str, str] | None:
-    """Finds a column of timestamps."""
-    found = [name for name in frame if test(frame[name])]
+    """Finds a column of timestamps.
+
+    Reading all of it later names the first row without a date.
+
+    Args:
+        frame: Table without the columns that serve another purpose.
+        blank: Share of rows that may be blank.
+        odd: Share of entries that may be something else, such as a total.
+    """
+    faults = {name: _faults(frame[name]) for name in frame}
+    found = [
+        name
+        for name in frame
+        if faults[name][0] <= blank and faults[name][1] <= odd
+    ]
     if not found:
         return None
-    best = min(found, key=lambda name: _rank(name, _DATES))
+    best = min(found, key=lambda name: (_rank(name, _DATES), faults[name]))
     others = ", ".join(name for name in found if name != best)
     return best, "holds dates" + (f". {others} also holds dates" * bool(others))
 
@@ -150,34 +174,17 @@ def _steps(frame: pd.DataFrame) -> tuple[str, str] | None:
     return min(found, key=lambda name: _rank(name, _DATES)), "counts periods"
 
 
-def _dateless(frame: pd.DataFrame) -> str:
-    """Explains what a table without a column of dates needs."""
-    names = pd.Series(list(map(str, frame)))
-    names = names[~text.is_blank(names)]
-    for year in ("", " 2000"):  # Names such as Jan have no year.
-        periods = names.drop(text.undated(names + year).index)
-        if len(periods) > 1:
-            example = " and ".join(map(repr, periods[:2]))
-            return (
-                f"The table has one column per period, such as {example}. A "
-                "forecast needs one row per period, with all dates in one "
-                "column and all numbers in another. Turn the columns into "
-                "rows first, with Unpivot Columns in Excel or melt in pandas"
-            )
-    return (
-        "No column holds dates such as 2025-01-31. Add one, or pass date= with "
-        "the column that numbers the days, weeks or months. The columns are "
-        f"{list(frame)}"
-    )
-
-
 def _date(frame: pd.DataFrame) -> tuple[str | list[str], str]:
     """Finds the calendar of the table."""
-    found = _dated(frame) or _parts(frame) or _steps(frame)
-    # Reading all entries will name the one that is no date, such as a total.
-    found = found or _dated(frame, _is_mostly_date)
+    found = _dated(frame, _FAULTY, _FAULTY) or _parts(frame) or _steps(frame)
+    found = found or _dated(frame, 1, 0.5)
     if found is None:
-        raise ValueError(_dateless(frame))
+        _table_layout.check_periods(list(frame))
+        raise ValueError(
+            "No column holds dates such as 2025-01-31. Add one, or pass date= "
+            "with the column that numbers the days, weeks or months. The "
+            f"columns are {list(frame)}"
+        )
     return found
 
 
@@ -195,7 +202,7 @@ def _is_code(values: pd.Series, name: str) -> bool:
 
 def _amounts(frame: pd.DataFrame) -> list[str]:
     """Lists the columns of numbers that are no labels."""
-    numbers = frame.select_dtypes("number")
+    numbers = frame.select_dtypes("number", "timedelta")
     return [name for name in numbers if not _is_code(frame[name], name)]
 
 
@@ -206,7 +213,7 @@ def _is_list(frame: pd.DataFrame, date: list[str]) -> bool:
         days = days.assign(
             **{date[0]: text.dates(days[date[0]])[0].dt.floor("D")}
         )
-    return _repeated(days, date) > _REPEATED
+    return _repeated(days, date) > REPEATED
 
 
 def _target(
@@ -226,6 +233,7 @@ def _target(
         if _is_list(frame, date):
             return COUNT, "the rows of a period, as no column holds amounts"
         raise ValueError(f"No column of numbers in {list(frame)}")
+    _table_layout.check_periods(names)
     example = ", ".join(repr(name) for name in names[:2])
     raise ValueError(
         f"Several columns could be the target: {names}. Pass one, as in "
@@ -259,10 +267,14 @@ def stock(frame: pd.DataFrame) -> str | None:
     return None
 
 
-def _is_label(values: pd.Series, name: str) -> bool:
-    """Tells whether a column can name a series."""
+def is_label(values: pd.Series, name: str) -> bool:
+    """Tells whether a column can name a series.
+
+    Store and Store ID can, also as numbers, but Store visitors can't.
+    """
     if pd.api.types.is_integer_dtype(values):
-        return _rank(name, _SERIES) < len(_SERIES)
+        known = _rank(name, _SERIES) < len(_SERIES)
+        return known and words(name)[-1] not in _TARGETS
     return not pd.api.types.is_numeric_dtype(values) and not _is_date(values)
 
 
@@ -276,50 +288,24 @@ def _series(
 ) -> tuple[list[str], str]:
     """Finds the fewest labels that separate rows of the same date."""
     frame = frame.drop_duplicates()
-    if _repeated(frame, date) <= _REPEATED:
+    if _repeated(frame, date) <= REPEATED:
         return [], "every date appears once"
     labels = [
         name
         for name in frame
         if name not in (*date, *target)
         and 1 < frame[name].nunique() <= len(frame) / FEWEST
-        and _is_label(frame[name], name)
+        and is_label(frame[name], name)
     ]
     labels.sort(key=lambda name: (_rank(name, _SERIES), frame[name].nunique()))
     for size in (1, 2, 3):
         for names in itertools.combinations(labels[:8], size):
-            if _repeated(frame, [*date, *names]) <= _REPEATED:
+            if _repeated(frame, [*date, *names]) <= REPEATED:
                 return list(names), "separates rows of the same date"
-    reason = "no column separates rows of the same date, so they are combined"
+    reason = "rows of the same date are combined"
     if labels:
         reason += f". Pass series={labels[0]!r} for a forecast of each one"
     return [], reason
-
-
-def _is_amount(values: pd.Series) -> bool:
-    """Tells whether entries are numbers or dates."""
-    return pd.api.types.is_numeric_dtype(typed(values)) or _is_date(values)
-
-
-def _check_header(frame: pd.DataFrame) -> None:
-    """Raises an error if a title takes the place of the column names.
-
-    The first row then leaves names empty, and the real one stands above the
-    numbers of such a column.
-    """
-    for name in frame:
-        if not re.fullmatch(r"\s*|Unnamed: \d+", str(name)):
-            continue
-        values = frame[name][~text.is_blank(frame[name])]
-        if _is_amount(values[1:]) and not _is_amount(values[:1]):
-            row = frame.loc[values.index[0]]
-            names = [repr(str(cell)) for cell in row[~text.is_blank(row)]]
-            shown = ", ".join(names[:_SHOWN])
-            more = ", ..." if len(names) > _SHOWN else ""
-            raise ValueError(
-                "The first row has to hold the column names, which are "
-                f"{shown}{more}. Delete the rows above them"
-            )
 
 
 def many(names) -> list[str]:
@@ -364,7 +350,9 @@ def find(
     """
     frame = frame.reset_index(drop=True)
     frame = frame[~text.empty_rows(frame)]
-    _check_header(frame)
+    if frame.empty:
+        raise ValueError("The table has no rows")
+    _table_layout.check_header(frame)
     named = [*many(date), *many(target), *many(series)]
     missing = [name for name in named if name not in frame and name != COUNT]
     if missing:

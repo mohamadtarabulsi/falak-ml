@@ -70,7 +70,7 @@ def whole(values: pd.Series) -> pd.Series:
     given = values.dropna()
     if not pd.api.types.is_float_dtype(values) or given.empty:
         return values
-    if (given % 1 != 0).any():
+    if (given % 1 != 0).any() or given.abs().max() >= 2**63:
         return values
     return values.astype("Int64" if len(given) < len(values) else np.int64)
 
@@ -221,6 +221,16 @@ def _formats(text: pd.Series) -> list[pd.Series]:
     ]
 
 
+def steps(values: pd.Series) -> pd.Series:
+    """Reads periods that are numbered, also as text beside a few words."""
+    values = whole(values)
+    entries = values.dropna().astype(str)
+    found = entries[entries.str.fullmatch(r"(\d{1,3}|\d{5,7})(\.0)?")]
+    if pd.api.types.is_numeric_dtype(values) or len(found) <= len(entries) / 2:
+        return values
+    return whole(found.astype(float).reindex(values.index))
+
+
 def _iso(entries: pd.Series) -> pd.Series:
     """Reads text such as 2025-01-31. Digits alone need a format."""
     entries = entries.mask(entries.str.fullmatch(r"\d+"))
@@ -254,10 +264,15 @@ def no_date(odd: pd.Series) -> str:
     entry = textwrap.shorten(str(odd.iloc[0]), 40, placeholder="...")
     held = "is blank" if is_blank(odd[:1]).all() else f"holds {entry!r}"
     more = f" and in {len(odd) - 1:,} more" if len(odd) > 1 else ""
+    place = f"{held} in row {odd.index[0] + 1} below the header{more}"
+    if held != "is blank" and undated(odd[:1]).empty:
+        return (
+            f"{odd.name} has dates that are written in different ways. It "
+            f"{place}, unlike the others. Write all of them like 2025-01-31"
+        )
     return (
-        f"{odd.name} {held} in row {odd.index[0] + 1} below the header{more}, "
-        "where a date belongs. Delete such rows if they are totals or notes. "
-        "Otherwise write their dates like the others"
+        f"{odd.name} {place}, where a date belongs. Delete such rows if they "
+        "are totals or notes. Otherwise write their dates like the others"
     )
 
 

@@ -84,7 +84,7 @@ def test_workbook(tmp_path):
 
 
 def test_workbook_cells_keep_their_types(tmp_path):
-    """Numbers are ready to use, also beside blanks, and codes stay text."""
+    """Numbers are ready to use, codes stay text, and 3 is never 3.0."""
     pytest.importorskip("openpyxl")
     path = tmp_path / "sales.xlsx"
     frame = _frame().assign(code="007", price=2.5, sold=[*range(11), None])
@@ -97,8 +97,9 @@ def test_workbook_cells_keep_their_types(tmp_path):
         "y": "int64",
         "code": "object",
         "price": "float64",
-        "sold": "float64",
+        "sold": "object",
     }
+    assert table["sold"].astype(str).tolist()[-2:] == ["10", "nan"]
 
 
 def test_workbook_names_are_text(tmp_path):

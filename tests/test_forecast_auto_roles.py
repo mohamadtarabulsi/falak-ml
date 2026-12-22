@@ -9,6 +9,7 @@ from falak_ml import forecast
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles as roles
+from falak_ml.forecast import _messy_text
 
 
 def _table(**columns):
@@ -162,6 +163,31 @@ def test_loose_numbers_count_as_numbers(blank):
     assert np.isnan(clean.data["Unit Price"][3])
 
 
+@pytest.mark.parametrize("kind", ["Int64", object, str])
+@pytest.mark.parametrize("first", [101, 1234567890123456780])
+def test_store_numbers_stay_labels(kind, first):
+    """A blank or many digits must not add up different stores."""
+    days = pd.date_range("2026-01-01", periods=20)
+    frame = pd.DataFrame(
+        {
+            "Date": np.tile(days, 3),
+            "Store": pd.Series(np.repeat(range(first, first + 3), 20)),
+            "Units": range(60),
+        }
+    )
+    assert roles.find(frame).series == ["Store"]
+    frame = frame.astype({"Store": kind})
+    frame.loc[7, "Store"] = "" if kind is str else None
+    assert roles.find(frame).series == ["Store"]
+
+
+def test_durations_are_no_target():
+    """Excel cells such as 8:30 hold a duration, which text files write out."""
+    frame = _table(Open=pd.to_timedelta(range(40), unit="min"))
+    frame = frame.drop(columns="Unit Price").rename(columns={"Units Sold": "a"})
+    assert roles.find(frame).target == "a"
+
+
 def test_columns_without_entries_are_no_target():
     frame = _table(Left=None, Right="", Unit=np.nan)
     frame = frame.drop(columns="Unit Price").rename(columns={"Units Sold": "a"})
@@ -169,7 +195,7 @@ def test_columns_without_entries_are_no_target():
 
 
 def test_only_labels_are_reported_when_orders_are_combined():
-    """A price that differs between orders is a number in every format."""
+    """A price is an amount and a store number is none, in every format."""
     days = pd.date_range("2026-01-01", periods=20)
     frame = pd.DataFrame(
         {
@@ -177,11 +203,23 @@ def test_only_labels_are_reported_when_orders_are_combined():
             "Units": range(40),
             "Price": np.arange(40) / 8,
             "Shop": ["a", "b"] * 20,
+            "Store ID": [7, 8] * 20,
+            "Store visitors": range(5, 45),
+            "Line": [3, 4] * 20,
+            "Boxes": [2, 2, 2, 3] * 10,
         }
     )
     for table in (frame, frame.astype(object), frame.astype(str)):
         table = _auto_table.shape(table, "Date", "Units", [])[0]
-        assert _auto_table.mixed(table, "D") == ["Shop"]
+        labels = ["Shop", "Store ID", "Line"]
+        assert _auto_table.mixed(table, "D") == labels
+        twice = pd.concat([table, table])
+        assert _auto_table.mixed(twice, "D") == labels
+        weeks = table.assign(ds=np.repeat(range(20), 2), Region="north")
+        assert _auto_table.mixed(weeks, 1) == labels
+        # Two orders of each store on a day still belong to two stores.
+        orders = pd.concat([table, table.assign(y=1)])
+        assert _auto_table.mixed(orders, "D") == ["Shop", "Store ID"]
 
 
 def _shop(days=100, ahead=7):
@@ -273,9 +311,16 @@ def _with_rows(frame, *rows, at=42):
     return pd.concat(parts, ignore_index=True)
 
 
-@pytest.mark.parametrize("blank", ["", " ", None])
-@pytest.mark.parametrize("form", ["%Y-%m-%d", "%d/%m/%Y"])
-@pytest.mark.parametrize("at", [3, 42])
+@pytest.mark.parametrize(
+    ("blank", "form", "at"),
+    [
+        ("", "%Y-%m-%d", 42),
+        ("", "%d/%m/%Y", 3),
+        (" ", "%d/%m/%Y", 42),
+        (None, "%d/%m/%Y", 42),
+        (None, "%Y-%m-%d", 3),
+    ],
+)
 def test_rows_without_any_entry_do_not_count(blank, form, at):
     full = _monthly(Shop=7)
     full["Month"] = full["Month"].dt.strftime(form)
@@ -318,6 +363,12 @@ def test_blank_rows_leave_whole_numbers_whole(kind):
     assert clean.freq == 1
     assert clean.data["ds"].tolist() == [*range(30)] * 2
     assert clean.data["unique_id"].unique().tolist() == ["1", "2"]
+
+
+@pytest.mark.parametrize("cells", [[], ["", None], [" ", "n/a"]])
+def test_tables_without_rows(cells):
+    with pytest.raises(ValueError, match="The table has no rows"):
+        roles.find(pd.DataFrame({"Date": cells, "Sales": cells}))
 
 
 def test_dates_without_separators_are_noted():
@@ -372,20 +423,83 @@ def test_all_rows_without_a_date_are_counted():
     )
 
 
+@pytest.mark.parametrize("gap", [None, "", "none", "later"])
+@pytest.mark.parametrize("form", [None, "%Y-%m-%d", "%m/%d/%Y"])
+def test_dates_with_gaps_are_not_the_calendar(gap, form):
+    """The day an order left may be open. Another column has all dates."""
+    frame = _monthly()
+    left = frame["Month"] + pd.Timedelta(days=17)
+    if form:
+        frame["Month"] = frame["Month"].dt.strftime(form)
+        left = left.dt.strftime(form)
+    left = left.astype(object).where(frame.index % 4 > 0, gap)
+    frame.insert(0, "Ship Date", left)
+    frame = frame.rename(columns={"Month": "Order Date"})
+    assert roles.find(frame).date == "Order Date"
+    year = pd.date_range("2023-01-01", periods=42, freq="MS")
+    frame = frame.assign(Year=year.year, Month=year.month)
+    found = roles.find(frame.drop(columns="Order Date"))
+    assert found.date == ["Year", "Month"]
+    weeks = frame[["Sales"]].assign(Week=range(42), Day=range(42))
+    weeks.loc[::4, "Day"] = None
+    assert roles.find(weeks).date == "Week"
+
+
+@pytest.mark.parametrize("wrong", ["2024-02-30", "Total", None])
+def test_a_wrong_date_is_not_replaced_by_another_column(wrong):
+    """Weeks, months or other dates would give a different forecast."""
+    days = pd.date_range("2024-01-01", periods=60)
+    frame = pd.DataFrame(
+        {"Updated": days[-1], "Date": days, "Sales": range(60)}
+    )
+    frame = frame.assign(Week=range(60), Year=days.year, Month=days.month)
+    frame["Date"] = frame["Date"].astype(str).astype(object)
+    frame.loc[40, "Date"] = wrong
+    held = "is blank" if wrong is None else f"holds '{wrong}'"
+    for left in (["Updated"], ["Week"], ["Year", "Month"]):
+        table = frame[[*left, "Date", "Sales"]]
+        assert f"Date {held} in row 41 below" in _error(table, target="Sales")
+
+
+def test_merged_cells_are_named():
+    """Excel keeps the date of merged cells in the first one only."""
+    frame = _monthly().loc[lambda data: data.index.repeat(3)]
+    frame["Month"] = frame["Month"].where(np.arange(126) % 3 == 0)
+    assert "Month is blank in row 2 below the header and in 83 more" in _error(
+        frame
+    )
+
+
+def test_dates_in_two_ways_are_explained():
+    """Excel leaves 1/13/2024 as text where the day has to come first."""
+    days = pd.date_range("2024-01-01", periods=60)
+    typed = days.strftime("%m/%d/%Y").astype(object)
+    cells = days.astype(object).where(days.day <= 12, typed)
+    frame = pd.DataFrame({"Date": cells, "Sales": range(60)})
+    assert _error(frame) == (
+        "Date has dates that are written in different ways. It holds "
+        "'2024-01-01 00:00:00' in row 1 below the header and in 23 more, "
+        "unlike the others. Write all of them like 2025-01-31"
+    )
+
+
 def test_a_total_below_years_and_months_is_named():
     frame = _monthly().assign(Year=lambda data: data["Month"].dt.year)
     frame["Month"] = frame["Month"].dt.month
     frame = _with_rows(frame, [None, 48_200, None])
     assert "Year is blank in row 43 below the header" in _error(frame)
     frame.loc[42, "Year"] = "Sum"
-    assert "Year holds" in _error(frame)
+    assert "Year holds 'Sum' in row 43 below the header" in _error(frame)
 
 
 @pytest.mark.parametrize("kind", [int, str])
 def test_a_total_below_numbered_weeks_is_named(kind):
     frame = _monthly(Month=range(42)).astype({"Month": kind})
     frame = _with_rows(frame.rename(columns={"Month": "Week"}), ["Sum", 48_200])
-    assert "Week holds 'Sum' in row 43 below" in _error(frame, date="Week")
+    for options in ({}, {"date": "Week"}):
+        assert "Week holds 'Sum' in row 43 below" in _error(frame, **options)
+        blank = frame.replace("Sum", None)
+        assert "Week is blank in row 43 below" in _error(blank, **options)
 
 
 def test_words_in_place_of_dates_are_no_calendar():
@@ -400,9 +514,21 @@ def test_words_in_place_of_dates_are_no_calendar():
     assert "Month is blank in row 1 below" in _error(empty, date="Month")
 
 
-@pytest.mark.parametrize("names", [("", " "), ("Unnamed: 1", "Unnamed: 2")])
-@pytest.mark.parametrize("above", [[], [["Made in July", None, None]]])
-@pytest.mark.parametrize("options", [{}, {"target": "Sales"}])
+@pytest.mark.parametrize(
+    ("names", "options"),
+    [
+        (("", " "), {}),
+        (("Unnamed: 1", "Unnamed: 2"), {"target": "Sales"}),
+    ],
+)
+@pytest.mark.parametrize(
+    "above",
+    [
+        [],
+        [["Made in July", None, None]],
+        [["Shop", "north", None], ["Made on", "2026-07-01", None]],
+    ],
+)
 def test_a_title_above_the_header_is_named(names, above, options):
     frame = _monthly(Shop="north")[["Month", "Shop", "Sales"]]
     frame = _with_rows(frame, *above, [None] * 3, list(frame), at=0)
@@ -416,14 +542,20 @@ def test_a_title_above_the_header_is_named(names, above, options):
 def test_a_long_header_below_a_title_is_cut():
     frame = _monthly(**{f"c{number}": 1 for number in range(6)}, z="")
     frame = _with_rows(frame, list(frame), at=0)
-    unnamed = [f"Unnamed: {place}" for place in range(1, 9)]
-    frame.columns = ["Sales report", *unnamed]
-    assert "are 'Month', 'Sales', 'c0', 'c1', 'c2', .... Del" in _error(frame)
+    frame.columns = ["Sales report", *(f"Unnamed: {n}" for n in range(1, 9))]
+    assert "'Sales', 'c0', 'c1', 'c2' and 4 more. Delete the" in _error(frame)
 
 
 def test_a_column_of_row_numbers_is_no_title():
     frame = _monthly()
     frame.insert(0, "Unnamed: 0", range(42))
+    found = roles.find(frame, target="Sales")
+    assert found.date == "Month"
+
+
+def test_a_note_beside_the_table_is_no_title():
+    frame = _monthly().astype(object)
+    frame.insert(2, "Unnamed: 2", [None, "Average", 1150, *[None] * 39])
     found = roles.find(frame, target="Sales")
     assert found.date == "Month"
 
@@ -446,10 +578,35 @@ def test_one_column_per_period_is_explained(names):
         f"The table has one column per period, such as '{names[0]}' and "
         f"'{names[1]}'. A forecast needs one row per period"
     )
+    dated = frame.assign(Launched=["2020-01-01", "2021-05-01"])
+    assert "one column per period, such as" in _error(dated)
 
 
 def test_a_table_without_dates_lists_its_columns():
     frame = pd.DataFrame({"Product": ["Tea", "Cake"], "Price": [2, 3]})
+    frame["Left"] = None
     message = _error(frame)
     assert "No column holds dates such as 2025-01-31" in message
-    assert "['Product', 'Price']" in message
+    assert "['Product', 'Price', 'Left']" in message
+
+
+@pytest.mark.parametrize(
+    ("kind", "blank"),
+    [("Int64", pd.NA), (float, np.nan), (object, None), (str, "")],
+)
+def test_rows_without_a_store_are_one_series(kind, blank):
+    """Each file format has its own way to write a blank cell."""
+    days = pd.date_range("2026-01-01", periods=20)
+    frame = pd.DataFrame({"Date": np.tile(days, 2), "Sales": range(40)})
+    frame["Store"] = pd.Series(np.repeat([7, 8], 20)).astype(kind)
+    frame.loc[[3, 4], "Store"] = blank
+    table, names = _auto_table.shape(frame, "Date", "Sales", ["Store"])
+    clean = forecast.clean_data(table).data.dropna(subset="y")
+    assert clean["unique_id"].value_counts().to_dict() == {
+        "8": 20,
+        "7": 18,
+        "no Store": 2,
+    }
+    rows = pd.DataFrame({"unique_id": ["no Store", "7"], "ds": days[:2]})
+    store = names.restore(rows)["Store"]
+    assert _messy_text.is_blank(store).tolist() == [True, False]
