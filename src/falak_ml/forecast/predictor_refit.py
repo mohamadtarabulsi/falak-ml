@@ -39,6 +39,14 @@ def _stages(stages, labels):
     ]
 
 
+def _choice(choice, labels):
+    """Follows the preferred candidate to its new name."""
+    if choice is None:
+        return None
+    name = labels.get(choice.preferred, choice.preferred)
+    return dataclasses.replace(choice, preferred=name)
+
+
 def refit_predictor(
     predictor: Predictor,
     *,
@@ -89,5 +97,6 @@ def refit_predictor(
         validation=_evidence(state.validation, labels),
         calibration=_evidence(state.calibration, labels),
         stages=_stages(state.stages, labels),
+        choice=_choice(state.choice, labels),
     )
     return result

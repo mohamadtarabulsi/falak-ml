@@ -76,6 +76,10 @@ whether the revised ensemble helps.
 - Each completed candidate runs again, including models with zero previous
   weight. The predictor keeps its features, metric, lead weights and direction
   settings. Set `ensemble_size=1` to choose one model.
+- A model that the last fit [prefers](predictor-quality.md#start-with-a-pretrained-model),
+  such as `chronos` in a pretrained preset, stays unless the new dates show
+  with 90% confidence that a blend is better. That takes at least three
+  windows. Weights that you set yourself with `weights` are learned again.
 - Earlier observations remain available for training. Fresh validation
   replaces the old scores and weights. After a transfer the new fits and
   validation use only the active panel.

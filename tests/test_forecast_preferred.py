@@ -210,6 +210,51 @@ def test_bad_weights(options, message):
         )
 
 
+def _refreshed(rename=False, **options):
+    """Fits 40 days, then learns new weights on the last 20."""
+    data = _rows()
+    old = data["ds"] < "2025-02-10"
+    models = {"steady": _constant(12.0), "rival": _constant(12.1, noise=-1.0)}
+    base = forecast.Predictor(1).fit(
+        data[old], models, prefer="steady", windows=4, step=1, **options
+    )
+    if rename:
+        base = forecast.refit_predictor(base, models="steady")
+    return base, forecast.refresh_predictor(base, data[~old], windows=4)
+
+
+def test_refresh_keeps_the_preferred_model():
+    """One lucky date out of four is not enough on the new dates either."""
+    base, renewed = _refreshed()
+    assert base.weights == renewed.weights == {"steady": 1, "rival": 0}
+    assert renewed.choice.preferred == "steady"
+    assert renewed.choice.dates == 4
+    assert str(renewed.choice).startswith("Kept steady. On 4 past dates")
+
+
+def test_refresh_follows_a_renamed_model():
+    """A refit gives the preferred model a new name."""
+    base, renewed = _refreshed(rename=True)
+    assert base.choice.preferred == "steady_FULL"
+    assert renewed.weights == {"steady_FULL": 1, "rival": 0}
+    assert str(renewed.choice).startswith("Kept steady_FULL.")
+
+
+def test_refresh_after_the_preferred_model_left():
+    """A blend that replaced it can drop it, which ends the preference."""
+    data = _rows()
+    old = data["ds"] < "2025-02-10"
+    models = {"steady": _constant(12.0), "rival": _constant(10.5)}
+    base = forecast.Predictor(1).fit(
+        data[old], models, prefer="steady", windows=3, keep="blend"
+    )
+    assert base.choice.preferred == "steady"
+    assert base.model_names == ("rival", "ensemble")
+    renewed = forecast.refresh_predictor(base, data[~old])
+    assert renewed.weights == {"rival": 1}
+    assert renewed.choice.preferred is None
+
+
 def test_live_updates_keep_the_preferred_model(tmp_path):
     """One good live forecast is not enough. Three steady ones are."""
     data = _rows(20)

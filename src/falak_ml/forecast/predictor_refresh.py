@@ -5,6 +5,7 @@ import copy
 
 import numpy as np
 
+from falak_ml.forecast import _live_journal
 from falak_ml.forecast import _predictor_plan as plan
 from falak_ml.forecast import _series_split
 from falak_ml.forecast import _validation
@@ -25,7 +26,8 @@ def refresh_predictor(
 
     Rolling fits may use earlier observations for training. All selection and
     calibration targets must belong to the new batch. Previous validation
-    scores, votes and calibration errors are discarded.
+    scores, votes and calibration errors are discarded. A model that fit
+    preferred stays unless the new dates clearly favor a blend.
 
     Args:
         predictor: Fitted predictor whose inputs, recipes and objective to use.
@@ -85,4 +87,5 @@ def refresh_predictor(
         step=step,
         calibration_windows=calibration_windows,
         ensemble_size=ensemble_size,
+        prefer=_live_journal.favorite(state),
     )
