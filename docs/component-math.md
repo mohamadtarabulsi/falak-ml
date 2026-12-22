@@ -34,6 +34,9 @@ scalar. The operands must share the same timestamps and component names.
 The right operand is reordered by name, keeping the left operand's order.
 Static attributes must agree. Align dates and convert units before arithmetic.
 Division by zero and numerical overflow raise a `ValueError`.
+`-net`, `abs(net)`, `net**2` and `round(net, 1)` change every value.
+`net == other` is true only if all values, dates, names, release times and
+fixed attributes match.
 
 If neither source tracks releases, the result also leaves them unspecified.
 When only one source tracks releases, the other one's values count as

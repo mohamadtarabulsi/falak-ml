@@ -205,3 +205,55 @@ def test_invalid_operations():
         component_math(left, "*", 1, broadcast=1)
     with pytest.raises(ValueError, match="Components"):
         component_math(1, "-", 3)
+
+
+def test_operators_of_one_series_match_numpy():
+    """Every label and publication time survives a change of values."""
+    values = np.array([[-1.25, 2.5], [0.0, -3.75], [4.0, 1.0]])
+    series = Components(
+        values,
+        dates=_DATES[:3],
+        components=["b", "a"],
+        available_at=np.column_stack([_DATES[:3], _DATES[1:4]]),
+        static=pd.DataFrame({"zone": [1, 2]}, index=["b", "a"]),
+    )
+    for changed, expected in (
+        (-series, -values),
+        (abs(series), np.abs(values)),
+        (series**2, values**2),
+        (abs(series) ** 0.5, np.abs(values) ** 0.5),
+        (round(series), np.round(values)),
+        (round(series, 1), np.round(values, 1)),
+    ):
+        np.testing.assert_allclose(changed.to_array()[:, :, 0], expected)
+        assert changed.with_values(series.to_array()) == series
+    np.testing.assert_array_equal(series.to_array()[:, :, 0], values)
+    for exponent in (0.5, -1, 1e6):
+        with pytest.raises(ValueError, match="zero or nonfinite"):
+            _ = series**exponent
+    with pytest.raises(ValueError, match="scalar"):
+        _ = series**np.nan
+    with pytest.raises(TypeError):
+        _ = series**series
+
+
+def test_equality_covers_values_labels_releases_and_attributes():
+    """One differing part is enough to make two series unequal."""
+    static = pd.DataFrame({"city": ["NY"]}, index=["series"])
+    series = _series([1, 2, 3, 4, 5], available_at=_DATES, static=static)
+    assert series == series.select()
+    assert hash(series) == hash(series.select())
+    late = _DATES + pd.Timedelta(1, "h")
+    for other in (
+        series + 1,
+        series.select(end=_DATES[3]),
+        series.shift(1),
+        _series([1, 2, 3, 4, 5], components=["x"]),
+        _series([1, 2, 3, 4, 5], available_at=late, static=static),
+        _series([1, 2, 3, 4, 5], static=static),
+        _series([1, 2, 3, 4, 5], available_at=_DATES),
+        _series([1] * 5, available_at=_DATES, static=static.assign(city="LA")),
+        5,
+        None,
+    ):
+        assert series != other

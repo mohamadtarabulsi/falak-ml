@@ -24,11 +24,33 @@ _OPERATIONS = {
 }
 
 
+def _same(left, right):
+    """Compares two optional tables, where None only equals None."""
+    if left is None or right is None:
+        return left is right
+    return left.equals(right)
+
+
 class ArithmeticMixin:
     """Binary arithmetic with no implicit alignment or draw broadcasting."""
 
     # NumPy scalars on the left must use the same checked reverse operators.
     __array_ufunc__ = None
+
+    def __eq__(self, other: object) -> bool:
+        """Tells whether all values, labels, releases and attributes match."""
+        if not isinstance(other, ArithmeticMixin):
+            return NotImplemented
+        return (
+            self.components == other.components
+            and self.dates.equals(other.dates)
+            and np.array_equal(self._values, other.to_array())
+            and _same(self.available_at, other.available_at)
+            and _same(self.static, other.static)
+        )
+
+    def __hash__(self) -> int:
+        return hash((self.components, self.shape))
 
     def __add__(self, other: Components | float) -> Components:
         return component_math(self, "+", other)
@@ -53,6 +75,23 @@ class ArithmeticMixin:
 
     def __rtruediv__(self, other: Components | float) -> Components:
         return component_math(other, "/", self)
+
+    def __neg__(self) -> Components:
+        return component_math(self, "*", -1)
+
+    def __abs__(self) -> Components:
+        return self.with_values(np.abs(self._values))
+
+    def __round__(self, digits: int = 0) -> Components:
+        return self.with_values(np.round(self._values, digits))
+
+    def __pow__(self, exponent: float) -> Components:
+        """Raises every value to one finite number, such as series**2."""
+        if isinstance(exponent, ArithmeticMixin):
+            return NotImplemented
+        return self.with_values(
+            _checked(np.power, self._values, _values(exponent))
+        )
 
 
 def _match(left, right, broadcast):
@@ -111,6 +150,15 @@ def _values(item):
     return _arrays.numeric(item, (), "scalar")
 
 
+def _checked(operation, left, right):
+    """Stops at the first cell without a finite real result."""
+    try:
+        with np.errstate(over="raise", divide="raise", invalid="raise"):
+            return operation(left, right)
+    except FloatingPointError as error:
+        raise ValueError("Division by zero or nonfinite result") from error
+
+
 def component_math(
     left: Components | float,
     op: str,
@@ -150,13 +198,8 @@ def component_math(
         right = items[1] = _match(left, right, broadcast)
     releases = _release_grid(items, freq)
     first = items[0]
-    try:
-        with np.errstate(over="raise", divide="raise", invalid="raise"):
-            values = _OPERATIONS[op](_values(left), _values(right))
-    except FloatingPointError as error:
-        raise ValueError("Division by zero or nonfinite result") from error
     return type(first)(
-        values,
+        _checked(_OPERATIONS[op], _values(left), _values(right)),
         dates=first.dates,
         components=first.components,
         static=first.static,
