@@ -80,6 +80,36 @@ constant, complete text, numeric or boolean columns. Use `to_frame()` to
 export all three in a single table. `to_panel()` uses observations and
 releases for training. Keep the static table for models that accept it.
 
+## Fill a table that has gaps
+
+`Components` holds a complete grid and refuses missing values. Turn a wide
+table with gaps into long rows, let `split_gaps` interpolate each short gap,
+and read the result. `min_gap_size=3` fills gaps of up to two periods and
+starts a new segment at a longer one.
+
+```python
+from falak_ml.forecast import split_gaps
+
+holes = history.to_wide().astype(float)
+holes.iloc[1, 0] = np.nan
+rows = holes.reset_index(names="ds")
+rows = rows.melt("ds", var_name="unique_id", value_name="y")
+segments = split_gaps(rows, min_gap_size=3)
+filled = Components.from_frame(next(segments).all_rows)
+middle = (holes.iloc[0, 0] + holes.iloc[2, 0]) / 2
+assert filled[1:2].to_wide().iloc[0, 0] == middle
+name = holes.columns[0]
+assert filled.available_at.loc[days[1], name] >= days[2]
+```
+
+The filled value counts as known only once the report after the gap is out.
+`holes.interpolate()` in pandas gives the same number and loses that date.
+Use `prepare_gaps(rows, max_gap=2)` to repeat the last report instead. Then
+`Components.from_frame(panel.all_rows)` works the same way. The longest run
+without a gap is
+`max(split_gaps(rows), key=lambda part: len(part.frame))`.
+See [separate outages](segments.md) and [calendar gaps](calendar-gaps.md).
+
 ## Slice, align and append observations
 
 Square brackets take rows or components. A slice of positions leaves out its

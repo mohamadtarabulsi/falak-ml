@@ -84,6 +84,47 @@ Inspect `audit.future` for changes to the next week's forecasts. Those
 rows have no outcomes yet. See [paired refits](explain.md) for the effect
 of shifting a promotion schedule.
 
+## Find a Darts TimeSeries operation
+
+[Components](components.md) holds what a Darts `TimeSeries` holds. In this
+table `ts` and `other` are Darts series, and `c` and `d` are `Components`.
+Operations with the same name in both libraries are left out: `cumsum`,
+`diff`, `drop_after`, `drop_before`, `head`, `map`, `resample`, `shape`,
+`slice_n_points_after`, `split_after`, `split_before`, `tail`,
+`with_values` and the summaries `mean` to `skew`.
+
+| Darts | Falak |
+| --- | --- |
+| `TimeSeries.from_dataframe(wide)`, `ts.to_dataframe()` | `Components.from_wide(wide)`, `c.to_wide()` |
+| `TimeSeries.from_group_dataframe(long, ...)` | `Components.from_frame(long)` for IDs with the same dates |
+| `TimeSeries.from_times_and_values(times, values)` | `Components(values, dates=times)` |
+| `ts.values()`, `ts.all_values()` | `c.to_array()`, always with three axes |
+| `ts.time_index`, `ts.components`, `ts.start_time()` | `c.dates`, `c.components`, `c.dates[0]` |
+| `ts[3:9]`, `ts["a"]`, `ts[["a", "b"]]` | The same |
+| `ts.slice(start, end)`, `ts[start:end]` | `c[start:end]`, both ends included |
+| `ts.shift(3)` | `c.shift(3)`, or `freq="B"` to name the calendar |
+| `slice_intersect([ts, other])`, `ts.slice_intersect(other)` | `c.align(d, on="time")` |
+| `ts.append(other)`, `other.prepend(ts)` | `Components.concat([c, d])` |
+| `ts.append_values(values)` | `Components.concat([c, Components(values, dates=..., components=c.components)])` |
+| `ts.stack(other)`, `concatenate(..., axis=1)` | `Components.concat([c, d], axis="component")` |
+| `ts + other`, `-ts`, `abs(ts)`, `ts**2`, `round(ts, 1)` | The same. Different dates raise an error instead of pairing by position |
+| `ts > 5` | `c.to_array() > 5` |
+| `ts.sum(axis=1)`, `ts.quantile(0.9)` | `c.sum(axis="component")`, `c.quantile(0.9)` |
+| `ts.with_columns_renamed("a", "b")`, `ts.drop_columns("a")` | `c.rename({"a": "b"})`, `c.drop(["a"])` |
+| `ts.window_transform({"function": "mean", "mode": "rolling", "window": 7, "min_periods": 7}).strip()` | `c.rolling(7)`, also [expanding and ewm](component-rolling.md) |
+| `ts.gaps()`, `ts.longest_contiguous_slice()`, `extract_subseries(ts)`, `fill_missing_values(ts)` | `gap_summary` and `split_gaps` on the [long rows](components.md#fill-a-table-that-has-gaps) |
+| `ts.with_hierarchy(tree)`, `ts.top_level_component` | [`ComponentHierarchy(c, tree)`](component-hierarchy.md), `.top` |
+| `ts.static_covariates` | `Components.from_wide(wide, static=table)`, `c.static` |
+| `ts.add_datetime_attribute("month")`, `ts.add_holidays("US")` | [`time_features`](time-features.md), `holiday_features` on the long rows |
+| `Pipeline([InvertibleMapper(...), Diff(...), Scaler()])` | [`fit_component_pipeline`](component-pipeline.md) |
+| `ts.to_pickle(path)`, `ts.data_array()` | `c.save(path)`, `c.to_xarray()` |
+| `ts.plot()` | `c.to_wide().plot()` |
+| A `RangeIndex` | [`StepIndex`](step-index.md) turns steps into dates and back |
+
+These have no counterpart: missing values inside a series, centered windows,
+`with_metadata`, `to_json`, a reduced precision with `astype` and joining
+along time while ignoring the dates.
+
 ## Choose the matching workflow
 
 | What you use | Where to start |
