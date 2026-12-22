@@ -101,6 +101,16 @@ def test_workbook_cells_keep_their_types(tmp_path):
     }
 
 
+def test_workbook_names_are_text(tmp_path):
+    """Years and dates in the first row name columns, as in a CSV file."""
+    pytest.importorskip("openpyxl")
+    path = tmp_path / "wide.xlsx"
+    names = ["Product", 2024, pd.Timestamp("2025-01-01")]
+    pd.DataFrame([["Tea", 1, 2]], columns=names).to_excel(path, index=False)
+    found = list(forecast.read_data(path))
+    assert found == ["Product", "2024", "2025-01-01 00:00:00"]
+
+
 def test_cloud_paths():
     """Archives, object files and tables work with storage URLs."""
     storage = pytest.importorskip("fsspec").filesystem("memory")

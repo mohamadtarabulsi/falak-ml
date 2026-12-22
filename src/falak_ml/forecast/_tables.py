@@ -108,7 +108,10 @@ def _records(rows: Any) -> pd.DataFrame:
 
 
 def _workbook(path: pathlib.Path, sheet: str | int) -> pd.DataFrame:
-    """Reads one sheet and keeps text cells such as 001 as text."""
+    """Reads one sheet and keeps text cells such as 001 as text.
+
+    Names of columns become text, also if they are years or dates.
+    """
     library("openpyxl", "excel")
     table = pd.read_excel(
         path,
@@ -118,7 +121,7 @@ def _workbook(path: pathlib.Path, sheet: str | int) -> pd.DataFrame:
         na_values=[""],
         engine="openpyxl",
     )
-    return table.infer_objects()
+    return table.infer_objects().rename(columns=str)
 
 
 def _encoding(path: pathlib.Path, opener: abc.Callable) -> str:

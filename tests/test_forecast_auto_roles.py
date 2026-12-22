@@ -104,7 +104,7 @@ def test_numbers_as_text_count_as_numbers():
 @pytest.mark.parametrize(
     ("frame", "message"),
     [
-        (_table().drop(columns="Order Date"), "Pass date="),
+        (_table().drop(columns="Order Date"), "pass date="),
         (
             _table().rename(columns={"Units Sold": "a", "Unit Price": "b"}),
             r"target=\['a', 'b'\] to forecast each",
@@ -398,3 +398,58 @@ def test_words_in_place_of_dates_are_no_calendar():
     assert "Cannot read dates such as 'month 0'" in _error(frame, date="Month")
     empty = _monthly(Month=np.nan)
     assert "Month is blank in row 1 below" in _error(empty, date="Month")
+
+
+@pytest.mark.parametrize("names", [("", " "), ("Unnamed: 1", "Unnamed: 2")])
+@pytest.mark.parametrize("above", [[], [["Made in July", None, None]]])
+@pytest.mark.parametrize("options", [{}, {"target": "Sales"}])
+def test_a_title_above_the_header_is_named(names, above, options):
+    frame = _monthly(Shop="north")[["Month", "Shop", "Sales"]]
+    frame = _with_rows(frame, *above, [None] * 3, list(frame), at=0)
+    frame.columns = ["Sales report", *names]
+    assert _error(frame, **options) == (
+        "The first row has to hold the column names, which are 'Month', "
+        "'Shop', 'Sales'. Delete the rows above them"
+    )
+
+
+def test_a_long_header_below_a_title_is_cut():
+    frame = _monthly(**{f"c{number}": 1 for number in range(6)}, z="")
+    frame = _with_rows(frame, list(frame), at=0)
+    unnamed = [f"Unnamed: {place}" for place in range(1, 9)]
+    frame.columns = ["Sales report", *unnamed]
+    assert "are 'Month', 'Sales', 'c0', 'c1', 'c2', .... Del" in _error(frame)
+
+
+def test_a_column_of_row_numbers_is_no_title():
+    frame = _monthly()
+    frame.insert(0, "Unnamed: 0", range(42))
+    found = roles.find(frame, target="Sales")
+    assert found.date == "Month"
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ["Jan 2023", "Feb 2023", "Mar 2023"],
+        ["2023-01-01 00:00:00", "2023-02-01 00:00:00", "2023-03-01 00:00:00"],
+        ["2023", "2024", "2025"],
+        ["January", "February", "March"],
+        ["Mar", "Jun", "Sept"],
+        pd.date_range("2023-01-01", periods=3, freq="MS"),
+    ],
+)
+def test_one_column_per_period_is_explained(names):
+    frame = pd.DataFrame([["Tea", 5, 7, 6], ["Cake", 9, 8, 7]])
+    frame.columns = ["Product", *names]
+    assert _error(frame).startswith(
+        f"The table has one column per period, such as '{names[0]}' and "
+        f"'{names[1]}'. A forecast needs one row per period"
+    )
+
+
+def test_a_table_without_dates_lists_its_columns():
+    frame = pd.DataFrame({"Product": ["Tea", "Cake"], "Price": [2, 3]})
+    message = _error(frame)
+    assert "No column holds dates such as 2025-01-31" in message
+    assert "['Product', 'Price']" in message

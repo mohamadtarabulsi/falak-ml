@@ -37,6 +37,8 @@ _STOCK_WORDS = _STOCK | set(
 # The target that counts rows, such as visits or tickets, in place of a column.
 COUNT = "rows"
 _SAMPLE = 200
+# Column names that an error lists at most.
+_SHOWN = 5
 # Rows that a series needs on average, so that order numbers are none.
 FEWEST = 5
 # Share of rows that may repeat a date before a series column is needed.
@@ -68,6 +70,7 @@ def words(name: str) -> list[str]:
 
 def _rank(name: str, known: list[str]) -> int:
     """Returns the position of the best known word, or the list length."""
+    name = str(name)
     if name.lower() in known:
         return known.index(name.lower())
     places = [known.index(word) for word in words(name) if word in known]
@@ -132,7 +135,7 @@ def _dated(
 
 def _parts(frame: pd.DataFrame) -> tuple[list[str], str] | None:
     """Finds a year and a month in separate columns."""
-    names = {name.lower(): name for name in frame}
+    names = {str(name).lower(): name for name in frame}
     if not {"year", "month"} <= names.keys():
         return None
     units = [unit for unit in ("year", "month", "day") if unit in names]
@@ -147,15 +150,34 @@ def _steps(frame: pd.DataFrame) -> tuple[str, str] | None:
     return min(found, key=lambda name: _rank(name, _DATES)), "counts periods"
 
 
+def _dateless(frame: pd.DataFrame) -> str:
+    """Explains what a table without a column of dates needs."""
+    names = pd.Series(list(map(str, frame)))
+    names = names[~text.is_blank(names)]
+    for year in ("", " 2000"):  # Names such as Jan have no year.
+        periods = names.drop(text.undated(names + year).index)
+        if len(periods) > 1:
+            example = " and ".join(map(repr, periods[:2]))
+            return (
+                f"The table has one column per period, such as {example}. A "
+                "forecast needs one row per period, with all dates in one "
+                "column and all numbers in another. Turn the columns into "
+                "rows first, with Unpivot Columns in Excel or melt in pandas"
+            )
+    return (
+        "No column holds dates such as 2025-01-31. Add one, or pass date= with "
+        "the column that numbers the days, weeks or months. The columns are "
+        f"{list(frame)}"
+    )
+
+
 def _date(frame: pd.DataFrame) -> tuple[str | list[str], str]:
     """Finds the calendar of the table."""
     found = _dated(frame) or _parts(frame) or _steps(frame)
     # Reading all entries will name the one that is no date, such as a total.
     found = found or _dated(frame, _is_mostly_date)
     if found is None:
-        raise ValueError(
-            f"No column holds dates. Pass date= with one of {list(frame)}"
-        )
+        raise ValueError(_dateless(frame))
     return found
 
 
@@ -274,6 +296,32 @@ def _series(
     return [], reason
 
 
+def _is_amount(values: pd.Series) -> bool:
+    """Tells whether entries are numbers or dates."""
+    return pd.api.types.is_numeric_dtype(typed(values)) or _is_date(values)
+
+
+def _check_header(frame: pd.DataFrame) -> None:
+    """Raises an error if a title takes the place of the column names.
+
+    The first row then leaves names empty, and the real one stands above the
+    numbers of such a column.
+    """
+    for name in frame:
+        if not re.fullmatch(r"\s*|Unnamed: \d+", str(name)):
+            continue
+        values = frame[name][~text.is_blank(frame[name])]
+        if _is_amount(values[1:]) and not _is_amount(values[:1]):
+            row = frame.loc[values.index[0]]
+            names = [repr(str(cell)) for cell in row[~text.is_blank(row)]]
+            shown = ", ".join(names[:_SHOWN])
+            more = ", ..." if len(names) > _SHOWN else ""
+            raise ValueError(
+                "The first row has to hold the column names, which are "
+                f"{shown}{more}. Delete the rows above them"
+            )
+
+
 def many(names) -> list[str]:
     """Wraps a single name in a list."""
     return [names] if isinstance(names, str) else list(names or ())
@@ -314,12 +362,14 @@ def find(
     Raises:
         ValueError: If a name is not in the table, or a role is unclear.
     """
+    frame = frame.reset_index(drop=True)
+    frame = frame[~text.empty_rows(frame)]
+    _check_header(frame)
     named = [*many(date), *many(target), *many(series)]
     missing = [name for name in named if name not in frame and name != COUNT]
     if missing:
         raise ValueError(f"No column {missing[0]!r} in {list(frame)}")
-    frame = frame.reset_index(drop=True)
-    frame = frame[~text.empty_rows(frame)].apply(typed)
+    frame = frame.apply(typed)
     reasons = dict.fromkeys(("date", "target", "series"), "you chose it")
     if date is None:
         rest = frame.drop(
