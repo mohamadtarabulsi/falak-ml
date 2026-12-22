@@ -616,6 +616,41 @@ keep the set with the lowest error, the earlier one in a tie
 
 The dates that set the ranges are not used here, so choosing inputs can't make
 the reported ranges look better than they are.
+## What did an event change?
+
+[`event_effect`](test-by-region.md) chooses its method, and the width of its
+range, on events that never happened.
+
+```text
+pretend events ← same length, at places without the event and at earlier dates
+for each method
+    ratios ← effect found in each pretend event / misfit before it
+    error ← usual size of those effects
+method ← the one with the smallest error
+range ← effect ± misfit before the real event × rank of the ratios
+```
+
+[`plan_region_test`](test-by-region.md) rehearses a test on past windows in the
+same way. Half of the windows choose the regions and the other half measure the
+error, then the halves swap roles.
+
+## What did ad spend bring?
+
+[`spend_effect`](marketing-spend.md) draws thousands of explanations of the
+sales that fit about equally well. The spread between them gives the ranges.
+
+```text
+shapes ← every pair of delay and leveling off, 484 per channel
+repeat in 64 chains
+    for each channel
+        left ← sales − trend and seasons − other channels
+        shape ← drawn by how well its best size fits what is left
+        size ← drawn from a normal curve cut off at zero
+    noise and its echo ← drawn from the errors
+```
+
+Trend and seasons are integrated out exactly, and the products of all shapes are
+computed once, so a draw costs little.
 
 ## Online coverage feedback
 

@@ -16,6 +16,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 - [Tables without dates](#tables-without-dates)
 - [Time until something happens](#time-until-something-happens)
 - [Recommendations](#recommendations)
+- [Cause and effect](#cause-and-effect)
 
 ## Data, features and time-ordered labels
 
@@ -287,7 +288,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`checks.model_check.ModelCheck.passed`](../../src/falak_ml/checks/model_check.py#L49) | Whether no check failed and at least one passed. |
 | [`checks.model_check.ModelCheck.report`](../../src/falak_ml/checks/model_check.py#L54) | Writes every finding in plain words, failures first. |
 | [`checks.model_check.ModelCheck.save`](../../src/falak_ml/checks/model_check.py#L65) | Writes report.txt and checks.csv into a new folder. |
-| [`checks.model_check.check_model`](../../src/falak_ml/checks/model_check.py#L144) | Runs checks on a finished model and never trains or changes it. |
+| [`checks.model_check.check_model`](../../src/falak_ml/checks/model_check.py#L148) | Runs checks on a finished model and never trains or changes it. |
 
 ## Tables without dates
 
@@ -362,3 +363,55 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`recommend.recommender.Recommender.fit`](../../src/falak_ml/recommend/recommender.py#L77) | Tests each method on the latest events and keeps the best. |
 | [`recommend.recommender.Recommender.leaderboard`](../../src/falak_ml/recommend/recommender.py#L128) | Returns the test scores of every method, best first. |
 | [`recommend.recommender.Recommender.report`](../../src/falak_ml/recommend/recommender.py#L132) | Says in plain words how good the recommendations are. |
+
+## Cause and effect
+
+| Name | Purpose |
+| --- | --- |
+| [`effects.effect_estimator.EffectEstimator`](../../src/falak_ml/effects/effect_estimator.py#L35) | Measures the effect of something that was done to some rows. |
+| [`effects.effect_estimator.EffectEstimator.fit`](../../src/falak_ml/effects/effect_estimator.py#L98) | Compares similar rows and checks the answer. |
+| [`effects.effect_estimator.EffectEstimator.effect`](../../src/falak_ml/effects/effect_estimator.py#L184) | Change of the outcome caused by the treatment. |
+| [`effects.effect_estimator.EffectEstimator.effect_range`](../../src/falak_ml/effects/effect_estimator.py#L192) | Returns the lower and upper end of the likely effects. |
+| [`effects.effect_estimator.EffectEstimator.leaderboard`](../../src/falak_ml/effects/effect_estimator.py#L197) | Lists the effect found by each method. |
+| [`effects.effect_estimator.EffectEstimator.overlap`](../../src/falak_ml/effects/effect_estimator.py#L213) | Counts treated and untreated rows by their chance of treatment. |
+| [`effects.effect_estimator.EffectEstimator.pretend_runs`](../../src/falak_ml/effects/effect_estimator.py#L220) | Returns the effect found for fake treatments that do nothing. |
+| [`effects.effect_estimator.EffectEstimator.hidden_causes`](../../src/falak_ml/effects/effect_estimator.py#L224) | Shows how far a hidden cause as strong as each input would move it. |
+| [`effects.effect_estimator.EffectEstimator.by`](../../src/falak_ml/effects/effect_estimator.py#L232) | Returns the effect within each group of a column. |
+| [`effects.effect_estimator.EffectEstimator.report`](../../src/falak_ml/effects/effect_estimator.py#L247) | Explains the result in plain sentences. |
+| [`effects.event.EventEffect`](../../src/falak_ml/effects/event.py#L21) | The path after an event next to the path expected without it. |
+| [`effects.event.EventEffect.effect`](../../src/falak_ml/effects/event.py#L37) | Average change per period and place since the event. |
+| [`effects.event.EventEffect.total`](../../src/falak_ml/effects/event.py#L42) | Change added up over all periods and places since the event. |
+| [`effects.event.EventEffect.effect_range`](../../src/falak_ml/effects/event.py#L46) | Returns the lower and upper end of the likely effect per period. |
+| [`effects.event.EventEffect.table`](../../src/falak_ml/effects/event.py#L54) | Lists actual and expected values since the event. |
+| [`effects.event.EventEffect.weights`](../../src/falak_ml/effects/event.py#L58) | Lists how much each comparison place counts, largest first. |
+| [`effects.event.EventEffect.pretend_runs`](../../src/falak_ml/effects/event.py#L62) | Lists the events that never happened and what each model found. |
+| [`effects.event.EventEffect.leaderboard`](../../src/falak_ml/effects/event.py#L66) | Ranks models by their error on events that never happened. |
+| [`effects.event.EventEffect.report`](../../src/falak_ml/effects/event.py#L79) | Explains the result in plain sentences. |
+| [`effects.event.event_effect`](../../src/falak_ml/effects/event.py#L212) | Compares what happened with what would have happened anyway. |
+| [`effects.region_plan.chance`](../../src/falak_ml/effects/region_plan.py#L27) | Returns how often a test finds an effect of the given size. |
+| [`effects.region_plan.smallest`](../../src/falak_ml/effects/region_plan.py#L39) | Returns the effect that a test finds four times out of five. |
+| [`effects.region_plan.RegionPlan`](../../src/falak_ml/effects/region_plan.py#L62) | Which regions to treat and what the test can find. |
+| [`effects.region_plan.RegionPlan.treat`](../../src/falak_ml/effects/region_plan.py#L72) | Regions to treat. |
+| [`effects.region_plan.RegionPlan.keep`](../../src/falak_ml/effects/region_plan.py#L77) | Regions to leave alone and compare with. |
+| [`effects.region_plan.RegionPlan.smallest_effect`](../../src/falak_ml/effects/region_plan.py#L82) | Effect, as a share of sales, that is found in 80% of tests. |
+| [`effects.region_plan.RegionPlan.chance`](../../src/falak_ml/effects/region_plan.py#L87) | Chance of finding the effect that was asked for. |
+| [`effects.region_plan.RegionPlan.table`](../../src/falak_ml/effects/region_plan.py#L93) | Lists the best choice for each number of regions. |
+| [`effects.region_plan.RegionPlan.report`](../../src/falak_ml/effects/region_plan.py#L97) | Explains the plan in plain sentences. |
+| [`effects.region_plan.plan_region_test`](../../src/falak_ml/effects/region_plan.py#L191) | Picks regions to treat so that a real effect would be found. |
+| [`effects.spend.SpendEffect`](../../src/falak_ml/effects/spend.py#L21) | What each channel added to sales, with ranges and a better split. |
+| [`effects.spend.SpendEffect.channels`](../../src/falak_ml/effects/spend.py#L31) | Lists spend, added sales and return for each channel. |
+| [`effects.spend.SpendEffect.by_date`](../../src/falak_ml/effects/spend.py#L43) | Splits the sales of each period into channels and the rest. |
+| [`effects.spend.SpendEffect.curve`](../../src/falak_ml/effects/spend.py#L50) | Returns the sales per period to expect at other levels of spend. |
+| [`effects.spend.SpendEffect.split`](../../src/falak_ml/effects/spend.py#L72) | Suggests how to divide spend per period between the channels. |
+| [`effects.spend.SpendEffect.leaderboard`](../../src/falak_ml/effects/spend.py#L113) | Ranks the models by their error on later periods. |
+| [`effects.spend.SpendEffect.report`](../../src/falak_ml/effects/spend.py#L122) | Explains the result in plain sentences. |
+| [`effects.spend.spend_effect`](../../src/falak_ml/effects/spend.py#L215) | Splits sales into what spend brought and what came anyway. |
+| [`effects.uplift.UpliftPredictor`](../../src/falak_ml/effects/uplift.py#L36) | Compares models of the effect per row and ranks whom to treat. |
+| [`effects.uplift.UpliftPredictor.fit`](../../src/falak_ml/effects/uplift.py#L96) | Trains each model on several splits and keeps the best. |
+| [`effects.uplift.UpliftPredictor.predict`](../../src/falak_ml/effects/uplift.py#L150) | Returns the expected change of the outcome if a row is treated. |
+| [`effects.uplift.UpliftPredictor.rank`](../../src/falak_ml/effects/uplift.py#L172) | Orders rows by how much they improve and marks whom to treat. |
+| [`effects.uplift.UpliftPredictor.leaderboard`](../../src/falak_ml/effects/uplift.py#L185) | Ranks models by how well they predict the effect in unseen rows. |
+| [`effects.uplift.UpliftPredictor.curve`](../../src/falak_ml/effects/uplift.py#L197) | Shows what treating the best tenth, fifth and so on brings. |
+| [`effects.uplift.UpliftPredictor.policies`](../../src/falak_ml/effects/uplift.py#L208) | Compares treating nobody, everyone, random rows and chosen rows. |
+| [`effects.uplift.UpliftPredictor.by`](../../src/falak_ml/effects/uplift.py#L218) | Returns the measured effect within each group of a column. |
+| [`effects.uplift.UpliftPredictor.report`](../../src/falak_ml/effects/uplift.py#L242) | Explains the result in plain sentences. |

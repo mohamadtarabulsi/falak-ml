@@ -71,6 +71,7 @@ _SECTIONS = {
     "Tables without dates": "tables",
     "Time until something happens": "survival",
     "Recommendations": "recommend",
+    "Cause and effect": "effects",
 }
 
 

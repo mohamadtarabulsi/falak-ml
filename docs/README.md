@@ -35,6 +35,9 @@ from a checkout, install extras from the same checkout, for example
 | Predict a column when rows have no dates | [Train on a table](tables.md) | [Choose how long to train](tables.md#choose-how-long-to-train) |
 | Know when a customer will leave or a machine will fail | [Predict the time until it happens](survival.md) | [Rows still running](survival.md#predict) |
 | Show each customer what to look at next | [Make lists from past orders or clicks](recommend.md) | [Build your own algorithm](build-your-own-algorithm.md) |
+| Find out what a discount, price or campaign changed | [Compare similar rows](effects.md) | [Choose whom to treat](whom-to-treat.md) |
+| Measure a change in one store or region | [Compare it with the others](test-by-region.md#measure-what-happened) | [Plan a test by region](test-by-region.md) |
+| Split an ad budget | [See what each channel brings](marketing-spend.md) | [Confirm it with a test](test-by-region.md) |
 | Choose a model automatically | [Select a forecast](automatic.md) | [Compare a portfolio](predictor-portfolio.md) |
 | Move an existing workflow to Falak | [Migration guide](migration.md) | [Check compatibility](gaps.md) |
 
@@ -54,6 +57,7 @@ from a checkout, install extras from the same checkout, for example
 - **Trading** · [Exchange calendars](trading-calendar.md) · [Figures as first published](published-data.md) · [Delisted stocks](ended-series.md) · [Label trades](trade-labels.md) · [Beat no change](no-change.md) · [Rank stocks](rank-correlation.md) · [Score after costs](after-costs.md) · [Log every trial](trial-log.md)
 - **Stock** · [Order plan](order-plan.md) · [New products](new-products.md)
 - **Uncertainty** · [Quantile forecasts](predictor-quantiles.md) · [Joint sample paths](paths.md) · [Reconcile hierarchies](hierarchy.md) · [Calibrate a Polars forecast](polars-calibration.md)
+- **Cause and effect** · [What an action changed](effects.md) · [Whom to treat](whom-to-treat.md) · [One store or region](test-by-region.md) · [Ad spend](marketing-spend.md)
 
 ## Explain, deploy and monitor
 

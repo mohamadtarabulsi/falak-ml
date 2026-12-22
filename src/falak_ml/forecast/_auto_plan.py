@@ -36,17 +36,25 @@ _MOSTLY_ZERO = 0.5
 _SPARSE = ["croston_sba", "tsb", "imapa"]
 _ADDED = set(
     "sales demand units quantity qty orders revenue amount visitors visits "
-    "traffic passengers count".split()
+    "traffic passengers count paid spent spend income turnover profit".split()
 )
 
 
 @dataclasses.dataclass
 class Plan:
-    """Settings chosen so far, each with its reason."""
+    """Settings chosen so far, each with its reason.
+
+    Attributes:
+        values: Chosen value of each setting.
+        reasons: Why each value was chosen.
+        fixed: Settings that the user already made.
+        repairs: Repairs that may be chosen for the table.
+    """
 
     values: dict[str, Any] = dataclasses.field(default_factory=dict)
     reasons: dict[str, str] = dataclasses.field(default_factory=dict)
     fixed: dict[str, Any] = dataclasses.field(default_factory=dict)
+    repairs: tuple[str, ...] = cleaning.AUTO
 
     def put(self, name: str, value: Any, reason: str) -> Any:
         """Stores a choice, unless the user already made it."""
@@ -106,11 +114,12 @@ def _stock(frame: pd.DataFrame, keys: dict) -> tuple[str | None, str]:
     return name, "a sale that emptied the shelf says less than was wanted"
 
 
-def _repairs(table: pd.DataFrame) -> tuple[list[str], str]:
+def _repairs(table: pd.DataFrame, allowed) -> tuple[list[str], str]:
     """Returns the repairs that are safe for a table, and why."""
-    fix = list(cleaning.usual(table))
+    usual = cleaning.usual(table)
+    fix = [name for name in usual if name in allowed]
     reason = "repairs only what is nearly certain"
-    if "duplicates" not in fix:
+    if "duplicates" not in usual:
         reason += ". Equal rows count as separate sales"
     return fix, reason
 
@@ -143,7 +152,7 @@ def rows(
     table = _auto_table.shape(frame, **keys)[0]
     freq = _auto_table.periods(table, plan.fixed.get("freq"))
     combine, empty = _joined(plan, table, freq)
-    fix = plan.put("fix", *_repairs(table))
+    fix = plan.put("fix", *_repairs(table, plan.repairs))
     stock = plan.put("stock", *_stock(frame, keys))
     options = {**keys, "freq": freq, "empty": empty, "fix": fix}
     result = engine.clean(frame, **options, combine=combine, stock=stock)[0]

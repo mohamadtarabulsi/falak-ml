@@ -58,6 +58,7 @@ Use your browser's Find command to search by topic or filename.
 - [Choose the history seen by a temporal convolution](tcn.md) · `tcn.md`
 - [Choose the tree count on later dates](boosting.md) · `boosting.md`
 - [Choose validation dates for a Predictor](predictor-validation.md) · `predictor-validation.md`
+- [Choose whom to treat](whom-to-treat.md) · `whom-to-treat.md`
 - [Choosing FourTheta settings for each series](four-theta-selection.md) · `four-theta-selection.md`
 - [Clean a messy file](cleaning.md) · `cleaning.md`
 - [Combine anomaly detectors](detection.md) · `detection.md`
@@ -122,6 +123,7 @@ Use your browser's Find command to search by topic or filename.
 - [Explain one forecast and compare many](explanation-plots.md) · `explanation-plots.md`
 - [Exponential smoothing for several seasonal cycles](harmonic.md) · `harmonic.md`
 - [Find a repeating cycle](seasonality.md) · `seasonality.md`
+- [Find out what an action changed](effects.md) · `effects.md`
 - [Find out whether your data can be forecast](can-it-be-predicted.md) · `can-it-be-predicted.md`
 - [Find out why a forecast changed](why-it-changed.md) · `why-it-changed.md`
 - [Find the dates behind a score](date_scores.md) · `date_scores.md`
@@ -297,6 +299,7 @@ Use your browser's Find command to search by topic or filename.
 - [Screen features for leakage](leakage.md) · `leakage.md`
 - [Search across model families](search-presets.md) · `search-presets.md`
 - [Search tabular forecasts](tabular.md) · `tabular.md`
+- [See what ad spend brings and split it better](marketing-spend.md) · `marketing-spend.md`
 - [Select a model for quantile forecasts](quantile-selection.md) · `quantile-selection.md`
 - [Select a model on a Polars table](polars-search.md) · `polars-search.md`
 - [Select a model on Dask workers](distributed-frame-tuning.md) · `distributed-frame-tuning.md`
@@ -314,6 +317,7 @@ Use your browser's Find command to search by topic or filename.
 - [State-space forecasts for related series](state-space.md) · `state-space.md`
 - [Tell an empty shelf from a day without demand](out-of-stock.md) · `out-of-stock.md`
 - [Test a forecast against a known process](simulation.md) · `simulation.md`
+- [Test by region, or measure a change in one place](test-by-region.md) · `test-by-region.md`
 - [Trace an unusual forecast back to its dates](window-scores.md) · `window-scores.md`
 - [Track and reload forecasts with MLflow](mlflow.md) · `mlflow.md`
 - [Trailing summaries over paired scenarios](component-rolling.md) · `component-rolling.md`

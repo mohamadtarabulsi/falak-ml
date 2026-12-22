@@ -22,6 +22,14 @@
   log-normal, random forest and boosted models with one curve for everyone and
   warns about columns filled in afterwards. `CausePredictor` handles several
   causes.
+- Find out [what an action changed](docs/effects.md) with
+  `effects.EffectEstimator` or `falak-ml effect`, [whom to
+  treat](docs/whom-to-treat.md) with `effects.UpliftPredictor`, [what changed in
+  one store or region](docs/test-by-region.md) with `effects.event_effect`, which
+  regions to pick for a test with `effects.plan_region_test`, and [what each ad
+  channel brought](docs/marketing-spend.md) with `effects.spend_effect`. Every
+  answer has a range, checks on made-up treatments or events, and a list of what
+  could make it wrong.
 - [Recommend what each customer should see next](docs/recommend.md) with
   `recommend.Recommender` or `falak-ml recommend`. It tests up to 14 methods on
   later events and gives a reason for each item.
@@ -50,6 +58,8 @@
 - Text files with semicolons, tabs or bars between the fields, and files that
   Excel saved in another encoding, are read without any setting.
 - Dates such as `2026-01-31 11:57 UTC` are read everywhere.
+- Automatic mode adds up columns such as `Paid`, `Spent` or `Income` when a date
+  has several rows. It used to average them.
 - Automatic mode forecasts how many rows a period has if a list holds no
   amounts, such as visits or support tickets. Pass `target="rows"` to ask for it.
 - `clean_data` no longer removes equal rows from a list of single sales, where
