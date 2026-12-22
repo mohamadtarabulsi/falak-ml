@@ -132,9 +132,12 @@ def _repairs(table: pd.DataFrame, allowed) -> tuple[list[str], str]:
 def _joined(plan: Plan, table: pd.DataFrame, freq) -> tuple:
     """Chooses how rows of one period become one, and what no rows mean."""
     combine, reason = None, "every date appears once in each series"
-    if "combine" not in plan.fixed and _auto_table.repeated(table, freq):
-        targets = _column_roles.many(plan.values["target"])
-        combine, reason = combination(targets, table)
+    if "combine" not in plan.fixed:
+        if _auto_table.repeated(table, freq):
+            targets = _column_roles.many(plan.values["target"])
+            combine, reason = combination(targets, table)
+        elif single := _auto_table.moved(table, freq):
+            combine, reason = "mean", single
     combine = plan.put("combine", combine, reason)
     value, reason = None, "periods without rows count as missing"
     if combine == "sum":

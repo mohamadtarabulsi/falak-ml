@@ -118,7 +118,7 @@ def short_cycle(freq: str | int) -> int:
     return rows if length <= pd.Timedelta(7, "D") else 1
 
 
-def _ends(freq: str) -> bool:
+def ends(freq: str) -> bool:
     """Tells whether pandas labels these periods by their last day."""
     name = _frequencies.rule(freq).name
     return name.startswith("W") or name.split("-")[0].endswith("E")
@@ -130,7 +130,7 @@ def label(ds: pd.Series, freq: str) -> pd.Series:
     if isinstance(offset, pd.offsets.Tick) or freq == "D":
         return ds.dt.floor(freq)
     days = ds.dt.normalize()
-    move = offset.rollforward if _ends(freq) else offset.rollback
+    move = offset.rollforward if ends(freq) else offset.rollback
     return days.map({day: move(day) for day in days.unique()})
 
 
@@ -173,7 +173,7 @@ def partial(ds: pd.Series, labels: pd.Series, freq: str) -> tuple[bool, bool]:
         return False, False
     offset = _frequencies.rule(freq)
     start = pd.DatetimeIndex(begin.index)
-    if _ends(freq):
+    if ends(freq):
         start = start - offset + _DAY
         stop = begin.index + _DAY
     else:

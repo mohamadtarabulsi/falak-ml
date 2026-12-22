@@ -5,14 +5,19 @@ import dataclasses
 
 import pandas as pd
 
+from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _cleaning_steps
 from falak_ml.forecast import _column_roles as roles
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _messy_text as text
 from falak_ml.forecast._cleaning_work import integers
 
 _FIELDS = ("unique_id", "ds", "y")
 _JOIN = " / "
+_DAY = pd.Timedelta(1, "D")
+# Share of rows that may fall into the week or month of another by mistake.
+_EARLY = 0.05
 
 
 @dataclasses.dataclass(frozen=True)
@@ -163,22 +168,37 @@ def periods(table: pd.DataFrame, freq: str | int | None) -> str | int | None:
     return calendar.fallback(rows["ds"], codes)
 
 
+def _period(ds: pd.Series, freq: str) -> pd.Series:
+    """Returns the period of each date."""
+    return calendar.label(text.dates(ds)[0], freq)
+
+
 def repeated(table: pd.DataFrame, freq: str | int | None) -> bool:
     """Tells whether different rows share a period within a series."""
-    table = table.dropna(subset="ds")
-    if (
-        not _cleaning_steps.told_apart(table)
-        and table.duplicated(["unique_id", "ds"]).any()
-    ):
+    table, keys = table.dropna(subset="ds"), ["unique_id", "ds"]
+    if not _cleaning_steps.told_apart(table) and table.duplicated(keys).any():
         return True
     rows = table.drop_duplicates()
-    if freq is not None and not integers(rows["ds"]):
-        ds = text.dates(rows["ds"])[0]
-        rows = rows.assign(ds=calendar.label(ds, freq))
-        # Dates off the calendar also have to move to a period.
-        if (rows["ds"] != ds).any():
-            return True
-    return bool(rows.duplicated(["unique_id", "ds"]).any())
+    if rows.duplicated(keys).any() or freq is None or integers(rows["ds"]):
+        return bool(rows.duplicated(keys).any())
+    same = rows.assign(ds=_period(rows["ds"], freq)).duplicated(keys).mean()
+    # A date typed a day early can fall into the week or month before.
+    return same > (_EARLY if _frequencies.spacing(freq) > _DAY else 0)
+
+
+def moved(table: pd.DataFrame, freq: str | int | None) -> str:
+    """Says where the dates of single rows go if they are off the calendar."""
+    ds = table["ds"].dropna()
+    if freq is None or integers(ds):
+        return ""
+    if (_period(ds, freq) == text.dates(ds)[0]).all():
+        return ""
+    name = _auto_dates.PERIODS.get(freq.partition("-")[0], "period")
+    place = f"start of the {name}"
+    if _frequencies.spacing(freq) > _DAY:
+        side = "last" if calendar.ends(freq) else "first"
+        place = f"{side} day of the {name}"
+    return f"nearly every {name} has one row, and its date moves to the {place}"
 
 
 def _is_amount(table: pd.DataFrame, name: str) -> bool:
