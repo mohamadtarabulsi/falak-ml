@@ -39,7 +39,9 @@ Select candidates with `--model ridge --model forest`. The
 ## Replace the sample
 
 Use a UTF-8 CSV or a pandas DataFrame. For [Parquet, Arrow or Polars](input.md#parquet-arrow-and-polars),
-install the `columnar` extra. Your first few rows might look like this.
+install the `columnar` extra. If your file has other column names, typed
+dates or missing rows, run it through [`forecast.clean_data`](cleaning.md)
+first. Your first few rows might look like this.
 
 ```csv
 unique_id,ds,y,available_at,promo,known_at

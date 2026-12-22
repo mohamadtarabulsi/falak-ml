@@ -16,6 +16,10 @@ winner uncertain.
 
 ## Prepare a CSV
 
+Your file has other column names, dates such as 1/31/2025 or missing days?
+[`forecast.clean_data`](cleaning.md) turns it into the table below, and
+[`falak-ml auto`](auto.md) does that and forecasts in one command.
+
 Use one row per day per series. For example, two stores might report sales
 at different times.
 

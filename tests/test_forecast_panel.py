@@ -232,6 +232,13 @@ def test_missing_columns(field: str) -> None:
         panel.prepare(_rows().drop(columns=field), known=["promo"])
 
 
+def test_other_column_names() -> None:
+    """Names the table's own columns and the tool that renames them."""
+    table = _rows().rename(columns={"ds": "Date", "y": "Sold"})
+    with pytest.raises(ValueError, match="'Date'.*'Sold'.*forecast.clean_da"):
+        panel.prepare(table)
+
+
 def test_invalid_panels() -> None:
     """Rejects duplicate observations, holes and partial future periods."""
     rows = _rows()

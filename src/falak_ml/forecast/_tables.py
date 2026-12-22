@@ -38,6 +38,17 @@ def arrow_frame(table: Any) -> pd.DataFrame:
     return table.to_pandas(integer_object_nulls=True, ignore_metadata=True)
 
 
+def missing(names: abc.Iterable[str], columns: abc.Iterable) -> str:
+    """Says which columns a table lacks and how to name the main two."""
+    message = f"Missing columns: {sorted(names)}"
+    if {"ds", "y"}.isdisjoint(names):
+        return message
+    return (
+        f"{message}. The table has {list(columns)}. Name the dates ds and "
+        "the numbers y, for example with columns= in forecast.clean_data"
+    )
+
+
 def _splits(lines: list[str], separator: str) -> bool:
     """Tells whether every line has the same number of fields, at least 2."""
     try:

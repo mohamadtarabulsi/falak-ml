@@ -131,8 +131,13 @@ def _panel(rows: abc.Iterable[_Row]) -> dict[_SeriesId, list[_Observation]]:
     panel: dict[_SeriesId, list[_Observation]] = {}
     key_type = None
     for index, row in enumerate(rows, start=1):
-        if not isinstance(row, abc.Mapping) or not _REQUIRED <= row.keys():
+        if not isinstance(row, abc.Mapping):
             raise ValueError(f"Row {index}: expected a mapping with ds and y")
+        if not _REQUIRED <= row.keys():
+            raise ValueError(
+                f"Row {index}: expected columns ds and y, not {list(row)}. "
+                "Rename the columns of the dates and the numbers"
+            )
         if not row.keys() <= _FIELDS:
             raise ValueError(f"Row {index}: unexpected daily series columns")
         try:

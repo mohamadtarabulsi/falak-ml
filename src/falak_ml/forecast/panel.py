@@ -14,6 +14,7 @@ from falak_ml.forecast import _frequencies, _row_errors, _validation
 from falak_ml.forecast._panel_ids import series_ids as _series_ids
 from falak_ml.forecast._panel_numbers import numeric_column as _numbers
 from falak_ml.forecast._shared import times as _times
+from falak_ml.forecast._tables import missing as _missing
 from falak_ml.forecast.data import DataSource, read_data
 
 _KEYS = ["unique_id", "ds"]
@@ -294,7 +295,7 @@ def _normalize(
         required.add("known_at")
     missing = required.difference(data.columns)
     if missing:
-        raise ValueError(f"Missing columns: {sorted(missing)}")
+        raise ValueError(_missing(missing, data.columns))
     columns = {
         "unique_id": _series_ids(data),
         "ds": _timestamps(data["ds"]),
