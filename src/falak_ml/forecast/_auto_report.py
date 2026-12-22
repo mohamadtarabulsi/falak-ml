@@ -146,6 +146,27 @@ def _changes(result) -> list[str]:
     return [*notes, *lines]
 
 
+def _lean(result) -> list[str]:
+    """Says when a range only reaches to one side of the forecast."""
+    table = result.forecast.iloc[:, -3:]
+    table = table[table["low"] < table["high"]]
+    table = table[table["forecast"] != result.settings.lowest]
+    # pylint: disable-next=protected-access
+    rows = result.predictor._state.calibration
+    for edge, side, where in (("low", 1, "above"), ("high", -1, "below")):
+        if (table["forecast"] == table[edge]).any():
+            rows = rows[rows["model"] == "ensemble"]
+            errors = side * (rows["actual"] - rows["prediction"])
+            missed = errors[errors > 0]
+            if len(missed) > len(errors) / 2:
+                return [
+                    f"{len(missed):,} of {len(errors):,} past forecasts were "
+                    f"too {edge}, by {missed.mean():,.4g} on average, so the "
+                    f"real values are more likely {where} the forecast"
+                ]
+    return []
+
+
 def _doubts(result) -> list[str]:
     """Collects everything that needs a look."""
     found = result.clean.findings
@@ -154,6 +175,7 @@ def _doubts(result) -> list[str]:
         bad = result.trust.table
         bad = bad[bad["status"] == checks.FAIL]
         lines += [f"{row.check}? No. {row.finding}" for row in bad.itertuples()]
+    lines += _lean(result)
     if not result.settings.calibration_windows:
         lines.append("The history is too short for a range around the forecast")
     return lines

@@ -133,7 +133,12 @@ def train(prepared: Prepared, settings: Settings) -> predictors.Predictor:
 def forecast(
     fitted: predictors.Predictor, prepared: Prepared, settings: Settings
 ) -> pd.DataFrame:
-    """Writes the forecast with its range under the names of the source."""
+    """Writes the forecast with its range under the names of the source.
+
+    If past forecasts were nearly always too low, the range lies above the
+    forecast. It then starts at the forecast, so that no number contradicts
+    another.
+    """
     if settings.calibration_windows:
         rows = fitted.predict_intervals(prepared.future, level=settings.level)
     else:
@@ -144,6 +149,8 @@ def forecast(
         columns={"prediction": "forecast", "lower": "low", "upper": "high"}
     )
     values = ["forecast", "low", "high"]
+    rows["low"] = rows["low"].clip(upper=rows["forecast"])
+    rows["high"] = rows["high"].clip(lower=rows["forecast"])
     rows[values] = rows[values].clip(lower=settings.lowest)
     return prepared.names.restore(rows)
 
