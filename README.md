@@ -94,13 +94,13 @@ There are more than 350 [guides](https://mohamadtarabulsi.github.io/falak-ml/gui
 
 ## Results
 
-| Forecasts on 43 public datasets | Elo | Lowest error |
+| Forecasts in 43 public tasks | Elo | Lowest error |
 | --- | ---: | ---: |
 | **Falak ML** `best` | **1,315** | **40** |
 | AutoGluon `best_quality` | 883 | 2 |
 | AutoGluon `high_quality` | 803 | 1 |
 
-A gap of 400 Elo points means ten datasets won for each one lost. The average
+A gap of 400 Elo points means ten tasks won for each one lost. The average
 error was 15% lower than that of the better AutoGluon preset. Most of the lead
 comes from Chronos-3, a newer pretrained model than the one AutoGluon uses.
 AutoGluon's `extreme` preset needs a graphics card and wasn't tested. [See every

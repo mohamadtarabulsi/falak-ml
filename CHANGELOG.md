@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- [Forecasts compared with AutoGluon](docs/forecast-benchmark.md) on 43 public
-  datasets, with every result.
+- [Forecasts compared with AutoGluon](docs/forecast-benchmark.md) in 43 public
+  tasks, with every result.
 - `StaggeredPredictor.fit_quantiles` no longer stops when one series has too few
   rows for a test. That series gets [a forecast without a
   test](docs/staggered-predictor.md) and a warning. The error of

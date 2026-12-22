@@ -1,10 +1,11 @@
 # Compare forecasts with AutoGluon
 
 [`Predictor`](predictor.md) and AutoGluon TimeSeries 1.6.4 forecast the same
-rows of 43 public datasets from [fev-bench](https://github.com/autogluon/fev), a
-benchmark made by the authors of AutoGluon. Its own code scored both. We fixed
-the list of datasets before the first result: every one whose first test has
-fewer than 50,000 rows. We never changed Falak ML to do better on them.
+rows in 43 tasks from [fev-bench](https://github.com/autogluon/fev), a benchmark
+made by the authors of AutoGluon. The tasks use 39 public datasets, because some
+forecast two different columns of one dataset. The benchmark's own code scored
+both. We fixed the list of tasks before the first result: every one whose first
+test has fewer than 50,000 rows. We never changed Falak ML to do better on them.
 
 | Preset | Elo (95% range) | Lowest error | Error of `best` against it |
 | --- | --- | ---: | ---: |
@@ -12,9 +13,9 @@ fewer than 50,000 rows. We never changed Falak ML to do better on them.
 | AutoGluon `best_quality` | 883 (765 to 945) | 2 of 43 | 16.1% lower |
 | AutoGluon `high_quality` | 803 (668 to 865) | 1 of 43 | 18.6% lower |
 
-`best` had a lower error than both AutoGluon presets on 40 of the 43 datasets.
-Against the better of the two on each dataset its error was 14.6% lower on
-average, and 13.7% lower for the forecast without its range. On two datasets the
+`best` had a lower error than both AutoGluon presets on 40 of the 43 tasks.
+Against the better of the two on each task its error was 14.6% lower on
+average, and 13.7% lower for the forecast without its range. On two tasks the
 difference is under 1%, which is a tie.
 
 ## Where the lead comes from
@@ -22,7 +23,7 @@ difference is under 1%, which is a tie.
 Mostly from one pretrained model. `best` prefers [Chronos-3 small](chronos.md)
 and only leaves it when past tests favor another model or a blend. AutoGluon
 1.6.4 uses the older Chronos-2. We ran Chronos-3 small alone on 38 of the
-datasets. Its error was 13.0% lower than that of the better AutoGluon preset,
+tasks. Its error was 13.0% lower than that of the better AutoGluon preset,
 and it won 31. The other models, the tests and the blending in `best` took off
 another 1.7%, and `best` beat Chronos-3 alone on 26 of the 38. A future
 AutoGluon with the same model could close most of the gap.
@@ -34,17 +35,17 @@ AutoGluon with the same model could close most of the gap.
 - **world_tourism.** 13% higher error on yearly visitors, where each country has
   few rows. AutoGluon's two presets gave the same forecast.
 - **us_consumption_1M.** 3.5% higher error on monthly spending.
-- **ecdc_ili.** Version 0.7.0 stopped on this flu dataset, because one country
-  had too few rows for a test. We fixed that and ran the dataset again. The row
+- **ecdc_ili.** Version 0.7.0 stopped on this flu task, because one country
+  had too few rows for a test. We fixed that and ran the task again. The row
   below is from the fixed version. No other result was repeated.
 
-## Every dataset
+## Every task
 
 The error is the scaled quantile loss, so it judges the forecast and its range.
 Lower is better. A negative difference means that `best` beats both AutoGluon
 presets.
 
-| Dataset | Falak ML `best` | AutoGluon `best_quality` | AutoGluon `high_quality` | Difference to the better AutoGluon |
+| Task | Falak ML `best` | AutoGluon `best_quality` | AutoGluon `high_quality` | Difference to the better AutoGluon |
 | --- | ---: | ---: | ---: | ---: |
 | australian_tourism | 0.676 | 0.700 | 0.696 | -2.8% |
 | bizitobs_l2c_1H | 0.270 | 0.301 | 0.295 | -8.6% |
@@ -93,23 +94,23 @@ presets.
 ## How the comparison works
 
 - **Settings.** Falak ML ran `Predictor.fit_quantiles(data, preset="best")` with
-  the horizon and the known inputs of each dataset. Empty values took the last
+  the horizon and the known inputs of each task. Empty values took the last
   one before them. AutoGluon ran with the code that its authors wrote for this
   benchmark.
 - **Time.** Four processor cores and no graphics card. AutoGluon had up to 15
-  minutes to train on each dataset and usually took 7 with `high_quality` and 8
+  minutes to train on each task and usually took 7 with `high_quality` and 8
   with `best_quality`. Falak ML had no limit and usually took 2. Its forecasts
-  were slower to make: usually 57 seconds a dataset, against 25 to 29.
+  were slower to make: usually 57 seconds a task, against 25 to 29.
 - **Not tested.** AutoGluon's `extreme` preset needs a graphics card. Larger
-  datasets, more time or a graphics card may change the order.
-- **Several columns.** Datasets that ask for more than one column count each as
+  tasks, more time or a graphics card may change the order.
+- **Several columns.** Tasks that ask for more than one column count each as
   a separate series, for both tools.
-- **Weather.** Four datasets give the models measured weather for future days,
+- **Weather.** Four tasks give the models measured weather for future days,
   which nobody has in real life. Without them the difference is 14.0%.
 - **Overlap.** Chronos-3 is a pretrained model. Its authors say that they
   [removed every series of this
   benchmark](https://huggingface.co/amazon/chronos-3-small) from its training
   data.
-- **Elo.** 400 points mean ten datasets won for each one lost. The average over
+- **Elo.** 400 points mean ten tasks won for each one lost. The average over
   the rows is 1,000. The range covers 95% of 1,000 draws of the data sources
   with replacement.
