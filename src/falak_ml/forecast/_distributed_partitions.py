@@ -266,7 +266,10 @@ def checked(
             len(last) != len(ids)
             or _calendar(last["ds"].max(), 2, schema.freq)[-1] != expected.name
         ):
-            raise ValueError("Expected history through the checkpoint origin")
+            raise ValueError(
+                "Expected history through the checkpoint origin. Pass the "
+                "earlier rows as well, or train on new rows with refresh_dask"
+            )
         if not np.array_equal(last["y"], expected):
             raise ValueError("Changed target at the checkpoint boundary")
         for field in ("available_at", "known_at"):

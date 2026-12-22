@@ -179,6 +179,9 @@ If the client itself stops, only saved work is left. See
 
 Call `model.save(path)` to keep the fitted state after the cluster shuts
 down. For local prediction, load the file with `load_distributed(path)`.
+The file predicts and takes new days on any computer, but it holds no
+training rows. To train further on the old rows, keep a
+[snapshot folder](distributed-snapshot.md#which-file-does-what) instead.
 See [rolling validation on workers](distributed-frame-cv.md) for backtests.
 Refresh trains only on arrivals and can give different results from replay.
 Both retain the previous trees. If a prediction callback needs to see every

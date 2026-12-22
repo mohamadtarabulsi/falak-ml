@@ -257,7 +257,7 @@ def test_worker_replay_requires_unchanged_boundary(client):
     late = data.assign(available_at=data.ds.where(~end, saved.origin))
     with pytest.raises(ValueError, match="available_at must precede"):
         saved.resume_dask(_partition(late), config)
-    with pytest.raises(ValueError, match="through the checkpoint origin"):
+    with pytest.raises(ValueError, match="earlier rows.*refresh_dask"):
         saved.resume_dask(_partition(data[train & ~end]), config)
     with pytest.raises(ValueError, match="as_of"):
         saved.resume_dask(_partition(data), config, as_of=saved.origin)

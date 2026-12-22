@@ -191,6 +191,8 @@ def test_corrupt_snapshot(saved, client, tmp_path, what, error):
         manifest.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(ValueError, match=error):
         snapshots.load_distributed_snapshot(path, client=client)
+    with pytest.raises(ValueError, match="load_distributed"):
+        snapshots.load_distributed_snapshot(path / "model.falak", client=client)
 
 
 @pytest.mark.parametrize(

@@ -373,7 +373,9 @@ def load_distributed_snapshot(
     directory = Path(path).absolute()
     manifest = directory / _MANIFEST
     if manifest.is_symlink() or not manifest.is_file():
-        raise ValueError("Incomplete snapshot without a manifest")
+        raise ValueError(
+            "Incomplete snapshot. Open a model file with load_distributed"
+        )
     record = json.loads(manifest.read_text(encoding="utf-8"))
     if not isinstance(record, dict) or record.get("format") != _FORMAT:
         raise ValueError("Unexpected snapshot format")

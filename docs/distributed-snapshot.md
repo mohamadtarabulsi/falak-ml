@@ -6,6 +6,23 @@ history for its series to Parquet. Falak trains from those files and saves
 the fitted model beside them. Loading a snapshot on another cluster checks
 the files before exposing the histories as a Dask DataFrame.
 
+## Which file does what
+
+| You keep | It holds | Good for | Not enough for |
+| --- | --- | --- | --- |
+| One model file, from `model.save(path)` or `model.falak` in a snapshot | Trees, the last values each series needs, scales and the origin. No other rows | Predicting anywhere, also on a laptop with only `falak-ml[forecast]` and without Dask or LightGBM. `update` with new days. Adding trees from **new** rows with `refresh_dask` on a cluster | Training again on the old rows |
+| A snapshot folder, from `fit_distributed_snapshot` | The model file, every training row and a manifest with checksums | All of the above, plus `resume`, which adds trees using the old and the new rows on any cluster | |
+| A search folder, from `checkpoint_dir` | One small file of scores per finished candidate | Going on with a [stopped search](distributed-frame-tuning.md) | Predicting or training. Save the winner separately |
+
+`load_distributed` and `load_distributed_snapshot` do not run code from a
+file. A model file that holds Python objects stays closed unless you pass
+`trusted=True` to `load_distributed`. `model.save(path, data_only=True)`
+raises an error instead of writing one. See [saved files](persistence.md).
+Adding trees always needs a Dask client, a recipe with the same features
+and the `pooled` extra.
+
+## Run it
+
 Install `.[pooled]` on the driver and all workers. Run this example from
 the repository root. It closes the first cluster, uses the compact model
 offline, then advances one day with fixed trees on a fresh cluster.
