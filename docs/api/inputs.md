@@ -198,8 +198,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StaticEncoder.load`](../../src/falak_ml/forecast/static.py#L213) | Rebuilds a fitted encoder from a previously saved JSON archive. |
 | [`StaticEncoder.save`](../../src/falak_ml/forecast/static.py#L202) | Saves settings and one training attribute row per ID in JSON. |
 | [`StaticEncoder.transform`](../../src/falak_ml/forecast/static.py#L119) | Appends fixed numeric features to history or an unlabeled panel. |
-| [`StepIndex.decode`](../../src/falak_ml/forecast/step_index.py#L175) | Reverses encode, including new forecast dates on the same grid. |
-| [`StepIndex.encode`](../../src/falak_ml/forecast/step_index.py#L158) | Returns a copy with integer labels replaced by exact timestamps. |
-| [`StepIndex.freq`](../../src/falak_ml/forecast/step_index.py#L78) | Returns the frequency string to use with the encoded data. |
-| [`StepIndex.stamp`](../../src/falak_ml/forecast/step_index.py#L96) | Encodes an observation or forecast origin on the step grid. |
+| [`StepIndex.decode`](../../src/falak_ml/forecast/step_index.py#L177) | Reverses encode, including new forecast dates on the same grid. |
+| [`StepIndex.encode`](../../src/falak_ml/forecast/step_index.py#L160) | Returns a copy with integer labels replaced by exact timestamps. |
+| [`StepIndex.freq`](../../src/falak_ml/forecast/step_index.py#L80) | Returns the frequency string to use with the encoded data. |
+| [`StepIndex.stamp`](../../src/falak_ml/forecast/step_index.py#L98) | Encodes an observation or forecast origin on the step grid. |
 | [`TradingCalendar.sessions`](../../src/falak_ml/forecast/_frequencies.py#L175) | Returns every session in order. |

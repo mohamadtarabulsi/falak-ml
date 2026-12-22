@@ -72,7 +72,9 @@ class StepIndex:
             ticks = _frequencies.rule(self.freq).nanos
         except (OverflowError, ValueError) as exc:
             raise ValueError("step exceeds pandas frequency range") from exc
-        if ticks != self.step:
+        # pandas 2 reads the number in a frequency as a float. Allow the same
+        # steps with pandas 3, so that both open the same models.
+        if ticks != self.step or int(float(self.step)) != self.step:
             raise ValueError("step exceeds exact pandas frequency range")
 
     @property
