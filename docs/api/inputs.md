@@ -22,7 +22,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ComponentTransform`](../../src/falak_ml/forecast/component_transform.py#L153) | Fitted transformation of named components, reusable on new paths. |
 | [`covariate_regression`](../../src/falak_ml/forecast/covariate_lags.py#L320) | Builds a pooled direct regression with per-input signed offsets. |
 | [`date_scores`](../../src/falak_ml/forecast/dates.py#L41) | Returns losses keyed by model, series, origin, target date and lead. |
-| [`difference_orders`](../../src/falak_ml/forecast/differencing.py#L146) | Inspects the differences selected for each training series. |
+| [`difference_orders`](../../src/falak_ml/forecast/differencing.py#L148) | Inspects the differences selected for each training series. |
 | [`dtw`](../../src/falak_ml/forecast/dtw.py#L233) | Aligns two ordered series with the minimum sum of local costs. |
 | [`dtw_distance`](../../src/falak_ml/forecast/dtw.py#L266) | Computes the same minimum total as dtw without retaining a path. |
 | [`event_features`](../../src/falak_ml/forecast/events.py#L155) | Builds shared binary indicators for published local event dates. |
@@ -45,7 +45,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`itakura_window`](../../src/falak_ml/forecast/dtw.py#L57) | Builds an Itakura parallelogram for normalized time positions. |
 | [`join_published`](../../src/falak_ml/forecast/published.py#L92) | Adds figures as they were known when each forecast was made. |
 | [`kalman_filter`](../../src/falak_ml/forecast/filtering.py#L205) | Projects a forward filter or a backward smoother into signal space. |
-| [`lag_features`](../../src/falak_ml/forecast/lags.py#L243) | Build one-step features from strictly earlier published observations. |
+| [`lag_features`](../../src/falak_ml/forecast/lags.py#L244) | Build one-step features from strictly earlier published observations. |
 | [`lag_regression`](../../src/falak_ml/forecast/pooled_lags.py#L14) | Build a pooled regression model with the transforms from lag_features. |
 | [`list_datasets`](../../src/falak_ml/forecast/datasets.py#L26) | Lists the bundled catalog without reading a cache or using the network. |
 | [`load_dataset`](../../src/falak_ml/forecast/datasets.py#L194) | Loads one verified dataset and preserves its full observation calendar. |

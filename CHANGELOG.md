@@ -478,6 +478,10 @@
   loss.
 - The Chronos guide shows on which data `cross_learning` helped and where it
   hurt, and that a forecast then depends on the other series of its batch.
+- Fits with `fitted=True` and differences or scales are 2 to 9 times faster in
+  pandas and up to 3 times in Polars, with the same numbers.
+- `from falak_ml import forecast` takes 0.06 s instead of 2.2 s. Pandas, SciPy,
+  scikit-learn and the parts of the package load when a script first uses them.
 
 ## 0.6.0
 
