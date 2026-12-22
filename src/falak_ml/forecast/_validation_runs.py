@@ -13,6 +13,7 @@ from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import staggered
 from falak_ml.forecast import trial_log
+from falak_ml.forecast._predictor_local import training_inputs
 from falak_ml.forecast.neural import _Neural
 from falak_ml.forecast.regression import _Regression
 
@@ -44,8 +45,7 @@ class Runs:
             model,
             horizon=config.horizon,
             freq=config.freq,
-            known=config.known,
-            sample_weight=config.sample_weight,
+            **training_inputs(config),
             **dates,
         )
 

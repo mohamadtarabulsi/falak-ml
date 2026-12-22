@@ -64,6 +64,11 @@ def supports_weight(recipe):
     return getattr(recipe.train, "func", None) is _NEGATIVE_BINOMIAL
 
 
+def supports_leads(recipe):
+    """Checks that a count recipe fits each lead to its own known inputs."""
+    return isinstance(recipe, TYPES) and recipe.model.strategy != "recursive"
+
+
 def describe(recipe, *, distribution=False):
     """Records settings only if rebuilding the recipe preserves its fit."""
     if distribution and recipe.levels is None:

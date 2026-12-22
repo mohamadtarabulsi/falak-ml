@@ -11,7 +11,7 @@ from falak_ml.forecast import _ragged
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _staggered_training as training_grids
 from falak_ml.forecast import fitted
-from falak_ml.forecast._predictor_local import LocalMember
+from falak_ml.forecast._predictor_local import LocalMember, training_inputs
 from falak_ml.forecast._predictor_neural import NeuralMember
 from falak_ml.forecast.fitted import FittedRegression
 from falak_ml.forecast.neural import _Neural
@@ -112,8 +112,7 @@ def fit(config, model, history: pd.DataFrame, training: pd.DataFrame):
             history,
             config.horizon,
             config.freq,
-            known=config.known,
-            sample_weight=config.sample_weight,
+            **training_inputs(config),
         )
     member.validate()
     return member

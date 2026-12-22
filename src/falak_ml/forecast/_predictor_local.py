@@ -9,9 +9,11 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _alike
+from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _output
+from falak_ml.forecast import _quantile_inputs
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _sample_weights
@@ -48,6 +50,15 @@ def _forecast(recipe, history, future, *, known, freq, origin, sample_weight):
     return _output.aligned(grid, recipe(observed, requested, freq=freq))
 
 
+def training_inputs(config) -> dict:
+    """Lists the training inputs that a predictor offers to local recipes."""
+    return dict(
+        known=config.known,
+        sample_weight=config.sample_weight,
+        known_by_horizon=config.known_by_horizon,
+    )
+
+
 @dataclasses.dataclass(frozen=True, eq=False)
 class LocalMember:
     """A forecasting recipe refitted on released history at prediction time."""
@@ -59,6 +70,9 @@ class LocalMember:
     _reserved: frozenset[str] = frozenset()
     known: tuple[str, ...] = dataclasses.field(default=(), kw_only=True)
     sample_weight: str | None = dataclasses.field(default=None, kw_only=True)
+    known_by_horizon: horizon_features.Plan = dataclasses.field(
+        default=(), kw_only=True
+    )
 
     @property
     def _ids(self) -> tuple[str, ...]:
@@ -75,7 +89,10 @@ class LocalMember:
 
     @property
     def _schema(self) -> _ragged.Schema:
-        return _ragged.Schema(self.freq, _ragged.names(self.known), (), (), ())
+        names = _ragged.names(self.known)
+        return _ragged.Schema(
+            self.freq, names, (), (), (), self.known_by_horizon
+        )
 
     def validate(self) -> None:
         """Validates restored predictor state and all training release dates."""
@@ -151,9 +168,18 @@ class LocalMember:
         self, history: pd.DataFrame, future: pd.DataFrame
     ) -> functools.partial:
         """Prepares a forecast of some series that other processes can make."""
+        recipe = self.recipe
+        if self.known_by_horizon:
+            recipe = _quantile_inputs.by_lead(
+                recipe,
+                pd.concat([history, future]),
+                self._schema,
+                self.sample_weight,
+                future["ds"].nunique(),
+            )
         return functools.partial(
             _forecast,
-            self.recipe,
+            recipe,
             history,
             future,
             known=list(self.known),
@@ -204,7 +230,9 @@ class LocalMember:
                 raise _row_errors.absent(self.known)
             inputs = result
         else:
-            inputs = self._schema.future(future, result, self.origin)
+            inputs = self._schema.future(
+                future, result, self.origin, range(1, steps + 1)
+            )
         if _local_recipes.batches(self.recipe) or _local_recipes.requires_panel(
             self.recipe
         ):

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Score local recipes on the same released windows as pooled predictors."""
 
+import dataclasses
 import functools
 
 import pandas as pd
@@ -8,9 +9,11 @@ import pandas as pd
 from falak_ml.forecast import _alike
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _local_recipes
+from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _origins
 from falak_ml.forecast import _output
+from falak_ml.forecast import _quantile_inputs
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _sample_weights
 from falak_ml.forecast import _short_gaps
@@ -28,6 +31,7 @@ def _forecast(series, model, origin, horizon, sample_weight):
     # pylint: disable-next=protected-access
     rows = series._rows
     rows = rows[rows["ds"] <= history["ds"].max()]
+    future.attrs["forecast_origin"] = origin
     _short_gaps.mark(history, rows)
     _sample_weights.mark(history, rows, sample_weight)
     grid = future[_KEYS].copy()
@@ -105,6 +109,7 @@ def plan(
     step,
     cutoffs,
     sample_weight=None,
+    known_by_horizon: horizon_features.Plan = (),
 ) -> _side_by_side.Plan:
     """Splits local predictor validation into one call per date and panel.
 
@@ -120,9 +125,17 @@ def plan(
     if _short_gaps.FILLED in history:
         frame[_short_gaps.FILLED] = history[_short_gaps.FILLED].to_numpy()
     requests = _origins.schedule(frame, horizon, count, step, cutoffs)
+    recipe = model
+    if known_by_horizon:
+        schema = dataclasses.replace(schema, known_by_horizon=known_by_horizon)
+        recipe = _quantile_inputs.by_lead(
+            model, frame, schema, sample_weight, horizon
+        )
+        # The recipe selects its own inputs. A panel would ask for all of them.
+        schema = dataclasses.replace(schema, known=())
     calls = [
         functools.partial(
-            _forecast, series, model, origin, horizon, sample_weight
+            _forecast, series, recipe, origin, horizon, sample_weight
         )
         for series, dates in _split(
             frame, requests, schema, freq, model, cutoffs

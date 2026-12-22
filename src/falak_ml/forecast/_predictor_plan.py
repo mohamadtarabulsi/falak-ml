@@ -26,7 +26,7 @@ def validate_windows(calibration_windows):
 
 def refused(config, recipe):
     """Names a training input that a local recipe would have to ignore."""
-    if config.known_by_horizon:
+    if config.known_by_horizon and not _count_recipes.supports_leads(recipe):
         return "known_by_horizon"
     if config.sample_weight and not _count_recipes.supports_weight(recipe):
         return "sample_weight"

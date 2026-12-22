@@ -95,9 +95,10 @@ The models pool the examples of all series. A shop that opened later joins
 with the days it has, in `Predictor` and in `fit_quantiles`. All series must
 end on the same date.
 
-`fit_quantiles` can also keep a known input out of the days for which it is
-not published yet. See [inputs by
-lead](predictor-quantiles.md#weight-training-rows-and-choose-inputs-by-lead).
+A weather forecast that covers two days can't inform the third. Give
+`Predictor` the option `known_by_horizon={3: []}`, and the direct and stacked
+count models leave the input out of day 3. `fit_quantiles` does the same. See
+[different features at different horizons](horizon-features.md).
 
 ## Choose the forecast
 

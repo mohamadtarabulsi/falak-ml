@@ -32,7 +32,7 @@ from falak_ml.forecast import _row_loss
 from falak_ml.forecast import _short_gaps, _short_series
 from falak_ml.forecast import _validation
 from falak_ml.forecast import persistence, step_index
-from falak_ml.forecast._predictor_local import LocalMember
+from falak_ml.forecast._predictor_local import LocalMember, training_inputs
 from falak_ml.forecast._predictor_neural import NeuralMember
 from falak_ml.forecast.neural import load_neural
 from falak_ml.forecast.panel import _calendar
@@ -178,8 +178,7 @@ def _read_member(nested, info, history, config, checkpoints):
             config.horizon,
             config.freq,
             frozenset(reserved),
-            known=config.known,
-            sample_weight=config.sample_weight,
+            **training_inputs(config),
         )
         member.validate()
         return member, recipe

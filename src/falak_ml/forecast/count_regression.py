@@ -129,27 +129,28 @@ class _Counts(ForecasterBase):
     ) -> pd.DataFrame:
         """Forecasts a pooled count panel on its original scale."""
         _validate(history)
-        if self.levels is None:
-            return self.model(history, future, freq=freq)
         return self.predict(self.model.prepare(history, future, freq), future)
 
     def predict(self, panel: _Window, future: pd.DataFrame) -> pd.DataFrame:
         """Evaluates a prepared panel, including predictor-specific inputs."""
+        rows = future[["unique_id", "ds"]].copy().reset_index(drop=True)
+        label = "quantile"
         if self.seed is None:
             # pylint: disable-next=protected-access
-            means = self.model._forecast(panel)
-            predictions = stats.poisson.ppf(self.levels, means[:, :, None])
+            predictions = self.model._forecast(panel)
+            if self.levels is not None:
+                predictions = stats.poisson.ppf(
+                    self.levels, predictions[:, :, None]
+                )
             if not np.isfinite(predictions).all():
                 raise ValueError("Poisson quantiles must be finite")
-            label = "quantile"
         else:
             predictions = _simulate(
                 self.model, panel, len(self.levels), self.seed
             )
             label = "sample"
-        rows = _distributions.expand(
-            future[["unique_id", "ds"]], label, self.levels
-        )
+        if self.levels is not None:
+            rows = _distributions.expand(rows, label, self.levels)
         order = np.argsort(panel.keys.index.to_numpy())
         rows["prediction"] = predictions.reshape(len(future), -1)[order].ravel()
         return rows

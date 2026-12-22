@@ -166,6 +166,7 @@ def _counts(name: str, recipe: Any) -> dict:
         refit=True,
         known=True,
         sample_weight=_count_recipes.supports_weight(recipe),
+        known_by_horizon=not recursive,
         lookback=base.spec.width,
         strategy=strategy,
         _minimum=_local_minimum.resolve(name, recipe, {}),

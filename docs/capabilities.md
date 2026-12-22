@@ -71,10 +71,9 @@ callables and arbitrary external estimators need their own checks.
 For a mixed Predictor, check each candidate individually. A local baseline
 can accompany a regression and ignore its extra feature columns. Request
 `known=True` when the member must actually consume those features.
-Local candidates reject `known_by_horizon`, and all but the count models
-reject `sample_weight`. A fitted
-regression with a custom Python lag transform is saved [as a Python
-object](persistence.md#save-any-model).
+Local candidates other than the count models reject `known_by_horizon` and
+`sample_weight`. A fitted regression with a custom Python lag transform is
+saved [as a Python object](persistence.md#save-any-model).
 A recursive regression with observed-only features needs a single lead
 including any bridge. Use a direct or stacked strategy for longer horizons.
 

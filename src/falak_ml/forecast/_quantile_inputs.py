@@ -134,6 +134,18 @@ class Training:
         return recipe, outer
 
 
+def by_lead(recipe, source, schema, sample_weight, horizon):
+    """Trains a count recipe on the known inputs selected for each lead."""
+    inputs = _Inputs(
+        _indexed_inputs(source.reset_index(drop=True)),
+        schema.known,
+        schema.known_by_horizon,
+        sample_weight,
+        horizon,
+    )
+    return _ReleasedDistribution(recipe, inputs, window.Roles((), (), ()))
+
+
 @dataclasses.dataclass(frozen=True)
 class _Released:
     """Isolates in-place column attachment between quantile levels."""

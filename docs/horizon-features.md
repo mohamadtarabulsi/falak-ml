@@ -2,7 +2,8 @@
 
 A shop knows tomorrow's price and promotion schedule. For a forecast a week
 ahead, neither figure is final. With a direct or stacked regression, specify
-which target-date columns are available at each lead.
+which target-date columns are available at each lead. `Predictor` takes the
+same option for its regressions and [count models](count-regression.md).
 
 ```python
 import pandas as pd
