@@ -11,6 +11,7 @@ from sklearn import linear_model
 from sklearn import pipeline
 from sklearn import tree
 
+from falak_ml import checks
 from falak_ml import tables
 from falak_ml.forecast import _input_leaks
 
@@ -90,6 +91,26 @@ def test_presets_find_the_signal_in_numbers():
     assert error < 26
     assert board["rmse"].iat[0] == pytest.approx(error, rel=0.25)
     assert predicted.name == "price"
+
+
+def test_an_answer_written_as_an_amount_is_a_number(tmp_path):
+    """Dollar signs change neither the scores nor the check of a file."""
+    plain = _homes().drop(columns="city")
+    written = plain.assign(price=plain["price"].map("${:,.6f}".format))
+    path = tmp_path / "homes.csv"
+    written.to_csv(path, index=False)
+    models = {"linear": linear_model.LinearRegression()}
+    wanted, *others = [
+        tables.TablePredictor("price").fit(data, models, n_jobs=1)
+        for data in (plain, written, path)
+    ]
+    for model in others:
+        errors = model.leaderboard()["rmse"].tolist()
+        assert errors == pytest.approx(wanted.leaderboard()["rmse"].tolist())
+        assert model.importance(path)["input"].iat[0] == "area"
+        for data in (path, written):
+            found = checks.check_model(model, data, target="price")
+            assert found.task == "regression"
 
 
 def test_chances_add_up_and_beat_the_class_shares():

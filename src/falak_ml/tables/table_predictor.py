@@ -89,7 +89,7 @@ class TablePredictor:
     def _read(self, data: sources.DataSource) -> pd.DataFrame:
         """Loads training rows and checks the named columns."""
         frame = sources.read_data(data).reset_index(drop=True)
-        frame = _columns.convert(frame)
+        frame = _columns.convert(frame, [self._target])
         named = [self._target, self._group, self._time]
         missing = [name for name in named if name and name not in frame]
         if missing:

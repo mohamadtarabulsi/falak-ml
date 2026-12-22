@@ -63,6 +63,8 @@
   alone, and a saved model repeats its forecast.
 - The linear model of `TablePredictor` no longer bends the effect of counts and
   other numbers with a common lowest value.
+- `TablePredictor` and `check_model` read a column to predict that is written as
+  `$1,250`. Before, only the inputs could be.
 
 ## 0.6.0
 

@@ -11,6 +11,8 @@ from sklearn import decomposition
 from sklearn import pipeline
 from sklearn.feature_extraction import text as text_features
 
+from falak_ml.forecast import _messy_text
+
 ROLES = ("number", "category", "date", "text", "ignored")
 # Histogram trees accept at most 255 categories including missing ones.
 _MOST_LEVELS = 250
@@ -47,10 +49,18 @@ def _padded(filled: pd.Series) -> bool:
     return bool(filled.str.fullmatch(_PADDED).any())
 
 
-def convert(frame: pd.DataFrame) -> pd.DataFrame:
+def convert(
+    frame: pd.DataFrame, answers: abc.Iterable[str] = ()
+) -> pd.DataFrame:
     """Turns text columns that hold only plain numbers into numbers.
 
     CSV files store every value as text. Codes with leading zeros stay text.
+
+    Args:
+        frame: Table as it was read.
+        answers: Columns to predict or compare, which may also be written as
+            $1,250. Inputs like that are read later, in the same way for
+            training and new rows.
     """
     changed = frame.copy(deep=False)
     for name in frame.select_dtypes(["object", "string"]):
@@ -59,6 +69,9 @@ def convert(frame: pd.DataFrame) -> pd.DataFrame:
         if len(given) and given.str.fullmatch(_PLAIN).all():
             if not _padded(given):
                 changed[name] = pd.to_numeric(filled)
+    for name in frame.columns.intersection(list(answers)):
+        if _messy_text.looks_numeric(changed[name]):
+            changed[name] = _messy_text.numbers(changed[name])[0]
     return changed
 
 

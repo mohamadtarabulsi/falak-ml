@@ -76,7 +76,9 @@ def _names(value: str | abc.Sequence[str] | None) -> tuple[str, ...]:
     return (value,) if isinstance(value, str) else tuple(value)
 
 
-def _loaded(data: Any, plain: bool) -> pd.DataFrame | None:
+def _loaded(
+    data: Any, plain: bool, target: str | None = None
+) -> pd.DataFrame | None:
     """Reads a table the way the model's training probably did."""
     if data is None:
         return None
@@ -84,8 +86,10 @@ def _loaded(data: Any, plain: bool) -> pd.DataFrame | None:
     if path and not plain and str(data).endswith((".csv", ".txt")):
         return pd.read_csv(data)
     frame = sources.read_data(data).reset_index(drop=True)
-    # Files store every value as text. Tables in memory stay as they are.
-    return _columns.convert(frame) if path else frame
+    if not path and not plain:
+        return frame
+    # Falak reads text in memory and in files alike.
+    return _columns.convert(frame, _names(target))
 
 
 def _opened(model: Any, trusted: bool) -> Any:
@@ -209,8 +213,8 @@ def check_model(
     model = _opened(model, trusted)
     falak = isinstance(model, table_predictor.TablePredictor)
     falak |= hasattr(model, "check_task")
-    table = _loaded(data, falak or _models.forecasts(model))
-    training = _loaded(training, falak)
+    table = _loaded(data, falak or _models.forecasts(model), target)
+    training = _loaded(training, falak, target)
     task = task or _task(model, table, target)
     options = dict(options or {})
     settings = _case.Settings(

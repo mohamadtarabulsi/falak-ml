@@ -129,6 +129,16 @@ def test_file_text_becomes_numbers_unless_digits_would_be_lost():
     assert _columns.inspect(zips, {})[0].role == "category"
 
 
+def test_only_the_answer_is_read_as_an_amount_at_once():
+    """An input keeps its text, so that a mixed column stays one category."""
+    text = ["$1,250.50", "(3)", " 40 "]
+    frame = pd.DataFrame({"paid": text, "fee": text, "id": ["01", "2", "3"]})
+    found = _columns.convert(frame, ["paid", "id", "not there"])
+    assert found["paid"].tolist() == [1250.5, -3.0, 40.0]
+    assert found["fee"].tolist() == text
+    assert found["id"].tolist() == ["01", "2", "3"]
+
+
 def test_booleans_and_time_zones_are_read():
     times = pd.date_range("2024", periods=4, freq="6h", tz="Asia/Tokyo")
     frame = pd.DataFrame({"flag": [True, False, True, True], "at": times})
