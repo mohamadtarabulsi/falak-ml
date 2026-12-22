@@ -138,6 +138,8 @@ def look(source: str, target: str | None, sheet: str | None) -> dict:
         "columns": _texts.table(_described(typed), _MOST_COLUMNS),
         "first_rows": _texts.table(typed, 5),
     }
+    # The report and the columns speak for all rows, so nothing is missing.
+    found["first_rows"].pop("note", None)
     if sheets := _files.sheets(source):
         found["sheets"] = _texts.table(pd.DataFrame({"sheet": sheets}))
     return {"from_file": found}

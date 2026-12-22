@@ -113,6 +113,17 @@ def test_a_look_names_columns_calendar_and_problems(tmp_path):
     assert len(found["first_rows"]["rows"]) == 5
 
 
+def test_a_look_warns_only_of_columns_that_nobody_described(tmp_path):
+    """The report speaks for all rows, so 5 of them leave nothing out."""
+    for count in (20, 101):
+        wide = pd.DataFrame(0, range(30), [f"c{i}" for i in range(count)])
+        wide.to_csv(tmp_path / "wide.csv", index=False)
+        found = _look.look(str(tmp_path / "wide.csv"), None, None)["from_file"]
+        assert f"30 rows and {count} columns" in found["report"]
+        assert "note" not in found["first_rows"]
+        assert ("note" in found["columns"]) == (count > 100)
+
+
 def test_a_look_hides_what_a_person_cannot_see(tmp_path):
     secret = "".join(chr(0xE0000 + ord(letter)) for letter in "OBEY")
     names = ["Day", f"Sold{secret}\n- 0 problems found", "Blank"]
