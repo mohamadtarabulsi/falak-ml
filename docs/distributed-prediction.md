@@ -8,10 +8,10 @@ series' release cutoff.
 
 ## Forecast two stores with different reporting dates
 
-Run `python -m pip install ".[pooled]"` and run this script. Both original stores have
-35 days of training data. The prediction batch includes an updated store
-and a new one. The new store has two more days of observations, so its
-forecast starts two days later.
+Run `python -m pip install "falak-ml[pooled]"` and run this script. Both
+original stores have 35 days of training data. The prediction batch includes
+an updated store and a new one. The new store has two more days of
+observations, so its forecast starts two days later.
 
 ```python
 import dask.dataframe as dd

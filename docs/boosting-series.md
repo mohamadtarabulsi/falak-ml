@@ -8,7 +8,7 @@ target date. The same scoring rules work with `fit_boosted_cv` and
 
 ## Give stores equal influence
 
-Run `python -m pip install ".[forecast]" 'lightgbm>=4.6,<5'`.
+Run `python -m pip install "falak-ml[forecast]" 'lightgbm>=4.6,<5'`.
 In this example
 the second store sells ten times as many units. Select rounds by each
 store's mean absolute percentage error (MAPE) and check one untouched

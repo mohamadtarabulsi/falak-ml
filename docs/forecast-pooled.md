@@ -1,9 +1,9 @@
 # One model trained across workers
 
-Use `forecast.distributed_model` when many series share a calendar and
-you want one set of trees to learn from all of them. Install `.[pooled]` on
-the client and workers. Each worker must be able to reach its peers over
-TCP. Run this example as a Python file from the repository root.
+Use `forecast.distributed_model` when many series share a calendar and you
+want one set of trees to learn from all of them. Install `falak-ml[pooled]` on
+the client and workers. Each worker must be able to reach its peers over TCP.
+Run this example as a Python file from the repository root.
 
 ```python
 from distributed import Client

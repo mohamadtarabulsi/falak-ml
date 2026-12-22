@@ -7,8 +7,9 @@ lag state to the driver. Each call to `fit(alpha=...)` solves the same
 training problem for a different positive penalty on the driver.
 
 Run the setup and one engine example. Use
-`python -m pip install ".[ray]"` for [Ray](ray-pooled.md) or
-`python -m pip install ".[spark]"` for [Spark](spark-pooled.md). Spark needs Java.
+`python -m pip install "falak-ml[ray]"` for [Ray](ray-pooled.md) or
+`python -m pip install "falak-ml[spark]"` for [Spark](spark-pooled.md). Spark
+needs Java.
 
 ## Prepare a small weekly demand example
 

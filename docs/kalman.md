@@ -5,7 +5,7 @@ Supply a `KalmanSystem` when you know how several observed series relate to
 one or more hidden states. The same models support rolling backtests,
 point forecasts, analytic quantiles and simulated paths.
 
-Install with `pip install ".[forecast]"`. Run these examples
+Install with `pip install "falak-ml[forecast]"`. Run these examples
 from the repository root or replace the CSV path with your own data.
 
 ## Fit a trend and get a 90% prediction interval

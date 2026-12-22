@@ -2,7 +2,7 @@
 
 A store's sales across all products can help predict sales for one product.
 Use `grouped_lag_features` to pool series within a store, or omit `groupby`
-to pool the entire panel. Run `python -m pip install ".[forecast]"`.
+to pool the entire panel. Run `python -m pip install "falak-ml[forecast]"`.
 
 ```python
 import pandas as pd

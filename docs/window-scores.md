@@ -6,8 +6,8 @@ Thursday. This retrospective view helps locate an event that triggered
 several neighboring alerts. Keep the original trailing decisions for
 notifications, since later windows can change a point's score.
 
-Run `python -m pip install ".[diagnostics]"` for plotting. The projection alone
-uses the forecast extra.
+Run `python -m pip install "falak-ml[diagnostics]"` for plotting. The
+projection alone uses the forecast extra.
 
 ```python
 import numpy as np

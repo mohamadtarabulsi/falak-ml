@@ -5,7 +5,7 @@ those of AutoGluon 1.6.4, first for `TimeSeriesPredictor`, then for
 [`TabularPredictor`](#tables-without-dates).
 
 ```sh
-python -m pip install ".[forecast,statsforecast]" "lightgbm>=4.6,<5"
+python -m pip install "falak-ml[forecast,statsforecast]" "lightgbm>=4.6,<5"
 ```
 
 Run this from the repository root. `statsforecast` adds the library that

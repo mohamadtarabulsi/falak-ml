@@ -23,7 +23,7 @@ and the `pooled` extra.
 
 ## Run it
 
-Install `.[pooled]` on the driver and all workers. Run this example from
+Install `falak-ml[pooled]` on the driver and all workers. Run this example from
 the repository root. It closes the first cluster, uses the compact model
 offline, then advances one day with fixed trees on a fresh cluster.
 Finally it adds trees using just the remaining six days as labels.

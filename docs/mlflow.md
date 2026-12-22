@@ -1,6 +1,6 @@
 # Track and reload forecasts with MLflow
 
-Run `python -m pip install ".[mlflow]"`. The example uses SQLite in the
+Run `python -m pip install "falak-ml[mlflow]"`. The example uses SQLite in the
 current directory. Run it somewhere private, since the saved model contains
 series IDs, recent observations and fitted state.
 

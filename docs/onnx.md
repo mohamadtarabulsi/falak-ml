@@ -8,7 +8,7 @@ original Falak checkpoint for further training.
 ## Train and export
 
 Install the compiler and CPU runtime with
-`python -m pip install ".[onnx]"`. This example trains a
+`python -m pip install "falak-ml[onnx]"`. This example trains a
 quantile model with a known promotion schedule. Replace the generated data
 with your own history and future schedule in production.
 
@@ -48,7 +48,7 @@ the destination untouched.
 ## Serve a batch
 
 The serving process needs
-`python -m pip install ".[forecast]" 'onnxruntime>=1.22,<2'`.
+`python -m pip install "falak-ml[forecast]" 'onnxruntime>=1.22,<2'`.
 Copy the ONNX file and supply the latest history. Only load files from a
 trusted source. The graph contains executable operations and can expose
 feature names and categorical values.

@@ -189,13 +189,21 @@ cd falak-ml
 python -m pip install ".[forecast]"
 ```
 
+## Files that the guides read
+
+Some guides read files such as `examples/daily.csv` or run a script from
+`examples` or `benchmarks`. Those files are not part of the package. Get them
+with the `git clone` command above, or [download everything as a
+ZIP](https://github.com/mohamadtarabulsi/falak-ml/archive/refs/heads/main.zip).
+Then run the guide in the unpacked folder, which the guides call the
+repository root. Your own files need none of this.
+
 ## Choose extras
 
 Add an extra to the package name, as in
-`python -m pip install "falak-ml[columnar]"`. Combine extras with
-commas, for example `"falak-ml[columnar,diagnostics]"`. Guides that
-use `".[columnar]"` install the same extra from a cloned repository.
-Each extra below pulls in the forecasting dependencies.
+`python -m pip install "falak-ml[columnar]"`. Combine extras with commas, for
+example `"falak-ml[columnar,diagnostics]"`. Each extra below pulls in the
+forecasting dependencies.
 
 | Workflow | Extras to choose from |
 | --- | --- |

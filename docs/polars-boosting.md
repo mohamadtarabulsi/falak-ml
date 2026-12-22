@@ -6,7 +6,7 @@ per validation origin and adds one round to every learner before scoring.
 The selected round applies to all leads in a fresh fit.
 
 ```sh
-python -m pip install ".[columnar]" "lightgbm>=4.6,<5"
+python -m pip install "falak-ml[columnar]" "lightgbm>=4.6,<5"
 ```
 
 ## Measure error on a final week

@@ -2,7 +2,7 @@
 
 Use a short sweep to find a plausible starting rate before training a
 [neural model](neural.md). Run this example from the repository root with
-`.[forecast]` and PyTorch installed.
+`falak-ml[forecast]` and PyTorch installed.
 
 ```python
 import dataclasses

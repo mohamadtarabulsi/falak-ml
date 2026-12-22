@@ -1,0 +1,257 @@
+# SPDX-License-Identifier: SUL-1.0
+"""One command turns any ordinary table into an answer."""
+
+import builtins
+import io
+import sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from falak_ml import __main__
+from falak_ml import _commands
+from falak_ml._commands import _questions
+from falak_ml._commands import start
+
+
+class _Terminal(io.StringIO):
+    """Pretends that a person is typing."""
+
+    def isatty(self):
+        """Says yes, unlike a pipe."""
+        return True
+
+
+def _sales(shops: int = 2, days: int = 120) -> pd.DataFrame:
+    """Makes one row per shop and day."""
+    rng = np.random.default_rng(0)
+    week = np.tile(np.arange(days) % 7 >= 5, shops)
+    return pd.DataFrame(
+        {
+            "Date": np.tile(pd.date_range("2026-01-05", periods=days), shops),
+            "Shop": np.repeat([f"shop {n}" for n in range(shops)], days),
+            "Sales": rng.poisson(np.where(week, 60, 30)),
+        }
+    )
+
+
+def _people(count: int = 90) -> pd.DataFrame:
+    """Makes one row per customer, with numbers that decide who leaves."""
+    rng = np.random.default_rng(1)
+    calls = rng.poisson(2, count)
+    return pd.DataFrame(
+        {
+            "calls": calls,
+            "region": rng.choice(["north", "south"], count),
+            "left": np.where(calls + rng.normal(size=count) > 2, "yes", "no"),
+        }
+    )
+
+
+def _table(kind: str) -> pd.DataFrame:
+    """Makes a small table of each kind that people have."""
+    rng, people = np.random.default_rng(2), _people()
+    dates = pd.date_range("2024-01-01", periods=90)
+    actual = rng.uniform(90, 110, 90)
+    tables = {
+        "sales": _sales(),
+        "people": people,
+        "gaps": people.assign(left=people["left"].where(people.index % 9 > 0)),
+        "time": people.assign(months=rng.uniform(1, 40, 90).round(1)),
+        "campaign": people.drop(columns="left").assign(
+            coupon=people["left"], revenue=actual.round(2)
+        ),
+        "spend": pd.DataFrame(
+            {
+                "week": pd.date_range("2024-01-01", periods=90, freq="W"),
+                "tv": rng.uniform(100, 900, 90).round(),
+                "search": rng.uniform(100, 900, 90).round(),
+                "revenue": rng.uniform(4000, 5000, 90).round(),
+            }
+        ),
+        "orders": pd.DataFrame(
+            {
+                "customer": rng.integers(0, 20, 90),
+                "product": rng.integers(0, 9, 90),
+                "date": dates,
+            }
+        ),
+        "past": pd.DataFrame(
+            {"Date": dates, "Forecast": actual + 1, "Actual": actual}
+        ),
+        "models": pd.DataFrame(
+            {"date": dates, "actual": actual, "new": actual, "old": actual + 9}
+        ),
+        "homes": pd.DataFrame(
+            {
+                "sold_on": rng.permutation(np.repeat(dates, 3)),
+                "area": rng.uniform(50, 250, 270).round(),
+                "price": rng.uniform(9e4, 5e5, 270).round(),
+            }
+        ),
+    }
+    return tables[kind]
+
+
+@pytest.mark.parametrize(
+    "kind, command",
+    [
+        ("sales", "auto FILE --horizon 14"),
+        ("people", "table FILE --target left"),
+        ("gaps", "table FILE --target left"),
+        ("time", "time-to-event FILE --duration months --event left"),
+        ("campaign", "effect FILE --treatment coupon --outcome revenue"),
+        ("spend", "effect FILE --spend tv search --sales revenue"),
+        ("orders", "recommend FILE"),
+        ("past", "check-forecasts FILE"),
+        ("models", "model-trial FILE --live old --new new --actual actual"),
+        ("homes", "table FILE --target price --time sold_on"),
+    ],
+)
+def test_the_first_question_fits_the_table(kind, command, tmp_path):
+    """Every word of the command comes from the table."""
+    path = tmp_path / "table.csv"
+    _table(kind).to_csv(path, index=False)
+    question = _questions.overview(path).questions[0]
+    assert question.ready
+    parts = [getattr(part, "default", part) for part in question.command]
+    assert parts == command.replace("FILE", str(path)).split()
+    assert question.command[0] in _commands.MODULES
+
+
+def _start(monkeypatch, *arguments: object, typed: list[str] | None = None):
+    """Runs the program, with a person at the keyboard if typed is given."""
+    answers = iter(typed or [])
+
+    def ask(prompt):
+        print(prompt, end="")
+        try:
+            return next(answers)
+        except StopIteration:
+            raise EOFError from None
+
+    monkeypatch.setattr(builtins, "input", ask)
+    stream = io.StringIO() if typed is None else _Terminal()
+    monkeypatch.setattr(sys, "stdin", stream)
+    monkeypatch.setattr(sys, "argv", ["falak-ml", *map(str, arguments)])
+    __main__.main()
+
+
+def test_a_file_alone_is_enough(tmp_path, monkeypatch, capsys):
+    """Pressing Enter answers the likeliest question and saves the model."""
+    path = tmp_path / "people.csv"
+    _people().to_csv(path, index=False)
+    _start(monkeypatch, path, typed=["", ""])
+    printed = capsys.readouterr().out
+    assert "90 rows and 3 columns" in printed
+    assert "1  Can the other columns predict left?" in printed
+    assert "Predicts which of 2 classes left is: no, yes." in printed
+    assert (tmp_path / "people-table" / "model.falak").exists()
+
+
+def test_other_questions_ask_until_the_answer_fits(
+    tmp_path, monkeypatch, capsys
+):
+    """Wrong numbers and names are asked for again, in any case."""
+    path = tmp_path / "people.csv"
+    _people().to_csv(path, index=False)
+    _start(monkeypatch, path, typed=["9", "one", "1", "colour", "REGION"])
+    printed = capsys.readouterr().out
+    assert printed.count("Please type one of: 1 to ") == 2
+    assert "Please type one of: calls, region, left" in printed
+    assert "Predicts which of 2 classes region is: north, south." in printed
+
+
+def test_nothing_is_trained_without_an_answer(tmp_path, monkeypatch, capsys):
+    """A script gets the commands. Someone who leaves gets nothing."""
+    path = tmp_path / "sales.csv"
+    _sales().to_csv(path, index=False)
+    _start(monkeypatch, path)
+    printed = capsys.readouterr().out
+    assert f"falak-ml auto {path} --horizon 14" in printed
+    assert f"falak-ml order-plan {path} --stock FILE --lead-time 7" in printed
+    _start(monkeypatch, path, typed=[])
+    assert "Nothing was changed." in capsys.readouterr().out
+    assert [file.name for file in tmp_path.iterdir()] == ["sales.csv"]
+
+
+def test_places_are_checked_and_split(tmp_path, monkeypatch):
+    """Several shops become several arguments, in the spelling of the file."""
+    path = tmp_path / "sales.csv"
+    _sales(shops=6).to_csv(path, index=False)
+    ran = []
+    monkeypatch.setattr(start, "run", ran.append)
+    asked = _questions.overview(path).questions
+    number = next(
+        place
+        for place, question in enumerate(asked, 1)
+        if "started" in question.text
+    )
+    typed = [str(number), "shop 9", "SHOP 1, shop 4", "2026-04-01"]
+    _start(monkeypatch, path, typed=typed)
+    assert ran[0][2:8] == [
+        *("--unit", "shop 1", "shop 4", "--start", "2026-04-01", "--output")
+    ]
+
+
+def test_something_else_finds_the_guide(tmp_path, monkeypatch, capsys):
+    """The last entry takes any words and writes no folder."""
+    path = tmp_path / "people.csv"
+    _people().to_csv(path, index=False)
+    count = str(len(_questions.overview(path).questions))
+    _start(monkeypatch, path, typed=[count, "", "days when it was sold out"])
+    printed = capsys.readouterr().out
+    assert "Please type an answer" in printed
+    assert "falak-ml/out-of-stock/" in printed
+    assert [file.name for file in tmp_path.iterdir()] == ["people.csv"]
+
+
+def test_a_second_run_gets_its_own_folder(tmp_path, monkeypatch):
+    """Earlier results stay, and --output names the folder."""
+    path = tmp_path / "past.csv"
+    _table("past").to_csv(path, index=False)
+    for more in ([], [], ["--output", tmp_path / "mine"]):
+        _start(monkeypatch, "start", path, "--answer", 1, *more)
+    folders = {file.name for file in tmp_path.iterdir() if file.is_dir()}
+    names = {"past-check-forecasts", "past-check-forecasts-2", "mine"}
+    assert folders == names
+
+
+def test_a_stock_file_that_does_not_exist_is_asked_again(
+    tmp_path, monkeypatch, capsys
+):
+    """The command that runs holds what the user typed."""
+    path, stock = tmp_path / "sales.csv", tmp_path / "stock.csv"
+    _sales().to_csv(path, index=False)
+    pd.DataFrame({"Shop": ["shop 0", "shop 1"], "On hand": [9, 90]}).to_csv(
+        stock, index=False
+    )
+    ran = []
+    monkeypatch.setattr(start, "run", ran.append)
+    _start(monkeypatch, path, typed=["3", "none.csv", str(stock), "2"])
+    assert "No such file" in capsys.readouterr().out
+    assert ran[0][:6] == [
+        *("order-plan", str(path), "--stock", str(stock)),
+        *("--lead-time", "2"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "arguments, message",
+    [
+        (["gone.csv"], "No file is named gone.csv"),
+        (["FILE", "--answer", 40], "--answer needs a number from 1 to "),
+        (["sale"], "invalid choice: 'sale'"),
+    ],
+)
+def test_mistakes_are_explained(
+    arguments, message, tmp_path, monkeypatch, capsys
+):
+    """A wrong name or number stops before any training."""
+    path = tmp_path / "people.csv"
+    _people().to_csv(path, index=False)
+    arguments = [path if name == "FILE" else name for name in arguments]
+    with pytest.raises(SystemExit):
+        _start(monkeypatch, *arguments)
+    assert message in capsys.readouterr().err

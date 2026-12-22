@@ -2,7 +2,7 @@
 
 Use Google's [PyTorch package](https://github.com/google-research/timesfm)
 to forecast a panel together or each series separately. Install from a
-checkout with `python -m pip install -e ".[timesfm3]"`.
+checkout with `python -m pip install "falak-ml[timesfm3]"`.
 
 ## Check that you may use the weights
 

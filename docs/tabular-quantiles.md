@@ -117,7 +117,7 @@ leads. Its options are those of
 Combine it with `scale="mean_abs"` when series differ in size. Series may
 start on different dates but must end together. `max_samples` limits the training
 rows of a long table. This example needs
-`python -m pip install ".[forecast]" "lightgbm>=4.6,<5"`.
+`python -m pip install "falak-ml[forecast]" "lightgbm>=4.6,<5"`.
 
 ```python
 from lightgbm import LGBMRegressor

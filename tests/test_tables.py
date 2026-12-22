@@ -317,3 +317,33 @@ def test_wrong_use_is_explained():
         model.predict(_homes(3).drop(columns="area"))
     with pytest.raises(ValueError, match="a column of classes"):
         model.predict_chances(_homes(3))
+
+
+def test_rows_without_an_answer_are_left_out():
+    """Blank answers change neither the models nor the row numbers."""
+    homes = _homes()
+    gaps = homes.copy()
+    gaps.loc[::12, "price"] = np.nan
+    known = gaps.dropna()
+    models = {"line": _Numeric()}
+    expected = tables.TablePredictor("price").fit(known, models)
+    predictor = tables.TablePredictor("price")
+    with pytest.warns(UserWarning, match="Left out 20 rows without an answer"):
+        predictor.fit(gaps, models)
+    np.testing.assert_allclose(
+        predictor.predict(homes), expected.predict(homes)
+    )
+    tested = predictor.held_out_predictions()
+    assert tested["row"].tolist() == known.index.tolist()
+    np.testing.assert_allclose(tested["actual"], known["price"])
+    with pytest.warns(UserWarning, match="without an answer"):
+        found = predictor.importance(gaps)
+    pd.testing.assert_frame_equal(found, expected.importance(known))
+
+
+@pytest.mark.parametrize("blank", [None, " "])
+def test_a_table_without_answers_is_refused(blank):
+    """There is nothing to learn if the whole column is blank."""
+    homes = _homes(20).assign(price=blank)
+    with pytest.raises(ValueError, match="No row has an answer in 'price'"):
+        tables.TablePredictor("price").fit(homes)

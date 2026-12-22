@@ -1,6 +1,6 @@
 # Forecast with IBM Granite PatchTST-FM
 
-Install with `python -m pip install -e ".[patchtstfm]"` from a checkout.
+Install with `python -m pip install "falak-ml[patchtstfm]"` from a checkout.
 [IBM's R1 checkpoint](https://huggingface.co/ibm-granite/granite-timeseries-patchtst-fm-r1)
 forecasts each target independently. Use a CSV with `unique_id`, `ds` and
 `y` on a complete daily grid. Leave additional features out of `known`.

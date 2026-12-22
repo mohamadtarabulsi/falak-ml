@@ -1,6 +1,6 @@
 # Train once and forecast with new observations
 
-Install `.[forecast]` from the repository root. Install the PyTorch build
+Install `falak-ml[forecast]`. Install the PyTorch build
 for your hardware separately. For a CPU environment use
 `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`.
 

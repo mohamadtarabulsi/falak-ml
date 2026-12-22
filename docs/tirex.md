@@ -2,7 +2,7 @@
 
 [TiRex 2](https://huggingface.co/NX-AI/TiRex-2) accepts multiple targets
 and covariates. Install the CPU or CUDA build of PyTorch for your machine
-and run `pip install ".[tirex2]"`. The first call downloads
+and run `pip install "falak-ml[tirex2]"`. The first call downloads
 the [pinned configuration and safetensors](https://huggingface.co/NX-AI/TiRex-2/tree/352636173653592b6dceb3fbeee9224ca97952a9)
 and reuses the network across windows.
 
@@ -94,7 +94,7 @@ covers both the weights and the `tirex-ts` package that the extra installs:
 
 TiRex 2 has no such limits. It uses the Apache License 2.0.
 
-If your use qualifies, run `python -m pip install ".[tirex]"` and set
+If your use qualifies, run `python -m pip install "falak-ml[tirex]"` and set
 `acknowledge_license=True`.
 
 ```python

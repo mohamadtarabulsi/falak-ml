@@ -5,7 +5,7 @@ models when history is already partitioned. Each refit trains a shared
 model across series. Workers keep the rows and forecasts. You can write
 the results to Parquet and fetch only a summary.
 
-Install `.[pooled]` on the driver and workers. Save this example as a
+Install `falak-ml[pooled]` on the driver and workers. Save this example as a
 Python file and run it from the repository root. It evaluates three
 overlapping weekly forecasts, refits twice, and clips negative demand
 before each recursive step. The temporary output is removed on exit.

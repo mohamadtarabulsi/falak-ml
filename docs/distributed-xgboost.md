@@ -6,7 +6,7 @@ distribution on the client and every worker. From the repository root,
 the CPU build can be installed with
 
 ```sh
-python -m pip install ".[pooled]" 'xgboost-cpu>=3,<4'
+python -m pip install "falak-ml[pooled]" 'xgboost-cpu>=3,<4'
 ```
 
 The standard `xgboost>=3,<4` distribution also works on CPU. Save the

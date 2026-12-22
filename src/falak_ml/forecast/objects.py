@@ -236,6 +236,11 @@ def stored(path: str | os.PathLike[str]) -> bool:
         return stream.read(len(_MAGIC)) == _MAGIC
 
 
+def class_name(path: str | os.PathLike[str]) -> str:
+    """Returns the class of a stored object without opening the object."""
+    return _unpack(Path(path).read_bytes())[0]["type"]
+
+
 def restored(path: str | os.PathLike[str], kind: Any, trusted: bool) -> Any:
     """Opens an object file that must contain the given type."""
     value = load_object(path, trusted=trusted)

@@ -102,6 +102,15 @@ def compare(trial: Trial, methods: abc.Mapping[str, Any]) -> Outcome:
     return Outcome(board, gains)
 
 
+def again(context: _context.Context, share: float) -> float:
+    """Returns the share of the latest choices that customers made before."""
+    before, after = context.earlier(share)
+    chosen = after.pairs(after.goal)
+    if len(before.log) == 0 or not chosen.nnz:
+        return 0.0
+    return chosen.multiply(before.done).nnz / chosen.nnz
+
+
 def prepare(
     context: _context.Context, share: float, count: int, repeat: bool
 ) -> Trial:

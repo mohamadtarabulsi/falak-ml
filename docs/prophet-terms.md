@@ -1,6 +1,6 @@
 # Forecast a weekly pattern that changes during promotions
 
-Run `python -m pip install ".[prophet]"`. A store runs promotions
+Run `python -m pip install "falak-ml[prophet]"`. A store runs promotions
 according to a published schedule. Use a binary gate to estimate a weekly
 effect only on those days, alongside the regular weekly cycle. A separate
 price regressor can scale the trend.

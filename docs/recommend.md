@@ -76,8 +76,9 @@ With a column of actions, stronger actions count more, and the lists aim at the
 strongest action that occurs at least 100 times. Set your own values with
 `weights={"buy": 10, "click": 1, "hide": -20}` and your own aim with
 `goal="buy"`. A rating in the upper half of the scale counts as liked. Items a
-customer already bought are left out. Use `repeat=True` for things people buy
-again, such as food.
+customer already bought are left out, unless most of the latest choices are such
+items, as with food. The report says which it was. Decide it yourself with
+`repeat=True` or `repeat=False`.
 
 A table with one row per item, passed as `fit(events, items=products)`, lets
 the learned methods use prices, brands and other columns.
@@ -95,7 +96,7 @@ the learned methods use prices, brands and other columns.
 | `alike` | What customers with similar choices chose | yes |
 | `learned` | Learns from several methods what customers choose next | yes |
 | `worth` | Like learned, but adds up all actions times their worth | with several actions |
-| `again` | What the customer chose before | with `repeat=True` |
+| `again` | What the customer chose before | when customers buy items again |
 | `sar` | Like similar, but recent and stronger actions count more | no |
 | `followed` | What others chose soon after the same choices | no |
 | `newest` | The items that came out last | no |

@@ -5,9 +5,9 @@ subtracting the mean of the previous three signals from the current one.
 For values 1, 2, 3 and 8, the first gap is 6. The window includes the
 current observation, so its signal must be known before the decision.
 
-From the repository root, install with `python -m pip install -e .`. Use
-fresh output paths in an existing directory. A failed run leaves no partial
-CSV, and a successful run preserves the input columns and their order.
+Install with `python -m pip install falak-ml`. Use fresh output paths in an
+existing directory. A failed run leaves no partial CSV, and a successful run
+preserves the input columns and their order.
 
 ## Start with row timestamps
 

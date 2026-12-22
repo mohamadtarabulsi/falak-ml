@@ -11,7 +11,7 @@ portable predictions with an XGBoost estimator.
 See [distributed target transforms](distributed-transforms.md) to train on
 log changes or seasonal differences and forecast original levels.
 
-Install `.[pooled]` on the client and workers. Save this block in a Python
+Install `falak-ml[pooled]` on the client and workers. Save this block in a Python
 file and run it from the repository root. The two worker processes must
 be able to reach each other over TCP.
 

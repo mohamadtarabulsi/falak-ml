@@ -71,6 +71,8 @@ and arguments. Always give the full path. Repeat `--folder` for more folders.
 | "New rows came in. Same forecast again, for 4 weeks." | `forecast_with_settings` |
 | "Which customers will leave? The new ones are in the sheet Open." | `predict_column` |
 | "How good was the plan in plan.xlsx?" | `check_forecast` |
+| "Did the coupon work? Which customers are alike? What should I order?" | `list_questions` and `answer_question` |
+| "How would I do this in Python?" | `find_guide` |
 | "Explain that report. Show me the rows for the airport." | `open_result` |
 
 A long forecast can take minutes. The assistant then uses `wait_for_run`, and

@@ -85,7 +85,7 @@ tested models something about later prices.
 
 This example has 30 products that cost between $2 and $200. Some days have a
 30% discount, which almost triples sales. It needs LightGBM:
-`python -m pip install ".[forecast]" "lightgbm>=4.6,<5"`.
+`python -m pip install "falak-ml[forecast]" "lightgbm>=4.6,<5"`.
 
 ```python
 import lightgbm

@@ -2,7 +2,7 @@
 
 Choose a search below, then run it once. This example uses
 [weekly forecasts for two stores](../examples/daily.csv). From the
-repository root, install `.[forecast]` and start with a small grid.
+repository root, install `falak-ml[forecast]` and start with a small grid.
 
 ```python
 from falak_ml import forecast
@@ -29,7 +29,7 @@ search = dict(
 )
 ```
 
-For a wider search, install `optuna` or `.[platform]`. Replace
+For a wider search, install `optuna` or `falak-ml[platform]`. Replace
 `models` with a function that samples settings and returns a forecaster.
 The seeded Optuna sampler starts with random trials, then uses earlier
 validation scores to propose settings. Set seeds on stochastic models

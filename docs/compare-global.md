@@ -83,7 +83,7 @@ baseline repeats the last full cycle.
 ## Reproduce
 
 From the repository root, install the locked environment. To run only the
-Falak methods, install `.[forecast]` and omit `--external`.
+Falak methods, install `falak-ml[forecast]` and omit `--external`.
 
 ```sh
 uv sync --locked --group benchmarks --extra forecast --extra test --python 3.11

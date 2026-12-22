@@ -10,7 +10,7 @@ this extra communication.
 
 ## Reproduce a missed split
 
-Install `.[pooled]` on the client and workers. Save the following as
+Install `falak-ml[pooled]` on the client and workers. Save the following as
 `check_mix.py` and run `python check_mix.py`. Two local worker processes
 need to communicate over TCP. Each series continues at its current level
 for one more day. One lag and one split can forecast both exactly.
