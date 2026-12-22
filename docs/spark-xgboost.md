@@ -81,6 +81,64 @@ The file holds numeric tree tables and the context used to predict.
 `restored.update(new_rows)` returns a new forecast state with the same
 trees. To train new trees, repeat the Spark fit on updated histories.
 
+## Score past windows
+
+Keep the last weeks out of the fit and compare them with forecasts.
+`predict_spark_regression` issues every window on the workers with one set
+of trees. To train again before each window, fit in a loop. This script
+does both for two windows of three days.
+
+```python
+import datetime
+
+import pandas as pd
+from pyspark.sql import SparkSession
+from xgboost.spark import SparkXGBRegressor
+
+from falak_ml import forecast
+
+spark = (
+    SparkSession.builder.master("local[2]")
+    .appName("store-windows")
+    .config("spark.ui.enabled", "false")
+    .config("spark.sql.shuffle.partitions", "2")
+    .getOrCreate()
+)
+options = dict(
+    horizon=3,
+    strategy="stacked",
+    estimator=SparkXGBRegressor(num_workers=2, n_estimators=8, max_depth=3),
+)
+try:
+    rows = [
+        (str(store), datetime.date(2026, 1, day), store * day + day % 5)
+        for store in range(1, 5)
+        for day in range(store, 25)
+    ]
+    history = spark.createDataFrame(rows, ["unique_id", "ds", "y"])
+    windows = []
+    for day in (19, 22):
+        cut = datetime.date(2026, 1, day)
+        fitted = forecast.fit_spark_xgboost(
+            history.where(history.ds < cut), as_of=cut, **options
+        )
+        if not windows:
+            fixed = forecast.predict_spark_regression(
+                history, fitted=fitted, horizon=3, n_windows=2
+            ).toPandas()
+        windows.append(fitted.predict().assign(origin=pd.Timestamp(cut)))
+finally:
+    spark.stop()
+
+error = (fixed["actual"] - fixed["prediction"]).abs()
+print("trained once", error.groupby(fixed["origin"]).mean())
+keys = ["unique_id", "origin", "ds"]
+refits = pd.concat(windows).merge(fixed[keys + ["actual"]], on=keys)
+assert len(refits) == len(fixed) == 24
+error = (refits["actual"] - refits["prediction"]).abs()
+print("trained twice", error.groupby(refits["origin"]).mean())
+```
+
 ## Plan the training job
 
 - `stacked` shares a booster across leads and adds the lead as an input.
