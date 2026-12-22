@@ -22,6 +22,8 @@ def bats(fields):
     name = fields["family"].lower()
     periods = settings.pop("seasonal_periods") or ()
     options = dict(periods=periods, **settings)
+    if name == "tbats":
+        options["engine"] = fields["engine"]
     if not settings.keys() <= allowed:
         raise ValueError("Unsupported provider settings for local predictor")
     return name, options

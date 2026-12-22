@@ -113,9 +113,11 @@
   inputs.
 - Two Prophet errors now say what to do: how to write a custom cycle, and which
   column logistic growth needs.
-- The guide to Prophet, BATS and TBATS now points to the much faster AutoTBATS
-  from StatsForecast and to the pages about ranges, inputs, uneven dates and
-  missing days. The promotion example in the StatsForecast guide runs as
+- forecast.tbats now uses the much faster engine of StatsForecast when that extra
+  is installed and all periods are whole numbers. engine="tbats" keeps the
+  earlier forecasts, and saved models keep their engine.
+- The guide to Prophet, BATS and TBATS now points to the pages about ranges,
+  inputs, uneven dates and missing days. The promotion example in the StatsForecast guide runs as
   written.
 - The N4SID guide shows how to fit each series on its own with run_independent
   and which settings match Darts' KalmanForecaster.

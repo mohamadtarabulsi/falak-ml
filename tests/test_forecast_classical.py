@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.forecast import _tbats_search
 from falak_ml.forecast import classical
 
 
@@ -41,6 +42,7 @@ def test_original_bats(family):
     periods = [7.5] if family == "TBATS" else [7]
     settings = dict(use_box_cox=False, use_arma_errors=False, use_trend=False)
     history, future = _data()
+    # Fractions always go to the tbats package.
     make = getattr(forecast, family.lower())
     result = make(periods, **settings)(history, future, freq="D")
     pd.testing.assert_frame_equal(
@@ -201,6 +203,9 @@ def test_inputs_for_other_models(monkeypatch, family):
     """Compare a target-only model with one that uses a known column."""
     provider = types.SimpleNamespace(**{family: _LastWeek})
     monkeypatch.setitem(sys.modules, "tbats", provider)
+    monkeypatch.setattr(
+        _tbats_search.importlib.util, "find_spec", lambda name: None
+    )
     history, _ = _data(known=True)
     history["known_at"] = pd.Timestamp("2024-01-01")
     models = {

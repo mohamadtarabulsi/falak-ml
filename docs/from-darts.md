@@ -146,7 +146,7 @@ Needs `statsforecast`. Falak's own versions work without it but can differ, see
 | `AutoCES(season_length=7)` | `forecast.statsforecast_model(sf.AutoCES(season_length=7))` | `auto_ces` |
 | `AutoTheta(season_length=7)` | `forecast.statsforecast_model(sf.AutoTheta(season_length=7))` | `auto_theta` |
 | `AutoMFLES(test_size=7)` | `forecast.statsforecast_model(sf.AutoMFLES(test_size=7, season_length=7))` | `auto_mfles` |
-| `AutoTBATS(season_length=7)` | `forecast.statsforecast_model(sf.AutoTBATS(season_length=7))` | None |
+| `AutoTBATS(season_length=7)` | `forecast.statsforecast_model(sf.AutoTBATS(season_length=7))` | `tbats` |
 | `TBATS(season_length=7)` | `forecast.statsforecast_model(sf.TBATS(season_length=7))` | `tbats` |
 | `StatsForecastModel(sf.MSTL(7))` | `forecast.statsforecast_model(sf.MSTL(season_length=7))` | None |
 

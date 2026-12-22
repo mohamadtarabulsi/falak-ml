@@ -57,6 +57,7 @@ _ADDED = {
     "fft": {"legacy": True},
     "four_theta": {"legacy": True},
     "select_four_theta": {"legacy": True},
+    "tbats": {"engine": "tbats"},
     "theta_quantiles": {"max_history": None, "legacy": True},
     "theta_samples": {"max_history": None, "legacy": True},
 }
@@ -304,6 +305,7 @@ def upgrade(descriptor: dict) -> dict:
     compared all forms, and all models read all rows.
     Theta models left the ends of the history out of the season.
     Fourier models looked for a cycle only on grids with a step of one.
+    TBATS models came from the tbats package.
     """
     name, parameters = descriptor["name"], descriptor["parameters"]
     if name == "local_fallback" and parameters["model"]["name"] != name:
