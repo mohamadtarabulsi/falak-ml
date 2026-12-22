@@ -10,6 +10,7 @@ import pandas as pd
 from falak_ml.forecast import _auto_engine as engine
 from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_history
+from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_inputs
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles
@@ -231,8 +232,10 @@ def tests(plan: Plan, data: pd.DataFrame) -> None:
     Raises:
         ValueError: If the history is too short to test a single forecast.
     """
-    horizon, season = plan.values["horizon"], plan.values["season"]
-    table = _auto_history.measure(data, plan.values["freq"]).table
+    freq, season = plan.values["freq"], plan.values["season"]
+    # A later run of the same settings can have a longer month ahead.
+    horizon = _auto_horizon.count(plan.values["horizon"], freq)
+    table = _auto_history.measure(data, freq).table
     length = table["end"].max() - table["start"] + 1
     usual = int(length.quantile(0.25))
     dates = past_dates(usual, len(table), horizon, season)
@@ -266,9 +269,14 @@ def inputs(
     """Sorts the extra columns and returns the reasons for unused ones."""
     data = data.drop(columns=list(skipped))
     last = data.loc[data["y"].notna(), "ds"].max()
-    names = ("freq", "horizon", "max_gap", "skip_closed")
+    freq = plan.values["freq"]
     ahead = _auto_dates.ahead(
-        source, data, **{name: plan.values[name] for name in names}
+        source,
+        data,
+        freq=freq,
+        horizon=_auto_horizon.count(plan.values["horizon"], freq, last),
+        max_gap=plan.values["max_gap"],
+        skip_closed=plan.values["skip_closed"],
     )
     found = _auto_inputs.sort(data, last, ahead)
     reasons = {

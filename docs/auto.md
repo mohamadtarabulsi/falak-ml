@@ -51,6 +51,8 @@ falak-ml auto sales.csv --horizon "1 week"
 ```
 
 The horizon is how far ahead to look: a time, or a number of rows such as `7`.
+It counts from the last date with a value. After a table that ends with a month,
+`"1 month"` covers the whole next month.
 While it runs, it names each model it has tested and how long that took.
 [`falak-ml can-predict`](can-it-be-predicted.md) estimates the time beforehand.
 After less than a minute for this file, it prints:
@@ -138,8 +140,9 @@ leaves it out.
 
 ## Run saved settings again
 
-When new rows arrive, repeat the run without choosing again. If it uses an
-input known ahead, such as a promotion, first fill in the coming dates:
+When new rows arrive, repeat the run without choosing again. A horizon such as
+`"1 month"` then counts from the new last date. If the run uses an input known
+ahead, such as a promotion, first fill in the coming dates:
 
 ```sh
 falak-ml advanced sales.csv sales-forecast/settings.json --output july

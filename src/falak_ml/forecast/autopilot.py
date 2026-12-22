@@ -89,7 +89,7 @@ def _finish(
     notes: abc.Iterable[str],
 ) -> AutoResult:
     """Trains, forecasts and checks."""
-    fitted = engine.train(prepared, settings)
+    fitted = engine.train(prepared, engine.counted(settings, prepared))
     rows = engine.forecast(fitted, prepared, settings)
     if settings.trust != "none":
         _progress.say("Checking the result")
@@ -136,7 +136,9 @@ def auto(
     Args:
         data: File or table in any form that read_data accepts, with any
             column names.
-        horizon: Number of periods, or a time such as "4 weeks".
+        horizon: Number of periods, or a time such as "4 weeks" or "1 month",
+            counted from the last date with a value. A table that ends with a
+            month gets whole months.
         target: Column to forecast. Pass several to forecast each of them.
             By default the only column of numbers, or one with a clear name.
             Pass "rows" to count the rows of each period, such as visits.
@@ -189,9 +191,10 @@ def _choose(
     _progress.say("Reading the table")
     source = read_data(data)
     clean, skipped = _auto_plan.rows(plan, source)
+    last = clean.data.loc[clean.data["y"].notna(), "ds"].max()
     plan.put(
         "horizon",
-        _auto_horizon.count(horizon, clean.freq),
+        _auto_horizon.lasting(horizon, clean.freq, last),
         f"you asked for {horizon}",
     )
     history = _auto_plan.history(plan, clean.data, pretrained)
@@ -199,13 +202,15 @@ def _choose(
     skipped = _auto_plan.inputs(plan, clean.data, history, skipped)
     slower = _auto_plan.models(plan, history, quality, pretrained)
     settings = plan.settings()
-    prepared = engine.prepare(source, settings)
+    prepared, wanted = engine.prepare(source, settings), settings.horizon
+    settings = engine.counted(settings, prepared)
     if settings.known or settings.past:
         _progress.say("Finding out which of the other columns help")
     leaks = _auto_trials.leaks(prepared, settings)
     settings = _auto_trials.without(settings, leaks)
     with _progress.shown(False):
         settings, dropped = _auto_trials.helpful(prepared, settings)
+    settings = dataclasses.replace(settings, horizon=wanted)
     prepared = engine.prepare(source, settings)
     notes = _unused({**skipped, **leaks, **dropped, **slower})
     return _finish(prepared, settings, plan.table(settings), notes)

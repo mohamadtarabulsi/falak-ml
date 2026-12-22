@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_history
+from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_inputs
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _predictor_presets as presets
@@ -88,6 +89,9 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
     table, ended = _auto_history.stopped(
         table, settings.freq, settings.max_gap, settings.keep_ended
     )
+    last = table.loc[table["y"].notna(), "ds"].max()
+    periods = _auto_horizon.count(settings.horizon, settings.freq, last)
+    settings = dataclasses.replace(settings, horizon=periods)
     ahead = _auto_dates.ahead(
         result.data,
         table,
@@ -99,9 +103,13 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
     _check_length(table, ahead.going, settings)
     # Notes on single series can be many, so they come last.
     notes = [*ahead.notes, *notes, *ended]
-    last = table.loc[table["y"].notna(), "ds"].max()
     history, future = _auto_inputs.prepare(table, settings, last, ahead)
     return Prepared(history, future, ahead, result, names, notes)
+
+
+def counted(settings: Settings, prepared: Prepared) -> Settings:
+    """Writes a horizon such as 1 month as the number of periods ahead."""
+    return dataclasses.replace(settings, horizon=len(prepared.ahead.dates))
 
 
 def declare(settings: Settings) -> predictors.Predictor:

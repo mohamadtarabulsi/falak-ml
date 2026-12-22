@@ -104,7 +104,7 @@ def automatic(folder: pathlib.Path) -> None:
 
     settings = forecast.Settings.load(folder / "run" / "settings.json")
     assert_type(settings, forecast.Settings)
-    assert_type(settings.horizon, int)
+    assert_type(settings.horizon, int | str)
     settings.save(str(folder / "again.json"))
     again = forecast.advanced(rows, settings, trust="none")
     assert_type(again, forecast.AutoResult)

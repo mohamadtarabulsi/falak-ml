@@ -55,7 +55,9 @@ class Settings:
     edit the file.
     """
 
-    horizon: int = _said("Number of periods to forecast")
+    horizon: int | str = _said(
+        "Number of periods to forecast, or a time such as 1 month"
+    )
     date: str | list[str] = _said(
         "Column with the dates, or the year, month and day columns"
     )

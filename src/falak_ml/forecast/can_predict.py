@@ -277,7 +277,8 @@ def can_predict(
     Args:
         data: File or table with any column names, or the result of
             clean_data. Messy values are repaired first.
-        horizon: Number of periods, or a time such as "4 weeks".
+        horizon: Number of periods, or a time such as "4 weeks" or "1 month",
+            counted from the last date with a value.
         target: Column to forecast. Found by default, as in auto.
         date: Column with dates, or the year, month and day columns.
         series: Columns that name a series, such as store and product. Pass
@@ -307,7 +308,7 @@ def can_predict(
         "known": known,
         "max_gap": clean.longest_gap,
     }
-    periods = _auto_horizon.count(horizon, clean.freq)
+    periods = _auto_horizon.count(horizon, clean.freq, rows["ds"].max())
     task = tests.Task(periods, tests.season(clean.freq), options)
     names = {
         "naive": plain.season_ago(1),

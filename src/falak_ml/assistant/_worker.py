@@ -46,7 +46,9 @@ _EXTRAS = {
 # Errors name the extra that installs what they need.
 _EXTRA = re.compile(r"falak-ml\[([\w-]+)\]")
 # Such an error can come from a sheet that does not hold the table.
-_ON_ROWS = re.compile(r"\b(columns?|rows?)\b")
+_ON_ROWS = re.compile(
+    r"^(?!Cannot read the horizon).*\b(columns?|rows?)\b", re.DOTALL
+)
 
 
 class _Channel:
