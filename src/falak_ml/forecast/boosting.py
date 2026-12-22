@@ -17,6 +17,7 @@ from falak_ml.forecast import _boosting_engines as engines
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _pooled
+from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.fitted import (
@@ -35,6 +36,7 @@ class BoostedRegression:
         fitted: Reusable regression or group of delay-specific regressions.
         validation: Split sizes, cutoff, selected rounds and MAE by lead.
         validation_predictions: Rows used for early stopping in original units.
+            Both tables are empty after a fit without validation.
     """
 
     fitted: FittedRegression | delays.Delayed
@@ -211,6 +213,30 @@ def _fit_delayed(
     )
 
 
+def _aligned(
+    prepared: PreparedRegression,
+    options: engines.Settings,
+    source: pd.DataFrame,
+    size: int,
+) -> BoostedRegression:
+    """Holds back the last dates of all series, or trains on every row."""
+    if not size:
+        # pylint: disable-next=import-outside-toplevel,cyclic-import
+        from falak_ml.forecast import _boosting_rounds
+
+        with _tree_devices.explained(options.engine):
+            fitted = _boosting_rounds.refit(prepared, options, options.rounds)
+        return BoostedRegression(fitted, pd.DataFrame(), pd.DataFrame())
+    dates = max((group.training.dates for group in prepared._groups), key=len)
+    if size >= len(dates):
+        raise ValueError("validation_size must leave earlier training dates")
+    releases = None
+    if "available_at" in source:
+        history = prepared._schema.history(source)
+        releases = history.set_index(["unique_id", "ds"])["available_at"]
+    return _fit(prepared, options, _Split(pd.Timestamp(dates[-size]), releases))
+
+
 def fit_boosted_regression(
     data: DataSource,
     engine: str = "lightgbm",
@@ -251,6 +277,7 @@ def fit_boosted_regression(
         engine: One of lightgbm, xgboost or catboost. Install it separately.
         validation_size: Number of final calendar periods reserved. Every
             trained lead needs a validation origin and a recorded outcome.
+            With 0, all rows train exactly the given number of rounds.
         model: Regression or lag_regression feature specification. Use
             scale=False to avoid learning target moments from validation.
             The named engine replaces the specification's estimator.
@@ -305,7 +332,9 @@ def fit_boosted_regression(
         device=device,
         params=params,
     )
-    size = _validation.positive(validation_size, "validation_size")
+    size = 0
+    if validation_size != 0 or isinstance(validation_size, bool):
+        size = _validation.positive(validation_size, "validation_size")
     if model is None:
         model = regression(
             scale=False,
@@ -313,7 +342,7 @@ def fit_boosted_regression(
         )
     if not isinstance(model, _Regression):
         raise TypeError("Expected a regression or lag_regression specification")
-    if model.scale:
+    if model.scale and size:
         raise ValueError("Use scale=False to isolate validation targets")
     source = read_data(data)
     codec, source, known, past = categories.prepare(
@@ -335,11 +364,4 @@ def fit_boosted_regression(
         cohorts = delays.cohorts(source, model, size, issue, **fields)
         return _fit_delayed(cohorts, options, issue)
     prepared = preprocess_regression(source, model, **fields)
-    dates = max((group.training.dates for group in prepared._groups), key=len)
-    if size >= len(dates):
-        raise ValueError("validation_size must leave earlier training dates")
-    releases = None
-    if "available_at" in source:
-        history = prepared._schema.history(source)
-        releases = history.set_index(["unique_id", "ds"])["available_at"]
-    return _fit(prepared, options, _Split(pd.Timestamp(dates[-size]), releases))
+    return _aligned(prepared, options, source, size)

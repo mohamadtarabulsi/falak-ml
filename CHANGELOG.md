@@ -134,6 +134,9 @@
   instead.
 - `boosted_joint`, `boosted_quantiles` and `boosted_samples` accept the same
   `params`, and their files keep them.
+- `fit_boosted_regression(validation_size=0)` trains exactly `rounds` trees on
+  all rows, native categories included, instead of holding back the newest
+  dates.
 
 ## 0.7.0
 

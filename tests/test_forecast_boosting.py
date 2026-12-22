@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from falak_ml.forecast import _boosting_engines as engines
+from falak_ml.forecast import persistence
 from falak_ml.forecast.boosting import fit_boosted_regression
 from falak_ml.forecast.regression import regression
 
@@ -186,6 +187,8 @@ def test_direct_leads():
         ({"patience": False}, "patience"),
         ({"rounds": 0}, "rounds"),
         ({"validation_size": 100}, "validation_size"),
+        ({"validation_size": False}, "validation_size"),
+        ({"validation_size": 0, "issue_at": _DATES[-1]}, "validation_size"),
         ({"model": regression(scale=True)}, "scale=False"),
         (
             {"horizon": 2, "model": _model("stacked"), "validation_size": 1},
@@ -218,3 +221,51 @@ def test_missing_engine(monkeypatch):
     monkeypatch.setitem(sys.modules, "xgboost", None)
     with pytest.raises(ImportError, match="Install xgboost"):
         fit_boosted_regression(_single(), "xgboost", validation_size=10)
+
+
+@pytest.mark.parametrize("engine", _ENGINES)
+def test_without_validation_all_rows_train_the_given_rounds(engine, tmp_path):
+    library = pytest.importorskip(engine)
+    data = _panel()[["unique_id", "ds", "y", "region"]]
+    data["y"] += 5 * np.sin(data.ds.dt.dayofyear)
+    result = fit_boosted_regression(
+        data,
+        engine,
+        validation_size=0,
+        model=_model("direct"),
+        rounds=15,
+        categorical=["region"],
+    )
+    data = data.sort_values(["unique_id", "ds"], ignore_index=True)
+    lag = data.groupby("unique_id").y.shift()
+    label = data.region.str[-1].astype(int)
+    if engine != "catboost":
+        label = label.astype("category")
+    table = pd.DataFrame({"lag": lag, "label": label})
+    last = data.groupby("unique_id").tail(1)
+    query = table.loc[last.index].assign(lag=last.y)
+    table, target = table[lag.notna()], data.y[lag.notna()]
+    if engine == "lightgbm":
+        params = {"max_depth": 6, "learning_rate": 0.05, "min_data_in_leaf": 2}
+        params |= {"num_threads": 1, "verbosity": -1}
+        alone = library.train(params, library.Dataset(table, target), 15)
+    elif engine == "xgboost":
+        alone = library.XGBRegressor(
+            n_estimators=15, learning_rate=0.05, tree_method="hist"
+        ).fit(table, target)
+    else:
+        alone = library.CatBoostRegressor(
+            n_estimators=15,
+            learning_rate=0.05,
+            random_seed=0,
+            thread_count=1,
+            cat_features=["label"],
+            verbose=False,
+            allow_writing_files=False,
+        ).fit(table, target)
+    points = result.predict()
+    np.testing.assert_allclose(points.prediction, alone.predict(query), 1e-5)
+    assert result.validation.empty and result.validation_predictions.empty
+    persistence.save_regression(result.fitted, tmp_path / "model")
+    opened = persistence.load_regression(tmp_path / "model", trusted=True)
+    pd.testing.assert_frame_equal(opened.predict(), points)
