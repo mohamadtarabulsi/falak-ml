@@ -134,6 +134,34 @@ def test_what_is_not_a_table_is_explained(place, allowed, name, message):
         allowed.table(name)
 
 
+def test_a_name_with_a_mistake_gets_the_names_that_are_near(place, allowed):
+    (place / "stock" / "2026").mkdir()
+    for name in ("Budget.xlsx", "Budget.falak", ".budgets.csv"):
+        (place / "stock" / "2026" / name).write_text("a\n")
+    with pytest.raises(ValueError, match="no file .*list_files") as wrong:
+        allowed.table("2026/budgets.xlsx")
+    near = str(place / "stock" / "2026" / "Budget.xlsx")
+    assert f"Did you mean {near}?" in str(wrong.value)
+    # The ending can be missing, too.
+    with pytest.raises(ValueError, match="Did you mean .*stock.csv"):
+        allowed.table("Stock")
+    with pytest.raises(ValueError, match="no file") as wrong:
+        allowed.table("weather.csv")
+    assert "Did you mean" not in str(wrong.value)
+
+
+def test_a_mistake_reveals_no_name_outside(place, allowed):
+    for name in ("../secret/secrets.csv", str(place / "secret" / "secrt.csv")):
+        with pytest.raises(ValueError, match="outside") as wrong:
+            allowed.table(name)
+        assert "secret.csv" not in str(wrong.value)
+    if os.name != "nt":
+        (place / "sales" / "folder").symlink_to(place / "secret")
+        with pytest.raises(ValueError, match="outside") as wrong:
+            allowed.table("folder/secrets.csv")
+        assert "secret.csv" not in str(wrong.value)
+
+
 def test_the_web_opens_only_on_request(place):
     allowed = Access([place / "sales"], web=True)
     url = "https://example.com/sales.csv?x=1"
@@ -233,8 +261,11 @@ def test_settings_are_found_in_a_result(place, allowed):
     for name in ("run/report.txt", "sales.csv", "."):
         with pytest.raises(ValueError, match="saved settings"):
             allowed.settings(name)
-    with pytest.raises(ValueError, match="not a folder with results"):
-        allowed.results(".")
+    # A model often names the file instead of its folder.
+    assert allowed.results("run/forecast.csv") == allowed.results("run")
+    for name in (".", "sales.csv", "gone"):
+        with pytest.raises(ValueError, match="no result .*list_files"):
+            allowed.results(name)
 
 
 def test_a_check_is_not_a_forecast(place, allowed):

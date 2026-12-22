@@ -2,6 +2,8 @@
 """Decides which files a connected program may read and where it may write."""
 
 from collections import abc
+import contextlib
+import difflib
 import itertools
 import os
 import pathlib
@@ -45,6 +47,17 @@ def _root(folder: str | os.PathLike) -> pathlib.Path:
     if not path.is_dir():
         raise ValueError(f"{folder} is not a folder")
     return path
+
+
+def _meant(name: str, found: abc.Iterable[pathlib.Path]) -> str:
+    """Asks about files or folders with almost the same name."""
+    found = list(found)
+    wanted = pathlib.PurePath(name).stem.casefold()
+    stems = {path.stem.casefold() for path in found}
+    alike = difflib.get_close_matches(wanted, stems)
+    near = [str(path) for path in found if path.stem.casefold() in alike]
+    names = " or ".join(near[:3])
+    return f"Did you mean {names}? " if near else ""
 
 
 class Access:
@@ -116,8 +129,8 @@ class Access:
             found /= part
         return found
 
-    def _near(self, name: str) -> pathlib.Path:
-        """Finds a name in the folders without a look at anything outside."""
+    def _options(self, name: str) -> list[pathlib.Path]:
+        """Returns where a name can be, without a look at anything outside."""
         _check(name)
         given = pathlib.Path(name)
         # A file can be named ~backup.csv. Only ~/ and ~name/ are folders.
@@ -129,8 +142,22 @@ class Access:
         ]
         if not near:
             raise self._refusal(name)
+        return near
+
+    def _near(self, name: str) -> pathlib.Path:
+        """Finds a name in the folders, also if it was shown in another way."""
+        near = self._options(name)
         found = itertools.chain(near, map(self._shown, near))
         return next((path for path in found if path.exists()), near[0])
+
+    def _neighbors(self, name: str) -> abc.Iterator[pathlib.Path]:
+        """Yields the visible files and folders where a name should be."""
+        for place in dict.fromkeys(p.parent for p in self._options(name)):
+            with contextlib.suppress(OSError):
+                if self._holds(place.resolve()):
+                    for path in place.iterdir():
+                        if path.name[0] != "." and not path.is_symlink():
+                            yield path
 
     def path(self, name: str) -> pathlib.Path:
         """Returns the real location of a path inside the allowed folders.
@@ -168,11 +195,16 @@ class Access:
         path = self.path(name)
         if path.is_dir():
             raise ValueError(f"{name} is a folder. Name one table in it")
+        if not path.is_file():
+            others = self._neighbors(name)
+            near = _meant(name, (p for p in others if suffix(p) in READABLE))
+            raise ValueError(
+                f"There is no file {name} in the allowed folders. {near}"
+                "list_files shows every table"
+            )
         if suffix(path) not in READABLE:
             endings = ", ".join(READABLE)
             raise ValueError(f"{name} is not a table. Falak reads {endings}")
-        if not path.is_file():
-            raise ValueError(f"There is no file {name} in the allowed folders")
         return str(path)
 
     def settings(self, name: str) -> str:
@@ -194,17 +226,26 @@ class Access:
     def results(self, name: str) -> dict[str, str]:
         """Finds the files of an earlier run by their names.
 
+        Args:
+            name: Folder with a result, or a file in it.
+
         Raises:
             ValueError: If the folder does not hold a result.
         """
         folder = self.path(name)
+        if folder.is_file():
+            folder = folder.parent
         files = {
             entry: str(self.path(str(folder / entry)))
             for entry in RESULTS
             if (folder / entry).is_file()
         }
         if "report.txt" not in files:
-            raise ValueError(f"{name} is not a folder with results of Falak ML")
+            near = _meant(name, filter(os.path.isdir, self._neighbors(name)))
+            raise ValueError(
+                f"{name} holds no result of Falak ML. {near}list_files shows "
+                "every result"
+            )
         return files
 
     def forecast(self, name: str) -> tuple[str, str | None]:
