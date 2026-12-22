@@ -10,6 +10,7 @@ from scipy import stats
 from sklearn import base
 
 from falak_ml.forecast import _input_leaks
+from falak_ml.forecast import _leak_formulas
 from falak_ml.forecast import _plain_words as plain
 from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_fit as fitting
@@ -68,16 +69,24 @@ def inputs(config, fit: fitting.Fit) -> Line:
     history = fit.history
     if fit.ended is not None:
         history = _short_series.join(history, fit.ended)
-    found = _input_leaks.scan(config, history, fit.recipes)["input"].tolist()
-    if found:
-        names = ", ".join(map(repr, found))
+    found = _input_leaks.scan(config, history, fit.recipes, untested=True)
+    short = found["match"] == _leak_formulas.UNTESTED
+    if not short.all():
+        names = ", ".join(map(repr, found.loc[~short, "input"]))
         return Line(
             check,
             FAIL,
             f"{names} can be used to work out answers from the future.",
             "Remove or lag these columns, or correct known_at, then fit again.",
         )
-    return Line(check, PASS, f"None of the {count} inputs gives answers away.")
+    text = f"None of the {count} inputs gives answers away."
+    if len(found):
+        names = ", ".join(map(repr, found["input"]))
+        text = (
+            "No input repeats later targets. Too few rows to tell whether "
+            f"{names} averages them."
+        )
+    return Line(check, PASS, text)
 
 
 def _replay(config, history, recipes, counts, windows) -> pd.DataFrame:

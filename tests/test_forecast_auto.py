@@ -136,6 +136,16 @@ def test_answer_in_disguise_is_left_out():
     assert any("gives the answer away" in note for note in result.notes)
 
 
+def test_an_input_that_was_not_checked_is_kept():
+    data = _sales(days=35, ahead=2)
+    weather = np.random.default_rng(1).normal(size=len(data))
+    data["Weather"] = weather
+    data["Sales"] += 50 * weather
+    result = _run(data, 2, target="Sales")
+    assert "Weather" in result.settings.known
+    assert not any("answer away" in note for note in result.notes)
+
+
 def test_pauses_ends_and_late_starts():
     data = _sales(stores=("a", "b", "c", "d"))
     day = data["Date"]

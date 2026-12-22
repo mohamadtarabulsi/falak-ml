@@ -370,6 +370,66 @@ def test_a_price_plan_without_the_late_changes_is_fair():
     assert forecast.Predictor(7, known=["note"]).check_inputs(frame).empty
 
 
+def test_inputs_without_the_rows_to_find_averages_are_listed():
+    frame = _sales(days=35)
+    frame["promo"] = (_noise(frame, 1) > 0).astype(float)
+    predictor = forecast.Predictor(3, known=["temp", "promo"])
+    found = predictor.check_inputs(frame)
+    # Flags are never compared with averages.
+    assert found.drop(columns="unexplained").values.tolist() == [
+        ["temp", "not checked", 0, 0, 0]
+    ]
+    assert found["unexplained"].isna().all()
+    # That is no sign of a leak, so nothing warns and no report fails.
+    predictor.fit(frame, {"ridge": forecast.regression(lags=(1,))}, windows=1)
+    report = predictor.trust_report(retrain=False)
+    assert report.table["status"].iat[0] == "pass"
+    longer = _sales(days=36).assign(promo=1.0)
+    assert predictor.check_inputs(longer).empty
+
+
+def test_an_input_that_came_out_last_has_nothing_to_hide():
+    frame = _sales(days=35)
+    nine_days_later = frame["ds"] + pd.Timedelta(9, "D")
+    frame["known_at"] = nine_days_later.clip(upper=frame["ds"].max())
+    assert forecast.Predictor(3, known=["temp"]).check_inputs(frame).empty
+
+
+@pytest.mark.parametrize(
+    ("freq", "rows"),
+    (("W-SUN", 24), ("QS", 30), ("D", 36), ("MS", 46), ("h", 70)),
+)
+def test_the_rows_that_the_guide_asks_for(freq, rows):
+    rng = np.random.default_rng(8)
+    dates = pd.date_range("2000-01-01", periods=rows + 10, freq=freq)
+    frame = pd.DataFrame({"unique_id": "a", "ds": dates[9:]})
+    frame["y"] = rng.normal(100, 5, rows + 1)
+    frame["note"] = frame["y"].rolling(3, center=True, min_periods=1).mean()
+    frame["known_at"] = dates[:-9]
+    predictor = forecast.Predictor(2, freq=freq, known=["note"])
+    matches = [
+        predictor.check_inputs(frame.tail(count))["match"].item()
+        for count in (rows - 1, rows, rows + 1)
+    ]
+    assert matches == ["not checked", "combines", "combines"]
+
+
+def test_very_long_seasons_only_allow_a_test_of_block_totals():
+    rng = np.random.default_rng(8)
+    dates = pd.date_range("2025-01-01", periods=600, freq="5min")
+    frame = pd.DataFrame({"unique_id": "a", "ds": dates})
+    frame["y"] = rng.normal(100, 5, 600)
+    frame["known_at"] = dates - pd.Timedelta(1, "D")
+    frame["hour"] = frame.groupby(dates.floor("h"))["y"].transform("mean")
+    frame["around"] = frame["y"].rolling(5, center=True, min_periods=1).mean()
+    predictor = forecast.Predictor(6, freq="5min", known=["hour", "around"])
+    found = predictor.check_inputs(frame)
+    assert found[["input", "match", "checked"]].values.tolist() == [
+        ["hour", "combines", 1],
+        ["around", "not checked", 0],
+    ]
+
+
 @pytest.mark.parametrize("seed", range(5))
 def test_honest_inputs_pass(seed):
     frame = _sales(seed=seed)

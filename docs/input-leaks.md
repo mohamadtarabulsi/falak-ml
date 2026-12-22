@@ -106,8 +106,8 @@ target they use. The check asks whether targets that came out later explain what
 is left of the input after earlier targets, the season and the trend. Averages of
 past values pass. In a smooth series, such as meter readings, this week's targets
 almost give away the value of two weeks ago. So the check repeats each match with
-the three newest targets that were out at the known time, and reports it only if it
-still holds. The same test runs on inputs that keep one value per week or month,
+up to three of the newest targets that were out at the known time, and reports it only
+if it still holds. The same test runs on inputs that keep one value per week or month,
 for the same week and for the one before. Last week's total is fair once that week
 is over. Dated seven days before each day, it isn't: on Monday it would have been
 known when last week had only begun. An input is reported when under 3% stays
@@ -124,10 +124,41 @@ few. An open or closed flag can explain most of a store's sales without giving
 them away.
 
 The check reads the newest 400 rows of up to 200 evenly chosen series, or 50 for
-combined targets, and needs 20 rows per series. It can miss a leak spread over several
-columns, a strongly curved relationship, a copy in other units with blank days or a
-value revised after the date you recorded. An empty result is a good sign and not a
-proof.
+combined targets. It can miss a leak spread over several columns, a strongly curved
+relationship, a copy in other units with blank days or a value revised after the date
+you recorded. An empty result is a good sign and not a proof.
+
+## How many rows it needs
+
+A copy of the target shows from about 20 rows in a series, and shorter ones are
+skipped. Averages and totals need more, as the check first removes the season. With a
+season of `s` rows that takes `2s + 22` rows for targets up to 3 periods away.
+
+| Data | Rows for 3 periods either way | Rows for the full range |
+| --- | --- | --- |
+| Weekly | 24 | 48 for 7 periods |
+| Quarterly | 30 | 54 for 7 periods |
+| Daily | 36 | 60 for 7 periods |
+| Monthly | 46 | 100 for 12 periods |
+| Hourly | 70 | 196 for 24 periods |
+| Every 15 minutes | 214 | 340 for 24 periods |
+| Every 5 minutes or finer | not possible | not possible |
+
+An input with one value per week, month or other block needs 12 blocks in the newest
+400 rows instead. So hourly averages of 5-minute data are checked, and daily ones aren't.
+
+`check_inputs` lists an input that couldn't be tested this way as `not checked`. That
+is no sign of a leak, so no warning follows. Look at how the column was made.
+
+```python
+print(predictor.check_inputs(sales.tail(30)).round(3).to_string(index=False))
+```
+
+```text
+      input       match  periods_ahead  series  checked  unexplained
+       temp not checked              0       0        0          NaN
+staff_hours     repeats              0       1        1        0.048
+```
 
 ## Check features you build yourself
 

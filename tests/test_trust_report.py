@@ -133,6 +133,18 @@ def test_random_prices_do_not_beat_no_change():
     assert not report.passed
 
 
+def test_short_histories_name_the_inputs_that_are_not_checked():
+    data = _sales(ids=1, days=30).assign(
+        x=np.random.default_rng(1).normal(size=30)
+    )
+    data["known_at"] = data["ds"] - pd.Timedelta(7, "D")
+    predictor = forecast.Predictor(7, known=["x"])
+    predictor.fit_single(data, forecast.regression(lags=(1,)))
+    found = _lines(predictor.trust_report()).loc["Inputs were known in time"]
+    assert found["status"] == "pass"
+    assert "Too few rows to tell whether 'x' averages them" in found["finding"]
+
+
 def test_an_input_with_the_answer_fails():
     frame = _sales()
     frame["note"] = frame["y"] * 2

@@ -13,6 +13,7 @@ _NEWEST = 3
 # Averages, totals and mixes of the target leave nothing. Real inputs in public
 # forecasting tasks left almost 4% or more.
 _SHARE = 0.03
+UNTESTED = "not checked"
 _BLOCK_VALUES = {
     "mean": np.add,
     "sum": np.add,
@@ -34,13 +35,13 @@ def _share(x: np.ndarray, before: np.ndarray, after: np.ndarray) -> float:
     """Returns how much of x stays unknown once later targets are known too.
 
     One means that earlier targets already explain x, as with an honest lag.
-    NaN means that there is nothing to compare or too few rows to tell.
+    NaN means that there are too few rows to tell.
     """
     both = np.column_stack([before, after])
-    if len(x) < 2 * both.shape[1] or not after.shape[1] or not np.ptp(x):
+    if len(x) < 2 * both.shape[1]:
         return np.nan
     usual = _rest(before, x)
-    if usual < 1e-10 * x.var():
+    if not np.ptp(x) or usual < 1e-10 * x.var():
         return 1.0
     return float(np.sqrt(_rest(both, x) / usual))
 
@@ -113,15 +114,15 @@ class _Series:
             The share left unexplained and the latest target that is needed.
         """
         offsets = range(-width, width + 1)
-        near = {offset: _shifted(self.y, offset) for offset in offsets}
         late = [at for at in offsets if self._unreleased(known, at)]
+        if not late:
+            return 1.0, 0
+        near = {offset: _shifted(self.y, offset) for offset in offsets}
         full = np.isfinite(x) & np.isfinite(sum(near.values()))
         early = [near[at] for at in offsets if at not in late]
         before = np.column_stack([self.calendar, *early])[full]
         after = np.array([near[at][full] for at in late]).T
-        share = np.nan
-        if late:
-            share = self._explain(x[full], known[full], before, after)
+        share = self._explain(x[full], known[full], before, after)
         if np.isnan(share) or share >= _SHARE:
             return share, 0
         # The fewest later targets that suffice tell how far x looks ahead.
@@ -176,6 +177,23 @@ def _widths(season: int) -> list[int]:
     return sorted({min(max(season, 7), _WIDEST), 7, 3}, reverse=True)
 
 
+def _summary(name: str, matches: list[tuple]) -> dict:
+    """Sums up the shares and offsets found in each series."""
+    checked = [match for match in matches if np.isfinite(match[0])]
+    close = [match for match in checked if match[0] < _SHARE]
+    if not close and (checked or not matches):
+        return {}
+    shares, reach = zip(*close or [(np.nan, 0)])
+    return {
+        "input": name,
+        "match": "combines" if close else UNTESTED,
+        "periods_ahead": int(np.median(reach)),
+        "series": len(close),
+        "checked": len(checked),
+        "unexplained": float(np.median(shares)),
+    }
+
+
 def _best(series: _Series, x, known, season: int) -> tuple:
     """Returns the closest match from windows that fit and from blocks."""
     found = [series.blocks(x, known)]
@@ -200,7 +218,8 @@ def search(
         season: Rows per season, or 1 without one.
 
     Returns:
-        One row for the table of findings, or an empty dict.
+        One row for the table of findings, or an empty dict. The row says
+        UNTESTED when every series had too few rows.
     """
     detailed, matches = panel.detailed(x), []
     chosen = np.linspace(0, panel.count - 1, _MOST_SERIES).astype(int)
@@ -209,16 +228,4 @@ def search(
         if detailed[code] and panel.usual[code] > 0:
             series = _Series(panel.y[rows], panel.released[rows], season)
             matches.append(_best(series, x[rows], known[rows], season))
-    checked = [match for match in matches if np.isfinite(match[0])]
-    close = [match for match in checked if match[0] < _SHARE]
-    if not close:
-        return {}
-    shares, reach = zip(*close)
-    return {
-        "input": name,
-        "match": "combines",
-        "periods_ahead": int(np.median(reach)),
-        "series": len(close),
-        "checked": len(checked),
-        "unexplained": float(np.median(shares)),
-    }
+    return _summary(name, matches)

@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _auto_engine as engine
 from falak_ml.forecast import _calendar_guess as calendar
+from falak_ml.forecast import _leak_formulas
 from falak_ml.forecast.settings import Settings
 
 _WINDOWS = 3
@@ -55,6 +56,7 @@ def leaks(prepared: engine.Prepared, settings: Settings) -> dict[str, str]:
     return {
         row.input: "not used, as it gives the answer away"
         for row in found.itertuples()
+        if row.match != _leak_formulas.UNTESTED
     }
 
 

@@ -280,11 +280,15 @@ def date_functions(models) -> list[tuple]:
     return list(found.values())
 
 
-def scan(config, history: pd.DataFrame, models=None) -> pd.DataFrame:
+def scan(
+    config, history: pd.DataFrame, models=None, *, untested: bool = False
+) -> pd.DataFrame:
     """Compares every numeric input with targets it could not have known.
 
     Known inputs count as known at known_at, and past inputs when their row's
     target was released. Date functions of named models are checked as well.
+    With untested=True the table also has a row for each input with too few
+    rows to look for averages and totals.
     """
     functions = date_functions(models)
     if not (config.known or config.past or functions):
@@ -299,7 +303,11 @@ def scan(config, history: pd.DataFrame, models=None) -> pd.DataFrame:
             *_own(panel, functions, config.horizon),
         )
     ]
-    return pd.DataFrame([row for row in found if row], columns=COLUMNS)
+    table = pd.DataFrame([row for row in found if row], columns=COLUMNS)
+    if untested:
+        return table
+    tested = table["match"] != _leak_formulas.UNTESTED
+    return table[tested].reset_index(drop=True)
 
 
 def _sentence(row) -> str:

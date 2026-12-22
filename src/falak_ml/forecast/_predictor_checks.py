@@ -33,13 +33,15 @@ class Checks:
             target or combines several, as an average does. periods_ahead is
             the offset of that target, or of the latest one combined. series
             counts the matches out of those checked. unexplained is the share
-            that stays open, so 0 is an exact match. Empty without findings,
+            that stays open, so 0 is an exact match. An input with too few
+            rows to look for averages and totals has a row with the match
+            "not checked", which is no suspicion. Empty without findings,
             which doesn't prove that every input was known in time.
         """
         data, _, apart = _series_split.split(self._config, data)
         history = apart.join(self._config.normalize(data))
         models = None if self._fit is None else self._fit.recipes
-        return _input_leaks.scan(self._config, history, models)
+        return _input_leaks.scan(self._config, history, models, untested=True)
 
     def trust_report(
         self, test: DataSource | None = None, *, retrain: bool = True
