@@ -240,6 +240,16 @@ def test_a_word_beside_many_numbers_is_no_answer_of_its_own(tmp_path):
     assert (guess - grade[::20]).abs().mean() < 6
 
 
+def test_unknown_beside_words_is_an_answer_to_check(tmp_path):
+    frame = prediction_work.customers()
+    frame.loc[::10, "Left"] = "Unknown"
+    found = prediction_work.predict(tmp_path, frame, "Left")
+    assert prediction_work.checks(found) == (
+        "- In 15 rows, Left is Unknown, which was learned as an answer. Clear "
+        "those cells if it means no answer yet"
+    )
+
+
 def test_answers_can_have_a_unit(tmp_path):
     frame, minutes = prediction_work.houses(
         lambda price: f"{price / 1e3:.0f} min"
@@ -253,6 +263,24 @@ def test_answers_can_have_a_unit(tmp_path):
     # A few sizes are a choice between them.
     sizes = pd.Series(np.resize(["10 ml", "20 ml", "50 ml"], 90), name="Size")
     assert _outcomes.typed(sizes)[0].tolist() == sizes.tolist()
+
+
+def test_numbers_that_could_mean_something_else_are_pointed_out():
+    frame = pd.DataFrame(
+        {
+            "Bonus": ["1.250", "2.071", "64"],
+            "Rent": ["1.250", "2.071", "644"],
+            "Weight": ["1.250", "0.950", "2.125"],
+            "Price": ["$5", "7", "US$ 9"],
+            "Cost": ["$5", "7 €", "CHF 9"],
+        }
+    )
+    assert _outcomes.doubts(frame, pd.Series([1, 2, 3], name="Left")) == [
+        "Cost holds amounts in $ and € and CHF, which were read as if they "
+        "were the same. Write all in one currency",
+        "The point in numbers such as 1.250 in Bonus was read as a decimal "
+        "point. If it separates thousands, remove it",
+    ]
 
 
 def test_a_word_in_one_row_only_is_named(tmp_path):

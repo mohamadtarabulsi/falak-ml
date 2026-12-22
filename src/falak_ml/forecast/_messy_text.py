@@ -23,6 +23,18 @@ _CODES = (
     "usd|eur|euros?|gbp|chf|cad|aud|nzd|sek|nok|dkk|kr|pln|zł|czk|kč|huf|ron|"
     "try|inr|jpy|cny|sgd|hkd|krw|brl|mxn|zar|aed|sar|ils"
 )
+# Different names of the same currency.
+_SAME = {
+    "us$": "$",
+    "usd": "$",
+    "eur": "€",
+    "gbp": "£",
+    "jpy": "¥",
+    "inr": "₹",
+    "zł": "pln",
+    "kč": "czk",
+    "brl": "r$",
+}
 _THOUSANDS = r"[+-]?[1-9]\d{0,2}(?:\.\d{3})+"
 _DAYS = (
     "%m/%d/%Y",
@@ -136,6 +148,31 @@ def decimal_comma(values: pd.Series) -> bool:
         return False
     given = values[~is_blank(values)]
     return _style(_plain(given), given) is not None
+
+
+def maybe_thousands(values: pd.Series) -> str | None:
+    """Returns a number whose point may separate thousands, such as 1.250.
+
+    There is none if some numbers have other digits, or if the column tells
+    what its points mean.
+    """
+    if pd.api.types.is_numeric_dtype(values):
+        return None
+    given = values[~is_blank(values)]
+    text = _plain(given)
+    pointed = text[text.str.contains(".", regex=False)]
+    if pointed.empty or not pointed.str.fullmatch(_THOUSANDS).all():
+        return None
+    return None if _style(text, given) else str(pointed.iloc[0])
+
+
+def currencies(values: pd.Series) -> list[str]:
+    """Lists the different currencies beside the numbers of a column."""
+    if not looks_numeric(values):
+        return []
+    text = values.dropna().astype(str).str.lower()
+    found = text.str.extract(rf"([€£¥₹]|(?:us|r)?\$|{_CODES})")[0].dropna()
+    return found.replace(_SAME).str.upper().unique().tolist()
 
 
 def numbers(values: pd.Series) -> tuple[pd.Series, np.ndarray, str | None]:

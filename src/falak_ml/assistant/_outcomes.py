@@ -208,3 +208,38 @@ def typed(answers: pd.Series) -> tuple[pd.Series, str | None, list[str]]:
             return amounts, "regression", notes
     names, notes = _named(names)
     return names, None, notes
+
+
+def doubts(given: pd.DataFrame, answers: pd.Series) -> list[str]:
+    """Lists what the user has to check about the way cells were read.
+
+    Args:
+        given: Rows with an answer as they are in the file.
+        answers: The answers as they were read.
+    """
+    found = []
+    later = answers[answers.astype(str).str.casefold().isin(_LATER)]
+    if len(later):
+        words = " or ".join(later.unique())
+        found.append(
+            f"In {len(later):,} rows, {answers.name} is {words}, which was "
+            "learned as an answer. Clear those cells if it means no answer yet"
+        )
+    unclear = []
+    for name in given:
+        shown = _words.plain(name, 60)
+        if example := _messy_text.maybe_thousands(given[name]):
+            unclear.append(f"{example} in {shown}")
+        money = " and ".join(_messy_text.currencies(given[name]))
+        if " and " in money:
+            found.append(
+                f"{shown} holds amounts in {money}, which were "
+                "read as if they were the same. Write all in one currency"
+            )
+    if unclear:
+        listed = ", ".join(unclear[:3])
+        found.append(
+            f"The point in numbers such as {listed} was read as a decimal "
+            "point. If it separates thousands, remove it"
+        )
+    return found

@@ -28,7 +28,8 @@ _NEXT = (
 )
 _NOTHING = (
     "No row waits for an answer, so nothing was predicted. Tell the user, and "
-    "ask for the rows to predict, which can be in another table. "
+    "ask for the rows to predict, which can be in another table. A row whose "
+    "answer is a word such as unknown waits only if that cell is cleared. "
 )
 _LEVEL = 0.8
 # Most answers whose chances get a column each.
@@ -254,7 +255,9 @@ def predict(
             )
         waiting, more = _new(new_rows or source, new_sheet, frame, target)
         notes += more
+    given = known.drop(columns=list(roles))
     known[target], task, forms = _outcomes.typed(known[target])
+    doubts = _outcomes.doubts(given, known[target])
     columns = _inputs(known, (target, group), roles)
     _open_rows.check_names(waiting, columns)
     said("Testing models on rows they have not seen")
@@ -276,13 +279,13 @@ def predict(
         "leaderboard.csv": predictor.leaderboard(),
         "importance.csv": predictor.importance(known, repeats=2),
     }
-    words, doubts = None, []
+    words = None
     if len(waiting):
         rows, more = _open_rows.alike(known, waiting, columns)
         notes += more
         added, words = _answer(predictor, rows, known[target])
         frames["predictions.csv"] = waiting.assign(**added)
-        doubts = _open_rows.doubts(known, rows, columns)
+        doubts += _open_rows.doubts(known, rows, columns)
     report = _report(predictor, doubts, [*notes, *forms])
     done = _files.save(
         folder, lambda path: _write(path, predictor, report, frames), said
