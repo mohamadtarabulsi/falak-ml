@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from torch import distributed as dist
 
-from falak_ml.forecast import _neural_resume
+from falak_ml.forecast import _neural_signature
 
 _FAILED, _READY, _GRADIENT, _SCORE, _WEIGHTS, _DONE, _EPOCH = range(7)
 _CURRENT = contextvars.ContextVar("falak_neural_team", default=None)
@@ -119,8 +119,8 @@ class Team:
         """Binds all ranks to the same design, initialization and split."""
         network = session.network
         recipe = session.recipe
-        key = _neural_resume.fit_signature(recipe, frame, freq, network)
-        digest = hashlib.sha256(key.encode())
+        run = _neural_signature.identify(recipe, frame, freq, network)
+        digest = hashlib.sha256(run.signature.encode())
         names = tuple(
             n for n, p in network.named_parameters() if p.requires_grad
         )

@@ -184,7 +184,7 @@ def test_training_checkpoint(tmp_path):
     recipe = _recipe(custom_encoder=_encoder, custom_decoder=_decoder)
     path = tmp_path / "partial.npz"
     recipe.fit(data, checkpoint=path)
-    with pytest.raises(ValueError, match="incompatible inputs"):
+    with pytest.raises(ValueError, match="Changed: custom_encoder"):
         _recipe(custom_decoder=_decoder).fit(data, checkpoint=path, resume=True)
     longer = dataclasses.replace(recipe, epochs=2)
     resumed = longer.fit(data, checkpoint=path, resume=True)

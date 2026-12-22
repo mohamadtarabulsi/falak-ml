@@ -119,7 +119,7 @@ def test_subset_changes_training_and_checkpoint_identity(
         1, "D"
     ) - pd.Timedelta(1, "ns")
     longer = _recipe(epochs=2)
-    with pytest.raises(ValueError, match="incompatible"):
+    with pytest.raises(ValueError, match="Changed: .* training windows"):
         longer.fit_from_dataset(
             dataset.select([1, 3, 4]), checkpoint=path, resume=True
         )

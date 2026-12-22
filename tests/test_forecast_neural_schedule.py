@@ -131,7 +131,7 @@ def test_fine_tune_parent_identity(panel, tmp_path):
         panel, checkpoint=path, callbacks=[lambda e: e.epoch < 2], **settings
     )
     other = recipe.fit(prefix.assign(y=-prefix.y))
-    with pytest.raises(ValueError, match="incompatible"):
+    with pytest.raises(ValueError, match="Changed: the model to fine-tune"):
         other.fine_tune(panel, checkpoint=path, resume=True, **settings)
     actual = parent.fine_tune(panel, checkpoint=path, resume=True, **settings)
     assert actual.training == expected.training

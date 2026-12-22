@@ -5,22 +5,21 @@ from __future__ import annotations
 
 from collections import abc
 import dataclasses
-import hashlib
 import json
+import math
 import os
 import pathlib
 from typing import TYPE_CHECKING
-import zipfile
 
 import numpy as np
 import pandas as pd
 import torch
 from torch import nn
 
-from falak_ml.forecast import _neural_custom
 from falak_ml.forecast import _neural_dropout
 from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_files as files
+from falak_ml.forecast import _neural_signature as signatures
 from falak_ml.forecast import _neural_windows as windows
 from falak_ml.forecast import neural_training as training
 
@@ -28,85 +27,20 @@ if TYPE_CHECKING:
     from falak_ml.forecast.neural import _Neural
 
 
-def fit_signature(
-    recipe: _Neural,
-    frame: pd.DataFrame,
-    freq: str,
-    initial: nn.Module | None = None,
-) -> str:
-    """Binds optimizer state to the same schema, releases, values and recipe."""
-    settings = _neural_custom.metadata(dataclasses.replace(recipe, devices=1))
-    del settings["epochs"], settings["device"]
-    defaults = dict(
-        loss=None,
-        optimizer="adam",
-        weight_decay=0.0,
-        gradient_clip=1.0,
-        max_batches_per_epoch=None,
-        accumulate_grad_batches=1,
-        max_samples_per_ts=None,
-        stride=1,
-        roll_size=None,
-        output_chunk_shift=0,
-        dropout=0.0,
-        lr_schedule=None,
-        lr_period=5,
-        lr_factor=0.5,
-        min_lr=0.0,
-        num_attention_heads=None,
-        hidden_continuous_size=None,
-        full_attention=None,
-        lstm_layers=None,
-        pooling_kernel_sizes=None,
-        n_freq_downsample=None,
-        max_pool=None,
-        num_stacks=None,
-        num_blocks=None,
-        trend_polynomial_degree=None,
-        num_harmonics=None,
-        layer_widths=None,
-        num_layers=None,
-        kernel_size=None,
-        dilation_base=None,
-        weight_norm=None,
-        num_encoder_layers=None,
-        num_decoder_layers=None,
-        dim_feedforward=None,
-        patch_length=None,
-        patch_stride=None,
-        const_init=None,
-        decoder_output_dim=None,
-        temporal_decoder_hidden=None,
-        ff_size=None,
-        normalize_before=None,
-        recurrent_dropout=0.0,
-        hidden_fc_sizes=None,
-        activation=None,
-        norm_type=None,
-        feed_forward=None,
-        add_relative_index=False,
-        categorical_embedding_sizes=None,
-        static_embeddings=None,
-        use_reversible_instance_norm=False,
-    )
-    for key, value in defaults.items():
-        if settings[key] == value:
-            del settings[key]
-    # Preserve signatures of models created before likelihood selection.
-    if recipe.likelihood is None or (
-        recipe.architecture in windows.DISTRIBUTIONAL
-        and recipe.likelihood == "gaussian"
+def _history(values: list, count: int, *missing) -> list:
+    """Requires a finite number, or a marker for a missing one, per epoch."""
+    if (
+        not isinstance(values, list)
+        or len(values) != count
+        or not all(
+            value in missing
+            or isinstance(value, float)
+            and math.isfinite(value)
+            for value in values
+        )
     ):
-        del settings["likelihood"], settings["quantile_levels"]
-    schema = json.dumps([settings, freq, list(frame)], sort_keys=True)
-    digest = hashlib.sha256(schema.encode())
-    digest.update(pd.util.hash_pandas_object(frame, index=False).to_numpy())
-    if initial is not None:
-        digest.update(b"fine_tune")
-        for name, value in initial.state_dict().items():
-            digest.update(name.encode())
-            digest.update(value.detach().cpu().contiguous().numpy())
-    return digest.hexdigest()
+        raise ValueError("Invalid epoch history")
+    return values
 
 
 @dataclasses.dataclass
@@ -118,7 +52,7 @@ class Session:
     optimizer: torch.optim.Optimizer
     generator: torch.Generator
     path: pathlib.Path | None = None
-    signature: str = ""
+    identity: signatures.Identity | None = None
     epochs: int = 0
     updates: int = 0
     scores: list[float] = dataclasses.field(default_factory=list)
@@ -256,7 +190,8 @@ class Session:
         """Returns the complete state for recovery and worker consistency."""
         metadata = {
             "version": 1,
-            "signature": self.signature,
+            "signature": self.identity and self.identity.signature,
+            "run": self.identity and self.identity.record,
             "epochs": self.epochs,
             "scores": self.scores,
             "losses": self.losses,
@@ -279,52 +214,50 @@ class Session:
                 arrays[f"adam.{key}.{field}"] = value.cpu().numpy()
         return arrays
 
-    def _restore(self, archive) -> None:
-        metadata = json.loads(archive["metadata"].item())
-        if metadata["version"] != 1 or metadata["signature"] != self.signature:
-            raise ValueError("Training inputs changed")
+    def _restore(self, archive, metadata: dict) -> None:
+        """Takes over the state at the end of the last complete epoch."""
         self.epochs = metadata["epochs"]
-        scores = metadata["scores"]
         if (
             not isinstance(self.epochs, int)
             or isinstance(self.epochs, bool)
-            or not 1 <= self.epochs <= self.recipe.epochs
-            or not isinstance(scores, list)
-            or len(scores)
-            != (self.epochs if self.recipe.validation_windows else 0)
+            or self.epochs < 1
         ):
             raise ValueError("Invalid epoch history")
-        self.losses = metadata.get("losses", [None] * self.epochs)
-        if (
-            not isinstance(self.losses, list)
-            or len(self.losses) != self.epochs
-            or any(
-                value is not None
-                and (not isinstance(value, float) or not np.isfinite(value))
-                for value in self.losses
-            )
-        ):
-            raise ValueError("Invalid loss history")
-        for completed in range(self.epochs):
-            self.rates.append(
-                training.rate(self.recipe, completed, self._reductions)
-            )
-            if scores:
-                if not isinstance(scores[completed], float):
-                    raise ValueError("Invalid validation history")
-                self._track(scores[completed])
+        self._replay(metadata)
         self.generator.set_state(
             files.tensor(archive, "generator", self.generator.get_state())
         )
         state = self.network.state_dict()
         for key, value in state.items():
             state[key] = files.tensor(archive, "last." + key, value)
-            if scores:
+            if self.scores:
                 self.best[key] = files.tensor(archive, "best." + key, value)
         self.network.load_state_dict(state)
+        self._restore_optimizer(archive, metadata["parameters"])
+        if not self.optimizer.state or sorted(archive.files) != sorted(
+            self.state_arrays()
+        ):
+            raise ValueError("Invalid optimizer state")
+
+    def _replay(self, metadata: dict) -> None:
+        """Repeats the bookkeeping of completed epochs from their scores."""
+        count = self.epochs if self.recipe.validation_windows else 0
+        scores = _history(metadata["scores"], count)
+        self.losses = _history(
+            metadata.get("losses", [None] * self.epochs), self.epochs, None
+        )
+        for completed in range(self.epochs):
+            self.rates.append(
+                training.rate(self.recipe, completed, self._reductions)
+            )
+            if scores:
+                self._track(scores[completed])
+
+    def _restore_optimizer(self, archive, names: list[str]) -> None:
+        """Gives each trained parameter its step count and moments."""
         for key, param in self.network.named_parameters():
             prefix = f"adam.{key}."
-            if key not in metadata["parameters"]:
+            if key not in names:
                 continue
             step = files.tensor(archive, prefix + "step", torch.tensor(0.0))
             if step.item() < 1 or not step.item().is_integer():
@@ -338,10 +271,6 @@ class Session:
                     for field in ("exp_avg", "exp_avg_sq")
                 },
             }
-        if not self.optimizer.state or sorted(archive.files) != sorted(
-            self.state_arrays()
-        ):
-            raise ValueError("Invalid optimizer state")
 
     def claim(self) -> None:
         """Checks before training that this process can save its state."""
@@ -368,28 +297,25 @@ class Session:
         if checkpoint is None:
             return
         self.path = pathlib.Path(checkpoint)
-        self.signature = fit_signature(self.recipe, frame, freq, initial)
+        self.identity = signatures.identify(self.recipe, frame, freq, initial)
         if not resume:
             if self.path.exists():
                 raise FileExistsError("Use resume=True or a new checkpoint")
             return
-        try:
-            with zipfile.ZipFile(self.path) as archive:
-                if any(
-                    item.compress_type != zipfile.ZIP_STORED
-                    for item in archive.infolist()
-                ):
-                    raise ValueError("Expected uncompressed arrays")
-            with np.load(self.path, allow_pickle=False) as arrays:
-                self._restore(arrays)
-        except (
-            KeyError,
-            TypeError,
-            ValueError,
-            OverflowError,
-            RuntimeError,
-            zipfile.BadZipFile,
-        ) as error:
+        with files.reading(self.path) as arrays:
+            metadata = json.loads(arrays["metadata"].item())
+            changes = self.identity.changes(metadata)
+            done, planned = metadata["epochs"], self.recipe.epochs
+            if done > planned:
+                changes.append(
+                    f"epochs ({done} already trained, {planned} now)"
+                )
+            if not changes:
+                self._restore(arrays, metadata)
+        if changes:
+            names = "; ".join(changes)
             raise ValueError(
-                "Invalid training checkpoint or incompatible inputs"
-            ) from error
+                f"Can't resume, since the checkpoint {self.path} belongs to "
+                f"another fit. Changed: {names}. Repeat the original fit or "
+                "choose a new checkpoint path."
+            )

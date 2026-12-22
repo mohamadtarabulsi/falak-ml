@@ -155,7 +155,7 @@ def test_checkpoint_ties_weights_to_the_correct_target(tmp_path):
         resumed.predict(data, horizon=2), full.predict(data, horizon=2)
     )
     data.loc[10, "cost"] += 1
-    with pytest.raises(ValueError, match="incompatible inputs"):
+    with pytest.raises(ValueError, match="Changed: values, weights or"):
         recipe.fit(data, resume=True, **options)
 
 

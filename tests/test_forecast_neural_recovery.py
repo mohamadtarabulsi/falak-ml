@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Interrupts neural training in several ways and continues from its files."""
 
+import json
 import os
 import pathlib
 import subprocess
@@ -11,6 +12,11 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+
+# What earlier versions stored for _steps() and _recipe(patience=3).
+_OLD_SIGNATURE = (
+    "f9fb811a9f477a311112863257e3ad382329ad865dd408ab19f50e6a474d7e84"
+)
 
 # Ends the process in the middle of the write with this number, as a kill
 # would. No cleanup code of the library runs.
@@ -41,6 +47,11 @@ def _panel():
             "y": np.sin(index / 3) + index / 9,
         }
     )
+
+
+def _steps():
+    """Data without rounding, so that its digest is the same everywhere."""
+    return _panel().assign(y=np.arange(40) % 7 / 8)
 
 
 def _recipe(**options):
@@ -136,3 +147,90 @@ def test_files_follow_the_umask(mask, tmp_path):
         os.umask(before)
     for name in ("best.npz", "last.npz"):
         assert (tmp_path / name).stat().st_mode & 0o777 == 0o666 & ~mask
+
+
+@pytest.mark.parametrize(
+    ("settings", "change", "message"),
+    [
+        (
+            {"learning_rate": 0.02, "optimizer": "adamw"},
+            None,
+            r"Changed: learning_rate \(0.003 before, 0.02 now\); "
+            r"optimizer \(default before, adamw now\)\. Repeat",
+        ),
+        ({"epochs": 1}, None, r"epochs \(2 already trained, 1 now\)"),
+        (
+            {},
+            lambda data: data.iloc[1:],
+            r"Changed: the data \(40 rows to 2025-02-09 before, "
+            r"39 rows to 2025-02-09 now\)",
+        ),
+        ({}, lambda data: data.assign(y=data.y + 1), "Changed: values, w"),
+        (
+            {},
+            lambda data: data.assign(ds=data.ds + pd.Timedelta(1, "D")),
+            r"40 rows to 2025-02-10 now\)",
+        ),
+    ],
+)
+def test_refused_resume_names_the_change(settings, change, message, tmp_path):
+    pytest.importorskip("torch")
+    path = tmp_path / "last.npz"
+    _recipe(epochs=2).fit(_panel(), checkpoint=path)
+    before = path.read_bytes()
+    data = _panel() if change is None else change(_panel())
+    with pytest.raises(ValueError, match=message):
+        _recipe(**settings).fit(data, checkpoint=path, resume=True)
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "message"),
+    [
+        ({}, {"static": ["shop"]}, r"use \(now with shop\)\. Repeat"),
+        ({"past": ["price"]}, {}, r"use \(now without price\)\. Repeat"),
+        (
+            {"past": ["price"]},
+            {"static": ["price"]},
+            "Changed: the frequency, the role of a column",
+        ),
+    ],
+)
+def test_changed_columns_are_named(before, now, message, tmp_path):
+    pytest.importorskip("torch")
+    path = tmp_path / "last.npz"
+    data = _panel().assign(shop=1.0, price=2.0)
+    _recipe(epochs=2).fit(data, checkpoint=path, **before)
+    with pytest.raises(ValueError, match=message):
+        _recipe().fit(data, checkpoint=path, resume=True, **now)
+
+
+def test_checkpoint_of_the_previous_version(tmp_path):
+    """Continues it exactly, or says that it can't name the difference."""
+    pytest.importorskip("torch")
+    path = tmp_path / "last.npz"
+    recipe = _recipe(patience=3)
+    stop = [lambda event: event.epoch < 2]
+    recipe.fit(_steps(), checkpoint=path, callbacks=stop)
+    with np.load(path, allow_pickle=False) as arrays:
+        state = dict(arrays)
+    metadata = json.loads(state["metadata"].item())
+    assert metadata["signature"] == _OLD_SIGNATURE
+    kept = ("version", "signature", "epochs", "scores", "losses", "parameters")
+    state["metadata"] = json.dumps({key: metadata[key] for key in kept})
+    np.savez(path, **state)
+    with pytest.raises(ValueError, match="older file can't say which"):
+        _recipe(patience=4).fit(_steps(), checkpoint=path, resume=True)
+    resumed = recipe.fit(_steps(), checkpoint=path, resume=True)
+    _same(resumed, recipe.fit(_steps()))
+
+
+def test_damaged_checkpoint_is_not_blamed_on_the_inputs(tmp_path):
+    pytest.importorskip("torch")
+    path = tmp_path / "last.npz"
+    path.write_bytes(b"interrupted")
+    with pytest.raises(ValueError, match="not a complete training checkpoint"):
+        _recipe().fit(_panel(), checkpoint=path, resume=True)
+    _recipe(epochs=1).fit(_panel()).save(path)
+    with pytest.raises(ValueError, match="not a complete training checkpoint"):
+        _recipe().fit(_panel(), checkpoint=path, resume=True)

@@ -131,7 +131,7 @@ def test_selection_and_checkpoint_identity(tmp_path):
     options = {"validation_weight": "priority", "checkpoint": path}
     _recipe().fit(train, validation_data=valid, **options)
     longer = _recipe(epochs=3)
-    with pytest.raises(ValueError, match="incompatible"):
+    with pytest.raises(ValueError, match="Changed: values, weights"):
         longer.fit(
             train,
             validation_data=valid.assign(priority=1),

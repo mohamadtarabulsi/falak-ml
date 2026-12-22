@@ -9,6 +9,7 @@ import glob
 import os
 import pathlib
 import secrets
+import zipfile
 
 import numpy as np
 import torch
@@ -55,6 +56,33 @@ def save(path: pathlib.Path, arrays: dict) -> None:
         with open(name, "xb") as stream:
             np.savez(stream, **arrays)
         os.replace(name, path)
+
+
+@contextlib.contextmanager
+def reading(path: pathlib.Path) -> abc.Iterator[np.lib.npyio.NpzFile]:
+    """Opens a recovery file and reports unusable content in one way."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            if any(
+                item.compress_type != zipfile.ZIP_STORED
+                for item in archive.infolist()
+            ):
+                raise ValueError("Expected uncompressed arrays")
+        with np.load(path, allow_pickle=False) as arrays:
+            yield arrays
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        OverflowError,
+        RuntimeError,
+        zipfile.BadZipFile,
+    ) as error:
+        raise ValueError(
+            f"{path} is not a complete training checkpoint "
+            f"({type(error).__name__}: {error}). Choose another checkpoint "
+            "path to train from the start."
+        ) from error
 
 
 def tensor(archive, key: str, template: torch.Tensor) -> torch.Tensor:

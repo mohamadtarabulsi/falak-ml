@@ -182,6 +182,10 @@ forecaster uses the selected weights for inference. To resume, repeat
 the original fit with the same data, releases, features, recipe and
 checkpoint path. Set `resume=True`. You can change callbacks, increase
 the epoch budget or change device. The patience counter carries over.
+If anything else differs, Falak refuses and names it, for example
+`Changed: learning_rate (0.003 before, 0.02 now)` or `the data (604 rows to
+2024-05-30 before, 608 rows to 2024-05-31 now)`.
+
 Older checkpoints lack training losses, so their prior entries appear as
 `None`. Use the same PyTorch version and CPU for reproducible comparisons.
 

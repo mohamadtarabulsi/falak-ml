@@ -96,7 +96,7 @@ def test_selection_checkpoint(tmp_path):
     parent.fine_tune(
         _history(), new_only=True, parameters=selected, checkpoint=path
     )
-    with pytest.raises(ValueError, match="incompatible"):
+    with pytest.raises(ValueError, match="Changed: .* parameters to train"):
         parent.fine_tune(
             _history(),
             new_only=True,
