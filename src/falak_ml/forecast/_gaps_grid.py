@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
@@ -94,7 +95,7 @@ def build(
     source = read_data(data).reset_index(drop=True)
     frame = _normalize(source, tuple(known))
     if frame.duplicated(_KEYS).any():
-        raise ValueError("Duplicate (unique_id, ds) observations")
+        raise _calendar_errors.repeated(frame)
     if frame.groupby("unique_id")["y"].count().eq(0).any():
         raise ValueError("Each series needs at least one observed target")
     last = frame.loc[frame["y"].notna(), "ds"].max()

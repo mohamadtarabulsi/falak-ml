@@ -161,7 +161,7 @@ def test_bad_history(client):
         fit_distributed_frame(_table(frame.iloc[:0]), config)
     broken = frame.iloc[:1]
     for bad, message in [
-        (pd.concat([frame, broken]), "contiguous"),
+        (pd.concat([frame, broken]), "Duplicate"),
         (frame.drop(index=103), "end together"),
         (frame.assign(available_at=origin), "available_at"),
         (frame.assign(known_at=origin), "known_at"),
@@ -287,12 +287,13 @@ def test_update_dask_atomicity_and_release_rules(client, tmp_path):
         pd.concat([initial, arrivals]),
     ]:
         with pytest.raises(
-            ValueError, match="available_at|contiguous|end together|consecutive"
+            ValueError,
+            match="available_at|Duplicate|end together|consecutive|contiguous",
         ):
             model.update_dask(_table(bad))
         with pytest.raises(
             ValueError,
-            match="available_at|contiguous|end together|checkpoint origin",
+            match="available_at|Duplicate|end together|checkpoint origin",
         ):
             model.refresh_dask(_table(bad), config)
     pd.testing.assert_frame_equal(model.predict(2), original)

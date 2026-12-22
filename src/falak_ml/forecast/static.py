@@ -8,6 +8,7 @@ import os
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _ragged, _remote, _static_archive
 from falak_ml.forecast._ragged import _labels
 from falak_ml.forecast.data import DataSource, read_data
@@ -29,7 +30,7 @@ def _attributes(
     dates = _timestamps(frame["ds"])
     rows = pd.DataFrame({"ds": dates, "unique_id": _series_ids(frame)})
     if rows.duplicated().any():
-        raise ValueError("Duplicate (unique_id, ds) observations")
+        raise _calendar_errors.repeated(rows)
     for key in numeric:
         if key not in frame:
             raise ValueError(f"Missing numeric column {key}")

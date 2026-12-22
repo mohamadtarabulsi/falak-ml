@@ -5,6 +5,7 @@ import dataclasses
 
 import pandas as pd
 
+from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast import resampling
@@ -38,7 +39,7 @@ def _observations(data, trim):
     raw = read_data(data).reset_index(drop=True).copy()
     canonical = _normalize(raw, ())
     if canonical.duplicated(_KEYS).any():
-        raise ValueError("Duplicate (unique_id, ds) observations")
+        raise _calendar_errors.repeated(canonical)
     raw[canonical.columns] = canonical
     raw = raw.sort_values(_KEYS, ignore_index=True)
     counts = raw.groupby("unique_id").size()

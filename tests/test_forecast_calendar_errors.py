@@ -72,3 +72,41 @@ def test_names_the_shortest_series_and_the_rows_it_needs():
     short = data[(data.unique_id == "east") | (data.ds >= "2025-02-09")]
     message = _message(short)
     assert "west has 21 rows and validation needs 22" in message
+
+
+def _twice():
+    """One date of the second series appears again with another value."""
+    data = _history().assign(available_at=lambda rows: rows.ds)
+    again = data.iloc[[70]].assign(
+        y=500, available_at=pd.Timestamp("2025-01-20")
+    )
+    return pd.concat([data, again], ignore_index=True)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda data: forecast.Predictor(7).fit(data, windows=3),
+        lambda data: forecast.StaggeredPredictor(forecast.Predictor(7)).fit(
+            data, windows=3
+        ),
+        lambda data: forecast.fit_regression(data, horizon=7),
+        lambda data: forecast.future_frame(data, 7),
+        forecast.prepare,
+        forecast.time_features,
+        lambda data: forecast.auto_forecast(
+            data, horizon=7, windows=2, holdout=7
+        ),
+        lambda data: forecast.fit_static_encoder(data, numeric=["size"]),
+        lambda data: forecast.inspect_gaps(data, freq="D"),
+        lambda data: forecast.Predictor(7, max_gap=2).fit(data, windows=3),
+    ],
+)
+def test_a_repeated_date_is_not_reported_as_a_gap(call):
+    """Adding rows can't fix a table with too many of them."""
+    with pytest.raises(ValueError) as error:
+        call(_twice())
+    message = str(error.value)
+    assert "2 rows for west on 2025-01-11" in message
+    assert "Keep one row per date" in message
+    assert "gap" not in message

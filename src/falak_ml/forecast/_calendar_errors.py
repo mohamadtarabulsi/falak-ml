@@ -14,6 +14,17 @@ def _inferred(dates: pd.Series) -> str | None:
     return pd.infer_freq(pd.DatetimeIndex(dates))
 
 
+def repeated(frame: pd.DataFrame) -> ValueError:
+    """Names the first date with several rows and the ways to keep one."""
+    copies = frame.groupby(_KEYS, observed=True).size()
+    key, date = copies.index[copies > 1][0]
+    return ValueError(
+        f"Duplicate (unique_id, ds) observations. {copies[key, date]} rows "
+        f"for {key} on {date}. Keep one row per date. forecast.clean_data "
+        "adds up or averages rows that belong together"
+    )
+
+
 def broken(key: object, dates: pd.Series, grid: pd.DatetimeIndex) -> ValueError:
     """Describes the first date that leaves the requested calendar.
 
@@ -22,6 +33,8 @@ def broken(key: object, dates: pd.Series, grid: pd.DatetimeIndex) -> ValueError:
         dates: Its timestamps in ascending order.
         grid: Expected timestamps, with at least as many entries as dates.
     """
+    if dates.duplicated().any():
+        return repeated(pd.DataFrame({"unique_id": key, "ds": dates}))
     message = f"Expected contiguous observations for {key}"
     spacing = _inferred(dates)
     if spacing is not None:
@@ -67,7 +80,9 @@ def blank(frame: pd.DataFrame) -> ValueError:
 
 
 def uneven(frame: pd.DataFrame) -> ValueError:
-    """Separates different end dates from gaps inside a series."""
+    """Separates repeated dates and different ends from other gaps."""
+    if frame.duplicated(_KEYS).any():
+        return repeated(frame)
     message = (
         "Expected contiguous observations ending together at one "
         "frequency for every series"

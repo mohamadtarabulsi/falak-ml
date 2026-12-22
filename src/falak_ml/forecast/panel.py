@@ -9,6 +9,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _frequencies, _row_errors, _validation
 from falak_ml.forecast._panel_ids import series_ids as _series_ids
 from falak_ml.forecast._panel_numbers import numeric_column as _numbers
@@ -109,12 +110,8 @@ def _check_rows(
     frame: pd.DataFrame, freq: str, allow_unequal_starts: bool = False
 ) -> pd.DatetimeIndex:
     """Checks both each series' calendar and alignment across series."""
-    repeated = frame.duplicated(_KEYS)
-    if repeated.any():
-        raise ValueError(
-            "Duplicate (unique_id, ds) observations: "
-            f"{_row_errors.rows(frame[repeated])}"
-        )
+    if frame.duplicated(_KEYS).any():
+        raise _calendar_errors.repeated(frame)
     dates = pd.DatetimeIndex(frame["ds"].unique()).sort_values()
     calendar = _calendar(dates[0], len(dates) + 1, freq)
     if allow_unequal_starts:

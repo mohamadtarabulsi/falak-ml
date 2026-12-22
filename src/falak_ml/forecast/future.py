@@ -61,7 +61,7 @@ def _plan(history, horizon, freq, columns) -> _Plan:
         freq = "D" if freq is None else freq
     frame = _normalize(source, ())
     if frame.duplicated(_KEYS).any():
-        raise ValueError("Duplicate (unique_id, ds) observations")
+        raise _calendar_errors.repeated(frame)
     observed = frame["y"].notna()
     labels = frame.loc[observed]
     ends = labels.groupby("unique_id")["ds"].max()

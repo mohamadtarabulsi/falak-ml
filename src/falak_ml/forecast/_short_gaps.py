@@ -142,7 +142,7 @@ def complete(data: DataSource, config) -> pd.DataFrame:
     if FILLED in source:
         frame["y"] = frame["y"].mask(source[FILLED].to_numpy(dtype=bool))
     if frame.duplicated(_KEYS).any():
-        raise ValueError("Duplicate (unique_id, ds) observations")
+        raise _calendar_errors.repeated(frame)
     observed = frame["y"].notna()
     last = frame.loc[observed, "ds"].max()
     if (frame["ds"] > last).any():
