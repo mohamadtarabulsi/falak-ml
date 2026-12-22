@@ -12,6 +12,7 @@ import zipfile
 import pandas as pd
 
 from falak_ml.forecast import _bundles
+from falak_ml.forecast import _limits
 from falak_ml.forecast.predictor import Predictor
 
 _LIMIT = 1 << 30
@@ -31,7 +32,7 @@ def save(path, groups, pool):
                 predictor.save(nested, data_only=True)
                 bundle.write(nested, arcname=f"{index}.predictor")
         if target.stat().st_size > _LIMIT:
-            raise ValueError("Staggered predictor exceeds 1 GiB")
+            raise _limits.TooLarge("Staggered predictor exceeds 1 GiB")
         target.replace(path)
 
 

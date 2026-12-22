@@ -8,6 +8,7 @@ from pathlib import Path
 import struct
 import tempfile
 
+from falak_ml.forecast import _limits
 from falak_ml.forecast import _pipeline_state
 from falak_ml.forecast import persistence
 from falak_ml.forecast._fitted_model import FittedRegression
@@ -42,7 +43,7 @@ def save(
         "ascii"
     )
     if len(metadata) > _MAX_HEADER:
-        raise ValueError("Pipeline metadata exceeds limit")
+        raise _limits.TooLarge("Pipeline metadata exceeds the 16 MiB limit")
     _pipeline_state.parse(data, model)
     header = _HEADER.pack(_MAGIC, len(metadata))
     with tempfile.TemporaryDirectory() as root:

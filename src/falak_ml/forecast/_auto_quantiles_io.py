@@ -13,6 +13,7 @@ import pandas as pd
 
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _auto_quantiles_recipes as recipes
+from falak_ml.forecast import _limits
 from falak_ml.forecast import _preferred
 from falak_ml.forecast import _quantile_selection_schema as evidence
 from falak_ml.forecast import _candidate_errors as errors
@@ -356,7 +357,7 @@ def save(result, path, config, lineup, finish) -> None:
     except TypeError as error:
         raise ValueError("Expected scalar recipe parameters") from error
     if len(blob) > _LIMIT:
-        raise ValueError("Quantile archive exceeds 64 MiB")
+        raise _limits.TooLarge("Quantile archive exceeds 64 MiB")
     _restore(blob, config, lineup, finish, header)
     target = Path(path)
     with tempfile.TemporaryDirectory(dir=target.parent) as directory:

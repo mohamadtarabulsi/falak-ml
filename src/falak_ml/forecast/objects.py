@@ -20,9 +20,11 @@ import struct
 import sys
 import tempfile
 from typing import Any
+import warnings
 
 import cloudpickle
 
+from falak_ml.forecast import _limits
 from falak_ml.forecast._remote import reads, writes
 
 _MAGIC = b"FALAKOBJ"
@@ -183,9 +185,16 @@ def fallback(
     _require_folder(path)
     try:
         yield
-    except (AttributeError, OverflowError, TypeError, ValueError):
+    except (AttributeError, OverflowError, TypeError, ValueError) as error:
         if data_only:
             raise
+        if isinstance(error, _limits.TooLarge):
+            warnings.warn(
+                f"{error}. Saving {Path(path).name} with Python objects "
+                "instead, so it only loads with trusted=True. "
+                "Pass data_only=True to get an error instead of such a file",
+                stacklevel=_limits.depth(),
+            )
         save_object(value, path)
 
 

@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _blends_grid as grid
+from falak_ml.forecast import _limits
 from falak_ml.forecast import scoring
 from falak_ml.forecast._predictor_io import _scalar
 from falak_ml.forecast._quantile_selection_io import _finite
@@ -63,7 +64,7 @@ def save(path, data: dict, restore: abc.Callable) -> None:
         data, default=_scalar, allow_nan=False, separators=(",", ":")
     ).encode()
     if len(blob) > _LIMIT:
-        raise ValueError("Layered archive exceeds 64 MiB")
+        raise _limits.TooLarge("Layered archive exceeds 64 MiB")
     _decode(blob, restore)
     target = Path(path)
     with tempfile.TemporaryDirectory(dir=target.parent) as folder:

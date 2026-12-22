@@ -18,6 +18,7 @@ from falak_ml.forecast import _budget
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _choice, _ended, _frequencies
 from falak_ml.forecast import _lead_weights
+from falak_ml.forecast import _limits
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _output
 from falak_ml.forecast import _predictor_calibration as calibration
@@ -133,7 +134,10 @@ def save(path: str | Path, config: fitting.Config, fit: fitting.Fit) -> None:
                 bundle.write(nested, arcname="backup")
             large.save(bundle)
         if target.stat().st_size > _LIMIT:
-            raise ValueError("Predictor archive exceeds 1 GiB")
+            raise _limits.TooLarge(
+                "Predictor archive exceeds 1 GiB, the limit of PredictorStore. "
+                "forecast.compact_predictor leaves out models without a vote"
+            )
         target.replace(path)
 
 

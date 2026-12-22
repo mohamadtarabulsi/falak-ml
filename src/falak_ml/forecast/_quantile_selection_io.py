@@ -10,6 +10,7 @@ from pathlib import Path
 import struct
 import tempfile
 
+from falak_ml.forecast import _limits
 from falak_ml.forecast import _quantile_selection as selection
 from falak_ml.forecast import _quantile_selection_schema as schema
 from falak_ml.forecast import _validation
@@ -63,7 +64,7 @@ def _metadata(result):
         document, allow_nan=False, separators=(",", ":"), default=_scalar
     ).encode("utf-8")
     if len(payload) > _MAX_METADATA:
-        raise ValueError("Quantile selection metadata exceeds 64 MiB")
+        raise _limits.TooLarge("Quantile selection metadata exceeds 64 MiB")
     return payload
 
 

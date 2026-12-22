@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 
+from falak_ml.forecast import _limits
 from falak_ml.forecast import _tree_tables
 from falak_ml.forecast._archive_layout import DTYPE
 from falak_ml.forecast.persistence import (
@@ -75,7 +76,7 @@ def pack(data: dict, models: dict, plan: Plan) -> tuple[bytes, bytes]:
             layout[name].append(descriptor)
             size += values.size * DTYPE.itemsize
             if size > _MAX_DATA:
-                raise ValueError("Polars archive data exceeds limit")
+                raise _limits.TooLarge("Polars data exceeds the 512 MiB limit")
             blocks.append(np.ascontiguousarray(values, dtype=DTYPE).tobytes())
     metadata = json.dumps(
         dict(data, models=layout),
@@ -84,7 +85,7 @@ def pack(data: dict, models: dict, plan: Plan) -> tuple[bytes, bytes]:
         separators=(",", ":"),
     ).encode("ascii")
     if len(metadata) > _MAX_HEADER:
-        raise ValueError("Polars archive metadata exceeds limit")
+        raise _limits.TooLarge("Polars metadata exceeds the 16 MiB limit")
     return metadata, b"".join(blocks)
 
 

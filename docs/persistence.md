@@ -80,6 +80,11 @@ Only trust files from people and storage you would accept code from. To
 make sure a file can be shared safely, call `save(path, data_only=True)`.
 It raises an error instead of storing Python objects.
 
+A model above the [size limits](#contents-of-a-data-only-file) is also stored
+with Python objects, and `save` warns about it. A predictor may use up to
+1 GiB. [compact_predictor](predictor-compact.md) makes one smaller by leaving
+out models without a vote.
+
 Classes and functions from a script or notebook are stored inside the file.
 Those from an installed package or module are imported again, so install the
 same packages before loading. Keep the same version of Falak, Python and the

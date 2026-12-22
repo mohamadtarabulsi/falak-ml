@@ -5,6 +5,7 @@ from collections import abc
 import json
 from pathlib import Path
 
+from falak_ml.forecast import _limits
 from falak_ml.forecast._encoder_archive import (
     _unique,
     _decode,
@@ -20,7 +21,7 @@ _MAX_BYTES = 32 * 1024 * 1024
 def _bounded(payload: bytes) -> bytes:
     """Cap both reads and writes to the same size."""
     if len(payload) > _MAX_BYTES:
-        raise ValueError("Oversized series encoder archive")
+        raise _limits.TooLarge("Oversized series encoder archive")
     return payload
 
 

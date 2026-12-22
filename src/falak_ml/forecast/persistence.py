@@ -21,6 +21,7 @@ from falak_ml.forecast import _booster_tables
 from falak_ml.forecast import _forest_pack
 from falak_ml.forecast import _global_design
 from falak_ml.forecast import _input_scales_io as input_scales
+from falak_ml.forecast import _limits
 from falak_ml.forecast import _sklearn_archive
 from falak_ml.forecast import _target_change
 from falak_ml.forecast import _transform_archive
@@ -296,14 +297,14 @@ def _write(
         separators=(",", ":"),
     ).encode("ascii")
     if len(metadata) > _MAX_HEADER:
-        raise ValueError("Regression archive metadata exceeds limit")
+        raise _limits.TooLarge("Regression metadata exceeds the 16 MiB limit")
     layout, transform = _manifest(json.loads(metadata))
     layout.validate(arrays)
     if transform is not None:
         _transform_archive.restore(transform, inner)
     size = sum(a.size * layout.dtype(key).itemsize for key, a in arrays.items())
     if size > _MAX_DATA:
-        raise ValueError("Regression archive data exceeds limit")
+        raise _limits.TooLarge("Regression data exceeds the 512 MiB limit")
     path = Path(path)
     header = _HEADER.pack(_MAGIC, len(metadata))
     stream = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)

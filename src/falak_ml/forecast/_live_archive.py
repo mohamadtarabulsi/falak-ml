@@ -13,6 +13,7 @@ import zipfile
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _limits
 from falak_ml.forecast import _live_journal as journal
 from falak_ml.forecast import _predictor_io
 from falak_ml.forecast.predictor import Predictor
@@ -49,7 +50,7 @@ def save(path, predictor, options, events):
         separators=(",", ":"),
     ).encode("utf-8")
     if len(payload) > _JOURNAL_LIMIT:
-        raise ValueError("Live journal exceeds 64 MiB")
+        raise _limits.TooLarge("Live journal exceeds 64 MiB")
     with tempfile.TemporaryDirectory(dir=path.parent) as folder:
         nested = Path(folder) / _PREDICTOR
         predictor.save(nested, data_only=True)

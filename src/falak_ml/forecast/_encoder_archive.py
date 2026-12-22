@@ -10,6 +10,7 @@ import pandas as pd
 
 from falak_ml import _output
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _limits
 from falak_ml.forecast.calendar_lags import offset
 from falak_ml.forecast.time_features import _names
 
@@ -79,7 +80,7 @@ def _values(record: dict, key: str) -> tuple[float, ...]:
 def _decode(payload: bytes, plan_type: abc.Callable) -> tuple:
     """Check the settings and regenerate the feature names from the plan."""
     if len(payload) > _MAX_BYTES:
-        raise ValueError("Oversized encoder archive")
+        raise _limits.TooLarge("Oversized encoder archive")
     try:
         record = json.loads(payload.decode("utf-8"), object_pairs_hook=_unique)
     except RecursionError as error:

@@ -11,6 +11,7 @@ import numpy as np
 
 from falak_ml.forecast import _delayed_grid
 from falak_ml.forecast import _input_scales as input_scales
+from falak_ml.forecast import _limits
 from falak_ml.forecast import _predictor_io as archive
 from falak_ml.forecast import _predictor_models as models
 from falak_ml.forecast import _predictor_tables as tables
@@ -65,7 +66,7 @@ def save(path, state):
                 )
                 bundle.write(nested, f"{gap}.model")
         if target.stat().st_size > archive._LIMIT:
-            raise ValueError("Predictor archive exceeds 1 GiB")
+            raise _limits.TooLarge("Predictor archive exceeds 1 GiB")
         target.replace(path)
 
 
