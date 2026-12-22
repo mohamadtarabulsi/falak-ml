@@ -1,0 +1,32 @@
+{
+  "manifest_version": "0.4",
+  "name": "falak-ml",
+  "display_name": "Falak ML",
+  "description": "Forecast and predict from tables on this computer.",
+  "long_description": "Ask for a forecast of a CSV or Excel file with dates, or a prediction for one column of any table. Falak ML checks the file, compares models on past data and saves the results in a new folder. It uses only the folders that you choose and never replaces a file. What Claude shows you from a table is sent to Claude, like any other message.",
+  "author": {"name": "Falak, Inc.", "url": "https://github.com/mohamadtarabulsi/falak-ml"},
+  "repository": {"type": "git", "url": "https://github.com/mohamadtarabulsi/falak-ml"},
+  "documentation": "https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/assistant.md",
+  "support": "https://github.com/mohamadtarabulsi/falak-ml/issues",
+  "license": "SUL-1.0",
+  "keywords": ["forecasting", "sales", "tables", "machine learning"],
+  "server": {
+    "type": "uv",
+    "entry_point": "server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "--frozen", "--no-dev", "server.py", "${user_config.folders}"],
+      "env": {"PYTHONUTF8": "1"}
+    }
+  },
+  "compatibility": {"platforms": ["darwin", "win32", "linux"], "runtimes": {"python": ">=3.11,<3.14"}},
+  "user_config": {
+    "folders": {
+      "type": "directory",
+      "title": "Folders with your tables",
+      "description": "Falak ML reads tables in these folders and saves results there. Everything else stays closed.",
+      "multiple": true,
+      "required": true
+    }
+  }
+}

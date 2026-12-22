@@ -1,0 +1,17 @@
+# The build adds the Falak ML wheel and locks every package.
+[project]
+name = "falak-ml-desktop"
+version = "0"
+requires-python = ">=3.11,<3.14"
+dependencies = []
+
+[tool.uv]
+package = false
+no-build = true
+# Every one of these needs a version with a ready-made file.
+required-environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]

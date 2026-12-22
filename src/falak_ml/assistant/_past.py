@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Compares forecasts made in the past with what happened."""
+
+from collections import abc
+from typing import Any
+
+import pandas as pd
+
+from falak_ml.assistant import _files
+from falak_ml.assistant import _texts
+from falak_ml.assistant import _words
+from falak_ml.forecast import _auto_plan
+from falak_ml.forecast import _auto_table
+from falak_ml.forecast import _column_roles
+from falak_ml.forecast import past_forecasts
+from falak_ml.forecast import settings as saved
+
+FILES = {
+    "report.txt": "the report with every check",
+    "rows.csv": "each forecast beside the real value and the simple guesses",
+    "by_item.csv": "the errors of each item, and by_month.csv and by_ahead.csv",
+    "forecasters.csv": "one row per forecaster, best first",
+    "checks.csv": "each check with its status and the next step",
+}
+_SOLD_OUT = (
+    "Sales of days that sold out count as they are, so a good forecast of the "
+    "demand looks too high on them. Tell the user."
+)
+# Repairs that can't hide a real surprise.
+_REPAIRS = ("duplicates", "codes", "unfinished")
+# Settings of a forecast that say how to read the table.
+_READING = ("date", "target", "series", "freq", "combine", "empty")
+# What a table with real values can call the date, target and series.
+_PARTS = {"date": "date", "actual": "target", "item": "series"}
+_MADE = "first date"
+_SHOWN = 5
+
+
+def _found(value: str | list[str], *frames: pd.DataFrame) -> str | list[str]:
+    """Finds the columns that the model named in one of the tables."""
+    for frame in frames:
+        names = _words.named(value, frame)
+        if all(name in frame for name in _column_roles.many(names)):
+            return names
+    return value
+
+
+def _happened(
+    real: pd.DataFrame, settings: saved.Settings, given: abc.Mapping[str, Any]
+) -> tuple[_auto_table.Names, pd.DataFrame, str | int]:
+    """Reads the real values the way the forecast read its table."""
+    fixed = {name: getattr(settings, name) for name in _READING}
+    for part, value in given.items():
+        if part not in _PARTS:
+            raise ValueError(
+                f"Falak ML knows the column {part!r} of its own forecasts. For "
+                f"the real values, columns can name {list(_PARTS)}"
+            )
+        fixed[_PARTS[part]] = _words.named(value, real)
+    plan = _auto_plan.Plan(fixed={**fixed, "stock": None}, repairs=_REPAIRS)
+    rows = _auto_plan.rows(plan, real)[0].data[["unique_id", "ds", "y"]]
+    keys = {name: plan.values[name] for name in ("date", "target", "series")}
+    counted = _auto_table.counted(real, keys["target"])
+    names = _auto_table.shape(counted, **keys)[1]
+    return names, names.restore(rows.dropna()), plan.values["freq"]
+
+
+def _own(
+    guess: pd.DataFrame,
+    real: pd.DataFrame,
+    settings: saved.Settings,
+    given: abc.Mapping[str, Any],
+) -> past_forecasts.ForecastCheck:
+    """Checks a forecast that Falak made, whose settings say how to read it."""
+    names, happened, freq = _happened(real, settings, given)
+    if isinstance(freq, int):
+        raise ValueError(
+            "Checks need dates, and this forecast counts rows. Compare the "
+            "columns of forecast.csv with the real values yourself"
+        )
+    items = list(names.labels)
+    # The table of a forecast ends with its date, value and range.
+    if len(guess.columns) != len(items) + 4:
+        raise ValueError(
+            f"The forecast has the columns {list(guess)}, but the real values "
+            f"name their series by {items}. Both need the same ones"
+        )
+    keys = [*items, names.date]
+    guess = guess.set_axis([*keys, *guess.columns[-3:]], axis=1)
+    guess[_MADE] = pd.to_datetime(guess[names.date])
+    if items:
+        groups = guess.groupby(items, dropna=False)
+        guess[_MADE] = groups[_MADE].transform("min")
+    else:
+        guess[_MADE] = guess[_MADE].min()
+    ranged = guess["low"].notna().any()
+    return past_forecasts.check_forecasts(
+        guess,
+        happened.rename(columns={"y": names.target}),
+        date=names.date,
+        item=items or None,
+        forecast="forecast",
+        actual=names.target,
+        made=_MADE,
+        lower="low" if ranged else None,
+        upper="high" if ranged else None,
+        level=settings.level if ranged else None,
+        freq=freq,
+    )
+
+
+def _foreign(guess, real, given, options) -> past_forecasts.ForecastCheck:
+    """Checks forecasts of any program or person."""
+    frames = [guess] if real is None else [guess, real]
+    chosen = {
+        part: _found(name, *(frames[::-1] if part == "actual" else frames))
+        for part, name in given.items()
+    }
+    return past_forecasts.check_forecasts(guess, real, **chosen, **options)
+
+
+def _summary(result: past_forecasts.ForecastCheck) -> dict[str, Any]:
+    """Shows the report, the items with most error and the largest misses."""
+    parts = {"report": _words.lines(result.report())}
+    several = len(result.table) > 1
+    if several:
+        parts["forecasters"] = _texts.table(result.table)
+    if result.by_item["item"].nunique() > 1:
+        parts["by_item"] = _texts.table(result.by_item)
+    names = ["model"] * several + ["item", "ds", "forecast", "actual", "error"]
+    order = result.rows["loss"].sort_values(ascending=False, kind="stable")
+    worst = result.rows.loc[order.index[:_SHOWN], names]
+    parts["largest_misses"] = _texts.table(worst)
+    return parts
+
+
+# Each option is one choice of the user.
+# pylint: disable-next=too-many-arguments
+def check(
+    source: str,
+    actuals: str | None,
+    settings: str | None,
+    *,
+    columns: abc.Mapping[str, str | list[str]] | None,
+    options: abc.Mapping[str, Any],
+    sheet: str | None,
+    folder: str,
+    said: abc.Callable[..., None],
+) -> dict:
+    """Scores past forecasts against real values.
+
+    Args:
+        source: Table with the forecasts.
+        actuals: Table with the real values, if they are in another file.
+        settings: Settings file of the forecast, if Falak made it.
+        columns: Names of the columns that can't be found by themselves.
+        options: Other options of check_forecasts, for foreign forecasts.
+        sheet: Excel sheet with the real values.
+        folder: New folder for the results.
+        said: Receives the current step.
+    """
+    guess = _files.read(source, None if actuals else sheet)
+    real = _files.read(actuals, sheet) if actuals else None
+    said("Comparing the forecasts with what happened")
+    answer = {"files": FILES}
+    if settings:
+        chosen = saved.Settings.load(_files.unmoved(settings))
+        result = _own(guess, real, chosen, columns or {})
+        if chosen.stock:
+            answer["next"] = _SOLD_OUT
+    else:
+        result = _foreign(guess, real, columns or {}, options)
+    parts = _summary(result)
+    done = _files.save(folder, result.save, said)
+    return {**answer, "from_file": {"folder": done, **parts}}

@@ -1,0 +1,257 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Decides which files a connected program may read and where it may write."""
+
+from collections import abc
+import itertools
+import os
+import pathlib
+import re
+
+from falak_ml.assistant import _words
+
+READABLE = (
+    ".csv .tsv .json .jsonl .ndjson .xlsx .xlsm .parquet .pq .feather .arrow "
+    ".ipc"
+).split()
+# Every readable file that a run writes. Trained models are never opened.
+RESULTS = (
+    "report.txt settings.json forecast.csv changes.csv predictions.csv "
+    "leaderboard.csv importance.csv rows.csv by_item.csv by_month.csv "
+    "by_ahead.csv forecasters.csv checks.csv"
+).split()
+LONGEST_PATH = 4096
+_ADDRESS = re.compile(r"[a-z][a-z0-9+.:-]*:/", re.IGNORECASE)
+
+
+def suffix(name: str | os.PathLike) -> str:
+    """Returns the ending that tells the format of a file, without .gz."""
+    path = pathlib.PurePath(name)
+    if path.suffix.lower() == ".gz":
+        path = path.with_suffix("")
+    return path.suffix.lower()
+
+
+def _check(name: str) -> None:
+    """Refuses text that can't be a path."""
+    if "\0" in name or not name.strip():
+        raise ValueError("Expected the path of a file or folder")
+    if _ADDRESS.match(name) and not pathlib.PureWindowsPath(name).drive:
+        raise ValueError(f"{name} is not a file on this computer")
+
+
+def _root(folder: str | os.PathLike) -> pathlib.Path:
+    """Checks one allowed folder."""
+    path = pathlib.Path(folder).expanduser().absolute()
+    if not path.is_dir():
+        raise ValueError(f"{folder} is not a folder")
+    return path
+
+
+class Access:
+    """Folders that a connected program may use. Everything else is refused.
+
+    Paths are followed to the real file first, so that neither .. nor a link
+    leads out of the folders. Hidden files and folders are left alone.
+    """
+
+    def __init__(
+        self,
+        folders: abc.Iterable[str | os.PathLike] = (),
+        *,
+        web: bool = False,
+    ):
+        """Names the folders.
+
+        Args:
+            folders: Allowed folders with everything inside them. By default
+                the current folder.
+            web: Whether tables may also come from an https address.
+
+        Raises:
+            ValueError: If a folder does not exist, or if none is given and
+                the current folder is the whole disk.
+        """
+        chosen = [_root(folder) for folder in folders]
+        if not chosen:
+            chosen = [pathlib.Path.cwd()]
+            if chosen[0] == pathlib.Path(chosen[0].anchor):
+                raise ValueError(
+                    "Name the folder with your tables, as in --folder "
+                    "Documents/sales. Without it the whole disk would be open"
+                )
+        self.folders = tuple(dict.fromkeys(chosen))
+        self.web = web
+
+    def _below(self, path: pathlib.Path) -> pathlib.Path | None:
+        """Returns the path below the allowed folder that holds it."""
+        for folder in self.folders:
+            for root in (folder, folder.resolve()):
+                if path.is_relative_to(root):
+                    return path.relative_to(root)
+        return None
+
+    def _holds(self, path: pathlib.Path) -> bool:
+        return self._below(path) is not None
+
+    def _refusal(self, path: str) -> ValueError:
+        allowed = ", ".join(map(str, self.folders))
+        return ValueError(
+            f"{path} is outside the allowed folders: {allowed}. Ask the user "
+            "to move the file there, or to allow its folder in the settings "
+            "of Falak ML"
+        )
+
+    def _shown(self, path: pathlib.Path) -> pathlib.Path:
+        """Finds a file by the way that an answer showed its path.
+
+        Answers show a double space or a line break in a name as one space.
+        """
+        parts = self._below(path).parts
+        found = path.parents[len(parts) - 1] if parts else path
+        for part in parts:
+            known = found.is_dir() and self._holds(found.resolve())
+            if known and not (found / part).exists():
+                names = [n for n in os.listdir(found) if n[0] != "."]
+                part = _words.match(part, names, LONGEST_PATH)
+            found /= part
+        return found
+
+    def _near(self, name: str) -> pathlib.Path:
+        """Finds a name in the folders without a look at anything outside."""
+        _check(name)
+        given = pathlib.Path(name).expanduser()
+        options = [os.path.normpath(folder / given) for folder in self.folders]
+        near = [
+            path for path in map(pathlib.Path, options) if self._holds(path)
+        ]
+        if not near:
+            raise self._refusal(name)
+        found = itertools.chain(near, map(self._shown, near))
+        return next((path for path in found if path.exists()), near[0])
+
+    def path(self, name: str) -> pathlib.Path:
+        """Returns the real location of a path inside the allowed folders.
+
+        Args:
+            name: Full path, or one that starts in an allowed folder.
+
+        Raises:
+            ValueError: If the path leads anywhere else.
+        """
+        try:
+            real = self._near(name).resolve()
+        except (OSError, RuntimeError) as error:  # Links in a circle.
+            raise self._refusal(name) from error
+        if not self._holds(real):
+            raise self._refusal(name)
+        if any(part.startswith(".") for part in self._below(real).parts):
+            raise ValueError(f"{name} is hidden, and hidden files stay closed")
+        return real
+
+    def table(self, name: str) -> str:
+        """Returns the file with a table, or its web address.
+
+        Raises:
+            ValueError: If it is not a table that may be read.
+        """
+        if name[:8].lower() == "https://":
+            if self.web:
+                return f"https://{name[8:]}"
+            raise ValueError(
+                "Web addresses are switched off. Ask the user to download the "
+                "file into an allowed folder, or to start Falak ML with "
+                "--allow-web"
+            )
+        path = self.path(name)
+        if path.is_dir():
+            raise ValueError(f"{name} is a folder. Name one table in it")
+        if suffix(path) not in READABLE:
+            endings = ", ".join(READABLE)
+            raise ValueError(f"{name} is not a table. Falak reads {endings}")
+        if not path.is_file():
+            raise ValueError(f"There is no file {name} in the allowed folders")
+        return str(path)
+
+    def settings(self, name: str) -> str:
+        """Returns a settings file, named itself or by its result folder.
+
+        Raises:
+            ValueError: If there is none.
+        """
+        path = self.path(name)
+        if path.is_dir():
+            path = self.path(str(path / "settings.json"))
+        if path.suffix.lower() != ".json" or not path.is_file():
+            raise ValueError(
+                f"{name} holds no saved settings. Pass the settings.json that "
+                "an earlier forecast wrote"
+            )
+        return str(path)
+
+    def results(self, name: str) -> dict[str, str]:
+        """Finds the files of an earlier run by their names.
+
+        Raises:
+            ValueError: If the folder does not hold a result.
+        """
+        folder = self.path(name)
+        files = {
+            entry: str(self.path(str(folder / entry)))
+            for entry in RESULTS
+            if (folder / entry).is_file()
+        }
+        if "report.txt" not in files:
+            raise ValueError(f"{name} is not a folder with results of Falak ML")
+        return files
+
+    def forecast(self, name: str) -> tuple[str, str | None]:
+        """Returns the table with a forecast and, if there are any, settings.
+
+        Args:
+            name: Folder of an earlier forecast, or a table from any program.
+        """
+        path = self.path(name)
+        if path.is_file():
+            path = path.parent if path.name == "forecast.csv" else path
+        if not path.is_dir() or not (path / "report.txt").is_file():
+            return self.table(name), None
+        files = self.results(str(path))
+        if "forecast.csv" not in files:
+            raise ValueError(f"The result in {name} is not a forecast")
+        return files["forecast.csv"], files.get("settings.json")
+
+    def _beside(self, source: str, ending: str) -> pathlib.Path:
+        """Names a folder after a table and puts it beside the table."""
+        name = pathlib.PurePath(source.partition("?")[0]).name.split(".")[0]
+        # A file name can hold line breaks and other tricks.
+        name = re.sub(r"[^\w ()+-]+", "_", name) or "table"
+        place = pathlib.Path(source).parent
+        if source.startswith("https://"):
+            place = self.folders[0].resolve()
+        return place / f"{name}-{ending}"
+
+    def new_folder(self, name: str | None, source: str, ending: str) -> str:
+        """Names the folder for the results of a run.
+
+        Args:
+            name: Folder that the user asked for, if any.
+            source: Table that the run reads. The default folder lies beside
+                it and has its name with an ending.
+            ending: Word for the kind of result.
+
+        Raises:
+            ValueError: If the folder exists or can't be created.
+        """
+        path = self.path(name) if name else self._beside(source, ending)
+        if name and path.exists():
+            raise ValueError(
+                f"{name} already exists, and nothing is ever replaced. Choose "
+                "a new name"
+            )
+        ready = next(folder for folder in path.parents if folder.exists())
+        if not os.access(ready, os.W_OK):
+            raise ValueError(
+                f"Can't write in {ready}. Pass output with a new folder that "
+                "lies in a place where the user can save files"
+            )
+        return str(path)

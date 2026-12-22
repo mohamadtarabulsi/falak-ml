@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "falak-ml": {
+      "command": "uvx",
+      "args": [
+        "--python", "3.14", "--from", "falak-ml[assistant]>=0.7",
+        "falak-ml", "serve", "--folder", "${CLAUDE_PROJECT_DIR}"
+      ]
+    }
+  }
+}

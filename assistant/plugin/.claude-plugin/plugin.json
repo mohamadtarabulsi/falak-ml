@@ -1,0 +1,10 @@
+{
+  "name": "falak-ml",
+  "displayName": "Falak ML",
+  "description": "Forecast and predict from the tables in your project, on your own computer.",
+  "author": {"name": "Falak, Inc."},
+  "homepage": "https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/assistant.md",
+  "repository": "https://github.com/mohamadtarabulsi/falak-ml",
+  "license": "SUL-1.0",
+  "keywords": ["forecasting", "machine-learning", "tables"]
+}

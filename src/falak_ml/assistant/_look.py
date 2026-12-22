@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Describes a table before anything is trained on it."""
+
+import pandas as pd
+
+from falak_ml.assistant import _files
+from falak_ml.assistant import _texts
+from falak_ml.assistant import _words
+from falak_ml.forecast import _auto_dates
+from falak_ml.forecast import _auto_plan
+from falak_ml.forecast import _auto_report
+from falak_ml.forecast import cleaning
+from falak_ml.forecast._cleaning_work import day
+from falak_ml.tables import _columns
+
+_EXAMPLES = 3
+_MOST_COLUMNS = 100
+_LONGEST = 1000
+
+
+def _described(frame: pd.DataFrame) -> pd.DataFrame:
+    """Lists each column with its kind, gaps and some entries."""
+    rows = []
+    for name in frame:
+        values = frame[name]
+        # The public function stops at tables without a useful input.
+        # pylint: disable-next=protected-access
+        kind = _columns._role(name, values, files=True)
+        blank = values.isna() | values.astype(str).str.strip().eq("")
+        examples = values[~blank].drop_duplicates()[:_EXAMPLES]
+        rows.append(
+            {
+                "column": name,
+                "read_as": kind.role,
+                "remark": kind.note,
+                "blank": int(blank.sum()),
+                "different": int(values[~blank].nunique()),
+                "examples": " | ".join(
+                    str(_texts.cell(value))[:30] for value in examples
+                ),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _dates(clean: cleaning.CleanData) -> list[str]:
+    """Describes the calendar, missing values and the rows for the future."""
+    data, freq = clean.data, clean.freq
+    past = data.loc[data["y"].notna(), "ds"]
+    name = str(freq).partition("-")[0]
+    period = _auto_dates.PERIODS.get(name, f"step of {freq}")
+    shut = _auto_dates.closed(data, freq)
+    notes = [*_auto_dates.absent(clean, shut), *_auto_dates.skipped(shut)]
+    lines = [
+        f"One value per {period} from {day(past.min())} to {day(past.max())}.",
+        *(f"{note}." for note in notes),
+    ]
+    ahead = data.loc[data["ds"] > past.max(), "ds"].nunique()
+    if ahead:
+        lines.append(
+            f"{ahead} later dates have no value yet. Their other columns can "
+            "serve as inputs known ahead."
+        )
+    return lines
+
+
+def _roles(plan: _auto_plan.Plan) -> list[str]:
+    """Says which columns a forecast would use, and why."""
+    titles = {
+        "date": "Dates",
+        "target": "Column to forecast",
+        "series": "One forecast for each",
+        "combine": "Rows of one period are combined by",
+    }
+    lines = []
+    for name, title in titles.items():
+        value, reason = plan.values[name], plan.reasons[name]
+        if isinstance(value, list):
+            value = ", ".join(value)
+        if value:
+            lines.append(f"{title}: {value} ({reason}).")
+        elif name == "series":
+            lines.append(f"One series ({reason}).")
+    return lines
+
+
+def _plan(
+    frame: pd.DataFrame, target: str | None
+) -> tuple[list[str], list[str]]:
+    """Tries the choices of an automatic forecast without training.
+
+    Returns:
+        What a forecast would use, and the problems in the rows.
+    """
+    fixed = {} if target is None else {"target": target}
+    plan = _auto_plan.Plan(fixed=fixed)
+    clean, skipped = _auto_plan.rows(plan, frame)
+    count = clean.data["unique_id"].nunique()
+    lines = [*_roles(plan), f"{count:,} series.", *_dates(clean)]
+    counts = clean.changes.groupby("reason", sort=False).size()
+    problems = [
+        f"{count:,} x {reason}. A forecast repairs this."
+        for reason, count in counts.items()
+    ]
+    names = plan.values["date"], plan.values["target"]
+    notes = _auto_report.named(clean.notes, *names)
+    problems += [f"{note}." for note in notes]
+    problems += [
+        f"{row.unique_id}: {row.finding}."
+        for row in clean.findings.itertuples()
+    ]
+    problems += [f"{name}: {reason}." for name, reason in skipped.items()]
+    return lines, problems
+
+
+def look(source: str, target: str | None, sheet: str | None) -> dict:
+    """Reads a table and tells what a forecast would make of it."""
+    frame = _files.read(source, sheet)
+    lines = [f"{len(frame):,} rows and {frame.shape[1]:,} columns."]
+    problems, question = [], None
+    if target is not None:
+        target = _words.match(target, frame)
+    try:
+        found, problems = _plan(frame, target)
+        lines += found
+    except ValueError as error:
+        question = str(error)
+    if len(problems) > 20:
+        problems = [*problems[:20], f"{len(problems) - 20:,} more."]
+    if problems:
+        lines += ["Please check:", *(f"- {text}" for text in problems)]
+    if question:
+        lines += ["Not ready for a forecast:", question]
+    typed = _columns.convert(frame)
+    found = {
+        # Names of columns can hold line breaks.
+        "report": "\n".join(_words.plain(line, _LONGEST) for line in lines),
+        "columns": _texts.table(_described(typed), _MOST_COLUMNS),
+        "first_rows": _texts.table(typed, 5),
+    }
+    if sheets := _files.sheets(source):
+        found["sheets"] = _texts.table(pd.DataFrame({"sheet": sheets}))
+    return {"from_file": found}

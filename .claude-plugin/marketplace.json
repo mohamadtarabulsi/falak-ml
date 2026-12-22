@@ -1,0 +1,12 @@
+{
+  "name": "falak",
+  "description": "Falak ML for Claude Code",
+  "owner": {"name": "Falak, Inc."},
+  "plugins": [
+    {
+      "name": "falak-ml",
+      "source": "./assistant/plugin",
+      "description": "Forecast and predict from the tables in your project"
+    }
+  ]
+}
