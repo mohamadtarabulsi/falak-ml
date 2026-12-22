@@ -37,17 +37,41 @@ class Names:
         return pd.concat([labels, rows.reset_index(drop=True)], axis=1)
 
 
-def _dates(frame: pd.DataFrame, names: list[str]) -> pd.Series:
-    """Joins year, month and day columns, and reads steps kept as text."""
-    if len(names) == 1:
-        values = text.whole(frame[names[0]])
-        steps = values.dropna().astype(str)
-        steps = steps.str.fullmatch(r"(\d{1,3}|\d{5,7})(\.0)?")
-        if not pd.api.types.is_numeric_dtype(values) and steps.all():
-            return text.whole(values.astype(float))
+def _check(values: pd.Series, read: pd.Series, empty: pd.Series) -> None:
+    """Raises an error that names the first row without a date."""
+    odd = values[read.isna() & ~empty]
+    if len(odd):
+        raise ValueError(text.no_date(odd))
+
+
+def _steps(values: pd.Series) -> pd.Series:
+    """Reads periods that are numbered, also as text."""
+    values = text.whole(values)
+    entries = values.dropna().astype(str)
+    steps = entries[entries.str.fullmatch(r"(\d{1,3}|\d{5,7})(\.0)?")]
+    if pd.api.types.is_numeric_dtype(values) or len(steps) <= len(entries) / 2:
         return values
-    parts = zip(("year", "month", "day"), names)
-    parts = {unit: text.numbers(frame[name])[0] for unit, name in parts}
+    return text.whole(steps.astype(float).reindex(values.index))
+
+
+def _dates(
+    frame: pd.DataFrame, names: list[str], empty: pd.Series
+) -> pd.Series:
+    """Joins year, month and day columns, and reads steps kept as text.
+
+    Raises:
+        ValueError: If a row has no date and is not empty.
+    """
+    if len(names) == 1:
+        source = frame[names[0]]
+        values = _steps(source)
+        read = values if integers(values) else text.dates(values)[0]
+        _check(source, read, empty)
+        return values
+    parts = {}
+    for unit, name in zip(("year", "month", "day"), names):
+        parts[unit] = text.numbers(frame[name])[0]
+        _check(frame[name], parts[unit], empty)
     return pd.to_datetime({"day": 1, **parts})
 
 
@@ -96,7 +120,7 @@ def shape(
     rest = frame.columns.difference([*dates, *targets, *series], sort=False)
     # Another column may already use the name of a field.
     others = frame[rest].rename(columns={name: f"{name}_" for name in _FIELDS})
-    base = others.assign(ds=_dates(frame, dates))
+    base = others.assign(ds=_dates(frame, dates, empty))
     parts = []
     for name in targets:
         key = frame[series]

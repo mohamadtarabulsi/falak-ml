@@ -309,7 +309,7 @@ def test_blank_rows_leave_whole_numbers_whole(kind):
         }
     )
     week = frame["Week"].astype(float).astype(kind)
-    frame = frame.assign(Week=week).reindex(range(63))
+    frame = frame.assign(Week=week).reindex(range(150))
     found = roles.find(frame)
     assert (found.date, found.series) == ("Week", ["Store"])
     table, names = _auto_table.shape(frame, "Week", "Sales", ["Store"])
@@ -332,3 +332,69 @@ def test_dates_without_separators_are_noted():
 def test_blank_rows_change_no_forecast(plain):
     frame = _with_rows(_shop()[0], *[[None] * 5] * 3, at=60)
     pd.testing.assert_frame_equal(_auto(frame).forecast, plain.forecast)
+
+
+def _error(frame, **options):
+    """Returns what automatic mode says about a table that it cannot use."""
+    with pytest.raises(ValueError) as caught:
+        forecast.auto(frame, 3, pretrained=False, **options)
+    return str(caught.value)
+
+
+@pytest.mark.parametrize("form", [None, "%Y-%m-%d", "%m/%d/%Y", "%b %Y"])
+@pytest.mark.parametrize("options", [{}, {"date": "Month"}])
+def test_a_total_below_the_dates_is_named(form, options):
+    frame = _monthly()
+    if form:
+        frame["Month"] = frame["Month"].dt.strftime(form)
+    total = _with_rows(frame, [None, None], ["Total", 48_200])
+    assert _error(total, **options) == (
+        "Month holds 'Total' in row 44 below the header, where a date "
+        "belongs. Delete such rows if they are totals or notes. Otherwise "
+        "write their dates like the others"
+    )
+    blank = _with_rows(frame, [None, 48_200])
+    assert "Month is blank in row 43 below" in _error(blank, **options)
+
+
+def test_all_rows_without_a_date_are_counted():
+    frame = _with_rows(_monthly(), ["Total 2023", 14_500], at=12)
+    frame = _with_rows(frame, ["Source: the till\n" * 9, None], at=43)
+    assert _error(frame).startswith(
+        "Month holds 'Total 2023' in row 13 below the header and in 1 more, "
+    )
+    found = _error(frame[13:])
+    assert "holds 'Source: the till Source: the till...' in row 31" in found
+    frame = _monthly()
+    frame.loc[[12, 25, 41], "Month"] = None
+    assert "Month is blank in row 13 below the header and in 2 more" in _error(
+        frame
+    )
+
+
+def test_a_total_below_years_and_months_is_named():
+    frame = _monthly().assign(Year=lambda data: data["Month"].dt.year)
+    frame["Month"] = frame["Month"].dt.month
+    frame = _with_rows(frame, [None, 48_200, None])
+    assert "Year is blank in row 43 below the header" in _error(frame)
+    frame.loc[42, "Year"] = "Sum"
+    assert "Year holds" in _error(frame)
+
+
+@pytest.mark.parametrize("kind", [int, str])
+def test_a_total_below_numbered_weeks_is_named(kind):
+    frame = _monthly(Month=range(42)).astype({"Month": kind})
+    frame = _with_rows(frame.rename(columns={"Month": "Week"}), ["Sum", 48_200])
+    assert "Week holds 'Sum' in row 43 below" in _error(frame, date="Week")
+
+
+def test_words_in_place_of_dates_are_no_calendar():
+    frame = _monthly(Month=[f"month {number}" for number in range(42)])
+    assert "Cannot read dates such as 'month 0' in Month" in _error(
+        frame, date="Month"
+    )
+    assert "No column holds dates" in _error(frame)
+    frame.loc[5:, "Month"] = ""
+    assert "Cannot read dates such as 'month 0'" in _error(frame, date="Month")
+    empty = _monthly(Month=np.nan)
+    assert "Month is blank in row 1 below" in _error(empty, date="Month")

@@ -2,6 +2,7 @@
 """Read numbers and dates the way people type them into spreadsheets."""
 
 import itertools
+import textwrap
 
 import numpy as np
 import pandas as pd
@@ -65,9 +66,12 @@ def empty_rows(frame: pd.DataFrame) -> pd.Series:
 
 def whole(values: pd.Series) -> pd.Series:
     """Writes 1.0 as 1, since a blank cell turns whole numbers into floats."""
-    if pd.api.types.is_float_dtype(values) and (values.dropna() % 1 == 0).all():
-        return values.astype("Int64" if values.isna().any() else np.int64)
-    return values
+    given = values.dropna()
+    if not pd.api.types.is_float_dtype(values) or given.empty:
+        return values
+    if (given % 1 != 0).any():
+        return values
+    return values.astype("Int64" if len(given) < len(values) else np.int64)
 
 
 def _plain(values: pd.Series) -> pd.Series:
@@ -173,17 +177,18 @@ def day_first(values: pd.Series) -> bool:
 
 
 def _formats(text: pd.Series) -> list[pd.Series]:
-    """Reads every entry with each format that fits all of them."""
+    """Reads every entry with each format that fits the most of them."""
     sample = text.iloc[:50]
-    found = []
+    fits = {}
     for time, day in itertools.product(_TIMES, _DAYS):
-        form = day + time
-        if pd.to_datetime(sample, format=form, errors="coerce").isna().any():
-            continue
-        stamps = pd.to_datetime(text, format=form, errors="coerce")
-        if stamps.notna().all():
-            found.append(stamps)
-    return found
+        stamps = pd.to_datetime(sample, format=day + time, errors="coerce")
+        fits[day + time] = stamps.count()
+    most = max(1, *fits.values())
+    return [
+        pd.to_datetime(text, format=form, errors="coerce")
+        for form, count in fits.items()
+        if count == most
+    ]
 
 
 def _iso(entries: pd.Series) -> pd.Series:
@@ -193,6 +198,37 @@ def _iso(entries: pd.Series) -> pd.Series:
         entries, format="ISO8601", utc=True, errors="coerce"
     )
     return stamps.dt.tz_localize(None)
+
+
+def _entries(values: pd.Series) -> pd.Series:
+    """Writes dates as text without the name of the UTC time zone."""
+    text = whole(values).astype(str).str.strip()
+    return text.str.replace(r"(?<=\d)\s*(?:UTC|GMT)$", "", regex=True)
+
+
+def undated(values: pd.Series) -> pd.Series:
+    """Returns the entries that are not written like most dates of a column."""
+    values = values[~is_blank(values)]
+    text = _entries(values)
+    unique = pd.Series(text.unique())
+    best = max([_iso(unique), *_formats(unique)], key=pd.Series.count)
+    return values[~text.isin(unique[best.notna()])]
+
+
+def no_date(odd: pd.Series) -> str:
+    """Says which rows need a date, and what to do about them.
+
+    Args:
+        odd: What the date column holds in these rows, by position.
+    """
+    entry = textwrap.shorten(str(odd.iloc[0]), 40, placeholder="...")
+    held = "is blank" if is_blank(odd[:1]).all() else f"holds {entry!r}"
+    more = f" and in {len(odd) - 1:,} more" if len(odd) > 1 else ""
+    return (
+        f"{odd.name} {held} in row {odd.index[0] + 1} below the header{more}, "
+        "where a date belongs. Delete such rows if they are totals or notes. "
+        "Otherwise write their dates like the others"
+    )
 
 
 def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
@@ -213,15 +249,18 @@ def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
     """
     if pd.api.types.is_datetime64_any_dtype(values):
         return values, None
-    text = whole(values).astype(str).str.strip()
-    text = text.str.replace(r"(?<=\d)\s*(?:UTC|GMT)$", "", regex=True)
-    unique = pd.Series(text[~is_blank(values)].unique())
+    text = _entries(values)
+    given = text[~is_blank(values)]
+    unique = pd.Series(given.unique())
     stamps, note = _iso(unique), None
     if stamps.isna().any():
-        found = _formats(unique)
+        found = [read for read in _formats(unique) if read.notna().all()]
         if not found:
+            odd = undated(values)
+            if len(odd) < len(given) / 2:
+                raise ValueError(no_date(odd))
             raise ValueError(
-                f"Cannot read dates such as {values.iloc[0]!r} in "
+                f"Cannot read dates such as {odd.iloc[0]!r} in "
                 f"{values.name}. Write them as 2025-01-31"
             )
         stamps = min(found, key=_spread)

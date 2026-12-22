@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Work out which columns hold the dates, the target and the series."""
 
+from collections import abc
 import dataclasses
 import itertools
 import re
@@ -103,6 +104,13 @@ def _is_date(values: pd.Series) -> bool:
     return True
 
 
+def _is_mostly_date(values: pd.Series) -> bool:
+    """Tells whether over half of the entries are dates, as above a total."""
+    if pd.api.types.is_numeric_dtype(values):
+        return False
+    return len(text.undated(values)) < (~text.is_blank(values)).sum() / 2
+
+
 def _is_step(values: pd.Series, name: str) -> bool:
     """Tells whether whole numbers count periods, as years do."""
     return _rank(name, _DATES) < len(_DATES) and (
@@ -110,9 +118,11 @@ def _is_step(values: pd.Series, name: str) -> bool:
     )
 
 
-def _dated(frame: pd.DataFrame) -> tuple[str, str] | None:
+def _dated(
+    frame: pd.DataFrame, test: abc.Callable[[pd.Series], bool] = _is_date
+) -> tuple[str, str] | None:
     """Finds a column of timestamps."""
-    found = [name for name in frame if _is_date(frame[name])]
+    found = [name for name in frame if test(frame[name])]
     if not found:
         return None
     best = min(found, key=lambda name: _rank(name, _DATES))
@@ -140,6 +150,8 @@ def _steps(frame: pd.DataFrame) -> tuple[str, str] | None:
 def _date(frame: pd.DataFrame) -> tuple[str | list[str], str]:
     """Finds the calendar of the table."""
     found = _dated(frame) or _parts(frame) or _steps(frame)
+    # Reading all entries will name the one that is no date, such as a total.
+    found = found or _dated(frame, _is_mostly_date)
     if found is None:
         raise ValueError(
             f"No column holds dates. Pass date= with one of {list(frame)}"
