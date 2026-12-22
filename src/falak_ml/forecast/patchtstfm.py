@@ -177,7 +177,13 @@ def _load(
     config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
     _check_config(config)
     tensors = weights.load_file(folder / "model.safetensors", device=device)
-    return _Transformer(torch, config, tensors)
+    model = _Transformer(torch, config, tensors)
+    try:
+        with torch.inference_mode():
+            model.run(np.zeros((1, 1)), 1, False)
+    except (KeyError, RuntimeError) as exc:
+        raise ValueError("Incompatible PatchTST-FM weights.") from exc
+    return model
 
 
 def _infer(
@@ -192,19 +198,17 @@ def _infer(
         raise ValueError("PatchTST-FM accepts target history only.")
     grid = model.config["quantile_levels"]
     if not mean and any(q not in grid for q in levels):
-        raise ValueError("Use quantiles from the trained PatchTST-FM grid.")
+        raise ValueError(
+            f"PatchTST-FM is trained on {len(grid)} quantiles from {grid[0]} "
+            f"to {grid[-1]}. Choose only those."
+        )
     with model.torch.inference_mode():
-        try:
-            batches = [
-                model.run(
-                    panel.targets[start : start + batch_size],
-                    panel.horizon,
-                    mean,
-                )
-                for start in range(0, len(panel.targets), batch_size)
-            ]
-        except (KeyError, RuntimeError) as exc:
-            raise ValueError("Incompatible PatchTST-FM weights.") from exc
+        batches = [
+            model.run(
+                panel.targets[start : start + batch_size], panel.horizon, mean
+            )
+            for start in range(0, len(panel.targets), batch_size)
+        ]
     values = np.concatenate(batches)
     return values if mean else values[..., [grid.index(q) for q in levels]]
 

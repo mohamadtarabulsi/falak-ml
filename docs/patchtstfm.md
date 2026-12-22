@@ -24,7 +24,8 @@ print(result.future)
 
 The point forecast integrates the quantile curve and holds the first and
 last quantiles constant in the tails. Use `patchtstfm_quantiles` for the
-median or any other percentile from 1 to 99.
+median or any other percentile from 1 to 99. The median is the better choice
+for the mean absolute error, which ranks a leaderboard by default.
 
 ```python
 from falak_ml.forecast import patchtstfm_quantiles, prepare

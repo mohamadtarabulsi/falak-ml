@@ -140,6 +140,25 @@ def test_invalid_inputs(checkpoint: pathlib.Path) -> None:
             patchtstfm.patchtstfm_model(checkpoint)(history, future, freq="D")
 
 
+def test_full_memory(checkpoint: pathlib.Path) -> None:
+    """A full device is reported as that and not as wrong weights."""
+    network = patchtstfm._Transformer  # pylint: disable=protected-access
+    run = network.run
+
+    def limited(self, values: np.ndarray, *args) -> np.ndarray:
+        """Has memory for one series at a time."""
+        if len(values) > 1:
+            raise RuntimeError("out of memory")
+        return run(self, values, *args)
+
+    with mock.patch.object(network, "run", limited):
+        patchtstfm.patchtstfm_model(checkpoint, batch_size=1)(
+            *_panel(), freq="D"
+        )
+        with pytest.raises(RuntimeError, match="out of memory"):
+            patchtstfm.patchtstfm_model(checkpoint)(*_panel(), freq="D")
+
+
 def test_options() -> None:
     """Validates factory arguments and reports the required install extra."""
     with pytest.raises(ValueError, match="batch_size"):
