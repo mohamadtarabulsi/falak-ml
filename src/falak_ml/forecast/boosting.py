@@ -60,8 +60,8 @@ class _Split:
 
     def select(self, keys: pd.DataFrame, weights: np.ndarray | None):
         """Purges overlapping and unreleased training labels."""
-        train = (keys["ds"] < self.cutoff).to_numpy()
-        valid = (keys["origin"] >= self.cutoff).to_numpy()
+        train = (keys["ds"] < self.cutoff).to_numpy(copy=True)
+        valid = (keys["origin"] >= self.cutoff).to_numpy(copy=True)
         if self.releases is not None:
             index = pd.MultiIndex.from_frame(keys[["unique_id", "ds"]])
             train &= (self.releases.loc[index] < self.cutoff).to_numpy()

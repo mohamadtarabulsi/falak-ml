@@ -37,7 +37,7 @@ class Indexed(_ragged.Schema):
     def fixed(self, frame):
         """Collects continuous fields followed by training vocabulary codes."""
         keys = self.static + tuple(key for key, _ in self.vocabulary)
-        return frame[list(keys)].to_numpy(dtype=float)
+        return frame[list(keys)].to_numpy(dtype=float, copy=True)
 
 
 def encoding(schema, enabled):

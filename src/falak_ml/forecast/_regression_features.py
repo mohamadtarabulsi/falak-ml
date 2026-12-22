@@ -171,7 +171,7 @@ def aligned_panel(
     )
     _check_grid(history, ids, dates[:count])
     _check_grid(future, ids, dates[count:])
-    targets = _numeric(history[["y"]]).reshape(size, count)
+    targets = _numeric(history[["y"]]).reshape(size, count).copy()
     columns = [name for name in future.columns if name not in _KEYS]
     known = np.concatenate(
         (
