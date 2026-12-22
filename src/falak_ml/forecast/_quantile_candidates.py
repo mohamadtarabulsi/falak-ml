@@ -39,6 +39,11 @@ BLEND = "quantile_ensemble"
 _LEAVES = 8
 _LEAF_ROWS = 5
 _ROWS = {"direct": 20_000, "stacked": 100_000, "recursive": 20_000}
+# Lags and window of a regression where the history is long enough.
+_LAGS = (1, 2, 7)
+_WINDOW = 7
+# Fewest rows for Theta and exponential smoothing.
+_LOCAL = 4
 # Most leads for which the best presets train a model of each one.
 _LEADS = 48
 
@@ -82,45 +87,74 @@ def _small_trees(level):
     )
 
 
-def _boosted(levels, strategies=("direct", "stacked")):
+def _inputs(room):
+    """Shortens the lags of each strategy, and drops one that has no rows."""
+    oldest = dict.fromkeys(_ROWS, _WINDOW)
+    if room is not None:
+        oldest.update(
+            direct=room.multi_step,
+            stacked=room.multi_step,
+            recursive=room.one_step,
+        )
+    return {
+        strategy: dict(
+            lags=tuple(lag for lag in _LAGS if lag <= most),
+            windows=(_WINDOW,) if most >= _WINDOW else (),
+        )
+        for strategy, most in oldest.items()
+        if most >= 1
+    }
+
+
+def _boosted(levels, room, strategies=("direct", "stacked")):
     """Names each quantile regression after its multi-step strategy."""
+    inputs = _inputs(room)
     return {
         strategy: quantile_regression(
             levels,
             strategy=strategy,
             estimator_factory=_small_trees,
             training_budget=TrainingBudget(max_num_samples=_ROWS[strategy]),
+            **inputs[strategy],
         )
         for strategy in strategies
+        if strategy in inputs
     }
 
 
-def _forests(levels):
+def _forests(levels, room):
     """Contrasts leaf quantiles with recursive draws from the leaves."""
-    return {
-        "forest_quantiles": forest_quantiles(levels),
-        "forest_samples": forest_samples(samples=64),
-    }
+    inputs = _inputs(room)
+    models = {}
+    if "direct" in inputs:
+        models["forest_quantiles"] = forest_quantiles(
+            levels, **inputs["direct"]
+        )
+    if "recursive" in inputs:
+        models["forest_samples"] = forest_samples(
+            samples=64, **inputs["recursive"]
+        )
+    return models
 
 
-def _trees(levels):
+def _trees(levels, room):
     """Combines every boosted and forest model."""
     return (
-        _boosted(levels) | _forests(levels) | _boosted(levels, ("recursive",))
+        _boosted(levels, room)
+        | _forests(levels, room)
+        | _boosted(levels, room, ("recursive",))
     )
 
 
+_TREES = {"boosted": _boosted, "forest": _forests, "all": _trees}
 _PRESETS = {
-    "boosted": _boosted,
-    "forest": _forests,
     "local": _local_distributions.lineup,
     "statistical": statistical.lineup,
     "counts": _count_distributions.lineup,
-    "all": _trees,
 }
 
 
-def _pretrained(preset, levels, options, data):
+def _pretrained(preset, levels, options, data, room):
     """Compares pinned pretrained weights with models of the target alone."""
     period = _predictor_presets.season(options["freq"])
     method = "naive" if period == 1 else "seasonal_naive"
@@ -128,7 +162,8 @@ def _pretrained(preset, levels, options, data):
     models = {
         method: baseline_quantiles(method, period=season, quantiles=levels)
     }
-    if preset in ("pretrained_ensemble", "best"):
+    combined = preset in ("pretrained_ensemble", "best")
+    if combined and (room is None or room.one_step >= _LOCAL - 1):
         recent = _predictor_presets.local_rows(period)
         models["theta"] = theta_quantiles(
             period=period,
@@ -139,9 +174,10 @@ def _pretrained(preset, levels, options, data):
         models["ets"] = auto_ets_samples(
             period=period, max_history=recent, quantiles=levels
         )
+    if combined:
         # A model per lead takes hours for the next 288 periods of five minutes.
         few = max(options["horizon"]) <= _LEADS
-        models |= _boosted(levels, ("direct" if few else "stacked",))
+        models |= _boosted(levels, room, ("direct" if few else "stacked",))
     if preset != "best" or pretrained.available():
         series = data["unique_id"].nunique() if "unique_id" in data else 1
         models[pretrained.NAME] = pretrained.model(
@@ -150,14 +186,23 @@ def _pretrained(preset, levels, options, data):
     return models
 
 
-def _preset(preset, levels, options, data):
+def _preset(preset, levels, options, data, room):
     """Builds one of the named lineups."""
     if pretrained.leads(preset):
-        return _pretrained(preset, levels, options, data)
-    if not isinstance(preset, str) or preset not in _PRESETS:
-        names = (*_PRESETS, *pretrained.PRESETS)
+        return _pretrained(preset, levels, options, data, room)
+    names = (*_TREES, *_PRESETS, *pretrained.PRESETS)
+    if not isinstance(preset, str) or preset not in names:
         raise ValueError(f"Expected preset in {names}")
-    return _PRESETS[preset](levels)
+    if preset in _PRESETS:
+        return _PRESETS[preset](levels)
+    models = _TREES[preset](levels, room)
+    if not models:
+        raise ValueError(
+            "The shortest history has too few rows to learn "
+            f"{options['horizon'][-1]} steps ahead. Forecast fewer steps or "
+            'try preset="local".'
+        )
+    return models
 
 
 def lineup(
@@ -169,11 +214,16 @@ def lineup(
     calibration_windows=9,
     options=None,
     data=None,
+    room=None,
 ):
     """Uses separate and shared lead fits by default."""
     if models is None:
         models = _preset(
-            "boosted" if preset is None else preset, levels, options, data
+            "boosted" if preset is None else preset,
+            levels,
+            options,
+            data,
+            room,
         )
     elif preset is not None:
         raise ValueError("Supply models or a preset, not both")

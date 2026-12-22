@@ -296,6 +296,11 @@ def compete(
         calibration_windows=calibration_windows,
         options=options,
         data=source.frame,
+        room=(
+            plans.room(source.frame, options, policy)
+            if models is None
+            else None
+        ),
     )
     policy["prefer"] = _preferred.settle(policy["prefer"], lineup, preset)
     schema = {}

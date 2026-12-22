@@ -28,6 +28,11 @@ smaller tables, the loss of both strategies fell by 1% to 3%, in a sixth to a
 half of the time. For other trees or more rows, pass your own
 `forecast.quantile_regression` with `estimator_factory` or `training_budget`.
 
+Presets adapt to short histories. A boosted model or forest looks back up to 7
+periods, or less if the first past date leaves no room for that, and a model
+that would have no row to learn from is left out. With 30 months, for example,
+you can compare them on a forecast of the next 12.
+
 Supply either a preset or your own mapping of candidate names to models.
 The pretrained presets need `falak-ml[chronos]` and download their weights
 on first use. `windows` defaults to `"auto"`, which scores up to

@@ -1,12 +1,29 @@
 # SPDX-License-Identifier: SUL-1.0
 """Shared quantile search schedule for fresh and restored runs."""
 
+import dataclasses
+
+import numpy as np
+
 from falak_ml.forecast import _blends_grid
 from falak_ml.forecast import _lead_weights
 from falak_ml.forecast import _predictor_validation
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast.fitted import _training_leads
+
+
+@dataclasses.dataclass(frozen=True)
+class Room:
+    """The oldest lag that fits into the history of every series and date.
+
+    Attributes:
+        one_step: For a model that forecasts one period and repeats itself.
+        multi_step: For a model that learns all leads. It gives up the leads.
+    """
+
+    one_step: int
+    multi_step: int
 
 
 def config(
@@ -76,6 +93,47 @@ def config(
     )
 
 
+def _observed(source, freq, known):
+    """Returns the checked rows with a value, in the order of the dates."""
+    rows = panel.prepare(
+        source, freq=freq, known=known, allow_unequal_starts=True
+    ).all_rows
+    return rows.loc[rows["y"].notna()]
+
+
+def room(source, options, policy):
+    """Measures the shortest released history at each past date and the next.
+
+    Args:
+        source: Panel whose series end together.
+        options: Horizon, inputs and history limit of the search.
+        policy: Number of past dates and the step between them.
+
+    Returns:
+        The oldest lags that leave at least one row per series to learn from.
+    """
+    rows = _observed(source, options["freq"], options["known"])
+    horizon = options["horizon"][-1]
+    dates = np.sort(rows["ds"].unique())
+    # The next date itself is unknown, but all that counts is what came before.
+    dates = np.append(dates, dates[-1:] + (dates[-1:] - dates[-2:-1]))
+    first = len(dates) - 1 - horizon
+    past = first - np.arange(policy["windows"]) * (policy["step"] or horizon)
+    ids = rows["unique_id"]
+    released = rows.groupby("unique_id")["available_at"].cummax()
+    one_step, multi_step = [], []
+    for origin in dates[np.append(past[past > 0], len(dates) - 1)]:
+        started = rows["ds"] < origin
+        known = (started & (released < origin)).groupby(ids).sum()
+        waiting = started.groupby(ids).sum() - known
+        if options["max_history"] is not None:
+            known = known.clip(upper=options["max_history"] - waiting)
+        one_step.append(known.min() - 1)
+        # Values that arrive late lengthen the way to the last lead.
+        multi_step.append((known - waiting).min() - horizon)
+    return Room(int(min(one_step)), int(min(multi_step)))
+
+
 def resolve(source, schedule, reserve=0):
     """Counts automatic windows from the released history, then validates."""
     choice = schedule["windows"]
@@ -84,14 +142,8 @@ def resolve(source, schedule, reserve=0):
     horizon = _training_leads(schedule["horizon"], "direct")[-1]
     step = schedule["step"]
     spacing = horizon if step is None else _validation.positive(step, "step")
-    rows = panel.prepare(
-        source,
-        freq=schedule["freq"],
-        known=schedule["known"],
-        allow_unequal_starts=True,
-    ).all_rows
     count = _predictor_validation.available(
-        rows.loc[rows["y"].notna()],
+        _observed(source, schedule["freq"], schedule["known"]),
         horizon,
         spacing,
         reserve,

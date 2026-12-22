@@ -239,6 +239,10 @@
   the most periods to learn from. The presets read the latest 2,500, or three
   seasonal cycles: on nine long public datasets automatic ETS trains eight
   times faster and is as accurate on average, and Theta is more accurate.
+- The presets for ranges learn from short histories:
+  `fit_quantiles(preset="best")` shortens its lags to what 30 months leave for
+  a forecast of 12, and leaves out models without a row to learn from. Before,
+  it stopped with an error.
 
 ## 0.6.0
 
