@@ -112,7 +112,8 @@ print(weekly)
 ```
 
 `empty=0` writes a zero for a period without any order. Without it the period
-counts as missing. When adding up, a first or last period that the file only
+counts as missing. So do the last few periods of a store that has orders nearly
+every time and ends before the others, as its report is probably late. When adding up, a first or last period that the file only
 covers in part is left out.
 
 ## Does it use the future?
