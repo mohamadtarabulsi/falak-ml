@@ -26,7 +26,7 @@ print(result.fits[result.fits.origin == result.cutoff])
 ```
 
 In the bundled example, ridge alone made the smallest mean absolute error
-(3.19), ahead of the stack (4.23), weekly repetition (4.23) and the last
+(3.19), ahead of the stack (3.71), weekly repetition (4.23) and the last
 observation (9.96). All four were scored on the same 48 target rows,
 including the stack's first four origins with equal weights. Compare scores
 before deciding which model to deploy.
@@ -45,6 +45,16 @@ the candidates move from the last observation, and how far their mean misses.
 It works for values around or below zero, and a change of units in one series
 does not move the forecasts of the others. A new series in `apply` uses the
 size of its own forecasts.
+
+A correction can also do harm, above all if one candidate is far off. So each
+date looks at the errors of earlier dates first. `plain` in `fits` names the best of
+the mean and the candidates so far, and `share` says how far the forecast moved from
+it to the corrected one. The share is 0 until a trained correction has been tested on
+at least `min_samples` rows. After that it is the largest one whose error can't be told
+from the lowest. In the example the share is 0, so the next forecast is that of ridge.
+On 200 hourly series of the M4 competition, with drift and the value of a day before as
+candidates, the mean absolute scaled error falls from 1.61 to 1.16. That is the error of
+the value of a day before alone. Pass `tested=False` to correct the mean in any case.
 
 The correction can take the forecast outside the candidates' range. For a
 convex combination of point forecasts, see [learned weights](blends.md).
@@ -144,8 +154,8 @@ and median error on 773 weekly and hourly series.
 - By default, each lead has its own fit across all series. Use
   `by=("unique_id", "horizon")` for a separate fit per series and lead,
   `by=("unique_id",)` to pool leads, or `by=()` for one global fit.
-- Each group starts with equal weights until `min_samples` forecast rows
-  have been released, eight by default. Levels in a quantile forecast count
+- Each group starts without a correction until `min_samples` forecast rows
+  have been released, eight by default. Quantiles start with equal weights. Levels in a quantile forecast count
   once. With overlapping windows the same observation can score several
   forecasts. Check `fits.n_released` and `fits.cold_start` at each origin.
 - Use at least two distinct models with matching origins, series, leads,

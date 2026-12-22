@@ -52,8 +52,10 @@ def _by_series(frame):
 
 @pytest.mark.parametrize("by", [("horizon",), ()])
 def test_units_of_one_series_do_not_move_the_others(by):
-    base = forecast.stack(_run(_panel(a=1, b=1, c=1)), by=by)
-    grown = forecast.stack(_run(_panel(a=1, b=5000, c=0.01)), by=by)
+    base = forecast.stack(_run(_panel(a=1, b=1, c=1)), by=by, tested=False)
+    grown = forecast.stack(
+        _run(_panel(a=1, b=5000, c=0.01)), by=by, tested=False
+    )
     for part in ("backtest", "future"):
         before = _by_series(getattr(base, part))
         after = _by_series(getattr(grown, part))
@@ -64,7 +66,9 @@ def test_units_of_one_series_do_not_move_the_others(by):
 
 def test_matches_a_regression_on_divided_series():
     run = _run(_panel(a=1, b=300))
-    result = forecast.stack(run, estimator=linear_model.LinearRegression())
+    result = forecast.stack(
+        run, estimator=linear_model.LinearRegression(), tested=False
+    )
 
     def wide(frame):
         rows = frame[frame.model.isin(_MODELS) & (frame.horizon == 1)]
@@ -100,8 +104,8 @@ def test_later_outcomes_do_not_change_an_earlier_size():
     changed = data.copy()
     last = data.ds >= data.ds.max() - pd.Timedelta(3, "D")
     changed.loc[last & (data.unique_id == "b"), "y"] *= 1e6
-    before = forecast.stack(_run(data)).backtest
-    after = forecast.stack(_run(changed)).backtest
+    before = forecast.stack(_run(data), tested=False).backtest
+    after = forecast.stack(_run(changed), tested=False).backtest
     known = before.origin <= data.ds[last].min()
     assert known.sum() == 44
     np.testing.assert_array_equal(
@@ -126,7 +130,9 @@ def test_a_series_without_errors_does_not_hide_the_others():
     line = pd.DataFrame({"unique_id": "a", "ds": days, "y": np.arange(40.0)})
     flat = line.assign(unique_id="b", y=0.0)
     run = _run(pd.concat([line, flat]), {"one": offset, "two": twice})
-    result = forecast.stack(run, estimator=linear_model.LinearRegression())
+    result = forecast.stack(
+        run, estimator=linear_model.LinearRegression(), tested=False
+    )
     futures = _by_series(result.future)
     np.testing.assert_allclose(futures["a"], [40.0, 41.0])
     np.testing.assert_allclose(futures["b"], 0.0, atol=1e-9)
@@ -135,7 +141,7 @@ def test_a_series_without_errors_does_not_hide_the_others():
 def test_a_series_that_never_moved_keeps_the_average():
     data = pd.concat([_panel(a=100), _panel(b=1).assign(y=5.0)])
     data.loc[data.unique_id == "a", "y"] += np.arange(70.0) ** 2
-    future = _by_series(forecast.stack(_run(data)).future)
+    future = _by_series(forecast.stack(_run(data), tested=False).future)
     np.testing.assert_allclose(future["b"], 5.0, rtol=1e-12)
     plain = _by_series(_run(data).future.query("model == 'ensemble'"))
     assert np.abs(future["a"] - plain["a"]).min() > 1
@@ -153,14 +159,17 @@ def test_roundoff_on_a_constant_series_does_not_reach_the_others():
     weekly = _MODELS["weekly"]
     exact = _run(data, {"one": _MODELS["drift"], "two": weekly})
     noisy = _run(data, {"one": rounded, "two": weekly})
-    futures = [_by_series(forecast.stack(run).future) for run in (exact, noisy)]
+    futures = [
+        _by_series(forecast.stack(run, tested=False).future)
+        for run in (exact, noisy)
+    ]
     for name in "abc":
         np.testing.assert_allclose(*(f[name] for f in futures), rtol=1e-9)
 
 
 def test_new_series_use_the_size_of_their_own_forecasts():
     run = _run(_panel(a=1, b=40))
-    result = forecast.stack(run)
+    result = forecast.stack(run, tested=False)
 
     def renamed(factor):
         rows = run.future[run.future.unique_id == "a"].assign(unique_id="new")
@@ -172,7 +181,7 @@ def test_new_series_use_the_size_of_their_own_forecasts():
 
 def test_fits_without_sizes_forecast_in_the_original_units():
     run = _run(_panel(a=1, b=40))
-    result = forecast.stack(run)
+    result = forecast.stack(run, tested=False)
     plain = {key: fit.estimator for key, fit in result._final.items()}
     older = dataclasses.replace(result, _final=plain).apply(run.future)
     rows = run.future[run.future.model.isin(_MODELS)]

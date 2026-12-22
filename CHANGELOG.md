@@ -229,6 +229,10 @@
 - The leak check compares every match with the newest targets that were out by
   then. An honest old value or average of a very smooth series no longer counts
   as a leak.
+- `forecast.stack` tests its corrections on earlier dates and uses them only as
+  far as they lowered the error. On 200 hourly M4 series its scaled error falls
+  from 1.61 to 1.16, the error of the best candidate. `fits` shows the choice,
+  and `tested=False` corrects in any case.
 
 ## 0.7.0
 
