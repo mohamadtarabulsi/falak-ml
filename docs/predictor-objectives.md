@@ -89,6 +89,29 @@ after dividing by a target of zero, but the function must not raise an
 error. Saving such a predictor also saves your function, so
 [load it](persistence.md#save-any-model) with `trusted=True`.
 
+### Treat small moves as unchanged
+
+`direction=True` counts any difference from the last observed value as a
+move, even a very small one. If a change of less than 2% does not matter to
+you, count it as unchanged in your own function.
+
+```python
+def wrong_direction(rows, band=0.02):
+    moves = rows[["actual", "prediction"]].sub(rows.reference, axis=0)
+    large = moves.abs().gt(band * rows.reference.abs(), axis=0)
+    side = np.sign(moves.where(large, 0))
+    return side.actual != side.prediction
+
+
+steady = forecast.Predictor(7, metric=wrong_direction).fit(
+    train, preset="fast", windows=4
+)
+print(steady.leaderboard()[["model", "mae", "loss"]])
+```
+
+`loss` is the share of forecasts with the wrong direction out of up, down
+and unchanged. Set `band=0` to count every move.
+
 ## Compare series of different sizes
 
 One large store can decide a ranking by MAE. These metrics put every series

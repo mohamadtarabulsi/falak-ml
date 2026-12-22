@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: SUL-1.0
 """Rank, blend, save and replay predictors under losses computed by row."""
 
+import functools
+from pathlib import Path
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -138,6 +142,35 @@ def test_direction_and_lead_weights_apply():
     )
     expected = np.average(_shortage(rows) + 2 * wrong, weights=lead)
     assert board.at["weekly", "loss"] == pytest.approx(expected)
+
+
+def test_direction_with_a_band_for_small_moves():
+    """Checks the function in docs/predictor-objectives.md by hand."""
+    guide = Path(__file__).parents[1] / "docs" / "predictor-objectives.md"
+    code = re.search(
+        r"def wrong_direction.*?\n\n\n", guide.read_text("utf-8"), re.DOTALL
+    )
+    names = {"np": np}
+    exec(code[0], names)  # pylint: disable=exec-used
+    wrong = names["wrong_direction"]
+    rows = pd.DataFrame(
+        [
+            (100, 101, 99, False),  # Both moves are too small to count.
+            (100, 102, 100, False),  # Exactly at the band is unchanged.
+            (100, 103, 101, True),
+            (100, 103, 97, True),
+            (100, 103, 110, False),
+            (-50, -52, -50.5, True),
+            (0, 0.1, 0, True),
+        ],
+        columns=["reference", "actual", "prediction", "wrong"],
+    )
+    assert wrong(rows).tolist() == rows["wrong"].tolist()
+    predictor, _, _ = _fit(functools.partial(wrong, band=0))
+    board = predictor.leaderboard().set_index("model")
+    exact = _fit("mae", direction=True)[0].leaderboard().set_index("model")
+    for name in _MODELS:
+        assert board.loss[name] == pytest.approx(exact.miss_rate[name])
 
 
 def test_flat_series_do_not_count():
