@@ -118,8 +118,10 @@ south = sales.select(components=["south"])
 north, south = north.align(south, on="time")
 paired = Components.concat([north, south], axis="component")
 assert paired.shape == (2, 2, 1)
-doubled = paired.with_values(2 * paired.to_array())
-assert doubled.to_wide().loc[days[1], "south"] == 6
+doubled = (2 * paired).rename({"north": "north x2", "south": "south x2"})
+both = Components.concat([paired, doubled], axis="component")
+assert both.to_wide().loc[days[1], "south x2"] == 6
+assert both.drop(["south", "south x2"]).components == ("north", "north x2")
 ```
 
 `select` includes both endpoints. Selection and splitting use observation

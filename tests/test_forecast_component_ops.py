@@ -167,6 +167,44 @@ def test_alignment_of_many_series_keeps_what_all_share():
         whole.align(whole, "a")
 
 
+def test_rename_and_drop_keep_releases_attributes_and_draws():
+    data = _paths()
+    names = data.components
+    renamed = data.rename({names[1]: "new"})
+    assert renamed.components == (names[0], "new", *names[2:])
+    assert renamed != data
+    assert renamed.rename({"new": names[1]}) == data
+    _same(
+        renamed.select(components=["new"]).rename({"new": names[1]}),
+        data.select(components=[names[1]]),
+    )
+    swapped = data.rename({names[0]: names[1], names[1]: names[0]})
+    np.testing.assert_array_equal(swapped.to_array(), data.to_array())
+    assert swapped.components[:2] == names[1::-1]
+    _same(data.drop([names[0]]), data.select(components=names[1:]))
+    for call, message in (
+        (lambda: data.rename({"nope": "x"}), "nope"),
+        (lambda: data.rename({names[0]: names[1]}), "distinct"),
+        (lambda: data.rename("x"), "new names"),
+        (lambda: data.drop(["nope"]), "nope"),
+        (lambda: data.drop(names), "one or more"),
+        (lambda: data.drop(names[0]), "sequence"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            call()
+
+
+def test_rename_accepts_the_integer_labels_that_the_input_accepts():
+    data = Components.from_array(
+        np.arange(6).reshape(3, 2),
+        dates=pd.date_range("2025-02-03", periods=3),
+        components=[1, 2],
+    )
+    renamed = data.rename({1: 10})
+    assert renamed.components == ("10", "2")
+    _same(renamed.rename({10: 1}), data)
+
+
 def test_value_operations_preserve_releases_and_fixed_attributes():
     data = _paths()
     original = np.arange(0, 24, 3).reshape(4, 2)

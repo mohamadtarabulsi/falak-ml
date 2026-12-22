@@ -180,6 +180,38 @@ class OperationsMixin:
             draws = _draws(self.shape[2], samples)
         return self._take(np.arange(left, right), columns, draws)
 
+    def rename(self, names: abc.Mapping) -> Self:
+        """Gives components new labels and keeps everything else.
+
+        Args:
+            names: New label for each existing label to change.
+
+        Returns:
+            A copy with the same order, releases and static attributes.
+        """
+        if not isinstance(names, abc.Mapping):
+            raise ValueError('Expected new names such as {"old": "new"}')
+        labels = list(self.components)
+        positions = _positions(labels, list(names))
+        # Integer names become text here, as they do in the input data.
+        new = _series_ids(pd.DataFrame({"unique_id": list(names.values())}))
+        for position, name in zip(positions, new, strict=True):
+            labels[position] = name
+        static = self.static
+        return type(self)(
+            self._values,
+            dates=self._dates,
+            components=labels,
+            available_at=self._available,
+            static=None if static is None else static.set_axis(labels),
+        )
+
+    def drop(self, components: abc.Iterable) -> Self:
+        """Leaves out the named components and keeps the order of the rest."""
+        gone = set(_positions(self.components, components))
+        kept = [name for i, name in enumerate(self.components) if i not in gone]
+        return self.select(components=kept)
+
     def align(self, other: Self, *others: Self, on: str = "both") -> tuple:
         """Matches shared time and/or component labels in left-hand order.
 
