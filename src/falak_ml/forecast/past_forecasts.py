@@ -192,8 +192,8 @@ def one_table(frame, chosen, notes):
     return table, _past_rows.outcomes(table), found.level
 
 
-def _two_tables(frame, other, chosen, notes):
-    """Reads forecasts and outcomes that come in separate tables."""
+def _sides(frame, other, chosen):
+    """Splits the chosen names between the table of forecasts and the other."""
     second = {
         key: name
         for key, name in chosen.items()
@@ -206,16 +206,25 @@ def _two_tables(frame, other, chosen, notes):
         for key, name in chosen.items()
         if key not in second or key != "actual" and _has(frame, name)
     }
+    return first, second
+
+
+def _two_tables(frame, other, chosen, notes, combine):
+    """Reads forecasts and outcomes that come in separate tables."""
+    first, second = _sides(frame, other, chosen)
     found = _past_columns.find(frame, first, ("date", "forecast"))
     truth = _past_columns.find(other, second, ("date", "actual"))
     items, others = _past_columns.shared(found.items, truth.items)
     found = dataclasses.replace(found, items=items)
+    split = [name for name in truth.items if name not in others]
     truth = dataclasses.replace(truth, items=others)
     notes.append(_told(found, "the forecasts"))
     notes.append(_told(truth, "the actuals"))
     written = _past_columns.written((frame, found), (other, truth))
     table = _past_rows.read_forecasts(frame, found, notes, written)
     known = _past_rows.read_actuals(other, truth, notes, written)
+    if combine is None:
+        _past_combine.check_split(known, split)
     return table, known, found.level
 
 
@@ -309,7 +318,7 @@ def check_forecasts(
         table, known, found = one_table(frame, chosen, notes)
     else:
         other = _loaded(actuals)
-        table, known, found = _two_tables(frame, other, chosen, notes)
+        table, known, found = _two_tables(frame, other, chosen, notes, combine)
         known = _past_combine.fit(table, known, freq, combine, notes)
         known = _past_rows.outcomes(known)
     past = _past_rows.prepare(

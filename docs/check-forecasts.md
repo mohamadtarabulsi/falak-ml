@@ -80,7 +80,8 @@ Name a column yourself when a note is wrong.
 
 Weekly forecasts can be checked against daily sales with `combine="sum"`, or
 `--combine sum` in the command. Weeks and months that the sales cover only in
-part are left out.
+part are left out. The same option adds up sales that are split further than
+the forecasts, for example by product.
 
 To compare forecasters, name a `model` column or pass several columns, such as
 `forecast=["Team", "System"]`. They are ranked on the targets that all of them

@@ -126,3 +126,32 @@ def test_the_command_can_combine(tmp_path, capsys):
     words = [str(tmp_path / "plan.csv"), str(tmp_path / "sales.csv")]
     command.execute(parser.parse_args([*words, "--combine", "sum"]))
     assert "one per week, by sum" in capsys.readouterr().out
+
+
+def test_actuals_split_further_than_the_forecasts_are_added_up():
+    sales = _sales().rename(columns={"Store": "Product"})
+    # The same value twice is no duplicate if the products differ.
+    sales = pd.concat([sales, sales.assign(Product="tea")[:243]])
+    days = sales.groupby("Date")["Sold"].sum()["2025-08-01":]
+    plan = pd.DataFrame({"Date": days.index, "Forecast": days.to_numpy() + 2})
+    with pytest.raises(ValueError, match="split by Product, and the forecasts"):
+        check_forecasts(plan, sales)
+    result = check_forecasts(plan, sales, combine="sum")
+    assert len(result.rows) == 31 and result.rows["error"].eq(2).all()
+    both = sales.assign(Store="north")
+    with pytest.raises(ValueError, match="split by Product, and the forecasts"):
+        check_forecasts(plan.assign(Store="north"), both)
+    alone = sales[sales["Product"] == "south"]
+    result = check_forecasts(plan.assign(Forecast=7.0), alone)
+    assert len(result.rows) == 31
+
+
+def test_days_against_weekly_actuals_need_a_choice():
+    days = _sales().rename(columns={"Sold": "Forecast"})
+    weeks = _plan(pd.date_range("2025-02-02", periods=9, freq="W-SUN"))
+    weeks = weeks.rename(columns={"Forecast": "Actual"})
+    message = 'one row per day and the actuals one per week. Add up.*freq="D"'
+    with pytest.raises(ValueError, match=message):
+        check_forecasts(days, weeks)
+    result = check_forecasts(days, weeks, freq="D")
+    assert len(result.rows) == 18

@@ -24,19 +24,44 @@ def _calendar(rows: pd.DataFrame) -> str | None:
         return None
 
 
-def _advise(known: pd.DataFrame, freq: str | None) -> None:
-    """Stops if one forecast covers the time of several outcomes."""
+def check_split(known: pd.DataFrame, names: list[str]) -> None:
+    """Stops if a forecast is for the total of several outcomes.
+
+    Args:
+        known: Outcomes with item, ds and actual.
+        names: Item columns that only the outcomes have.
+    """
+    known = known.dropna(subset=["ds", "actual"])
+    if names and known.duplicated(["item", "ds"]).any():
+        split = " and ".join(names)
+        raise ValueError(
+            f"The actuals are split by {split}, and the forecasts are not. "
+            'Pass combine="sum" to add the actuals up'
+        )
+
+
+def _advise(known: pd.DataFrame, freq: str | None, given: bool) -> None:
+    """Stops if the periods of forecasts and outcomes differ in length."""
     own = _calendar(known)
     if freq is None or own is None:
         return
-    if _frequencies.spacing(freq) < 2 * _frequencies.spacing(own):
+    ratio = _frequencies.spacing(freq) / _frequencies.spacing(own)
+    if ratio < 2 and (given or ratio > 0.5):
         return
-    long, short = (
+    each, short = (
         _past_calendar.unit(_frequencies.rule(name)) for name in (freq, own)
     )
+    text = (
+        f"The forecasts have one row per {each} and the actuals one per "
+        f"{short}. "
+    )
+    if ratio < 2:
+        raise ValueError(
+            f"{text}Add up the forecasts of each {short} first. Pass "
+            f'freq="{freq}" if each actual is only for the {each} of its date'
+        )
     raise ValueError(
-        f"The forecasts have one row per {long} and the actuals one per "
-        f'{short}. Pass combine="sum" to add the actuals up, as for sales, or '
+        f'{text}Pass combine="sum" to add the actuals up, as for sales, or '
         f'combine="mean", "last" or "first". Pass freq="{own}" if each '
         f"forecast is only for the {short} of its date"
     )
@@ -104,10 +129,10 @@ def fit(
         The outcomes with the dates of the forecasts. Periods at the start and
         the end that the outcomes cover only in part are left out.
     """
-    freq = freq or _calendar(forecasts)
+    given, freq = freq is not None, freq or _calendar(forecasts)
     known = known.dropna(subset=["ds", "actual"])
     if combine is None:
-        _advise(known, freq)
+        _advise(known, freq, given)
         return known
     if combine not in METHODS:
         raise ValueError(f"combine accepts {METHODS}, not {combine!r}")

@@ -240,12 +240,15 @@ def _require(frame: pd.DataFrame, names, needed) -> None:
 def shared(
     first: tuple[str, ...], second: tuple[str, ...]
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Pairs the item columns of two tables by their names."""
+    """Pairs the item columns of two tables by their names.
+
+    Forecasts without an item are for the total of all actuals.
+    """
     if len(first) == len(second) == 1:
         return first, second
     names = {_plain(name): name for name in second}
     both = [name for name in first if _plain(name) in names]
-    if not both and (first or second):
+    if not both and first:
         raise ValueError(
             "Can't pair the items of the two tables. Name the column that "
             f"both share with item=. Found {list(first)} and {list(second)}"
