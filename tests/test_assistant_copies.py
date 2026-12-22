@@ -93,7 +93,8 @@ def test_an_export_pasted_twice_counts_once(times, shuffled):
     if shuffled:
         twice = twice.sample(frac=1, random_state=0)
     known, _, (note,) = _outcomes.apart(twice, "Back")
-    assert known.value_counts().equals(orders.value_counts())
+    counted = known.value_counts().sort_index()
+    assert counted.equals(orders.value_counts().sort_index())
     assert f"{300 * (times - 1)} of {300 * times} rows with an" in note
     assert not _copies.doubt(known)
 

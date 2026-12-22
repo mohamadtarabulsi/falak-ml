@@ -163,12 +163,8 @@ def read_dates(values: pd.Series, day_first: bool | None = None) -> pd.Series:
     else:
         if day_first is None:
             day_first = _messy_text.day_first(values)
-        dates = pd.to_datetime(
-            plain_text(values),
-            errors="coerce",
-            format="mixed",
-            dayfirst=day_first,
-            utc=True,
+        dates = _text_style.to_dates(
+            plain_text(values), day_first, errors="coerce", utc=True
         )
         dates = _messy_text.near(dates)
     if dates.dt.tz is not None:

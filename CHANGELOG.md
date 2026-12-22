@@ -204,6 +204,8 @@
 - Automatic mode forecasts new opening days right up to a year after a shop
   began to open on them. Until now, a shop that opened on Sundays 14 weeks ago
   got Sunday forecasts up to 80% too high.
+- With pandas 3, a table with day-first dates no longer reads `2025-12-10` in
+  new rows as October 12.
 
 ## 0.7.0
 

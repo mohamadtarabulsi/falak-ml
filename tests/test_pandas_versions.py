@@ -19,6 +19,7 @@ from falak_ml.checks import _score_checks
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _text_style
 from falak_ml.forecast import _trial_settings
 from falak_ml.forecast import _tuning_study
 from falak_ml.forecast import published
@@ -198,3 +199,16 @@ def test_a_stored_search_recognizes_its_data_after_an_upgrade():
     rows = pd.DataFrame({"unique_id": ["a", "b"], "ds": _DAYS[:2], "y": 1.0})
     signature = _tuning_study._signature(rows, (), None)
     assert signature.startswith("807b86cc21400918")
+
+
+@pytest.mark.parametrize("first", [False, True])
+def test_after_a_year_comes_the_month(first):
+    """pandas 3 reads the first of them as October 12 with dayfirst=True."""
+    text = pd.Series(
+        ["2025-12-10", "13/11/2025", "2025/12/10 08:30", None], [3, 3, 5, 7]
+    )
+    found = _text_style.to_dates(text, first)
+    assert found.index.tolist() == [3, 3, 5, 7] and found.isna().iat[3]
+    days = found.dt.strftime("%m-%d").tolist()[:3]
+    assert days == ["12-10", "11-13", "12-10"]
+    assert _text_style.to_dates(text[1:2], first).dt.day.item() == 13

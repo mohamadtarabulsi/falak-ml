@@ -73,3 +73,32 @@ def day_first(dates: pd.DataFrame) -> bool | None:
         return True
     first, second = (dates[name].gt(12).sum() for name in ("first", "second"))
     return None if first == second else bool(first > second)
+
+
+def to_dates(values: pd.Series, first: bool, **options) -> pd.Series:
+    """Reads dates that are written in several ways.
+
+    With dayfirst=True, pandas 3 reads 2025-12-10 as October 12. After a year
+    comes the month, however the other dates are written.
+
+    Args:
+        values: Dates as text.
+        first: Whether the day comes first in dates such as 05/04/2025.
+        **options: More settings of pandas.to_datetime.
+    """
+    if not first:
+        return pd.to_datetime(values, format="mixed", **options)
+    year = values.astype(str).str.match(r"\s*\d{4}\D")
+    if not year.any():
+        return pd.to_datetime(values, format="mixed", dayfirst=True, **options)
+    places = pd.Series(range(len(values)))
+    text = values.set_axis(places)
+    parts = [
+        pd.to_datetime(part, format="mixed", dayfirst=day, **options)
+        for part, day in (
+            (text[year.to_numpy()], False),
+            (text[~year.to_numpy()], True),
+        )
+        if len(part)
+    ]
+    return pd.concat(parts).loc[places].set_axis(values.index)

@@ -16,7 +16,9 @@ def _table(**series):
         pd.DataFrame(
             {
                 "unique_id": name,
-                "ds": pd.date_range("2024-01-01", periods=len(values)),
+                "ds": pd.date_range(
+                    "2024-01-01", periods=len(values), unit="ns"
+                ),
                 "y": values,
             }
         )

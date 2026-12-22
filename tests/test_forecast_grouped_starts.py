@@ -16,7 +16,7 @@ _GROUPS = [
         {1: [lt.RollingMean(4, min_samples=1)]}, partition_by=["promo"]
     ),
 ]
-_DATES = pd.date_range("2025-01-01", periods=30)
+_DATES = pd.date_range("2025-01-01", periods=30, unit="ns")
 
 
 def _stores(starts=(11, 0, 6, 0)):
