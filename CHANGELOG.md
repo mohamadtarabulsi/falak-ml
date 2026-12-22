@@ -245,6 +245,101 @@
   it stopped with an error.
 - `StaggeredPredictor.fit_quantiles` compares models of ranges for series that
   end on different dates. Each series is forecast from its own last value.
+- A table with two rows for one date now says which series and date, and how to
+  keep one row.
+- Keep [every version of a corrected figure](docs/published-data.md). Past
+  forecasts use the version that was public on their day, for sales and for
+  inputs such as weather forecasts.
+- Figures that arrive after the forecast starts are named, with the functions
+  that can wait for them.
+- Falak warns when publication times leave fewer than one in ten past dates to
+  learn from, and says why.
+- `Predictor(sample_weight=...)` trains the Poisson, hurdle and negative
+  binomial models with weights. An error names each candidate that takes none.
+- `fit_quantiles` applies `sample_weight` and `known_by_horizon` to count
+  models, including `preset="counts"`.
+- Count models in `Predictor` accept series that start on different dates.
+- `known_by_horizon` errors name the lead, column, empty cell or recursive model
+  at fault, and say why a lead has no training rows.
+- `Predictor(known_by_horizon=...)` works with the direct and stacked Poisson,
+  hurdle and negative binomial models.
+- [Leak warnings](docs/input-leaks.md) now cover your own functions of the date,
+  and also appear in `run` and `backtest`.
+- A [Predictor](docs/predictor.md) keeps the coefficients of a model with [date
+  features](docs/encoders.md) or target transforms after `update`, as it does
+  for other models. Call `refit_full` to train again. Forecasts after `update`
+  can differ from before, and so can the first ones when series start on
+  different dates.
+- The message about [missing columns](docs/forecasting.md) shows the columns the
+  table has and how to name them.
+- Correct what the [encoder](docs/encoders.md) and [target
+  step](docs/target-steps.md) guides say about saving. Models with your own
+  functions can be saved and need `trusted=True` when opened.
+- [`clean_data`](docs/cleaning.md) reads midnights in a local time zone as
+  calendar days, also across a clock change.
+- [`Predictor.update`](docs/predictor.md) names the first date it needs and the
+  one it got, and points to `predict_panel` for a complete table.
+- A [target transformer](docs/target-steps.md) without a correct inverse is
+  refused on every route, also when all series share it. Before, a shared one
+  returned forecasts in the wrong unit.
+- Messages about [columns that are not numbers](docs/regression.md) show the
+  first wrong cell or count the blank ones. The guide fills blanks and encodes
+  labels on each split.
+- [Planned inputs](docs/input.md) may hold True and False. They count as 1 and
+  0, also in static inputs, past inputs and training weights.
+- Scaling a panel with `fit_component_transform` is about 35 times faster when
+  its series are released on the same days.
+- `Components.map` runs NumPy functions such as `np.log` on all values at once.
+- Arithmetic on `Components` reads the frequency from the dates when only one
+  side has release times.
+- Use `-`, `abs`, `**`, `round` and `==` on `Components`.
+- Printing `Components` shows its dates, names and what it carries.
+- Slice `Components` with brackets: `c[3:9]`, `c["2025-01-01":"2025-03-31"]`,
+  `c[["north", "south"]]`. A date without a time means midnight.
+- `Components.align` takes any number of series.
+- `Components.rename` and `Components.drop` keep release times and fixed
+  attributes.
+- Errors from `Components` name the series, the date and the fix.
+- Rolling and expanding `std`, `var`, `skew`, `kurtosis`, `median` and
+  `quantile` no longer slow down with the length of the window.
+- A [table of Darts `TimeSeries` operations](docs/migration.md) and their names
+  in Falak.
+- `target_transforms` of `fit_polars` takes a plain lag such as `7` for a
+  difference.
+- `differences="auto"` picks one first or one seasonal difference by which
+  carries forward best. The scaled error fell from 1.00 to 0.94 over 21 test
+  cases, and from 1.06 to 0.98 over six groups of other real series.
+- Target transforms fit about twice as fast on panels of thousands of series.
+- Box-Cox powers are chosen between 0 and 2, and forecasts below the range of
+  the power become zero instead of an error.
+- Errors from target transforms name the series, the value and the rows needed.
+- `run.blend()` on Polars panels shares weights between series until each has
+  shown its own. Pass `by=["unique_id", "horizon"]` for the separate weights
+  that were the default before.
+- Errors about label columns of a Polars panel name the column, series and date.
+  Columns of true and false count as labels.
+- Blending many series is about ten times faster with the same weights when they
+  are ranked by MAE, RMSE or sMAPE without lead weights.
+- Intervals of a Polars blend also learn from the scaled errors of the other
+  series, so they exist after three windows and are narrower. Pass
+  `by=["unique_id", "horizon"]` to use only each series' own errors.
+- A saved Polars model gives exactly the same forecasts after it is opened, also
+  with rolling features and `scale=True`.
+- A Polars feature with a reserved or repeated name is named in the error, with
+  the reason.
+- `recalibrate` and `transfer` name the series and date that stop them.
+- If a plan was published too late to train on, the error says how long before
+  each date it must be published.
+- If a series starts too late for a Polars forecast, the error names it, the
+  feature it lacks and the date.
+- Tables read with pandas' `dtype_backend="pyarrow"` work in the forecast
+  functions, `auto` and `can_predict`.
+- Fixed `DelayedPredictor.update` with a CSV file.
+- Errors about release times name the series and date, and errors about `known`
+  quote the name that can't be used. A date in another format is quoted with a
+  pointer to `clean_data`.
+- A [plan for known features](docs/future.md) may be longer than the forecast.
+  Rows after the last forecast date of a series are ignored.
 
 ## 0.6.0
 

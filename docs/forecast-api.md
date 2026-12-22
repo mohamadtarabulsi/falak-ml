@@ -22,7 +22,7 @@ See the [end-to-end example](predictor.md) for the training, evaluation, predict
 | --- | --- |
 | [`calibration_predictions`](../src/falak_ml/forecast/_predictor_reports.py#L167) | Returns held-out forecasts and outcomes after blend selection. |
 | [`candidates`](../src/falak_ml/forecast/predictor.py#L158) | Builds fresh recipes for the requested history without fitting. |
-| [`check_inputs`](../src/falak_ml/forecast/_predictor_checks.py#L19) | Finds known and past inputs that hold answers from the future. |
+| [`check_inputs`](../src/falak_ml/forecast/_predictor_checks.py#L20) | Finds known and past inputs that hold answers from the future. |
 | [`choice`](../src/falak_ml/forecast/_predictor_reports.py#L97) | Explains the weights. Print it to read the reason. |
 | [`compare_no_change`](../src/falak_ml/forecast/_predictor_reports.py#L128) | Tests whether any model beats repeating the last released value. |
 | [`ended_series`](../src/falak_ml/forecast/_predictor_reports.py#L80) | Lists the series kept by keep_ended and the windows they reached. |
@@ -60,7 +60,7 @@ See the [end-to-end example](predictor.md) for the training, evaluation, predict
 | [`short_series`](../src/falak_ml/forecast/_predictor_reports.py#L71) | Lists the series below min_history and how each model treats them. |
 | [`transfer`](../src/falak_ml/forecast/_predictor_updates.py#L23) | Returns a predictor for unseen IDs without refitting the models. |
 | [`transfer_intervals`](../src/falak_ml/forecast/_predictor_ranges.py#L21) | Returns intervals on new IDs without changing the current fit. |
-| [`trust_report`](../src/falak_ml/forecast/_predictor_checks.py#L41) | Checks the deployed blend for leaks, luck and bad ranges. |
+| [`trust_report`](../src/falak_ml/forecast/_predictor_checks.py#L44) | Checks the deployed blend for leaks, luck and bad ranges. |
 | [`update`](../src/falak_ml/forecast/_predictor_updates.py#L40) | Advances all lag states with contiguous releases from every ID. |
 | [`validation_predictions`](../src/falak_ml/forecast/_predictor_reports.py#L163) | Returns the observed validation rows with per-origin forecasts. |
 | [`weights`](../src/falak_ml/forecast/_predictor_reports.py#L90) | Returns the validation blend, including zero-weight members. |

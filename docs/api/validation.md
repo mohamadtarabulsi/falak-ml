@@ -122,7 +122,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`experiments.verify`](../../src/falak_ml/experiments.py#L226) | Refits every fold and requires an exact replay of a saved evaluation. |
 | [`experiments.compare`](../../src/falak_ml/experiments.py#L269) | Compares two saved evaluations without fitting any models. |
 | [`forecasting.DailySeries`](../../src/falak_ml/forecasting.py#L27) | Labeled forecasts ordered by decision time, then series identifier. |
-| [`forecasting.daily_series`](../../src/falak_ml/forecasting.py#L219) | Constructs labeled forecasts at midnight UTC using known lag values. |
+| [`forecasting.daily_series`](../../src/falak_ml/forecasting.py#L224) | Constructs labeled forecasts at midnight UTC using known lag values. |
 | [`leaderboard.Entry`](../../src/falak_ml/leaderboard.py#L15) | One candidate scored on held-out observations. |
 | [`leaderboard.evaluate`](../../src/falak_ml/leaderboard.py#L45) | Fits each estimator on the same expanding windows and ranks by loss. |
 | [`selection.Selection`](../../src/falak_ml/selection.py#L19) | Records the inner validation results for one decision to refit. |

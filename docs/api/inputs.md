@@ -15,27 +15,27 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`check_seasonality`](../../src/falak_ml/forecast/seasonality.py#L59) | Screens positive local autocorrelation peaks for a recurring period. |
 | [`clean_data`](../../src/falak_ml/forecast/cleaning.py#L96) | Repairs near-certain faults in a history and reports the doubtful ones. |
 | [`CleanData`](../../src/falak_ml/forecast/cleaning.py#L26) | A repaired history with a record of each change. |
-| [`component_math`](../../src/falak_ml/forecast/_component_math.py#L102) | Combine two labeled arrays or a labeled array and a constant. |
+| [`component_math`](../../src/falak_ml/forecast/_component_math.py#L165) | Combine two labeled arrays or a labeled array and a constant. |
 | [`ComponentHierarchy`](../../src/falak_ml/forecast/component_hierarchy.py#L110) | Stores a single source of truth for all totals in a grouped panel. |
 | [`ComponentPipeline`](../../src/falak_ml/forecast/component_pipeline.py#L103) | A sequence of reversible transforms fitted as of one issue time. |
 | [`Components`](../../src/falak_ml/forecast/components.py#L120) | Dense, aligned observations or draws with named series and UTC dates. |
-| [`ComponentTransform`](../../src/falak_ml/forecast/component_transform.py#L124) | Fitted transformation of named components, reusable on new paths. |
+| [`ComponentTransform`](../../src/falak_ml/forecast/component_transform.py#L153) | Fitted transformation of named components, reusable on new paths. |
 | [`covariate_regression`](../../src/falak_ml/forecast/covariate_lags.py#L320) | Builds a pooled direct regression with per-input signed offsets. |
 | [`date_scores`](../../src/falak_ml/forecast/dates.py#L41) | Returns losses keyed by model, series, origin, target date and lead. |
-| [`difference_orders`](../../src/falak_ml/forecast/differencing.py#L118) | Inspects the differences selected for each training series. |
+| [`difference_orders`](../../src/falak_ml/forecast/differencing.py#L146) | Inspects the differences selected for each training series. |
 | [`dtw`](../../src/falak_ml/forecast/dtw.py#L233) | Aligns two ordered series with the minimum sum of local costs. |
 | [`dtw_distance`](../../src/falak_ml/forecast/dtw.py#L266) | Computes the same minimum total as dtw without retaining a path. |
 | [`event_features`](../../src/falak_ml/forecast/events.py#L155) | Builds shared binary indicators for published local event dates. |
 | [`fast_dtw`](../../src/falak_ml/forecast/fast_dtw.py#L62) | Approximates a minimum-cost alignment with a multigrid search. |
 | [`FilterResult`](../../src/falak_ml/forecast/filtering.py#L19) | Estimates at the dates and in the component order supplied. |
 | [`fit_component_pipeline`](../../src/falak_ml/forecast/component_pipeline.py#L185) | Fits ordered transforms and differencing lags on released paths. |
-| [`fit_component_transform`](../../src/falak_ml/forecast/component_transform.py#L230) | Fits a reversible transformation using only pre-origin releases. |
+| [`fit_component_transform`](../../src/falak_ml/forecast/component_transform.py#L264) | Fits a reversible transformation using only pre-origin releases. |
 | [`fit_kalman_noise`](../../src/falak_ml/forecast/filtering.py#L242) | Fits process and diagonal measurement covariances by Gaussian EM. |
 | [`fit_series_encoder`](../../src/falak_ml/forecast/series_encoders.py#L162) | Fit each series with its own position origin and scaling statistics. |
-| [`fit_static_encoder`](../../src/falak_ml/forecast/static.py#L231) | Fits numeric scaling and one-hot encoding on training IDs only. |
+| [`fit_static_encoder`](../../src/falak_ml/forecast/static.py#L232) | Fits numeric scaling and one-hot encoding on training IDs only. |
 | [`FittedEncoder`](../../src/falak_ml/forecast/encoders.py#L121) | Reusable generated features with a fixed time origin and scale. |
 | [`FittedPipeline`](../../src/falak_ml/forecast/pipeline.py#L64) | Fitted transforms for a single training window. |
-| [`future_frame`](../../src/falak_ml/forecast/future.py#L86) | Builds the next forecast dates for each series before model fitting. |
+| [`future_frame`](../../src/falak_ml/forecast/future.py#L85) | Builds the next forecast dates for each series before model fitting. |
 | [`gap_summary`](../../src/falak_ml/forecast/segments.py#L28) | Measures missing targets per series on the shared historical calendar. |
 | [`GapPanel`](../../src/falak_ml/forecast/gaps.py#L54) | Shares a filled training grid and retains only real evaluation labels. |
 | [`gaussian_process_filter`](../../src/falak_ml/forecast/filtering.py#L137) | Smooths each component independently using its full observed history. |
@@ -52,13 +52,13 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`lookup_lag_features`](../../src/falak_ml/forecast/lookup.py#L101) | Finds prior targets with the same event keys within each series. |
 | [`lookup_regression`](../../src/falak_ml/forecast/lookup.py#L239) | Creates a forecaster using released targets from matching events. |
 | [`MIDAS`](../../src/falak_ml/forecast/midas.py#L60) | Stacks higher-frequency values as separate low-frequency components. |
-| [`missing_future`](../../src/falak_ml/forecast/future.py#L161) | Returns missing forecast keys and rows with blank required features. |
+| [`missing_future`](../../src/falak_ml/forecast/future.py#L160) | Returns missing forecast keys and rows with blank required features. |
 | [`moving_average_filter`](../../src/falak_ml/forecast/filtering.py#L110) | Averages observations in a sliding row window per component. |
 | [`PanelPipeline`](../../src/falak_ml/forecast/pipeline.py#L243) | Composes transformations in order and inverts them in reverse order. |
 | [`PanelStep`](../../src/falak_ml/forecast/_pipeline_ops.py#L100) | One transformation in a PanelPipeline. |
 | [`prepare_gaps`](../../src/falak_ml/forecast/gaps.py#L219) | Fills targets from earlier observations of the same series and phase. |
-| [`prepare_history`](../../src/falak_ml/forecast/history.py#L91) | Prepares regular histories without imputing or moving releases earlier. |
-| [`PreparedHistory`](../../src/falak_ml/forecast/history.py#L19) | A checked panel and an account of series selection before fitting. |
+| [`prepare_history`](../../src/falak_ml/forecast/history.py#L92) | Prepares regular histories without imputing or moving releases earlier. |
+| [`PreparedHistory`](../../src/falak_ml/forecast/history.py#L20) | A checked panel and an account of series selection before fitting. |
 | [`read_data`](../../src/falak_ml/forecast/data.py#L45) | Loads a table and maps source column names to forecast fields. |
 | [`read_query`](../../src/falak_ml/forecast/data.py#L86) | Fetches a result set from an open database connection. |
 | [`reconcile`](../../src/falak_ml/forecast/hierarchy.py#L178) | Makes predictions at every level agree with component sums. |
@@ -66,11 +66,11 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`reconcile_bounded_samples`](../../src/falak_ml/forecast/bounded.py#L220) | Reconciles each joint draw with the limits in reconcile_bounded. |
 | [`resample`](../../src/falak_ml/forecast/resampling.py#L174) | Resamples aligned observations or draws, retaining publication times. |
 | [`seasonal_period`](../../src/falak_ml/forecast/calendar_lags.py#L100) | Suggest the length of a complete reference cycle in observations. |
-| [`SequentialEncoder`](../../src/falak_ml/forecast/encoders.py#L243) | Define timestamp features for repeated forecasting. |
+| [`SequentialEncoder`](../../src/falak_ml/forecast/encoders.py#L245) | Define timestamp features for repeated forecasting. |
 | [`series_windows`](../../src/falak_ml/forecast/neural_store.py#L84) | Builds a newest-first index using the model's stride and sample cap. |
 | [`SeriesEncoder`](../../src/falak_ml/forecast/series_encoders.py#L61) | One immutable fitted calendar encoder per normalized series ID. |
 | [`split_gaps`](../../src/falak_ml/forecast/segments.py#L163) | Separates outages and interpolates bounded gaps within each segment. |
-| [`StaticEncoder`](../../src/falak_ml/forecast/static.py#L67) | Reusable transformation fitted by fit_static_encoder. |
+| [`StaticEncoder`](../../src/falak_ml/forecast/static.py#L68) | Reusable transformation fitted by fit_static_encoder. |
 | [`StepIndex`](../../src/falak_ml/forecast/step_index.py#L42) | Maps integer steps to a synthetic clock, including publication times. |
 | [`time_features`](../../src/falak_ml/forecast/time_features.py#L225) | Build calendar features for all history and future rows. |
 | [`TimeFeatures`](../../src/falak_ml/forecast/time_features.py#L23) | Prepared inputs for forecast.run or forecast.backtest. |
@@ -78,7 +78,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`to_polars`](../../src/falak_ml/forecast/data.py#L139) | Converts a forecast table to a Polars DataFrame. |
 | [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L217) | Builds a frequency from the days or bars on which a market trades. |
 | [`TradingCalendar`](../../src/falak_ml/forecast/_frequencies.py#L128) | A frequency string that lists every session of a market. |
-| [`transform`](../../src/falak_ml/forecast/transforms.py#L277) | Fits target transformations on the released history at each origin. |
+| [`transform`](../../src/falak_ml/forecast/transforms.py#L266) | Fits target transformations on the released history at each origin. |
 | [`transform_exog`](../../src/falak_ml/forecast/exogenous.py#L213) | Build lagged covariates and their earliest release times. |
 | [`window_transform`](../../src/falak_ml/forecast/window.py#L228) | Derive one series per selected component and expression. |
 | [`WindowStore`](../../src/falak_ml/forecast/neural_store.py#L25) | Zero-based random reads from an immutable snapshot of dated rows. |
@@ -102,67 +102,68 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ComponentHierarchy.top`](../../src/falak_ml/forecast/component_hierarchy.py#L141) | Returns the name of the single top-level aggregate. |
 | [`ComponentPipeline.inverse_transform`](../../src/falak_ml/forecast/component_pipeline.py#L143) | Restores the full training grid or consecutive out-of-sample paths. |
 | [`ComponentPipeline.transform_future`](../../src/falak_ml/forecast/component_pipeline.py#L131) | Transforms observations starting immediately after training. |
-| [`Components.align`](../../src/falak_ml/forecast/_component_ops.py#L155) | Matches shared time and/or component labels in left-hand order. |
-| [`Components.available_at`](../../src/falak_ml/forecast/_component_frames.py#L208) | Returns release times indexed by date with one column per ID. |
+| [`Components.align`](../../src/falak_ml/forecast/_component_ops.py#L215) | Matches shared time and/or component labels in left-hand order. |
+| [`Components.available_at`](../../src/falak_ml/forecast/_component_frames.py#L264) | Returns release times indexed by date with one column per ID. |
 | [`Components.components`](../../src/falak_ml/forecast/components.py#L178) | Returns component labels in axis order, normalized to text. |
-| [`Components.concat`](../../src/falak_ml/forecast/_component_ops.py#L195) | Joins collections along one axis, matching the rest by label. |
+| [`Components.concat`](../../src/falak_ml/forecast/_component_ops.py#L253) | Joins collections along one axis, matching the rest by label. |
 | [`Components.cumsum`](../../src/falak_ml/forecast/_component_time.py#L83) | Totals each path through each date, tracking delayed releases. |
 | [`Components.dates`](../../src/falak_ml/forecast/components.py#L173) | Returns independent time labels normalized to naive UTC. |
 | [`Components.diff`](../../src/falak_ml/forecast/_component_time.py#L92) | Differences each path n times against the row periods steps back. |
-| [`Components.drop_after`](../../src/falak_ml/forecast/_component_index.py#L132) | Drops observations after a point and by default the point itself. |
-| [`Components.drop_before`](../../src/falak_ml/forecast/_component_index.py#L142) | Drops observations before a point and by default the point itself. |
+| [`Components.drop`](../../src/falak_ml/forecast/_component_ops.py#L209) | Leaves out the named components and keeps the order of the rest. |
+| [`Components.drop_after`](../../src/falak_ml/forecast/_component_index.py#L183) | Drops observations after a point and by default the point itself. |
+| [`Components.drop_before`](../../src/falak_ml/forecast/_component_index.py#L193) | Drops observations before a point and by default the point itself. |
 | [`Components.ewm`](../../src/falak_ml/forecast/_component_time.py#L194) | Computes an exponentially weighted summary of each independent path. |
 | [`Components.expanding`](../../src/falak_ml/forecast/_component_time.py#L170) | Reduces each prefix with the same methods and options as rolling. |
 | [`Components.from_array`](../../src/falak_ml/forecast/components.py#L183) | Imports one to three named axes of finite numeric values. |
 | [`Components.from_frame`](../../src/falak_ml/forecast/components.py#L217) | Reads long rows or a MultiIndex named ds, unique_id and/or sample. |
 | [`Components.from_samples`](../../src/falak_ml/forecast/components.py#L250) | Extracts predictions for one model and one origin, without outcomes. |
-| [`Components.from_wide`](../../src/falak_ml/forecast/_component_frames.py#L236) | Reads wide values in row order with optional labeled metadata. |
+| [`Components.from_wide`](../../src/falak_ml/forecast/_component_frames.py#L292) | Reads wide values in row order with optional labeled metadata. |
 | [`Components.from_xarray`](../../src/falak_ml/forecast/components.py#L268) | Reads a DataArray with named axes and release coordinates. |
-| [`Components.get_index_at_point`](../../src/falak_ml/forecast/_component_index.py#L37) | Finds an observation by position, fraction or UTC timestamp. |
-| [`Components.get_timestamp_at_point`](../../src/falak_ml/forecast/_component_index.py#L71) | Returns the UTC date of the resolved observation. |
-| [`Components.head`](../../src/falak_ml/forecast/_component_index.py#L124) | Keeps the first observations, components or samples. |
-| [`Components.kurtosis`](../../src/falak_ml/forecast/_component_stats.py#L161) | Returns excess population kurtosis, rejecting constant inputs. |
+| [`Components.get_index_at_point`](../../src/falak_ml/forecast/_component_index.py#L88) | Finds an observation by position, fraction or UTC timestamp. |
+| [`Components.get_timestamp_at_point`](../../src/falak_ml/forecast/_component_index.py#L122) | Returns the UTC date of the resolved observation. |
+| [`Components.head`](../../src/falak_ml/forecast/_component_index.py#L175) | Keeps the first observations, components or samples. |
+| [`Components.kurtosis`](../../src/falak_ml/forecast/_component_stats.py#L171) | Returns excess population kurtosis, rejecting constant inputs. |
 | [`Components.load`](../../src/falak_ml/forecast/_component_archive.py#L260) | Reads a Components archive and validates each axis and release. |
-| [`Components.map`](../../src/falak_ml/forecast/_component_ops.py#L252) | Transforms each scalar independently while retaining all labels. |
-| [`Components.max`](../../src/falak_ml/forecast/_component_stats.py#L117) | Returns the largest entry along one axis. |
-| [`Components.mean`](../../src/falak_ml/forecast/_component_stats.py#L82) | Returns the arithmetic mean along one axis. |
-| [`Components.median`](../../src/falak_ml/forecast/_component_stats.py#L109) | Returns the midpoint of the central order statistics. |
-| [`Components.min`](../../src/falak_ml/forecast/_component_stats.py#L113) | Returns the smallest entry along one axis. |
-| [`Components.probability_above`](../../src/falak_ml/forecast/_component_stats.py#L165) | Returns the fraction of draws above a finite threshold. |
-| [`Components.quantile`](../../src/falak_ml/forecast/_component_stats.py#L98) | Returns a linearly interpolated quantile along one axis. |
+| [`Components.map`](../../src/falak_ml/forecast/_component_ops.py#L310) | Transforms each scalar independently while retaining all labels. |
+| [`Components.max`](../../src/falak_ml/forecast/_component_stats.py#L129) | Returns the largest entry along one axis. |
+| [`Components.mean`](../../src/falak_ml/forecast/_component_stats.py#L94) | Returns the arithmetic mean along one axis. |
+| [`Components.median`](../../src/falak_ml/forecast/_component_stats.py#L121) | Returns the midpoint of the central order statistics. |
+| [`Components.min`](../../src/falak_ml/forecast/_component_stats.py#L125) | Returns the smallest entry along one axis. |
+| [`Components.probability_above`](../../src/falak_ml/forecast/_component_stats.py#L175) | Returns the fraction of draws above a finite threshold. |
+| [`Components.quantile`](../../src/falak_ml/forecast/_component_stats.py#L110) | Returns a linearly interpolated quantile along one axis. |
+| [`Components.rename`](../../src/falak_ml/forecast/_component_ops.py#L183) | Gives components new labels and keeps everything else. |
 | [`Components.resample`](../../src/falak_ml/forecast/_component_resample.py#L208) | Places observations on a new UTC calendar. |
 | [`Components.rolling`](../../src/falak_ml/forecast/_component_time.py#L131) | Summarizes each path over trailing observations. |
 | [`Components.save`](../../src/falak_ml/forecast/_component_archive.py#L229) | Writes a single data-only archive in an existing directory. |
-| [`Components.select`](../../src/falak_ml/forecast/_component_ops.py#L119) | Slices an inclusive UTC range and reorders series and draws. |
+| [`Components.select`](../../src/falak_ml/forecast/_component_ops.py#L147) | Slices an inclusive UTC range and reorders series and draws. |
 | [`Components.shape`](../../src/falak_ml/forecast/components.py#L168) | Returns counts in time, component, sample order. |
 | [`Components.shift`](../../src/falak_ml/forecast/_component_time.py#L55) | Shifts calendar labels without moving publication times earlier. |
-| [`Components.skew`](../../src/falak_ml/forecast/_component_stats.py#L157) | Returns population skewness, rejecting constant inputs. |
-| [`Components.slice_n_points_after`](../../src/falak_ml/forecast/_component_index.py#L99) | Takes up to n observations on or after the resolved point. |
-| [`Components.slice_n_points_before`](../../src/falak_ml/forecast/_component_index.py#L107) | Takes up to n observations up to and including the point. |
-| [`Components.split_after`](../../src/falak_ml/forecast/_component_index.py#L95) | Splits at a position, fraction or timestamp, cutoff on the left. |
-| [`Components.split_before`](../../src/falak_ml/forecast/_component_index.py#L91) | Splits at a position, fraction or timestamp, cutoff on the right. |
-| [`Components.static`](../../src/falak_ml/forecast/_component_frames.py#L198) | Returns a copy of the fixed attributes indexed by series ID. |
-| [`Components.std`](../../src/falak_ml/forecast/_component_stats.py#L142) | Returns standard deviation with divisor axis size minus ddof. |
-| [`Components.sum`](../../src/falak_ml/forecast/_component_stats.py#L76) | Adds entries along one axis, keeping each other axis paired. |
-| [`Components.tail`](../../src/falak_ml/forecast/_component_index.py#L128) | Keeps the last observations, components or samples. |
+| [`Components.skew`](../../src/falak_ml/forecast/_component_stats.py#L167) | Returns population skewness, rejecting constant inputs. |
+| [`Components.slice_n_points_after`](../../src/falak_ml/forecast/_component_index.py#L150) | Takes up to n observations on or after the resolved point. |
+| [`Components.slice_n_points_before`](../../src/falak_ml/forecast/_component_index.py#L158) | Takes up to n observations up to and including the point. |
+| [`Components.split_after`](../../src/falak_ml/forecast/_component_index.py#L146) | Splits at a position, fraction or timestamp, cutoff on the left. |
+| [`Components.split_before`](../../src/falak_ml/forecast/_component_index.py#L142) | Splits at a position, fraction or timestamp, cutoff on the right. |
+| [`Components.static`](../../src/falak_ml/forecast/_component_frames.py#L254) | Returns a copy of the fixed attributes indexed by series ID. |
+| [`Components.std`](../../src/falak_ml/forecast/_component_stats.py#L149) | Returns standard deviation with divisor axis size minus ddof. |
+| [`Components.sum`](../../src/falak_ml/forecast/_component_stats.py#L88) | Adds entries along one axis, keeping each other axis paired. |
+| [`Components.tail`](../../src/falak_ml/forecast/_component_index.py#L179) | Keeps the last observations, components or samples. |
 | [`Components.to_array`](../../src/falak_ml/forecast/components.py#L298) | Copies values into requested axis order, dropping only singletons. |
 | [`Components.to_frame`](../../src/falak_ml/forecast/components.py#L310) | Exports long y rows, omitting the sample key for one draw. |
 | [`Components.to_panel`](../../src/falak_ml/forecast/components.py#L342) | Checks a regular, single-valued observation grid for fitting. |
 | [`Components.to_samples`](../../src/falak_ml/forecast/components.py#L348) | Builds forecast rows with a single origin and consecutive leads. |
-| [`Components.to_wide`](../../src/falak_ml/forecast/_component_frames.py#L219) | Exports values, with a sample column level for multiple draws. |
+| [`Components.to_wide`](../../src/falak_ml/forecast/_component_frames.py#L275) | Exports values, with a sample column level for multiple draws. |
 | [`Components.to_xarray`](../../src/falak_ml/forecast/components.py#L328) | Exports a copy as a DataArray including all three coordinates. |
-| [`Components.var`](../../src/falak_ml/forecast/_component_stats.py#L138) | Returns variance with divisor axis size minus ddof. |
-| [`Components.with_values`](../../src/falak_ml/forecast/_component_ops.py#L239) | Replaces values in canonical order while retaining every label. |
-| [`ComponentTransform.components`](../../src/falak_ml/forecast/component_transform.py#L132) | Returns selected labels in fitted column order. |
-| [`ComponentTransform.inverse_samples`](../../src/falak_ml/forecast/component_transform.py#L168) | Restores aligned path forecasts without losing sample identities. |
-| [`ComponentTransform.inverse_transform`](../../src/falak_ml/forecast/component_transform.py#L164) | Restores original units, retaining conservative release times. |
-| [`ComponentTransform.summary`](../../src/falak_ml/forecast/component_transform.py#L137) | Returns training draw counts and last release by label. |
-| [`ComponentTransform.transform`](../../src/falak_ml/forecast/component_transform.py#L160) | Applies the frozen fit to observations or sample paths by label. |
+| [`Components.var`](../../src/falak_ml/forecast/_component_stats.py#L145) | Returns variance with divisor axis size minus ddof. |
+| [`Components.with_values`](../../src/falak_ml/forecast/_component_ops.py#L297) | Replaces values in canonical order while retaining every label. |
+| [`ComponentTransform.inverse_samples`](../../src/falak_ml/forecast/component_transform.py#L202) | Restores aligned path forecasts without losing sample identities. |
+| [`ComponentTransform.inverse_transform`](../../src/falak_ml/forecast/component_transform.py#L198) | Restores original units, retaining conservative release times. |
+| [`ComponentTransform.summary`](../../src/falak_ml/forecast/component_transform.py#L168) | Returns training draw counts and last release by label. |
+| [`ComponentTransform.transform`](../../src/falak_ml/forecast/component_transform.py#L194) | Applies the frozen fit to observations or sample paths by label. |
 | [`FilterResult.interval`](../../src/falak_ml/forecast/filtering.py#L35) | Returns lower and upper pointwise Gaussian signal limits. |
-| [`FittedEncoder.future`](../../src/falak_ml/forecast/encoders.py#L192) | Encode a future grid, including any required publication bridge. |
-| [`FittedEncoder.load`](../../src/falak_ml/forecast/encoders.py#L150) | Restore a built-in encoder without reading its training rows. |
-| [`FittedEncoder.save`](../../src/falak_ml/forecast/encoders.py#L138) | Save fitted built-in features and their release cutoff as JSON. |
-| [`FittedEncoder.transform`](../../src/falak_ml/forecast/encoders.py#L164) | Append features to the supplied rows, retaining IDs and metadata. |
+| [`FittedEncoder.future`](../../src/falak_ml/forecast/encoders.py#L194) | Encode a future grid, including any required publication bridge. |
+| [`FittedEncoder.load`](../../src/falak_ml/forecast/encoders.py#L152) | Restore a built-in encoder without reading its training rows. |
+| [`FittedEncoder.save`](../../src/falak_ml/forecast/encoders.py#L138) | Save fitted features and their release cutoff. |
+| [`FittedEncoder.transform`](../../src/falak_ml/forecast/encoders.py#L166) | Append features to the supplied rows, retaining IDs and metadata. |
 | [`FittedPipeline.fit_regression`](../../src/falak_ml/forecast/pipeline.py#L88) | Returns a new pipeline with a regressor fitted on transformed rows. |
 | [`FittedPipeline.inverse_predictions`](../../src/falak_ml/forecast/pipeline.py#L203) | Restores the prediction column, preserving quantile or sample IDs. |
 | [`FittedPipeline.inverse_transform`](../../src/falak_ml/forecast/pipeline.py#L196) | Restores all configured columns, requiring invertible steps. |
@@ -172,31 +173,31 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedPipeline.training`](../../src/falak_ml/forecast/pipeline.py#L81) | Returns the transformed history with publication metadata. |
 | [`FittedPipeline.transform`](../../src/falak_ml/forecast/pipeline.py#L175) | Transforms all configured columns without refitting or filtering. |
 | [`FittedPipeline.transform_future`](../../src/falak_ml/forecast/pipeline.py#L182) | Transforms future features known strictly before the fit origin. |
-| [`GapPanel.all_rows`](../../src/falak_ml/forecast/panel.py#L161) | Return a copy of all observations and any future covariate rows. |
+| [`GapPanel.all_rows`](../../src/falak_ml/forecast/panel.py#L156) | Return a copy of all observations and any future covariate rows. |
 | [`GapPanel.backtest`](../../src/falak_ml/forecast/gaps.py#L163) | Scores only real outcomes with the options of forecast.backtest. |
 | [`GapPanel.filled`](../../src/falak_ml/forecast/gaps.py#L65) | Returns a separate audit table of replacements and their donors. |
 | [`GapPanel.frame`](../../src/falak_ml/forecast/gaps.py#L70) | Returns only observed targets on the retained calendar. |
 | [`GapPanel.predict`](../../src/falak_ml/forecast/gaps.py#L195) | Forecasts the next horizon without requiring historical scores. |
 | [`GapPanel.run`](../../src/falak_ml/forecast/gaps.py#L123) | Compares forecasts on observed outcomes and predicts the next dates. |
-| [`GapPanel.window`](../../src/falak_ml/forecast/panel.py#L176) | Returns training rows and the prediction grid as of origin. |
+| [`GapPanel.window`](../../src/falak_ml/forecast/panel.py#L171) | Returns training rows and the prediction grid as of origin. |
 | [`MIDAS.inverse_transform`](../../src/falak_ml/forecast/midas.py#L127) | Rebuilds the higher-frequency series from complete slot groups. |
 | [`MIDAS.ratio`](../../src/falak_ml/forecast/midas.py#L98) | Returns the exact count of high-frequency slots per period. |
 | [`MIDAS.transform`](../../src/falak_ml/forecast/midas.py#L103) | Stacks values and publication times in slot-major component order. |
 | [`PanelPipeline.fit`](../../src/falak_ml/forecast/pipeline.py#L259) | Fits a fresh pipeline on a common published training prefix. |
 | [`PanelPipeline.wrap`](../../src/falak_ml/forecast/pipeline.py#L296) | Fits anew per forecast call and returns predictions in input units. |
 | [`PanelStep.build`](../../src/falak_ml/forecast/_pipeline_ops.py#L136) | Constructs an independent, unfitted transformer. |
-| [`SequentialEncoder.fit`](../../src/falak_ml/forecast/encoders.py#L265) | Fit generated features on a panel of published observations. |
-| [`SequentialEncoder.wrap`](../../src/falak_ml/forecast/encoders.py#L336) | Fit at every origin in run or backtest, then call the given model. |
+| [`SequentialEncoder.fit`](../../src/falak_ml/forecast/encoders.py#L279) | Fit generated features on a panel of published observations. |
+| [`SequentialEncoder.wrap`](../../src/falak_ml/forecast/encoders.py#L342) | Fit at every origin in run or backtest, then call the given model. |
 | [`SeriesEncoder.columns`](../../src/falak_ml/forecast/series_encoders.py#L95) | Shared generated names in feature order. |
 | [`SeriesEncoder.future`](../../src/falak_ml/forecast/series_encoders.py#L154) | Append features to a future grid for any subset of trained IDs. |
 | [`SeriesEncoder.load`](../../src/falak_ml/forecast/series_encoders.py#L108) | Restore an archive without executing user functions. |
 | [`SeriesEncoder.save`](../../src/falak_ml/forecast/series_encoders.py#L100) | Write built-in feature definitions and per-ID numeric state. |
 | [`SeriesEncoder.transform`](../../src/falak_ml/forecast/series_encoders.py#L122) | Use the fitted ID-specific features, preserving input row order. |
-| [`StaticEncoder.categories`](../../src/falak_ml/forecast/static.py#L86) | Returns each field's labels in one-hot column order. |
-| [`StaticEncoder.inverse_transform`](../../src/falak_ml/forecast/static.py#L146) | Recovers source attributes and removes the generated columns. |
-| [`StaticEncoder.load`](../../src/falak_ml/forecast/static.py#L212) | Rebuilds a fitted encoder from a previously saved JSON archive. |
-| [`StaticEncoder.save`](../../src/falak_ml/forecast/static.py#L201) | Saves settings and one training attribute row per ID in JSON. |
-| [`StaticEncoder.transform`](../../src/falak_ml/forecast/static.py#L118) | Appends fixed numeric features to history or an unlabeled panel. |
+| [`StaticEncoder.categories`](../../src/falak_ml/forecast/static.py#L87) | Returns each field's labels in one-hot column order. |
+| [`StaticEncoder.inverse_transform`](../../src/falak_ml/forecast/static.py#L147) | Recovers source attributes and removes the generated columns. |
+| [`StaticEncoder.load`](../../src/falak_ml/forecast/static.py#L213) | Rebuilds a fitted encoder from a previously saved JSON archive. |
+| [`StaticEncoder.save`](../../src/falak_ml/forecast/static.py#L202) | Saves settings and one training attribute row per ID in JSON. |
+| [`StaticEncoder.transform`](../../src/falak_ml/forecast/static.py#L119) | Appends fixed numeric features to history or an unlabeled panel. |
 | [`StepIndex.decode`](../../src/falak_ml/forecast/step_index.py#L162) | Reverses encode, including new forecast dates on the same grid. |
 | [`StepIndex.encode`](../../src/falak_ml/forecast/step_index.py#L145) | Returns a copy with integer labels replaced by exact timestamps. |
 | [`StepIndex.freq`](../../src/falak_ml/forecast/step_index.py#L70) | Returns the frequency string to use with the encoded data. |

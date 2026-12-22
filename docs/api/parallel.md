@@ -10,7 +10,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`auto_polars`](../../src/falak_ml/forecast/polars_auto.py#L16) | Select and refit a native Polars regression on rolling forecasts. |
 | [`calibrate_polars`](../../src/falak_ml/forecast/polars_calibration.py#L30) | Fit a forecast and retain released errors from disjoint end windows. |
 | [`CalibratedPolars`](../../src/falak_ml/forecast/polars_calibration.py#L245) | Point forecasts with fixed, release-checked calibration evidence. |
-| [`categorical_polars_cv`](../../src/falak_ml/forecast/polars_categories.py#L232) | Evaluate categorical models with a fresh vocabulary at every refit. |
+| [`categorical_polars_cv`](../../src/falak_ml/forecast/polars_categories.py#L233) | Evaluate categorical models with a fresh vocabulary at every refit. |
 | [`CategoricalPolars`](../../src/falak_ml/forecast/polars_categories.py#L38) | Polars estimator state and a fixed categorical input schema. |
 | [`distributed_backtest`](../../src/falak_ml/forecast/distributed_cv.py#L151) | Evaluates global Dask models on the same windows as backtest. |
 | [`distributed_backtest_frame`](../../src/falak_ml/forecast/distributed_frame_cv.py#L127) | Backtests pooled models directly on a partitioned Dask DataFrame. |
@@ -40,7 +40,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`partitioned_lag_features`](../../src/falak_ml/forecast/partitioned.py#L248) | Compute lags using only dates that match the target row's labels. |
 | [`polars_cv`](../../src/falak_ml/forecast/polars_cv.py#L155) | Run rolling-origin forecasts on historical observations. |
 | [`polars_features`](../../src/falak_ml/forecast/columnar.py#L24) | Calculate grouped features from strictly earlier published labels. |
-| [`polars_run`](../../src/falak_ml/forecast/polars_run.py#L105) | Backtest panel regressions and refit at the next timestamp. |
+| [`polars_run`](../../src/falak_ml/forecast/polars_run.py#L109) | Backtest panel regressions and refit at the next timestamp. |
 | [`PolarsBacktest`](../../src/falak_ml/forecast/polars_cv.py#L37) | Rolling forecasts and in-sample estimates for each distinct fit. |
 | [`PolarsBoostingCV`](../../src/falak_ml/forecast/polars_boosting.py#L33) | A final refit and the out-of-time evidence used to choose its length. |
 | [`PolarsFitted`](../../src/falak_ml/forecast/polars_fitted.py#L74) | Fixed-weight panel models with updatable Polars histories. |
@@ -155,7 +155,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PolarsFitted.transfer`](../../src/falak_ml/forecast/polars_fitted.py#L153) | Reuse weights on new IDs with full history and a valid origin. |
 | [`PolarsFitted.update`](../../src/falak_ml/forecast/polars_fitted.py#L308) | Advance all series in place without changing fitted estimators. |
 | [`PolarsRun.blend`](../../src/falak_ml/forecast/polars_run.py#L68) | Learn weights from earlier releases with the run's ranking policy. |
-| [`PolarsRun.load_blend`](../../src/falak_ml/forecast/_polars_categories_blend.py#L161) | Restore a saved Polars ensemble for prediction or further updates. |
+| [`PolarsRun.load_blend`](../../src/falak_ml/forecast/_polars_categories_blend.py#L165) | Restore a saved Polars ensemble for prediction or further updates. |
 | [`PolarsTuningResult.best_params`](../../src/falak_ml/forecast/polars_tuning.py#L85) | Return the winning trial parameters, empty for a static lineup. |
 | [`PolarsTuningResult.calibrate`](../../src/falak_ml/forecast/polars_tuning.py#L90) | Pair the final fit with held-out errors without new training. |
 | [`PolarsWindow.apply`](../../src/falak_ml/forecast/polars_windows.py#L56) | Reject invalid scalars before constructing the estimator input. |
