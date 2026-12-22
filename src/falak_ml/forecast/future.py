@@ -79,9 +79,7 @@ def _plan(history, horizon, freq, columns) -> _Plan:
     keys = _grid(labels, horizon, freq)
     embedded = source.loc[~observed].drop(columns="y")
     embedded[_KEYS] = frame.loc[~observed, _KEYS]
-    last = keys.groupby("unique_id")["ds"].max()
-    keep = embedded["ds"] <= embedded["unique_id"].map(last)
-    return _Plan(keys, embedded.loc[keep])
+    return _Plan(keys, embedded)
 
 
 def future_frame(
@@ -173,8 +171,8 @@ def missing_future(
 
     Args:
         history: Same as future_frame. Historical feature checks occur at fit.
-        future: Optional separate source without y, restricted to forecast
-            dates. If omitted, inspect blank-y rows in history up to horizon.
+        future: Optional separate source without y. If omitted, inspect the
+            blank-y rows in history. Rows after the horizon are ignored.
         horizon: Positive number of forecast dates per ID.
         freq: Positive pandas frequency. Defaults to the panel frequency or D.
         columns: Source-to-standard name mapping for unprepared history.
@@ -204,12 +202,14 @@ def missing_future(
     if len(rows) == 0:
         return plan.keys
     normalized = _normalize(rows.assign(y=0.0), ())
+    later = _row_errors.later(normalized, plan.keys)
     required = pd.MultiIndex.from_frame(plan.keys)
-    supplied = pd.MultiIndex.from_frame(normalized[_KEYS])
+    supplied = pd.MultiIndex.from_frame(normalized.loc[~later, _KEYS])
     if supplied.has_duplicates or not supplied.isin(required).all():
         raise _row_errors.mismatch(
             normalized, plan.keys, "forecast.future_frame"
         )
-    complete = _complete(rows.assign(**normalized[_KEYS]), plan.keys, names)
+    rows = rows.assign(**normalized[_KEYS]).loc[~later]
+    complete = _complete(rows, plan.keys, names)
     missing = ~required.isin(supplied[complete])
     return plan.keys.loc[missing].reset_index(drop=True)

@@ -308,8 +308,7 @@ class State:
         )
         if values is None or (future is None and values.is_empty()):
             raise _row_errors.absent(known, appended=True)
-        if not values.select(_KEYS).equals(grid.select(_KEYS)):
-            raise _polars_errors.mismatch(values, grid)
+        values = polars_alignment.on_grid(values, grid)
         grid = plan.mask(grid.hstack(values.select(*known, "known_at")))
         _polars_errors.complete(grid, known)
         ignored = [lead for lead, names in plan.known_by_horizon if not names]

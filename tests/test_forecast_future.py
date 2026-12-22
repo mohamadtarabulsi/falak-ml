@@ -193,7 +193,7 @@ def test_empty_and_sparse():
         ({"promo": "nan"}, "finite"),
         ({"known_at": "tomorrow"}, "timestamp"),
         ({"y": 1}, "without y"),
-        ({"ds": "2025-02-11"}, "1 day later than needed"),
+        ({"ds": "2025-02-09"}, "1 day earlier than needed"),
         ({"unique_id": "B"}, "No forecast for series B"),
     ],
 )

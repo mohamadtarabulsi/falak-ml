@@ -161,14 +161,19 @@ def test_missing_future_messages(case):
     """The check before training explains the same mistakes."""
     history, plan = _data()
     rows, parts = _wrong(plan)[case]
+    options = {"horizon": 3, "known": ["promo"]}
+    if case == "one day late":
+        # Rows after the forecast don't count, which leaves the first date.
+        keys = forecast.missing_future(history, rows, **options)
+        assert keys["unique_id"].tolist() == ["01", "02", "03", "04"]
+        assert keys["ds"].eq(_FIRST).all()
+        return
     if case in ("missing", "missing store", "blank", "no release"):
-        keys = forecast.missing_future(
-            history, rows, horizon=3, known=["promo"]
-        )
+        keys = forecast.missing_future(history, rows, **options)
         assert _row_errors.rows(keys) in parts[-1].replace(".", " ")
         return
     with pytest.raises(ValueError) as caught:
-        forecast.missing_future(history, rows, horizon=3, known=["promo"])
+        forecast.missing_future(history, rows, **options)
     for part in parts:
         assert part in str(caught.value)
 
@@ -343,12 +348,14 @@ def test_series_with_different_ends():
     """The range of dates belongs to the named series."""
     history, plan = _data()
     history = history[~_at(history, "02", -1)]
+    early = plan[_at(plan, "02", 0)].assign(ds=pd.Timestamp("2025-02-08"))
+    plan = pd.concat([plan, early])
     options = {"horizon": 3, "known": ["promo"]}
     with pytest.raises(ValueError) as caught:
         forecast.predict_staggered(history, future=plan, **options)
     assert str(caught.value) == (
         "Expected exactly one row per future ID and date. Not a forecast "
-        "date: 02 on 2025-02-12. The forecast of 02 runs from 2025-02-09 to "
+        "date: 02 on 2025-02-08. The forecast of 02 runs from 2025-02-09 to "
         "2025-02-11. No row for 02 on 2025-02-09. forecast.future_frame "
         "returns exactly the rows needed."
     )

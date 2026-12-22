@@ -9,6 +9,7 @@ import pandas as pd
 
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _plan_rows
 from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _sample_weights
 from falak_ml.forecast import data as inputs
@@ -139,6 +140,7 @@ class Schema:
         source = inputs.read_data(data).reset_index(drop=True)
         if "y" in source:
             raise ValueError("Expected distinct future columns without y")
+        source = _plan_rows.needed(source, expected)
         if source.empty:
             raise _row_errors.mismatch(expected[:0], expected)
         if self.known_by_horizon:
@@ -161,7 +163,8 @@ class Schema:
         if source.empty:
             return expected
         frame = _normalize(source.assign(y=0.0), ())
-        supplied = pd.MultiIndex.from_frame(frame[_KEYS])
+        later = _row_errors.later(frame, expected)
+        supplied = pd.MultiIndex.from_frame(frame.loc[~later, _KEYS])
         required = pd.MultiIndex.from_frame(expected)
         if not supplied.is_unique or not supplied.isin(required).all():
             raise _row_errors.mismatch(frame, expected)

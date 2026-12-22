@@ -190,7 +190,7 @@ class Schema:
     def complete(self, frame: pl.DataFrame, key: str) -> None:
         """Require labels in every row that a model reads."""
         planned = key in self.fields.known
-        if (planned and not self.partial) or (not planned and "y" in frame):
+        if "y" in frame and not (planned and self.partial):
             _polars_labels.complete(frame, key, planned)
 
     def arguments(

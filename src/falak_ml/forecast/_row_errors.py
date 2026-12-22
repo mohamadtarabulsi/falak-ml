@@ -78,7 +78,7 @@ def _utc(supplied: pd.DataFrame, expected: pd.DataFrame) -> str:
     )
 
 
-def _shifted(supplied: pd.DataFrame, expected: pd.DataFrame) -> str | None:
+def shifted(supplied: pd.DataFrame, expected: pd.DataFrame) -> str | None:
     """Recognizes a complete grid in which every date is off by the same gap."""
     left = supplied.sort_values(_KEYS, ignore_index=True)
     right = expected.sort_values(_KEYS, ignore_index=True)
@@ -114,6 +114,12 @@ def _unknown(supplied: pd.DataFrame, expected: pd.DataFrame) -> str | None:
             'text to keep leading zeros, with dtype={"unique_id": str}.'
         )
     return text + f"The forecast covers series {names(known)}."
+
+
+def later(supplied: pd.DataFrame, expected: pd.DataFrame) -> np.ndarray:
+    """Marks rows after the last forecast date of their series."""
+    last = expected.groupby("unique_id")["ds"].max()
+    return (supplied["ds"] > supplied["unique_id"].map(last)).to_numpy()
 
 
 def absent(known: abc.Sequence[str], appended: bool = False) -> ValueError:
@@ -154,9 +160,10 @@ def mismatch(
     """
     supplied, expected = supplied[_KEYS], expected[_KEYS]
     message = ["Expected exactly one row per future ID and date."]
-    shifted = _shifted(supplied, expected)
-    if shifted:
-        return ValueError(" ".join([*message, shifted]))
+    gap = shifted(supplied, expected)
+    if gap:
+        return ValueError(" ".join([*message, gap]))
+    supplied = supplied[~later(supplied, expected)]
     grid = pd.MultiIndex.from_frame(expected)
     index = pd.MultiIndex.from_frame(supplied)
     message.append(_unknown(supplied, expected) or "")

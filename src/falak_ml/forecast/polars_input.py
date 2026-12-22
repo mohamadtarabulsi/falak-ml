@@ -296,9 +296,9 @@ def read(
     )
     if known:
         frame = frame.with_columns(_times(frame["known_at"], freq))
+    if not future:
         if not allow_missing:
             _polars_errors.complete(frame, known)
-    if not future:
         frame = _history(frame, fields, freq)
     return polars_alignment.ordered(frame)
 

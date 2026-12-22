@@ -42,7 +42,7 @@ def source(name: str) -> str:
 def complete(frame: pl.DataFrame, known: tuple[str, ...]) -> None:
     """Requires every selected known value and its publication time."""
     engine = _library("polars")
-    for name in (*known, "known_at"):
+    for name in (*known, "known_at") if known else ():
         blank = frame.filter(engine.col(name).is_null())
         if blank.height:
             raise ValueError(

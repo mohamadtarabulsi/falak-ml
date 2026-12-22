@@ -11,6 +11,7 @@ import pandas as pd
 
 from falak_ml.forecast import _log_tables as tables
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import (
     _normalize,
@@ -92,6 +93,9 @@ def _aligned(source: pd.DataFrame | None, grid: pd.DataFrame) -> pd.DataFrame:
     if source is None or source.empty:
         return grid
     keys = _normalize(source.assign(y=0.0), ())[tables.KEYS]
+    used = ~_row_errors.later(keys, grid)
+    if used.any() and not _row_errors.shifted(keys, grid):
+        source, keys = source[used], keys[used]
     extra = ~pd.MultiIndex.from_frame(keys).isin(pd.MultiIndex.from_frame(grid))
     if extra.any() or keys.duplicated().any():
         wrong = keys[extra | keys.duplicated().to_numpy()]

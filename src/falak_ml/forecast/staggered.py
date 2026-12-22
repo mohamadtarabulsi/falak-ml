@@ -11,6 +11,7 @@ import pandas as pd
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _origins
+from falak_ml.forecast import _plan_rows
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _row_errors
@@ -37,8 +38,6 @@ def _features(frame, schema, schedule, horizon, windows, future):
     source = read_data(future).reset_index(drop=True)
     if "y" in source:
         raise ValueError("Expected future columns without y")
-    known = () if schema.known_by_horizon else schema.known
-    extra = _normalize(source.assign(y=0.0), known)
     expected = pd.MultiIndex.from_tuples(
         [
             (key, date)
@@ -49,12 +48,14 @@ def _features(frame, schema, schedule, horizon, windows, future):
         ],
         names=_KEYS,
     )
+    grid = expected.to_frame(index=False)
+    source = _plan_rows.needed(source, grid)
+    known = () if schema.known_by_horizon else schema.known
+    extra = _normalize(source.assign(y=0.0), known)
     if not expected.equals(
         pd.MultiIndex.from_frame(extra.sort_values(_KEYS)[_KEYS])
     ):
-        raise _row_errors.mismatch(
-            extra, expected.to_frame(index=False), "forecast.future_frame"
-        )
+        raise _row_errors.mismatch(extra, grid, "forecast.future_frame")
     if not schema.known:
         return None
     if schema.known_by_horizon:

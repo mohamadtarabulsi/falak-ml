@@ -82,15 +82,15 @@ except ValueError as error:
 | Mistake in the plan | What the message tells you |
 | --- | --- |
 | A missing or repeated row | The series and dates without a row or with several |
-| A date outside the forecast | The series, the date and the range the forecast covers |
+| A date before the forecast or between its dates | The series, the date and the range the forecast covers |
 | Every date shifted | By how much, with the first date you sent and the one needed |
 | An unknown series | Its name, some names the forecast covers, and lost leading zeros |
 | A blank or a word in a number column | The column, series, date and value |
 | A value published too late | Its `known_at` and the first forecast date |
 
-A plan for the whole year has more dates than the forecast needs. Cut it down
-with `dates.merge(year, how="left")`, where `dates` comes from `future_frame` or
-`make_future_dataframe`. Integer IDs match text IDs with the same digits.
+A plan for the whole year works too. Rows after the last forecast date of a
+series are ignored, even if their inputs are still blank. Integer IDs match text
+IDs with the same digits.
 
 ## Different endpoints
 

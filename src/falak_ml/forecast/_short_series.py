@@ -180,9 +180,10 @@ class ShortSeries:
 
     def _check(self, future: pd.DataFrame) -> None:
         """Requires inputs for the baseline series as well."""
-        keys = _normalize(future.assign(y=0.0), ())[_KEYS]
-        if not keys.sort_values(_KEYS, ignore_index=True).equals(self.grid()):
-            raise _row_errors.mismatch(keys, self.grid())
+        keys, expected = _normalize(future.assign(y=0.0), ()), self.grid()
+        used = keys.loc[~_row_errors.later(keys, expected), _KEYS]
+        if not used.sort_values(_KEYS, ignore_index=True).equals(expected):
+            raise _row_errors.mismatch(keys, expected)
 
 
 def panel(fit) -> pd.DataFrame:

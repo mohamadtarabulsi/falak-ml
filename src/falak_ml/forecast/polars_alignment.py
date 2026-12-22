@@ -13,6 +13,8 @@ from falak_ml.forecast.data import _library
 if TYPE_CHECKING:
     import polars as pl
 
+_KEYS = ["unique_id", "ds"]
+
 
 def ordered(frame: pl.DataFrame) -> pl.DataFrame:
     """Order contiguous blocks by the normalized string ID when possible."""
@@ -119,6 +121,24 @@ def training(
     return rows.hstack(target.select(selected)).filter(
         (engine.col("release") <= origin) & engine.col("y").is_not_null()
     )
+
+
+def on_grid(values: pl.DataFrame, grid: pl.DataFrame) -> pl.DataFrame:
+    """Returns one planned row per forecast date, in the order of the grid.
+
+    Rows after the last forecast date of their series are left out.
+    """
+    engine = _library("polars")
+    rows = values
+    if values.height > grid.height:
+        ends = grid.group_by("unique_id").agg(end=engine.col("ds").max())
+        dates = values.select(_KEYS).join(
+            ends, on="unique_id", how="left", maintain_order="left"
+        )
+        rows = values.filter((dates["ds"] <= dates["end"]).fill_null(True))
+    if not rows.select(_KEYS).equals(grid.select(_KEYS)):
+        raise _polars_errors.mismatch(values, grid)
+    return rows
 
 
 def short(features: pl.DataFrame, origin: int, names: pl.Series) -> ValueError:

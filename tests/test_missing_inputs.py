@@ -204,6 +204,13 @@ def test_wrong_rows_are_not_mistaken_for_missing_ones(fitted):
     later = future.assign(ds=future["ds"] + pd.Timedelta(1, "D"))
     with pytest.raises(ValueError, match="row, a on 2025-05-04. make"):
         model.predict(later)
+    month = future.assign(ds=future["ds"] + pd.Timedelta(30, "D"))
+    with pytest.raises(ValueError, match="row, a on 2025-05-30. make"):
+        model.predict(month)
+    longer = pd.concat([future.iloc[1:], month])
+    pd.testing.assert_frame_equal(
+        model.predict(longer), model.predict(future.iloc[1:])
+    )
     with pytest.raises(
         ValueError, match="repeated future row, a on 2025-04-30"
     ):

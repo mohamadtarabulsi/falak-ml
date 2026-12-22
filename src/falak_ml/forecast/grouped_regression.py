@@ -117,8 +117,10 @@ class FittedGroupedRegression:
         raw = _with_static(
             self._history, expected if future is None else future, self._config
         )
+        supplied = raw
+        raw = raw[~_row_errors.later(raw, expected)].reset_index(drop=True)
         if not raw[_KEYS].equals(expected):
-            raise _row_errors.mismatch(raw, expected)
+            raise _row_errors.mismatch(supplied, expected)
         if "y" in raw and raw.y.notna().any():
             raise ValueError("Future labels must be blank")
         if self._config.inputs:

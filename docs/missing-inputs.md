@@ -56,8 +56,9 @@ print(result[["ds", "promo", "prediction", "fallback", "sales"]].round(1))
 - `predict_intervals` and `predict_quantiles` work the same way. The marked
   rows use the errors of the backup model, so their ranges are wider if it is
   worse. Set `calibration_windows` in `fit` for both.
-- A row for another date than the ones to forecast is an error, so last week's
-  file can't pass as a missing plan.
+- A row for a date before the forecast is an error, and so is a plan with later
+  dates only. So the file of another week can't pass as a missing plan. A plan
+  that goes on after the last forecast date is fine.
 
 Without the option, `predict` stops and names the rows to fix:
 
