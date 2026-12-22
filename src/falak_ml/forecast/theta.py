@@ -252,8 +252,8 @@ def fit_theta(
             nonpositive data, multiplicative falls back to additive.
         seasonality: Force, disable or automatically test seasonal adjustment.
         max_history: Most observations to learn from, the latest ones.
-        legacy: Estimate the season as version 0.7 did, without the first
-            and last half cycle. Models saved by it open with True.
+        legacy: Find and estimate the season as version 0.7 did. Models
+            saved by it open with True.
 
     Returns:
         Fitted parameters and forecasts for the smallest conditional MSE.

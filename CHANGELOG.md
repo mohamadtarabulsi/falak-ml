@@ -149,6 +149,9 @@
 - `fft` with `required_matches="auto"` now also finds daily, weekly and yearly
   cycles on grids such as 2h, 15min or 2D. Before, it silently did nothing
   there. `legacy=True` keeps the forecasts of version 0.7.
+- `auto_theta`, `fit_theta` and the theta member of `Predictor` now find a clear
+  season in two or three cycles, for example in two years of monthly data.
+  `legacy=True` keeps the test of version 0.7.
 
 ## 0.7.0
 

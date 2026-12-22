@@ -149,6 +149,61 @@ def test_large_values_without_normalizing():
     )
 
 
+def _clear_season(period, cycles, seed=0):
+    """A slow random walk with a known season, over whole cycles."""
+    rng = np.random.default_rng(seed)
+    time = np.arange(cycles * period)
+    season = 5 * np.sin(2 * np.pi * time / period) + 2 * (time % period == 3)
+    return 60 + 0.2 * rng.normal(size=len(time)).cumsum() + season
+
+
+@pytest.mark.parametrize(
+    ("period", "cycles"), [(4, 3), (7, 3), (12, 2), (24, 2), (24, 3)]
+)
+def test_few_cycles_show_a_clear_season(period, cycles):
+    values = _clear_season(period, cycles)
+    fit = forecast.fit_theta(values, period=period)
+    forced = forecast.fit_theta(values, period=period, seasonality=True)
+    assert fit == forced
+    assert len(fit.seasonal) == period
+    old = forecast.fit_theta(values, period=period, legacy=True)
+    assert len(old.seasonal) == 1
+
+
+def test_changes_are_compared_with_the_documented_bound():
+    """Recomputes both rules one lag at a time on random series."""
+    rng = np.random.default_rng(5)
+    found = []
+    for strength in np.repeat([0, 0.5, 1, 2], 40):
+        season = np.resize(strength * rng.normal(size=6), 24)
+        values = 50 + rng.normal(size=24).cumsum() + 2 * season
+        rules = []
+        for part in (values, np.diff(values)):
+            part = part - part.mean()
+            acf = [part[k:] @ part[:-k] / (part @ part) for k in range(1, 7)]
+            rules.append(acf)
+        bartlett = np.sqrt(1 + 2 * np.sum(np.square(rules[0][:5])))
+        limit = 1.6448536 / np.sqrt(24)
+        old = rules[0][-1] > limit * bartlett
+        new = rules[1][-1] > limit
+        found.append((strength > 0, old, new))
+        for legacy, expected in ((True, old), (False, old or new)):
+            fit = forecast.fit_theta(
+                values, period=6, model="STM", legacy=legacy
+            )
+            assert (len(fit.seasonal) == 6) == expected
+    seasonal, old, new = np.transpose(found)
+    assert new[~seasonal].mean() < 0.1
+    assert new[seasonal].mean() > 2 * old[seasonal].mean()
+
+
+def test_a_straight_line_has_no_season():
+    """Its changes do not vary, so there is nothing to compare."""
+    fit = forecast.fit_theta(np.arange(3.0, 27), period=12)
+    np.testing.assert_allclose(fit.predict(2), [27, 28], rtol=1e-6)
+    assert len(fit.seasonal) == 1
+
+
 _OLD = {
     "auto_theta": dict(
         period=7, model="STM", decomposition="additive", seasonality=None

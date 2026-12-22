@@ -5,13 +5,21 @@ import numpy as np
 from scipy import signal, special
 
 
-def _significant(values, period):
-    """Checks lag-period autocorrelation against a Bartlett approximation."""
+def _significant(values, period, legacy):
+    """Checks if the values, or their changes, repeat after one cycle.
+
+    Bartlett's bound for the values grows with the season itself, so two or
+    three cycles hardly ever reach it. The changes need no such bound.
+    """
+    limit = special.ndtri(0.95) / np.sqrt(len(values))
     centered = values - np.mean(values)
     products = signal.correlate(centered, centered)[len(values) - 1 :]
     acf = products[1 : period + 1] / products[0]
-    tolerance = np.sqrt((1 + 2 * np.sum(acf[:-1] ** 2)) / len(values))
-    return acf[-1] > special.ndtri(0.95) * tolerance
+    repeats = acf[-1] > limit * np.sqrt(1 + 2 * np.sum(acf[:-1] ** 2))
+    if repeats or legacy:
+        return repeats
+    changes = signal.detrend(np.diff(values), type="constant")
+    return changes[period:] @ changes[:-period] > limit * (changes @ changes)
 
 
 def _trend(values, period):
@@ -57,7 +65,7 @@ def adjust(values, period, decomposition, seasonality, legacy):
         or seasonality is False
         or len(values) < 2 * period
         or np.ptp(values) == 0
-        or (seasonality is None and not _significant(values, period))
+        or (seasonality is None and not _significant(values, period, legacy))
     ):
         return values, np.zeros(1), False
 
