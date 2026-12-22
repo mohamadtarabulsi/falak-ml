@@ -124,8 +124,9 @@ def _log(frame: pl.DataFrame) -> pl.DataFrame:
 def _trace(frame: pl.DataFrame, lag: int, index: int) -> pl.DataFrame:
     """Keep the value and release subtracted by one difference."""
     engine = _library("polars")
+    # First rows look into another series. The difference removes them.
     return frame.with_columns(
-        engine.col(name).shift(lag).over("unique_id").alias(f"{alias}_{index}")
+        engine.col(name).shift(lag).alias(f"{alias}_{index}")
         for name, alias in (("y", "value"), ("release", "release"))
     )
 
@@ -143,18 +144,17 @@ def _difference(
             f"Too little history for differences: {size} observations left "
             f"for lag {lag}. Affected series: {name!r}"
         )
-    step = engine.col("step")
-    tail = frame.filter(step >= origin - lag)["y"]
+    tail = frame.filter(engine.col("step") >= origin - lag)["y"]
     if tail.null_count():
         raise ValueError("Differencing needs released final observations")
     anchor = tail.to_numpy().reshape(count, lag)
+    # Shifting the sorted panel is faster than a window for each series.
+    ids = engine.col("unique_id")
     release = engine.col("release")
     result = frame.with_columns(
-        y=engine.col("y").diff(lag).over("unique_id"),
-        release=engine.max_horizontal(
-            release, release.shift(lag).over("unique_id")
-        ),
-    ).filter(step.shift(lag).over("unique_id").is_not_null())
+        y=engine.col("y").diff(lag),
+        release=engine.max_horizontal(release, release.shift(lag)),
+    ).filter(ids == ids.shift(lag))
     if not result["y"].is_finite().all():
         raise ValueError("Target differences exceed numeric range")
     return result, anchor

@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _fitted_levels
 from falak_ml.forecast import _polars_bands
 from falak_ml.forecast import _prediction_hooks as hooks
 from falak_ml.forecast import _target_power
@@ -21,8 +22,6 @@ from falak_ml.forecast._polars_bands import Levels
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.polars_horizon import Horizon
 from falak_ml.forecast.transforms import _restore
-
-_KEYS = ["unique_id", "ds"]
 
 
 def _restore_global(frame: pd.DataFrame, transformer: Any) -> pd.DataFrame:
@@ -268,58 +267,11 @@ class TransformedRegression:
         return self
 
 
-def _undo_differences(
-    rows: pd.DataFrame,
-    state: transforms._State,
-    targets: pd.Series,
-    transformer: Any,
-) -> np.ndarray:
-    """Reconstructs each path using observations strictly before its origin."""
-    predictions = rows["prediction"].to_numpy() * state.spread + state.center
-    if not state.anchors:
-        return predictions
-    levels = feedback.levels(state, targets.to_numpy(), transformer)
-    offsets = targets.index.get_indexer(rows["ds"])
-    anchors = []
-    for index, anchor in enumerate(state.anchors, 1):
-        lag = len(anchor)
-        anchors.append(levels[offsets - lag])
-        levels = _target_steps.forward(
-            state.stages, index, levels[lag:] - levels[:-lag]
-        )
-        offsets -= lag
-    origin = rows["origin"]
-    lead = rows["horizon"]
-    keys = pd.MultiIndex.from_arrays((origin, lead))
-    for index in range(len(anchors), 0, -1):
-        anchor = state.anchors[index - 1]
-        observed = anchors[index - 1]
-        if state.stages:
-            keep = ~np.isnan(predictions)
-            predictions[keep] = _target_steps.inverse(
-                state.stages, index, predictions[keep]
-            )
-        lag = len(anchor)
-        first = lead.to_numpy() <= lag
-        predictions[first] += observed[first]
-        previous = pd.MultiIndex.from_arrays((origin, lead - lag))
-        indices = keys.get_indexer(previous)
-        for step in np.sort(lead.unique()):
-            if step <= lag:
-                continue
-            mask = lead.to_numpy() == step
-            positions = indices[mask]
-            predictions[mask] += np.where(
-                positions < 0, np.nan, predictions[positions]
-            )
-    return predictions
-
-
 @dataclasses.dataclass(frozen=True)
 class Applied:
     """Retains original observations until a prepared fold is fitted."""
 
-    targets: pd.Series
+    targets: _fitted_levels.Observed
     states: dict[str, transforms._State]
     transformer: Any
     recipe: transforms._Transform
@@ -327,27 +279,13 @@ class Applied:
 
     def actual(self, frame: pd.DataFrame) -> np.ndarray:
         """Looks up original observations by series and date."""
-        keys = pd.MultiIndex.from_frame(frame[_KEYS])
-        return self.targets.reindex(keys).to_numpy()
+        return self.targets.actual(frame)
 
     def _fitted(self, frame: pd.DataFrame) -> pd.DataFrame:
         """Restores diagnostics whose required earlier leads are available."""
-        actual = self.actual(frame)
-        predictions = np.empty(len(actual))
-        for key, positions in frame.groupby("unique_id").indices.items():
-            state = self.states[key]
-            levels = _undo_differences(
-                frame.iloc[positions],
-                state,
-                self.targets.loc[key],
-                self.transformer,
-            )
-            # A direct lead can be eligible when a required earlier
-            # prediction was unavailable. Omit these incomplete paths.
-            keep = ~np.isnan(levels)
-            predictions[positions[~keep]] = np.nan
-            predictions[positions[keep]] = state.restore_levels(levels[keep])
-        rows = frame.assign(actual=actual, prediction=predictions)
+        rows = _fitted_levels.restore(
+            frame, self.targets, self.states, self.transformer
+        )
         return _restore_global(
             rows.dropna(subset=["prediction"]), self.transformer
         )
@@ -357,12 +295,11 @@ class Applied:
         # pylint: disable=protected-access
         if inner._fitted is not None:
             inner._fitted = self._fitted(inner._fitted)
-        last = self.targets.groupby(level="unique_id").last().to_dict()
         return TransformedRegression(
             inner,
             self.states,
             self.transformer,
-            last,
+            self.targets.last(),
             self.recipe,
             self.selected,
         )
@@ -393,7 +330,7 @@ def _prepare(
     if len(leads) != leads[-1] and any(s.anchors for s in states.values()):
         raise ValueError("Differencing requires consecutive leads from one")
     return transformed, Applied(
-        frame.set_index(_KEYS)["y"],
+        _fitted_levels.Observed.of(frame),
         states,
         transformer,
         dataclasses.replace(recipe, transformer=None),

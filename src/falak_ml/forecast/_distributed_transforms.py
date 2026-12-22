@@ -108,9 +108,7 @@ class Recipe:
                     model, log1p=self.log1p, differences=self.lags
                 )
                 rows, applied = transformed.prepare(frame, recipe, (1,))
-                last = (
-                    applied.targets.groupby(level="unique_id").last().to_dict()
-                )
+                last = applied.targets.last()
                 anchors = Anchors(applied.states, last)
             else:
                 rows, anchors = self._arrivals(frame)

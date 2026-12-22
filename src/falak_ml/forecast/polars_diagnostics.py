@@ -64,31 +64,37 @@ def _anchors(
 def _complete(rows: pl.DataFrame, lags: tuple[int, ...]) -> pl.DataFrame:
     """Exclude incomplete paths or unreleased anchors."""
     engine = _library("polars")
-    horizon = engine.col("horizon")
+    index = np.arange(rows.height)
+    changed = rows.select(
+        engine.any_horizontal(
+            engine.col(name).ne_missing(engine.col(name).shift())
+            for name in _PATH
+        )
+    )
+    start = np.maximum.accumulate(
+        np.where(changed.to_series().to_numpy() | (index == 0), index, 0)
+    )
+    horizon = rows["horizon"].to_numpy()
     # A missing training row (e.g. an unreleased plan) truncates that path.
-    complete = horizon.cum_count().over(_PATH) == horizon
+    complete = index - start + 1 == horizon
     for i, lag in enumerate(lags):
-        published = engine.col(f"release_{i}") <= engine.col("issued")
-        complete &= (horizon > lag) | published.fill_null(False)
-    # Older Polars versions require separate stages for window expressions.
-    rows = rows.with_columns(complete=complete.cast(engine.Int8))
-    return rows.filter(engine.col("complete").cum_min().over(_PATH) == 1)
+        published = rows[f"release_{i}"] <= rows["issued"]
+        complete &= (horizon > lag) | published.fill_null(False).to_numpy()
+    # The first incomplete row of a path also excludes all rows after it.
+    missed = np.maximum.accumulate(np.where(complete, -1, index))
+    return rows.filter(engine.Series(missed < start))
 
 
 def _integrate(rows: pl.DataFrame, index: int, lag: int) -> pl.DataFrame:
     """Invert one difference without using intervening observations."""
-    engine = _library("polars")
-    horizon = engine.col("horizon")
-    anchor = (
-        engine.when(horizon <= lag)
-        .then(engine.col(f"value_{index}"))
-        .otherwise(0.0)
-    )
-    return rows.with_columns(
-        prediction=(engine.col("prediction") + anchor)
-        .cum_sum()
-        .over(*_PATH, horizon % lag)
-    )
+    horizon = rows["horizon"].to_numpy()
+    anchor = np.where(horizon <= lag, rows[f"value_{index}"].to_numpy(), 0.0)
+    values = rows["prediction"].to_numpy() + anchor
+    # Complete paths are sorted, so an earlier step is that many rows before.
+    for step in range(lag + 1, max(horizon, default=0) + 1):
+        later = np.flatnonzero(horizon == step)
+        values[later] = values[later - lag] + values[later]
+    return rows.with_columns(prediction=_library("polars").Series(values))
 
 
 def restore(

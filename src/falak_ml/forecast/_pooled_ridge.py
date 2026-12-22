@@ -78,7 +78,7 @@ def context(prepared: fitted.PreparedRegression) -> _State:
     applied = prepared._transformation
     anchors = None
     if applied is not None:
-        last = applied.targets.groupby(level="unique_id").last().to_dict()
+        last = applied.targets.last()
         anchors = target_ops.Anchors(applied.states, last)
     return _State(
         prepared._ids,
