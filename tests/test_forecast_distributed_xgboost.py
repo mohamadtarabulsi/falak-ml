@@ -224,19 +224,21 @@ def test_single_training_example(client):
 
 
 @pytest.mark.parametrize(
-    "override",
+    "override, message",
     [
-        {"objective": "reg:absoluteerror"},
-        {"max_depth": 9},
-        {"missing": 0},
-        {"booster": "dart"},
-        {"device": "cuda"},
-        {"colsample_bytree": 0.2},
+        ({"objective": "reg:absoluteerror"}, "objective=reg:squarederror"),
+        ({"max_depth": 9}, "max_depth=9 .*from 1 to 8"),
+        ({"n_estimators": 300}, "n_estimators=300 .*from 1 to 256"),
+        ({"subsample": 0.0}, "subsample=0.0 .*above 0 and at most 1"),
+        ({"missing": 0}, "missing"),
+        ({"booster": "dart"}, "booster=gbtree"),
+        ({"device": "cuda"}, "device=cpu"),
+        ({"colsample_bytree": 0.2}, "colsample_bytree"),
     ],
 )
-def test_rejected_templates(client, override):
+def test_rejected_templates(client, override, message):
     """Fails early on unsupported prediction rules and unbounded trees."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         fit_distributed(_data(), _config(client, **override), horizon=1)
 
 

@@ -109,6 +109,28 @@ def _accepted(name: str, value: Any, family: str) -> bool:
     )
 
 
+def _range(name: str) -> str:
+    """Words the accepted values of a number for an error."""
+    if name in _INTEGER:
+        low, high = _INTEGER[name]
+        return f" (expected a whole number from {low} to {high})"
+    if name in _POSITIVE:
+        return f" (expected above 0 and at most {_POSITIVE[name]})"
+    return ""
+
+
+def _check(params: dict, family: str) -> None:
+    """Requires the exact settings of a family, each within its range."""
+    keys = _VARIABLE[family] | _FIXED[family].keys()
+    message = f"Unsupported {family} parameters"
+    if set(params) not in (keys, keys | _EXTRA.get(family, set())):
+        raise ValueError(message)
+    wrong = [k for k, v in params.items() if not _accepted(k, v, family)]
+    if wrong:
+        found = ", ".join(f"{k}={params[k]!r}{_range(k)}" for k in wrong)
+        raise ValueError(f"{message}: {found}")
+
+
 def restore(info: dict) -> Any:
     """Builds a fresh estimator using only recognized Falak recipes."""
     if not isinstance(info, dict) or set(info) != {
@@ -130,12 +152,7 @@ def restore(info: dict) -> Any:
         or not isinstance(params, dict)
     ):
         raise ValueError("Invalid booster family or wrapper")
-    fixed = _FIXED[family]
-    keys = _VARIABLE[family] | fixed.keys()
-    if set(params) not in (keys, keys | _EXTRA.get(family, set())) or any(
-        not _accepted(key, value, family) for key, value in params.items()
-    ):
-        raise ValueError(f"Unsupported {family} parameters")
+    _check(params, family)
     if family == "hist_gradient_boosting":
         return ensemble.HistGradientBoostingRegressor(
             max_leaf_nodes=_tree_tables.HISTOGRAM_LEAVES, **params
