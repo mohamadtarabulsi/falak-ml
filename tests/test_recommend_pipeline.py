@@ -228,7 +228,7 @@ def _bait() -> pd.DataFrame:
     count = 20_000
     item = rng.integers(0, 40, count)
     bait = item < 5
-    kept = bait | (rng.random(count) < 0.5)
+    kept = bait | (rng.random(count) < 0.2)
     action = np.where(bait & (rng.random(count) < 0.6), "hide", "open")
     return pd.DataFrame(
         {
@@ -250,8 +250,9 @@ def test_worth_below_zero_pushes_bait_down():
         model = recommend.Pipeline("popular", filters=[], score=score)
         lists = model.fit(events).recommend(["new"], count=5)
         shown[name] = set(lists["item"])
+    # The chances are estimates, so one place can go to another item.
+    assert len(shown["opens"] & set(range(5))) >= 3
     assert not shown["both"] & set(range(5))
-    assert shown["opens"] != shown["both"]
 
 
 def test_score_can_be_a_function(shop):
