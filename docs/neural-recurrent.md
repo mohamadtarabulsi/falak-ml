@@ -73,12 +73,11 @@ for a linear output without hidden activation or decoder dropout.
 
 A linear map of the past target values is added to the decoder's output.
 It has a weight for every lead and past value, because the last state of
-a small network can't hold a whole season. On public monthly and quarterly
-series it cut the error of `gru` by 14 to 21 percent, on hourly series by
-a third or more. Daily and weekly series changed little. Saved models keep
-the network they were trained with. Set `linear_skip=False` to train the
-recurrent part alone, for example to resume a training checkpoint from
-Falak ML 0.7.0 or older.
+a small network can't hold a whole season. On public hourly series it
+lowered the error of `rnn` and `lstm`. Monthly, quarterly, daily and weekly
+series changed little. Saved models keep the network they were trained with.
+Set `linear_skip=False` to train the recurrent part alone, for example to
+resume a training checkpoint from Falak ML 0.7.0 or older.
 
 Autoregressive models train with observed lagged targets and each step's
 known inputs. They project the recurrent output directly to distribution

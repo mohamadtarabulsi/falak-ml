@@ -190,9 +190,9 @@
 - `StaggeredPredictor` shares its `time_limit` between the end dates instead of
   giving each one the whole limit.
 - `gru`, `lstm` and `rnn` networks now add a linear map of the past values. On
-  monthly and quarterly data the error of `gru` fell by 14 to 21%, on hourly
-  data by half or more. Saved models keep their network; `linear_skip=False`
-  trains the old one.
+  hourly data `rnn` and `lstm` have less error. On monthly and quarterly data
+  `gru` is about the same as before. Saved models keep their network;
+  `linear_skip=False` trains the old one.
 - New rows may write their dates in another style than the known table, such as
   `10.12.2025` beside real dates.
 - Tables that were pasted twice are noticed also when they hold lists or no
