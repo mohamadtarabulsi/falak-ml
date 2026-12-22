@@ -8,12 +8,12 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | Name | Purpose |
 | --- | --- |
 | [`adapt_predictor`](../../src/falak_ml/forecast/predictor_adapt.py#L17) | Learn new ensemble votes by replaying forecasts on unseen series. |
-| [`advanced`](../../src/falak_ml/forecast/autopilot.py#L214) | Forecasts a table with settings that are all yours. |
-| [`auto`](../../src/falak_ml/forecast/autopilot.py#L117) | Forecasts a table and makes every choice on its own. |
+| [`advanced`](../../src/falak_ml/forecast/autopilot.py#L250) | Forecasts a table with settings that are all yours. |
+| [`auto`](../../src/falak_ml/forecast/autopilot.py#L122) | Forecasts a table and makes every choice on its own. |
 | [`auto_forecast`](../../src/falak_ml/forecast/automatic.py#L157) | Selects a weighted ensemble, tests it once and forecasts the next block. |
 | [`auto_search`](../../src/falak_ml/forecast/_auto_search.py#L171) | Creates a balanced search over tabular estimators and input features. |
 | [`AutoForecast`](../../src/falak_ml/forecast/automatic.py#L26) | A selected forecast and its performance after selection. |
-| [`AutoResult`](../../src/falak_ml/forecast/autopilot.py#L26) | A forecast with everything that led to it. |
+| [`AutoResult`](../../src/falak_ml/forecast/autopilot.py#L31) | A forecast with everything that led to it. |
 | [`backtest`](../../src/falak_ml/forecast/runner.py#L301) | Scores historical origins only, with the same inputs as run. |
 | [`backtest_joint_classification`](../../src/falak_ml/forecast/joint_classification.py#L212) | Refits at successive origins with a fixed state domain. |
 | [`backtest_staggered`](../../src/falak_ml/forecast/staggered.py#L333) | Backtests pooled forecasts at selected dates or rolling origins. |
@@ -101,7 +101,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`search_preset`](../../src/falak_ml/forecast/search_presets.py#L217) | Creates an Optuna suggestion function for a single or mixed search. |
 | [`search_preset_names`](../../src/falak_ml/forecast/search_presets.py#L43) | Returns all supported families without importing optional estimators. |
 | [`seasonal_search`](../../src/falak_ml/forecast/_seasonal_search.py#L254) | Searches season- and horizon-specific recipes with tune. |
-| [`Settings`](../../src/falak_ml/forecast/settings.py#L49) | All choices that turn a table into a forecast. |
+| [`Settings`](../../src/falak_ml/forecast/settings.py#L59) | All choices that turn a table into a forecast. |
 | [`SignalLimits`](../../src/falak_ml/forecast/limits.py#L125) | Frozen limits for individual series at a common cutoff and lead. |
 | [`StaggeredPredictor`](../../src/falak_ml/forecast/staggered_predictor.py#L109) | Trains a separate predictor at every distinct final forecast origin. |
 | [`StaggeredQuantiles`](../../src/falak_ml/forecast/staggered_quantiles.py#L85) | Ranges of a StaggeredPredictor, one search for each last date. |
@@ -115,7 +115,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 
 | Method or property | Purpose |
 | --- | --- |
-| [`AutoResult.save`](../../src/falak_ml/forecast/autopilot.py#L58) | Writes the forecast, report, settings, changes and models. |
+| [`AutoResult.save`](../../src/falak_ml/forecast/autopilot.py#L63) | Writes the forecast, report, settings, changes and models. |
 | [`Blend.apply`](../../src/falak_ml/forecast/blends.py#L48) | Combines new candidate predictions with the frozen final weights. |
 | [`DelayedPredictor.backtest`](../../src/falak_ml/forecast/delayed.py#L119) | Replays historical forecasts on the retained observations only. |
 | [`DelayedPredictor.get_missing_future`](../../src/falak_ml/forecast/delayed.py#L59) | Checks supplied IDs and dates and returns any missing future keys. |
@@ -237,8 +237,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PreparedRegression.iter_xy`](../../src/falak_ml/forecast/fitted.py#L66) | Yield (lead, X, y, weights) per estimator, lead None for stacks. |
 | [`PreparedRegression.to_frame`](../../src/falak_ml/forecast/fitted.py#L80) | Returns eligible training rows in estimator order. |
 | [`Ranking.weights`](../../src/falak_ml/forecast/_balanced.py#L50) | Returns normalized weights in field order, avoiding sum overflow. |
-| [`Settings.load`](../../src/falak_ml/forecast/settings.py#L126) | Reads a file written by save, with any edits made since. |
-| [`Settings.save`](../../src/falak_ml/forecast/settings.py#L115) | Writes a JSON file with one line per setting. |
+| [`Settings.load`](../../src/falak_ml/forecast/settings.py#L142) | Reads a file written by save, with any edits made since. |
+| [`Settings.save`](../../src/falak_ml/forecast/settings.py#L131) | Writes a JSON file with one line per setting. |
 | [`SignalLimits.detect`](../../src/falak_ml/forecast/limits.py#L146) | Checks later signals against fixed limits without updating them. |
 | [`SignalLimits.events`](../../src/falak_ml/forecast/limits.py#L184) | Combines alerts across the fitted series using aggregate_alerts. |
 | [`SignalLimits.limits`](../../src/falak_ml/forecast/limits.py#L134) | Returns fitted bounds and counts, with NaN on disabled sides. |

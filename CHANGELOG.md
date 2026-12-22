@@ -340,6 +340,71 @@
   pointer to `clean_data`.
 - A [plan for known features](docs/future.md) may be longer than the forecast.
   Rows after the last forecast date of a series are ignored.
+- A horizon such as `1 month`, `1 quarter` or `1 year` ends on the right day,
+  counted from the last date of the table, also when saved settings are used
+  again. `30 rows` and `30 periods` work, too.
+- A store that reports a few days late no longer pulls its forecast down. Short
+  gaps take the value of the same weekday before if that fits better, the last
+  days of a late list of orders count as missing, and the report names the
+  stores.
+- Closed hours are left out like closed weekdays. If a shop began to open on
+  another weekday, only the rows since then are used. Shops that open on a few
+  weekdays only get a forecast.
+- A promotion that is marked on some days only is used, and a blank counts as
+  no. A gap in a plan is named with its store and date.
+- `empty=0` works without `combine`, and the report suggests it for lists that
+  hold only days with a sale.
+- Rows without a store or with a date many years off are left out with a note.
+  Missing weeks and months stay missing when dates lie off the calendar.
+- Column names may be numbers, and a new store without any sale is left out
+  with a note.
+- Reports say "last week" or "last year", say when the plain average of the
+  past does as well, and say which days a week or month stands for.
+- Saved settings can be repeated for another horizon. The past dates to test on
+  are then chosen again. Missing columns are named, and settings such as
+  `freq="weekly"` or `horizon="4 weeks"` work.
+- `Predictor` scores whole-number steps with `mase` and `rmsse`.
+- Tables with a time column are tested on later rows also when the dates are
+  text such as `01/05/2024`.
+- Inputs such as `118.3 m2`, `80kg`, `CHF 1'250` and `₹1,250` are read as
+  numbers, `10.000` as ten thousand if its column has a decimal comma, and
+  words such as `unknown` among numbers as blank.
+- A report says that a model beats a guess only if the gain is more than chance.
+- Whole numbers can be predicted also when the highest one occurs once. New
+  rows with `TRUE` or `ulm` are recognized as `True` and `Ulm`. Columns that
+  hold lists are left out.
+- Training on later rows works when the latest answers are all equal.
+- A week or month without a sale counts as zero. Days, weeks and months that the
+  real values cover only in part are left out. A forecast for a week or month
+  is never compared with a single day.
+- `combine="last"` and `combine="first"` go by the date, not by the order of the
+  rows. Names such as `Week ending` decide which days belong to a week.
+- Total rows, files that were exported twice, codes such as -999 and several
+  real values for one date no longer spoil the result: they are left out with a
+  note, or the message says how to settle them.
+- Dates such as 07/05/2026 are read the way that fits the other table. Months
+  such as 202507, a year and a month in two columns, and `1.575` beside
+  `31.01.2025` are read.
+- With prices, the check says in money whether forecasts are too high or low.
+  A forecast of the price is compared with prices, not with sales.
+- Forecasters who worked on different days are ranked on the targets that they
+  share. Forecasts by store against totals are refused, and forecasts labelled
+  Total are compared with the sum.
+- The assistant reads both tables from sheets of one workbook
+  (`actuals_sheet`).
+- Predicted columns come with the chance of each answer, such as `chance of
+  Yes`, and with doubts such as blank inputs, new values, two currencies or
+  repeated rows. Blank rows and totals are left out. No amount is negative if
+  no known one is. Answers such as `45 min` are read.
+- All tables in all subfolders are listed, whatever else lies there. Excel's
+  lock files are not.
+- Messages name sheets, columns, files and options that are near, and what to
+  do next. Web addresses with spaces open, and web pages are refused.
+- Files over 50 MB in tables from an assistant, hidden files, pipes and ports
+  that nobody can use are refused.
+- `falak-ml serve` leaves no temporary files behind when its window is closed.
+- Forecasts stay fast while other programs use the processor (39 to 9 seconds
+  in one test).
 
 ## 0.6.0
 

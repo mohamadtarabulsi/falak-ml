@@ -21,7 +21,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`AnomalySuite`](../../src/falak_ml/forecast/anomaly_suite.py#L48) | Calibrated detectors that share a single forecasting recipe. |
 | [`can_predict`](../../src/falak_ml/forecast/can_predict.py#L259) | Estimates how good a forecast can get, before any real training. |
 | [`Change`](../../src/falak_ml/forecast/_what_if_plan.py#L19) | One edit of an input that is known ahead, such as a price. |
-| [`check_forecasts`](../../src/falak_ml/forecast/past_forecasts.py#L239) | Compares past forecasts from any tool or person with the outcomes. |
+| [`check_forecasts`](../../src/falak_ml/forecast/past_forecasts.py#L231) | Compares past forecasts from any tool or person with the outcomes. |
 | [`class_decisions`](../../src/falak_ml/forecast/classification_evaluation.py#L83) | Minimizes expected cost per forecast, without using observed outcomes. |
 | [`class_report`](../../src/falak_ml/forecast/confusion.py#L13) | Scores one class against the others for every forecast group. |
 | [`ClassificationEvaluation`](../../src/falak_ml/forecast/classification_evaluation.py#L19) | Grouped diagnostics for forecasts whose labels have been published. |
@@ -59,7 +59,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_window_detector`](../../src/falak_ml/forecast/_monitor_metrics.py#L69) | Calibrates window distances on a later block of complete observations. |
 | [`FittedAnomalyDetector`](../../src/falak_ml/forecast/anomaly.py#L109) | A collection of frozen detectors indexed by series and lead. |
 | [`ForecastChange`](../../src/falak_ml/forecast/why_changed.py#L22) | The difference between two forecasts, divided among its reasons. |
-| [`ForecastCheck`](../../src/falak_ml/forecast/past_forecasts.py#L24) | What a file of past forecasts was worth. |
+| [`ForecastCheck`](../../src/falak_ml/forecast/past_forecasts.py#L28) | What a file of past forecasts was worth. |
 | [`ForecastExplorer`](../../src/falak_ml/forecast/explorer.py#L82) | Linked date cursor and zoom controls created by explore_forecast(). |
 | [`granger`](../../src/falak_ml/forecast/diagnostics.py#L199) | Tests whether predictor lags improve a linear model of the target. |
 | [`historical_shap_values`](../../src/falak_ml/forecast/historical_shap.py#L103) | Explains forecasts across a holdout without refitting the estimators. |
@@ -130,9 +130,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`EventAggregator.predict`](../../src/falak_ml/forecast/incidents.py#L225) | Aggregates component decisions for origins after fitting. |
 | [`FittedAnomalyDetector.score`](../../src/falak_ml/forecast/anomaly.py#L118) | Scores later forecasts without updating any training statistics. |
 | [`ForecastChange.report`](../../src/falak_ml/forecast/why_changed.py#L41) | Explains the total and the series that changed most. |
-| [`ForecastCheck.failures`](../../src/falak_ml/forecast/past_forecasts.py#L56) | Names of the failed checks, with the forecaster if several. |
-| [`ForecastCheck.report`](../../src/falak_ml/forecast/past_forecasts.py#L64) | Explains the result in plain sentences. |
-| [`ForecastCheck.save`](../../src/falak_ml/forecast/past_forecasts.py#L74) | Writes the report and every table into a new folder. |
+| [`ForecastCheck.failures`](../../src/falak_ml/forecast/past_forecasts.py#L60) | Names of the failed checks, with the forecaster if several. |
+| [`ForecastCheck.report`](../../src/falak_ml/forecast/past_forecasts.py#L68) | Explains the result in plain sentences. |
+| [`ForecastCheck.save`](../../src/falak_ml/forecast/past_forecasts.py#L78) | Writes the report and every table into a new folder. |
 | [`ForecastExplorer.details`](../../src/falak_ml/forecast/explorer.py#L134) | Returns decision and error metrics indexed by unique_id and ds. |
 | [`ForecastExplorer.disconnect`](../../src/falak_ml/forecast/explorer.py#L206) | Removes the event handlers without closing the figure. |
 | [`ForecastExplorer.select`](../../src/falak_ml/forecast/explorer.py#L170) | Selects an exact UTC date and returns one row per component. |

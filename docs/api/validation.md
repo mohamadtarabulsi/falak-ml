@@ -299,8 +299,8 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | --- | --- |
 | [`tables.media_settings.MediaModel`](../../src/falak_ml/tables/media_settings.py#L14) | Weights on the Hugging Face Hub, fixed to one revision. |
 | [`tables.media_settings.MediaSettings`](../../src/falak_ml/tables/media_settings.py#L164) | How to read the photo, document and text columns of a table. |
-| [`tables.media_settings.find`](../../src/falak_ml/tables/media_settings.py#L213) | Returns the model behind a name, or nothing for your own function. |
-| [`tables.media_settings.media_models`](../../src/falak_ml/tables/media_settings.py#L243) | Lists the models that MediaSettings can use by name. |
+| [`tables.media_settings.find`](../../src/falak_ml/tables/media_settings.py#L214) | Returns the model behind a name, or nothing for your own function. |
+| [`tables.media_settings.media_models`](../../src/falak_ml/tables/media_settings.py#L244) | Lists the models that MediaSettings can use by name. |
 | [`tables.table_models.InContext`](../../src/falak_ml/tables/table_models.py#L47) | Keeps training rows as examples instead of adjusting any weights. |
 | [`tables.table_models.InContext.fit`](../../src/falak_ml/tables/table_models.py#L53) | Stores the examples that every prediction reads. |
 | [`tables.table_models.InContext.predict`](../../src/falak_ml/tables/table_models.py#L63) | Returns the expected number or the likeliest class. |
@@ -309,17 +309,17 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`tables.table_models.TabSil`](../../src/falak_ml/tables/table_models.py#L158) | TabSil 1.5, released under the Apache 2.0 license. |
 | [`tables.table_models.TabSil.fit`](../../src/falak_ml/tables/table_models.py#L181) | Reads the examples once, so that predictions are quick. |
 | [`tables.table_models.installed`](../../src/falak_ml/tables/table_models.py#L206) | Returns the pretrained models that suit this computer. |
-| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L51) | Compares models on held-out rows and predicts with the best mix. |
-| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L116) | Trains each model on several splits and chooses their mix. |
-| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L250) | Returns the likeliest class or the expected number per row. |
-| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L260) | Returns the chance of each class, one column per class. |
-| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L270) | Returns the expected number with a lower and an upper bound. |
-| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L291) | Ranks models by their score on held-out rows. |
-| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L299) | Lists how each input was read and what was changed. |
-| [`tables.table_predictor.TablePredictor.unread_files`](../../src/falak_ml/tables/table_predictor.py#L309) | Lists training files that couldn't be read, with the reason. |
-| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L313) | Returns the training rows as predicted by models not fit on them. |
-| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L317) | Ranks inputs by how much shuffling each one hurts the score. |
-| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L372) | Explains the result in plain sentences. |
+| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L53) | Compares models on held-out rows and predicts with the best mix. |
+| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L118) | Trains each model on several splits and chooses their mix. |
+| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L254) | Returns the likeliest class or the expected number per row. |
+| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L264) | Returns the chance of each class, one column per class. |
+| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L274) | Returns the expected number with a lower and an upper bound. |
+| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L295) | Ranks models by their score on held-out rows. |
+| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L303) | Lists how each input was read and what was changed. |
+| [`tables.table_predictor.TablePredictor.unread_files`](../../src/falak_ml/tables/table_predictor.py#L313) | Lists training files that couldn't be read, with the reason. |
+| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L317) | Returns the training rows as predicted by models not fit on them. |
+| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L321) | Ranks inputs by how much shuffling each one hurts the score. |
+| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L376) | Explains the result in plain sentences. |
 
 ## Time until something happens
 
@@ -441,13 +441,15 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 
 | Name | Purpose |
 | --- | --- |
-| [`assistant.access.suffix`](../../src/falak_ml/assistant/access.py#L26) | Returns the ending that tells the format of a file, without .gz. |
-| [`assistant.access.Access`](../../src/falak_ml/assistant/access.py#L50) | Folders that a connected program may use. Everything else is refused. |
-| [`assistant.access.Access.path`](../../src/falak_ml/assistant/access.py#L132) | Returns the real location of a path inside the allowed folders. |
-| [`assistant.access.Access.table`](../../src/falak_ml/assistant/access.py#L151) | Returns the file with a table, or its web address. |
-| [`assistant.access.Access.settings`](../../src/falak_ml/assistant/access.py#L175) | Returns a settings file, named itself or by its result folder. |
-| [`assistant.access.Access.results`](../../src/falak_ml/assistant/access.py#L191) | Finds the files of an earlier run by their names. |
-| [`assistant.access.Access.forecast`](../../src/falak_ml/assistant/access.py#L207) | Returns the table with a forecast and, if there are any, settings. |
-| [`assistant.access.Access.new_folder`](../../src/falak_ml/assistant/access.py#L233) | Names the folder for the results of a run. |
-| [`assistant.server.create_server`](../../src/falak_ml/assistant/server.py#L68) | Builds the server with all its tools. |
-| [`assistant.server.serve`](../../src/falak_ml/assistant/server.py#L129) | Runs the server until the connected program closes it. |
+| [`assistant.access.suffix`](../../src/falak_ml/assistant/access.py#L35) | Returns the ending that tells the format of a file, without .gz. |
+| [`assistant.access.closed`](../../src/falak_ml/assistant/access.py#L43) | Explains that the system does not let Falak open a file. |
+| [`assistant.access.is_result`](../../src/falak_ml/assistant/access.py#L68) | Tells a folder that a run wrote from others that hold a report. |
+| [`assistant.access.Access`](../../src/falak_ml/assistant/access.py#L114) | Folders that a connected program may use. Everything else is refused. |
+| [`assistant.access.Access.path`](../../src/falak_ml/assistant/access.py#L230) | Returns the real location of a path inside the allowed folders. |
+| [`assistant.access.Access.table`](../../src/falak_ml/assistant/access.py#L251) | Returns the file with a table, or its web address. |
+| [`assistant.access.Access.settings`](../../src/falak_ml/assistant/access.py#L280) | Returns a settings file, named itself or by its result folder. |
+| [`assistant.access.Access.results`](../../src/falak_ml/assistant/access.py#L296) | Finds the files of an earlier run by their names. |
+| [`assistant.access.Access.forecast`](../../src/falak_ml/assistant/access.py#L320) | Returns the table with a forecast and, if there are any, settings. |
+| [`assistant.access.Access.new_folder`](../../src/falak_ml/assistant/access.py#L356) | Names the folder for the results of a run. |
+| [`assistant.server.create_server`](../../src/falak_ml/assistant/server.py#L88) | Builds the server with all its tools. |
+| [`assistant.server.serve`](../../src/falak_ml/assistant/server.py#L155) | Runs the server until the connected program closes it. |
