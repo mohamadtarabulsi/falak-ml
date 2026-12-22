@@ -142,6 +142,12 @@ class _Fold:
     index: int = 0
     rows: list[pd.DataFrame] = dataclasses.field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        """Keeps the model's own limit unless the backtest sets another."""
+        self.training_budget = (
+            self.training_budget or self.model.training_budget
+        )
+
     def __call__(
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:

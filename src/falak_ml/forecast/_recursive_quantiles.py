@@ -78,7 +78,12 @@ class Recursive:
     def predict(self, panel: _Window, future: pd.DataFrame) -> pd.DataFrame:
         """Fits every quantile on the same released and weighted rows."""
         fitted = [
-            _pooled.train(panel.groups, model.estimator, (1,))[0]
+            _pooled.train(
+                panel.groups,
+                model.estimator,
+                (1,),
+                budget=model.training_budget,
+            )[0]
             for model in self.models
         ]
         predictions = self._simulate(fitted, panel)

@@ -150,8 +150,12 @@
 - `Predictor()` without a preset lets ridge and extra trees learn the change
   since the last value when past dates favor it. The error fell by 22% on
   yearly and 11% on quarterly M4 data.
-- The `stacked` model of the quantile presets trains about seven times faster
-  48 steps ahead.
+- The boosted models of the quantile presets train 2 to 25 times faster with a
+  slightly lower loss, so `"best"` also handles 50,000 hourly rows or the next
+  288 periods. They use small trees and a sample of long tables.
+- Fixed: `quantile_regression(strategy="recursive")` and `regression_backtest`
+  ignored the `training_budget` of a model and learned from every row, as did
+  quantile models with `sample_weight`.
 - A quantile model with a `training_budget` can be loaded from a file saved
   with `data_only=True`.
 - The guides build into a searchable website with

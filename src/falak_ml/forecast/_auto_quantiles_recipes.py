@@ -33,6 +33,11 @@ _FORESTS = {
     "RandomForestRegressor": ensemble.RandomForestRegressor,
     "ExtraTreesRegressor": ensemble.ExtraTreesRegressor,
 }
+# Boosted trees by the name under which they keep their probability.
+_BOOSTERS = {
+    "alpha": ensemble.GradientBoostingRegressor,
+    "quantile": ensemble.HistGradientBoostingRegressor,
+}
 _MAX_PATHS = 100_000
 _MAX_LEVELS = 256
 _MAX_FEATURES = 4096
@@ -79,9 +84,7 @@ def encode(recipe):
             spec=spec,
             levels=recipe.levels.tolist(),
             parameters=[
-                _parameters(
-                    model.estimator, (ensemble.GradientBoostingRegressor,)
-                )
+                _parameters(model.estimator, _BOOSTERS.values())
                 for model in models
             ],
             paths=getattr(recipe, "paths", None),
@@ -120,7 +123,8 @@ def _estimator(factory, params):
     seed = params["random_state"]
     if not _integer(seed) or not 0 <= seed < 2**32:
         raise ValueError("Specify an integer estimator random_state for saving")
-    if _validation.positive(params["n_estimators"], "trees") > 10000:
+    trees = params.get("n_estimators", params.get("max_iter"))
+    if _validation.positive(trees, "trees") > 10000:
         raise ValueError("Too many trees")
     depth = params["max_depth"]
     if depth is not None and _validation.positive(depth, "max_depth") > 512:
@@ -138,8 +142,10 @@ def _boosted(info, levels, options):
     params = _sequence(info["parameters"])
     estimators = {}
     for level, settings in zip(levels, params, strict=True):
-        estimator = _estimator(ensemble.GradientBoostingRegressor, settings)
-        if estimator.loss != "quantile" or estimator.alpha != level:
+        found = isinstance(settings, dict) and "quantile" in settings
+        name = "quantile" if found else "alpha"
+        estimator = _estimator(_BOOSTERS[name], settings)
+        if estimator.loss != "quantile" or settings[name] != level:
             raise ValueError("Expected quantile loss at the declared level")
         estimators[level] = estimator
     return quantile_regression(

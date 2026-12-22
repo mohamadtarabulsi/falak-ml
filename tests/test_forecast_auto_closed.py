@@ -322,7 +322,7 @@ def test_missing_days_agree_with_a_count_by_hand(seed):
     rng = np.random.default_rng(seed)
     parts, gaps, total = [], {}, 0
     for name, off in {"a": {_SUNDAY}, "b": {0, 5}, "c": set()}.items():
-        first = pd.Timestamp("2026-01-01") + pd.Timedelta(days=rng.integers(9))
+        first = pd.Timestamp("2026-01-01") + pd.Timedelta(rng.integers(9), "D")
         dates = pd.date_range(first, periods=rng.integers(60, 150))
         open_days = [date for date in dates if date.dayofweek not in off]
         kept = [d for d in open_days if rng.random() > 0.05]

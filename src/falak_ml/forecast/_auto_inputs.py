@@ -171,21 +171,27 @@ def _complete(
     """
     begin, end = ahead.dates[[0, -1]]
     used = data["unique_id"].isin(ahead.going) | (data["ds"] < begin)
-    data = data[used & (data["ds"] <= end)]
+    data = data[used & (data["ds"] <= end)].reset_index(drop=True)
+    every = _calendar(data["ds"].min(), end, settings.freq)
     spans = data.groupby("unique_id")["ds"].agg(["min", "max"])
     spans.loc[ahead.going, "max"] = end
-    dates = _calendar(spans["min"].min(), end, settings.freq)
-    rows = pd.MultiIndex.from_product([spans.index, dates], names=_KEYS[:2])
-    rows = rows.to_frame(index=False)
-    first, last = (rows["unique_id"].map(spans[name]) for name in spans)
-    rows = rows[rows["ds"].between(first, last)]
-    data = rows.merge(data, "left", indicator=True)
-    added = data.pop("_merge").eq("left_only")
+    first = every.get_indexer(spans["min"])
+    sizes = every.get_indexer(spans["max"]) - first + 1
+    ends = np.cumsum(sizes)
+    if ends[-1] == len(data):
+        return data
+    place = np.arange(ends[-1]) + np.repeat(first - ends + sizes, sizes)
+    keys = pd.DataFrame(
+        {"unique_id": np.repeat(spans.index, sizes), "ds": every[place]}
+    )
+    present = pd.MultiIndex.from_frame(data[["unique_id", "ds"]])
+    added = keys[~pd.MultiIndex.from_frame(keys).isin(present)]
     if "known_at" in data:
-        data.loc[added, "known_at"] = _known_at(
-            data.loc[added, "ds"], settings.freq, settings.horizon
+        added = added.assign(
+            known_at=_known_at(added["ds"], settings.freq, settings.horizon)
         )
-    return data
+    data = pd.concat([data, added], ignore_index=True)
+    return data.sort_values(["unique_id", "ds"], ignore_index=True)
 
 
 def prepare(

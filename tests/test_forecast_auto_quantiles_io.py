@@ -119,14 +119,47 @@ def test_all_recipes(tmp_path):
     )
 
     original = path.read_bytes()
-    for candidate in ("recursive", "direct"):
+    encoded = json.loads(original[len(_MAGIC) + 32 :])
+    encoded["models"]["recursive"]["seed"] = None
+    _rewrite(path, encoded)
+    with pytest.raises(ValueError):
+        forecast.AutoQuantiles.load(path)
+
+
+@pytest.mark.parametrize(
+    ("trees", "name"),
+    [
+        (ensemble.GradientBoostingRegressor, "alpha"),
+        (ensemble.HistGradientBoostingRegressor, "quantile"),
+    ],
+)
+def test_saved_trees_keep_the_probability_they_were_fitted_for(
+    tmp_path, trees, name
+):
+    def factory(level):
+        return trees(loss="quantile", random_state=3, **{name: level})
+
+    model = forecast.quantile_regression((0.2, 0.8), estimator_factory=factory)
+    result = forecast.auto_quantiles(
+        _data(), {"trees": model}, quantiles=(0.2, 0.8), horizon=2, windows=2
+    )
+    path = tmp_path / "sales.falak"
+    result.save(path, data_only=True)
+    restored = forecast.AutoQuantiles.load(path)
+    _equal(result, restored)
+    updated = _data(42)
+    _equal(result.refresh(updated), restored.refresh(updated))
+
+    original = path.read_bytes()
+    for setting, value, problem in (
+        (name, 0.32, "loss at the declared level"),
+        ("loss", "squared_error", "loss at the declared level"),
+        ("extra", 1, "parameter names"),
+    ):
         encoded = json.loads(original[len(_MAGIC) + 32 :])
-        if candidate == "recursive":
-            encoded["models"][candidate]["seed"] = None
-        else:
-            encoded["models"][candidate]["parameters"][0]["alpha"] = 0.32
+        encoded["models"]["trees"]["parameters"][0][setting] = value
         _rewrite(path, encoded)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=problem):
             forecast.AutoQuantiles.load(path)
 
 

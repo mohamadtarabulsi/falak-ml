@@ -15,16 +15,18 @@ gradient-boosted model per lead against one that pools all leads.
 | `"statistical"` | ARIMA, AutoARIMA, Theta, local Kalman trends and ETS |
 | `"counts"` | Poisson, hurdle and negative binomial count regressions |
 | `"pretrained_fast"`, `"pretrained"` | [Chronos-3](chronos.md) mini or small without training, plus a seasonal naive baseline |
-| `"pretrained_ensemble"` | Pretrained plus Theta, ETS and a gradient-boosted model per lead |
+| `"pretrained_ensemble"` | Pretrained plus Theta, ETS and a gradient-boosted model per lead, or one for all leads if there are more than 48 |
 | `"best"` | The same with [larger weights](predictor-quality.md#start-with-a-pretrained-model), or without Chronos if it isn't installed |
 
-The stacked model learns from one row per date and forecast lead, so a long
-horizon means many rows. Above 4,000 rows, a preset fits each of its trees to a
-new random part of them, down to a tenth from 40,000 rows on. In tests on eight
-public data sets this took about a seventh of the time at a horizon of 48 and a
-third to a sixth at shorter ones. The quantile loss fell by 1.5% on average. It
-was 8% lower on yearly and 1.5% higher on hourly series. To use every row in
-every tree, pass your own `forecast.quantile_regression(strategy="stacked")`.
+The boosted models use small trees and learn from a sample of long tables: at
+most 20,000 rows for each lead, or 100,000 for a model that pools all leads. A
+fit then takes a few seconds for each probability, also on 50,000 hourly rows.
+Compared with scikit-learn's `GradientBoostingRegressor`, each tree fitted to
+a part of the rows, the pooled model had a 2% lower quantile loss on ten public
+data sets of 7,000 to 16,000 rows, in a ninth of the time. In 18 tests on
+smaller tables, the loss of both strategies fell by 1% to 3%, in a sixth to a
+half of the time. For other trees or more rows, pass your own
+`forecast.quantile_regression` with `estimator_factory` or `training_budget`.
 
 Supply either a preset or your own mapping of candidate names to models.
 The pretrained presets need `falak-ml[chronos]` and download their weights

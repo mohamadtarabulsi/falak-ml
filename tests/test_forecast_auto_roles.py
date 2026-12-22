@@ -433,7 +433,7 @@ def test_all_rows_without_a_date_are_counted():
 def test_dates_with_gaps_are_not_the_calendar(gap, form):
     """The day an order left may be open. Another column has all dates."""
     frame = _monthly()
-    left = frame["Month"] + pd.Timedelta(days=17)
+    left = frame["Month"] + pd.Timedelta(17, "D")
     if form:
         frame["Month"] = frame["Month"].dt.strftime(form)
         left = left.dt.strftime(form)

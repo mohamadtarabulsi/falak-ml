@@ -112,6 +112,27 @@ def test_budget_per_refit_and_recursive_diagnostics():
     assert values.unique_id.nunique() == 2
 
 
+def test_backtest_keeps_the_limit_a_model_brings_along():
+    limit = forecast.TrainingBudget(max_num_items=2, max_num_samples=10)
+    options = dict(lags=(1, 2), windows=(), ewm=(), calendar=False)
+    own = forecast.regression(training_budget=limit, **options)
+    plain = forecast.regression(**options)
+    run = dict(horizon=3, windows=2, fitted=True)
+    kept = forecast.regression_backtest(_panel(), {"m": own}, **run)
+    given = forecast.regression_backtest(
+        _panel(), {"m": plain}, training_budget=limit, **run
+    )
+    pd.testing.assert_frame_equal(kept.predictions, given.predictions)
+    assert kept.fitted.groupby(["fold_origin", "horizon"]).size().eq(10).all()
+    # A limit for the whole backtest still goes before the model's own.
+    wider = forecast.TrainingBudget(max_num_samples=20)
+    replaced = forecast.regression_backtest(
+        _panel(), {"m": own}, training_budget=wider, **run
+    )
+    counts = replaced.fitted.groupby(["fold_origin", "horizon"]).size()
+    assert counts.eq(20).all()
+
+
 def test_stacked_positive_samples_survive_a_tight_cap():
     panel = _panel()
     panel["weight"] = (panel.index == 5).astype(float)

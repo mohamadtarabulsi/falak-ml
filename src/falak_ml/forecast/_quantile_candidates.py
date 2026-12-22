@@ -6,7 +6,6 @@
 """Joint rolling evaluation of paths, native quantiles and calibrated points."""
 
 from collections import abc
-import functools
 
 import pandas as pd
 from sklearn import ensemble
@@ -32,11 +31,16 @@ from falak_ml.forecast.probabilistic import probabilistic
 from falak_ml.forecast.probabilistic import quantile_regression
 from falak_ml.forecast.smoothing_distribution import auto_ets_samples
 from falak_ml.forecast.theta_distribution import theta_quantiles
+from falak_ml.forecast.training_budget import TrainingBudget
 
 BLEND = "quantile_ensemble"
-# A preset fits each tree of a large stacked model to a tenth of its rows.
-_TREE_SHARE = 0.1
-_TREE_ROWS = 4000
+# Shape of the boosted trees in a preset, and the most rows each model of a
+# strategy learns from. A stacked model shares its rows among all leads.
+_LEAVES = 8
+_LEAF_ROWS = 5
+_ROWS = {"direct": 20_000, "stacked": 100_000, "recursive": 20_000}
+# Most leads for which the best presets train a model of each one.
+_LEADS = 48
 
 
 def required(models, requested):
@@ -66,21 +70,26 @@ def _callable(recipe):
     return recipe.model if isinstance(recipe, Calibrated) else recipe
 
 
-def _sampled(level, *, rows):
-    """Draws new rows for every tree, but keeps all rows of a small panel."""
-    share = min(1.0, max(_TREE_SHARE, _TREE_ROWS / max(rows, 1)))
-    return ensemble.GradientBoostingRegressor(
-        loss="quantile", alpha=level, subsample=share, random_state=0
+def _small_trees(level):
+    """Boosts trees of a few leaves, whose time hardly grows with the rows."""
+    return ensemble.HistGradientBoostingRegressor(
+        loss="quantile",
+        quantile=level,
+        max_leaf_nodes=_LEAVES,
+        min_samples_leaf=_LEAF_ROWS,
+        early_stopping=False,
+        random_state=0,
     )
 
 
-def _boosted(levels, rows=0, strategies=("direct", "stacked")):
+def _boosted(levels, strategies=("direct", "stacked")):
     """Names each quantile regression after its multi-step strategy."""
-    sampled = functools.partial(_sampled, rows=rows)
-    options = {"stacked": {"estimator_factory": sampled}}
     return {
         strategy: quantile_regression(
-            levels, strategy=strategy, **options.get(strategy, {})
+            levels,
+            strategy=strategy,
+            estimator_factory=_small_trees,
+            training_budget=TrainingBudget(max_num_samples=_ROWS[strategy]),
         )
         for strategy in strategies
     }
@@ -94,12 +103,12 @@ def _forests(levels):
     }
 
 
-def _trees(levels, rows):
+def _trees(levels):
     """Combines every boosted and forest model."""
     return (
-        _boosted(levels, rows)
+        _boosted(levels)
         | _forests(levels)
-        | _boosted(levels, strategies=("recursive",))
+        | _boosted(levels, ("recursive",))
     )
 
 
@@ -126,7 +135,9 @@ def _pretrained(preset, levels, options, data):
             period=period, decomposition="additive", quantiles=levels
         )
         models["ets"] = auto_ets_samples(period=period, quantiles=levels)
-        models |= _boosted(levels, strategies=("direct",))
+        # A model per lead takes hours for the next 288 periods of five minutes.
+        few = max(options["horizon"]) <= _LEADS
+        models |= _boosted(levels, ("direct" if few else "stacked",))
     if preset != "best" or pretrained.available():
         series = data["unique_id"].nunique() if "unique_id" in data else 1
         models[pretrained.NAME] = pretrained.model(
@@ -142,10 +153,7 @@ def _preset(preset, levels, options, data):
     if not isinstance(preset, str) or preset not in _PRESETS:
         names = (*_PRESETS, *pretrained.PRESETS)
         raise ValueError(f"Expected preset in {names}")
-    if preset not in ("boosted", "all"):
-        return _PRESETS[preset](levels)
-    # A stacked model has a row for each date and forecast lead.
-    return _PRESETS[preset](levels, len(data) * len(options["horizon"]))
+    return _PRESETS[preset](levels)
 
 
 def lineup(
