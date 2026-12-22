@@ -2,7 +2,6 @@
 """Forecasts a file and makes every choice for the user."""
 
 import argparse
-import importlib
 
 from falak_ml._commands import _automatic
 
@@ -20,20 +19,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help='How far ahead: a number of periods or a time such as "4 weeks"',
     )
     _automatic.add_columns(parser)
-    parser.add_argument(
-        "--quality",
-        choices=("fast", "balanced", "best"),
-        default="balanced",
-        help="How long to look for good models (balanced)",
-    )
-    parser.add_argument(
-        "--no-pretrained",
-        dest="pretrained",
-        action="store_const",
-        const=False,
-        help="Never download a model (default: use one if the chronos extra "
-        "is installed)",
-    )
+    _automatic.add_quality(parser)
     _automatic.add_arguments(parser)
 
 
@@ -44,13 +30,5 @@ def execute(args: argparse.Namespace) -> None:
         args: Parsed arguments of the command.
     """
     folder = _automatic.new_folder(args)
-    autopilot = importlib.import_module("falak_ml.forecast.autopilot")
-    result = autopilot.auto(
-        args.data,
-        args.horizon,
-        **_automatic.columns(args),
-        quality=args.quality,
-        pretrained=args.pretrained,
-        change=_automatic.changes(args.change),
-    )
+    result = _automatic.run(args, args.data, args.horizon)
     _automatic.finish(result, folder)

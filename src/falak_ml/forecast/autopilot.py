@@ -38,6 +38,8 @@ class AutoResult:
         trust: Checks for leaks, luck and bad ranges, if they ran.
         predictor: The trained models, ready to save or update.
         notes: Rows and columns that were left out.
+        prepared: The rows used for training, the known inputs of the dates to
+            forecast and the column names of the source.
     """
 
     forecast: pd.DataFrame
@@ -47,6 +49,7 @@ class AutoResult:
     trust: trust.TrustReport | None
     predictor: Predictor
     notes: tuple[str, ...]
+    prepared: engine.Prepared = dataclasses.field(repr=False)
 
     def __str__(self):
         return _auto_report.write(self)
@@ -92,6 +95,7 @@ def _finish(
         engine.check(fitted, settings),
         fitted,
         (*prepared.notes, *notes),
+        prepared,
     )
 
 

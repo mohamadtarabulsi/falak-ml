@@ -43,21 +43,21 @@ plan = forecast.order_plan(
 )
 print(plan.report())
 print(plan.table[["unique_id", "quantity", "reorder_date", "days_left"]])
-print(plan.replay[["rule", "cost", "fill_rate", "average_stock"]].round(2))
+print(plan.replay[["rule", "cost", "fill_rate"]].round(2).to_string())
 ```
 
 ```text
 Order 2 of 3 items today, 126 units in total.
 Likely to run out before an order placed today arrives: milk (99%), bread (97%).
-On later past dates the plan cost 52.18 per order date, against 78.71 for the best simple rule (keep 6 days of sales): 33.7% less. It served 96.5% of demand (simple rule 96.6%) with 65.41 units in stock on average (simple rule 94.2).
+On later past dates the plan cost 52.18 per order date, against 76.12 for the best simple rule (keep 5.5 days of sales, more for slow deliveries): 31.5% less. It served 96.5% of demand (simple rule 95.3%) with 65.41 units in stock on average (simple rule 80.71).
   unique_id  quantity reorder_date  days_left
 0      milk        36   2025-11-27        1.4
 1     bread        90   2025-11-27        1.6
 2       tea         0   2025-12-03       14.0
-                    rule     cost  fill_rate  average_stock
-0                   plan    52.18       0.96          65.41
-1  keep 28 days of sales  1042.82       1.00        1082.76
-2   keep 6 days of sales    78.71       0.97          94.20
+                                               rule     cost  fill_rate
+0                                              plan    52.18       0.96
+1                             keep 28 days of sales  1042.82       1.00
+2  keep 5.5 days of sales, more for slow deliveries    76.12       0.95
 ```
 
 The forecast has to reach the delivery after the next one: the longest lead
@@ -105,8 +105,9 @@ same name, or a mapping from item to number.
 
 `replay=30` repeats the last 30 order dates with only what was known on each of
 them. The earlier half chooses how safe to be, and the later half compares the
-plan with keeping a fixed number of days of average sales. If the simple rule
-does as well, the report says so. Then use the simple rule.
+plan with keeping a fixed number of days of average sales, more for items with
+a long lead time. If the simple rule does as well, the report says so. Then use
+the simple rule.
 
 | Column of `plan.replay` | Meaning |
 |---|---|
@@ -141,13 +142,25 @@ With a poor forecast the plan lost to that rule.
 ## From the command line
 
 ```bash
-falak-ml order-plan sales.csv --stock stock.csv --lead-time 2 --review-every 3
+falak-ml order-plan sales.csv --stock stock.csv --review-every 3 --replay 26
 ```
 
-It writes `orders.csv`, `report.txt` and the fitted forecast to a new folder.
-Add `--stock-column on_hand` if the sales file holds the units left each day.
-See [out of stock](out-of-stock.md). For a list of single sales, add
-`--combine sum --empty 0`.
+The sales file can have any column names, as in [automatic mode](auto.md), which
+makes the forecast. The stock file names each item with the same columns:
+
+```text
+Store,Product,On hand,Lead time,Pack size
+Austin,Mug,60,3,12
+Austin,Lamp,40,3,4
+```
+
+`orders.csv` in the new folder `sales-order-plan` has one line per item, next to
+the forecast and its report. If the sales file shows the units left each day,
+[sold-out days](out-of-stock.md) are found by themselves. A list of single sales
+is added up.
+
+In Python, the same is
+`forecast.order_plan(forecast.auto("sales.csv", 10), "stock.csv", review_every=3)`.
 
 ## Watch out
 

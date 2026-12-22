@@ -9,11 +9,13 @@ import pandas as pd
 
 from falak_ml.forecast import _order_inputs as order_inputs
 from falak_ml.forecast import _order_math as order_math
+from falak_ml.forecast import _order_names as order_names
 from falak_ml.forecast import _order_policy as order_policy
 from falak_ml.forecast import _order_replay as order_replay
 from falak_ml.forecast import _order_report as order_report
 from falak_ml.forecast import _order_score as order_score
 from falak_ml.forecast import _order_sources as order_sources
+from falak_ml.forecast.autopilot import AutoResult
 from falak_ml.forecast.data import DataSource
 
 _Setting = float | str | abc.Mapping | None
@@ -39,10 +41,11 @@ class OrderPlan:
     replay: pd.DataFrame | None
     level: pd.Series
     notes: tuple[str, ...]
+    _text: str = dataclasses.field(repr=False)
 
     def report(self) -> str:
         """Explains the plan in plain sentences."""
-        return order_report.explain(self.table, self.replay, self.notes)
+        return self._text
 
     def __str__(self):
         return self.report()
@@ -111,13 +114,14 @@ def order_plan(
     past forecast errors, so a week that starts high also ends high.
 
     Args:
-        demand: Fitted Predictor, a Run from forecast.run, or sample paths with
-            unique_id, ds, sample and prediction. It must reach the delivery
-            after the next one.
+        demand: Result of forecast.auto, a fitted Predictor, a Run from
+            forecast.run, or sample paths with unique_id, ds, sample and
+            prediction. It must reach the delivery after the next one.
         stock: Units on hand at the start of the first forecast period, as a
             table with unique_id and on_hand, a mapping from item to units, or
             one number for a single item. Further columns named like the
-            settings below are used without asking.
+            settings below are used without asking. After forecast.auto, the
+            items are named by the same columns as in the sales.
         lead_time: Days from order to delivery. A number, a column of the
             stock table, or lead times seen in the past: a list for all items,
             or a table with unique_id and lead_time, or ordered and received.
@@ -149,6 +153,15 @@ def order_plan(
         ValueError: If the forecast is too short, the stock of an item is
             missing or a setting is not a number.
     """
+    names = None
+    if isinstance(demand, AutoResult):
+        names = demand.prepared.names
+        future = demand.prepared.future if future is None else future
+        demand = demand.predictor
+        stock = order_names.stock(stock, names)
+        lead_time = order_names.lead_time(lead_time, names)
+        if on_order is not None:
+            on_order = order_names.deliveries(on_order, names)
     source = order_sources.read(demand, future, model, review_every, replay)
     ids = source.demand.ids
     items = order_inputs.Items.read(stock, ids)
@@ -191,9 +204,11 @@ def order_plan(
         source.demand, items.stock(), incoming, policy, outlook
     )
     notes = order_report.notes(policy, source, items, tested)
+    replayed = None if tested is None else tested.table
     return OrderPlan(
-        table,
-        None if tested is None else tested.table,
+        table if names is None else names.restore(table),
+        replayed,
         pd.Series(policy.level, ids, name="level"),
         notes,
+        order_report.explain(table, replayed, notes),
     )

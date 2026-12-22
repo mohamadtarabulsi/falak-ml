@@ -8,8 +8,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | Name | Purpose |
 | --- | --- |
 | [`adapt_predictor`](../../src/falak_ml/forecast/predictor_adapt.py#L17) | Learn new ensemble votes by replaying forecasts on unseen series. |
-| [`advanced`](../../src/falak_ml/forecast/autopilot.py#L200) | Forecasts a table with settings that are all yours. |
-| [`auto`](../../src/falak_ml/forecast/autopilot.py#L107) | Forecasts a table and makes every choice on its own. |
+| [`advanced`](../../src/falak_ml/forecast/autopilot.py#L204) | Forecasts a table with settings that are all yours. |
+| [`auto`](../../src/falak_ml/forecast/autopilot.py#L111) | Forecasts a table and makes every choice on its own. |
 | [`auto_forecast`](../../src/falak_ml/forecast/automatic.py#L156) | Selects a weighted ensemble, tests it once and forecasts the next block. |
 | [`auto_search`](../../src/falak_ml/forecast/_auto_search.py#L170) | Creates a balanced search over tabular estimators and input features. |
 | [`AutoForecast`](../../src/falak_ml/forecast/automatic.py#L25) | A selected forecast and its performance after selection. |
@@ -74,8 +74,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`NewItemForecast`](../../src/falak_ml/forecast/new_items.py#L24) | Forecasts of new products. |
 | [`OnlineForecaster`](../../src/falak_ml/forecast/online.py#L126) | A fitted online autoregression created by fit_online. |
 | [`ONNXForecaster`](../../src/falak_ml/forecast/onnx.py#L107) | Fixed-horizon CPU predictor for batches of varying numbers of series. |
-| [`order_plan`](../../src/falak_ml/forecast/orders.py#L85) | Turns a demand forecast into an order for each item. |
-| [`OrderPlan`](../../src/falak_ml/forecast/orders.py#L24) | What to order today, item by item. |
+| [`order_plan`](../../src/falak_ml/forecast/orders.py#L88) | Turns a demand forecast into an order for each item. |
+| [`OrderPlan`](../../src/falak_ml/forecast/orders.py#L26) | What to order today, item by item. |
 | [`PortfolioResult`](../../src/falak_ml/forecast/predictor_portfolio.py#L36) | A fitted blend and the earlier trial evidence used to select members. |
 | [`predict`](../../src/falak_ml/forecast/runner.py#L286) | Returns next-horizon point forecasts without historical evaluation. |
 | [`predict_from_store`](../../src/falak_ml/forecast/neural_store.py#L208) | Yields forecasts one history at a time with usual release checks. |
@@ -113,7 +113,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 
 | Method or property | Purpose |
 | --- | --- |
-| [`AutoResult.save`](../../src/falak_ml/forecast/autopilot.py#L54) | Writes the forecast, report, settings, changes and models. |
+| [`AutoResult.save`](../../src/falak_ml/forecast/autopilot.py#L57) | Writes the forecast, report, settings, changes and models. |
 | [`Blend.apply`](../../src/falak_ml/forecast/blends.py#L48) | Combines new candidate predictions with the frozen final weights. |
 | [`DelayedPredictor.backtest`](../../src/falak_ml/forecast/delayed.py#L116) | Replays historical forecasts on the retained observations only. |
 | [`DelayedPredictor.get_missing_future`](../../src/falak_ml/forecast/delayed.py#L58) | Checks supplied IDs and dates and returns any missing future keys. |
@@ -181,7 +181,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ONNXForecaster.future_frame`](../../src/falak_ml/forecast/onnx.py#L117) | Lists all required future keys for histories with a common end. |
 | [`ONNXForecaster.predict`](../../src/falak_ml/forecast/onnx.py#L124) | Forecasts values in original units from a common issue date. |
 | [`ONNXForecaster.predict_quantiles`](../../src/falak_ml/forecast/onnx.py#L130) | Returns the trained conditional quantiles with median feedback. |
-| [`OrderPlan.report`](../../src/falak_ml/forecast/orders.py#L43) | Explains the plan in plain sentences. |
+| [`OrderPlan.report`](../../src/falak_ml/forecast/orders.py#L46) | Explains the plan in plain sentences. |
 | [`PortfolioResult.best_params`](../../src/falak_ml/forecast/predictor_portfolio.py#L76) | Returns an independent copy of the winning settings per member. |
 | [`PortfolioResult.load`](../../src/falak_ml/forecast/predictor_portfolio.py#L66) | Restores a saved portfolio with optional trusted checkpoints. |
 | [`PortfolioResult.save`](../../src/falak_ml/forecast/predictor_portfolio.py#L60) | Saves the fitted predictor, sampled parameters and trial reports. |

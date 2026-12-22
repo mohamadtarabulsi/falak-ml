@@ -83,8 +83,10 @@ class Replay:
     """Runs all rules side by side on the same past dates.
 
     Attributes:
-        rules: Kind and setting of each rule. A plan shifts the wanted level,
-            and a simple rule keeps a number of periods of average sales.
+        rules: Kind and setting of each rule. A plan shifts the wanted level.
+            Month and simple keep a number of periods of average sales.
+        ratio: Time that an order for each item must last, relative to the
+            usual item. The simple rule keeps more for slow deliveries.
         length: Days, or time steps, per period.
         step: Periods between two orders.
         begin: Period in which the first order arrives.
@@ -112,9 +114,11 @@ class Replay:
         self._lead = int(order_policy.periods(edges, usual))
         span = self._lead + self.step
         month = max(_MONTH / self.length, span)
+        waits = policy.lead.usual / self.length + self.step
+        self.ratio = waits / np.median(waits)
         self.begin = 0
         self.rules = [("plan", safety) for safety in _SAFETY]
-        self.rules += [("simple", month)]
+        self.rules += [("month", month)]
         self.rules += [("simple", span * cover) for cover in _COVERS]
 
     @property
@@ -182,8 +186,9 @@ class Replay:
     def _order(self, rule, shelf, place: int, view) -> np.ndarray:
         """Returns the units that one rule orders on one date."""
         kind, setting = rule
-        if kind == "simple":
+        if kind != "plan":
             target = setting * self._average(place)
+            target = target * (self.ratio if kind == "simple" else 1)
             return order_shelf.fill_up(
                 target, shelf, place, self._policy.limits
             )

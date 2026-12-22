@@ -85,7 +85,7 @@ class Errors:
             raise ValueError(
                 f"Only {int(usable.sum())} past forecasts show how far off a "
                 f"forecast of {horizon} periods can be, and {FEWEST} are "
-                "needed. Fit with more calibration_windows"
+                "needed. Use a longer history or more calibration_windows"
             )
         count = np.maximum(known.sum(axis=2), 1)
         average = np.where(known, errors, 0).sum(axis=2) / count

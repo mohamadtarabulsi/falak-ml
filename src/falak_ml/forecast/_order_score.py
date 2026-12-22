@@ -87,6 +87,14 @@ def _safest(plans: dict, target: float, by_cost: bool) -> float:
     return min(kept) if kept else max(plans)
 
 
+def _keep(cover: float, replay) -> str:
+    """Names a simple rule."""
+    text = f"keep {cover * replay.length:.4g} days of sales"
+    if ("month", cover) in replay.rules or np.ptp(replay.ratio) < 1e-9:
+        return text
+    return f"{text}, more for slow deliveries"
+
+
 def test(replay: order_replay.Replay, policy) -> Tested:
     """Tunes on the earlier order dates and compares on the later ones.
 
@@ -116,9 +124,8 @@ def test(replay: order_replay.Replay, policy) -> Tested:
     rows = {"plan": later[plans[safety]]}
     if safety:
         rows["plan without tuning"] = later[plans[0.0]]
-    for cover in dict.fromkeys((month, best)):
-        days = cover * replay.length
-        rows[f"keep {days:.4g} days of sales"] = later[simple[cover]]
+    rows[_keep(month, replay)] = later[simple[month]]
+    rows[_keep(best, replay)] = later[simple[best]]
     table = pd.DataFrame(rows).T.drop(columns=["costs", "kept"])
     table = table.astype(float).rename_axis("rule").reset_index()
     return Tested(safety, table, (half, count - half))

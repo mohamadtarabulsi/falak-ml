@@ -338,3 +338,16 @@ def test_plan_from_a_predictor_covers_demand_as_often_as_asked(weekly):
     # The true demand of a week follows a Poisson law around its mean.
     kept = stats.poisson.cdf(quantity, level[quantity.index])
     assert kept.mean() == pytest.approx(0.8, abs=0.12)
+
+
+def test_the_simple_rule_keeps_more_for_slow_deliveries(weekly):
+    sales, predictor = weekly
+    names = sales["unique_id"].unique()
+    waits = {name: 1 + 3 * (place % 2) for place, name in enumerate(names)}
+    settings = {"review_every": 3, "replay": 24}
+    stock = dict.fromkeys(names, 20)
+    slow = forecast.order_plan(predictor, stock, lead_time=waits, **settings)
+    same = forecast.order_plan(predictor, stock, lead_time=2, **settings)
+    assert slow.replay["rule"].iloc[-1].endswith("more for slow deliveries")
+    assert same.replay["rule"].iloc[-1].endswith("days of sales")
+    assert slow.replay["rule"].iloc[-2] == "keep 28 days of sales"

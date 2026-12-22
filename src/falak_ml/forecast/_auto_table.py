@@ -57,6 +57,12 @@ def _text(values: pd.Series) -> pd.Series:
     return values.astype(str).str.strip()
 
 
+def label(frame: pd.DataFrame, names: list[str]) -> pd.Series:
+    """Joins the columns that name a series."""
+    first, *others = [_text(frame[name]) for name in names]
+    return first.str.cat(others, sep=_JOIN) if others else first
+
+
 def shape(
     frame: pd.DataFrame,
     date: str | list[str],
@@ -80,14 +86,14 @@ def shape(
     # Another column may already use the name of a field.
     others = frame[rest].rename(columns={name: f"{name}_" for name in _FIELDS})
     base = others.assign(ds=_dates(frame, dates))
-    names = [_text(frame[name]) for name in series]
     parts = []
     for name in targets:
-        column = [pd.Series(name, frame.index)] if len(targets) > 1 else []
-        key = [*names, *column]
+        key = frame[series]
+        if len(targets) > 1:
+            key = key.assign(column=name)
         labels = pd.Series("series", frame.index)
-        if key:
-            labels = key[0].str.cat(key[1:], sep=_JOIN) if key[1:] else key[0]
+        if len(key.columns):
+            labels = label(key, list(key))
         part = {"unique_id": labels, "y": frame[name].rename("y")}
         parts.append(base.assign(**part, _column=name))
     table = pd.concat(parts, ignore_index=True)

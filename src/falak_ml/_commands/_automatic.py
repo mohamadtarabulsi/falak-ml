@@ -44,12 +44,32 @@ def columns(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def add_arguments(parser: argparse.ArgumentParser) -> None:
+def add_quality(parser: argparse.ArgumentParser) -> None:
+    """Declares how long to search and whether to download a model."""
+    parser.add_argument(
+        "--quality",
+        choices=("fast", "balanced", "best"),
+        default="balanced",
+        help="How long to look for good models (balanced)",
+    )
+    parser.add_argument(
+        "--no-pretrained",
+        dest="pretrained",
+        action="store_const",
+        const=False,
+        help="Never download a model (default: use one if the chronos extra "
+        "is installed)",
+    )
+
+
+def add_arguments(
+    parser: argparse.ArgumentParser, ending: str = "forecast"
+) -> None:
     """Declares the output folder and the edits to single settings."""
     parser.add_argument(
         "--output",
         type=pathlib.Path,
-        help="New folder for the results (default: the file name + -forecast)",
+        help=f"New folder for the results (default: the file name + -{ending})",
     )
     parser.add_argument(
         "--set",
@@ -75,14 +95,36 @@ def changes(pairs: list[str]) -> dict[str, Any]:
     return change
 
 
-def new_folder(args: argparse.Namespace) -> pathlib.Path:
+def run(args: argparse.Namespace, data: Any, horizon: int | str) -> Any:
+    """Forecasts a file or table with the options of the command."""
+    autopilot = importlib.import_module("falak_ml.forecast.autopilot")
+    return autopilot.auto(
+        data,
+        horizon,
+        **columns(args),
+        quality=args.quality,
+        pretrained=args.pretrained,
+        change=changes(args.change),
+    )
+
+
+def new_folder(
+    args: argparse.Namespace, ending: str = "forecast"
+) -> pathlib.Path:
     """Names the folder for the results.
+
+    Args:
+        args: Parsed arguments with data and output.
+        ending: What follows the name of the file.
+
+    Returns:
+        A folder that does not exist yet.
 
     Raises:
         FileExistsError: If it exists. Ask before training, which can take long.
     """
     folder = args.output or pathlib.Path(
-        f"{pathlib.PurePath(args.data).stem}-forecast"
+        f"{pathlib.PurePath(args.data).stem}-{ending}"
     )
     if folder.exists():
         raise FileExistsError(

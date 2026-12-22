@@ -71,7 +71,7 @@ def _rank(name: str, known: list[str]) -> int:
     return min(places, default=len(known))
 
 
-def _typed(values: pd.Series) -> pd.Series:
+def typed(values: pd.Series) -> pd.Series:
     """Reads numbers stored as text, but keeps codes such as 007."""
     if pd.api.types.infer_dtype(values, skipna=True) not in _TEXT:
         return values
@@ -169,16 +169,23 @@ def _target(frame: pd.DataFrame, used: list[str]) -> tuple[str, str]:
     )
 
 
+def stock_names(frame: pd.DataFrame) -> list[str]:
+    """Lists the columns that are named like the units left."""
+    names = {name: set(words(name)) for name in frame}
+    return [
+        name
+        for name, found in names.items()
+        if found & _STOCK and found <= _STOCK_WORDS
+    ]
+
+
 def stock(frame: pd.DataFrame) -> str | None:
     """Finds the column with the units left, if some rows show none.
 
     Args:
         frame: Source table without the columns that have another role.
     """
-    for name in frame:
-        found = set(words(name))
-        if not found & _STOCK or not found <= _STOCK_WORDS:
-            continue
+    for name in stock_names(frame):
         try:
             left = _stock_rules.read(frame[name])
         except ValueError:
@@ -255,7 +262,7 @@ def find(
     missing = [name for name in named if name not in frame]
     if missing:
         raise ValueError(f"No column {missing[0]!r} in {list(frame)}")
-    frame = frame.apply(_typed)
+    frame = frame.apply(typed)
     reasons = dict.fromkeys(("date", "target", "series"), "you chose it")
     if date is None:
         rest = frame.drop(columns=[*many(target), *many(series)])

@@ -113,19 +113,28 @@ def _predictor(source, future, model, review, replay) -> Source:
         past = _replayed(state, config, model, step, replay)
         demand = _demand(rows, past.rows, edges)
         return Source(demand, past)
-    if state.calibration is not None:
-        errors, notes = source.calibration_predictions(), ()
-    else:
-        errors = source.validation_predictions()
-        notes = (
-            "The ranges come from dates that also chose the model, so they "
-            "are a little too narrow. Fit with calibration_windows=8, or pass "
-            "replay=26, to avoid that.",
-        )
-        if errors.empty:
-            raise ValueError("Fit with calibration_windows to plan orders")
-    errors = errors[errors["model"] == model]
+    errors, notes = _evidence(source, model)
     return Source(_demand(rows, errors, edges), None, notes)
+
+
+def _evidence(source: Predictor, model: str) -> tuple[pd.DataFrame, tuple]:
+    """Returns past forecasts of a model, and what is wrong with them."""
+    errors = source.validation_predictions()
+    if source._state.calibration is not None:
+        later = source.calibration_predictions()
+        keys = ["unique_id", "origin"]
+        if len(later[keys].drop_duplicates()) >= 2 * _demand_paths.FEWEST:
+            return later[later["model"] == model], ()
+        # Few late dates say less than both kinds together.
+        errors = pd.concat([errors, later], ignore_index=True)
+    if errors.empty:
+        raise ValueError("Fit with calibration_windows to plan orders")
+    note = (
+        "The ranges come from dates that also chose the model, so they are a "
+        "little too narrow. A longer history or calibration_windows=8 avoids "
+        "that."
+    )
+    return errors[errors["model"] == model], (note,)
 
 
 def _replayed(state, config, model, step, orders) -> order_replay.Past:
