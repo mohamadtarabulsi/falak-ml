@@ -231,10 +231,11 @@
   day.
 - `ets` tries again with slower changes when a multiplicative structure reaches
   zero, instead of stopping the run.
-- `time_limit` in `Predictor.fit` and `tune_predictor` now covers the whole fit.
-  A model that is still running is dropped, and time is kept for calibration and
-  the final fit. A warning and `failed_models()` name what was left out. A limit
-  of 20 seconds took 52 before and takes 19 now.
+- `time_limit` in `Predictor.fit` and `tune_predictor` now plans for the whole
+  fit. A model that is still running is dropped, and time is kept for
+  calibration and the final fit. A warning and `failed_models()` name what was
+  left out. A limit of 20 seconds took 52 before and takes 19 now. The final fit
+  can still end a little late: 68 seconds with a limit of 60 on hourly data.
 - A series that repeats every week exactly no longer makes the default ridge
   model explode. A past average that hardly moves counts as constant.
 - The leak check compares every match with the newest targets that were out by
@@ -269,6 +270,8 @@
   on weekly and 1.15 to 0.89 on hourly M4 series. On daily cash withdrawals it
   stays about the same. `best` changes little, because it mostly follows its
   pretrained model.
+  The longer history costs time: `medium_quality` takes about twice as long on
+  400 daily series.
 - `auto_quantiles` and `Predictor.fit_quantiles` compare a third kind of boosted
   trees, the masked model, which sees the known inputs of each date next to the
   latest values. It can be saved with `data_only=True`, takes series that start
