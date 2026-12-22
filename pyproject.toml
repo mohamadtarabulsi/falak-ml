@@ -85,7 +85,7 @@ table-models = [
 ]
 cloud = ["falak-ml[forecast]", "fsspec>=2024.6"]
 excel = ["falak-ml[forecast]", "openpyxl>=3.1,<4"]
-columnar = ["falak-ml[forecast]", "polars>=1.21,<2", "pyarrow>=15"]
+columnar = ["falak-ml[forecast]", "polars>=1.21,<3", "pyarrow>=15"]
 ray = ["falak-ml[forecast]", "ray>=2.46,<3"]
 spark = ["falak-ml[forecast]", "pyspark>=4.0,<5", "pyarrow>=18"]
 platform = ["falak-ml[pooled,columnar]", "optuna>=4,<5"]
