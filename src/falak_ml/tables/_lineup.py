@@ -112,22 +112,31 @@ def average(classes: bool) -> base.BaseEstimator:
     return dummy.DummyRegressor(strategy="mean")
 
 
+def quick(classes: bool) -> dict[str, base.BaseEstimator]:
+    """Returns two models that show soon whether an input helps."""
+    return {"linear": _linear(classes), "boosted": _boosted(classes)}
+
+
 def models(classes: bool, preset: str) -> dict[str, base.BaseEstimator]:
-    """Returns fresh models from cheapest to most expensive."""
+    """Returns fresh models, those that usually help most first.
+
+    With a time limit, each one may use half of the time that is left.
+
+    Args:
+        classes: Whether to predict classes instead of numbers.
+        preset: fast, balanced or best.
+    """
     if preset not in PRESETS:
         raise ValueError(f"Expected preset in {PRESETS}")
-    lineup = {
-        "average": average(classes),
-        "linear": _linear(classes),
-        "boosted": _boosted(classes),
-        "forest": _forest(classes),
-    }
-    if preset != "fast":
-        lineup["extra_trees"] = _forest(classes, extra=True)
-        for name in _boosters.installed():
-            lineup[name] = _boosters.Booster(name, classes)
+    lineup = {"average": average(classes), "linear": _linear(classes)}
+    libraries = [] if preset == "fast" else _boosters.installed()
+    trees = {name: _boosters.Booster(name, classes) for name in libraries}
+    lineup.update(trees or {"boosted": _boosted(classes)})
     if preset == "best":
         lineup.update(table_models.installed(classes))
+    lineup["forest"] = _forest(classes)
+    if preset != "fast":
+        lineup["extra_trees"] = _forest(classes, extra=True)
     return lineup
 
 

@@ -1,14 +1,50 @@
 # SPDX-License-Identifier: SUL-1.0
 """Splits a table so that every model is scored on rows it hasn't seen."""
 
+import dataclasses
+
 import numpy as np
 import pandas as pd
 from sklearn import model_selection
 
 from falak_ml.forecast import _messy_text
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 
 Split = tuple[np.ndarray, np.ndarray]
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
+class Fold:
+    """Rows for training and testing, ready for any model.
+
+    Attributes:
+        encoder: What was learned from the training rows.
+        train: Positions of the training rows.
+        test: Positions of the test rows.
+        inputs: Encoded training rows.
+        targets: Answers of the training rows.
+        held: Encoded test rows.
+        checks: Answers of the test rows.
+    """
+
+    encoder: _encoding.Encoder
+    train: np.ndarray
+    test: np.ndarray
+    inputs: pd.DataFrame
+    targets: np.ndarray
+    held: pd.DataFrame
+    checks: np.ndarray
+
+    def without(self, name: str) -> "Fold":
+        """Leaves out one input."""
+        made = self.encoder.made[name]
+        return dataclasses.replace(
+            self,
+            encoder=self.encoder.without(name),
+            inputs=self.inputs.drop(columns=made),
+            held=self.held.drop(columns=made),
+        )
 
 
 def _moments(times: pd.Series) -> pd.Series:

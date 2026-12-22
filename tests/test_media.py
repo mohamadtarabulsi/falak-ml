@@ -3,6 +3,7 @@
 
 import decimal
 import io
+import types
 import warnings
 
 import numpy as np
@@ -11,6 +12,11 @@ import pytest
 
 from falak_ml import tables
 from falak_ml.forecast import objects
+from falak_ml.tables import _answers
+from falak_ml.tables import _budget
+from falak_ml.tables import _columns
+from falak_ml.tables import _media_tables
+from falak_ml.tables import _training
 from tests import media_data
 
 Image = pytest.importorskip("PIL.Image")
@@ -120,6 +126,62 @@ def test_useless_photos_are_dropped_and_not_needed_again(tmp_path):
     assert _role(model, "photo")["role"] == "image"
     fewer = frame.drop(columns=["price", "back"])
     pd.testing.assert_series_equal(model.predict(fewer), model.predict(frame))
+
+
+@pytest.mark.parametrize(
+    "limit, errors, role",
+    [
+        (None, [1.0, 2.0], "text"),
+        (None, [2.0, 1.0], "ignored"),
+        (None, [0.0, 0.0], "ignored"),
+        (60, [None], "text"),
+        (60, [0.0, None], "text"),
+    ],
+)
+def test_texts_stay_unless_there_is_time_to_show_that_they_are_useless(
+    monkeypatch, limit, errors, role
+):
+    monkeypatch.setattr(
+        _media_tables, "_lowest", lambda *args, **options: errors.pop(0)
+    )
+    rng = np.random.default_rng(0)
+    texts = [" ".join(rng.choice(list("abcdefgh"), 6)) for _ in range(60)]
+    frame = pd.DataFrame({"note": texts, "size": rng.normal(size=60)})
+    model = media_data.fit(
+        frame.assign(y=frame["size"]),
+        "y",
+        tables.MediaSettings(text=None),
+        roles={"note": "text"},
+        limit=limit,
+    )
+    assert _role(model, "note")["role"] == role
+    assert not errors
+
+
+@pytest.mark.parametrize("limit, role", [(60, "text"), (None, "ignored")])
+def test_texts_stay_if_quick_models_run_out_of_time(limit, role):
+    rows = np.arange(10)
+
+    class Late(_training.Table):
+        """Has only the scores of the average, with and without the text."""
+
+        def compare(self, lineup, folds, jobs, budget):
+            """Reports that the second model was left out."""
+            found = {"average": np.zeros((10, 1))}
+            late = {"linear": "skipped"}
+            return _training.Results(rows, rows % 2, found, [], {}, late)
+
+    table = Late(
+        pd.DataFrame(index=rows),
+        np.ones(10),
+        _answers.Answers("regression", "rmse"),
+        (_columns.Column("note", "text"), _columns.Column("size", "number")),
+    )
+    fold = types.SimpleNamespace(train=rows, test=rows)
+    fold.without = lambda name: fold
+    budget = _budget.Budget(limit)
+    kept, _ = _media_tables.useful(table, [fold], {"linear": 1}, 1, budget)
+    assert kept.columns[0].role == role
 
 
 def test_broken_and_missing_files_are_listed(tmp_path):

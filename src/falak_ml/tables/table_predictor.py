@@ -13,6 +13,7 @@ from falak_ml.forecast import _saved
 from falak_ml.forecast import data as sources
 from falak_ml.tables import _answers
 from falak_ml.tables import _blend
+from falak_ml.tables import _budget
 from falak_ml.tables import _columns
 from falak_ml.tables import _folds
 from falak_ml.tables import _importance
@@ -28,8 +29,9 @@ from falak_ml.tables import media_settings
 class _State:
     """Everything a fitted predictor needs, replaced as a whole.
 
-    The judges are models by the test block that they have not seen. A clear
-    gain over guessing is larger than chance alone would explain.
+    Parts predict new rows. Judges are models by the test block that they have
+    not seen. A clear gain over guessing is larger than chance alone would
+    explain.
     """
 
     answers: _answers.Answers
@@ -136,12 +138,15 @@ class TablePredictor(_saved.Saved):
                 weights.
             folds: Number of test blocks. Every row is tested once, except
                 the earliest ones when time is set.
-            time_limit: Seconds after which no further model is started.
+            time_limit: Seconds to train for. Boosted trees stop growing in
+                time and models that would take too long are left out. No
+                limit by default.
             n_jobs: Folds to train at once, or -1 for one per processor.
 
         Returns:
             This predictor. A failed fit keeps the previous one.
         """
+        budget = _budget.Budget(time_limit)
         frame = self._read(data)
         target = frame[self._target]
         answers = _answers.Answers.prepare(target, self._task, self._metric)
@@ -177,17 +182,18 @@ class TablePredictor(_saved.Saved):
             answers,
             media.columns,
             None if groups is None else pd.factorize(groups)[0],
+            ordered=self._time is not None,
         )
         encoded_folds = table.encode(splits, n_jobs)
         table.check_leaks(encoded_folds[-1], self._target)
         table, encoded_folds = _media_tables.useful(
-            table, encoded_folds, lineup, n_jobs
+            table, encoded_folds, lineup, n_jobs, budget
         )
-        results = table.compare(lineup, encoded_folds, n_jobs, time_limit)
-        self._fit = self._settle(table, media, lineup, results)
+        results = table.compare(lineup, encoded_folds, n_jobs, budget)
+        self._fit = self._settle(table, media, results)
         return self
 
-    def _settle(self, table, media, lineup, results) -> _State:
+    def _settle(self, table, media, results) -> _State:
         """Keeps the mix only if it beats every single model."""
         answers, actual = table.answers, table.target[results.rows]
         candidates = {
@@ -209,12 +215,11 @@ class TablePredictor(_saved.Saved):
         if best == "ensemble":
             weights = _blend.choose(answers, actual, candidates)
         board["weight"] = board["model"].map(weights).fillna(0.0)
-        parts = results.parts
-        judges = dict(enumerate(parts))
+        judges = dict(enumerate(results.parts))
         if self._time is not None:
             judges = results.latest(actual)
-            # Averaging folds would favor models that saw only early rows.
-            parts = [table.refit({name: lineup[name] for name in weights})]
+        judges = {fold: part.keep(weights) for fold, part in judges.items()}
+        parts = table.serve(list(judges.values()))
         held = _reports.held(answers, actual, scored[best], results)
         return _State(
             answers,

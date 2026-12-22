@@ -1,21 +1,25 @@
 # SPDX-License-Identifier: SUL-1.0
 """Fits optional boosting libraries with the same stopping rule."""
 
+import math
+import time
 import warnings
 
 import numpy as np
 import pandas as pd
 from sklearn import base
-from sklearn import model_selection
 
 from falak_ml import _native
 
-NAMES = ("lightgbm", "xgboost", "catboost")
-_PATIENCE = 50
-_FEWEST = 7
+NAMES = ("lightgbm", "catboost", "xgboost")
+_PATIENCE = 80
+_MOST_TREES = 5000
+# With time for fewer trees than this, each one takes a larger step.
+_ENOUGH = 400
+_LARGEST_STEP = 0.3
+_TRIALS = (1, 6)
 _OPTIONS = {
     "lightgbm": dict(
-        n_estimators=3000,
         learning_rate=0.03,
         num_leaves=31,
         min_child_samples=10,
@@ -28,7 +32,6 @@ _OPTIONS = {
         verbosity=-1,
     ),
     "xgboost": dict(
-        n_estimators=3000,
         learning_rate=0.03,
         max_depth=6,
         min_child_weight=2.0,
@@ -36,14 +39,11 @@ _OPTIONS = {
         subsample=0.8,
         tree_method="hist",
         enable_categorical=True,
-        early_stopping_rounds=_PATIENCE,
         n_jobs=1,
         random_state=0,
     ),
     "catboost": dict(
-        iterations=2000,
         learning_rate=0.05,
-        early_stopping_rounds=_PATIENCE,
         thread_count=1,
         random_seed=0,
         verbose=False,
@@ -54,6 +54,12 @@ _CLASSES = {
     "lightgbm": ("LGBMClassifier", "LGBMRegressor"),
     "xgboost": ("XGBClassifier", "XGBRegressor"),
     "catboost": ("CatBoostClassifier", "CatBoostRegressor"),
+}
+# Each library names the number of trees to predict with differently.
+_TREES = {
+    "lightgbm": lambda count: {"num_iteration": count},
+    "xgboost": lambda count: {"iteration_range": (0, count)},
+    "catboost": lambda count: {"ntree_end": count},
 }
 
 
@@ -72,21 +78,76 @@ def _words(inputs: pd.DataFrame) -> pd.DataFrame:
     return inputs.assign(**words)
 
 
+class _CatBoostTimer:
+    """Stops CatBoost at a moment of the monotonic clock."""
+
+    def __init__(self, end: float):
+        self._end = end
+
+    def after_iteration(self, info) -> bool:
+        """Returns whether to add another tree."""
+        del info
+        return time.monotonic() < self._end
+
+
+def _lightgbm_stops(end: float) -> dict:
+    """Stops without progress, or at a moment of the monotonic clock."""
+    library = _native.load("lightgbm")
+
+    def timer(state):
+        if time.monotonic() > end:
+            raise library.callback.EarlyStopException(
+                state.iteration, state.evaluation_result_list
+            )
+
+    timer.order = 40  # After the callback that records the scores.
+    patience = library.early_stopping(_PATIENCE, verbose=False)
+    return {"callbacks": [patience, timer]}
+
+
+def _xgboost_stops(end: float) -> dict:
+    """Stops without progress, or at a moment of the monotonic clock."""
+    library = _native.load("xgboost")
+
+    class Timer(library.callback.TrainingCallback):
+        """Returns whether to stop after each tree."""
+
+        def after_iteration(self, model, epoch, evals_log):
+            del model, epoch, evals_log
+            return time.monotonic() > end
+
+    return {"callbacks": [Timer()], "early_stopping_rounds": _PATIENCE}
+
+
 class Booster(base.BaseEstimator):
-    """Adds trees until a held-out seventh of the rows stops improving."""
+    """Adds trees until rows left out of training stop improving."""
 
     def __init__(
-        self, library: str, classes: bool, options: dict | None = None
+        self,
+        library: str,
+        classes: bool,
+        options: dict | None = None,
+        trees: int = _MOST_TREES,
     ):
+        """Chooses the library and its settings.
+
+        Args:
+            library: lightgbm, xgboost or catboost.
+            classes: Whether to predict classes instead of numbers.
+            options: Settings of the library to change.
+            trees: Trees to train, or the most when rows are watched.
+        """
         self.library = library
         self.classes = classes
         self.options = options
+        self.trees = trees
 
-    def _build(self, inputs: pd.DataFrame):
+    def _build(self, inputs: pd.DataFrame, **extra):
         """Creates the library's own model."""
         library = _native.load(self.library)
         kind = _CLASSES[self.library][0 if self.classes else 1]
-        options = _OPTIONS[self.library] | (self.options or {})
+        options = _OPTIONS[self.library] | (self.options or {}) | extra
+        options["n_estimators"] = self.trees
         if self.library == "catboost":
             kinds = [pd.api.types.is_numeric_dtype(k) for k in inputs.dtypes]
             options["cat_features"] = [
@@ -94,34 +155,99 @@ class Booster(base.BaseEstimator):
             ]
         return getattr(library, kind)(**options)
 
-    def fit(self, inputs: pd.DataFrame, answers: np.ndarray) -> "Booster":
-        """Chooses the number of trees on rows left out of training."""
-        stratify = None
+    def _keep(self, model, count: int, most: int) -> "Booster":
+        """Stores a trained model and the number of trees to use."""
+        self.model_, self.trees_, self.trained_ = model, count, most
         if self.classes:
-            if np.bincount(answers)[np.unique(answers)].min() < _FEWEST:
-                raise ValueError(f"Boosting needs {_FEWEST} rows per class")
-            stratify = answers
-        train, held, targets, checks = model_selection.train_test_split(
-            self._ready(inputs),
-            answers,
-            test_size=1 / _FEWEST,
-            random_state=0,
-            stratify=stratify,
-        )
-        options = {"verbose": False}
-        if self.library == "lightgbm":
-            library = _native.load("lightgbm")
-            stop = library.early_stopping(_PATIENCE, verbose=False)
-            options = {"callbacks": [stop]}
+            self.classes_ = model.classes_
+        return self
+
+    def fit(self, inputs: pd.DataFrame, answers: np.ndarray) -> "Booster":
+        """Trains exactly the requested number of trees."""
+        model = self._build(inputs).fit(self._ready(inputs), answers)
+        return self._keep(model, self.trees, self.trees)
+
+    def hurry(
+        self, inputs: pd.DataFrame, answers: np.ndarray, seconds: float
+    ) -> "Booster":
+        """Returns a model with larger steps if there is time for few trees.
+
+        Args:
+            inputs: Rows to train on, which show how long a tree takes.
+            answers: Their answers.
+            seconds: Time to train for.
+        """
+        if math.isinf(seconds):
+            return self
+        moments = [time.monotonic()]
+        for trees in _TRIALS:
+            base.clone(self).set_params(trees=trees).fit(inputs, answers)
+            moments.append(time.monotonic())
+        # Both trials prepare the table, so only the trees differ.
+        first, second = np.diff(moments)
+        pace = max(second - first, 1e-6) / (_TRIALS[1] - _TRIALS[0])
+        options = _OPTIONS[self.library] | (self.options or {})
+        usual = options["learning_rate"]
+        step = min(usual * _ENOUGH * pace / seconds, _LARGEST_STEP)
+        if step <= usual:
+            return self
+        changed = (self.options or {}) | {"learning_rate": step}
+        return base.clone(self).set_params(options=changed)
+
+    def watch(
+        self,
+        inputs: pd.DataFrame,
+        answers: np.ndarray,
+        held: pd.DataFrame,
+        checks: np.ndarray,
+        seconds: float,
+    ) -> "Booster":
+        """Adds trees until the held-out rows or the time say to stop.
+
+        Args:
+            inputs: Rows to train on.
+            answers: Their answers.
+            held: Rows that show when more trees stop helping.
+            checks: Their answers.
+            seconds: Time after which no tree is added.
+        """
+        end = time.monotonic() + seconds
+        if self.classes:
+            # Later rows can hold a class that no earlier row had.
+            known = np.isin(checks, answers)
+            held, checks = held[known], checks[known]
+        built, given = {}, {"verbose": False}
+        if self.library == "xgboost":
+            built = _xgboost_stops(end)
+        elif self.library == "lightgbm":
+            given = _lightgbm_stops(end)
+        else:
+            built = {"early_stopping_rounds": _PATIENCE}
+            given |= {"callbacks": [_CatBoostTimer(end)]}
+            given["use_best_model"] = False
         with warnings.catch_warnings():
             # LightGBM 4.7 renamed this argument, which 4.6 still needs.
             warnings.filterwarnings("ignore", message=".*'eval_set' is dep")
-            self.model_ = self._build(inputs).fit(
-                train, targets, eval_set=[(held, checks)], **options
+            model = self._build(inputs, **built).fit(
+                self._ready(inputs),
+                answers,
+                eval_set=[(self._ready(held), checks)],
+                **given,
             )
-        if self.classes:
-            self.classes_ = self.model_.classes_
-        return self
+        return self._keep_best(model)
+
+    def _keep_best(self, model) -> "Booster":
+        """Stores the number of trees that did best on the held-out rows."""
+        losses = self._losses(model)
+        return self._keep(model, 1 + int(np.argmin(losses)), len(losses))
+
+    def _losses(self, model) -> list[float]:
+        """Returns the loss on the held-out rows after each tree."""
+        found = model.evals_result_
+        if callable(getattr(model, "evals_result", None)):
+            found = model.evals_result()
+        scores = list(found.values())[-1]
+        return list(scores.values())[0]
 
     def _ready(self, inputs: pd.DataFrame) -> pd.DataFrame:
         """Renames columns, as some libraries reject punctuation."""
@@ -129,10 +255,14 @@ class Booster(base.BaseEstimator):
         inputs = inputs.set_axis(plain, axis=1)
         return _words(inputs) if self.library == "catboost" else inputs
 
+    def _use(self) -> dict:
+        """Asks for the chosen trees, of which time may have allowed fewer."""
+        return _TREES[self.library](min(self.trees_, self.trained_))
+
     def predict(self, inputs: pd.DataFrame) -> np.ndarray:
         """Returns numbers or the likeliest class."""
-        return self.model_.predict(self._ready(inputs))
+        return self.model_.predict(self._ready(inputs), **self._use())
 
     def predict_proba(self, inputs: pd.DataFrame) -> np.ndarray:
         """Returns a chance per class."""
-        return self.model_.predict_proba(self._ready(inputs))
+        return self.model_.predict_proba(self._ready(inputs), **self._use())

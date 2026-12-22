@@ -12,6 +12,7 @@ from sklearn import model_selection
 from falak_ml.tables import _boosters
 
 _PATIENCE = 50
+_MOST_TREES = 3000
 _STEP = 40
 # One line of a row says little about when its event happens, so small trees
 # and large leaves work better here than in ordinary tables.
@@ -60,7 +61,8 @@ def trees() -> "Trees":
 
 def library(name: str) -> "Library":
     """Returns trees from an optional library."""
-    return Library(name, True, _LIGHTGBM if name == "lightgbm" else None)
+    options = _LIGHTGBM if name == "lightgbm" else None
+    return Library(name, True, options, trees=_MOST_TREES)
 
 
 class Trees(ensemble.HistGradientBoostingClassifier):
@@ -105,12 +107,16 @@ class Library(_boosters.Booster):
         with warnings.catch_warnings():
             # LightGBM 4.7 renamed this argument, which 4.6 still needs.
             warnings.filterwarnings("ignore", message=".*'eval_set' is dep")
-            self.model_ = self._build(inputs)
-            self.model_.fit(
+            model = self._build(inputs, **self._patience()).fit(
                 *train, sample_weight=sample_weight[~held], **options
             )
-        self.classes_ = self.model_.classes_
-        return self
+        return self._keep_best(model)
+
+    def _patience(self) -> dict:
+        """Tells XGBoost and CatBoost when to stop. LightGBM has a callback."""
+        if self.library == "lightgbm":
+            return {}
+        return {"early_stopping_rounds": _PATIENCE}
 
     def _watch(self, checks: tuple[pd.DataFrame, np.ndarray], weights) -> dict:
         """Names the rows left out as each library expects them."""

@@ -53,10 +53,10 @@ def settings(folder, **options) -> tables.MediaSettings:
     return tables.MediaSettings(**(chosen | options))
 
 
-def fit(frame, target: str, media: tables.MediaSettings, **options):
+def fit(frame, target: str, media: tables.MediaSettings, limit=None, **options):
     """Trains quick models on three folds."""
     model = tables.TablePredictor(target, media=media, **options)
-    return model.fit(frame, preset="fast", folds=3, n_jobs=1)
+    return model.fit(frame, preset="fast", folds=3, time_limit=limit, n_jobs=1)
 
 
 def docx(text: str) -> bytes:

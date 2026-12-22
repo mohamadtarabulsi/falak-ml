@@ -82,6 +82,13 @@ def _detect(values: pd.Series) -> str:
     return "regression"
 
 
+def known(found: np.ndarray) -> np.ndarray:
+    """Rejects models that leave rows without a prediction."""
+    if not np.isfinite(found).all():
+        raise ValueError("Some predictions are missing or infinite")
+    return found
+
+
 @dataclasses.dataclass(frozen=True)
 class Answers:
     """The task, its score and the labels behind encoded answers.

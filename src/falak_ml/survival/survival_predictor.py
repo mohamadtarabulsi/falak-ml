@@ -116,7 +116,8 @@ class SurvivalPredictor(_saved.Saved):
                 event period by period. An object with fit(inputs, durations,
                 events) and predict_survival(inputs, times) is used as it is.
             folds: Number of test blocks.
-            time_limit: Seconds after which no further model is started.
+            time_limit: Seconds to train for. Models that would take too long
+                are left out. No limit by default.
             n_jobs: Folds to train at once, or -1 for one per processor.
 
         Returns:

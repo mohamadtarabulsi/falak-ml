@@ -3,24 +3,28 @@
 
 from collections import abc
 import dataclasses
+import functools
+import math
 import pathlib
 import warnings
 
 import numpy as np
 import pandas as pd
 
+from falak_ml.tables import _budget
 from falak_ml.tables import _columns
 from falak_ml.tables import _folds
+from falak_ml.tables import _lineup
 from falak_ml.tables import _media_copies
 from falak_ml.tables import _media_read
 from falak_ml.tables import _reports
 from falak_ml.tables import _training
 from falak_ml.tables import media_settings
 
-# Quick models that show whether a media column helps.
-_QUICK = ("linear", "boosted")
 # Rows from which one fold is enough to judge a column.
 _MANY = 20_000
+# Part of a time limit that may go into judging columns.
+_SHARE = 0.1
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -156,34 +160,62 @@ def together(
     )
 
 
-def _quick(lineup: abc.Mapping) -> dict:
+def _quick(lineup: abc.Mapping, classes: bool) -> dict:
     """Picks fast models, or the first one supplied by the user."""
-    names = [name for name in _QUICK if name in lineup]
-    names = names or [name for name in lineup if name != "average"][:1]
-    return {name: lineup[name] for name in names}
+    average = {"average": _lineup.average(classes)}
+    if "linear" in lineup:
+        return average | _lineup.quick(classes)
+    first = [name for name in lineup if name != "average"][:1]
+    return average | {name: lineup[name] for name in first}
 
 
-def _lowest(table: _training.Table, folds: list, models, jobs) -> float:
-    """Returns the smallest held-out error of a few models."""
-    results = table.compare(models, folds, jobs)
+def _lowest(
+    table: _training.Table, folds: list, models, jobs, budget: _budget.Budget
+) -> float | None:
+    """Returns the smallest held-out error, or nothing if time ran out."""
+    part = budget.part(_SHARE)
+    results = table.compare(models, folds, jobs, part)
+    if results.failures and not math.isinf(budget.left()):
+        return None
     actual = table.target[results.rows]
     errors = [
         table.answers.loss(actual, values)
         for values in results.predictions.values()
     ]
-    return min(errors, default=np.inf)
+    return min(errors)
 
 
-def _without(folds: list[_training.Fold], name: str) -> list:
+def _without(folds: list[_folds.Fold], name: str) -> list:
     return [fold.without(name) for fold in folds]
+
+
+def _some(folds: list, budget: _budget.Budget) -> list:
+    """Takes one fold of a large table or if time is limited."""
+    rows = len(folds[-1].train) + len(folds[-1].test)
+    if rows > _MANY or not math.isinf(budget.left()):
+        return folds[-1:]
+    return folds
+
+
+def _verdict(
+    answers, item: _columns.Column, without: float, error: float
+) -> _columns.Column:
+    """Notes whether a column helps, and leaves it out if it doesn't."""
+    score = _reports.change(answers, without, error)
+    if without <= error:
+        note = f"didn't make predictions better ({score})"
+        return _columns.Column(item.name, "ignored", note)
+    note = ", ".join(filter(None, [item.note, f"helps ({score})"]))
+    return dataclasses.replace(item, note=note)
 
 
 def useful(
     table: _training.Table,
-    folds: list[_training.Fold],
+    folds: list[_folds.Fold],
     lineup: abc.Mapping,
     jobs: int | None,
-) -> tuple[_training.Table, list[_training.Fold]]:
+    budget: _budget.Budget,
+) -> tuple[_training.Table, list[_folds.Fold]]:
     """Leaves out texts, documents and photos that don't lower the error.
 
     Quick models are scored on the same held-out rows with and without each
@@ -194,26 +226,31 @@ def useful(
         folds: The same rows, encoded.
         lineup: Models that will compete.
         jobs: Folds to train at once.
+        budget: Time for all models. Columns that a tenth of it is too short
+            to judge are kept.
     """
-    models, error = _quick(lineup), None
-    judged = folds if len(table.target) <= _MANY else folds[-1:]
+    lowest = functools.partial(
+        _lowest,
+        table,
+        models=_quick(lineup, table.answers.classes),
+        jobs=jobs,
+        budget=budget,
+    )
     columns = {item.name: item for item in table.columns}
+    judged, error = _some(folds, budget), None
     for name, item in columns.items():
         used = sum(other.role != "ignored" for other in columns.values())
         if item.role not in _columns.MEDIA or used < 2:
             continue
         if error is None:
-            error = _lowest(table, judged, models, jobs)
+            error = lowest(judged)
         fewer = _without(judged, name)
-        without = _lowest(table, fewer, models, jobs)
-        score = _reports.change(table.answers, without, error)
-        if without <= error:
+        without = None if error is None else lowest(fewer)
+        if without is None:
+            break
+        columns[name] = _verdict(table.answers, item, without, error)
+        if columns[name].role == "ignored":
             judged, error = fewer, without
             folds = _without(folds, name)
-            note = f"didn't make predictions better ({score})"
-            columns[name] = _columns.Column(name, "ignored", note)
-        else:
-            note = ", ".join(filter(None, [item.note, f"helps ({score})"]))
-            columns[name] = dataclasses.replace(item, note=note)
     kept = dataclasses.replace(table, columns=tuple(columns.values()))
     return kept, folds

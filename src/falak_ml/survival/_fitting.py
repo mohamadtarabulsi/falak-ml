@@ -15,6 +15,7 @@ from falak_ml.survival import _scores
 from falak_ml.survival import _survival_reports
 from falak_ml.survival import _traps
 from falak_ml.survival import catalog
+from falak_ml.tables import _budget
 from falak_ml.tables import _columns
 from falak_ml.tables import _folds
 from falak_ml.tables import _reports
@@ -165,9 +166,8 @@ def learn(request: Request, frame: pd.DataFrame) -> Fitted:
     outcome = _scores.Outcome(_scores.score_times(rows[tested]))
     table = _training.Table(inputs, rows, outcome, columns)
     folds = table.encode(splits, request.jobs)
-    results = table.compare(
-        request.lineup, folds, request.jobs, request.time_limit
-    )
+    budget = _budget.Budget(request.time_limit)
+    results = table.compare(request.lineup, folds, request.jobs, budget)
     actual = rows[results.rows]
     board, weights, curves = _choose(outcome, actual, results)
     times = _survival_reports.usual_times(outcome.times[-1])
