@@ -84,7 +84,8 @@ with TemporaryDirectory() as folder:
 ```
 
 Use a nonempty list or tuple. Repeat `("difference", lag)` for multiple
-differences. You can include one local scale (`"standard"`, `"robust"` or
+differences, or write the lag alone, as in `[1, "log1p", StandardScaler()]`.
+You can include one local scale (`"standard"`, `"robust"` or
 `"minmax"`), one power (`"log1p"` or `"boxcox"`) and one shared transformer
 in any order. The inputs to each step must be valid there. For example,
 after differencing, `log1p` requires every change to exceed −1, and Box–Cox

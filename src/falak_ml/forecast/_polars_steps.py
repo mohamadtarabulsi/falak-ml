@@ -15,6 +15,29 @@ if TYPE_CHECKING:
     import polars as pl
 
 
+def _lag(step: Any) -> Any:
+    """Returns the lag of a difference, or None for any other step."""
+    # Plain lags mean the same as in the pandas `steps`.
+    if isinstance(step, (int, np.integer)):
+        return step
+    if not isinstance(step, (tuple, list)):
+        return None
+    if len(step) == 2 and isinstance(step[0], str) and step[0] == "difference":
+        return step[1]
+    raise ValueError(
+        "Use a positive lag or ('difference', lag) as a target transform"
+    )
+
+
+def _stage(step: Any) -> str:
+    """Names the kind of a pointwise step."""
+    if step in ("standard", "minmax", "robust"):
+        return "scale"
+    if step in ("log1p", "boxcox"):
+        return step
+    raise ValueError(f"Unknown target transform {step!r}")
+
+
 def parse(stages: abc.Sequence[Any]) -> dict[str, Any]:
     """Translate stages to a serializable order plus typed parameters."""
     if not isinstance(stages, (tuple, list)) or not stages:
@@ -24,33 +47,20 @@ def parse(stages: abc.Sequence[Any]) -> dict[str, Any]:
     scale = False
     transformer = None
     for step in stages:
-        if isinstance(step, (tuple, list)):
-            if (
-                len(step) != 2
-                or not isinstance(step[0], str)
-                or step[0] != "difference"
-            ):
-                raise ValueError(
-                    "Use ('difference', lag) as a target transform"
-                )
-            order.append("difference")
-            lags.append(step[1])
-            continue
-        if isinstance(step, str):
-            if step in ("standard", "minmax", "robust"):
-                stage = "scale"
-                scale = step
-            elif step in ("log1p", "boxcox"):
-                stage = step
-            else:
-                raise ValueError(f"Unknown target transform {step!r}")
-        elif step is not None:
-            stage = "global"
-            transformer = step
-        else:
+        if step is None:
             raise ValueError("Invalid target transform")
+        lag = _lag(step)
+        if lag is not None:
+            order.append("difference")
+            lags.append(lag)
+            continue
+        stage = _stage(step) if isinstance(step, str) else "global"
         if stage in order:
             raise ValueError(f"Duplicate target transform {stage}")
+        if stage == "scale":
+            scale = step
+        elif stage == "global":
+            transformer = step
         order.append(stage)
     return {
         "differences": tuple(lags),

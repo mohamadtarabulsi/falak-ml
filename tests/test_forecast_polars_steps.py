@@ -61,6 +61,16 @@ def test_differences_before_global(strategy):
     )
 
 
+def test_plain_lags_are_differences():
+    """Accept the same integers as the steps of a pandas transform."""
+    expected = fit_polars(_data(), _zero(), **_options()).predict()
+    options = _options()
+    options["target_transforms"][0] = np.int64(1)
+    fitted = fit_polars(_data(), _zero(), **options)
+    assert fitted.differences == (1,)
+    assert fitted.predict().equals(expected)
+
+
 def test_update_and_transfer():
     """Keep fitted global parameters while refreshing the anchors."""
     fitted = fit_polars(_data(), _zero(), **_options())
@@ -78,6 +88,9 @@ def test_update_and_transfer():
         [None],
         [("bad", 1)],
         [("difference", 0)],
+        [0],
+        [-7],
+        [True],
         ["other"],
         ["standard", "robust"],
         [StandardScaler(), StandardScaler()],
