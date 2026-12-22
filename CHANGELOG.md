@@ -233,6 +233,8 @@
 - Fixed: on Apple computers, results too large for a number raise an error
   again instead of giving infinite forecasts.
 - On Windows, `falak-ml serve` no longer leaves programs or folders behind.
+- `falak-ml serve` returns the answer of a finished run on a Mac.
+- Recommendations with equal scores are the same on every computer.
 
 ## 0.6.0
 
