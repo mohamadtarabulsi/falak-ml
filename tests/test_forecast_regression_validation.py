@@ -7,6 +7,8 @@ import pytest
 from sklearn import base
 from sklearn import linear_model
 
+from falak_ml.forecast import _ridge_frozen
+from falak_ml.forecast import _ridge_windows
 from falak_ml.forecast.regression import regression
 
 
@@ -155,3 +157,29 @@ def test_invalid_frequency(panel, freq):
     history, future = panel
     with pytest.raises(ValueError, match="positive frequency"):
         regression()(history, future, freq=freq)
+
+
+def _stores():
+    """Two stores with different starts and one shared end."""
+    dates = pd.date_range("2026-01-01", periods=30)
+    return pd.concat(
+        [
+            pd.DataFrame({"unique_id": "b", "ds": dates, "y": np.arange(30.0)}),
+            pd.DataFrame({"unique_id": "a", "ds": dates[9:], "y": 1.0}),
+        ],
+        ignore_index=True,
+    )
+
+
+def test_different_ends_across_workers_are_named():
+    """Reports both dates and the option for series that end earlier."""
+    frame = _stores()
+    recipe = _ridge_frozen.recipe(None, 1, {})
+    request = _ridge_windows.Request(recipe, 0, None, None)
+    plans = [
+        _ridge_windows.scan(part, request, check_ids=False)
+        for part in (frame[:30], frame[30:-1])
+    ]
+    message = _ridge_windows.merge(*plans)
+    assert "2026-01-29 00:00:00 and some at 2026-01-30 00:00:00" in message
+    assert "per_series=True" in message

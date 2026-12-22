@@ -203,7 +203,12 @@ def merge(
         right.next_date,
         right.origins,
     ):
-        return "All series must share a common observed end date"
+        first, last = sorted((left.end, right.end))
+        return (
+            "All series must share a common observed end date. Some end at "
+            f"{first} and some at {last}. For series that stop at different "
+            "times pass per_series=True and as_of"
+        )
     latest_start = max(left.latest_start, right.latest_start)
     stops = tuple(map(min, left.stops, right.stops))
     if min(stops) <= latest_start:

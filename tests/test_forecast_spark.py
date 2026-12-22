@@ -238,7 +238,7 @@ def test_repeated_local_hour_is_rejected(session):
         "cast(id AS double) AS y FROM range(48)"
     )
     options = dict(as_of="2025-11-04", freq="h")
-    with pytest.raises(ValueError, match="contiguous"):
+    with pytest.raises(ValueError, match="rows for a on 2025-11-02 01:00:00"):
         forecast.fit_spark_ridge(data, **options)
     other.conf.set("spark.sql.session.timeZone", "UTC")
     options["as_of"] = "2025-11-04 05:00"
