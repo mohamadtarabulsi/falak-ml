@@ -46,6 +46,13 @@ def groups(
         yield order[start : start + size]
 
 
+def epoch(session: Session, eligible: torch.Tensor, objective) -> None:
+    """Runs every optimizer update of one epoch."""
+    session.begin()
+    for group in groups(session, eligible):
+        step(session, group, objective)
+
+
 def step(
     session: Session,
     group: torch.Tensor,
@@ -63,16 +70,17 @@ def step(
     if not any(p.grad is not None for p in session.network.parameters()):
         raise ValueError("Training loss is disconnected from the network")
     norm = torch.nn.utils.clip_grad_norm_(
-        session.network.parameters(),
-        max_norm=recipe.gradient_clip,
-        error_if_nonfinite=probe is None,
+        session.network.parameters(), max_norm=recipe.gradient_clip
     )
-    if probe is not None:
-        if not torch.isfinite(norm):
+    if not torch.isfinite(norm):
+        if probe is not None:
             return False
+        raise session.diverged()
+    if probe is not None:
         for settings in session.optimizer.param_groups:
             settings["lr"] = probe.rate
     session.optimizer.step()
+    session.updates += 1
     return True
 
 
@@ -83,7 +91,7 @@ def _backward(session, group, objective, probe):
         if not torch.isfinite(loss):
             if probe is not None:
                 return False
-            raise ValueError("Nonfinite training loss. Rescale inputs.")
+            raise session.diverged()
         if probe is None:
             session.batch(loss, len(indices))
         # The per-batch loss already includes any observation weights.

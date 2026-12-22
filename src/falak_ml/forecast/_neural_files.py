@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Writes training files that are complete even if the process is killed."""
+"""Writes training files that survive a kill and checks what they hold."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import pathlib
 import secrets
 
 import numpy as np
+import torch
 
 _DIGITS = 8
 
@@ -54,3 +55,15 @@ def save(path: pathlib.Path, arrays: dict) -> None:
         with open(name, "xb") as stream:
             np.savez(stream, **arrays)
         os.replace(name, path)
+
+
+def tensor(archive, key: str, template: torch.Tensor) -> torch.Tensor:
+    """Requires numeric state matching a freshly initialized tensor."""
+    value = archive[key]
+    if (
+        value.shape != tuple(template.shape)
+        or value.dtype != template.detach().cpu().numpy().dtype
+        or not np.isfinite(value).all()
+    ):
+        raise ValueError(f"Invalid state for {key}")
+    return torch.from_numpy(value)

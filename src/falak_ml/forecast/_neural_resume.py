@@ -109,18 +109,6 @@ def fit_signature(
     return digest.hexdigest()
 
 
-def _array(archive, key: str, template: torch.Tensor) -> torch.Tensor:
-    """Requires numeric state matching a freshly initialized tensor."""
-    value = archive[key]
-    if (
-        value.shape != tuple(template.shape)
-        or value.dtype != template.detach().cpu().numpy().dtype
-        or not np.isfinite(value).all()
-    ):
-        raise ValueError(f"Invalid state for {key}")
-    return torch.from_numpy(value)
-
-
 @dataclasses.dataclass
 class Session:
     """Tracks the latest optimizer step and the best validation epoch."""
@@ -132,6 +120,7 @@ class Session:
     path: pathlib.Path | None = None
     signature: str = ""
     epochs: int = 0
+    updates: int = 0
     scores: list[float] = dataclasses.field(default_factory=list)
     best: dict = dataclasses.field(default_factory=dict)
     _reference: float = float("inf")
@@ -186,6 +175,19 @@ class Session:
         """Adds the losses that other processes collected this epoch."""
         self._total_loss = total(self._total_loss)
         self._count = int(total(self._count))
+
+    def diverged(self) -> ValueError:
+        """Explains a loss or gradient that is infinite or not a number."""
+        if not self.epochs and not self.updates:
+            return ValueError(
+                "The training loss or its gradient is not finite before the "
+                "first update. Rescale the inputs or choose another loss."
+            )
+        return ValueError(
+            f"Training diverged in epoch {len(self.rates)}. Lower "
+            f"learning_rate, which was {self.rates[-1]:g} in this epoch. If a "
+            "much lower rate also fails, rescale the inputs."
+        )
 
     def _track(self, score: float) -> None:
         if not np.isfinite(score) or score < 0:
@@ -312,25 +314,25 @@ class Session:
                     raise ValueError("Invalid validation history")
                 self._track(scores[completed])
         self.generator.set_state(
-            _array(archive, "generator", self.generator.get_state())
+            files.tensor(archive, "generator", self.generator.get_state())
         )
         state = self.network.state_dict()
         for key, value in state.items():
-            state[key] = _array(archive, "last." + key, value)
+            state[key] = files.tensor(archive, "last." + key, value)
             if scores:
-                self.best[key] = _array(archive, "best." + key, value)
+                self.best[key] = files.tensor(archive, "best." + key, value)
         self.network.load_state_dict(state)
         for key, param in self.network.named_parameters():
             prefix = f"adam.{key}."
             if key not in metadata["parameters"]:
                 continue
-            step = _array(archive, prefix + "step", torch.tensor(0.0))
+            step = files.tensor(archive, prefix + "step", torch.tensor(0.0))
             if step.item() < 1 or not step.item().is_integer():
                 raise ValueError("Invalid optimizer step")
             self.optimizer.state[param] = {
                 "step": step,
                 **{
-                    field: _array(archive, prefix + field, param).to(
+                    field: files.tensor(archive, prefix + field, param).to(
                         param.device
                     )
                     for field in ("exp_avg", "exp_avg_sq")

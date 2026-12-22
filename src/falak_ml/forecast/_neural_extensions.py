@@ -123,6 +123,4 @@ def custom_loss(loss, prediction, truth) -> torch.Tensor:
             "Custom loss must return differentiable unreduced losses "
             "with the same shape and device as the target"
         )
-    if not torch.isfinite(values).all():
-        raise ValueError("Custom loss returned nonfinite values")
     return values

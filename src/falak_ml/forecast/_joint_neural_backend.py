@@ -196,7 +196,9 @@ def _rollout(
             mean = mean.cpu() + shocks
         block = (center + scale * mean.cpu().double())[:, : recipe.roll]
         if not torch.isfinite(block).all():
-            raise ValueError("Nonfinite joint neural forecast")
+            raise ValueError(
+                "Nonfinite joint neural forecast. Lower learning_rate."
+            )
         chunks.append(block)
         past = torch.cat((past, block), dim=1)[:, -recipe.context :]
     return torch.cat(chunks, dim=1)
@@ -304,9 +306,7 @@ def train(
         return _loss(recipe, model, targets[indices], known[indices], weights)
 
     while session.running:
-        session.begin()
-        for group in _neural_steps.groups(session, eligible):
-            _neural_steps.step(session, group, objective)
+        _neural_steps.epoch(session, eligible, objective)
         score = (
             _score(recipe, model, splits, targets, known, held_out)
             if splits
@@ -314,7 +314,7 @@ def train(
         )
         session.advance(score)
     if not all(torch.isfinite(p).all() for p in model.parameters()):
-        raise ValueError("Nonfinite joint neural weights")
+        raise session.diverged()
     return session.finish(device)
 
 

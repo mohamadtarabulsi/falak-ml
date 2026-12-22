@@ -153,9 +153,7 @@ def train(
     ):
         return None
     while session.running:
-        session.begin()
-        for group in _neural_steps.groups(session, batches.valid):
-            _neural_steps.step(session, group, objective, None)
+        _neural_steps.epoch(session, batches.valid, objective)
         score = _score(recipe, network, grid, validation, held_out, validate)
         if team is not None:
             score = team.check_score(score)
@@ -279,7 +277,9 @@ def _rollout(
             value if original_units else center + scale * value
         )
     if not torch.isfinite(result).all():
-        raise ValueError("Nonfinite neural predictions. Rescale inputs.")
+        raise ValueError(
+            "Nonfinite neural predictions. Lower learning_rate or rescale."
+        )
     return result[:, context:].numpy()
 
 

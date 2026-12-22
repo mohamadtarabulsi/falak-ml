@@ -145,6 +145,15 @@ to give the lower rate a chance before early stopping. `min_lr` defaults
 to zero. Choose a positive floor to keep updating weights after a cosine
 decay. Extending the total epoch budget leaves the schedule unchanged.
 
+## When training diverges
+
+A learning rate that is far too high makes the loss infinite. Falak then stops
+with an error that names the epoch and the rate, for example `Training diverged
+in epoch 1. Lower learning_rate, which was 1000 in this epoch.` Try a rate ten
+times lower, or [test a range of rates](learning-rate.md) first. If the loss is
+not finite before the first update, the message says so. Then the inputs or
+the loss are at fault, and a lower rate would not help.
+
 ## Interpret the events
 
 - `epochs_planned` includes already completed epochs on resumption.

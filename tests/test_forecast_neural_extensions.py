@@ -199,7 +199,7 @@ def test_invalid_loss(panel, torch):
         (torch.nn.MSELoss(), "unreduced"),
         (lambda y, _: y.detach(), "differentiable"),
         (lambda y, _: y.detach().requires_grad_(), "disconnected"),
-        (lambda y, _: y * float("nan"), "nonfinite"),
+        (lambda y, _: y * float("nan"), "not finite before the first"),
         (torch.nn.Linear(2, 2), "trainable"),
     ]:
         with pytest.raises(ValueError, match=message):

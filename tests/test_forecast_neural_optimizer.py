@@ -108,3 +108,58 @@ def test_capped_training_resumes(optimizer, tmp_path):
     target = tmp_path / "model.npz"
     resumed.save(target)
     assert forecast.load_neural(target).recipe == options
+
+
+def _waves(series=1):
+    index = np.arange(40)
+    frames = [
+        pd.DataFrame(
+            {
+                "unique_id": f"s{number}",
+                "ds": pd.date_range("2024", periods=len(index)),
+                "y": np.sin(index + number) + number,
+            }
+        )
+        for number in range(series)
+    ]
+    return pd.concat(frames, ignore_index=True)
+
+
+@pytest.mark.parametrize("kind", ["gradient", "loss", "joint"])
+def test_divergence_names_the_learning_rate(kind):
+    """The same inputs train well at the usual rate."""
+    pytest.importorskip("torch")
+    options = {"context": 6, "epochs": 4, "batch_size": 8, "loss": "mse"}
+    if kind == "joint":
+        options["likelihood"] = None
+        build, data = forecast.joint_neural, _waves(2)
+    else:
+        build, data = forecast.neural, _waves()
+    rate = {"gradient": 1e10, "loss": 1e30, "joint": 1e30}[kind]
+    build("mlp", **options).fit(data)
+    with pytest.raises(ValueError, match="Lower learning_rate, .* 1e.[13]0 "):
+        build("mlp", learning_rate=rate, **options).fit(data)
+
+
+def test_extreme_inputs_are_not_blamed_on_the_rate():
+    """A jump of 60 orders of magnitude overflows before any update."""
+    pytest.importorskip("torch")
+    data = _waves()
+    data["y"] = data.y * 1e-30
+    data.loc[data.index > 20, "y"] = 1e30
+    with pytest.raises(ValueError, match="first update. Rescale the inputs"):
+        forecast.neural("mlp", context=6, epochs=1).fit(data)
+
+
+def test_last_update_with_a_broken_gradient():
+    """No later loss would show that the weights are not numbers."""
+    pytest.importorskip("torch")
+
+    def broken(predicted, true):
+        flat = (predicted - predicted.detach()).abs().sqrt()
+        return (predicted - true).abs() + flat
+
+    recipe = forecast.neural("mlp", context=6, epochs=1, batch_size=100)
+    options = forecast.TrainingOptions(loss=broken)
+    with pytest.raises(ValueError, match="gradient is not finite before"):
+        recipe.fit(_waves(), training_options=options)

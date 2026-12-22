@@ -158,7 +158,7 @@ class Team:
                 continue
             loss = objective(local)
             if not torch.isfinite(loss):
-                raise ValueError("Nonfinite training loss. Rescale inputs.")
+                raise session.diverged()
             losses[i] = loss.detach() * len(local)
             (loss * (len(local) / len(group))).backward()
 

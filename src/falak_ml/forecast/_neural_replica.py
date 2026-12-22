@@ -105,7 +105,7 @@ class Replica:
             with pause():
                 loss = self._model(objective, local if count else batch[:1])
                 if not torch.isfinite(loss):
-                    raise ValueError("Nonfinite training loss. Rescale inputs.")
+                    raise session.diverged()
                 # The wrapper averages over processes, not over windows.
                 (loss * (count * self.size / len(group))).backward()
             if count:
