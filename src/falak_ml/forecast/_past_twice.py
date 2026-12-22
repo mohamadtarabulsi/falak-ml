@@ -104,10 +104,13 @@ def _repeated(rows: pd.DataFrame) -> pd.Series:
     other = rows.loc[~rows["day"].map(whole), "copies"] > 1
     # Equal values are likely where values repeat, or where copies are common.
     alike = (other.sum() + _PRIOR * alike) / (len(other) + _PRIOR)
-    runs = table.where(whole, 0).groupby((~whole).cumsum())
+    run = (~whole).cumsum()
+    runs = table.where(whole, 0).groupby(run)
     chance = len(table) * alike ** runs["rows"].transform("sum")
+    # A single day can hold a few orders that were typed in twice.
+    long = whole.groupby(run).transform("sum") > 1
     times = runs["times"].transform(np.gcd.reduce)
-    return times.where(whole & (chance < _CHANCE), 1)
+    return times.where(whole & long & (chance < _CHANCE), 1)
 
 
 def once(

@@ -133,3 +133,14 @@ def test_message_for_several_outcomes_fits_the_tables():
     plan = plan.rename(columns={"Units": "Forecast"})
     with pytest.raises(ValueError, match='such as .* Pass combine="sum"'):
         check_forecasts(plan, sales[["Date", "Units"]])
+
+
+def test_equal_orders_of_one_day_count_as_sales():
+    dates = pd.date_range("2025-07-01", periods=30, name="Date").repeat(2)
+    orders = pd.DataFrame({"Date": dates, "Units": range(60)})
+    orders = pd.concat([orders, orders.tail(2)])
+    plan = orders.groupby("Date")["Units"].sum().rename("Forecast")
+    plan = plan.tail(7).reset_index()
+    check = check_forecasts(plan, orders, combine="sum")
+    assert check.table.loc[0, "mae"] == 0
+    assert _told(check, "Counted 2 rows of the actuals although an equal row")
