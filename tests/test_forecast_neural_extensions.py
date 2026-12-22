@@ -219,15 +219,9 @@ def test_invalid_scheduler_interval(panel, torch):
         _recipe(validation_windows=1).fit(panel, training_options=options)
 
 
-def test_conflicts(panel, torch, tmp_path):
+def test_conflicts(panel, torch):
     """Incompatible options fail before starting an epoch."""
     options = forecast.TrainingOptions(loss=torch.nn.L1Loss(reduction="none"))
-    path = tmp_path / "recovery.npz"
-    with pytest.raises(ValueError, match="recovery"):
-        _recipe().fit(panel, training_options=options, checkpoint=path)
-    assert not path.exists()
-    with pytest.raises(ValueError, match="resume"):
-        _recipe().fit(panel, training_options=options, resume=True)
     for configuration in [{"likelihood": "gaussian"}, {"loss": "mse"}]:
         with pytest.raises(ValueError, match="point model"):
             _recipe(**configuration).fit(panel, training_options=options)

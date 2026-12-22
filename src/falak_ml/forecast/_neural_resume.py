@@ -21,6 +21,7 @@ from falak_ml.forecast import _neural_dropout
 from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_files as files
 from falak_ml.forecast import _neural_signature as signatures
+from falak_ml.forecast import _neural_state as states
 from falak_ml.forecast import _neural_windows as windows
 from falak_ml.forecast import _validation
 from falak_ml.forecast import neural_training as training
@@ -52,7 +53,7 @@ class Session:
 
     recipe: _Neural
     network: nn.Module
-    optimizer: torch.optim.Optimizer
+    components: _neural_extensions.Components
     generator: torch.Generator
     path: pathlib.Path | None = None
     identity: signatures.Identity | None = None
@@ -76,9 +77,13 @@ class Session:
     _count: int = 0
     _batches: int = 0
     best_writer: abc.Callable[[dict], None] | None = None
-    schedule: _neural_extensions.Schedule | None = None
     # Supplies dropout masks per epoch where devices share the window order.
     masks: abc.Callable[[int], torch.Generator] | None = None
+
+    @property
+    def optimizer(self) -> torch.optim.Optimizer:
+        """Returns the optimizer of this fit."""
+        return self.components.optimizer
 
     @property
     def running(self) -> bool:
@@ -92,9 +97,9 @@ class Session:
 
     def begin(self) -> None:
         """Sets the optimizer rate before drawing the first batch."""
-        if self.schedule is not None:
+        if self.components.schedule is not None:
             if self.epochs:
-                self.schedule.start_epoch(self.scores)
+                self.components.schedule.start_epoch(self.scores)
             rate = _neural_extensions.current_rate(self.optimizer)
         else:
             rate = training.rate(self.recipe, self.epochs, self._reductions)
@@ -123,9 +128,13 @@ class Session:
         """Records an optimizer update and lets a schedule react to it."""
         self.updates += 1
         self._update_rates.append(self._rate)
-        if self.schedule is not None:
-            self.schedule.end_update()
+        if self.components.schedule is not None:
+            self.components.schedule.end_update()
             self._rate = _neural_extensions.current_rate(self.optimizer)
+        if self.updates == 1 and self.path is not None:
+            # Optimizers have created their state by now. If a checkpoint
+            # can't hold it, say so before the epoch ends.
+            states.save_custom(self.components.stateful)
 
     def merge(self, total: abc.Callable[[float], float]) -> None:
         """Adds the losses that other processes collected this epoch."""
@@ -237,18 +246,24 @@ class Session:
     def state_arrays(self) -> dict:
         """Returns the complete state for recovery and worker consistency."""
         metadata = {
-            "version": 1,
+            # Earlier releases would ignore a custom part, so they get a
+            # version that they refuse.
+            "version": 2 if self.components.custom else 1,
             "signature": self.identity and self.identity.signature,
             "run": self.identity and self.identity.record,
             "epochs": self.epochs,
             "scores": self.scores,
             "losses": self.losses,
-            "parameters": [
-                key
-                for key, param in self.network.named_parameters()
-                if param in self.optimizer.state
-            ],
         }
+        if self.components.stateful:
+            metadata["rates"] = self.rates
+            metadata["custom"], moments = states.save_custom(
+                self.components.stateful
+            )
+        else:
+            metadata["parameters"], moments = states.save_adam(
+                self.network, self.optimizer
+            )
         arrays = {
             "metadata": json.dumps(metadata, allow_nan=False),
             "generator": self.generator.get_state().numpy(),
@@ -257,10 +272,7 @@ class Session:
             arrays["last." + key] = value.cpu().numpy()
             if self.best:
                 arrays["best." + key] = self.best[key].numpy()
-        for key, param in self.network.named_parameters():
-            for field, value in self.optimizer.state.get(param, {}).items():
-                arrays[f"adam.{key}.{field}"] = value.cpu().numpy()
-        return arrays
+        return arrays | moments
 
     def _restore(self, archive, metadata: dict) -> None:
         """Takes over the state at the end of the last complete epoch."""
@@ -281,11 +293,17 @@ class Session:
             if self.scores:
                 self.best[key] = files.tensor(archive, "best." + key, value)
         self.network.load_state_dict(state)
-        self._restore_optimizer(archive, metadata["parameters"])
-        if not self.optimizer.state or sorted(archive.files) != sorted(
-            self.state_arrays()
-        ):
-            raise ValueError("Invalid optimizer state")
+        if self.components.stateful:
+            self.rates = _history(metadata["rates"], self.epochs)
+            states.load_custom(
+                self.components.stateful, metadata["custom"], archive
+            )
+        else:
+            states.load_adam(
+                self.network, self.optimizer, metadata["parameters"], archive
+            )
+        if sorted(archive.files) != sorted(self.state_arrays()):
+            raise ValueError("Unexpected arrays")
 
     def _replay(self, metadata: dict) -> None:
         """Repeats the bookkeeping of completed epochs from their scores."""
@@ -300,25 +318,6 @@ class Session:
             )
             if scores:
                 self._track(scores[completed])
-
-    def _restore_optimizer(self, archive, names: list[str]) -> None:
-        """Gives each trained parameter its step count and moments."""
-        for key, param in self.network.named_parameters():
-            prefix = f"adam.{key}."
-            if key not in names:
-                continue
-            step = files.tensor(archive, prefix + "step", torch.tensor(0.0))
-            if step.item() < 1 or not step.item().is_integer():
-                raise ValueError("Invalid optimizer step")
-            self.optimizer.state[param] = {
-                "step": step,
-                **{
-                    field: files.tensor(archive, prefix + field, param).to(
-                        param.device
-                    )
-                    for field in ("exp_avg", "exp_avg_sq")
-                },
-            }
 
     def claim(self, best: Best | None = None) -> None:
         """Checks before training that this process can write its files."""
@@ -353,7 +352,9 @@ class Session:
                 raise ValueError("resume needs a checkpoint path")
             return
         self.path = pathlib.Path(checkpoint)
-        self.identity = signatures.identify(self.recipe, frame, freq, initial)
+        self.identity = signatures.identify(
+            self.recipe, frame, freq, initial, self.components.custom
+        )
         if self._exists(resume):
             self._continue()
             reached = min(self.scores, default=math.inf)
@@ -379,6 +380,8 @@ class Session:
         """Restores the state of the same fit or names what changed."""
         with files.reading(self.path) as arrays:
             metadata = json.loads(arrays["metadata"].item())
+            if metadata["version"] not in (1, 2):
+                raise ValueError("Unknown file version")
             changes = self.identity.changes(metadata)
             done, planned = metadata["epochs"], self.recipe.epochs
             if done > planned:

@@ -109,10 +109,28 @@ def _stopping(settings: dict) -> set[str]:
     return _STOPPING
 
 
-def _difference(name: str, before: dict, now: dict) -> str:
-    """Shows both values of a setting."""
+def _difference(name: str, before: dict, now: dict, label: str = "") -> str:
+    """Shows both values of a setting, unless they are too long to read."""
     old, new = before.get(name, "default"), now.get(name, "default")
-    return f"{name} ({old} before, {new} now)"
+    if max(len(str(old)), len(str(new))) > 60:
+        return label or name
+    return f"{label or name} ({old} before, {new} now)"
+
+
+def _component_changes(before: dict, now: dict) -> list[str]:
+    """Compares a user's optimizer, scheduler and loss with the stored ones."""
+    found = []
+    for part in sorted(before.keys() | now.keys()):
+        old, new = before.get(part, {}), now.get(part, {})
+        if old.get("name") != new.get("name"):
+            found.append(_difference("name", old, new, part))
+            continue
+        found += [
+            _difference(key, old, new, f"{part} {key}")
+            for key in sorted(old.keys() | new.keys())
+            if old.get(key) != new.get(key)
+        ]
+    return found
 
 
 def _column_changes(before: dict, now: dict) -> list[str]:
@@ -182,7 +200,7 @@ class Identity:
         """
         before, now = metadata.get("run"), self.record
         if before is None:
-            if metadata["signature"] == self.signature:
+            if metadata["signature"] == self.signature and not now["custom"]:
                 return []
             return ["the data or a setting (this older file can't say which)"]
         old, new = before["settings"], now["settings"]
@@ -191,6 +209,9 @@ class Identity:
             for name in sorted((old.keys() | new.keys()) - _stopping(new))
             if old.get(name) != new.get(name)
         ]
+        found += _component_changes(
+            before.get("custom", {}), now.get("custom", {})
+        )
         found += _data_changes(before, now)
         if before["parent"] != now["parent"]:
             found.append("the model to fine-tune")
@@ -202,6 +223,7 @@ def identify(
     frame: pd.DataFrame,
     roles: str,
     initial: nn.Module | None = None,
+    custom: dict[str, dict] | None = None,
 ) -> Identity:
     """Binds optimizer state to the same schema, releases, values and recipe.
 
@@ -210,6 +232,7 @@ def identify(
         frame: Checked training rows.
         roles: Text with the frequency, feature roles and window selection.
         initial: Network that training starts from, if it isn't a new one.
+        custom: Names and settings of the user's optimizer, scheduler and loss.
     """
     settings = _settings(recipe)
     columns = list(frame)
@@ -232,6 +255,7 @@ def identify(
         "end": str(frame["ds"].max()).removesuffix(" 00:00:00"),
         "data": hashlib.sha256(rows).hexdigest(),
         "parent": parent,
+        "custom": custom or {},
     }
     # Tuples become lists, as in a record that comes back from a file.
     return Identity(digest.hexdigest(), json.loads(json.dumps(record)))

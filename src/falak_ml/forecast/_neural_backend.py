@@ -115,12 +115,9 @@ def train(
         team.check(recipe, device)
     network = _initialize(recipe, grid, initial, trainable).to(device)
     held_out = None if probe else weighting.validation(grid, validation)
-    optimizer, schedule, loss = _neural_extensions.configure(
-        recipe, network, training_options, checkpoint, resume
-    )
+    parts = _neural_extensions.configure(recipe, network, training_options)
     generator = torch.Generator(device="cpu").manual_seed(recipe.seed)
-    session = _neural_resume.Session(recipe, network, optimizer, generator)
-    session.schedule = schedule
+    session = _neural_resume.Session(recipe, network, parts, generator)
     session.start(
         frame, freq, checkpoint, resume, callbacks, initial, time_limit
     )
@@ -144,7 +141,7 @@ def train(
                 *batches.gather(
                     indices, recipe.context, recipe.output_chunk_shift
                 ),
-                loss,
+                parts.loss,
             )
         return weighting.mean(losses, batches.weights, indices)
 

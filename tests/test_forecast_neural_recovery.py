@@ -336,6 +336,11 @@ def test_checkpoint_of_the_previous_version(tmp_path):
     np.savez(path, **state)
     with pytest.raises(ValueError, match="older file can't say which"):
         _recipe(patience=4).fit(_steps(), checkpoint=path, resume=True)
+    options = forecast.TrainingOptions(loss=lambda y, truth: (y - truth) ** 2)
+    with pytest.raises(ValueError, match="older file can't say which"):
+        recipe.fit(
+            _steps(), checkpoint=path, resume=True, training_options=options
+        )
     resumed = recipe.fit(_steps(), checkpoint=path, resume=True)
     _same(resumed, recipe.fit(_steps()))
 

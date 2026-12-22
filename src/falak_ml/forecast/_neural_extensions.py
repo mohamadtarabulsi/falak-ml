@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+from collections import abc
 import copy
 import dataclasses
+import functools
 import math
 import numbers
+import warnings
 
 import torch
 from torch import nn, optim
@@ -28,7 +31,11 @@ class Schedule:
             return
         if isinstance(self.scheduler, lr_scheduler.ReduceLROnPlateau):
             self.scheduler.step(scores[-1])
-        else:
+            return
+        with warnings.catch_warnings():
+            # The updates of a resumed fit took place in another optimizer.
+            # PyTorch then warns that none came before this step.
+            warnings.filterwarnings("ignore", "Detected call of .lr_sched")
             self.scheduler.step()
 
     def end_update(self) -> None:
@@ -37,14 +44,88 @@ class Schedule:
             self.scheduler.step()
 
 
-def _check(recipe, options, checkpoint, resume):
+@dataclasses.dataclass(frozen=True)
+class Components:
+    """The parts of a fit that a user can replace.
+
+    Attributes:
+        optimizer: Built-in or custom optimizer of the network.
+        schedule: Custom scheduler, or None for the recipe's schedule.
+        loss: Name or function of a point loss.
+        custom: Name and settings of each replaced part, to compare fits.
+    """
+
+    optimizer: optim.Optimizer
+    schedule: Schedule | None = None
+    loss: str | abc.Callable | None = None
+    custom: dict[str, dict] = dataclasses.field(default_factory=dict)
+
+    @property
+    def stateful(self) -> dict:
+        """Returns the parts whose state isn't that of a built-in Adam."""
+        if not self.custom.keys() & {"optimizer", "scheduler"}:
+            return {}
+        parts = {"optimizer": self.optimizer}
+        if self.schedule is not None:
+            parts["scheduler"] = self.schedule.scheduler
+        return parts
+
+
+def _described(component, settings: dict) -> dict[str, str]:
+    """Names a component, leaving out the learning rate of the recipe."""
+    skipped = {"lr", "initial_lr", "base_lrs", "_last_lr"}
+    return {
+        "name": getattr(component, "__name__", type(component).__name__),
+        **{
+            key: repr(value)
+            for key, value in settings.items()
+            if key not in skipped
+        },
+    }
+
+
+def _function(function) -> dict[str, str]:
+    """Names a function and the plain values that the user bound to it.
+
+    Other values may show a memory address, which differs in each process.
+    """
+    values = dict(getattr(function, "__dict__", {}))
+    if isinstance(function, functools.partial):
+        named = {f"argument {i}": v for i, v in enumerate(function.args, 1)}
+        values |= named | function.keywords
+        function = function.func
+    plain = {
+        k: v for k, v in values.items() if isinstance(v, (int, float, str))
+    }
+    return _described(function, plain)
+
+
+def _customized(options, optimizer, schedule) -> dict[str, dict]:
+    """Records which parts the user replaced and how they start."""
+    custom = {}
+    if options.optimizer is not None:
+        custom["optimizer"] = _described(optimizer, optimizer.defaults)
+    if schedule is not None:
+        # Schedulers keep some of their settings next to the learning rate.
+        own = {
+            key: value
+            for key, value in optimizer.param_groups[0].items()
+            if key not in optimizer.defaults and key != "params"
+        }
+        own |= schedule.scheduler.state_dict()
+        if "lr_lambdas" in own:
+            functions = schedule.scheduler.lr_lambdas
+            own["lr_lambdas"] = [_function(item) for item in functions]
+        own["interval"] = options.scheduler_interval
+        custom["scheduler"] = _described(schedule.scheduler, own)
+    if options.loss is not None:
+        custom["loss"] = _function(options.loss)
+    return custom
+
+
+def _check(recipe, options):
     if not isinstance(options, neural_training.TrainingOptions):
         raise TypeError("training_options must be TrainingOptions")
-    if not options.distributed and (checkpoint is not None or resume):
-        raise ValueError(
-            "Custom training cannot use recovery checkpoint or resume. "
-            "Use best_checkpoint for inference."
-        )
     if options.optimizer is not None and recipe.optimizer != "adam":
         raise ValueError("Custom optimizer requires the default optimizer")
     if options.scheduler is not None and recipe.lr_schedule is not None:
@@ -115,10 +196,10 @@ def _schedule(recipe, optimizer, options) -> Schedule | None:
     return Schedule(scheduler, per_update)
 
 
-def configure(recipe, network, options, checkpoint, resume):
+def configure(recipe, network, options) -> Components:
     """Builds a fresh optimizer, scheduler and loss for the current fit."""
     if options is not None:
-        _check(recipe, options, checkpoint, resume)
+        _check(recipe, options)
     else:
         options = neural_training.TrainingOptions()
     loss = recipe.loss if options.loss is None else options.loss
@@ -127,7 +208,9 @@ def configure(recipe, network, options, checkpoint, resume):
             raise ValueError("Custom loss cannot have trainable parameters")
         loss = copy.deepcopy(loss).to(next(network.parameters()).device)
     optimizer = _optimizer(recipe, network, options.optimizer)
-    return optimizer, _schedule(recipe, optimizer, options), loss
+    schedule = _schedule(recipe, optimizer, options)
+    custom = _customized(options, optimizer, schedule)
+    return Components(optimizer, schedule, loss, custom)
 
 
 def custom_loss(loss, prediction, truth) -> torch.Tensor:

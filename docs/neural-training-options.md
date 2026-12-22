@@ -100,6 +100,37 @@ process and stay out of saved files. Keep your options alongside your training
 script and pass them again to `fine_tune` to start a new optimizer from
 these weights. Omitting them uses the base recipe.
 
-Custom training components have no standard recovery format. To save and
-resume training, use the [built-in controls](neural-training.md) or
-[distributed CPU training](neural-gloo.md#resume-training).
+To continue an interrupted fit, pass `checkpoint=path` and `resume="auto"`
+as with the [built-in controls](neural-training.md#run-the-same-script-again-after-an-interruption),
+and repeat the same options. The next example trains two epochs, then two more.
+
+```python
+from dataclasses import replace
+from functools import partial
+
+import torch
+
+from falak_ml import forecast
+
+options = forecast.TrainingOptions(
+    optimizer=partial(torch.optim.SGD, momentum=0.7),
+    scheduler=partial(torch.optim.lr_scheduler.StepLR, step_size=1, gamma=0.5),
+)
+recipe = forecast.neural("gru", context=14, block_size=7, epochs=4)
+settings = dict(
+    training_options=options, checkpoint="custom.npz", resume="auto",
+)
+replace(recipe, epochs=2).fit("examples/daily.csv", **settings)
+model = recipe.fit("examples/daily.csv", **settings)
+print(model.training.learning_rates)
+```
+
+The result equals that of one fit over four epochs. The file holds what
+`state_dict()` returns as arrays, numbers and text. It contains no Python code
+and no pickles, so opening it runs nothing. If your own optimizer or scheduler
+keeps other objects in its state, Falak says so after the first update.
+
+On a resumed fit Falak compares the names and settings of your components with
+those in the file and names what changed. That includes numbers and text that
+you set with `partial`, also in a function for `LambdaLR`. Falak can't look
+into the code of your own functions, so keep it the same.

@@ -14,6 +14,7 @@ from falak_ml.forecast import _joint_neural_elliptical as elliptical
 from falak_ml.forecast import _joint_neural_simplex as simplex
 from falak_ml.forecast import _neural_blocks as blocks
 from falak_ml.forecast import _joint_neural_weights
+from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_factory
 from falak_ml.forecast import _neural_resume
 from falak_ml.forecast import _neural_steps
@@ -292,7 +293,8 @@ def train(
         weight_decay=recipe.weight_decay,
     )
     generator = torch.Generator(device="cpu").manual_seed(recipe.seed)
-    session = _neural_resume.Session(recipe, model, optimizer, generator)
+    parts = _neural_extensions.Components(optimizer)
+    session = _neural_resume.Session(recipe, model, parts, generator)
     session.start(
         history,
         "joint:" + freq,
