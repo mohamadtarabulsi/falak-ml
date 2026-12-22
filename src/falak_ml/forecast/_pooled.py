@@ -2,12 +2,14 @@
 """Assembles global regression examples in a single dense training matrix."""
 
 from collections import abc
+import contextlib
 import dataclasses
 import functools
 from typing import Any
 
 import numpy as np
-from sklearn import base, config_context, pipeline, preprocessing
+from sklearn import base, config_context, linear_model
+from sklearn import pipeline, preprocessing
 from sklearn.utils.validation import has_fit_parameter
 
 from falak_ml.forecast import _candidate_errors as errors
@@ -144,6 +146,24 @@ def _spares_inputs(learner: Any) -> bool:
     """Returns whether a library is known to leave its training rows alone."""
     package = type(learner).__module__.partition(".")[0]
     return package in {"lightgbm", "xgboost", "catboost"}
+
+
+@contextlib.contextmanager
+def _overwriting(learner: Any):
+    """Lets linear models center arrays in place that nobody reads again.
+
+    Their own copy would take as much memory as the training rows. The
+    setting of the caller returns after the fit.
+    """
+    if type(learner) not in (linear_model.Ridge, linear_model.LinearRegression):
+        yield
+        return
+    setting = learner.copy_X
+    learner.copy_X = False
+    try:
+        yield
+    finally:
+        learner.copy_X = setting
 
 
 def _fit_weights(
@@ -285,7 +305,9 @@ class Batch:
                 for item in arrays
             ]
         _level_steady_inputs(learner, self, arrays[0])
-        return learn(learner, *arrays, fit_kwargs)
+        # The arrays are copies, or the caller has no use for them anymore.
+        with _overwriting(learner):
+            return learn(learner, *arrays, fit_kwargs)
 
     def weighted(self) -> tuple[_Array, _Array, _Array | None]:
         """Returns only the examples that count, with any weights they have."""
