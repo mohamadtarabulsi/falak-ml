@@ -133,6 +133,7 @@ def auto(
         horizon: Number of periods, or a time such as "4 weeks".
         target: Column to forecast. Pass several to forecast each of them.
             By default the only column of numbers, or one with a clear name.
+            Pass "rows" to count the rows of each period, such as visits.
         date: Column with dates, or the year, month and day columns.
         series: Columns that name a series, such as store and product. Pass
             an empty list to treat all rows as one series.

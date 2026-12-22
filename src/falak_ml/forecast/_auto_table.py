@@ -10,6 +10,7 @@ from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _cleaning_steps
 from falak_ml.forecast import _messy_text as text
 from falak_ml.forecast._cleaning_work import integers
+from falak_ml.forecast._column_roles import COUNT
 from falak_ml.forecast._column_roles import many
 
 _FIELDS = ("unique_id", "ds", "y")
@@ -63,6 +64,13 @@ def label(frame: pd.DataFrame, names: list[str]) -> pd.Series:
     return first.str.cat(others, sep=_JOIN) if others else first
 
 
+def counted(frame: pd.DataFrame, target: str | list[str]) -> pd.DataFrame:
+    """Adds a column of ones if the target is the number of rows."""
+    if COUNT not in many(target) or COUNT in frame:
+        return frame
+    return frame.assign(**{COUNT: 1})
+
+
 def shape(
     frame: pd.DataFrame,
     date: str | list[str],
@@ -82,6 +90,7 @@ def shape(
         that undo the change.
     """
     dates, targets = many(date), many(target)
+    frame = counted(frame, target)
     rest = frame.columns.difference([*dates, *targets, *series], sort=False)
     # Another column may already use the name of a field.
     others = frame[rest].rename(columns={name: f"{name}_" for name in _FIELDS})

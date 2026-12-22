@@ -73,6 +73,8 @@ class Plan:
 def _combine(target: list[str], table: pd.DataFrame) -> tuple[str, str]:
     """Decides whether rows of the same period add up."""
     found = {word for name in target for word in _column_roles.words(name)}
+    if target == [_column_roles.COUNT]:
+        return "sum", "the rows of a period are counted"
     if found & _ADDED:
         return "sum", "several rows share a date, and amounts add up"
     values = pd.to_numeric(table["y"], errors="coerce").dropna()
@@ -137,6 +139,7 @@ def rows(
     for name in ("date", "target", "series"):
         plan.put(name, getattr(roles, name), roles.reasons[name])
     keys = {name: plan.values[name] for name in ("date", "target", "series")}
+    frame = _auto_table.counted(frame, keys["target"])
     table = _auto_table.shape(frame, **keys)[0]
     freq = _auto_table.periods(table, plan.fixed.get("freq"))
     combine, empty = _joined(plan, table, freq)

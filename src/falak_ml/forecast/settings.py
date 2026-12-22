@@ -58,7 +58,8 @@ class Settings:
         "Column with the dates, or the year, month and day columns"
     )
     target: str | list[str] = _said(
-        "Column to forecast, or several columns with one series each"
+        "Column to forecast, several columns with one series each, or 'rows' "
+        "for the number of rows"
     )
     series: list[str] = _said(
         "Columns that name a series, or an empty list for a single one"

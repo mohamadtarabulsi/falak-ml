@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _column_roles as roles
 
 
@@ -70,6 +71,27 @@ def test_whole_numbers_can_count_periods():
 def test_order_numbers_are_no_target():
     frame = _table(order_id=range(40)).drop(columns="Unit Price")
     assert roles.find(frame).target == "Units Sold"
+
+
+def test_a_store_number_is_no_target():
+    frame = _table(store=[7, 8] * 20).drop(columns="Unit Price")
+    assert roles.find(frame).target == "Units Sold"
+
+
+@pytest.mark.parametrize("clock", [False, True])
+def test_a_list_without_amounts_counts_its_rows(clock):
+    rng = np.random.default_rng(0)
+    count = rng.poisson(3, 60)
+    count[0] = count[-1] = 2
+    days = pd.date_range("2025-01-01", periods=60).repeat(count)
+    if clock:
+        days += pd.to_timedelta(rng.integers(0, 86_400, len(days)), unit="s")
+    frame = pd.DataFrame({"Opened": days, "Ticket ID": range(len(days))})
+    plan = _auto_plan.Plan(fixed={})
+    clean, _ = _auto_plan.rows(plan, frame)
+
+    assert plan.values["target"] == roles.COUNT
+    np.testing.assert_array_equal(clean.data["y"], count)
 
 
 def test_numbers_as_text_count_as_numbers():

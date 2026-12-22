@@ -121,6 +121,8 @@ reason, and `result.save("my-forecast")` writes the folder. Pass
 ## Change one choice
 
 If a column was read wrongly, name it with `--target`, `--date` or `--series`.
+`--target rows` forecasts how many rows each period has, such as visits or
+support tickets. That is also the default if no column holds amounts.
 Replace any other setting with `--set`, for example for wider ranges:
 
 ```sh

@@ -36,7 +36,7 @@ except ValueError as error:
 
 ```text
 Nothing is decided for you here. Still open:
-  target: Column to forecast, or several columns with one series each
+  target: Column to forecast, several columns with one series each, or 'rows' for the number of rows
   series: Columns that name a series, or an empty list for a single one
   freq: Calendar, such as D, W-SUN, MS or h
   combine: How to turn several rows of a period into one, such as sum or mean

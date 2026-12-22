@@ -32,6 +32,8 @@ _STOCK_WORDS = _STOCK | set(
     "on in is at end of day units qty quantity level left closing available "
     "store shelf".split()
 )
+# The target that counts rows, such as visits or tickets, in place of a column.
+COUNT = "rows"
 _TEXT = {"string", "mixed", "mixed-integer", "decimal"}
 _SAMPLE = 200
 # Rows that a series needs on average, so that order numbers are none.
@@ -145,15 +147,36 @@ def _date(frame: pd.DataFrame) -> tuple[str | list[str], str]:
     return found
 
 
-def _is_id(name: str) -> bool:
-    """Tells whether a name such as order_id marks a number that is a label."""
-    return words(name)[-1:] == ["id"] and _rank(name, _TARGETS) == len(_TARGETS)
+def _is_code(values: pd.Series, name: str) -> bool:
+    """Tells whether whole numbers under this name are labels, not amounts."""
+    return (
+        pd.api.types.is_integer_dtype(values)
+        and _rank(name, _SERIES) < len(_SERIES)
+        and _rank(name, _TARGETS) == len(_TARGETS)
+    )
 
 
-def _target(frame: pd.DataFrame, used: list[str]) -> tuple[str, str]:
+def _amounts(frame: pd.DataFrame) -> list[str]:
+    """Lists the columns of numbers that are no labels."""
+    numbers = frame.select_dtypes("number")
+    return [name for name in numbers if not _is_code(frame[name], name)]
+
+
+def _is_list(frame: pd.DataFrame, date: list[str]) -> bool:
+    """Tells whether several rows share a day, as in a list of orders."""
+    days = frame[date]
+    if len(date) == 1 and not pd.api.types.is_numeric_dtype(days[date[0]]):
+        days = days.assign(
+            **{date[0]: text.dates(days[date[0]])[0].dt.floor("D")}
+        )
+    return _repeated(days, date) > _REPEATED
+
+
+def _target(
+    frame: pd.DataFrame, date: list[str], used: list[str]
+) -> tuple[str, str]:
     """Finds the only number, or the one with the most telling name."""
-    numbers = frame.select_dtypes("number").columns
-    names = [name for name in numbers if name not in used]
+    names = _amounts(frame.drop(columns=[*date, *filter(None, used)]))
     if len(names) == 1:
         return names[0], "is the only column of numbers"
     named = sorted(names, key=lambda name: _rank(name, _TARGETS))
@@ -161,6 +184,8 @@ def _target(frame: pd.DataFrame, used: list[str]) -> tuple[str, str]:
     if ranks and ranks[0] < len(_TARGETS) and ranks[0] < ranks[1]:
         return named[0], "has the name of something to forecast"
     if not names:
+        if _is_list(frame, date):
+            return COUNT, "the rows of a period, as no column holds amounts"
         raise ValueError(f"No column of numbers in {list(frame)}")
     example = ", ".join(repr(name) for name in names[:2])
     raise ValueError(
@@ -259,18 +284,20 @@ def find(
         ValueError: If a name is not in the table, or a role is unclear.
     """
     named = [*many(date), *many(target), *many(series)]
-    missing = [name for name in named if name not in frame]
+    missing = [name for name in named if name not in frame and name != COUNT]
     if missing:
         raise ValueError(f"No column {missing[0]!r} in {list(frame)}")
     frame = frame.apply(typed)
     reasons = dict.fromkeys(("date", "target", "series"), "you chose it")
     if date is None:
-        rest = frame.drop(columns=[*many(target), *many(series)])
+        rest = frame.drop(
+            columns=[*many(target), *many(series)], errors="ignore"
+        )
         date, reasons["date"] = _date(rest)
     if target is None:
-        used = [*many(date), *many(series), *filter(_is_id, frame)]
-        used += [stock(frame.drop(columns=used))]
-        target, reasons["target"] = _target(frame, used)
+        used = [*many(series)]
+        used += [stock(frame.drop(columns=[*many(date), *used]))]
+        target, reasons["target"] = _target(frame, many(date), used)
     if series is None:
         series, reasons["series"] = _series(frame, many(date), many(target))
     return Roles(date, target, many(series), reasons)
