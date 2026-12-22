@@ -6,6 +6,7 @@ import dataclasses
 
 import pandas as pd
 
+from falak_ml.forecast import _frozen_windows
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _output
 from falak_ml.forecast import _prediction_hooks as hooks
@@ -341,6 +342,7 @@ def regression_backtest(
         max_history=max_history,
         level=level,
         calibration_window=calibration_window,
+        visit=_frozen_windows.forecast_windows,
     )
     rows = [frame for fold in folds.values() for frame in fold.rows]
     diagnostics = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()

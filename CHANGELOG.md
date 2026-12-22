@@ -111,6 +111,9 @@
   from 4.54 to 0.94, where 0.9 is about the best possible.
 - `shap_values` and `historical_shap_values` explain tree models about four
   times faster with the same numbers.
+- `regression_backtest` with `refit=False` or `refit=k` forecasts all dates
+  between two fits together: 1,800 hourly dates take 0.4 instead of 18.7
+  seconds.
 
 ## 0.6.0
 

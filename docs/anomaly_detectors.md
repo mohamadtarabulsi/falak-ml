@@ -44,6 +44,47 @@ released strictly before a later timestamp. Both cutoffs use timezone-naive
 UTC. Scoring keeps every eligible forecast, so one incident may be
 evaluated at several leads. Use `by=("horizon",)` to measure them separately.
 
+## Watch months of hourly data
+
+`forecast.backtest` fits a new model at every date. For a long hourly series
+fit once instead with `regression_backtest(refit=False)`. The model then
+keeps its weights, sees each hour only after the one before it was public,
+and goes through thousands of hours in about a second. The detector learns
+the usual errors up to its cutoff and stays fixed from there.
+
+```python
+hours = pd.date_range("2025-01-01", periods=24 * 90, freq="h")
+rng = np.random.default_rng(3)
+daily = np.sin(hours.hour.to_numpy() / 24 * 2 * np.pi)
+rides = 200 + 80 * daily + rng.normal(0, 5, len(hours))
+rides[2000] += 90
+hourly = pd.DataFrame({"ds": hours, "y": rides})
+past = forecast.regression_backtest(
+    hourly,
+    {"lags": forecast.regression(lags=(1, 24, 168))},
+    horizon=1,
+    windows=1400,
+    step=1,
+    freq="h",
+    level=None,
+    refit=False,
+    fitted=False,
+).predictions
+detector = forecast.fit_anomaly_detector(
+    past,
+    model="lags",
+    as_of=hours[1800],
+    method="quantile",
+    contamination=0.001,
+)
+checks = detector.score(past)
+print(checks.loc[checks["is_anomaly"], ["ds", "actual", "prediction"]])
+assert checks.loc[checks["ds"] == hours[2000], "is_anomaly"].all()
+```
+
+An event also disturbs the forecasts that use it as a lag, here one hour
+and one day later. That can cause extra alerts at those times.
+
 ## Choose a detector
 
 The default `contamination=0.05` controls the threshold. A score must

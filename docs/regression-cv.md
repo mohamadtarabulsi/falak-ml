@@ -37,6 +37,11 @@ training data and must include all intervening observations for an update.
 If publication delays grow, a direct or stacked model may need a new fit
 to cover additional steps.
 
+All dates between two fits are forecast together, so a model that is fitted
+once can go through thousands of hourly dates in about a second. Callbacks,
+`transform`, `known_by_horizon`, `output_chunk_shift` and `max_history`
+still visit one date at a time.
+
 For recursive models, use `fitted=7` to inspect up to seven steps per
 training origin, feeding predictions back into the next step. For faster
 evaluation without training diagnostics, set `fitted=False`.

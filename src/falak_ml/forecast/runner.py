@@ -74,6 +74,29 @@ def forecast_window(
     return scored, np.column_stack(predictions)[scored.index]
 
 
+def forecast_windows(
+    data: panel.Panel,
+    origins: abc.Sequence[pd.Timestamp],
+    models: _Models,
+    horizon: int,
+    max_history: int | None,
+    *,
+    output_chunk_shift: int = 0,
+) -> list[tuple[pd.DataFrame, np.ndarray]]:
+    """Visits the forecast dates one at a time."""
+    return [
+        forecast_window(
+            data,
+            origin,
+            models,
+            horizon,
+            max_history,
+            output_chunk_shift=output_chunk_shift,
+        )
+        for origin in origins
+    ]
+
+
 def evaluate(
     data: panel.Panel,
     models: _Models | None,
@@ -92,6 +115,7 @@ def evaluate(
     *,
     skip: int = 0,
     output_chunk_shift: int = 0,
+    visit: abc.Callable = forecast_windows,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Evaluates a prepared panel, optionally reserving the last windows."""
     objective = _objective.Objective(direction, metric, direction_penalty)
@@ -112,16 +136,13 @@ def evaluate(
         horizon += output_chunk_shift
     origins = _output.schedule(data, horizon, windows, step, live, skip)
     grids, matrices = zip(
-        *(
-            forecast_window(
-                data,
-                origin,
-                lineup,
-                horizon,
-                max_history,
-                output_chunk_shift=output_chunk_shift,
-            )
-            for origin in origins
+        *visit(
+            data,
+            origins,
+            lineup,
+            horizon,
+            max_history,
+            output_chunk_shift=output_chunk_shift,
         )
     )
     grid = pd.concat(grids, ignore_index=True)
