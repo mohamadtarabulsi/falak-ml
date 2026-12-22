@@ -9,7 +9,7 @@ from falak_ml import forecast
 from falak_ml.forecast import _local_distributions
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _predictor_presets
-from falak_ml.forecast import _quantile_candidates
+from falak_ml.forecast import _pretrained_presets
 from falak_ml.forecast import smoothing
 from falak_ml.forecast import theta
 
@@ -136,9 +136,7 @@ def test_presets_limit_what_single_series_models_read(
     monkeypatch.setattr(_predictor_presets, "_LOCAL_ROWS", 50)
     plan = forecast.Predictor(2, freq="D")
     if quantiles:
-        monkeypatch.setattr(
-            _quantile_candidates.pretrained, "available", lambda: False
-        )
+        monkeypatch.setattr(_pretrained_presets, "available", lambda: False)
         plan.fit_quantiles(_sales(), preset="best", windows=1)
     else:
         plan.fit(_sales(), preset="high_quality", windows=1)
