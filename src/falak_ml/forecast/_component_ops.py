@@ -97,6 +97,15 @@ def _combine_releases(items, axis):
     return pd.concat(frames, axis=int(axis == "component")).to_numpy()
 
 
+def _scalar(mapped):
+    """Accepts one real number from a callback without rounding integers."""
+    if isinstance(mapped, (float, np.float64)):
+        return mapped
+    if np.isscalar(mapped):
+        return _arrays.numeric(mapped, (), "map result")
+    raise ValueError("Expected a real scalar map result")
+
+
 class OperationsMixin:
     """Operations that return new components with their publication data."""
 
@@ -257,6 +266,7 @@ class OperationsMixin:
         Args:
             function: Pure function of a number, or a UTC timestamp and a
                 number with `with_time=True`. It must return a real scalar.
+                A NumPy function such as np.log runs on all cells at once.
             with_time: Pass the observation timestamp as the first argument.
 
         Returns:
@@ -270,18 +280,15 @@ class OperationsMixin:
             raise ValueError("Expected a callable function")
         if not isinstance(with_time, bool):
             raise ValueError("Expected a boolean with_time")
+        # NumPy's own functions of one number take the whole array at once.
+        if not with_time and "d->d" in getattr(function, "types", ()):
+            with np.errstate(all="ignore"):
+                return self.with_values(function(self._values))
         result = np.empty(self.shape)
-        for index, item in np.ndenumerate(self._values):
-            value = float(item)
-            mapped = (
-                function(self._dates[index[0]], value)
-                if with_time
-                else function(value)
-            )
-            if isinstance(mapped, (float, np.float64)):
-                result[index] = mapped
-            elif np.isscalar(mapped):
-                result[index] = _arrays.numeric(mapped, (), "map result")
-            else:
-                raise ValueError("Expected a real scalar map result")
+        for row, date in enumerate(self._dates):
+            for cell, item in np.ndenumerate(self._values[row]):
+                value = float(item)
+                result[row][cell] = _scalar(
+                    function(date, value) if with_time else function(value)
+                )
         return self.with_values(result)

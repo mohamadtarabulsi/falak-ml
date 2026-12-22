@@ -37,5 +37,5 @@ pure. Reading later observations in a closure or applying parameters fitted
 on future data can leak information despite the publication timestamps.
 For functions that depend on recent values, use
 [trailing windows](component-rolling.md) to track every input's release.
-For simple arithmetic, scalar operators on `Components` avoid a Python call
-per cell.
+A NumPy function such as `np.log` runs on all cells at once. For simple
+arithmetic, scalar operators on `Components` avoid a Python call per cell.

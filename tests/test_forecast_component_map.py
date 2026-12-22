@@ -62,6 +62,21 @@ def test_with_time_uses_observation_not_release_time():
     assert history["ds"].max() == source.dates[1]
 
 
+def test_numpy_functions_run_once_on_all_cells():
+    """A loop would warn about the first zero before the check for infinity."""
+    source = _paths()
+    with pytest.raises(ValueError, match="finite"):
+        source.map(np.log)
+    with pytest.raises(TypeError):
+        source.map(np.log, with_time=True)
+    shifted = source + 1
+    np.testing.assert_allclose(
+        shifted.map(np.log).to_array(), shifted.map(math.log).to_array()
+    )
+    doubled = source.map(np.frompyfunc(lambda value: value * 2, 1, 1))
+    np.testing.assert_array_equal(doubled.to_array(), source.to_array() * 2)
+
+
 def test_map_no_assumed_release():
     source = Components([1, 2], dates=pd.date_range("2025", periods=2))
     mapped = source.map(lambda x: np.int64(x * 3))
