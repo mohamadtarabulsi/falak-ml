@@ -131,6 +131,23 @@ def test_real_values_can_have_other_names_than_the_forecast(run, tmp_path):
             )
 
 
+def test_the_columns_that_were_renamed_are_asked_for(run, tmp_path):
+    later = work.sales(120, ahead=7)
+    names = {"Date": "Datum", "Store": "Ort", "Sales": "Umsatz"}
+    files = tmp_path, run / "forecast.csv", later.rename(columns=names)
+    with pytest.raises(ValueError) as wrong:
+        _check(*files, run / "settings.json")
+    for text in (
+        "no column 'Date' (date), 'Sales' (actual), 'Store' (item)",
+        "['Datum', ",
+        'columns={"date": "...", "actual": "...", "item": "..."}',
+    ):
+        assert text in str(wrong.value)
+    with pytest.raises(ValueError) as wrong:
+        _check(*files, run / "settings.json", date="Datum", item="Ort")
+    assert 'columns={"actual": "..."}' in str(wrong.value)
+
+
 def test_single_sales_are_added_up_like_before_the_forecast(tmp_path):
     """Real values come as orders, and one typo is not repaired."""
     orders = work.sales(60, ahead=7, stores=("north",)).drop(columns="Store")

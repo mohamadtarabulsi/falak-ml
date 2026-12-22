@@ -2,6 +2,7 @@
 """Compares forecasts made in the past with what happened."""
 
 from collections import abc
+import json
 from typing import Any
 
 import pandas as pd
@@ -12,6 +13,7 @@ from falak_ml.assistant import _words
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles
+from falak_ml.forecast import _table_layout
 from falak_ml.forecast import past_forecasts
 from falak_ml.forecast import settings as saved
 
@@ -45,6 +47,28 @@ def _found(value: str | list[str], *frames: pd.DataFrame) -> str | list[str]:
     return value
 
 
+def _check_names(real: pd.DataFrame, keys: abc.Mapping[str, Any]) -> None:
+    """Asks for the columns that have another name than in the forecast.
+
+    Raises:
+        ValueError: If the real values lack a column.
+    """
+    _table_layout.check_header(real)
+    lost, wanted = {}, []
+    for part, name in _PARTS.items():
+        for column in _column_roles.many(keys[name]):
+            if column not in real and column != _column_roles.COUNT:
+                lost[part] = "..."
+                wanted.append(f"{column!r} ({part})")
+    if lost:
+        names = ", ".join(wanted)
+        raise ValueError(
+            f"The real values have no column {names}. Their columns are "
+            f"{list(real)}. Say which one holds each, as in "
+            f"columns={json.dumps(lost)}"
+        )
+
+
 def _happened(
     real: pd.DataFrame, settings: saved.Settings, given: abc.Mapping[str, Any]
 ) -> tuple[_auto_table.Names, pd.DataFrame, str | int]:
@@ -57,6 +81,7 @@ def _happened(
                 f"the real values, columns can name {list(_PARTS)}"
             )
         fixed[_PARTS[part]] = _words.named(value, real)
+    _check_names(real, fixed)
     plan = _auto_plan.Plan(fixed={**fixed, "stock": None}, repairs=_REPAIRS)
     rows = _auto_plan.rows(plan, real)[0].data[["unique_id", "ds", "y"]]
     keys = {name: plan.values[name] for name in ("date", "target", "series")}
