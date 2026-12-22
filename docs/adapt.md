@@ -210,7 +210,8 @@ largest change from merging and reloading was below `0.000008` across
 
 ## Train Chronos-3 with a known schedule
 
-The same functions accept `checkpoint="amazon/chronos-3"`. Falak draws
+The same functions accept every size of Chronos-3, from
+`checkpoint="amazon/chronos-3-tiny"` to `"amazon/chronos-3-large"`. Falak draws
 groups of related rows from released history and optimizes the
 [network's quantile loss](https://github.com/amazon-science/chronos-forecasting/blob/main/src/chronos/chronos3/model.py)
 directly. Each group contains one series and its known features. Attention
@@ -222,7 +223,7 @@ number of groups with a minimum of one group.
 path = finetune_chronos(
     sales,
     "models/chronos-3",
-    checkpoint="amazon/chronos-3",
+    checkpoint="amazon/chronos-3-tiny",
     known=("price",),
     horizon=7,
     steps=2,

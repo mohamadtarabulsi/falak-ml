@@ -43,6 +43,18 @@ def test_rejects_settings(settings, message) -> None:
         adapt.finetuned_chronos_model(**settings)
 
 
+@pytest.mark.parametrize("setting", ["covariates", "cross_learning"])
+def test_every_joint_checkpoint_accepts_features(setting) -> None:
+    """The rule follows the family, whatever size the ID names."""
+    for checkpoint in _chronos_source.REVISIONS:
+        options = {"checkpoint": checkpoint, setting: True}
+        if "/chronos-t5" in checkpoint or "/chronos-bolt" in checkpoint:
+            with pytest.raises(ValueError, match="Chronos-2 or Chronos-3"):
+                adapt.finetuned_chronos_model(**options)
+        else:
+            assert callable(adapt.finetuned_chronos_model(**options))
+
+
 def test_short_history_and_output(tmp_path: pathlib.Path) -> None:
     with pytest.raises(FileExistsError, match="new checkpoint"):
         adapt.finetune_chronos(_data(), tmp_path, horizon=2)

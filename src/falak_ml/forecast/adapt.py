@@ -60,7 +60,7 @@ def _settings(
     if isinstance(checkpoint, pathlib.Path):
         checkpoint = checkpoint.resolve()
     elif (covariates is True or cross_learning is True) and not (
-        "/chronos-2" in checkpoint or checkpoint == "amazon/chronos-3"
+        "/chronos-2" in checkpoint or "/chronos-3" in checkpoint
     ):
         raise ValueError(
             "Using covariates or cross-learning requires "
