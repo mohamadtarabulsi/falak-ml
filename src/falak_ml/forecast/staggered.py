@@ -8,6 +8,7 @@ import itertools
 
 import pandas as pd
 
+from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _origins
@@ -72,6 +73,7 @@ def _predict_date(
 ):
     """Fits at one origin and advances each ID from its last released row."""
     origin = requests["origin"].iloc[0]
+    errors.window(origin)
     width = (
         model.context + model.block_size
         if isinstance(model, _Neural)

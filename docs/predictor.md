@@ -196,12 +196,17 @@ train your own model on changes from one step to the next, wrap it in
 
 ## Handle a failed candidate
 
-By default a model error stops training. Pass `on_error="skip"` to
-`fit()` to continue if a candidate fails during validation. This covers any
-error, including the error types of other libraries, and output that can't be
-used: missing or infinite values, a wrong number of rows, a wrong shape or a
-single number. Nothing is dropped silently. Use
-`predictor.failed_models()` to see the model name, stage, exception type
+By default a model error stops training. The last line of the error names the
+model and the start of the window that it was forecasting, for example
+`Model 'mine', window starting 2025-04-09 00:00:00`. For the fit on all
+history it says `final fit`. Code that catches the error finds this line in
+`error.__notes__`.
+
+Pass `on_error="skip"` to `fit()` to continue if a candidate fails during
+validation. This covers any error, including the error types of other
+libraries, and output that can't be used: missing or infinite values, a wrong
+number of rows, a wrong shape or a single number. Nothing is dropped silently.
+Use `predictor.failed_models()` to see the model name, stage, exception type
 and message. The stage is `fit` or `predict` for a regressor, `forecast` for a
 forecasting function and `transform` for a function passed in `transforms=`.
 Staggered runs also identify the issue date and target count.

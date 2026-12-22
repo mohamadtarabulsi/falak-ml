@@ -123,9 +123,8 @@ class Config:
         members = {}
         for name, model in _progress.each(recipes, "refit_seconds"):
             start = time.perf_counter()
-            members[name] = _predictor_members.fit(
-                self, model, history, training
-            )
+            fit = errors.named(name, _predictor_members.fit, "final fit")
+            members[name] = fit(self, model, history, training)
             if timings is not None:
                 timings[name]["refit_seconds"] = time.perf_counter() - start
         return members

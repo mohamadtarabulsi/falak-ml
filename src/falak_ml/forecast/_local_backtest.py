@@ -28,6 +28,7 @@ _KEYS = ["unique_id", "ds"]
 
 def _forecast(series, model, origin, horizon, sample_weight, inputs):
     """Refits on the published prefix and scores only the requested leads."""
+    errors.window(origin)
     history, future = series.window(origin, horizon, include_releases=True)
     # pylint: disable-next=protected-access
     rows = series._rows

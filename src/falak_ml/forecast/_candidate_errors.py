@@ -7,6 +7,7 @@ import contextvars
 import pandas as pd
 
 _ACTIVE = contextvars.ContextVar("capture_estimator_errors", default=False)
+_PLACE = contextvars.ContextVar("place_of_candidate", default=None)
 _COLUMNS = ("model", "stage", "error", "message")
 _STAGES = ("fit", "predict", "forecast", "transform", "refit")
 
@@ -50,6 +51,40 @@ def checking(stage):
         if not _ACTIVE.get():
             raise
         raise EstimatorFailure(stage, error) from error
+
+
+def named(name, function, place=None):
+    """Lets errors of a function carry the model's name and its last place.
+
+    Args:
+        name: Name of the candidate in the lineup.
+        function: Validates or fits this candidate.
+        place: Where the function works, until window() names a date.
+
+    Returns:
+        The function with a note on every error that it raises.
+    """
+
+    def run(*args, **kwargs):
+        reached = [place]
+        token = _PLACE.set(reached)
+        try:
+            return function(*args, **kwargs)
+        except Exception as error:
+            places = [f"Model {name!r}", *filter(None, reached)]
+            error.add_note(", ".join(places))
+            raise
+        finally:
+            _PLACE.reset(token)
+
+    return run
+
+
+def window(origin):
+    """Records the start of the window that a candidate now forecasts."""
+    reached = _PLACE.get()
+    if reached is not None:
+        reached[0] = f"window starting {origin}"
 
 
 def capture(validate, lineup):

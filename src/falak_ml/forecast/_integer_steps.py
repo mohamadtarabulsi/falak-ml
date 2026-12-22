@@ -109,7 +109,18 @@ def _decoded(clock: StepIndex, value: object) -> object:
     result = value.copy()
     for name in value.select_dtypes(include="datetime").columns:
         result[name] = clock._decode(value[name], name not in _GRID)
+    if {"stage", "message"}.issubset(value):
+        # Failed models quote the dates that they were given.
+        texts = [_message(clock, text) for text in value["message"]]
+        result["message"] = texts
     return result
+
+
+def _relabel(clock: StepIndex, error: Exception, shown: Exception):
+    """Copies the notes of an error, with integer labels, to the one shown."""
+    notes = getattr(error, "__notes__", ())
+    shown.__notes__ = [_message(clock, note) for note in notes]
+    return shown
 
 
 def _run(clock: StepIndex, method, target, given: dict, options: dict):
@@ -120,7 +131,11 @@ def _run(clock: StepIndex, method, target, given: dict, options: dict):
                 given[name] = _encoded(clock, name, given[name])
         return method(target, **given, **options)
     except ValueError as error:
-        raise ValueError(_message(clock, str(error))) from error
+        text = _message(clock, str(error))
+        raise _relabel(clock, error, ValueError(text)) from error
+    except Exception as error:
+        _relabel(clock, error, error)
+        raise
 
 
 class Timed:

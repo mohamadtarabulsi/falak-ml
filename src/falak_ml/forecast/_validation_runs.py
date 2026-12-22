@@ -5,6 +5,7 @@ import time
 
 import pandas as pd
 
+from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _local_backtest
 from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _origins
@@ -98,7 +99,7 @@ class Runs:
         self.start(lineup)
         frames = []
         for name, model in _progress.each(lineup, stage):
-            predicted, seconds = self.take(name, model)
+            predicted, seconds = errors.named(name, self.take)(name, model)
             if timings is not None:
                 # A model that was tried with two targets spent both times.
                 spent = timings.setdefault(name, {})
