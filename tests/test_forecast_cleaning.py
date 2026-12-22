@@ -239,6 +239,45 @@ def test_date_formats(form):
     assert clean.freq == "MS" and "could be swapped" in clean.notes[0]
 
 
+@pytest.mark.parametrize("zone", ["America/New_York", "Asia/Tokyo"])
+@pytest.mark.parametrize("freq", ["D", "B", "MS"])
+def test_local_midnights(zone, freq):
+    """Clock changes and offsets to UTC leave daily rows on their own day."""
+    dates = pd.date_range("2019-02-04", periods=60, freq=freq)
+    local = pd.Series(dates.tz_localize(zone))
+    for column in (local, local.map(pd.Timestamp.isoformat), local.map(str)):
+        clean = forecast.clean_data(pd.DataFrame({"ds": column, "y": 5.0}))
+        assert clean.data["ds"].tolist() == dates.tolist()
+        assert (clean.freq, clean.longest_gap) == (freq, 0)
+        assert "local days" in clean.notes[0]
+
+
+def test_other_moments_stay_in_utc():
+    """Hours, UTC days and days with release times keep their moment."""
+    zone = "America/New_York"
+    hours = pd.date_range("2025-03-08", periods=60, freq="h", tz=zone)
+    days = pd.date_range("2025-01-01", periods=60, tz=zone)
+    utc = pd.date_range("2025-01-01", periods=60, tz="UTC")
+    released = {"available_at": days + pd.Timedelta(30, "h")}
+    for dates, extra in ((hours, {}), (utc, {}), (days, released)):
+        table = pd.DataFrame({"ds": dates, "y": 5.0, **extra})
+        clean = forecast.clean_data(table)
+        moments = dates.tz_convert("UTC").tz_localize(None)
+        assert clean.data["ds"].tolist() == moments.tolist()
+        assert not clean.notes
+
+
+@pytest.mark.parametrize("unit", ["s", "ms", "us"])
+def test_time_zones_in_coarser_units(unit):
+    """Parquet files store microseconds, which must not look like a change."""
+    utc = pd.date_range("2025-01-01", periods=90, tz="UTC").as_unit(unit)
+    local = utc.tz_localize(None).tz_localize("America/New_York")
+    for dates, notes in ((utc, 0), (local, 1)):
+        clean = forecast.clean_data(pd.DataFrame({"ds": dates, "y": 5.0}))
+        assert clean.data["ds"].dtype == np.dtype("datetime64[ns]")
+        assert len(clean.notes) == notes
+
+
 def test_decimal_commas():
     """Reads European numbers and says so."""
     dates = pd.date_range("2024-01-01", periods=4)

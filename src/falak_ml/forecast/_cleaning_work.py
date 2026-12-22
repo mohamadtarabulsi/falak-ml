@@ -133,11 +133,17 @@ def _dates(work: Work) -> None:
     """Reads every column of timestamps."""
     if integers(work.frame["ds"]):
         return
+    days = text.local_days(work.frame["ds"])
     for name in ("ds", "available_at", "known_at"):
         if name in work.frame:
             stamps, note = text.dates(work.frame[name])
             work.frame[name] = _timestamps(stamps.rename(name))
             work.notes += [note] if note else []
+    # Release times are moments in UTC, so days next to them stay in UTC.
+    released = {"available_at", "known_at"}.intersection(work.frame)
+    if days is not None and not released and not days.equals(work.frame["ds"]):
+        work.frame["ds"] = days
+        work.notes.append("Kept the local days in ds, without the time zone")
 
 
 def _numbers(work: Work) -> None:

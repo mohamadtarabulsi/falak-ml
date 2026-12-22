@@ -49,6 +49,7 @@ _SHORT_DATE = r"^(\d{1,2})([/.-])(\d{1,2})[/.-](?:\d{4}|\d{2})(?!\d)"
 _TIMES = ("", " %H:%M", " %H:%M:%S", " %I:%M %p", " %I:%M:%S %p")
 # Share of entries that may be words before a column counts as text.
 _STRAY = 0.02
+_MIDNIGHT = r"^(\d{4}-\d{2}-\d{2})[T ]00:00(?::00)?[+-]\d{2}:?\d{2}$"
 
 
 def is_blank(values: pd.Series) -> pd.Series:
@@ -315,3 +316,17 @@ def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
             note += ". Day and month could be swapped, so check this"
     lookup = dict(zip(unique, stamps, strict=True))
     return text.map(lookup).astype("datetime64[ns]"), note
+
+
+def local_days(values: pd.Series) -> pd.Series | None:
+    """Reads midnights with a time zone as the days they stand for.
+
+    In UTC the same daily table would start at 05:00 in winter and 04:00 in
+    summer, which is no regular calendar. Returns None for other dates.
+    """
+    if isinstance(values.dtype, pd.DatetimeTZDtype):
+        days = values.dt.tz_localize(None).astype("datetime64[ns]")
+        return days if (days == days.dt.normalize()).all() else None
+    text = values.astype(str).str.strip()
+    days = text.str.extract(_MIDNIGHT, expand=False)
+    return None if days.isna().any() else pd.to_datetime(days)

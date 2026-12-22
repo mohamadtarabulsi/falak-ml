@@ -65,6 +65,7 @@ print(predictor.predict().head())
 | Fault | What happens | Name in `fix` |
 | --- | --- | --- |
 | Numbers and dates stored as text, such as `$1,200.50` or `03/31/2025` | Read as numbers and dates | always |
+| Midnights with a time zone, such as `2025-07-01T00:00:00-04:00`, without a column of release times | The local day | always |
 | Text in place of a number, such as `closed` | Blank | always |
 | A row that repeats an earlier one | Removed | `duplicates` |
 | A code such as -999 in a series that never goes there | Blank | `codes` |
