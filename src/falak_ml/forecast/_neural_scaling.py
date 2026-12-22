@@ -197,3 +197,28 @@ def apply(network: nn.Module, values: torch.Tensor) -> torch.Tensor:
     """Transforms side inputs in their original units for this network."""
     scaling = getattr(network, "scaling", None)
     return values if scaling is None else scaling(values)
+
+
+def withhold(
+    network: nn.Module, values: torch.Tensor, context: int
+) -> torch.Tensor:
+    """Hides past inputs after the origin from the blocks that follow.
+
+    A later block meets the average over the context of its series there,
+    because the network has learned from observed values only. Networks
+    without their own statistics take zeros, as they did when saved.
+    """
+    observed, fixed = network.layout
+    if not observed:
+        return values
+    stop = values.shape[2] - fixed
+    start = stop - observed
+    usual = values[:, :context, start:stop].mean(dim=1, keepdim=True)
+    if not isinstance(network.scaling, Scaling):
+        usual = torch.zeros_like(usual)
+    future = values[:, context:]
+    usual = usual.expand(-1, future.shape[1], -1)
+    future = torch.cat(
+        (future[:, :, :start], usual, future[:, :, stop:]), dim=2
+    )
+    return torch.cat((values[:, :context], future), dim=1)

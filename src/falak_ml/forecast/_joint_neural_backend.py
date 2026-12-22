@@ -173,13 +173,13 @@ def _rollout(
     recipe, model, targets, known, count=1, generator=None, moments=None
 ):
     """Feeds each path's entire target vector back between direct blocks."""
-    start = len(targets)
-    # Later blocks must not recover withheld observations via their context.
-    known = _hide_past(model, known, start)
-    past = targets[-recipe.context :].expand(count, -1, -1)
+    context = recipe.context
+    past = targets[-context:].expand(count, -1, -1)
+    known = known[None, len(targets) - context :]
+    known = _neural_scaling.withhold(model, known, context)
     chunks = []
-    for first in range(start, len(known), recipe.roll):
-        local = known[first - recipe.context : first + recipe.block_size]
+    for first in range(0, known.shape[1] - context, recipe.roll):
+        local = known[:, first : first + context + recipe.block_size]
         mean, factor, center, scale, df = _forward(
             model, past, local.expand(count, -1, -1)
         )
@@ -205,14 +205,14 @@ def _rollout(
             if df is not None:
                 shocks = shocks * elliptical.radial(df, generator)[..., None]
             mean = mean.cpu() + shocks
-        scale = hold_level(recipe, model.layout, past, local[None], scale)
+        scale = hold_level(recipe, model.layout, past, local, scale)
         block = center + scale * mean.cpu().double()[:, : recipe.roll]
         if not torch.isfinite(block).all():
             raise ValueError(
                 "Nonfinite joint neural forecast. Lower learning_rate."
             )
         chunks.append(block)
-        past = torch.cat((past, block), dim=1)[:, -recipe.context :]
+        past = torch.cat((past, block), dim=1)[:, -context:]
     return torch.cat(chunks, dim=1)
 
 

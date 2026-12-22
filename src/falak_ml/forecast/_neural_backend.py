@@ -239,11 +239,7 @@ def _rollout(
     result = targets.new_empty((len(targets), context + horizon))
     result[:, :context] = targets[:, -context:]
     known = _neural_scaling.apply(network, known[:, -result.shape[1] :])
-    if network.layout[0]:
-        # Later recursive blocks must never see withheld observations.
-        known = known.clone()
-        start_col = known.shape[2] - sum(network.layout)
-        known[:, context:, start_col : start_col + network.layout[0]] = 0
+    known = _neural_scaling.withhold(network, known, context)
     device = next(network.parameters()).device
     for start in range(0, horizon, recipe.roll):
         offset = start + context

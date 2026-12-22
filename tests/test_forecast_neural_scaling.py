@@ -148,30 +148,57 @@ def _earlier(fitted):
 
 
 def _inputs(fitted, data):
-    """Returns the past inputs of the first block and the forecasts."""
+    """Returns the context and the decoder inputs of each block."""
     seen = []
     network = fitted._network  # pylint: disable=protected-access
     hook = network.register_forward_pre_hook(
-        lambda module, inputs: seen.append(inputs[0].numpy().copy())
+        lambda module, inputs: seen.append([v.numpy().copy() for v in inputs])
     )
-    rows = _forecast(fitted, data)
+    _forecast(fitted, data)
     hook.remove()
-    return seen[0], rows
+    return seen
 
 
-@pytest.mark.parametrize(
+_RECIPES = pytest.mark.parametrize(
     "recipe, load",
     [
         (forecast.neural, forecast.load_neural),
         (forecast.joint_neural, forecast.load_joint_neural),
     ],
 )
+
+
+@_RECIPES
+def test_later_blocks_meet_the_average_of_the_context(recipe, load):
+    """The second block has no visits of its own first dates."""
+    del load
+    data = _data()
+    model = recipe("gru", context=7, block_size=3, hidden_size=8, epochs=1)
+    fitted = model.fit(_history(data), **_ROLES)
+    # The last channel is the size. A joint model has one set per shop.
+    visits, flags = [-3], [-2]
+    if recipe is forecast.joint_neural:
+        visits, flags = [-9, -7, -5], [-8, -6, -4]
+    blocks = _inputs(fitted, data)
+    first, (second, ahead) = blocks[0][0], blocks[1]
+    usual = first[:, :, visits].mean(axis=1, keepdims=True)
+    np.testing.assert_array_equal(second[:, :4, visits], first[:, 3:, visits])
+    np.testing.assert_allclose(
+        second[:, 4:, visits], np.repeat(usual, 3, axis=1), rtol=1e-5
+    )
+    assert (second[:, :, flags] == 1).all()
+    assert (ahead[:, :, visits + flags] == 0).all()
+    second = _inputs(_earlier(fitted), data)[1][0]
+    assert (second[:, 4:, visits + flags] == 0).all()
+
+
+@_RECIPES
 def test_models_without_scales_keep_the_signed_log(recipe, load, tmp_path):
     """Forecasts, copies and updates of earlier models stay as they were."""
     data = _data()
     model = recipe("gru", context=7, block_size=3, hidden_size=8, epochs=1)
     old = _earlier(model.fit(_history(data), **_ROLES))
-    inputs, expected = _inputs(old, data)
+    inputs, expected = _inputs(old, data)[0][0], _forecast(old, data)
     last = _history(data).groupby("unique_id").tail(7)
     for name in ("visits", "size"):
         logs = np.log1p(last[name].to_numpy())
@@ -223,7 +250,7 @@ def test_graphs_from_before_expect_the_signed_log(tmp_path):
         rows.prediction, _forecast(model, data), rtol=1e-4
     )
     expected = _forecast(_earlier(model), data)
-    del model._network.scaling  # pylint: disable=protected-access
+    model._network.scaling = None  # pylint: disable=protected-access
     path = tmp_path / "old.onnx"
     forecast.export_onnx(model, path, horizon=5)
     graph = onnx.load(path)

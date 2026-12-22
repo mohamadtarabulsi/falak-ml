@@ -189,7 +189,8 @@ Each `past` value is released with its row's target. A single late shop
 cuts off the observed channels for both shops. During validation and
 prediction, a separate indicator distinguishes observed values from
 missing inputs. Traffic stays hidden as the model forecasts through the
-two-day gap and feeds earlier predictions into subsequent blocks.
+two-day gap and feeds earlier predictions into subsequent blocks. These
+blocks use each shop's average traffic over the context in its place.
 `static` numbers and `categorical` labels must be constant within each
 shop. Supply them on the history rows. The saved vocabulary determines
 the one-hot columns, so an unknown label raises an error. For mixed

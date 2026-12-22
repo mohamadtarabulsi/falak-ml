@@ -33,21 +33,7 @@ class _Graph(nn.Module):
                 (targets.shape[0], context + self.horizon, 0)
             )
         covariates = _neural_scaling.apply(self.network, covariates)
-        observed, fixed = self.network.layout
-        if not observed:
-            return covariates
-        end = covariates.shape[2] - fixed
-        start = end - observed
-        future = covariates[:, context:]
-        masked = torch.cat(
-            (
-                future[:, :, :start],
-                torch.zeros_like(future[:, :, start:end]),
-                future[:, :, end:],
-            ),
-            dim=2,
-        )
-        return torch.cat((covariates[:, :context], masked), dim=1)
+        return _neural_scaling.withhold(self.network, covariates, context)
 
     def forward(self, targets, covariates=None):
         """Returns point and optional quantile tensors in original units."""

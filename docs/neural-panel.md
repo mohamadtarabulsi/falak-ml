@@ -55,7 +55,9 @@ large gap increases computation and compounds recursive forecast errors.
   target's publication time `available_at`, which defaults to one
   nanosecond before the next period. A
   mask distinguishes a real zero from a missing future observation. The
-  decoder receives no observed values from the prediction period.
+  decoder receives no observed values from the prediction period. The later
+  blocks of a long forecast use the average over the context of the series
+  in their place. A `block_size` that covers the whole horizon avoids this.
 - `static` and `categorical` describe each series. Repeat the same value
   on every history row. Categorical columns default to one-hot encoding and
   reject unseen levels. Use attributes known before the forecast origin.
