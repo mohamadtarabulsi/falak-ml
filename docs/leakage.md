@@ -30,8 +30,8 @@ stops the scan with exit 2.
 | `affine_target` | A shift, rescaling or sign change reproduces the target. |
 | `class_separation` | One threshold separates all 0 and 1 outcomes in either direction, with at least five examples of each class. |
 | `near_perfect_correlation` | Absolute Pearson correlation is at least 0.999. |
-| `next_target` | Each value except the last matches the next row's outcome. |
-| `unresolved_previous_target` | Each value except the first matches the preceding outcome, and at least one such outcome resolved after the feature became available. |
+| `next_target` | Each value except the last matches the next row's outcome, also after a shift, rescaling or sign change. |
+| `unresolved_previous_target` | Each value except the first matches the preceding outcome in the same way, and at least one such outcome resolved after the feature became available. |
 | `duplicate_feature` | The feature repeats an earlier column named in `related_feature`. |
 
 For each feature, the scan reports the first matching same-row rule in
@@ -41,7 +41,9 @@ binary complements. Separation and correlation require 20 rows. Duplicate
 checks run independently and include constant features.
 
 Adjacent checks require at least eight pairs with varying aligned outcomes
-and distinct decision times throughout. Run them on one series at a time.
+and distinct decision times throughout. A rescaled copy needs 20 pairs, and
+in at least five of them an outcome other than the most common one. Run the
+checks on one series at a time.
 Use per-feature availability in the schema when columns arrive at different
 times. With plain CSV the scan uses the row's `available_at`, which can
 hide a feature published earlier than the others.
@@ -61,8 +63,8 @@ for finding in leakage.scan(history):
 Training rejects exact target copies and simple binary recodings directly.
 Use the separate scan for the broader checks. A strong legitimate predictor
 or a small sample can also trigger a finding. A clean scan can miss nonlinear
-encodings, combinations of features, larger time shifts or leakage in the
-construction of an aggregate. Review publication times, joins and revision
+encodings, a rounded copy of the next outcome, combinations of features,
+larger time shifts or leakage in the construction of an aggregate. Review publication times, joins and revision
 history, and fit preprocessing separately on each training fold.
 
 ## Check pull requests with GitHub Actions

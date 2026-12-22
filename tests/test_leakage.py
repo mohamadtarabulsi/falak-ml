@@ -14,6 +14,8 @@ from falak_ml import schema
 
 _DAY = datetime.timedelta(days=1)
 _START = datetime.datetime(2025, 1, 1, tzinfo=datetime.UTC)
+_VARIED = np.random.default_rng(0).integers(0, 30, 21).astype(float)
+_YES_NO = np.array([0, 1, 1, 0, 1, 0, 0] * 3, dtype=float)
 
 
 def _history(
@@ -98,6 +100,34 @@ def test_adjacent_availability_and_time_ties() -> None:
     )
     tied = (data.decision_times[1], *data.decision_times[1:])
     assert not leakage.scan(dataclasses.replace(data, decision_times=tied))
+
+
+@pytest.mark.parametrize("scale, start", [(2, 1), (-3, 7), (1e-200, 0)])
+@pytest.mark.parametrize("target", [_VARIED, _YES_NO], ids=["sales", "yes no"])
+def test_adjacent_outcomes_in_other_units(
+    target: npt.NDArray[np.float64], scale: float, start: float
+) -> None:
+    """A copy of the next or an open outcome shows in any linear unit."""
+    values = scale * target + start
+    lead, lag = np.roll(values, -1), np.roll(values, 1)
+    assert leakage.scan(_history(target, lead=lead, lag=lag)) == (
+        leakage.Finding("lead", "next_target", 20),
+        leakage.Finding("lag", "unresolved_previous_target", 20),
+    )
+    assert not leakage.scan(_history(target[1:], lead=lead[1:], lag=lag[1:]))
+
+
+def test_adjacent_outcomes_that_are_no_copy() -> None:
+    """Rare events, near misses and columns that change once stay quiet."""
+    rare = np.zeros(40)
+    rare[[7, 19, 22, 35]] = 1
+    assert not leakage.scan(_history(rare, lead=5 * np.roll(rare, -1)))
+    lead = 2 * np.roll(_VARIED, -1)
+    lead[8] += 1e-6
+    # Only the last value differs, so the compared part is constant.
+    last = np.eye(21)[-1]
+    assert not leakage.scan(_history(_VARIED, lead=lead, last=last))
+    assert not leakage.scan(_history(_VARIED, first=last[::-1]))
 
 
 def test_publication_precedes_row_availability() -> None:

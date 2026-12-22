@@ -41,6 +41,14 @@ def _scaled(values: _Array) -> _Array:
     return (values - low) / (high - low)
 
 
+def _recoded(scaled: _Array, other: _Array) -> bool:
+    # Both signs of an affine recoding become an identity or reflection.
+    return bool(
+        np.max(np.abs(scaled - other)) <= 1e-12
+        or np.max(np.abs(scaled + other - 1)) <= 1e-12
+    )
+
+
 def _proxy(column: _Array, target: _Array, scaled_target: _Array) -> str | None:
     if np.array_equal(column, target):
         return "target_copy"
@@ -49,11 +57,7 @@ def _proxy(column: _Array, target: _Array, scaled_target: _Array) -> str | None:
             return "affine_target"
         return None
     scaled = _scaled(column)
-    # Both signs of an affine recoding become an identity or reflection.
-    if (
-        np.max(np.abs(scaled - scaled_target)) <= 1e-12
-        or np.max(np.abs(scaled + scaled_target - 1)) <= 1e-12
-    ):
+    if _recoded(scaled, scaled_target):
         return "affine_target"
     if len(target) < 20:
         return None
@@ -69,6 +73,19 @@ def _proxy(column: _Array, target: _Array, scaled_target: _Array) -> str | None:
     return None
 
 
+def _same(column: _Array, target: _Array) -> bool:
+    """Matches a column with neighboring outcomes in any linear unit."""
+    if column.min() == column.max():
+        return False
+    if np.array_equal(column, target):
+        return True
+    # In other units, a flag soon matches a few outcomes by chance.
+    _, counts = np.unique(target, return_counts=True)
+    if len(target) < 20 or len(target) - counts.max() < 5:
+        return False
+    return _recoded(_scaled(column), _scaled(target))
+
+
 def _shift(
     data: dataset.Dataset,
     index: int,
@@ -77,13 +94,9 @@ def _shift(
     ends: tuple[datetime.datetime, ...],
 ) -> str | None:
     """Checks adjacent copies only when the source label was unavailable."""
-    if target[1:].min() != target[1:].max() and np.array_equal(
-        column[:-1], target[1:]
-    ):
+    if _same(column[:-1], target[1:]):
         return "next_target"
-    if target[:-1].min() != target[:-1].max() and np.array_equal(
-        column[1:], target[:-1]
-    ):
+    if _same(column[1:], target[:-1]):
         for row, end in enumerate(ends[:-1], start=1):
             published = (
                 data.feature_times[row][index]
@@ -107,7 +120,8 @@ def scan(data: dataset.Dataset) -> tuple[Finding, ...]:
 
     Returns:
         Findings in feature order. Adjacent label checks require at least
-        eight pairs and distinct decision times throughout the dataset.
+        eight pairs (20 for a rescaled copy) and distinct decision times
+        throughout the dataset.
 
     Raises:
         ValueError: Invalid data, missing outcomes or late feature timestamps.
