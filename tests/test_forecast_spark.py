@@ -198,13 +198,51 @@ def test_driver_checks_input_before_dispatch(session):
         spark.spark_predict(source, horizon=1, known=["ds"])
     with pytest.raises(ValueError, match="booleans"):
         spark.spark_backtest(source, horizon=1, windows=2, select=1)
+
+
+def test_timestamps_follow_the_session_clock(session):
+    """Midnight in Chicago stays a daily grid across both clock changes."""
     other = session.newSession()
-    other.conf.set("spark.sql.session.timeZone", "Europe/Paris")
-    stamp = other.createDataFrame(_data(), ["unique_id", "ds", "y"])
-    with pytest.raises(ValueError, match="UTC"):
-        spark.spark_predict(
-            stamp.withColumn("ds", stamp.ds.cast("timestamp")), horizon=1
-        )
+    other.conf.set("spark.sql.session.timeZone", "America/Chicago")
+    days = pd.date_range("2025-10-20", "2026-03-20")
+    rows = [
+        (uid, day.date(), float(scale * day.dayofweek + i % 11))
+        for scale, uid in enumerate("ab", start=1)
+        for i, day in enumerate(days)
+    ]
+    dates = other.createDataFrame(rows, ["unique_id", "ds", "y"])
+    stamps = dates.withColumn("ds", dates.ds.cast("timestamp"))
+    hours = stamps.selectExpr("hour(to_utc_timestamp(ds, 'America/Chicago'))")
+    assert {row[0] for row in hours.distinct().collect()} == {5, 6}
+    models = {"last": forecast.seasonal(7), "ridge": forecast.regression()}
+    issued, wanted = (
+        _sorted(spark.spark_predict(data, models, horizon=3).toPandas())
+        for data in (stamps, dates)
+    )
+    pd.testing.assert_frame_equal(issued, wanted)
+    assert issued["ds"].min() == pd.Timestamp("2026-03-21")
+    pooled, wanted = (
+        forecast.fit_spark_ridge(data, as_of="2026-03-21", horizon=3).predict()
+        for data in (stamps, dates)
+    )
+    pd.testing.assert_frame_equal(pooled, wanted)
+
+
+def test_repeated_local_hour_is_rejected(session):
+    """An hourly table in local time has two rows for one hour in November."""
+    other = session.newSession()
+    other.conf.set("spark.sql.session.timeZone", "America/Chicago")
+    data = other.sql(
+        "SELECT 'a' AS unique_id, "
+        "timestamp_seconds(1762059600 + 3600 * id) AS ds, "
+        "cast(id AS double) AS y FROM range(48)"
+    )
+    options = dict(as_of="2025-11-04", freq="h")
+    with pytest.raises(ValueError, match="contiguous"):
+        forecast.fit_spark_ridge(data, **options)
+    other.conf.set("spark.sql.session.timeZone", "UTC")
+    options["as_of"] = "2025-11-04 05:00"
+    assert len(forecast.fit_spark_ridge(data, **options).predict()) == 1
 
 
 def test_spark_is_optional(monkeypatch):

@@ -67,8 +67,8 @@ def _column(data: Any, name: str, sql: Any) -> Any:
     kind = data.schema[name].dataType
     column = data["`" + name.replace("`", "``") + "`"]
     if isinstance(kind, sql.types.TimestampType):
-        if data.sparkSession.conf.get("spark.sql.session.timeZone") != "UTC":
-            raise ValueError("Set spark.sql.session.timeZone to UTC")
+        # Keep the dates and hours that this session displays. Midnight in
+        # another zone is not a regular UTC calendar all year.
         return column.cast("timestamp_ntz")
     if isinstance(kind, sql.types.LongType):
         # Arrow can round nullable BIGINTs when converting to pandas.

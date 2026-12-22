@@ -79,9 +79,11 @@ with tempfile.TemporaryDirectory() as directory:
 ## Input and model choices for `fit_spark_ridge`
 
 - Supply a batch Spark DataFrame with string or integer `unique_id`,
-  dates or timestamps in `ds`, and finite numeric `y`. Set the session
-  timezone to UTC for Spark timestamps. Spark Connect lacks the required
-  RDD interface.
+  dates or timestamps in `ds`, and finite numeric `y`. Spark Connect lacks
+  the required RDD interface.
+- Falak reads a `TIMESTAMP` with the date and hour that the session time
+  zone displays. Write `as_of` on the same clock. Set the session time zone
+  to UTC for hourly data, since local clocks repeat or skip an hour.
 - Each series may start on a different date. It must be contiguous at
   `freq` and end exactly one step before the first forecast timestamp
   `as_of`. Pass released history only. If supplied, `available_at` must

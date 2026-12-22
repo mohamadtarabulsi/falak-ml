@@ -45,8 +45,10 @@ selection and interval calibration.
 ## Publication times
 
 Provide a string or integer `unique_id`, a date or timestamp `ds`, and a
-numeric `y`. Output IDs are strings. Falak interprets timestamps as UTC and
-returns Spark `TIMESTAMP_NTZ` values with microsecond precision. If a label is
+numeric `y`. Output IDs are strings. Falak reads a `TIMESTAMP` with the date
+and hour that the session time zone displays. It returns `TIMESTAMP_NTZ` values
+on the same clock with microsecond precision. Set the session time zone to UTC
+for hourly data, since local clocks repeat or skip an hour. If a label is
 delayed, include its `available_at`. Otherwise it becomes available immediately
 before the next period. A label released exactly at the origin stays out of
 training. The model predicts through that gap before the scored horizon.
