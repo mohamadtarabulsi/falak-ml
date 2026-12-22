@@ -108,7 +108,8 @@ def _first(
         output_type="numpy",
         batch_size=batch_size,
     )
-    return forecasts[:, :, columns]
+    # The network trains each level by itself, so its raw levels can cross.
+    return np.sort(forecasts, axis=2)[:, :, columns]
 
 
 def _second(

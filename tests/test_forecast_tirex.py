@@ -116,6 +116,8 @@ def test_original(tmp_path: pathlib.Path) -> None:
         context=targets, prediction_length=7, output_type="numpy"
     )
     assert np.isfinite(expected).all()
+    # An untrained network returns crossing levels, which Falak sorts.
+    expected = np.sort(expected, axis=2)
     median = tirex.tirex_model(**opts)
     result = median(history, future, freq="D")
     pd.testing.assert_frame_equal(result.drop(columns="prediction"), future)
@@ -266,6 +268,7 @@ def test_refine_original(tmp_path: pathlib.Path, scope: str) -> None:
         prediction_length=7,
         output_type="numpy",
     )
+    expected = np.sort(expected, axis=2)
     point = refine.finetuned_model(fitted)
     rows = point(history, future, freq="D")
     np.testing.assert_allclose(rows.prediction, expected[:, :, 1].ravel()[::-1])
