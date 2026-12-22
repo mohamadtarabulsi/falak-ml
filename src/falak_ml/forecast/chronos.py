@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _chronos_source
 from falak_ml.forecast import _regression_features
@@ -193,7 +194,7 @@ def chronos_quantiles(
     seed: int = 0,
     batch_size: int = 32,
     fast: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Builds a zero-shot quantile forecaster with lazy checkpoint loading.
 
     Args:
@@ -314,7 +315,7 @@ def chronos_model(
     seed: int = 0,
     batch_size: int = 32,
     fast: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Builds a median forecaster for run() with chronos_quantiles options."""
     median = chronos_quantiles(
         checkpoint,

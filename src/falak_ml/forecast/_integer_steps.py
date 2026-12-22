@@ -12,18 +12,20 @@ import dataclasses
 import functools
 import inspect
 import re
+from typing import TypeVar
 
 import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _ended
-from falak_ml.forecast import _frequencies
-from falak_ml.forecast.data import read_data
+from falak_ml.forecast import _frequencies, _types
+from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.step_index import StepIndex
 
 # The predictor and its clock share private state and conversions.
 # pylint: disable=protected-access
 
+_Class = TypeVar("_Class", bound=type)
 _TABLES = ("data", "tuning_data", "history", "future")
 _GRID = ("ds", "origin", "train_end")
 _UNCHANGED = ("close", "persist", "save", "unpersist")
@@ -31,7 +33,7 @@ _ANCHORS = ("candidates", "fit", "fit_quantiles", "fit_single")
 _STAMP = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?")
 
 
-def split(freq: str | int) -> tuple[str, int | None]:
+def split(freq: _types.Freq) -> tuple[str, int | None]:
     """Returns a pandas frequency and the first integer label, if any."""
     if isinstance(freq, (int, np.integer)) and not isinstance(freq, bool):
         clock = StepIndex(step=int(freq))
@@ -46,7 +48,9 @@ def _whole(item: object) -> bool:
     return isinstance(item, (int, np.integer)) and not isinstance(item, bool)
 
 
-def discover(data, freq: str | int | None) -> tuple[pd.DataFrame, str | int]:
+def discover(
+    data: DataSource, freq: _types.Freq | None
+) -> tuple[pd.DataFrame, _types.Freq | None]:
     """Reads the most common distance between integer labels if unset."""
     frame = read_data(data)
     if freq is not None or "ds" not in frame or frame.empty:
@@ -158,7 +162,7 @@ def _wrap_timed(method: abc.Callable) -> abc.Callable:
     return call
 
 
-def timed(cls: type) -> type:
+def timed(cls: _Class) -> _Class:
     """Adds integer time steps to the public methods of a fitted result."""
     for name in dir(cls):
         value = inspect.getattr_static(cls, name)
@@ -198,7 +202,7 @@ def _wrap(method: abc.Callable) -> abc.Callable:
     return call
 
 
-def supported(cls: type) -> type:
+def supported(cls: _Class) -> _Class:
     """Adds integer time steps to the public methods of a predictor."""
     for name in dir(cls):
         value = inspect.getattr_static(cls, name)

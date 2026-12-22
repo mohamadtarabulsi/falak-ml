@@ -8,6 +8,7 @@ import importlib
 import json
 import os
 from collections import abc
+from typing import Any
 
 import pandas as pd
 
@@ -15,6 +16,7 @@ from falak_ml.forecast import _joint_neural_data as datasets
 from falak_ml.forecast import _joint_neural_weights as weights
 from falak_ml.forecast import _neural_sampling as sampling
 from falak_ml.forecast import _neural_windows as windows
+from falak_ml.forecast._types import Forecaster, ForecasterBase
 from falak_ml.forecast import neural_training
 from falak_ml.forecast import objects
 from falak_ml.forecast._neural_transfer import _recipe as update_recipe
@@ -36,18 +38,22 @@ def _archive():
 
 
 @dataclasses.dataclass(frozen=True)
-class _Joint:
+class _Joint(ForecasterBase):
     """Fits on a fresh released panel at every evaluation origin."""
 
     recipe: _Neural
 
-    def prepare_network(self, history, future, *, freq):
+    def prepare_network(
+        self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
+    ) -> tuple[Any, Any]:
         """Builds the aligned grid and trains on just the supplied history."""
         grid = datasets.inputs(history, future, freq, self.recipe)
         model, _ = _backend().train(self.recipe, grid, history)
         return grid, model
 
-    def __call__(self, history, future, *, freq):
+    def __call__(
+        self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
+    ) -> pd.DataFrame:
         grid, model = self.prepare_network(history, future, freq=freq)
         return _backend().predict(self.recipe, model, grid)
 
@@ -63,7 +69,7 @@ class _Joint:
         sample_weight: str | None = None,
         validation_data: DataSource | None = None,
         validation_weight: str | None = None,
-        checkpoint: str | os.PathLike | None = None,
+        checkpoint: str | os.PathLike[str] | None = None,
         resume: bool = False,
         callbacks: neural_training.Callbacks = (),
     ) -> FittedJointNeural:
@@ -105,7 +111,7 @@ class _Joint:
 
 
 @dataclasses.dataclass(frozen=True)
-class FittedJointNeural(windows.RollMixin):
+class FittedJointNeural(windows.RollMixin, ForecasterBase):
     """A fixed multivariate predictor with a checked training prefix."""
 
     recipe: _Neural
@@ -118,14 +124,18 @@ class FittedJointNeural(windows.RollMixin):
         """Returns the last release used for fitting or model selection."""
         return self.schema.cutoff
 
-    def prepare_network(self, history, future, *, freq):
+    def prepare_network(
+        self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
+    ) -> tuple[Any, Any]:
         """Checks chronology and training values before any predictions."""
         history = datasets.runner_history(history, self.schema)
         self.schema.check(history, future, freq)
         grid = datasets.inputs(history, future, freq, self.recipe, self.schema)
         return grid, self._network
 
-    def __call__(self, history, future, *, freq):
+    def __call__(
+        self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
+    ) -> pd.DataFrame:
         grid, model = self.prepare_network(history, future, freq=freq)
         return _backend().predict(self.recipe, model, grid)
 
@@ -207,7 +217,7 @@ class FittedJointNeural(windows.RollMixin):
         sample_weight: str | None = None,
         validation_data: DataSource | None = None,
         validation_weight: str | None = None,
-        checkpoint: str | os.PathLike | None = None,
+        checkpoint: str | os.PathLike[str] | None = None,
         resume: bool = False,
         callbacks: neural_training.Callbacks = (),
     ) -> FittedJointNeural:
@@ -294,7 +304,9 @@ class FittedJointNeural(windows.RollMixin):
         return FittedJointNeural(recipe, schema, training, network)
 
     @objects.writes
-    def save(self, path: str | os.PathLike, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Writes numeric CPU weights and JSON metadata as an atomic NPZ."""
         with objects.fallback(self, path, data_only):
             _archive().save(self, self._network, path)
@@ -304,7 +316,7 @@ def joint_neural(
     architecture: str = "gru",
     *,
     likelihood: str | None = "gaussian",
-    **settings,
+    **settings: Any,
 ) -> _Joint:
     """Builds a joint model for two or more aligned series.
 
@@ -355,7 +367,7 @@ def joint_neural_samples(
     num_samples: int = 1000,
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
-) -> abc.Callable:
+) -> Forecaster:
     """Wraps a recipe or frozen model for probabilistic evaluation."""
     if not isinstance(model, (_Joint, FittedJointNeural)) or (
         model.recipe.likelihood not in _LIKELIHOODS
@@ -373,7 +385,10 @@ def joint_neural_samples(
 
 @objects.reads
 def load_joint_neural(
-    path: str | os.PathLike, *, trusted: bool = False
+    path: str | os.PathLike[str],
+    *,
+    trusted: bool = False,
+    sha256: str | None = None,
 ) -> FittedJointNeural:
     """Restores a predictor on CPU from FittedJointNeural.save."""
     if objects.stored(path):

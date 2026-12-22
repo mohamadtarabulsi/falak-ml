@@ -157,6 +157,12 @@
 - The guides build into a searchable website with
   `python tools/docs_site.py`.
 - `recipe/` builds a conda package.
+- Falak ML is tested on Windows and macOS, and supports Python 3.13 and 3.14.
+  Files can be saved on USB sticks and network folders, CSV files with tabs or
+  UTF-16 open, and a LightGBM or XGBoost that cannot start is skipped with the
+  fix instead of stopping the run.
+- The public API has types for editors and type checkers, and [the install
+  guide](docs/install.md) starts from a computer without Python.
 
 ## 0.6.0
 

@@ -34,7 +34,7 @@ class Ranking:
     large_errors: float = 0.15
     worst_horizon: float = 0.10
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         for name, weight in dataclasses.asdict(self).items():
             if (
                 not isinstance(weight, numbers.Real)

@@ -102,8 +102,10 @@ def test_undefined_ratios_propagate_and_zero_weight_omits_rows():
         evaluate(_point(), series_average=1)
     with pytest.raises(ValueError, match="booleans"):
         evaluate(_point(), extended="yes")
-    with pytest.raises(ValueError, match="mse"):
-        evaluate(_point().assign(prediction=1e250), extended=True)
+    # Long double is as short as double on Windows and Apple silicon.
+    with np.errstate(over="ignore"):
+        with pytest.raises(ValueError, match="mse|overflow"):
+            evaluate(_point().assign(prediction=1e250), extended=True)
 
 
 def test_central_intervals_match_sample_and_quantile_bounds():

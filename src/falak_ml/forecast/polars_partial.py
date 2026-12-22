@@ -2,10 +2,10 @@
 """Independent arrivals for a panel of fitted Polars forecasts."""
 
 from __future__ import annotations
+import os
 
 from collections import abc, defaultdict
 import dataclasses
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from falak_ml.forecast import objects
@@ -273,7 +273,9 @@ class IncrementalPolars:
         )
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Atomically save numeric models, release histories and origins."""
         with objects.fallback(self, path, data_only):
             # pylint: disable-next=import-outside-toplevel
@@ -284,7 +286,11 @@ class IncrementalPolars:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, trusted: bool = False
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> IncrementalPolars:
         """Recover independent update state from a data-only archive."""
         if objects.stored(path):

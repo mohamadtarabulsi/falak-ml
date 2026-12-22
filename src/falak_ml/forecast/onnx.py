@@ -55,7 +55,7 @@ def _supported(recipe):
 
 
 def export_onnx(
-    fitted: FittedNeural, path: str | os.PathLike, *, horizon: int
+    fitted: FittedNeural, path: str | os.PathLike[str], *, horizon: int
 ) -> None:
     """Writes one self-contained ONNX file after testing CPU inference.
 
@@ -200,6 +200,8 @@ def _restore(session):
 
 
 @_remote.reads
-def load_onnx(path: str | os.PathLike) -> ONNXForecaster:
+def load_onnx(
+    path: str | os.PathLike[str], *, sha256: str | None = None
+) -> ONNXForecaster:
     """Loads a trusted Falak ONNX file with its release and feature checks."""
     return _restore(_session(Path(path).read_bytes()))

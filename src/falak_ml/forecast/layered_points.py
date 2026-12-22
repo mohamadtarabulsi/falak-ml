@@ -92,7 +92,9 @@ class LayeredEnsemble:
 
     @classmethod
     @objects.reads
-    def load(cls, path, *, trusted: bool = False) -> "LayeredEnsemble":
+    def load(
+        cls, path, *, trusted: bool = False, sha256: str | None = None
+    ) -> "LayeredEnsemble":
         """Validates the archive and restores the ensemble without refitting."""
         if objects.stored(path):
             return objects.restored(path, cls, trusted)

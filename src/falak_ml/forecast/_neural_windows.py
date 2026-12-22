@@ -8,6 +8,7 @@ import dataclasses
 import importlib
 import math
 import numbers
+from typing import Self
 
 import numpy as np
 import pandas as pd
@@ -30,7 +31,7 @@ def rollout(roll_size, block_size: int, shift: int = 0) -> int | None:
 class RollMixin:
     """Changes the recursive feedback step on a copy of a fitted model."""
 
-    def with_roll_size(self, roll_size: int | None):
+    def with_roll_size(self, roll_size: int | None) -> Self:
         """Keeps this many leads per block on a copy, or all if None."""
         step = rollout(
             roll_size, self.recipe.block_size, self.recipe.output_chunk_shift

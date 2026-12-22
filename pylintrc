@@ -309,6 +309,9 @@ init-import=no
 # not used).
 dummy-variables-rgx=^\*{0,2}(_$|unused_|dummy_)
 
+# The decorator of a loader reads sha256 before the function runs.
+ignored-argument-names=_.*|^ignored_|^unused_|^sha256$
+
 # List of additional names supposed to be defined in builtins. Remember that
 # you should avoid to define new builtins when possible.
 additional-builtins=

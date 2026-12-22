@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -13,6 +14,7 @@ from falak_ml.forecast import _observed
 from falak_ml.forecast import _output
 from falak_ml.forecast import _recursive_quantiles
 from falak_ml.forecast import _local_distributions
+from falak_ml.forecast._types import Forecaster, Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.fitted import _training_leads
@@ -23,7 +25,7 @@ _KEYS = ["unique_id", "ds"]
 
 def probabilistic(
     data: DataSource,
-    models: abc.Mapping[str, abc.Callable],
+    models: Forecasters,
     *,
     horizon: int | abc.Sequence[int],
     windows: int | None = None,
@@ -123,12 +125,12 @@ def _boosted(level: float):
 def quantile_regression(
     quantiles: abc.Sequence[float] = (0.1, 0.5, 0.9),
     *,
-    estimator_factory: abc.Callable = _boosted,
+    estimator_factory: abc.Callable[[float], Any] = _boosted,
     strategy: str = "direct",
     paths: int | None = None,
     seed: int | None = None,
-    **options,
-) -> abc.Callable:
+    **options: Any,
+) -> Forecaster:
     """Trains direct, stacked or recursive regressors under quantile loss.
 
     Args:

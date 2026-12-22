@@ -259,7 +259,7 @@ class ArchiveMixin:
 
     @classmethod
     @_remote.reads
-    def load(cls, path: str | Path) -> Self:
+    def load(cls, path: str | Path, *, sha256: str | None = None) -> Self:
         """Reads a Components archive and validates each axis and release.
 
         Raises:

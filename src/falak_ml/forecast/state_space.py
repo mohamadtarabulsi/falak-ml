@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import special
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _state_space_fit as fitting
@@ -95,7 +96,7 @@ class _Output:
 
 
 @dataclasses.dataclass(frozen=True)
-class _StateSpace:
+class _StateSpace(ForecasterBase):
     """Stores configuration only. Every call fits from scratch."""
 
     order: tuple[int, ...]

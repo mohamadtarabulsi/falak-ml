@@ -2,6 +2,7 @@
 """Validation shared by batch and local regression scoring."""
 
 import json
+from typing import Any
 
 import pandas as pd
 
@@ -88,7 +89,7 @@ class Scorer:
                     raise ValueError("Expected numeric features")
         return pd.DataFrame(rows, dtype=object)
 
-    def score_json(self, data: bytes) -> dict:
+    def score_json(self, data: bytes) -> dict[str, Any]:
         """Validates and scores a bounded JSON request for the local server."""
         body = json.loads(
             data.decode("utf-8"),

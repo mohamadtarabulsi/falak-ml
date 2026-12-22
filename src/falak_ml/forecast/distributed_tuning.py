@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml import _output as files
 from falak_ml.forecast import _distributed_xgboost as xgb
 from falak_ml.forecast import _output
 from falak_ml.forecast import panel
@@ -160,19 +161,11 @@ def _read(path: Path, key: bytes, count: int) -> np.ndarray | None:
 def _write(path: Path, key: bytes, values: np.ndarray) -> None:
     """Publishes a complete forecast or leaves the previous entry untouched."""
     payload = values.astype("<f8", copy=False).tobytes()
-    with tempfile.NamedTemporaryFile(
-        dir=path.parent, delete=False
-    ) as temporary:
-        staging = Path(temporary.name)
-        try:
-            temporary.write(hashlib.sha256(key + payload).digest())
-            temporary.write(payload)
-            temporary.flush()
-            os.fsync(temporary.fileno())
-            temporary.close()
-            os.replace(staging, path)
-        finally:
-            staging.unlink(missing_ok=True)
+    with files.replacing(path) as stream:
+        stream.write(hashlib.sha256(key + payload).digest())
+        stream.write(payload)
+        stream.flush()
+        os.fsync(stream.fileno())
 
 
 @dataclasses.dataclass(frozen=True)
@@ -245,6 +238,7 @@ def _filename(path: Path, key: bytes) -> str:
 class DistributedTuningResult(TuningResult):
     """A comparison with optional deployment weights and their archive path."""
 
+    best: dict[str, _Pooled]
     fitted: FittedDistributed | None = None
     model_path: Path | None = None
 
@@ -253,7 +247,7 @@ def tune_distributed(
     data: DataSource,
     models: abc.Mapping[str, _Pooled],
     *,
-    checkpoint_dir: str | Path,
+    checkpoint_dir: str | os.PathLike[str],
     horizon: int,
     windows: int,
     holdout: int,

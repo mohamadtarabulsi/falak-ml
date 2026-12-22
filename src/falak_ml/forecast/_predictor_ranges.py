@@ -2,6 +2,7 @@
 """Ranges and quantiles of a predictor, and their scores."""
 
 from collections import abc
+from typing import Any
 
 import pandas as pd
 
@@ -31,7 +32,7 @@ class Ranges:
         lower_tail: float = 0.5,
         by: tuple[str, ...] = ("horizon",),
         scale: str = "mad",
-        weights: abc.Mapping | pd.Series | None = None,
+        weights: abc.Mapping[Any, float] | pd.Series | None = None,
         estimator: str = "logistic",
         cv: int = 5,
         clip_quantile: float | None = 0.99,

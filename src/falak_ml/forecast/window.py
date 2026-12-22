@@ -32,7 +32,7 @@ class WindowTransform:
     components: abc.Sequence[str | int] | None = None
     lag: int = 1
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if (
             not isinstance(self.name, str)
             or not self.name.strip()

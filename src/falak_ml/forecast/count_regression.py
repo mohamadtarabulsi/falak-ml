@@ -13,6 +13,7 @@ from sklearn import linear_model
 from sklearn import pipeline
 from sklearn import preprocessing
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
@@ -115,7 +116,7 @@ def _validate(history: pd.DataFrame) -> None:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Counts:
+class _Counts(ForecasterBase):
     """Uses the same rates for point and marginal quantile forecasts."""
 
     model: _Regression

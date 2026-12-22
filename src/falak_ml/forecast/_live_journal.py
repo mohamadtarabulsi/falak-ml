@@ -62,7 +62,9 @@ def grid(history, origin, config):
             "unique_id": np.repeat(last["unique_id"].to_numpy(), steps),
             "ds": np.tile(dates.to_numpy(), len(last)),
             "origin": origin,
-            "horizon": np.tile(np.arange(1, steps + 1), len(last)),
+            "horizon": np.tile(
+                np.arange(1, steps + 1, dtype=np.int64), len(last)
+            ),
             "reference": np.repeat(last["y"].to_numpy(), steps),
         }
     )

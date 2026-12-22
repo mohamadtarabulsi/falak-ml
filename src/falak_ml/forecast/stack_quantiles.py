@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Matches quantile panels and estimates common weights by pinball loss."""
 
+from collections import abc
 import dataclasses
 
 import numpy as np
@@ -75,7 +76,12 @@ def align(
 class Evidence:
     """Selects released targets and computes each row's pinball coefficient."""
 
-    def __init__(self, rows: pd.DataFrame, horizon_weight, average: str):
+    def __init__(
+        self,
+        rows: pd.DataFrame,
+        horizon_weight: abc.Sequence[float] | None,
+        average: str,
+    ):
         if not isinstance(average, str) or average not in ("micro", "macro"):
             raise ValueError("Expected average='micro' or 'macro'")
         weights = _lead_weights.row_weights(rows, horizon_weight)
@@ -104,7 +110,9 @@ class Evidence:
                     (release[group], np.r_[0, volumes.cumsum()])
                 )
 
-    def select(self, released, date):
+    def select(
+        self, released: np.ndarray, date: np.datetime64
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Drops unsupported leads and series with undefined WQL at issue."""
         active = released[self._weights[released] > 0]
         weights = self._weights[active]
@@ -145,7 +153,9 @@ def fit(
     if (residual == residual[:, :1]).all():
         return np.full(size, 1 / size)
     residual /= np.max(np.abs(residual))
-    residual = residual.astype(float, copy=False)
+    # Where long double is as short as double, asking for no copy keeps the
+    # long double type, which older solvers refuse.
+    residual = residual.astype(np.float64)
     count = len(residual)
     quantiles = np.tile(levels, len(actual))
     result = optimize.linprog(

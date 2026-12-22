@@ -113,7 +113,9 @@ class NeuralMember:
             raise ValueError("Neural forecasts do not match the expected grid")
         last = self.history.groupby("unique_id", sort=True)["y"].last()
         result["origin"] = self.origin
-        result["horizon"] = np.tile(np.arange(1, steps + 1), len(last))
+        result["horizon"] = np.tile(
+            np.arange(1, steps + 1, dtype=np.int64), len(last)
+        )
         result["reference"] = np.repeat(last.to_numpy(dtype=float), steps)
         result["prediction"] = raw["prediction"].to_numpy(dtype=float)
         if not np.isfinite(result["prediction"]).all():

@@ -263,7 +263,7 @@ def fit_ray_xgboost(
     num_workers: int = 2,
     max_pending: int = 32,
     timeout: int = 300,
-    checkpoint: str | os.PathLike | None = None,
+    checkpoint: str | os.PathLike[str] | None = None,
     checkpoint_every: int = 10,
     resume: bool = False,
     **options: Any,

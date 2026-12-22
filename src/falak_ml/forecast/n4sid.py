@@ -6,11 +6,13 @@ import contextlib
 import dataclasses
 
 import numpy as np
+import numpy.typing as npt
 from scipy import special
 
 from falak_ml.forecast import _filtering_kalman
 from falak_ml.forecast import _n4sid
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import kalman_system
 
@@ -82,7 +84,7 @@ class N4SIDFit:
             )
 
     def predict(
-        self, horizon: int, *, inputs=None
+        self, horizon: int, *, inputs: npt.ArrayLike | None = None
     ) -> tuple[np.ndarray, np.ndarray]:
         """Returns means (time, series) and covariance (time, series, series).
 
@@ -118,7 +120,7 @@ class N4SIDFit:
         self,
         horizon: int,
         *,
-        inputs=None,
+        inputs: npt.ArrayLike | None = None,
         num_samples: int = 1000,
         seed: int = 0,
     ) -> np.ndarray:
@@ -149,11 +151,11 @@ class N4SIDFit:
 
 
 def fit_n4sid(
-    values,
+    values: npt.ArrayLike,
     *,
     order: int = 2,
     block_rows: int | None = None,
-    inputs=None,
+    inputs: npt.ArrayLike | None = None,
     center: bool = True,
 ) -> N4SIDFit:
     """Identifies a discrete-time state-space system on a regular time grid.
@@ -244,7 +246,7 @@ def _model(order, block_rows, center, levels, count, seed):
 
 def n4sid(
     *, order: int = 2, block_rows: int | None = None, center: bool = True
-) -> abc.Callable:
+) -> Forecaster:
     """Creates a joint panel mean forecaster refitted at each origin.
 
     See fit_n4sid for estimation options. Known features are external
@@ -261,7 +263,7 @@ def n4sid_samples(
     num_samples: int = 1000,
     seed: int = 0,
     quantiles: abc.Sequence[float] | None = None,
-) -> abc.Callable:
+) -> Forecaster:
     """Creates a joint path or analytic marginal quantile forecaster.
 
     See fit_n4sid for estimation options. With quantiles=None, draw

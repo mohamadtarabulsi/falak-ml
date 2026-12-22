@@ -4,7 +4,7 @@
 from collections import abc
 import copy
 import dataclasses
-from pathlib import Path
+from typing import Any
 
 from falak_ml.forecast import _backup_model, _budget, _ended, _lead_weights
 from falak_ml.forecast import _missing_inputs, _origins, _row_loss
@@ -17,10 +17,11 @@ from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_minimum as minimum
 from falak_ml.forecast import _predictor_plan as plan
 from falak_ml.forecast import _predictor_io, _predictor_reports, _processors
-from falak_ml.forecast import _predictor_quantiles, _validation, objects
+from falak_ml.forecast import _predictor_quantiles, _types, _validation, objects
 from falak_ml.forecast import _predictor_updates as updates
 from falak_ml.forecast import _ragged, _series_split, _short_gaps, _short_series
 from falak_ml.forecast import _predictor_validation as splits
+from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast.data import DataSource
 
 
@@ -42,7 +43,7 @@ class Predictor(
         self,
         horizon: int,
         *,
-        freq: str | int = "D",
+        freq: _types.Freq = "D",
         known: abc.Sequence[str] = (),
         past: abc.Sequence[str] = (),
         static: abc.Sequence[str] = (),
@@ -126,9 +127,9 @@ class Predictor(
         data: DataSource,
         horizon: int,
         *,
-        freq: str | int | None = None,
+        freq: _types.Freq | None = None,
         ignore: abc.Sequence[str] = (),
-        **options,
+        **options: Any,
     ) -> "Predictor":
         """Builds an unfitted predictor with past inputs inferred once.
 
@@ -362,7 +363,7 @@ class Predictor(
         return self
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(self, path: _types.Path, *, data_only: bool = False) -> None:
         """Stores history, validation rows, recipes and any fitted model.
 
         Args:
@@ -376,9 +377,9 @@ class Predictor(
     @objects.reads
     def load(
         cls,
-        path: str | Path,
+        path: _types.Path,
         *,
-        checkpoints=(),
+        checkpoints: abc.Collection[Checkpoint] = (),
         trusted: bool = False,
         sha256: str | None = None,
     ) -> "Predictor":
@@ -390,7 +391,6 @@ class Predictor(
             trusted: Open a file with Python objects, which can run code.
             sha256: From forecast.file_sha256. Refuses any other file.
         """
-        del sha256  # Checked by the decorator.
         if objects.stored(path):
             return objects.restored(path, cls, trusted)
         config, fit = _predictor_io.load(path, checkpoints=checkpoints)

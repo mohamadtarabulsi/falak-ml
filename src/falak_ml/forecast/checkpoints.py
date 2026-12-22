@@ -8,7 +8,11 @@ import hashlib
 import inspect
 import json
 from pathlib import Path
+from typing import Any
 
+import pandas as pd
+
+from falak_ml.forecast._types import Forecaster, ForecasterBase
 from falak_ml.forecast import catalog
 
 _FACTORIES = {
@@ -53,27 +57,27 @@ def _canonical(value):
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
-class Checkpoint:
+class Checkpoint(ForecasterBase):
     """A caller-selected local model that can be rebound after loading."""
 
     name: str
     _folder: Path = dataclasses.field(repr=False)
     _settings: str
-    _predict: abc.Callable = dataclasses.field(repr=False)
+    _predict: Forecaster = dataclasses.field(repr=False)
 
     @property
-    def joint(self):
+    def joint(self) -> bool:
         """Returns whether forecasts condition on peer observations."""
         options = self.descriptor()["options"]
         return options.get("joint", False) or options.get(
             "cross_learning", False
         )
 
-    def descriptor(self):
+    def descriptor(self) -> dict[str, Any]:
         """Returns the options and digests without a filesystem path."""
         return json.loads(self._settings)
 
-    def verify(self):
+    def verify(self) -> None:
         """Checks that the caller still has the same local model."""
         if self.descriptor()["files"] != _fingerprint(self.name, self._folder):
             raise ValueError("Local checkpoint files have changed")
@@ -84,11 +88,13 @@ class Checkpoint:
         self.verify()
         return self._predict
 
-    def __call__(self, history, future, *, freq):
+    def __call__(
+        self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
+    ) -> pd.DataFrame:
         return self._model(history, future, freq=freq)
 
 
-def checkpoint_model(name: str, folder: Path, **options) -> Checkpoint:
+def checkpoint_model(name: str, folder: Path, **options: Any) -> Checkpoint:
     """Binds a local foundation model for forecasting and predictor archives.
 
     Args:
@@ -124,7 +130,9 @@ def checkpoint_model(name: str, folder: Path, **options) -> Checkpoint:
     )
 
 
-def resolve(descriptor, checkpoints):
+def resolve(
+    descriptor: abc.Mapping[str, Any], checkpoints: abc.Iterable[object]
+) -> Checkpoint:
     """Matches a local recipe without interpreting archive paths."""
     for recipe in checkpoints:
         if (

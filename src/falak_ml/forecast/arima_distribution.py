@@ -11,6 +11,7 @@ from scipy import special
 
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast.arima import _candidates
 from falak_ml.forecast.arima import _Conditional
@@ -71,7 +72,7 @@ def _forecast(
     validation: int,
     max_iter: int,
     output: _Output,
-) -> abc.Callable:
+) -> Forecaster:
     """Shares the point model's fit, including its treatment of regressors."""
     max_iter = _validation.positive(max_iter, "max_iter")
 
@@ -134,7 +135,7 @@ def arima_samples(
     num_samples: int = 100,
     method: str = "gaussian",
     seed: int = 0,
-) -> abc.Callable:
+) -> Forecaster:
     """Builds dependent paths for each series using a fixed ARIMA order.
 
     Args:
@@ -164,7 +165,7 @@ def arima_quantiles(
     constant: bool | None = None,
     max_iter: int = 100,
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
-) -> abc.Callable:
+) -> Forecaster:
     """Returns marginal Gaussian quantiles for fixed native ARIMA orders.
 
     Uses the same model settings as arima. Each quantile must be distinct
@@ -186,7 +187,7 @@ def auto_arima_samples(
     num_samples: int = 100,
     method: str = "gaussian",
     seed: int = 0,
-) -> abc.Callable:
+) -> Forecaster:
     """Returns paths from a selected and refitted native ARIMA per series.
 
     Uses the same order search as auto_arima. The num_samples, method and
@@ -206,7 +207,7 @@ def auto_arima_quantiles(
     validation: int = 7,
     max_iter: int = 60,
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
-) -> abc.Callable:
+) -> Forecaster:
     """Returns Gaussian quantiles after native auto_arima order selection.
 
     Uses the same order search as auto_arima and the same probability

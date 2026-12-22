@@ -58,7 +58,7 @@ def _rows(fitted, grid, origin, groups, backgrounds, plan, horizon):
             fitted, grid, index, groups, reference, plan, prediction
         )
         rows["origin"] = origin
-        rows["horizon"] = np.arange(1, horizon + 1) + shift
+        rows["horizon"] = np.arange(1, horizon + 1, dtype=np.int64) + shift
         rows["bridge"] = bridge
         rows["prediction"] = prediction
         rows["base_value"] = base

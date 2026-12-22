@@ -2,10 +2,10 @@
 """Fit reusable Polars forecasts with a disjoint calibration tail."""
 
 from __future__ import annotations
+import os
 
 from collections import abc
 import dataclasses
-from pathlib import Path
 from typing import Any, Self, TYPE_CHECKING
 
 from falak_ml.forecast import objects, polars_horizon, polars_partial
@@ -376,7 +376,9 @@ class CalibratedPolars:
         return _polars_transfer.intervals(predictions, self._errors, coverage)
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Write a validated numeric archive including calibration errors."""
         with objects.fallback(self, path, data_only):
             # pylint: disable-next=import-outside-toplevel
@@ -386,7 +388,13 @@ class CalibratedPolars:
 
     @classmethod
     @objects.reads
-    def load(cls, path: str | Path, *, trusted: bool = False) -> Self:
+    def load(
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
+    ) -> Self:
         """Restore numeric parameters, histories and calibration evidence."""
         if objects.stored(path):
             return objects.restored(path, cls, trusted)

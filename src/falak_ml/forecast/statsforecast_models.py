@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
@@ -66,7 +67,7 @@ def make_predictor(
     quantiles: np.ndarray | None,
     *,
     fitted: abc.Callable | None = None,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Snapshots the configuration and keeps every series fit independent."""
     if isinstance(model, type) or not callable(
         getattr(model, "forecast", None)
@@ -142,9 +143,7 @@ def make_predictor(
     return predict
 
 
-def statsforecast_model(
-    model: Any, *, covariates: bool = False
-) -> abc.Callable[..., pd.DataFrame]:
+def statsforecast_model(model: Any, *, covariates: bool = False) -> Forecaster:
     """Fits a StatsForecast model per series and returns its point forecast.
 
     Args:
@@ -165,7 +164,7 @@ def statsforecast_quantiles(
     *,
     quantiles: abc.Sequence[float] = (0.1, 0.9),
     covariates: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Returns native central interval endpoints as quantile forecasts.
 
     Args:

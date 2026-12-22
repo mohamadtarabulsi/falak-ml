@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Univariate statistical forecasters fitted separately to each series."""
 
-from collections import abc
 import dataclasses
 import numbers
 from typing import Any
@@ -12,6 +11,7 @@ import pandas as pd
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _fft
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 _DEFAULTS = {
@@ -224,7 +224,7 @@ class _Statistical:
         return panel.keys.sort_index()
 
 
-def statistical_model(method: str, **options: Any) -> abc.Callable:
+def statistical_model(method: str, **options: Any) -> Forecaster:
     """Builds a local statistical forecaster for each series.
 
     Args:

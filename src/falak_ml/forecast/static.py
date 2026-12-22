@@ -3,7 +3,7 @@
 
 from collections import abc
 import dataclasses
-from pathlib import Path
+import os
 
 import numpy as np
 import pandas as pd
@@ -198,7 +198,7 @@ class StaticEncoder:
         result.attrs = frame.attrs
         return result
 
-    def save(self, path: str | Path) -> None:
+    def save(self, path: str | os.PathLike[str]) -> None:
         """Saves settings and one training attribute row per ID in JSON."""
         _static_archive.save(
             path,
@@ -211,7 +211,9 @@ class StaticEncoder:
 
     @classmethod
     @_remote.reads
-    def load(cls, path: str | Path) -> "StaticEncoder":
+    def load(
+        cls, path: str | os.PathLike[str], *, sha256: str | None = None
+    ) -> "StaticEncoder":
         """Rebuilds a fitted encoder from a previously saved JSON archive."""
         frame, config = _static_archive.load(path)
         return fit_static_encoder(frame, **config)

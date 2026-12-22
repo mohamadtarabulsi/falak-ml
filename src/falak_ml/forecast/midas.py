@@ -83,7 +83,7 @@ class MIDAS:
         init=False, repr=False
     )
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not isinstance(self.partial, str) or self.partial not in (
             "raise",
             "trim",

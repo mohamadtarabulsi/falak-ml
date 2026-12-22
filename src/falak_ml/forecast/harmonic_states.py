@@ -35,12 +35,12 @@ class Structure:
     terms: Terms
 
     @property
-    def periods(self):
+    def periods(self) -> tuple[float, ...]:
         """Return the periods with at least one selected frequency."""
         return tuple(sorted({period for period, _ in self.terms}))
 
     @property
-    def size(self):
+    def size(self) -> int:
         """Count free initial states, gains, damping and error variance."""
         seasonal = sum(1 if f == 0.5 else 2 for _, f in self.terms)
         return (
@@ -51,7 +51,7 @@ class Structure:
             + len(self.periods)
         )
 
-    def seasonal_gains(self, params):
+    def seasonal_gains(self, params: np.ndarray) -> tuple[float, ...]:
         """Return one gain per term, shared across the same cycle."""
         start = 1 if self.trend == "none" else 2
         rates = dict(
@@ -63,7 +63,9 @@ class Structure:
         )
         return tuple(float(rates[p] / len(self.terms)) for p, _ in self.terms)
 
-    def matrices(self, params):
+    def matrices(
+        self, params: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Build transition, one-step forecast loadings and correction gains."""
         phi = params[-1] if self.trend == "damped" else 1.0
         gains = [params[0]]
@@ -126,7 +128,7 @@ class Solution:
     initial: np.ndarray
     aicc: float
 
-    def filter(self, values):
+    def filter(self, values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Apply each innovation once, then expose the terminal state."""
         transition, row, gains = self.structure.matrices(self.params)
         state = self.initial

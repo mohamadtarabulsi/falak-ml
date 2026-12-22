@@ -2,11 +2,11 @@
 """Constructs origin-aligned examples and calls native vector objectives."""
 
 import dataclasses
-import importlib
 
 import numpy as np
 import pandas as pd
 
+from falak_ml import _native
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._boosting_engines import Settings
@@ -221,10 +221,7 @@ def _xgboost(library, options, data, likelihood, levels):
 
 def train(options, data, likelihood, levels):
     """Fits one estimator with lazy access to its native library."""
-    try:
-        library = importlib.import_module(options.engine)
-    except ImportError as exc:
-        raise ImportError(f"Install {options.engine} for this booster") from exc
+    library = _native.load(options.engine)
     fit = _catboost if options.engine == "catboost" else _xgboost
     return fit(library, options, data, likelihood, levels)
 

@@ -11,6 +11,7 @@ from falak_ml.forecast import _pretrained_presets as pretrained
 from falak_ml.forecast import _quantile_series
 from falak_ml.forecast import _row_loss
 from falak_ml.forecast import _short_series
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast.data import DataSource
 
 if TYPE_CHECKING:
@@ -25,11 +26,11 @@ class Quantiles:
     def fit_quantiles(
         self,
         data: DataSource,
-        models: abc.Mapping[str, abc.Callable] | None = None,
+        models: Forecasters | None = None,
         *,
         windows: int | Literal["auto"] = "auto",
         preset: str | None = None,
-        point_models: abc.Mapping[str, abc.Callable] | None = None,
+        point_models: Forecasters | None = None,
         calibration_windows: int = 9,
         on_error: str = "raise",
         quantiles: abc.Sequence[float] = (0.1, 0.5, 0.9),

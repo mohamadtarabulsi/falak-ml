@@ -67,6 +67,14 @@ def test_batch_scores_only_requested_leads(archive, tmp_path):
     assert actual["prediction"].tolist() == pd.read_csv(out).prediction.tolist()
 
 
+def test_a_port_in_use_is_refused(archive):
+    """Windows would let the second server take the first one's requests."""
+    fitted, _ = archive
+    with serving_http.Server(fitted, 0) as server:
+        with pytest.raises(OSError):
+            serving_http.Server(fitted, server.server_port)
+
+
 def test_batch_recursive_without_covariates(tmp_path):
     model = str(tmp_path / "model.falak")
     fitted = _fitted(known=False)

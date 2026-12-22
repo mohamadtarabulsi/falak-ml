@@ -10,6 +10,7 @@ import binascii
 from collections import abc
 import functools
 import importlib
+from typing import Any
 import zlib
 
 import numpy as np
@@ -137,12 +138,12 @@ class TradingCalendar(str):
         """Returns every session in order."""
         return rule(self).stamps
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         first, last = self.sessions[[0, -1]].strftime("%Y-%m-%d")
         count = len(self.sessions)
         return f"TradingCalendar({count} sessions, {first} to {last})"
 
-    def __format__(self, spec):
+    def __format__(self, spec: str) -> str:
         return format(repr(self), spec)
 
 
@@ -191,7 +192,7 @@ def _exchange(name: str, start, end) -> pd.DatetimeIndex:
         package = importlib.import_module("exchange_calendars")
     except ImportError as error:
         raise ImportError(
-            "Exchange names need pip install 'falak-ml[calendars]'"
+            'Exchange names need pip install "falak-ml[calendars]"'
         ) from error
     try:
         calendar = package.get_calendar(name, start=start, end=end)
@@ -214,7 +215,7 @@ def _generated(offset, start, end) -> pd.DatetimeIndex:
 
 
 def trading_calendar(
-    source: str | pd.offsets.BaseOffset | abc.Iterable,
+    source: str | pd.offsets.BaseOffset | abc.Iterable[Any],
     *,
     start: str | pd.Timestamp | None = None,
     end: str | pd.Timestamp | None = None,

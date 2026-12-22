@@ -3,7 +3,6 @@
 
 from collections import abc
 import dataclasses
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -12,7 +11,7 @@ from falak_ml.forecast import _distributed_history as history
 from falak_ml.forecast import _distributed_partitions as partitions_api
 from falak_ml.forecast import _distributed_transforms as targets
 from falak_ml.forecast import _prediction_hooks as hooks
-from falak_ml.forecast import _ragged, _remote, _validation
+from falak_ml.forecast import _ragged, _remote, _types, _validation
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.persistence import load_regression, save_regression
 from falak_ml.forecast.pooled import _dependencies, _Pooled, _workers
@@ -263,7 +262,7 @@ class FittedDistributed:
         )
         return FittedDistributed(local, model.client, model.partitions)
 
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(self, path: _types.Path, *, data_only: bool = False) -> None:
         """Writes the numerical checkpoint without a client or raw history."""
         save_regression(self._local, path, data_only=data_only)
 
@@ -376,11 +375,12 @@ def fit_distributed(
 
 @_remote.reads
 def load_distributed(
-    path: str | Path,
+    path: _types.Path,
     *,
     client: Any = None,
     partitions: int | None = None,
     trusted: bool = False,
+    sha256: str | None = None,
 ) -> FittedDistributed:
     """Restores the origin and trees from a FittedDistributed.save file.
 

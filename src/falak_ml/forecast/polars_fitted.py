@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from collections import abc
 import dataclasses
-from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 from falak_ml import _arrays
@@ -13,6 +12,7 @@ from falak_ml.forecast import (
     _polars_bands,
     _polars_calendar,
     _remote,
+    _types,
     polars_callbacks,
     polars_horizon,
     polars_input,
@@ -91,7 +91,7 @@ class PolarsFitted:
     _keep_last_n: int | None = None
     _lengths: tuple[int, ...] = dataclasses.field(init=False)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Record initial tail lengths so truncated checkpoints fail closed."""
         self._keep_last_n = polars_retained.validate(
             self._plan, self._keep_last_n
@@ -280,7 +280,7 @@ class PolarsFitted:
             table = table.filter(table["horizon"].is_in(plan.leads))
         return table
 
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(self, path: _types.Path, *, data_only: bool = False) -> None:
         """Save weights and retained observations with save_polars."""
         # pylint: disable-next=import-outside-toplevel,cyclic-import
         from falak_ml.forecast.polars_persistence import save_polars
@@ -289,7 +289,9 @@ class PolarsFitted:
 
     @staticmethod
     @_remote.reads
-    def load(path: str | Path, *, trusted: bool = False) -> PolarsFitted:
+    def load(
+        path: _types.Path, *, trusted: bool = False, sha256: str | None = None
+    ) -> PolarsFitted:
         """Load a saved predictor without refitting its estimators."""
         # pylint: disable-next=import-outside-toplevel,cyclic-import
         from falak_ml.forecast.polars_persistence import load_polars

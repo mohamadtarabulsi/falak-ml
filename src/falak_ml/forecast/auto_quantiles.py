@@ -3,8 +3,8 @@
 
 from collections import abc
 import dataclasses
-from pathlib import Path
-from typing import Literal, Self
+import os
+from typing import Any, Literal, Self
 
 import pandas as pd
 
@@ -20,6 +20,7 @@ from falak_ml.forecast import _quantile_compact, _quantile_evidence
 from falak_ml.forecast import _quantile_holdout
 from falak_ml.forecast import _quantile_series as series
 from falak_ml.forecast import _objective as objectives, _preferred
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.stack import Stack
 from falak_ml.forecast.step_index import StepIndex
@@ -87,7 +88,9 @@ class AutoQuantiles(_quantile_evidence.Evidence, _integer_steps.Timed):
         return _quantile_compact.compact(self, models, _finish)
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Writes native recipes, validation evidence and live predictions."""
         with objects.fallback(self, path, data_only):
             if self._rules is not None or self._clock is not None:
@@ -99,7 +102,13 @@ class AutoQuantiles(_quantile_evidence.Evidence, _integer_steps.Timed):
 
     @classmethod
     @objects.reads
-    def load(cls, path: str | Path, *, trusted: bool = False) -> Self:
+    def load(
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
+    ) -> Self:
         """Validates an archive and replays selection on saved predictions."""
         if objects.stored(path):
             return objects.restored(path, cls, trusted)
@@ -166,12 +175,12 @@ class AutoQuantiles(_quantile_evidence.Evidence, _integer_steps.Timed):
 
 def auto_quantiles(
     data: DataSource,
-    models: abc.Mapping[str, abc.Callable] | None = None,
+    models: Forecasters | None = None,
     *,
     horizon: int | abc.Sequence[int],
     windows: int | Literal["auto"] = "auto",
     preset: str | None = None,
-    point_models: abc.Mapping[str, abc.Callable] | None = None,
+    point_models: Forecasters | None = None,
     calibration_windows: int = 9,
     on_error: str = "raise",
     quantiles: abc.Sequence[float] = (0.1, 0.5, 0.9),
@@ -190,7 +199,7 @@ def auto_quantiles(
     prefer: str | None = None,
     time_limit: float | None = None,
     patience: int | None = None,
-    on_candidate: abc.Callable | None = None,
+    on_candidate: trials.OnCandidate | None = None,
 ) -> AutoQuantiles:
     """Compares native quantiles and sampled paths on rolling origins.
 
@@ -260,20 +269,20 @@ def auto_quantiles(
 
 
 def compete(
-    data,
-    models,
+    data: DataSource,
+    models: Forecasters | None,
     *,
-    preset=None,
-    point_models=None,
-    calibration_windows=9,
-    on_error="raise",
-    time_limit=None,
-    patience=None,
-    on_candidate=None,
-    objective=None,
-    rules=None,
-    **schedule,
-):
+    preset: str | None = None,
+    point_models: Forecasters | None = None,
+    calibration_windows: int = 9,
+    on_error: str = "raise",
+    time_limit: float | None = None,
+    patience: int | None = None,
+    on_candidate: trials.OnCandidate | None = None,
+    objective: objectives.Objective | None = None,
+    rules: Any = None,
+    **schedule: Any,
+) -> AutoQuantiles:
     """Runs both distribution entry points with the requested ranking rule."""
     source = series.read(data, rules)
     levels, options, policy = plans.resolve(

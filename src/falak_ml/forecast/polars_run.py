@@ -60,7 +60,7 @@ class PolarsRun:
 
     load_blend = staticmethod(_polars_categories_blend.load)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         # update() replaces state. Keep the original without copying estimators.
         model = self.fitted if self._schema is None else self.fitted.model
         object.__setattr__(self, "_snapshot", copy.copy(model))

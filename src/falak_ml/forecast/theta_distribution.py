@@ -9,6 +9,7 @@ import pandas as pd
 
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast._sample_panel import Sampling
 from falak_ml.forecast.theta import _check, fit_theta
@@ -34,7 +35,7 @@ def theta_samples(
     seasonality: bool | None = None,
     num_samples: int = 500,
     seed: int = 0,
-) -> abc.Callable:
+) -> Forecaster:
     """Simulates full paths for probabilistic, including any reporting gap.
 
     Args:
@@ -76,7 +77,7 @@ def theta_quantiles(
     decomposition: str = "multiplicative",
     seasonality: bool | None = None,
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
-) -> abc.Callable:
+) -> Forecaster:
     """Computes exact conditional Gaussian quantiles for probabilistic.
 
     Model settings follow fit_theta. Supply distinct probabilities strictly

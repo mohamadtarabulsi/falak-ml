@@ -2,7 +2,7 @@
 """Forecasts from saved, released prefixes when recent labels are pending."""
 
 from collections import abc
-from pathlib import Path
+import os
 
 import pandas as pd
 
@@ -139,7 +139,9 @@ class DelayedPredictor:
         )
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Saves fitted regressors and the released history for updates."""
         with objects.fallback(self, path, data_only):
             _delayed_io.save(path, self._state)
@@ -147,7 +149,11 @@ class DelayedPredictor:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, trusted: bool = False
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> "DelayedPredictor":
         """Restores a saved fit without retraining or importing user classes."""
         if objects.stored(path):

@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml import _native
 from falak_ml.forecast import _boosted_outputs as outputs
 from falak_ml.forecast import backtest, probabilistic
 from falak_ml.forecast.boosted_distribution import (
@@ -48,7 +49,7 @@ def _engine(monkeypatch, values):
     model.predict.return_value = values
     loader = mock.Mock()
     loader.import_module.return_value = library
-    monkeypatch.setattr(outputs, "importlib", loader)
+    monkeypatch.setattr(_native, "importlib", loader)
     return library, model
 
 
@@ -181,7 +182,7 @@ def test_invalid_features_and_missing_engines(monkeypatch):
     history, future = _frames()
     loader = mock.Mock()
     loader.import_module.side_effect = ImportError("absent")
-    monkeypatch.setattr(outputs, "importlib", loader)
+    monkeypatch.setattr(_native, "importlib", loader)
     recipe = boosted_joint(**_options())
     with pytest.raises(ValueError, match="observations"):
         recipe(history.iloc[-2:], future, freq="D")

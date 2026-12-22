@@ -11,6 +11,7 @@ from falak_ml.forecast import _objective
 from falak_ml.forecast import _observed
 from falak_ml.forecast import _output
 from falak_ml.forecast import _selection
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import baselines
 from falak_ml.forecast import direction as directional
@@ -20,7 +21,7 @@ from falak_ml.forecast import scoring
 from falak_ml.forecast import trial_log
 
 _Data = DataSource
-_Models = abc.Mapping[str, abc.Callable]
+_Models = Forecasters
 _KEYS = ["unique_id", "ds"]
 _TRUTH = ["actual", "available_at"]
 

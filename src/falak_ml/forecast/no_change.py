@@ -33,7 +33,7 @@ class NoChangeReport:
     verdict: str
     winners: tuple[str, ...]
 
-    def __str__(self):
+    def __str__(self) -> str:
         columns = ["model", "loss", "no_change", "skill", "p_holm", "status"]
         table = self.table[columns].to_string(
             index=False, float_format="{:.4g}".format

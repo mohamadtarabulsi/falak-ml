@@ -106,7 +106,7 @@ class Settings:
     time_limit: float | None = _said("Seconds for comparing models, or null")
     trust: str = _said("Trust report: quick, full or none")
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         for name, hint in typing.get_type_hints(type(self)).items():
             value = getattr(self, name)
             if not _fits(value, hint):
@@ -114,7 +114,7 @@ class Settings:
                 said = field.metadata["help"]
                 raise ValueError(f"{name} cannot be {value!r}. {said}")
 
-    def save(self, path: str | os.PathLike) -> None:
+    def save(self, path: str | os.PathLike[str]) -> None:
         """Writes a JSON file with one line per setting.
 
         Args:
@@ -127,7 +127,9 @@ class Settings:
 
     @classmethod
     @_remote.reads
-    def load(cls, path: str | os.PathLike) -> "Settings":
+    def load(
+        cls, path: str | os.PathLike[str], *, sha256: str | None = None
+    ) -> "Settings":
         """Reads a file written by save, with any edits made since.
 
         Args:

@@ -13,6 +13,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
@@ -67,7 +68,7 @@ def _provider(name: str) -> tuple[Any, Any, Any]:
             losses = importlib.import_module("neuralforecast.losses.pytorch")
     except ImportError as error:
         raise ImportError(
-            "Install 'falak-ml[neuralforecast]' to train this model."
+            'Install "falak-ml[neuralforecast]" to train this model.'
         ) from error
     choices = sorted(set(models.__all__) - _UNSUPPORTED)
     if name not in choices:
@@ -217,8 +218,8 @@ def neuralforecast_model(
     static: abc.Sequence[str] = (),
     validation: int = 0,
     device: str = "cpu",
-    **options,
-) -> abc.Callable[..., pd.DataFrame]:
+    **options: Any,
+) -> Forecaster:
     """Trains a NeuralForecast architecture and returns point forecasts.
 
     One network learns from every series. It trains again at each forecast
@@ -248,8 +249,8 @@ def neuralforecast_quantiles(
     static: abc.Sequence[str] = (),
     validation: int = 0,
     device: str = "cpu",
-    **options,
-) -> abc.Callable[..., pd.DataFrame]:
+    **options: Any,
+) -> Forecaster:
     """Trains a NeuralForecast architecture on the pinball loss.
 
     Args:

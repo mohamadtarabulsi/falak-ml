@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections import abc
 import dataclasses
-import os
+from typing import Any
 
 import pandas as pd
 
@@ -18,14 +18,14 @@ from falak_ml.forecast import _neural_architecture as settings
 from falak_ml.forecast import _neural_custom as custom
 from falak_ml.forecast import _neural_multirate, _neural_tide_options
 from falak_ml.forecast._neural_fitted import FittedNeural, VERSION
-from falak_ml.forecast import _validation, neural_training, objects
+from falak_ml.forecast import _types, _validation, neural_training, objects
 from falak_ml.forecast._neural_recipe import Trainable
 
 NEURAL_MODELS = windows.NEURAL_MODELS
 
 
 @dataclasses.dataclass(frozen=True)
-class _Neural(Trainable):
+class _Neural(Trainable, _types.ForecasterBase):
     """A training recipe. Calling it fits a new network for the given origin."""
 
     def __call__(
@@ -36,7 +36,7 @@ class _Neural(Trainable):
 
     def prepare_network(
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
-    ) -> tuple:
+    ) -> tuple[Any, Any]:
         """Prepares the input panel and evaluation network for one origin."""
         grid = datasets.runner_grid(history, future, freq, self.calendar)
         return grid, _backend().train(self, grid, history, freq)[0]
@@ -109,10 +109,10 @@ def neural(
     feed_forward: str | None = None,
     add_relative_index: bool = False,
     categorical_embedding_sizes: abc.Mapping[str, int] | None = None,
-    use_reversible_instance_norm: bool | abc.Mapping = False,
+    use_reversible_instance_norm: bool | abc.Mapping[str, Any] = False,
     static_embeddings: abc.Mapping[str, int] | str | None = None,
-    custom_encoder: abc.Callable | None = None,
-    custom_decoder: abc.Callable | None = None,
+    custom_encoder: abc.Callable[[int], Any] | None = None,
+    custom_decoder: abc.Callable[[int], Any] | None = None,
     tide: abc.Mapping[str, int | bool] | None = None,
 ) -> _Neural:
     """Builds a shared neural forecaster for backtest, predict or run.
@@ -320,11 +320,12 @@ def neural(
 
 @objects.reads
 def load_neural(
-    path: str | os.PathLike,
+    path: _types.Path,
     *,
-    custom_encoder: abc.Callable | None = None,
-    custom_decoder: abc.Callable | None = None,
+    custom_encoder: abc.Callable[[int], Any] | None = None,
+    custom_decoder: abc.Callable[[int], Any] | None = None,
     trusted: bool = False,
+    sha256: str | None = None,
 ) -> FittedNeural:
     """Loads a local neural checkpoint written by FittedNeural.save.
 
@@ -352,7 +353,7 @@ def load_neural(
     )
 
 
-def sampling_model(model):
+def sampling_model(model: Any) -> tuple[Any, _Neural]:
     """Checks a sampling recipe or frozen network before any training."""
     if isinstance(model, str):
         model = neural(model)
@@ -372,7 +373,7 @@ def neural_samples(
     seed: int = 0,
     calibration_windows: int = 0,
     calibration_stride: int | None = None,
-) -> abc.Callable:
+) -> _types.Forecaster:
     """Simulates neural forecasts from a recipe or saved weights.
 
     Args:

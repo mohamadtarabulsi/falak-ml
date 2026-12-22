@@ -4,10 +4,12 @@
 from collections import abc
 import dataclasses
 import itertools
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _local_windows
 from falak_ml.forecast import _mfles
 from falak_ml.forecast import _regression_features as features
@@ -89,7 +91,7 @@ class _Search:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Model:
+class _Model(ForecasterBase):
     """Stores a reusable specification with no mutable state across origins."""
 
     periods: tuple[int, ...]
@@ -245,7 +247,7 @@ def auto_mfles(
     windows: int = 2,
     step: int | None = None,
     metric: str = "smape",
-    config: abc.Mapping[str, abc.Sequence] | None = None,
+    config: abc.Mapping[str, abc.Sequence[Any]] | None = None,
 ) -> _Model:
     """Selects MFLES settings separately per series at each outer origin.
 

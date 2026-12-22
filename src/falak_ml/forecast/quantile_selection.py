@@ -4,6 +4,7 @@
 from collections import abc
 import copy
 import dataclasses
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -48,7 +49,9 @@ class QuantileSelection:
     _windows: int = dataclasses.field(repr=False)
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Stores the selection, including training data and forecast errors.
 
         The winner must support Predictor.save. The file is replaced only
@@ -60,7 +63,11 @@ class QuantileSelection:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, trusted: bool = False
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> "QuantileSelection":
         """Restores a selection and replays its scoring without retraining."""
         if objects.stored(path):

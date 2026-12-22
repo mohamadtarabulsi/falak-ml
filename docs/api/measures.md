@@ -8,27 +8,27 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | Name | Purpose |
 | --- | --- |
 | [`AdjustmentLog`](../../src/falak_ml/forecast/adjustments.py#L68) | Remembers who changed a forecast, when, from what to what, and why. |
-| [`AfterCosts`](../../src/falak_ml/forecast/after_costs.py#L20) | Trading results of each model on the same prices. |
+| [`AfterCosts`](../../src/falak_ml/forecast/after_costs.py#L21) | Trading results of each model on the same prices. |
 | [`aggregate_alerts`](../../src/falak_ml/forecast/alerts.py#L78) | Votes across a fixed set of series, including absent voters. |
 | [`AlertReport`](../../src/falak_ml/forecast/alert_evaluation.py#L44) | Window-level metrics and combined alerts covering reviewed incidents. |
 | [`anomalies`](../../src/falak_ml/forecast/anomalies.py#L178) | Checks released outcomes against intervals or past forecast errors. |
 | [`anomaly_curves`](../../src/falak_ml/forecast/anomaly_scoring.py#L137) | Evaluates a continuous anomaly score at all distinct thresholds. |
 | [`anomaly_scores`](../../src/falak_ml/forecast/anomaly_metrics.py#L41) | Measures binary event detection for each model. |
 | [`AnomalyCurves`](../../src/falak_ml/forecast/anomaly_scoring.py#L124) | Pooled ranking metrics and threshold curves on labeled observations. |
-| [`AnomalyMonitor`](../../src/falak_ml/forecast/monitor.py#L105) | Frozen residual detector paired with a rolling forecast recipe. |
-| [`AnomalyReplay`](../../src/falak_ml/forecast/anomaly_suite.py#L30) | Results from one rolling forecast or filter pass. |
-| [`AnomalyScorer`](../../src/falak_ml/forecast/monitor.py#L249) | Detector settings for one named view of a rolling forecast. |
-| [`AnomalySuite`](../../src/falak_ml/forecast/anomaly_suite.py#L46) | Calibrated detectors that share a single forecasting recipe. |
+| [`AnomalyMonitor`](../../src/falak_ml/forecast/monitor.py#L106) | Frozen residual detector paired with a rolling forecast recipe. |
+| [`AnomalyReplay`](../../src/falak_ml/forecast/anomaly_suite.py#L32) | Results from one rolling forecast or filter pass. |
+| [`AnomalyScorer`](../../src/falak_ml/forecast/monitor.py#L252) | Detector settings for one named view of a rolling forecast. |
+| [`AnomalySuite`](../../src/falak_ml/forecast/anomaly_suite.py#L48) | Calibrated detectors that share a single forecasting recipe. |
 | [`can_predict`](../../src/falak_ml/forecast/can_predict.py#L259) | Estimates how good a forecast can get, before any real training. |
 | [`Change`](../../src/falak_ml/forecast/_what_if_plan.py#L19) | One edit of an input that is known ahead, such as a price. |
 | [`check_forecasts`](../../src/falak_ml/forecast/past_forecasts.py#L227) | Compares past forecasts from any tool or person with the outcomes. |
 | [`class_decisions`](../../src/falak_ml/forecast/classification_evaluation.py#L83) | Minimizes expected cost per forecast, without using observed outcomes. |
-| [`class_report`](../../src/falak_ml/forecast/confusion.py#L12) | Scores one class against the others for every forecast group. |
+| [`class_report`](../../src/falak_ml/forecast/confusion.py#L13) | Scores one class against the others for every forecast group. |
 | [`ClassificationEvaluation`](../../src/falak_ml/forecast/classification_evaluation.py#L19) | Grouped diagnostics for forecasts whose labels have been published. |
 | [`compare_losses`](../../src/falak_ml/forecast/loss_tests.py#L273) | Tests equal predictive accuracy at each lead against one benchmark. |
 | [`compare_no_change`](../../src/falak_ml/forecast/no_change.py#L188) | Tests every model against repeating the last released value. |
 | [`ComponentDetector`](../../src/falak_ml/forecast/component_detector.py#L15) | Separate fitted window detectors for every series and input signal. |
-| [`confusion_matrix`](../../src/falak_ml/forecast/confusion.py#L37) | Counts actual and predicted label pairs in long format. |
+| [`confusion_matrix`](../../src/falak_ml/forecast/confusion.py#L38) | Counts actual and predicted label pairs in long format. |
 | [`custom_scores`](../../src/falak_ml/forecast/custom_scores.py#L211) | Scores paired forecasts with custom losses or group statistics. |
 | [`CusumMonitor`](../../src/falak_ml/forecast/cusum.py#L142) | Fitted cumulative sum charts with a fixed reference for each series. |
 | [`decompose`](../../src/falak_ml/forecast/diagnostics.py#L37) | Separates trend and seasonal effects in one regular history. |
@@ -37,7 +37,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`detection_scores`](../../src/falak_ml/forecast/detection_metrics.py#L64) | Scores each detector and the combined vote against external labels. |
 | [`Detector`](../../src/falak_ml/forecast/detection.py#L54) | Specifies a score and the rule for flagging unusual observations. |
 | [`detrend`](../../src/falak_ml/forecast/diagnostics.py#L105) | Removes the fitted trend by subtraction or multiplicative division. |
-| [`direction_model`](../../src/falak_ml/forecast/direction.py#L106) | Builds direct classifiers for down, flat and up moves. |
+| [`direction_model`](../../src/falak_ml/forecast/direction.py#L107) | Builds direct classifiers for down, flat and up moves. |
 | [`distribution_diagnostics`](../../src/falak_ml/forecast/calibration_metrics.py#L51) | Measures central interval calibration, width and distance to the bounds. |
 | [`ett_benchmark`](../../src/falak_ml/forecast/ett.py#L91) | Loads the Informer calendar splits of an ETT-small dataset. |
 | [`ETTBenchmark`](../../src/falak_ml/forecast/ett.py#L16) | Contains non-overlapping, unscaled electricity transformer records. |
@@ -45,13 +45,13 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`evaluate_alerts`](../../src/falak_ml/forecast/alert_evaluation.py#L201) | Evaluate trailing alerts against dated, independently reviewed events. |
 | [`evaluate_classification`](../../src/falak_ml/forecast/classification_evaluation.py#L244) | Evaluates class forecasts against outcomes released before a cutoff. |
 | [`EventAggregator`](../../src/falak_ml/forecast/incidents.py#L214) | A classifier fitted to complete signal windows and incident labels. |
-| [`explain`](../../src/falak_ml/forecast/explain.py#L170) | Measures how forecasts and held-out errors change after refitting. |
+| [`explain`](../../src/falak_ml/forecast/explain.py#L171) | Measures how forecasts and held-out errors change after refitting. |
 | [`explain_change`](../../src/falak_ml/forecast/why_changed.py#L153) | Divides the change between two forecasts among its reasons. |
-| [`Explanation`](../../src/falak_ml/forecast/explain.py#L22) | Paired predictions and historical sensitivity by model, group and lead. |
-| [`explore_forecast`](../../src/falak_ml/forecast/explorer.py#L212) | Builds linked interactive panels from one set of forecast draws. |
+| [`Explanation`](../../src/falak_ml/forecast/explain.py#L23) | Paired predictions and historical sensitivity by model, group and lead. |
+| [`explore_forecast`](../../src/falak_ml/forecast/explorer.py#L213) | Builds linked interactive panels from one set of forecast draws. |
 | [`fit_anomaly_detector`](../../src/falak_ml/forecast/anomaly.py#L165) | Fits a residual detector per series and forecast lead. |
-| [`fit_anomaly_monitor`](../../src/falak_ml/forecast/monitor.py#L183) | Fits a calibrated detector to out-of-sample errors on aligned series. |
-| [`fit_anomaly_suite`](../../src/falak_ml/forecast/anomaly_suite.py#L92) | Fits named scorers on one shared backtest of a model or masked filter. |
+| [`fit_anomaly_monitor`](../../src/falak_ml/forecast/monitor.py#L184) | Fits a calibrated detector to out-of-sample errors on aligned series. |
+| [`fit_anomaly_suite`](../../src/falak_ml/forecast/anomaly_suite.py#L94) | Fits named scorers on one shared backtest of a model or masked filter. |
 | [`fit_component_detector`](../../src/falak_ml/forecast/component_detector.py#L70) | Fits and calibrates one window detector per series and signal. |
 | [`fit_cusum`](../../src/falak_ml/forecast/cusum.py#L259) | Fits CUSUM charts on observations released strictly before as_of. |
 | [`fit_event_aggregator`](../../src/falak_ml/forecast/incidents.py#L261) | Learns a single incident decision from multiple series or rules. |
@@ -62,15 +62,15 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ForecastCheck`](../../src/falak_ml/forecast/past_forecasts.py#L23) | What a file of past forecasts was worth. |
 | [`ForecastExplorer`](../../src/falak_ml/forecast/explorer.py#L82) | Linked date cursor and zoom controls created by explore_forecast(). |
 | [`granger`](../../src/falak_ml/forecast/diagnostics.py#L199) | Tests whether predictor lags improve a linear model of the target. |
-| [`historical_shap_values`](../../src/falak_ml/forecast/historical_shap.py#L102) | Explains forecasts across a holdout without refitting the estimators. |
+| [`historical_shap_values`](../../src/falak_ml/forecast/historical_shap.py#L103) | Explains forecasts across a holdout without refitting the estimators. |
 | [`interval_scores`](../../src/falak_ml/forecast/wis.py#L56) | Computes the weighted interval score (WIS) at each origin and lead. |
-| [`intervals`](../../src/falak_ml/forecast/scoring.py#L152) | Calibrates symmetric intervals from previously released forecast errors. |
+| [`intervals`](../../src/falak_ml/forecast/scoring.py#L155) | Calibrates symmetric intervals from previously released forecast errors. |
 | [`JointDetector`](../../src/falak_ml/forecast/incidents.py#L85) | A frozen multivariate distance and its held-out calibration scores. |
 | [`ModelTrial`](../../src/falak_ml/forecast/model_trial.py#L19) | Runs a new model beside the live one and says when to switch. |
 | [`neural_shap_values`](../../src/falak_ml/forecast/neural_shap.py#L78) | Attributes a neural point forecast to its observed and planned inputs. |
 | [`NoChangeReport`](../../src/falak_ml/forecast/no_change.py#L20) | Paired comparisons of every model with an unchanged value. |
 | [`paired_losses`](../../src/falak_ml/forecast/loss_tests.py#L88) | Pairs each model against a benchmark at every origin and lead. |
-| [`plot_alignment`](../../src/falak_ml/forecast/alignment_plots.py#L27) | Plots two series, their matched rows and the full positional path. |
+| [`plot_alignment`](../../src/falak_ml/forecast/alignment_plots.py#L29) | Plots two series, their matched rows and the full positional path. |
 | [`plot_anomaly_monitor`](../../src/falak_ml/forecast/anomaly_plots.py#L102) | Plots a single monitor replay with its released outcomes and scores. |
 | [`plot_attention`](../../src/falak_ml/forecast/attention_plots.py#L105) | Shows one model invocation and its selection weights, where available. |
 | [`plot_contributions`](../../src/falak_ml/forecast/contribution_plots.py#L123) | Plots one forecast breakdown or ranks inputs across forecasts. |
@@ -78,7 +78,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`plot_decomposition`](../../src/falak_ml/forecast/diagnostic_plots.py#L48) | Plots a decompose() table with one panel per seasonal cycle. |
 | [`plot_forecast`](../../src/falak_ml/forecast/plots.py#L259) | Plots predictions and released history for a single model. |
 | [`plot_residuals`](../../src/falak_ml/forecast/diagnostic_plots.py#L156) | Shows residuals through time, their histogram and autocorrelation. |
-| [`plot_shap_summary`](../../src/falak_ml/forecast/historical_shap.py#L184) | Plots signed contributions, colored by within-feature input percentile. |
+| [`plot_shap_summary`](../../src/falak_ml/forecast/historical_shap.py#L185) | Plots signed contributions, colored by within-feature input percentile. |
 | [`plot_tolerance_curve`](../../src/falak_ml/forecast/tolerance.py#L127) | Draws exact step curves and returns a Matplotlib figure. |
 | [`Predictability`](../../src/falak_ml/forecast/can_predict.py#L28) | What a forecast can reach, judged before training. |
 | [`project_window_scores`](../../src/falak_ml/forecast/window_scores.py#L73) | Attributes trailing anomaly scores to the dates their windows cover. |
@@ -92,17 +92,17 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`residuals`](../../src/falak_ml/forecast/historical_errors.py#L180) | Reports actual minus prediction for each historical forecast. |
 | [`rolling_drift`](../../src/falak_ml/forecast/rolling_drift.py#L35) | Recomputes a recent trend at the start of each prediction block. |
 | [`sample_nll`](../../src/falak_ml/forecast/anomaly_scoring.py#L54) | Scores each released observation under a fitted forecast distribution. |
-| [`score_after_costs`](../../src/falak_ml/forecast/after_costs.py#L169) | Trades every model's forecasts and subtracts what the trades cost. |
+| [`score_after_costs`](../../src/falak_ml/forecast/after_costs.py#L170) | Trades every model's forecasts and subtracts what the trades cost. |
 | [`score_alerts`](../../src/falak_ml/forecast/alerts.py#L133) | Scores only released decisions against independently released labels. |
-| [`scores`](../../src/falak_ml/forecast/scoring.py#L296) | Computes error and interval metrics by model and optional groups. |
+| [`scores`](../../src/falak_ml/forecast/scoring.py#L301) | Computes error and interval metrics by model and optional groups. |
 | [`shap_values`](../../src/falak_ml/forecast/shap_values.py#L165) | Computes interventional Shapley values for fitted point forecasts. |
-| [`Shapley`](../../src/falak_ml/forecast/shapley.py#L23) | Additive forecast breakdown in units of the target. |
-| [`shapley`](../../src/falak_ml/forecast/shapley.py#L173) | Explains individual forecasts using groups of input observations. |
+| [`Shapley`](../../src/falak_ml/forecast/shapley.py#L24) | Additive forecast breakdown in units of the target. |
+| [`shapley`](../../src/falak_ml/forecast/shapley.py#L174) | Explains individual forecasts using groups of input observations. |
 | [`stationarity`](../../src/falak_ml/forecast/diagnostics.py#L129) | Runs augmented Dickey-Fuller and KPSS tests side by side. |
 | [`tolerance_curve`](../../src/falak_ml/forecast/tolerance.py#L69) | Reports the fraction of predictions within each error tolerance. |
 | [`TrialLog`](../../src/falak_ml/forecast/trial_log.py#L44) | An append-only file that counts what you tried on your data. |
-| [`TrustReport`](../../src/falak_ml/forecast/trust.py#L37) | Results of the checks that a forecast should survive before use. |
-| [`validated_classifier`](../../src/falak_ml/forecast/classifier_validation.py#L24) | Reserves the last eligible forecast origins for inner validation. |
+| [`TrustReport`](../../src/falak_ml/forecast/trust.py#L38) | Results of the checks that a forecast should survive before use. |
+| [`validated_classifier`](../../src/falak_ml/forecast/classifier_validation.py#L26) | Reserves the last eligible forecast origins for inner validation. |
 | [`weighted_scores`](../../src/falak_ml/forecast/weighted.py#L129) | Compares models on paired forecasts from possibly staggered series. |
 | [`what_if`](../../src/falak_ml/forecast/what_if.py#L236) | Compares the forecast for a plan with forecasts for changed plans. |
 | [`WhatIf`](../../src/falak_ml/forecast/what_if.py#L30) | Forecasts for changed inputs next to the forecast for the plan. |
@@ -115,11 +115,11 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`AdjustmentLog.apply`](../../src/falak_ml/forecast/adjustments.py#L116) | Logs changes and returns the forecast with every change applied. |
 | [`AdjustmentLog.changes`](../../src/falak_ml/forecast/adjustments.py#L105) | Returns every change in order, with the time it was logged. |
 | [`AdjustmentLog.report`](../../src/falak_ml/forecast/adjustments.py#L221) | Compares every change with the outcome and the untouched forecast. |
-| [`AfterCosts.decimals`](../../src/falak_ml/forecast/after_costs.py#L36) | Returns a model's net returns for compute_dsr and compute_pbo. |
-| [`AnomalyMonitor.residuals`](../../src/falak_ml/forecast/monitor.py#L142) | Returns post-fit forecasts with released outcomes by component. |
-| [`AnomalyMonitor.score`](../../src/falak_ml/forecast/monitor.py#L158) | Scores post-fit origins and abstains on incomplete windows. |
-| [`AnomalySuite.replay`](../../src/falak_ml/forecast/anomaly_suite.py#L53) | Replays each required origin once for all configured scorers. |
-| [`AnomalySuite.score`](../../src/falak_ml/forecast/anomaly_suite.py#L85) | Runs a replay and returns only its decision table. |
+| [`AfterCosts.decimals`](../../src/falak_ml/forecast/after_costs.py#L37) | Returns a model's net returns for compute_dsr and compute_pbo. |
+| [`AnomalyMonitor.residuals`](../../src/falak_ml/forecast/monitor.py#L143) | Returns post-fit forecasts with released outcomes by component. |
+| [`AnomalyMonitor.score`](../../src/falak_ml/forecast/monitor.py#L159) | Scores post-fit origins and abstains on incomplete windows. |
+| [`AnomalySuite.replay`](../../src/falak_ml/forecast/anomaly_suite.py#L55) | Replays each required origin once for all configured scorers. |
+| [`AnomalySuite.score`](../../src/falak_ml/forecast/anomaly_suite.py#L87) | Runs a replay and returns only its decision table. |
 | [`Change.apply`](../../src/falak_ml/forecast/_what_if_plan.py#L89) | Returns a copy of the plan with this edit. |
 | [`ComponentDetector.score`](../../src/falak_ml/forecast/component_detector.py#L41) | Scores each component using its own trailing window and calibration. |
 | [`ComponentDetector.summary`](../../src/falak_ml/forecast/component_detector.py#L27) | Returns the number of training and held-out windows per component. |
@@ -133,11 +133,11 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`ForecastCheck.failures`](../../src/falak_ml/forecast/past_forecasts.py#L55) | Names of the failed checks, with the forecaster if several. |
 | [`ForecastCheck.report`](../../src/falak_ml/forecast/past_forecasts.py#L63) | Explains the result in plain sentences. |
 | [`ForecastCheck.save`](../../src/falak_ml/forecast/past_forecasts.py#L73) | Writes the report and every table into a new folder. |
-| [`ForecastExplorer.details`](../../src/falak_ml/forecast/explorer.py#L133) | Returns decision and error metrics indexed by unique_id and ds. |
-| [`ForecastExplorer.disconnect`](../../src/falak_ml/forecast/explorer.py#L205) | Removes the event handlers without closing the figure. |
-| [`ForecastExplorer.select`](../../src/falak_ml/forecast/explorer.py#L169) | Selects an exact UTC date and returns one row per component. |
-| [`ForecastExplorer.selected`](../../src/falak_ml/forecast/explorer.py#L143) | Returns the selected forecast date in UTC. |
-| [`ForecastExplorer.summary`](../../src/falak_ml/forecast/explorer.py#L138) | Returns scores per component and mean width over forecast dates. |
+| [`ForecastExplorer.details`](../../src/falak_ml/forecast/explorer.py#L134) | Returns decision and error metrics indexed by unique_id and ds. |
+| [`ForecastExplorer.disconnect`](../../src/falak_ml/forecast/explorer.py#L206) | Removes the event handlers without closing the figure. |
+| [`ForecastExplorer.select`](../../src/falak_ml/forecast/explorer.py#L170) | Selects an exact UTC date and returns one row per component. |
+| [`ForecastExplorer.selected`](../../src/falak_ml/forecast/explorer.py#L144) | Returns the selected forecast date in UTC. |
+| [`ForecastExplorer.summary`](../../src/falak_ml/forecast/explorer.py#L139) | Returns scores per component and mean width over forecast dates. |
 | [`JointDetector.score`](../../src/falak_ml/forecast/incidents.py#L98) | Scores later windows, using the latest release of all inputs. |
 | [`ModelTrial.forecasts`](../../src/falak_ml/forecast/model_trial.py#L196) | Returns every logged forecast with its outcome, if known. |
 | [`ModelTrial.observe`](../../src/falak_ml/forecast/model_trial.py#L166) | Logs outcomes for models that run elsewhere. |
@@ -155,6 +155,6 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`TrialLog.periods_needed`](../../src/falak_ml/forecast/trial_log.py#L149) | Estimates the history needed before deflated_sharpe is convincing. |
 | [`TrialLog.returns`](../../src/falak_ml/forecast/trial_log.py#L118) | Aligns the recorded net returns on the dates they share. |
 | [`TrialLog.table`](../../src/falak_ml/forecast/trial_log.py#L95) | Lists the entries in the order they were recorded. |
-| [`TrustReport.failures`](../../src/falak_ml/forecast/trust.py#L48) | Names of the failed checks. |
-| [`TrustReport.passed`](../../src/falak_ml/forecast/trust.py#L55) | Whether no check failed and at least one ran. |
+| [`TrustReport.failures`](../../src/falak_ml/forecast/trust.py#L49) | Names of the failed checks. |
+| [`TrustReport.passed`](../../src/falak_ml/forecast/trust.py#L56) | Whether no check failed and at least one ran. |
 | [`WhatIf.report`](../../src/falak_ml/forecast/what_if.py#L51) | Answers the question of each scenario in a few sentences. |

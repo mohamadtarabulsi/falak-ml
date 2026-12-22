@@ -6,11 +6,13 @@ import dataclasses
 import functools
 import inspect
 import json
+from typing import Any
 
 import pandas as pd
 
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _chronos_source
+from falak_ml.forecast._types import Forecaster, ForecasterBase
 from falak_ml.forecast import _validation
 from falak_ml.forecast import chronos
 from falak_ml.forecast import patchtstfm
@@ -37,7 +39,7 @@ _FAMILIES = {
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
-class HubModel:
+class HubModel(ForecasterBase):
     """A recipe stored as a model ID, commit and inference options.
 
     Attributes:
@@ -49,11 +51,11 @@ class HubModel:
     quantiles: tuple[float, ...] | None
     _settings: str
 
-    def descriptor(self) -> dict:
+    def descriptor(self) -> dict[str, Any]:
         """Returns the factory arguments, including the pinned commit."""
         return json.loads(self._settings)
 
-    def arguments(self) -> dict:
+    def arguments(self) -> dict[str, Any]:
         """Returns JSON-safe arguments that rebuild this recipe."""
         levels = None if self.quantiles is None else list(self.quantiles)
         return dict(self.descriptor(), name=self.name, quantiles=levels)
@@ -65,7 +67,7 @@ class HubModel:
         return bool(options.get("joint") or options.get("cross_learning"))
 
     @functools.cached_property
-    def _predict(self) -> abc.Callable:
+    def _predict(self) -> Forecaster:
         """Builds the factory once so that its weights load once."""
         options = self.descriptor()
         checkpoint = options.pop("checkpoint")
@@ -74,7 +76,7 @@ class HubModel:
             return median(checkpoint, **options)
         return distribution(checkpoint, quantiles=self.quantiles, **options)
 
-    def __getstate__(self) -> dict:
+    def __getstate__(self) -> dict[str, Any]:
         """Leaves downloaded weights out of copies and object files."""
         fields = dataclasses.fields(self)
         return {field.name: getattr(self, field.name) for field in fields}
@@ -95,7 +97,7 @@ def hub_model(
     checkpoint: str,
     *,
     quantiles: abc.Sequence[float] | None = None,
-    **options,
+    **options: Any,
 ) -> HubModel:
     """Selects a published pretrained model for a predictor or comparison.
 

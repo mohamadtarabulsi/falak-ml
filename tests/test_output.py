@@ -50,14 +50,18 @@ def test_existing_destination(tmp_path: pathlib.Path, kind: str) -> None:
     else:
         if kind == "symlink":
             target.write_bytes(b"original")
-        second.symlink_to(target)
+        try:
+            second.symlink_to(target)
+        except OSError:
+            pytest.skip("Windows allows links only in developer mode.")
     existing = set(tmp_path.iterdir())
     with pytest.raises(FileExistsError, match="second"):
         with _output.create_many(first, second):
             pytest.fail("The existing destination should prevent staging.")
     assert set(tmp_path.iterdir()) == existing
     if kind != "file":
-        assert second.readlink() == target
+        # Windows adds a prefix for long paths to the target.
+        assert str(second.readlink()).endswith(str(target))
     if kind != "dangling":
         assert second.read_bytes() == b"original"
 

@@ -11,6 +11,7 @@ import itertools
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
 from falak_ml.forecast.four_theta import _number, _predict, four_theta
@@ -98,7 +99,7 @@ def _cuts(history, future, panel, windows, step):
 
 
 @dataclasses.dataclass(frozen=True)
-class _FourThetaSearch:
+class _FourThetaSearch(ForecasterBase):
     """A per-series search recipe with an inspectable ranking."""
 
     thetas: tuple[float, ...]

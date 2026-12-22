@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections import abc
 import dataclasses
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -17,6 +17,7 @@ from falak_ml.forecast import _neural_windows as windows
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
+from falak_ml.forecast.data import DataSource
 from falak_ml.forecast import neural_training
 
 if TYPE_CHECKING:
@@ -54,17 +55,17 @@ class NeuralTrainingDataset:
     @classmethod
     def prepare(
         cls,
-        recipe,
-        data,
-        freq,
-        known,
-        past,
-        static,
-        categorical,
-        sample_weight,
+        recipe: windows.Recipe,
+        data: DataSource,
+        freq: str,
+        known: abc.Sequence[str],
+        past: abc.Sequence[str],
+        static: abc.Sequence[str],
+        categorical: abc.Sequence[str],
+        sample_weight: str | None,
         *,
-        validation_data=None,
-        validation_weight=None,
+        validation_data: DataSource | None = None,
+        validation_weight: str | None = None,
     ) -> NeuralTrainingDataset:
         """Builds an origin-safe dataset while keeping validation separate."""
         args = (
@@ -106,7 +107,7 @@ class NeuralTrainingDataset:
     def __len__(self) -> int:
         return len(self._batches.valid)
 
-    def __getitem__(self, position: int) -> dict:
+    def __getitem__(self, position: int) -> dict[str, Any]:
         if not isinstance(position, (int, np.integer)) or isinstance(
             position, (bool, np.timedelta64)
         ):
@@ -162,7 +163,7 @@ class NeuralTrainingDataset:
         )
         return dataclasses.replace(self, _batches=selected)
 
-    def check_recipe(self, recipe) -> None:
+    def check_recipe(self, recipe: windows.Recipe) -> None:
         """Rejects changes to the window layout and validation split."""
         for key in _WINDOW_SETTINGS:
             if getattr(recipe, key) != getattr(self._recipe, key):
@@ -185,7 +186,7 @@ class NeuralTrainingDataset:
         )
 
     @neural_training.collective
-    def fit(self, recipe, **options):
+    def fit(self, recipe, **options: Any):
         """Trains a compatible model, retaining the complete source cutoff."""
         best = _neural_best.bind(
             recipe,

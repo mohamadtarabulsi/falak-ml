@@ -67,14 +67,14 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`cv.disjoint.check_positions`](../../src/falak_ml/cv/disjoint.py#L83) | Checks that positions are disjoint across a split. |
 | [`cv.frac_diff.fracdiff_weights`](../../src/falak_ml/cv/frac_diff.py#L8) | Computes binomial coefficients for the fractional difference operator. |
 | [`cv.frac_diff.fixed_width_fracdiff`](../../src/falak_ml/cv/frac_diff.py#L38) | Computes fractional differences from current and past values. |
-| [`cv.intervals.utc`](../../src/falak_ml/cv/intervals.py#L17) | Converts an instant to UTC. |
-| [`cv.intervals.duration`](../../src/falak_ml/cv/intervals.py#L34) | Checks a time width. |
-| [`cv.intervals.wall_time`](../../src/falak_ml/cv/intervals.py#L51) | Measures elapsed wall time on a continuous UTC clock. |
-| [`cv.intervals.LabelIntervals`](../../src/falak_ml/cv/intervals.py#L67) | Original UTC instants and coordinates in a common elapsed-time clock. |
-| [`cv.intervals.labels`](../../src/falak_ml/cv/intervals.py#L83) | Validates label intervals and evaluates the clock once per instant. |
-| [`cv.intervals.Bands`](../../src/falak_ml/cv/intervals.py#L128) | Symmetric purge around tests and forward embargo from label ends. |
-| [`cv.intervals.IntervalSweepPurge`](../../src/falak_ml/cv/intervals.py#L150) | Indexes a union of test intervals for logarithmic-time overlap checks. |
-| [`cv.intervals.IntervalSweepPurge.verdict`](../../src/falak_ml/cv/intervals.py#L185) | Classifies a training interval. Purges take priority. |
+| [`cv.intervals.utc`](../../src/falak_ml/cv/intervals.py#L18) | Converts an instant to UTC. |
+| [`cv.intervals.duration`](../../src/falak_ml/cv/intervals.py#L35) | Checks a time width. |
+| [`cv.intervals.wall_time`](../../src/falak_ml/cv/intervals.py#L52) | Measures elapsed wall time on a continuous UTC clock. |
+| [`cv.intervals.LabelIntervals`](../../src/falak_ml/cv/intervals.py#L68) | Original UTC instants and coordinates in a common elapsed-time clock. |
+| [`cv.intervals.labels`](../../src/falak_ml/cv/intervals.py#L84) | Validates label intervals and evaluates the clock once per instant. |
+| [`cv.intervals.Bands`](../../src/falak_ml/cv/intervals.py#L129) | Symmetric purge around tests and forward embargo from label ends. |
+| [`cv.intervals.IntervalSweepPurge`](../../src/falak_ml/cv/intervals.py#L151) | Indexes a union of test intervals for logarithmic-time overlap checks. |
+| [`cv.intervals.IntervalSweepPurge.verdict`](../../src/falak_ml/cv/intervals.py#L186) | Classifies a training interval. Purges take priority. |
 | [`cv.label_block_null.position_block_permutation`](../../src/falak_ml/cv/label_block_null.py#L14) | Assigns each target block a single source block. |
 | [`cv.label_block_null.daily_label_blocks`](../../src/falak_ml/cv/label_block_null.py#L60) | Partitions each series into runs of distinct observed UTC dates. |
 | [`cv.label_block_null.beyond_bar`](../../src/falak_ml/cv/label_block_null.py#L102) | Checks a null draw against an upper threshold for a spurious gain. |
@@ -116,18 +116,18 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | --- | --- |
 | [`comparison.PairedComparison`](../../src/falak_ml/comparison.py#L19) | Observation-weighted losses and a percentile interval for their gap. |
 | [`comparison.paired`](../../src/falak_ml/comparison.py#L198) | Estimates a paired loss gap by circular moving-block bootstrap. |
-| [`experiments.run`](../../src/falak_ml/experiments.py#L99) | Evaluates a fresh built-in model and saves a uniquely named record. |
-| [`experiments.read`](../../src/falak_ml/experiments.py#L192) | Reads a run record and checks its format and checksum. |
-| [`experiments.verify`](../../src/falak_ml/experiments.py#L225) | Refits every fold and requires an exact replay of a saved evaluation. |
-| [`experiments.compare`](../../src/falak_ml/experiments.py#L268) | Compares two saved evaluations without fitting any models. |
+| [`experiments.run`](../../src/falak_ml/experiments.py#L100) | Evaluates a fresh built-in model and saves a uniquely named record. |
+| [`experiments.read`](../../src/falak_ml/experiments.py#L193) | Reads a run record and checks its format and checksum. |
+| [`experiments.verify`](../../src/falak_ml/experiments.py#L226) | Refits every fold and requires an exact replay of a saved evaluation. |
+| [`experiments.compare`](../../src/falak_ml/experiments.py#L269) | Compares two saved evaluations without fitting any models. |
 | [`forecasting.DailySeries`](../../src/falak_ml/forecasting.py#L27) | Labeled forecasts ordered by decision time, then series identifier. |
 | [`forecasting.daily_series`](../../src/falak_ml/forecasting.py#L219) | Constructs labeled forecasts at midnight UTC using known lag values. |
 | [`leaderboard.Entry`](../../src/falak_ml/leaderboard.py#L15) | One candidate scored on held-out observations. |
 | [`leaderboard.evaluate`](../../src/falak_ml/leaderboard.py#L45) | Fits each estimator on the same expanding windows and ranks by loss. |
-| [`selection.Selection`](../../src/falak_ml/selection.py#L18) | Records the inner validation results for one decision to refit. |
-| [`selection.NestedResult`](../../src/falak_ml/selection.py#L39) | Separates outer test outcomes from the inner selection records. |
-| [`selection.nested_search`](../../src/falak_ml/selection.py#L104) | Evaluates a grid search with two levels of expanding time splits. |
-| [`selection.tune_and_refit`](../../src/falak_ml/selection.py#L185) | Repeats the selection rule and fits its winner on resolved history. |
+| [`selection.Selection`](../../src/falak_ml/selection.py#L19) | Records the inner validation results for one decision to refit. |
+| [`selection.NestedResult`](../../src/falak_ml/selection.py#L40) | Separates outer test outcomes from the inner selection records. |
+| [`selection.nested_search`](../../src/falak_ml/selection.py#L105) | Evaluates a grid search with two levels of expanding time splits. |
+| [`selection.tune_and_refit`](../../src/falak_ml/selection.py#L186) | Repeats the selection rule and fits its winner on resolved history. |
 | [`training.Prediction`](../../src/falak_ml/training.py#L27) | One held-out prediction. |
 | [`training.Evaluation`](../../src/falak_ml/training.py#L48) | Pooled results with equal weights for all test observations. |
 | [`training.split_folds`](../../src/falak_ml/training.py#L94) | Reconstructs the exact expanding windows used by evaluate. |

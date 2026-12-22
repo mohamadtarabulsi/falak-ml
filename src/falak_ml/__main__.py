@@ -172,8 +172,13 @@ def _load(
     return fitted
 
 
-def _write(stream: typing.TextIO, task: str, rows: abc.Iterable[tuple]) -> None:
-    writer = csv.writer(stream)
+def _write(
+    stream: typing.TextIO,
+    task: str,
+    rows: abc.Iterable[tuple],
+    newline: str = "\r\n",
+) -> None:
+    writer = csv.writer(stream, lineterminator=newline)
     writer.writerow(("row", "decision_time", _column(task)))
     writer.writerows(rows)
 
@@ -189,7 +194,8 @@ def _predict(args: argparse.Namespace) -> None:
         for index, time in enumerate(data.decision_times)
     )
     if not args.output:
-        _write(sys.stdout, fitted.task, rows)
+        # Windows turns each \n into \r\n on its way to the terminal.
+        _write(sys.stdout, fitted.task, rows, "\n")
         return
     with (
         _output.create_many(args.output) as pending,
@@ -322,7 +328,7 @@ def _run_module(module: str, args: argparse.Namespace) -> None:
         if error.name in ("pandas", "sklearn", "joblib"):
             raise ValueError(
                 "Install forecasting support with "
-                "python -m pip install 'falak-ml[forecast]'"
+                'python -m pip install "falak-ml[forecast]"'
             ) from error
         raise ValueError(str(error)) from error
 
@@ -333,6 +339,10 @@ def main() -> None:
     Raises:
         SystemExit: Missing dependencies, invalid arguments, data or files.
     """
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        # Windows saves printed text in an encoding that lacks most letters.
+        # Escape a name it can't write instead of failing after the training.
+        sys.stdout.reconfigure(errors="backslashreplace")
     parser = _arguments.build_parser(__doc__)
     args = parser.parse_args()
     if args.command is None:
@@ -346,7 +356,7 @@ def main() -> None:
     ):
         parser.error(
             "Install training support with "
-            "python -m pip install 'falak-ml[train]'"
+            'python -m pip install "falak-ml[train]"'
         )
     try:
         handlers = {

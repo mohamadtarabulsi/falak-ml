@@ -41,7 +41,7 @@ class FittedMultivariateClassification:
         return dict(self._models)
 
     @property
-    def classes(self) -> dict[str, tuple]:
+    def classes(self) -> dict[str, tuple[str | int, ...]]:
         """Returns the fixed vocabulary for each component."""
         return {name: model.classes for name, model in self._models}
 
@@ -250,7 +250,7 @@ def fit_multivariate_classification(
     horizon: int,
     lags: _Lags = (1, 2, 7),
     releases: _Releases = None,
-    **options,
+    **options: Any,
 ) -> FittedMultivariateClassification:
     """Fits conditional classifiers to a panel of jointly released vectors.
 
@@ -287,7 +287,7 @@ def backtest_multivariate_classification(
     step: int | None = None,
     lags: _Lags = (1, 2, 7),
     releases: _Releases = None,
-    **options,
+    **options: Any,
 ) -> dict[str, pd.DataFrame]:
     """Refits at each origin and returns backtest_class_paths tables by target.
 

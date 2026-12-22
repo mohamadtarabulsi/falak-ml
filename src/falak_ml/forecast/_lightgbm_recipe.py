@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: SUL-1.0
 """Training options of a user's LightGBM regressor as plain JSON values."""
 
-import importlib
 import math
 from typing import Any
 
 import numpy as np
+
+from falak_ml import _native
 
 NAME = "LGBMRegressor"
 _MODULE = "lightgbm.sklearn"
@@ -25,12 +26,7 @@ _EXTRA = frozenset(
 
 
 def _constructor() -> type:
-    try:
-        return getattr(importlib.import_module("lightgbm"), NAME)
-    except ImportError as error:
-        raise ImportError(
-            "Install lightgbm to load this predictor's LGBMRegressor"
-        ) from error
+    return getattr(_native.load("lightgbm"), NAME)
 
 
 def _scalar(value: Any) -> bool:

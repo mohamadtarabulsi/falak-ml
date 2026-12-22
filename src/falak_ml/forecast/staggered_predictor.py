@@ -6,11 +6,12 @@
 
 from collections import abc
 import copy
-from pathlib import Path
+import os
 
 import pandas as pd
 
 from falak_ml.forecast import _predictor_fit as fitting
+from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast import objects
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_validation as splits
@@ -304,7 +305,9 @@ class StaggeredPredictor:
         )
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Saves all fitted groups together using data-only member archives."""
         with objects.fallback(self, path, data_only):
             _staggered_archive.save(path, self._fitted, self._pool)
@@ -312,7 +315,12 @@ class StaggeredPredictor:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, checkpoints=(), trusted: bool = False
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        checkpoints: abc.Collection[Checkpoint] = (),
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> "StaggeredPredictor":
         """Restores predictors after checking ID routing and donor histories."""
         if objects.stored(path):

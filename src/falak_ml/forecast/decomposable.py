@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy import special
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
@@ -131,7 +132,7 @@ def _events(values: Array, size: int) -> Array:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Decomposable:
+class _Decomposable(ForecasterBase):
     """Fits independent calendar regressions using the same panel schedule."""
 
     changes: int | tuple[pd.Timestamp, ...]

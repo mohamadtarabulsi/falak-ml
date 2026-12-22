@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Forecasts nonnegative demand with zero runs and irregular arrivals."""
 
-from collections import abc
 import dataclasses
 import numbers
 from typing import Any
@@ -10,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 _DEFAULTS = {
@@ -121,7 +121,7 @@ class _Intermittent:
         return panel.keys.sort_index()
 
 
-def intermittent(method: str = "croston", **options: Any) -> abc.Callable:
+def intermittent(method: str = "croston", **options: Any) -> Forecaster:
     """Builds a per-period expected demand model for sparse, nonnegative sales.
 
     Args:

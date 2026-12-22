@@ -61,4 +61,4 @@ def test_a_missing_package_is_named_with_its_install_line(tmp_path):
     (tmp_path / "sales.csv").write_text("Date,Sales\n2026-01-01,1\n")
     result = _run("auto", "sales.csv", "--horizon", "1", folder=tmp_path)
     assert result.returncode == 2
-    assert "python -m pip install 'falak-ml[forecast]'" in result.stderr
+    assert 'python -m pip install "falak-ml[forecast]"' in result.stderr

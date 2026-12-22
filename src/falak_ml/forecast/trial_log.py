@@ -6,7 +6,7 @@ import contextlib
 import contextvars
 import decimal
 import json
-import pathlib
+import os
 from typing import Any
 
 import numpy as np
@@ -49,7 +49,7 @@ class TrialLog:
     can still forge it.
     """
 
-    def __init__(self, path: str | pathlib.Path):
+    def __init__(self, path: str | os.PathLike[str]):
         """Opens a log, creating the file if it doesn't exist.
 
         Args:
@@ -63,7 +63,7 @@ class TrialLog:
         self._tokens.append(_ACTIVE.set(self))
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: object) -> None:
         _ACTIVE.reset(self._tokens.pop())
 
     def _read(self):
@@ -208,7 +208,13 @@ def active() -> bool:
     return _ACTIVE.get() is not None
 
 
-def record(kind, models, data, rows, **options) -> None:
+def record(
+    kind: str,
+    models: abc.Mapping[str, Any],
+    data: Any,
+    rows: pd.DataFrame,
+    **options: Any,
+) -> None:
     """Adds one entry per model to the active log, if there is one.
 
     Args:

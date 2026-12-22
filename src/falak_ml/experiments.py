@@ -8,6 +8,7 @@ import json
 import os
 import pathlib
 import platform
+from typing import Any
 import uuid
 
 from falak_ml import _experiment_checks
@@ -189,7 +190,7 @@ def _unique(items: list[tuple[str, object]]) -> dict:
     return result
 
 
-def read(path: _Path) -> dict:
+def read(path: _Path) -> dict[str, Any]:
     """Reads a run record and checks its format and checksum.
 
     A checksum catches accidental edits. Anyone able to rewrite the record
@@ -265,7 +266,7 @@ def verify(path: _Path, data: dataset.Dataset) -> training.Evaluation:
     return result
 
 
-def compare(first: _Path, second: _Path) -> dict:
+def compare(first: _Path, second: _Path) -> dict[str, Any]:
     """Compares two saved evaluations without fitting any models.
 
     Args:

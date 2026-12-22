@@ -248,6 +248,10 @@ def test_unrepresentable_standard_error_has_no_inference():
         compare_losses(rows, reference="naive")
 
 
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).max == np.finfo(float).max,
+    reason="Long double is as short as double here",
+)
 def test_confidence_bounds_overflow_has_no_inference():
     rows = _history(8).assign(prediction=0.0)
     high = rows["origin"] < pd.Timestamp("2025-01-05")

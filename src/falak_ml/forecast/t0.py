@@ -9,8 +9,8 @@ import pathlib
 from typing import Any
 
 import numpy as np
-import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
@@ -85,7 +85,7 @@ def t0_quantiles(
     device: str = "cpu",
     batch_size: int = 16,
     joint: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Builds a T0 quantile forecaster with optional future covariates.
 
     Args:
@@ -121,7 +121,7 @@ def t0_model(
     device: str = "cpu",
     batch_size: int = 16,
     joint: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Uses the t0_quantiles options to forecast the median."""
     return _checkpoint_forecast.point(
         t0_quantiles(

@@ -3,7 +3,6 @@
 
 from collections import abc
 import copy
-import importlib
 from typing import Any
 
 import numpy as np
@@ -17,6 +16,8 @@ from sklearn import pipeline
 from sklearn import preprocessing
 from sklearn import svm
 
+from falak_ml import _native
+from falak_ml.forecast._types import Suggest
 from falak_ml.forecast.regression import regression
 
 _TREES = {
@@ -209,13 +210,7 @@ def _constructors(names: tuple[str, ...]) -> dict[str, type]:
     available = {}
     for name in names:
         if name in _BOOSTERS:
-            try:
-                module = importlib.import_module(name)
-            except ImportError as error:
-                raise ImportError(
-                    f"Install {name} to use the {name} search preset."
-                ) from error
-            available[name] = getattr(module, _BOOSTERS[name])
+            available[name] = getattr(_native.load(name), _BOOSTERS[name])
     return available
 
 
@@ -224,7 +219,7 @@ def search_preset(
     *,
     seed: int = 42,
     **regression_options: Any,
-) -> abc.Callable[[Any], abc.Callable]:
+) -> Suggest:
     """Creates an Optuna suggestion function for a single or mixed search.
 
     Args:

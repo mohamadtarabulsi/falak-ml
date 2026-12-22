@@ -4,12 +4,11 @@
 from collections import abc
 import json
 import math
-import os
 from pathlib import Path
-import tempfile
 
 import pandas as pd
 
+from falak_ml import _output
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast.calendar_lags import offset
 from falak_ml.forecast.time_features import _names
@@ -149,16 +148,8 @@ def save(path: str | Path, fitted, plan) -> None:
 
 def write_archive(path: str | Path, payload: bytes) -> None:
     """Atomically write a validated collection of one or more encoders."""
-    with tempfile.NamedTemporaryFile(
-        dir=Path(path).parent, delete=False
-    ) as stream:
-        temporary = Path(stream.name)
-        try:
-            stream.write(payload)
-            stream.close()
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+    with _output.replacing(path) as stream:
+        stream.write(payload)
 
 
 def load(path: str | Path, plan_type: abc.Callable) -> tuple:

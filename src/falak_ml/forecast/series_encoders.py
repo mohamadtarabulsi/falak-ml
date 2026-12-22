@@ -2,10 +2,10 @@
 """Fit future calendar features separately on each series' published history."""
 
 from __future__ import annotations
+import os
 
 from collections import abc
 import dataclasses
-from pathlib import Path
 from types import MappingProxyType
 
 import numpy as np
@@ -68,7 +68,7 @@ class SeriesEncoder(abc.Mapping[str, FittedEncoder]):
 
     _members: abc.Mapping[str, FittedEncoder] = dataclasses.field(repr=False)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not isinstance(self._members, abc.Mapping) or not self._members:
             raise ValueError("Expected at least one series encoder")
         members = dict(self._members)
@@ -98,14 +98,22 @@ class SeriesEncoder(abc.Mapping[str, FittedEncoder]):
         return next(iter(self.values())).columns
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Write built-in feature definitions and per-ID numeric state."""
         with objects.fallback(self, path, data_only):
             _series_encoder_archive.save(path, self)
 
     @classmethod
     @objects.reads
-    def load(cls, path: str | Path, *, trusted: bool = False) -> SeriesEncoder:
+    def load(
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
+    ) -> SeriesEncoder:
         """Restore an archive without executing user functions."""
         if objects.stored(path):
             return objects.restored(path, cls, trusted)

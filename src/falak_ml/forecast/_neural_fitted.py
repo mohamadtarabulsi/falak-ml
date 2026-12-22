@@ -6,10 +6,11 @@ from __future__ import annotations
 from collections import abc
 import dataclasses
 import os
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 import pandas as pd
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _joint_neural_data as datasets
 from falak_ml.forecast import _neural_windows as windows
 from falak_ml.forecast._neural_windows import backend as _backend
@@ -29,7 +30,9 @@ if TYPE_CHECKING:
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
-class FittedNeural(_neural_transfer.FineTuningMixin, windows.RollMixin):
+class FittedNeural(
+    _neural_transfer.FineTuningMixin, windows.RollMixin, ForecasterBase
+):
     """Frozen neural forecaster with a release boundary for backtesting.
 
     Attributes:
@@ -162,7 +165,7 @@ class FittedNeural(_neural_transfer.FineTuningMixin, windows.RollMixin):
 
     def prepare_network(
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
-    ) -> tuple:
+    ) -> tuple[Any, Any]:
         """Prepares the input panel and evaluation network for one origin."""
         if self.recipe.output_chunk_shift:
             raise ValueError("Use predict for a shifted neural model")
@@ -210,7 +213,9 @@ class FittedNeural(_neural_transfer.FineTuningMixin, windows.RollMixin):
         )
 
     @objects.writes
-    def save(self, path: str | os.PathLike, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Writes JSON metadata and numeric arrays to an NPZ file."""
         with objects.fallback(self, path, data_only):
             pooled.save(self, self._network, path, VERSION)

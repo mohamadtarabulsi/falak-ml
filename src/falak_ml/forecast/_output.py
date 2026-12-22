@@ -6,12 +6,13 @@ from collections import abc
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import Forecasters
 from falak_ml import _arrays
 from falak_ml.forecast import _validation
 from falak_ml.forecast import baselines
 from falak_ml.forecast import panel
 
-_Models = abc.Mapping[str, abc.Callable]
+_Models = Forecasters
 _KEYS = ["unique_id", "ds"]
 
 

@@ -70,7 +70,9 @@ def _calibrate(fitted, sampler, frame, splits, periods, origin, raw, block):
                 origin=origin,
                 calibration_origin=periods[stop],
                 context_end=periods[stop - 1],
-                horizon=np.tile(shift + np.arange(1, block + 1), len(actual)),
+                horizon=np.tile(
+                    shift + np.arange(1, block + 1, dtype=np.int64), len(actual)
+                ),
                 actual=actual.ravel(),
                 raw_median=np.median(draws, axis=-1).ravel(),
                 rank=ranks[-1].ravel(),

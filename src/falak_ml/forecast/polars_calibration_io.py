@@ -2,6 +2,7 @@
 """Persist calibrated numeric Polars forecasts and verify release evidence."""
 
 from __future__ import annotations
+import os
 
 from collections import abc
 import dataclasses
@@ -75,7 +76,7 @@ def describe_state(fitted: CalibratedPolars) -> dict:
     return data
 
 
-def save(fitted: CalibratedPolars, path: str | Path) -> None:
+def save(fitted: CalibratedPolars, path: str | os.PathLike[str]) -> None:
     """Store calibration metadata in the same file as the numeric parameters."""
     first = fitted._model._states[0]
     block, payload = polars_archive.pack(
@@ -262,7 +263,7 @@ def restore_state(data: dict, payload: bytes) -> CalibratedPolars:
     )
 
 
-def load(path: str | Path) -> CalibratedPolars:
+def load(path: str | os.PathLike[str]) -> CalibratedPolars:
     """Load saved model parameters and a release-checked calibration table."""
     engine = _library("polars")
     try:

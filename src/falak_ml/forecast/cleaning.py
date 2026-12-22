@@ -50,7 +50,7 @@ class CleanData:
     freq: str | int
     longest_gap: int
 
-    def __str__(self):
+    def __str__(self) -> str:
         lines = [
             f"{len(self.data):,} rows ready, {len(self.changes):,} changed or "
             f"removed, {len(self.findings):,} to look at"

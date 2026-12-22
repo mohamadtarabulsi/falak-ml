@@ -5,11 +5,11 @@
 # pylint: disable=protected-access
 
 import dataclasses
-import importlib
 from typing import Any
 
 import numpy as np
 
+from falak_ml import _native
 from falak_ml.forecast import _boosting_engines as engines
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import boosting
@@ -56,10 +56,7 @@ def _tree(
     train: engines.Rows, columns: engines.Columns, options: engines.Settings
 ) -> _Tree:
     """Creates a native booster using only the released training rows."""
-    try:
-        library = importlib.import_module(options.engine)
-    except ImportError as exc:
-        raise ImportError(f"Install {options.engine} for boosting") from exc
+    library = _native.load(options.engine)
     if options.engine == "catboost":
         # Continuing a one-tree CatBoost fit resets internal state. Train
         # once and evaluate the same ensemble at each prefix, including

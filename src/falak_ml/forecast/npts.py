@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 
@@ -43,7 +44,7 @@ def _distribution(
 
 def npts(
     *, period: int = 1, decay: float = 0.0, window: int | None = None
-) -> abc.Callable:
+) -> Forecaster:
     """Builds a nonparametric forecaster with an exact conditional mean.
 
     Args:
@@ -101,7 +102,7 @@ def npts_samples(
     num_samples: int = 1000,
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
-) -> abc.Callable:
+) -> Forecaster:
     """Builds a sampler with the same seasonal weighting as npts.
 
     Args:

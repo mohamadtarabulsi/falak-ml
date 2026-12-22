@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Extrapolates each series' recent drift with blockwise feedback."""
 
-from collections import abc
 import numbers
 
 import numpy as np
@@ -9,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _baseline_blocks
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 
@@ -38,7 +38,7 @@ def rolling_drift(
     block: int = 1,
     damping: float = 1.0,
     align_end: bool = False,
-) -> abc.Callable:
+) -> Forecaster:
     """Recomputes a recent trend at the start of each prediction block.
 
     Args:

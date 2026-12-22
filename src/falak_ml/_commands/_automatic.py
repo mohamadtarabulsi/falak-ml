@@ -4,6 +4,7 @@
 import argparse
 import importlib
 import json
+import os
 import pathlib
 from typing import Any
 
@@ -137,4 +138,5 @@ def finish(result: Any, folder: pathlib.Path) -> None:
     """Saves everything and prints the report."""
     report = importlib.import_module("falak_ml.forecast._auto_report")
     result.save(folder)
-    print(report.write(result, report.saved(result, f"{folder}/")))
+    inside = os.path.join(folder, "")
+    print(report.write(result, report.saved(result, inside)))

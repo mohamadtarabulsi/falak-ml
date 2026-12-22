@@ -12,6 +12,7 @@ import tempfile
 import numpy as np
 import pandas as pd
 
+from falak_ml import _output
 from falak_ml.forecast import _distributed_xgboost as xgb
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _tree_tables as trees
@@ -124,9 +125,9 @@ def _write(path, signature, models, replace):
     if size > _MAX_BYTES:
         raise ValueError("Ray checkpoint exceeds 128 MiB")
     digest = hashlib.sha256()
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        temp = stream.name
-        try:
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        staged = pathlib.Path(folder) / "rounds"
+        with staged.open("wb") as stream:
             header = _HEADER.pack(b"FRX1", signature, len(models))
             stream.write(header)
             digest.update(header)
@@ -140,13 +141,10 @@ def _write(path, signature, models, replace):
             stream.write(digest.digest())
             stream.flush()
             os.fsync(stream.fileno())
-            stream.close()
-            if replace:
-                os.replace(temp, path)
-            else:
-                os.link(temp, path)
-        finally:
-            pathlib.Path(temp).unlink(missing_ok=True)
+        if replace:
+            os.replace(staged, path)
+        else:
+            _output.publish(staged, path)
 
 
 @dataclasses.dataclass

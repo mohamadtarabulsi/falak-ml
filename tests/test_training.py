@@ -191,16 +191,17 @@ def test_invalid_classes() -> None:
         [[0.0], [1.0]],
         [np.inf, 1.0],
         [np.nan, 1.0],
-        [np.finfo(np.longdouble).max, np.longdouble(1)],
+        pytest.param(
+            [np.finfo(np.longdouble).max, np.longdouble(1)],
+            marks=pytest.mark.skipif(
+                np.finfo(np.longdouble).max == np.finfo(float).max,
+                reason="Long double is as short as double here",
+            ),
+        ),
     ],
 )
 def test_bad_regression(values: list, monkeypatch: pytest.MonkeyPatch) -> None:
     """Reject non-scalar outputs and values outside the float64 range."""
-    if (
-        isinstance(values[0], np.longdouble)
-        and np.finfo(np.longdouble).max == np.finfo(float).max
-    ):
-        pytest.skip("No extended-range floats on this platform")
     saved = training.refit(_history(), task="regression")
     monkeypatch.setattr(saved.model, "predict", lambda _: values)
     with pytest.raises(ValueError, match="predictions"):

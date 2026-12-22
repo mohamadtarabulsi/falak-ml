@@ -4,6 +4,7 @@
 import contextlib
 import http.server
 import json
+import os
 import socket
 import threading
 
@@ -17,6 +18,9 @@ _REQUEST_TIMEOUT = 30
 
 class Server(http.server.HTTPServer):
     """Serves one fitted model on the IPv4 loopback device."""
+
+    # On Windows this option lets a second server take over a used port.
+    allow_reuse_address = os.name == "posix"
 
     def __init__(self, fitted: FittedRegression, port: int = 8765):
         if not 0 <= port <= 65535:

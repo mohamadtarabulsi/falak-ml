@@ -7,7 +7,7 @@ from collections import abc
 import dataclasses
 import decimal
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 from falak_ml.forecast import (
     _polars_calendar,
@@ -21,7 +21,7 @@ from falak_ml.forecast.panel import _RESERVED
 if TYPE_CHECKING:
     import polars as pl
 
-    Source = pl.DataFrame | pl.LazyFrame | str | os.PathLike
+    Source: TypeAlias = pl.DataFrame | pl.LazyFrame | str | os.PathLike[str]
 
 _FORMATS = ("%Y-%m-%d", "%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S%.f", "%+")
 _ISO = (

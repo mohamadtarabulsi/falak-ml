@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _output
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast import runner
@@ -169,7 +170,7 @@ def _summarize(pairs: pd.DataFrame) -> pd.DataFrame:
 
 def explain(
     data: DataSource,
-    models: abc.Mapping[str, abc.Callable],
+    models: Forecasters,
     *,
     horizon: int,
     windows: int,

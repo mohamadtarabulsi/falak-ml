@@ -1,17 +1,16 @@
 # SPDX-License-Identifier: SUL-1.0
 """Default model lineup and seasonal persistence benchmark."""
 
-from collections import abc
-
 import pandas as pd
 from sklearn import ensemble
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast.calendar_lags import seasonal_period
 from falak_ml.forecast.regression import regression
 
 
-def seasonal(period: int = 7) -> abc.Callable:
+def seasonal(period: int = 7) -> Forecaster:
     """Repeats the last observed cycle independently for each series.
 
     Args:
@@ -45,7 +44,7 @@ def seasonal(period: int = 7) -> abc.Callable:
     return repeat
 
 
-def usual(freq: str, rows: int) -> dict[str, abc.Callable]:
+def usual(freq: str, rows: int) -> dict[str, Forecaster]:
     """Builds the default models for the usual season of a calendar.
 
     Args:
@@ -60,7 +59,7 @@ def usual(freq: str, rows: int) -> dict[str, abc.Callable]:
     return defaults(season if season <= max(7, rows // 2) else 7)
 
 
-def defaults(season: int = 7) -> dict[str, abc.Callable]:
+def defaults(season: int = 7) -> dict[str, Forecaster]:
     """Builds seasonal, ridge and randomized tree forecasts for one cycle.
 
     A season of 1 repeats the last value. The regressions then summarize the

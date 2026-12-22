@@ -140,6 +140,10 @@ def test_constant_groups_can_use_absolute_units():
     assert curve.fraction.tolist() == [1]
 
 
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).max == np.finfo(float).max,
+    reason="Long double is as short as double here",
+)
 def test_extreme_errors_are_never_counted_as_exact_predictions():
     maximum = np.finfo(float).max
     rows = _point().assign(

@@ -3,6 +3,7 @@
 
 import dataclasses
 
+import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _predictor_fit as fitting
@@ -53,11 +54,11 @@ class TrustReport:
         )
 
     @property
-    def passed(self) -> bool:
+    def passed(self) -> bool | np.bool_:
         """Whether no check failed and at least one ran."""
         return not self.failures and (self.table["status"] == checks.PASS).any()
 
-    def __str__(self):
+    def __str__(self) -> str:
         title = f"Trust report: {summary(self.table)}"
         return "\n".join([title, "", *lines(self.table)])
 

@@ -4,6 +4,7 @@
 from collections import abc
 import dataclasses
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -121,7 +122,7 @@ def _validate(
     interval: int | None,
     max_history: int | None,
     objective: _objective.Objective,
-    checkpoint_dir: str | Path | None,
+    checkpoint_dir: str | os.PathLike[str] | None,
 ) -> tuple[pd.DataFrame, tuple[str, ...]]:
     """Shares folds by default or checkpoints one candidate at a time."""
     if checkpoint_dir is None:
@@ -165,7 +166,7 @@ def tune_distributed_frame(
     metric: str = "mae",
     direction: bool = False,
     direction_penalty: float | None = None,
-    checkpoint_dir: str | Path | None = None,
+    checkpoint_dir: str | os.PathLike[str] | None = None,
 ) -> FrameTuningResult:
     """Ranks candidates on workers before fitting the winner on later folds.
 

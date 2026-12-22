@@ -88,7 +88,7 @@ def train(
     frame: pd.DataFrame,
     freq: str,
     *,
-    checkpoint: str | os.PathLike | None = None,
+    checkpoint: str | os.PathLike[str] | None = None,
     resume: bool = False,
     initial: nn.Module | None = None,
     trainable: tuple[str, ...] | None = None,

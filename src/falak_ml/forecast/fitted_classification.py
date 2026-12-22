@@ -56,7 +56,7 @@ class FittedClassification:
     _snapshot: paths.Snapshot
 
     @property
-    def classes(self) -> tuple:
+    def classes(self) -> tuple[str | int, ...]:
         """The vocabulary, including classes absent during fitting."""
         return self._snapshot.classes
 
@@ -124,7 +124,7 @@ class FittedClassification:
 
 @objects.reads
 def load_classification(
-    path: _Path, *, trusted: bool = False
+    path: _Path, *, trusted: bool = False, sha256: str | None = None
 ) -> FittedClassification:
     """Restores a classifier written by FittedClassification.save."""
     if objects.stored(path):
@@ -138,15 +138,15 @@ def fit_classification(
     classes: _Classes,
     horizon: int,
     freq: str = "D",
-    known: tuple[str, ...] = (),
+    known: abc.Sequence[str] = (),
     known_by_horizon: horizon_features.Selection | None = None,
-    static: tuple[str, ...] = (),
-    categorical: tuple[str, ...] = (),
-    categorical_known: tuple[str, ...] = (),
-    categorical_past: tuple[str, ...] = (),
-    past: tuple[str, ...] = (),
+    static: abc.Sequence[str] = (),
+    categorical: abc.Sequence[str] = (),
+    categorical_known: abc.Sequence[str] = (),
+    categorical_past: abc.Sequence[str] = (),
+    past: abc.Sequence[str] = (),
     sample_weight: str | None = None,
-    lags: tuple[int, ...] = (1, 2, 7),
+    lags: abc.Sequence[int] = (1, 2, 7),
     past_lags: _class_lags.LagMap | None = None,
     known_lags: _class_lags.LagMap | None = None,
     calendar: bool = True,
@@ -217,15 +217,15 @@ def backtest_class_paths(
     horizon: int,
     windows: int,
     freq: str = "D",
-    known: tuple[str, ...] = (),
+    known: abc.Sequence[str] = (),
     known_by_horizon: horizon_features.Selection | None = None,
-    static: tuple[str, ...] = (),
-    categorical: tuple[str, ...] = (),
-    categorical_known: tuple[str, ...] = (),
-    categorical_past: tuple[str, ...] = (),
-    past: tuple[str, ...] = (),
+    static: abc.Sequence[str] = (),
+    categorical: abc.Sequence[str] = (),
+    categorical_known: abc.Sequence[str] = (),
+    categorical_past: abc.Sequence[str] = (),
+    past: abc.Sequence[str] = (),
     sample_weight: str | None = None,
-    lags: tuple[int, ...] = (1, 2, 7),
+    lags: abc.Sequence[int] = (1, 2, 7),
     past_lags: _class_lags.LagMap | None = None,
     known_lags: _class_lags.LagMap | None = None,
     calendar: bool = True,

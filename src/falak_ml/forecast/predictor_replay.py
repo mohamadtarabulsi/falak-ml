@@ -243,7 +243,7 @@ def predictor_leaderboard(
     cutoffs: _origins.Cutoffs | None = None,
     sort_by: str | None = None,
     extra_info: bool = False,
-    extra_metrics: abc.Mapping[str, abc.Callable] | None = None,
+    extra_metrics: abc.Mapping[str, _row_loss.Loss] | None = None,
     ascending: bool | None = None,
 ) -> pd.DataFrame:
     """Compares original validation results and optional fresh replay scores.

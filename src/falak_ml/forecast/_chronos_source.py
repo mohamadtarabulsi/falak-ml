@@ -95,7 +95,7 @@ def dependencies() -> tuple[Any, Any]:
         torch = importlib.import_module("torch")
     except ImportError as error:
         raise ImportError(
-            "Install 'falak-ml[chronos]' to use Chronos."
+            'Install "falak-ml[chronos]" to use Chronos.'
         ) from error
     return provider, torch
 

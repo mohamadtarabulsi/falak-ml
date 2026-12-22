@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Learn a pooled covariate effect and forecast the remaining signal."""
 
-from collections import abc
 import dataclasses
 from typing import Any
 
@@ -19,6 +18,7 @@ from falak_ml.forecast import _output
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _shared
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast.regression import _checked
 
 _KEYS = ["unique_id", "ds"]
@@ -90,7 +90,7 @@ def _restore(
 class _Adjustment:
     """Clone and refit the pooled estimator for each outer training window."""
 
-    forecaster: abc.Callable
+    forecaster: Forecaster
     estimator: Any
     scale: bool
 
@@ -127,8 +127,8 @@ class _Adjustment:
 
 
 def adjust_covariates(
-    forecaster: abc.Callable, *, estimator: Any = None, scale: bool = True
-) -> abc.Callable:
+    forecaster: Forecaster, *, estimator: Any = None, scale: bool = True
+) -> Forecaster:
     """Forecast residuals after regressing on known and static inputs.
 
     Args:

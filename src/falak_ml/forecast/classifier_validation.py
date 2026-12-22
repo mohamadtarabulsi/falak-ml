@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: SUL-1.0
 """Chronological, release-aware validation for probability classifiers."""
 
+from collections import abc
 import dataclasses
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -68,7 +70,7 @@ def validated_classifier(
     return Validated(estimator, length, patience)
 
 
-def unwrap(recipe):
+def unwrap(recipe: Any) -> Any:
     """Returns the estimator template for capability checks and reporting."""
     return recipe.estimator if isinstance(recipe, Validated) else recipe
 
@@ -94,7 +96,7 @@ def _catboost(model) -> bool:
     )
 
 
-def supported(model) -> bool:
+def supported(model: object) -> bool:
     """Recognizes cloneable classifiers with class probabilities."""
     return callable(getattr(model, "predict_proba", None)) and (
         _catboost(model)
@@ -103,12 +105,16 @@ def supported(model) -> bool:
     )
 
 
-def native_categories(model) -> bool:
+def native_categories(model: object) -> bool:
     """Checks for classifiers with native nominal feature support."""
     return _lightgbm(model) or _catboost(model)
 
 
-def matrix(model, values: np.ndarray, columns=None):
+def matrix(
+    model: object,
+    values: np.ndarray,
+    columns: abc.Mapping[int, tuple[np.ndarray, int]] | None = None,
+) -> np.ndarray | pd.DataFrame:
     """Keeps native feature types consistent across fit and prediction."""
     if _lightgbm(model) or columns:
         keys = [f"feature_{i}" for i in range(values.shape[1])]
@@ -123,7 +129,9 @@ def matrix(model, values: np.ndarray, columns=None):
     return values.copy()
 
 
-def categorical_options(model, features) -> dict:
+def categorical_options(
+    model: object, features: np.ndarray | pd.DataFrame
+) -> dict[str, list[str]]:
     """Declares integer-coded nominal fields to CatBoost explicitly."""
     if _catboost(model) and isinstance(features, pd.DataFrame):
         return {"cat_features": list(features.select_dtypes("integer").columns)}
@@ -136,7 +144,7 @@ class Split:
 
     train: np.ndarray
     valid: np.ndarray
-    report: dict
+    report: dict[str, Any]
 
 
 def split(
@@ -181,7 +189,7 @@ def options(
     x_val: np.ndarray | pd.DataFrame,
     y_val: np.ndarray,
     weights: np.ndarray | None,
-) -> dict:
+) -> dict[str, Any]:
     """Routes holdout data without silently dropping validation weights."""
     if _catboost(model):
         if weights is None:
@@ -232,7 +240,7 @@ def options(
     return params
 
 
-def report(heads: tuple) -> pd.DataFrame:
+def report(heads: tuple[Any, ...]) -> pd.DataFrame:
     """Summarizes training and held-out rows for each validated classifier."""
     rows = []
     for lead, head in enumerate(heads, 1):

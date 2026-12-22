@@ -4,7 +4,7 @@
 from collections import abc
 import copy
 import dataclasses
-from pathlib import Path
+import os
 from typing import Any
 
 import numpy as np
@@ -18,6 +18,8 @@ from falak_ml.forecast import _portfolio_presets
 from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _predictor_minimum as minimum
+from falak_ml.forecast import _types
+from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast import objects
 from falak_ml.forecast import _predictor_plan as plan
 from falak_ml.forecast import _predictor_presets as presets
@@ -54,7 +56,9 @@ class PredictorTuningResult:
     search: _budget.SearchReport | None
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Saves the winning predictor, trial evidence and sampled settings."""
         with objects.fallback(self, path, data_only):
             _portfolio_io.save(path, self, tuned=True)
@@ -62,7 +66,12 @@ class PredictorTuningResult:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, checkpoints=(), trusted: bool = False
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        checkpoints: abc.Collection[Checkpoint] = (),
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> "PredictorTuningResult":
         """Restores the fitted winner and the complete trial leaderboard."""
         if objects.stored(path):
@@ -98,7 +107,7 @@ def tune_predictor(
     data: DataSource,
     predictor: Predictor,
     *,
-    suggest: abc.Callable | None = None,
+    suggest: _types.Suggest | None = None,
     preset: str | None = None,
     exclude: abc.Sequence[str] = (),
     trials: int = 10,
@@ -112,8 +121,8 @@ def tune_predictor(
     patience: int | None = None,
     time_limit: float | None = None,
     on_error: str = "raise",
-    sampler_factory: abc.Callable | None = None,
-    on_trial: abc.Callable | None = None,
+    sampler_factory: _types.SamplerFactory | None = None,
+    on_trial: _types.OnTrial | None = None,
     storage: Any = None,
     study_name: str | None = None,
     resume: bool = False,

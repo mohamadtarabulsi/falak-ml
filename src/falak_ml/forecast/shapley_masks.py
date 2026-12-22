@@ -17,13 +17,13 @@ class Group:
 
     name: str
     domain: str
-    members: tuple
+    members: tuple[int, ...] | tuple[str, ...]
 
 
 def groups(
-    lag_groups: abc.Mapping | None,
-    feature_groups: abc.Mapping | None,
-    future_groups: abc.Mapping | None,
+    lag_groups: abc.Mapping[str, abc.Sequence[int]] | None,
+    feature_groups: abc.Mapping[str, abc.Sequence[str]] | None,
+    future_groups: abc.Mapping[str, abc.Sequence[str]] | None,
     known: tuple[str, ...],
 ) -> list[Group]:
     """Checks that each input cell belongs to at most one group."""

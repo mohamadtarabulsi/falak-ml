@@ -17,6 +17,7 @@ from falak_ml.forecast import _seasonal_search
 from falak_ml.forecast import _tuning_loss
 from falak_ml.forecast import _tuning_study
 from falak_ml.forecast import _tuning_trials
+from falak_ml.forecast import _types
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast.data import DataSource
@@ -44,7 +45,7 @@ class TuningResult:
     """
 
     best_model: str
-    best: dict[str, abc.Callable]
+    best: dict[str, _types.Forecaster]
     cutoff: pd.Timestamp
     validation: pd.DataFrame
     holdout: pd.DataFrame
@@ -61,10 +62,10 @@ class TuningResult:
         return self.parameters.get(self.best_model, {}).copy()
 
 
-class _Grid(dict[str, abc.Callable]):
+class _Grid(dict[str, _types.Forecaster]):
     """Remembers each configuration while its original model is in the grid."""
 
-    def __init__(self, factory: abc.Callable, parameters: _Parameters):
+    def __init__(self, factory: _types.Factory, parameters: _Parameters):
         super().__init__(
             (name, factory(**options)) for name, options in parameters.items()
         )
@@ -80,8 +81,8 @@ class _Grid(dict[str, abc.Callable]):
 
 
 def grid(
-    factory: abc.Callable, **parameters: abc.Sequence[Any]
-) -> dict[str, abc.Callable]:
+    factory: _types.Factory, **parameters: abc.Sequence[Any]
+) -> dict[str, _types.Forecaster]:
     """Builds a named model for each combination of factory arguments.
 
     Args:
@@ -114,7 +115,7 @@ def _search(
     sampler_factory=None,
     on_trial=None,
     persistence=None,
-) -> tuple[pd.DataFrame, dict[str, abc.Callable], _Parameters]:
+) -> tuple[pd.DataFrame, dict[str, _types.Forecaster], _Parameters]:
     """Feeds one released validation score per trial to a seeded sampler."""
     sampler = _tuning_trials.open_sampler(
         suggest,
@@ -187,7 +188,7 @@ def _check_loss(loss: Any, objective: _objective.Objective) -> None:
 
 def tune(
     data: DataSource,
-    models: abc.Mapping[str, abc.Callable] | None = None,
+    models: _types.Forecasters | None = None,
     *,
     horizon: int,
     windows: int,
@@ -202,13 +203,13 @@ def tune(
     horizon_weight: abc.Sequence[float] | None = None,
     time_limit: float | None = None,
     patience: int | None = None,
-    suggest: abc.Callable[[Any], abc.Callable] | None = None,
+    suggest: _types.Suggest | None = None,
     trials: int = 10,
     seed: int = 0,
     on_error: str = "raise",
-    loss: abc.Callable | None = None,
-    sampler_factory: abc.Callable | None = None,
-    on_trial: abc.Callable | None = None,
+    loss: abc.Callable[..., Any] | None = None,
+    sampler_factory: _types.SamplerFactory | None = None,
+    on_trial: _types.OnTrial | None = None,
     storage: Any = None,
     study_name: str | None = None,
     resume: bool = False,

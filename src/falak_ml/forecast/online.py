@@ -203,7 +203,9 @@ class OnlineForecaster:
         ).to_frame(index=False)
         return grid.assign(
             origin=self.origin,
-            horizon=np.tile(np.arange(1, horizon + 1), len(self._ids)),
+            horizon=np.tile(
+                np.arange(1, horizon + 1, dtype=np.int64), len(self._ids)
+            ),
             reference=np.repeat(self._fit.tail[:, -1], horizon),
             train_end=self._train_end,
             n_train=self._count,

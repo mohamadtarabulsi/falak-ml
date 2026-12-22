@@ -8,6 +8,7 @@ import copy
 import dataclasses
 from typing import Any, TYPE_CHECKING
 
+from falak_ml.forecast import _types
 from falak_ml.forecast import (
     _polars_categories,
     _polars_categories_cal,
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
     from falak_ml.forecast.polars_fitted import PolarsFitted
 
 _Settings = abc.Mapping[str, abc.Mapping[str, Any]]
+_Suggest = abc.Callable[[Any], Any]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -72,7 +74,7 @@ class PolarsTuningResult:
         init=False, repr=False
     )
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         # Pin holdout errors to the original origin even after fitted.update().
         snapshot = copy.copy(self.fitted)
         if isinstance(snapshot, CategoricalPolars):
@@ -195,12 +197,12 @@ def tune_polars(
     max_categories: int = 64,
     time_limit: float | None = None,
     patience: int | None = None,
-    loss: abc.Callable | None = None,
-    suggest: abc.Callable | abc.Mapping[str, abc.Callable] | None = None,
+    loss: abc.Callable[..., Any] | None = None,
+    suggest: _Suggest | abc.Mapping[str, _Suggest] | None = None,
     trials: int = 10,
     seed: int = 0,
-    sampler_factory: abc.Callable | None = None,
-    on_trial: abc.Callable | None = None,
+    sampler_factory: _types.SamplerFactory | None = None,
+    on_trial: _types.OnTrial | None = None,
     storage: Any = None,
     study_name: str | None = None,
     resume: bool = False,

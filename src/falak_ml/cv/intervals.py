@@ -9,7 +9,8 @@ import datetime
 from falak_ml.cv import disjoint
 
 Clock = abc.Callable[[datetime.datetime], datetime.timedelta]
-Times = abc.Sequence[datetime.datetime]
+# Lists, arrays and columns of a table, but not a one-time iterator.
+Times = abc.Collection[datetime.datetime]
 Axis = tuple[datetime.timedelta, ...]
 ZERO = datetime.timedelta()
 

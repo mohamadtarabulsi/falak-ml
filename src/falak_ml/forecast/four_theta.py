@@ -4,13 +4,13 @@
 # Changes include log-space blending and release checks.
 """Local generalized Theta forecasts with linear or exponential trend."""
 
-from collections import abc
 import math
 import numbers
 
 import numpy as np
 from scipy import optimize, signal
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast.seasonality import check_seasonality
 from falak_ml.forecast.smoothing import _local
@@ -191,7 +191,7 @@ def four_theta(
     trend: str = "linear",
     normalize: bool = True,
     alpha: float | None = None,
-) -> abc.Callable:
+) -> Forecaster:
     """Builds a generalized four Theta model for each released series.
 
     Args:

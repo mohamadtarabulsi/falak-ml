@@ -2,6 +2,7 @@
 """Per-class diagnostics on historical categorical forecasts."""
 
 from collections import abc
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -59,8 +60,8 @@ def confusion_matrix(
 
 
 def class_rows(
-    labels: tuple, truth: np.ndarray, predicted: np.ndarray
-) -> abc.Iterator[dict]:
+    labels: tuple[str | int, ...], truth: np.ndarray, predicted: np.ndarray
+) -> abc.Iterator[dict[str, Any]]:
     """Yields per-class metrics for one validated forecast group."""
     hits = np.bincount(truth[truth == predicted], minlength=len(labels))
     support = np.bincount(truth, minlength=len(labels))
@@ -83,8 +84,8 @@ def class_rows(
 
 
 def pair_rows(
-    labels: tuple, truth: np.ndarray, predicted: np.ndarray
-) -> abc.Iterator[dict]:
+    labels: tuple[str | int, ...], truth: np.ndarray, predicted: np.ndarray
+) -> abc.Iterator[dict[str, Any]]:
     """Yields confusion counts for one validated forecast group."""
     size = len(labels)
     counts = np.bincount(truth * size + predicted, minlength=size * size)

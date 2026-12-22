@@ -10,8 +10,10 @@ import dataclasses
 
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast.anomalies import _Cutoff
 from falak_ml.forecast.data import DataSource
+from falak_ml.forecast.filtering import FilterResult
 from falak_ml.forecast.monitor import (
     AnomalyMonitor,
     AnomalyScorer,
@@ -94,8 +96,8 @@ def fit_anomaly_suite(
     scorers: abc.Mapping[str, AnomalyScorer],
     *,
     as_of: _Cutoff,
-    model: abc.Callable | None = None,
-    filter_fn: abc.Callable | None = None,
+    model: Forecaster | None = None,
+    filter_fn: abc.Callable[[pd.DataFrame], FilterResult] | None = None,
     windows: int = 50,
     calibration: int = 20,
     horizon: int = 1,

@@ -4,29 +4,18 @@
 from collections import abc
 import os
 import pathlib
-from typing import Any, TYPE_CHECKING, TypeAlias
+from typing import Any, TypeAlias
 
 import pandas as pd
 
 from falak_ml.forecast import _remote
 from falak_ml.forecast import _tables
+from falak_ml.forecast import _types
 from falak_ml.forecast._tables import library as _library
 
-if TYPE_CHECKING:
-    import polars
-    import pyarrow
-
-    DataSource: TypeAlias = (
-        pd.DataFrame
-        | str
-        | os.PathLike
-        | polars.DataFrame
-        | polars.LazyFrame
-        | pyarrow.Table
-        | pyarrow.RecordBatch
-    )
-else:
-    DataSource = object
+DataSource: TypeAlias = (
+    pd.DataFrame | _types.Path | _types.ArrowTable | _types.LazyTable
+)
 
 
 def _load(data: DataSource, sheet: str | int) -> pd.DataFrame:
@@ -98,7 +87,7 @@ def read_query(
     query: str,
     connection: Any,
     *,
-    params: abc.Mapping | abc.Sequence | None = None,
+    params: abc.Mapping[str, Any] | abc.Sequence[Any] | None = None,
     columns: abc.Mapping[str, str] | None = None,
 ) -> pd.DataFrame:
     """Fetches a result set from an open database connection.

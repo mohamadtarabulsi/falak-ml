@@ -2,12 +2,11 @@
 """Portable static encoder records, one row per training series."""
 
 import json
-import os
 from pathlib import Path
-import tempfile
 
 import pandas as pd
 
+from falak_ml import _output
 from falak_ml.forecast.panel import _timestamps
 
 _FORMAT = "falak-static-1"
@@ -36,16 +35,8 @@ def save(
         "attributes": rows.to_dict(orient="list"),
     }
     payload = json.dumps(config, allow_nan=False).encode("utf-8")
-    with tempfile.NamedTemporaryFile(
-        dir=Path(path).parent, delete=False
-    ) as stream:
-        temp = Path(stream.name)
-        try:
-            stream.write(payload)
-            stream.close()
-            os.replace(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
+    with _output.replacing(path) as stream:
+        stream.write(payload)
 
 
 def _unique(pairs: list) -> dict:

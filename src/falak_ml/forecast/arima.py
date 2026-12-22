@@ -11,6 +11,7 @@ from scipy import signal
 
 from falak_ml.forecast import _local_windows
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 Array = features.Array
@@ -224,7 +225,7 @@ def _states(
 
 def _builder(
     candidates: tuple[_Specification, ...], validation: int, max_iter: int
-) -> abc.Callable:
+) -> Forecaster:
     """Builds a fresh set of per-series fits at each outer forecast origin."""
     max_iter = _validation.positive(max_iter, "max_iter")
 
@@ -251,7 +252,7 @@ def arima(
     seasonal_order: Season = (0, 0, 0, 0),
     constant: bool | None = None,
     max_iter: int = 100,
-) -> abc.Callable:
+) -> Forecaster:
     """Fits a separate multiplicative seasonal ARIMA to each series.
 
     Args:
@@ -285,7 +286,7 @@ def auto_arima(
     period: int | None = None,
     validation: int = 7,
     max_iter: int = 60,
-) -> abc.Callable:
+) -> Forecaster:
     """Selects a parsimonious ARIMA by historical multi-step absolute error.
 
     Args:

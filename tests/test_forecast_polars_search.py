@@ -155,8 +155,10 @@ def test_disk_study_replays_incumbent_without_duplicate_draw(tmp_path):
     assert other.parameters["trial-1"] == result.best_params
     assert len(events) == 1 and events[0][0] == "trial-2"
     assert other.holdout["loss"].item() > 900
-    study = optuna.load_study(storage=storage, study_name="daily")
+    database = optuna.storages.RDBStorage(storage)
+    study = optuna.load_study(storage=database, study_name="daily")
     assert len(study.trials) == 3
+    database.engine.dispose()
     with pytest.raises(ValueError, match="incompatible"):
         forecast.tune_polars(
             fresh.with_columns(y=pl.col("y") + 1), resume=True, **config

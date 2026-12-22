@@ -8,6 +8,7 @@ import numbers
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
@@ -38,7 +39,7 @@ def _hazards(events: np.ndarray, length: int, shrinkage: float) -> np.ndarray:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Sampler:
+class _Sampler(ForecasterBase):
     """Fits separate occurrence and positive-size models for each item."""
 
     num_samples: int

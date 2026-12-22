@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 from sklearn import base, ensemble
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._validation import positive
@@ -86,7 +87,7 @@ def _batch(
 
 
 @dataclasses.dataclass(frozen=True)
-class _MaskedTabular:
+class _MaskedTabular(ForecasterBase):
     """Forecasts every requested lead from one common published history."""
 
     estimator: Any

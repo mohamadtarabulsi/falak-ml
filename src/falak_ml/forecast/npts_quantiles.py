@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast.kernel_npts import _fields
 from falak_ml.forecast.kernel_npts import _Settings
@@ -67,7 +68,7 @@ def _seasonal_steps(panel: features.Panel, settings: tuple):
 
 def _forecaster(
     quantiles: abc.Sequence[float], settings: tuple | _Settings
-) -> abc.Callable:
+) -> Forecaster:
     """Build a deterministic quantile forecaster over a fixed support."""
     levels = _validation.levels(quantiles)
     if levels is None:
@@ -113,7 +114,7 @@ def npts_quantiles(
     decay: float = 0.0,
     window: int | None = None,
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
-) -> abc.Callable:
+) -> Forecaster:
     """Compute seasonal NPTS quantiles without Monte Carlo sampling.
 
     Args:
@@ -138,7 +139,7 @@ def kernel_npts_quantiles(
     decay: float = 0.0,
     window: int | None = None,
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
-) -> abc.Callable:
+) -> Forecaster:
     """Compute discrete NPTS quantiles with known inputs and date similarity.
 
     Args:

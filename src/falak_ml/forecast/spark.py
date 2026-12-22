@@ -9,11 +9,12 @@ import pandas as pd
 
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _output
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast import runner
 
-_Models = abc.Mapping[str, abc.Callable]
+_Models = Forecasters
 _BASE = (
     "unique_id STRING, ds TIMESTAMP_NTZ, reference DOUBLE, "
     "origin TIMESTAMP_NTZ, horizon BIGINT, train_end TIMESTAMP_NTZ, "
@@ -247,7 +248,7 @@ def spark_backtest(
     *,
     horizon: int,
     windows: int,
-    **kwargs,
+    **kwargs: Any,
 ) -> Any:
     """Fits and scores historical forecasts within each Spark series.
 
@@ -275,7 +276,7 @@ def spark_run(
     windows: int,
     ensemble: bool = True,
     select: bool = True,
-    **kwargs,
+    **kwargs: Any,
 ) -> Any:
     """Evaluates and forecasts each series in one distributed operation.
 

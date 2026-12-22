@@ -1,16 +1,15 @@
 # SPDX-License-Identifier: SUL-1.0
 """Direct conditional quantile forecasts from neural recipes or weights."""
 
-from collections import abc
-
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast.neural import FittedNeural
 from falak_ml.forecast.neural import _Neural
 from falak_ml.forecast.neural import _backend
 
 
-def neural_quantiles(model: _Neural | FittedNeural) -> abc.Callable:
+def neural_quantiles(model: _Neural | FittedNeural) -> Forecaster:
     """Exposes trained quantiles to probabilistic without path simulation.
 
     Args:

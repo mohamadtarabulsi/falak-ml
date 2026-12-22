@@ -160,7 +160,7 @@ def _restore(
 
 @objects.reads
 def load(
-    path: str | Path, *, trusted: bool = False
+    path: str | Path, *, trusted: bool = False, sha256: str | None = None
 ) -> _polars_ensemble.PolarsEnsemble | CategoricalEnsemble:
     """Restore a saved Polars ensemble for prediction or further updates."""
     if objects.stored(path):

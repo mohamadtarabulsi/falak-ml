@@ -62,7 +62,10 @@ def _delimited(stream: TextIO, usual: str) -> pd.DataFrame:
     try:
         columns = next(rows, [])
         records = []
-        for row in filter(None, rows):
+        for row in rows:
+            # A blank line could only be a missing value in a single column.
+            if not row and len(columns) > 1:
+                continue
             if len(row) != len(columns):
                 raise ValueError(f"Wrong field count on line {rows.line_num}")
             records.append(row)

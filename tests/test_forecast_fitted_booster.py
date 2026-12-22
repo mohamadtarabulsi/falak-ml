@@ -9,7 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from falak_ml.forecast import _boosted_archive, _boosted_outputs
+from falak_ml import _native
+from falak_ml.forecast import _boosted_archive
 from falak_ml.forecast import _boosted_trees
 from falak_ml.forecast._boosted_schema import Schema
 from falak_ml.forecast.boosted_distribution import (
@@ -67,7 +68,7 @@ def test_native_parity_and_reuse(engine, kind, horizon, tmp_path, monkeypatch):
     model = recipe.fit(history, horizon=horizon)
     missing = mock.Mock()
     missing.import_module.side_effect = ImportError("engine missing")
-    monkeypatch.setattr(_boosted_outputs, "importlib", missing)
+    monkeypatch.setattr(_native, "importlib", missing)
     path = tmp_path / "forecast.json"
     model.save(path)
     restored = FittedBooster.load(path)
@@ -209,7 +210,7 @@ def test_scaled_files_need_valid_levels(tmp_path, units):
 def test_no_engine_for_fit(monkeypatch):
     missing = mock.Mock()
     missing.import_module.side_effect = ImportError("engine missing")
-    monkeypatch.setattr(_boosted_outputs, "importlib", missing)
+    monkeypatch.setattr(_native, "importlib", missing)
     history, _ = _panel()
     with pytest.raises(ImportError):
         boosted_joint().fit(history, horizon=1)

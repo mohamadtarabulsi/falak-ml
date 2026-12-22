@@ -51,10 +51,10 @@ class AutoResult:
     notes: tuple[str, ...]
     prepared: engine.Prepared = dataclasses.field(repr=False)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return _auto_report.write(self)
 
-    def save(self, folder: str | os.PathLike) -> pathlib.Path:
+    def save(self, folder: str | os.PathLike[str]) -> pathlib.Path:
         """Writes the forecast, report, settings, changes and models.
 
         Args:
@@ -204,7 +204,7 @@ def _choose(
 
 def advanced(
     data: DataSource,
-    settings: Settings | abc.Mapping[str, Any] | str | os.PathLike,
+    settings: Settings | abc.Mapping[str, Any] | str | os.PathLike[str],
     *,
     progress: bool = True,
     **change: Any,

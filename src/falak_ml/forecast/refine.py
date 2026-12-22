@@ -6,6 +6,7 @@ import dataclasses
 import functools
 import importlib
 import json
+import os
 import pathlib
 import shutil
 import tempfile
@@ -13,6 +14,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import _checkpoint_windows
@@ -297,10 +299,10 @@ finetune_toto1 = _trainer("toto1")
 
 
 def _predictor(
-    path: str | pathlib.Path,
+    path: str | os.PathLike[str],
     device: str,
     options: dict[str, Any] | None,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Restores a native forecaster and guards each reuse at its own origin."""
     path = pathlib.Path(path).resolve()
     metadata = _refine_records.read(path, _SOURCES)
@@ -326,20 +328,20 @@ def _predictor(
 
 
 def finetuned_model(
-    path: str | pathlib.Path, *, device: str = "cpu"
-) -> abc.Callable[..., pd.DataFrame]:
+    path: str | os.PathLike[str], *, device: str = "cpu"
+) -> Forecaster:
     """Restores a guarded point forecaster from a fitted provider directory."""
     return _predictor(path, device, None)
 
 
 def finetuned_quantiles(
-    path: str | pathlib.Path,
+    path: str | os.PathLike[str],
     *,
     quantiles: abc.Sequence[float] = (0.1, 0.5, 0.9),
     device: str = "cpu",
     num_samples: int = 100,
     seed: int = 0,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Restores quantiles. Only Toto 1 uses num_samples and seed."""
     if quantiles is None:
         raise ValueError("Specify at least one quantile.")

@@ -6,6 +6,7 @@ import dataclasses
 import decimal
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 
 from falak_ml.forecast import _validation
@@ -14,7 +15,7 @@ from falak_ml.forecast import trial_log
 _KEYS = ["unique_id", "ds"]
 _ROWS = {"unique_id", "origin", "horizon", "model", "prediction", "reference"}
 Cost = float | abc.Mapping[str, float]
-Signal = abc.Callable[[pd.DataFrame], abc.Sequence[float]]
+Signal = abc.Callable[[pd.DataFrame], npt.ArrayLike]
 
 
 @dataclasses.dataclass(frozen=True, eq=False)

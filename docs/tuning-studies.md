@@ -21,7 +21,8 @@ data = pd.DataFrame({
 })
 search = forecast.auto_search("ridge", differences=False, sampler="tpe")
 
-with TemporaryDirectory() as folder:
+# Optuna still holds the file at the end, and Windows can't delete it then.
+with TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     storage = f"sqlite:///{Path(folder) / 'search.db'}"
     options = dict(
         horizon=2, windows=2, holdout=2, trials=2, suggest=search,

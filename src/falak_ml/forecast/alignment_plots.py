@@ -5,6 +5,8 @@
 # and a companion view of the entire alignment path.
 """Inspect matched values and timing shifts in a dynamic time warp."""
 
+from typing import Any
+
 import numpy as np
 
 from falak_ml.forecast import _diagnostic_inputs as inputs
@@ -26,7 +28,7 @@ def _trace(values, component):
 
 def plot_alignment(
     alignment: Alignment, *, component: int = 0, max_links: int = 60
-):
+) -> Any:
     """Plots two series, their matched rows and the full positional path.
 
     Args:

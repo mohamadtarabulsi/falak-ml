@@ -4,8 +4,9 @@
 from collections import abc
 import contextlib
 import dataclasses
-from pathlib import Path
+import os
 import types
+from typing import Self
 
 import pandas as pd
 
@@ -17,6 +18,7 @@ from falak_ml.forecast import _predictor_reports
 from falak_ml.forecast import _predictor_summary as summary
 from falak_ml.forecast import _predictor_transfer as transfer
 from falak_ml.forecast import _short_series
+from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast.panel import _calendar
 
 _Selection = str | abc.Sequence[str] | None
@@ -104,7 +106,12 @@ class PredictorStore(_predictor_reports.Reports):
     and check every member before serving forecasts.
     """
 
-    def __init__(self, path: str | Path, *, checkpoints=()):
+    def __init__(
+        self,
+        path: str | os.PathLike[str],
+        *,
+        checkpoints: abc.Collection[Checkpoint] = (),
+    ):
         """Opens an existing archive with optional local checkpoints."""
         with contextlib.ExitStack() as stack, archive.checked():
             bundle = stack.enter_context(archive.open_bundle(path))
@@ -119,11 +126,13 @@ class PredictorStore(_predictor_reports.Reports):
             )
             self._stack = stack.pop_all()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         self._ensure_open()
         return self
 
-    def __exit__(self, exc_type, exc_value, traceback):
+    def __exit__(
+        self, exc_type: object, exc_value: object, traceback: object
+    ) -> None:
         self.close()
 
     def close(self) -> None:

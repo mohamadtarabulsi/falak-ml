@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
@@ -24,7 +25,7 @@ _KEYS = ["unique_id", "ds"]
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
-class FittedStatsForecast:
+class FittedStatsForecast(ForecasterBase):
     """Holds independent local fits from fit_statsforecast().
 
     A run can reuse this object from its first fit origin onward. Later

@@ -2,12 +2,14 @@
 """Blockwise recursive aggregates of recently released targets."""
 
 from collections import abc
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _baseline_blocks
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 _REDUCERS = {
@@ -46,10 +48,10 @@ def _reduce(values: np.ndarray, reducer: str | abc.Callable) -> np.ndarray:
 def aggregate_baseline(
     window: int = 7,
     *,
-    reducer: str | abc.Callable = "mean",
+    reducer: str | abc.Callable[[np.ndarray], Any] = "mean",
     block: int = 1,
     align_end: bool = False,
-) -> abc.Callable:
+) -> Forecaster:
     """Repeats a trailing statistic over each successive prediction block.
 
     Args:

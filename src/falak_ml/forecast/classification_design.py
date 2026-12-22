@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -48,8 +49,8 @@ def _models(models: abc.Mapping | None) -> dict:
 class Spec:
     """Holds the fixed output vocabulary and design shared across origins."""
 
-    classes: tuple
-    models: dict
+    classes: tuple[str | int, ...]
+    models: dict[str, base.BaseEstimator | cv.Validated]
     lags: tuple[int, ...]
     calendar: bool
     sample_weight: str | None
@@ -57,7 +58,13 @@ class Spec:
 
     @classmethod
     def make(
-        cls, classes, models, lags, calendar, sample_weight, covariates
+        cls,
+        classes: abc.Sequence[str | int],
+        models: abc.Mapping[str, base.BaseEstimator | cv.Validated] | None,
+        lags: abc.Sequence[int],
+        calendar: bool,
+        sample_weight: str | None,
+        covariates: _class_lags.History,
     ) -> "Spec":
         """Validates configuration before fitting any classifiers."""
         if not isinstance(calendar, bool):
@@ -91,7 +98,7 @@ class Classifier:
     active: np.ndarray
     estimator: base.BaseEstimator | None
     encoder: categories.Encoder
-    report: dict | None = None
+    report: dict[str, Any] | None = None
 
     def probabilities(self, current: np.ndarray, count: int) -> np.ndarray:
         """Returns aligned probabilities, leaving absent classes at zero."""

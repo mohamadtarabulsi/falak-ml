@@ -9,6 +9,7 @@ import pandas as pd
 
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._sample_panel import Sampling
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast.smoothing import _ces_fit, _ets_fit, _fixed_fit
 
 
@@ -76,7 +77,7 @@ def ets_samples(
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
     method: str = "bootstrap",
-) -> abc.Callable:
+) -> Forecaster:
     """Simulates conditional paths from the same fitted state as ets.
 
     Args:
@@ -112,7 +113,7 @@ def auto_ets_samples(
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
     method: str = "bootstrap",
-) -> abc.Callable:
+) -> Forecaster:
     """Selects one ETS structure per series then simulates as in ets_samples.
 
     The comparison uses the same training data, penalty and forms as auto_ets.
@@ -128,7 +129,7 @@ def auto_ces_samples(
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
     method: str = "bootstrap",
-) -> abc.Callable:
+) -> Forecaster:
     """Simulates paths through the complex states selected by auto_ces.
 
     Settings follow ets_samples. Innovations are always additive. Each path

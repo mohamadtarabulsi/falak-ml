@@ -121,7 +121,7 @@ class OperationsMixin:
         *,
         start: Any = None,
         end: Any = None,
-        components: abc.Iterable | None = None,
+        components: abc.Iterable[str | int] | None = None,
         samples: abc.Iterable[int] | None = None,
     ) -> Self:
         """Slices an inclusive UTC range and reorders series and draws.

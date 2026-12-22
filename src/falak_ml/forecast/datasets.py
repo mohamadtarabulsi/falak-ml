@@ -194,7 +194,7 @@ def _panel(
 def load_dataset(
     name: str,
     *,
-    cache_dir: str | os.PathLike | None = None,
+    cache_dir: str | os.PathLike[str] | None = None,
     offline: bool = False,
     targets: Sequence[str] | None = None,
     active_only: bool = False,

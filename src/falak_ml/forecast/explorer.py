@@ -97,6 +97,7 @@ class ForecastExplorer:
             raise ValueError("Date spacing is below the chart's precision")
         plt = inputs.backend("matplotlib.pyplot")
         count = len(self._groups)
+        self.figure: Any
         self.figure, axes = plt.subplots(
             count,
             1,

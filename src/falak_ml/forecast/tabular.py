@@ -2,11 +2,11 @@
 """Searches pooled tabular regressors with rolling validation."""
 
 from collections import abc
-import importlib.util
 from typing import Any
 
 import numpy as np
 
+from falak_ml import _native
 from falak_ml.forecast import _horizon_features
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _tabular_learners as learners
@@ -45,11 +45,7 @@ def _families(
     return (
         learners.PORTABLE
         + learners.BOOSTED
-        + tuple(
-            name
-            for name in learners.OPTIONAL
-            if importlib.util.find_spec(name) is not None
-        )
+        + tuple(name for name in learners.OPTIONAL if _native.usable(name))
     )
 
 

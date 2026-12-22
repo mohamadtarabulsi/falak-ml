@@ -9,6 +9,7 @@ import pandas as pd
 
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _output
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import mixed_periods
 from falak_ml.forecast import panel
@@ -17,7 +18,7 @@ from falak_ml.forecast import scoring
 from falak_ml.forecast.data import DataSource
 
 _Data = abc.Mapping[str, DataSource]
-_Models = abc.Mapping[str, abc.Callable]
+_Models = Forecasters
 _Known = abc.Mapping[str, abc.Sequence[str]]
 _Panels = abc.Mapping[str, panel.Panel]
 

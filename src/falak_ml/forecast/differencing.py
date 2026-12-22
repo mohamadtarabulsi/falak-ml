@@ -79,7 +79,7 @@ class Selector:
     max_diffs: int
     max_seasonal_diffs: int
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Checks all options once, before processing any series."""
         if self.season_length is not None and not (
             isinstance(self.season_length, str) and self.season_length == "auto"

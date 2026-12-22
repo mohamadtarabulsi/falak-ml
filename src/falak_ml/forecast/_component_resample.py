@@ -213,7 +213,7 @@ class ResampleMixin:
         *,
         source_freq: str | None = None,
         max_cells: int = 5_000_000,
-        **kwargs,
+        **kwargs: Any,
     ) -> Self:
         """Places observations on a new UTC calendar.
 

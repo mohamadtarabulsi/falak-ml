@@ -4,8 +4,9 @@
 # Access the managed predictor state without exposing mutable internals.
 # pylint: disable=protected-access
 
+from collections import abc
 import copy
-from pathlib import Path
+import os
 
 import pandas as pd
 
@@ -14,6 +15,7 @@ from falak_ml.forecast import _live_archive
 from falak_ml.forecast import _live_journal as journal
 from falak_ml.forecast import _live_ranges
 from falak_ml.forecast import _short_series
+from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast import objects
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.predictor import Predictor
@@ -200,7 +202,9 @@ class LivePredictor:
         return self
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Save the current predictor, issued forecasts and update decisions."""
         with objects.fallback(self, path, data_only):
             _live_archive.save(
@@ -211,9 +215,9 @@ class LivePredictor:
     @objects.reads
     def load(
         cls,
-        path: str | Path,
+        path: str | os.PathLike[str],
         *,
-        checkpoints=(),
+        checkpoints: abc.Collection[Checkpoint] = (),
         trusted: bool = False,
         sha256: str | None = None,
     ) -> "LivePredictor":
@@ -226,7 +230,6 @@ class LivePredictor:
             sha256: Fingerprint from forecast.file_sha256. Any other file is
                 refused before it is opened.
         """
-        del sha256  # Checked by the decorator.
         if objects.stored(path):
             return objects.restored(path, cls, trusted)
         predictor, options, events = _live_archive.load(path, checkpoints)

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import dataclasses
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -186,7 +187,7 @@ def plot_shap_summary(
     *,
     top: int = 12,
     horizon: int | None = None,
-):
+) -> Any:
     """Plots signed contributions, colored by within-feature input percentile.
 
     Args:

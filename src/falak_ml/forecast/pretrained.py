@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Small offline models with frozen weights trained by tools/pretrain.py."""
 
-from collections import abc
 import dataclasses
 import hashlib
 import importlib.resources
@@ -12,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast._types import Forecaster
 
 
 def _project(history: np.ndarray, weights: np.ndarray, size: int) -> np.ndarray:
@@ -32,7 +32,7 @@ def _project(history: np.ndarray, weights: np.ndarray, size: int) -> np.ndarray:
     return values[context:]
 
 
-def pretrained(variant: str = "balanced") -> abc.Callable:
+def pretrained(variant: str = "balanced") -> Forecaster:
     """Load a frozen multi-step projection without network access or fitting.
 
     Args:

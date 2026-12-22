@@ -9,6 +9,7 @@ from scipy import linalg
 from scipy import special
 
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import kalman_system
 from falak_ml.forecast.kalman_system import KalmanSystem
@@ -165,7 +166,7 @@ def _model(system, levels, count, seed):
     return forecast
 
 
-def kalman(*, system: KalmanSystem | None = None) -> abc.Callable:
+def kalman(*, system: KalmanSystem | None = None) -> Forecaster:
     """Builds a linear Gaussian forecaster for predict, backtest and run.
 
     Args:
@@ -184,7 +185,7 @@ def kalman_samples(
     num_samples: int = 1000,
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
-) -> abc.Callable:
+) -> Forecaster:
     """Builds a Gaussian distribution model for forecast.probabilistic.
 
     Args:

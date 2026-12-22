@@ -2,6 +2,7 @@
 """Label encoding and scoring for nominal forecasts."""
 
 from collections import abc
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -9,7 +10,7 @@ import pandas as pd
 from falak_ml.forecast import scoring
 
 
-def vocabulary(classes: abc.Sequence) -> tuple:
+def vocabulary(classes: abc.Sequence[str | int]) -> tuple[str | int, ...]:
     """Requires a fixed class vocabulary, independent of future observations."""
     if (
         isinstance(classes, str)
@@ -20,7 +21,7 @@ def vocabulary(classes: abc.Sequence) -> tuple:
     return names(classes)
 
 
-def names(classes: abc.Sequence) -> tuple:
+def names(classes: abc.Sequence[str | int]) -> tuple[str | int, ...]:
     """Checks distinct nonempty text or integer labels in a named axis."""
     if all(
         isinstance(c, (int, np.integer))
@@ -52,7 +53,7 @@ def _token(label: object) -> str:
 
 
 def encode(
-    labels: pd.Series, classes: tuple, *, future: bool = False
+    labels: pd.Series, classes: tuple[str | int, ...], *, future: bool = False
 ) -> np.ndarray:
     """Maps labels to indices while preserving a missing future suffix."""
     lookup = {str(label): index for index, label in enumerate(classes)}
@@ -99,7 +100,7 @@ def probabilities(values: np.ndarray, rows: int, count: int) -> np.ndarray:
 
 def scores_for_group(
     actual: np.ndarray, predicted: np.ndarray, probs: np.ndarray
-) -> dict:
+) -> dict[str, float]:
     """Computes empirical scores without counting absent classes as misses."""
     count = probs.shape[1]
     correct = predicted == actual
@@ -121,7 +122,9 @@ def scores_for_group(
     }
 
 
-def distributions(frame: pd.DataFrame) -> tuple[tuple, np.ndarray]:
+def distributions(
+    frame: pd.DataFrame,
+) -> tuple[tuple[str | int, ...], np.ndarray]:
     """Reads the ordered probability columns after frame validation."""
     columns = [c for c in frame if isinstance(c, str) and c.startswith("prob_")]
     classes = vocabulary([c[5:] for c in columns])
@@ -143,7 +146,9 @@ def check_targets(
             raise ValueError("Conflicting actual labels or release times")
 
 
-def groups(frame: pd.DataFrame, by: tuple[str, ...]) -> abc.Iterator[tuple]:
+def groups(
+    frame: pd.DataFrame, by: tuple[str, ...]
+) -> abc.Iterator[tuple[Any, ...]]:
     """Validates forecasts and yields each group's labels, codes and scores."""
     if (
         not isinstance(frame, pd.DataFrame)

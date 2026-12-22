@@ -2,6 +2,7 @@
 """Portable data-only archives of fitted Polars forecasts."""
 
 from __future__ import annotations
+import os
 
 import dataclasses
 import math
@@ -225,7 +226,10 @@ def describe_state(fitted: PolarsFitted) -> dict:
 
 @objects.writes
 def save_polars(
-    fitted: PolarsFitted, path: str | Path, *, data_only: bool = False
+    fitted: PolarsFitted,
+    path: str | os.PathLike[str],
+    *,
+    data_only: bool = False,
 ) -> None:
     """Atomically save fitted numeric predictors and Polars forecast state.
 
@@ -251,7 +255,12 @@ def save_polars(
 
 
 @objects.reads
-def load_polars(path: str | Path, *, trusted: bool = False) -> PolarsFitted:
+def load_polars(
+    path: str | os.PathLike[str],
+    *,
+    trusted: bool = False,
+    sha256: str | None = None,
+) -> PolarsFitted:
     """Restore a saved Polars predictor for offline prediction and updates.
 
     This restores numeric prediction tables, not training implementations.

@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn import base
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
 from falak_ml.forecast import runner
@@ -184,7 +185,7 @@ def _grid(
 
 
 @dataclasses.dataclass(frozen=True)
-class _CovariateRegression:
+class _CovariateRegression(ForecasterBase):
     """Forecasts each lead with the same fixed-origin design."""
 
     source: pd.DataFrame

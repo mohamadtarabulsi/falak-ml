@@ -2,13 +2,13 @@
 """Routes training and validation matrices to native tree boosting APIs."""
 
 import dataclasses
-import importlib
 import numbers
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
+from falak_ml import _native
 from falak_ml.forecast import _boosting_categories as categories
 from falak_ml.forecast import _validation
 
@@ -144,13 +144,7 @@ def fit(
     options: Settings, columns: Columns, train: Rows, valid: Rows
 ) -> Learner:
     """Fits one early-stopped estimator, using only validation MAE to stop."""
-    try:
-        library = importlib.import_module(options.engine)
-    except ImportError as exc:
-        raise ImportError(
-            f"Install {options.engine} to use this boosting engine"
-        ) from exc
-
+    library = _native.load(options.engine)
     if options.engine == "catboost":
         booster = library.CatBoostRegressor(
             iterations=int(options.rounds),

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast.regression import regression
 from falak_ml.forecast.search_presets import search_preset
@@ -110,7 +111,7 @@ class FamilySearch:
         slot = index % len(self.names)
         return slot, Trial(rng, {"model": self.names[slot]})
 
-    def replay(self, params: abc.Mapping[str, Any]) -> abc.Callable:
+    def replay(self, params: abc.Mapping[str, Any]) -> Forecaster:
         """Rebuilds one trial from the preset and its saved settings."""
         if not isinstance(params, abc.Mapping):
             raise TypeError("Expected a mapping of parameters.")
@@ -127,7 +128,7 @@ class FamilySearch:
             "multi_season": (1, 2, self.season, 2 * self.season),
         }, (0, self.season, 2 * self.season)
 
-    def __call__(self, trial: Any) -> abc.Callable:
+    def __call__(self, trial: Any) -> Forecaster:
         """Chooses a feature recipe around the sampled regression family."""
         sampled = self.suggest(trial)
         lags, windows = self._spaces()

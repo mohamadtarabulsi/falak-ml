@@ -16,6 +16,7 @@ import pandas as pd
 
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast.intermittent import _estimate
 from falak_ml.forecast.intermittent import intermittent
@@ -125,7 +126,7 @@ def intermittent_quantiles(
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
     max_windows: int = 5,
     **options: Any,
-) -> abc.Callable:
+) -> Forecaster:
     """Builds a quantile model for use with probabilistic().
 
     Args:

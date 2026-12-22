@@ -170,7 +170,9 @@ class LocalMember:
             ]
         last = series["y"].last().to_numpy(dtype=float)
         result["origin"] = self.origin
-        result["horizon"] = np.tile(np.arange(1, steps + 1), len(last))
+        result["horizon"] = np.tile(
+            np.arange(1, steps + 1, dtype=np.int64), len(last)
+        )
         result["reference"] = np.repeat(last, steps)
         result["prediction"] = np.concatenate(predictions)
         return result

@@ -3,12 +3,14 @@
 
 from collections import abc
 import dataclasses
-from pathlib import Path
+import os
+from typing import Any
 
 import numpy as np
 import pandas as pd
 from scipy.special import ndtri
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _boosted_archive, _boosted_trees
 from falak_ml.forecast import _boosted_outputs as outputs
 from falak_ml.forecast import _distributions, _remote, _validation
@@ -77,7 +79,7 @@ class BoostedDistribution:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Joint:
+class _Joint(ForecasterBase):
     """Fits a vector of targets per series and origin."""
 
     options: Settings
@@ -113,7 +115,7 @@ class _Joint:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Marginal:
+class _Marginal(ForecasterBase):
     """Fits conditional distributions over a lead-indexed panel."""
 
     options: Settings
@@ -231,7 +233,7 @@ def boosted_quantiles(
     quantiles: abc.Sequence[float] = (0.1, 0.5, 0.9),
     *,
     likelihood: str = "quantile",
-    **kwargs,
+    **kwargs: Any,
 ) -> _Marginal:
     """Learns all quantiles or Gaussian parameters in a single native fit.
 
@@ -266,7 +268,7 @@ def boosted_quantiles(
     return _Marginal(config.options, config.model, likelihood, levels)
 
 
-def boosted_samples(*, samples: int = 256, **kwargs) -> _Marginal:
+def boosted_samples(*, samples: int = 256, **kwargs: Any) -> _Marginal:
     """Draws independent marginal samples using boosted_quantiles options."""
     count = _validation.positive(samples, "samples")
     return dataclasses.replace(boosted_quantiles(**kwargs), draws=count)
@@ -328,7 +330,7 @@ class FittedBooster:
             raise ValueError("A joint point model has no marginal distribution")
         return self._recipe.decode(*self._raw(history, future))
 
-    def save(self, path: str | Path) -> None:
+    def save(self, path: str | os.PathLike[str]) -> None:
         """Writes a bounded numeric archive without training examples."""
         _boosted_archive.write(
             path, self._recipe, self._schema, self._trees, self._units
@@ -336,7 +338,9 @@ class FittedBooster:
 
     @classmethod
     @_remote.reads
-    def load(cls, path: str | Path) -> "FittedBooster":
+    def load(
+        cls, path: str | os.PathLike[str], *, sha256: str | None = None
+    ) -> "FittedBooster":
         """Restores a model without importing the training engine."""
         return cls(*_boosted_archive.read(path, _restore))
 

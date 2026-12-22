@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: SUL-1.0
 """Budget complete distribution trials on the same evidence used to rank."""
 
+from collections import abc
 import math
+from typing import Any, TypeAlias
 
 import pandas as pd
 
@@ -58,6 +60,12 @@ def select(history, live, lineup, policy):
         )
         live = pd.concat([live, annotate(live, fitted.future)])
     return validation(history, fitted, cutoff), live, fitted
+
+
+# Called with the name, scores or None after a failure, and progress so far.
+OnCandidate: TypeAlias = abc.Callable[
+    [str, dict[str, Any] | None, _budget.SearchReport], object
+]
 
 
 class Search:

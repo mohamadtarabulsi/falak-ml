@@ -8,6 +8,7 @@ from falak_ml.forecast import _predictor_selection as selection
 from falak_ml.forecast import _quantile_candidates as candidates
 from falak_ml.forecast import _quantile_holdout
 from falak_ml.forecast import _quantile_search as trials
+from falak_ml.forecast.anomalies import _Cutoff
 from falak_ml.forecast.data import DataSource
 
 
@@ -40,7 +41,11 @@ class Evidence:
         return _quantile_holdout.rank(rows, self._policy, by, self._objective)
 
     def predictions(
-        self, data: DataSource, *, models: selection.Models = None, as_of=None
+        self,
+        data: DataSource,
+        *,
+        models: selection.Models = None,
+        as_of: _Cutoff | None = None,
     ) -> pd.DataFrame:
         """Pairs each requested forecast with its subsequently observed outcome.
 
@@ -59,7 +64,7 @@ class Evidence:
         *,
         models: selection.Models = None,
         by: tuple[str, ...] = (),
-        as_of=None,
+        as_of: _Cutoff | None = None,
     ) -> pd.DataFrame:
         """Ranks frozen forecasts on actuals by series, horizon or both.
 

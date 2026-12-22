@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: SUL-1.0
 """Stored Optuna studies across sessions."""
 
+import gc
+import sqlite3
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -66,9 +70,42 @@ def test_sqlite_resume(tmp_path):
     assert len(second.validation) == 2
     assert second.parameters["trial-1"] == first.best_params
     assert second.holdout["mae"].item() > first.holdout["mae"].item()
-    study = optuna.load_study(study_name="shop", storage=storage)
+    database = optuna.storages.RDBStorage(storage)
+    study = optuna.load_study(study_name="shop", storage=database)
     assert len(study.trials) == 3
     assert study.best_value == second.validation["mae"].min()
+    database.engine.dispose()
+
+
+def test_sqlite_file_is_free_after_the_search(tmp_path, monkeypatch):
+    """An open connection locks the file on Windows and warns on 3.13."""
+    pytest.importorskip("optuna")
+    connections = []
+    connect = sqlite3.dbapi2.connect
+
+    def record(*args, **kwargs):
+        connections.append(connect(*args, **kwargs))
+        return connections[-1]
+
+    monkeypatch.setattr(sqlite3.dbapi2, "connect", record)
+    storage = f"sqlite:///{tmp_path}/trials.db"
+    for resume in (False, True):
+        _tune(_data(), storage=storage, study_name="shop", resume=resume)
+    assert connections
+    for connection in connections:
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            connection.execute("SELECT 1")
+
+
+def test_sqlite_in_memory():
+    """A database without a file needs its connection for the whole search."""
+    pytest.importorskip("optuna")
+    with warnings.catch_warnings():
+        # Python 3.13 warns when it collects this connection.
+        warnings.simplefilter("ignore", ResourceWarning)
+        result = _tune(_data(), storage="sqlite://", study_name="shop")
+        gc.collect()
+    assert len(result.validation) == 2
 
 
 def test_resume_families_predictor():

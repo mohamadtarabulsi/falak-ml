@@ -55,7 +55,7 @@ class StepIndex:
     start: int = 0
     step: int = 1
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         object.__setattr__(self, "start", _integer(self.start, "start"))
         object.__setattr__(self, "step", _integer(self.step, "step"))
         if self.step <= 0:

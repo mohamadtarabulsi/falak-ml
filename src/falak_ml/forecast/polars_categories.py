@@ -2,10 +2,10 @@
 """Polars regressions with categorical inputs learned at each fit."""
 
 from __future__ import annotations
+import os
 
 from collections import abc
 import dataclasses
-from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 import numpy as np
@@ -108,7 +108,9 @@ class CategoricalPolars:
         return CategoricalPolars(self.model.subset(ids), self._schema)
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Save supported numeric estimators, history and plaintext labels."""
         with objects.fallback(self, path, data_only):
             _polars_categories_io.save(self.model, self._schema, path)
@@ -116,7 +118,11 @@ class CategoricalPolars:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, trusted: bool = False
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> CategoricalPolars:
         """Restore a categorical archive from trusted storage."""
         if objects.stored(path):
@@ -184,7 +190,10 @@ class CategoricalPolars:
     @staticmethod
     @objects.reads
     def load_calibrated(
-        path: str | Path, *, trusted: bool = False
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> _polars_categories_cal.CalibratedCategoricalPolars:
         """Restore a calibrated categorical archive from trusted storage."""
         return _polars_categories_cal.load(path, trusted=trusted)

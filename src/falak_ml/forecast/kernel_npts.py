@@ -10,6 +10,7 @@ import pandas as pd
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _sample_panel
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast.npts import _distribution
 from falak_ml.forecast.npts import _settings
 
@@ -170,7 +171,7 @@ def _steps(settings: _Settings, panel: features.Panel, fields: np.ndarray):
 
 def _forecast(
     settings: _Settings, sampling: _sample_panel.Sampling | None
-) -> abc.Callable:
+) -> Forecaster:
     """Use the same date weights for analytic means and recursive paths."""
 
     def forecast(history, future, *, freq):
@@ -205,7 +206,7 @@ def kernel_npts(
     period: int = 1,
     decay: float = 0.0,
     window: int | None = None,
-) -> abc.Callable:
+) -> Forecaster:
     """Build a nonparametric forecaster with date-dependent weights.
 
     Args:
@@ -238,7 +239,7 @@ def kernel_npts_samples(
     num_samples: int = 1000,
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
-) -> abc.Callable:
+) -> Forecaster:
     """Draw paths using the same feature kernel as kernel_npts.
 
     Args:

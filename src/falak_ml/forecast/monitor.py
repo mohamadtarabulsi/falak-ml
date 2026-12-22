@@ -6,6 +6,7 @@ import dataclasses
 
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import component_detector
 from falak_ml.forecast import filtering
@@ -65,7 +66,7 @@ def _snapshot(data: panel.Panel, cutoff: pd.Timestamp) -> pd.DataFrame:
 class _Replay:
     """Forecast recipe and the training information set at each origin."""
 
-    forecast: abc.Callable
+    forecast: Forecaster
     freq: str
     known: tuple[str, ...]
     horizon: int
@@ -184,8 +185,10 @@ def fit_anomaly_monitor(
     data: DataSource,
     *,
     as_of: _Cutoff,
-    model: abc.Callable | None = None,
-    filter_fn: abc.Callable | None = None,
+    model: Forecaster | None = None,
+    filter_fn: (
+        abc.Callable[[pd.DataFrame], filtering.FilterResult] | None
+    ) = None,
     windows: int = 50,
     calibration: int = 20,
     horizon: int = 1,
@@ -269,7 +272,7 @@ class AnomalyScorer:
     estimator: object | None = None
     calibration: int | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not isinstance(self.component_wise, bool):
             raise ValueError("Expected boolean component_wise")
         _validation.positive(self.window, "window")

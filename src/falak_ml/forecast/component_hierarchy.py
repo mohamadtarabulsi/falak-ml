@@ -8,7 +8,7 @@
 from collections import abc
 import graphlib
 import math
-from pathlib import Path
+import os
 from typing import Any, Self
 
 import numpy as np
@@ -223,7 +223,7 @@ class ComponentHierarchy:
             total_static=self._static,
         )
 
-    def save(self, path: str | Path) -> None:
+    def save(self, path: str | os.PathLike[str]) -> None:
         """Atomically stores leaves, graph, descriptors and attributes."""
         # Use the component writer directly to keep a single array payload.
         # pylint: disable=protected-access
@@ -238,7 +238,9 @@ class ComponentHierarchy:
 
     @classmethod
     @_remote.reads
-    def load(cls, path: str | Path) -> Self:
+    def load(
+        cls, path: str | os.PathLike[str], *, sha256: str | None = None
+    ) -> Self:
         """Checks the archive and rebuilds all totals from the stored leaves."""
         try:
             data, fields = archive.read_hierarchy(path)

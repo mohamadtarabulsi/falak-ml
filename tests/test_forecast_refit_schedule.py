@@ -6,7 +6,6 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
-from falak_ml.forecast import _neural_backend
 
 dummy = pytest.importorskip("sklearn.dummy")
 linear_model = pytest.importorskip("sklearn.linear_model")
@@ -128,8 +127,9 @@ def test_calibration_and_final_fit_remain_independent(monkeypatch, staggered):
 
 def test_neural_first_fit_uses_only_initial_history(monkeypatch):
     pytest.importorskip("torch")
+    backend = pytest.importorskip("falak_ml.forecast._neural_backend")
 
-    calls = _count_fits(monkeypatch, _neural_backend, "train")
+    calls = _count_fits(monkeypatch, backend, "train")
     model = forecast.neural(context=4, epochs=1, seed=32)
     baseline = forecast.backtest_staggered(
         _data(), model, horizon=1, windows=3, refit=False

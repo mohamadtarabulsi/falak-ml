@@ -30,28 +30,28 @@ class ArithmeticMixin:
     # NumPy scalars on the left must use the same checked reverse operators.
     __array_ufunc__ = None
 
-    def __add__(self, other):
+    def __add__(self, other: Components | float) -> Components:
         return component_math(self, "+", other)
 
-    def __radd__(self, other):
+    def __radd__(self, other: Components | float) -> Components:
         return component_math(other, "+", self)
 
-    def __sub__(self, other):
+    def __sub__(self, other: Components | float) -> Components:
         return component_math(self, "-", other)
 
-    def __rsub__(self, other):
+    def __rsub__(self, other: Components | float) -> Components:
         return component_math(other, "-", self)
 
-    def __mul__(self, other):
+    def __mul__(self, other: Components | float) -> Components:
         return component_math(self, "*", other)
 
-    def __rmul__(self, other):
+    def __rmul__(self, other: Components | float) -> Components:
         return component_math(other, "*", self)
 
-    def __truediv__(self, other):
+    def __truediv__(self, other: Components | float) -> Components:
         return component_math(self, "/", other)
 
-    def __rtruediv__(self, other):
+    def __rtruediv__(self, other: Components | float) -> Components:
         return component_math(other, "/", self)
 
 

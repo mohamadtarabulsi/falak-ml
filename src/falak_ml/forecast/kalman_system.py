@@ -3,8 +3,10 @@
 
 from collections import abc
 import dataclasses
+from typing import TYPE_CHECKING
 
 import numpy as np
+import numpy.typing as npt
 from scipy import linalg
 
 from falak_ml import _arrays
@@ -36,7 +38,7 @@ def _root(matrix: np.ndarray, name: str) -> np.ndarray:
     return scales[:, None] * vectors * np.sqrt(np.maximum(eigenvalues, 0.0))
 
 
-def _measurements(values: np.ndarray, width: int) -> np.ndarray:
+def _measurements(values: npt.ArrayLike, width: int) -> np.ndarray:
     """Accepts NaN gaps, including partial multivariate measurements."""
     if np.ma.is_masked(values):
         raise ValueError("Use NaN for missing measurements")
@@ -95,7 +97,23 @@ class KalmanSystem:
     initial_cov: np.ndarray
     series: abc.Sequence[str] | None = None
 
-    def __post_init__(self):
+    if TYPE_CHECKING:
+        # Nested lists are accepted and stored as arrays.
+        def __init__(
+            self,
+            *,
+            transition: npt.ArrayLike,
+            observation: npt.ArrayLike,
+            process_cov: npt.ArrayLike,
+            observation_cov: npt.ArrayLike,
+            initial_mean: npt.ArrayLike,
+            initial_cov: npt.ArrayLike,
+            series: abc.Sequence[str] | None = None,
+        ) -> None:
+            # pylint: disable=unused-argument
+            ...
+
+    def __post_init__(self) -> None:
         """Checks dimensions and freezes independent copies of all inputs."""
         shape = np.shape(self.observation)
         if len(shape) != 2 or min(shape) == 0:
@@ -144,13 +162,15 @@ class KalmanSystem:
             matrix.setflags(write=False)
             object.__setattr__(self, name, matrix)
 
-    def advance(self, mean, covariance):
+    def advance(
+        self, mean: np.ndarray, covariance: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Propagates a filtered state by one time step."""
         return self.transition @ mean, _symmetric(
             self.transition @ covariance @ self.transition.T + self.process_cov
         )
 
-    def filter(self, values: np.ndarray) -> "KalmanTrace":
+    def filter(self, values: npt.ArrayLike) -> "KalmanTrace":
         """Filters observations in chronological order without smoothing.
 
         Args:
@@ -249,7 +269,9 @@ class KalmanTrace:
             generator(seed),
         )
 
-    def simulate(self, horizon, count, rng):
+    def simulate(
+        self, horizon: int, count: int, rng: np.random.Generator
+    ) -> np.ndarray:
         """Draws full trajectories using the caller's random stream."""
         design = self.system.observation
         initial = _root(self.covariance[-1], "posterior covariance")

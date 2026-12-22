@@ -14,6 +14,11 @@ import pytest
 from falak_ml import forecast
 from falak_ml.forecast import mlflow as tracking
 
+# MLflow 3.19 writes its files with a function that Python 3.14 deprecates.
+pytestmark = pytest.mark.filterwarnings(
+    r"ignore:codecs\.open\(\) is deprecated:DeprecationWarning"
+)
+
 
 def _fit():
     """Fits multiple leads on shops that have different amounts of history."""

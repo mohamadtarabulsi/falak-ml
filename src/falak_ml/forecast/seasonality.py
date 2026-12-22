@@ -5,7 +5,6 @@
 # autocorrelations with NumPy, and check positive peaks through max_lag.
 """Screen one released history for recurring cycles in observation time."""
 
-from collections import abc
 import math
 import numbers
 
@@ -14,6 +13,7 @@ from numpy import typing as npt
 import pandas as pd
 from scipy import signal, stats
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml import _arrays
 from falak_ml.forecast import _validation, baselines
 
@@ -115,7 +115,7 @@ def check_seasonality(
     return False, 0
 
 
-def auto_seasonal(max_lag: int = 24, alpha: float = 0.05) -> abc.Callable:
+def auto_seasonal(max_lag: int = 24, alpha: float = 0.05) -> Forecaster:
     """Builds a seasonal baseline that selects the period at every origin.
 
     Args:

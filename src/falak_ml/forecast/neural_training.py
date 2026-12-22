@@ -9,11 +9,15 @@ import functools
 import importlib
 import math
 import numbers
+from typing import Any, ParamSpec, TypeVar
 
 import numpy as np
 
 from falak_ml.forecast import _neural_windows
 from falak_ml.forecast import _validation
+
+_P = ParamSpec("_P")
+_T = TypeVar("_T")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -56,7 +60,7 @@ class StopAtMAE:
 
     threshold: float
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if (
             not isinstance(self.threshold, numbers.Real)
             or isinstance(self.threshold, (bool, np.timedelta64))
@@ -75,7 +79,9 @@ class StopAtMAE:
 Callbacks = abc.Sequence[abc.Callable[[Epoch], bool | None]]
 
 
-def listeners(callbacks: Callbacks) -> tuple:
+def listeners(
+    callbacks: Callbacks,
+) -> tuple[abc.Callable[[Epoch], bool | None], ...]:
     """Snapshots the ordered callbacks before any network updates."""
     if not isinstance(callbacks, abc.Sequence) or isinstance(
         callbacks, (str, bytes)
@@ -100,7 +106,12 @@ def notify(callbacks: Callbacks, event: Epoch) -> bool:
 
 
 def schedule(
-    learning_rate, validation_windows, lr_schedule, lr_period, lr_factor, min_lr
+    learning_rate: float,
+    validation_windows: int,
+    lr_schedule: str | None,
+    lr_period: int,
+    lr_factor: float,
+    min_lr: float,
 ) -> tuple[str | None, int, float, float]:
     """Checks and normalizes arguments independently of the torch backend."""
     if lr_schedule is not None and (
@@ -130,7 +141,9 @@ def schedule(
     return lr_schedule, period, float(lr_factor), float(min_lr)
 
 
-def rate(recipe, completed: int, reductions: int) -> float:
+def rate(
+    recipe: _neural_windows.Recipe, completed: int, reductions: int
+) -> float:
     """Computes the next rate independently of the final epoch budget."""
     base = recipe.learning_rate
     floor = recipe.min_lr
@@ -157,12 +170,12 @@ class TrainingOptions:
         distributed: Split each CPU minibatch across an initialized Gloo group.
     """
 
-    optimizer: abc.Callable | None = None
-    scheduler: abc.Callable | None = None
-    loss: abc.Callable | None = None
+    optimizer: abc.Callable[..., Any] | None = None
+    scheduler: abc.Callable[..., Any] | None = None
+    loss: abc.Callable[..., Any] | None = None
     distributed: bool = False
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not isinstance(self.distributed, bool):
             raise TypeError("distributed must be boolean")
         for name in ("optimizer", "scheduler", "loss"):
@@ -173,11 +186,11 @@ class TrainingOptions:
                 raise ValueError(f"Distributed training forbids custom {name}")
 
 
-def collective(function):
+def collective(function: abc.Callable[_P, _T]) -> abc.Callable[_P, _T]:
     """Runs the entire fit, including input checks, as one collective call."""
 
     @functools.wraps(function)
-    def fit(*args, **kwargs):
+    def fit(*args: _P.args, **kwargs: _P.kwargs) -> _T:
         options = kwargs.get("training_options")
         if isinstance(options, TrainingOptions) and options.distributed:
             module = importlib.import_module(
@@ -189,7 +202,11 @@ def collective(function):
     return fit
 
 
-def instance_norm(options, family, architecture):
+def instance_norm(
+    options: bool | abc.Mapping[str, Any] | abc.Sequence[Any],
+    family: str | None,
+    architecture: str,
+) -> tuple[bool, float] | bool:
     """Checks reversible normalization and its serialized pair of settings."""
 
     if options is False:

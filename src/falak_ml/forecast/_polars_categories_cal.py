@@ -156,7 +156,7 @@ def _restore(block: bytes, payload: bytes) -> CalibratedCategoricalPolars:
 
 @objects.reads
 def load(
-    path: str | Path, *, trusted: bool = False
+    path: str | Path, *, trusted: bool = False, sha256: str | None = None
 ) -> CalibratedCategoricalPolars:
     """Read a checked categorical archive with calibration evidence."""
     if objects.stored(path):

@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster, ForecasterBase
 from falak_ml import _arrays
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _target_power
@@ -100,10 +101,10 @@ def _align_releases(history: pd.DataFrame, panel: pd.DataFrame) -> None:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Transform:
+class _Transform(ForecasterBase):
     """Applies one recipe independently to every series."""
 
-    model: abc.Callable
+    model: Forecaster
     lags: tuple[int, ...] | None
     season: int | None
     log1p: bool
@@ -274,7 +275,7 @@ def _orders(
 
 
 def transform(
-    model: abc.Callable,
+    model: Forecaster,
     *,
     differences: int | abc.Sequence[int] | str = (),
     season_length: int | str | None = None,
@@ -285,7 +286,7 @@ def transform(
     boxcox: bool = False,
     log1p: bool = False,
     scale: str | bool = False,
-) -> abc.Callable:
+) -> _Transform:
     """Fits target transformations on the released history at each origin.
 
     Args:

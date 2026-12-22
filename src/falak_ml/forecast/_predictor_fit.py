@@ -4,7 +4,6 @@
 import dataclasses
 import functools
 import time
-from collections import abc
 from typing import Any
 
 import numpy as np
@@ -28,6 +27,7 @@ from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _short_series
 from falak_ml.forecast import _target_choice
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import automatic
 from falak_ml.forecast import staggered
@@ -38,7 +38,7 @@ from falak_ml.forecast.fitted import FittedRegression
 from falak_ml.forecast.neural import _Neural
 from falak_ml.forecast.regression import _Regression
 
-Recipe = _Regression | _Neural | abc.Callable
+Recipe = _Regression | _Neural | Forecaster
 Member = FittedRegression | NeuralMember | LocalMember
 
 

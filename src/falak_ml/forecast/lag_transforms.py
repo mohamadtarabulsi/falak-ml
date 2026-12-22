@@ -7,6 +7,7 @@ The numerical implementation uses Falak's own publication-aware panel engine.
 
 from collections import abc
 import dataclasses
+from typing import Any
 
 
 class Transform:
@@ -184,7 +185,7 @@ class Combine(Transform):
 
     tfm1: Transform
     tfm2: Transform
-    operator: abc.Callable
+    operator: abc.Callable[[Any, Any], Any]
 
 
 Requests = abc.Mapping[int, abc.Sequence[Transform]]

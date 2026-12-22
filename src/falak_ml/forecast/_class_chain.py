@@ -100,7 +100,7 @@ class Snapshot:
         grid["reference"] = labels[np.repeat(self.reference, len(self.heads))]
         grid["origin"] = self.dates[0]
         grid["horizon"] = np.tile(
-            np.arange(1, len(self.heads) + 1), len(self.ids)
+            np.arange(1, len(self.heads) + 1, dtype=np.int64), len(self.ids)
         )
         grid["train_end"] = self.train_end
         grid["bridge"] = self.bridge

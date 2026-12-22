@@ -180,10 +180,13 @@ def test_overflow():
     with pytest.raises(ValueError, match="numeric range"):
         inventory_scores(_windows(), shortage_cost=1e308, surplus_cost=1e308)
     tiny = _windows().assign(actual=0, prediction=1e-310)
-    with pytest.raises(ValueError, match="numeric range"):
-        inventory_scores(
-            tiny, tiny.assign(model="big", prediction=1), baseline="rule"
-        )
+    # Long double is as short as double on Windows and Apple silicon, where
+    # NumPy also warns before the error.
+    with np.errstate(over="ignore"):
+        with pytest.raises(ValueError, match="numeric range"):
+            inventory_scores(
+                tiny, tiny.assign(model="big", prediction=1), baseline="rule"
+            )
 
 
 def test_invalid_distributions():

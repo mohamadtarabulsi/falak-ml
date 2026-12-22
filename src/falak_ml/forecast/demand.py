@@ -6,6 +6,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
@@ -38,7 +39,7 @@ def _winner(
 
 
 @dataclasses.dataclass(frozen=True)
-class _Demand:
+class _Demand(ForecasterBase):
     """Fits independent local models to nonnegative daily series."""
 
     lookback: int

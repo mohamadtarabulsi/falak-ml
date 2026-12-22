@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
 
@@ -161,7 +162,7 @@ def timesfm_quantiles(
     device: str = "cpu",
     batch_size: int = 8,
     truncate_negative: bool | None = None,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Builds a zero-shot quantile forecaster for dense, aligned panels.
 
     Args:
@@ -219,7 +220,7 @@ def timesfm_model(
     device: str = "cpu",
     batch_size: int = 8,
     truncate_negative: bool | None = None,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Builds a median forecaster for run() with timesfm_quantiles options."""
     median = timesfm_quantiles(
         checkpoint,

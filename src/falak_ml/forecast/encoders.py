@@ -2,11 +2,11 @@
 """Compose timestamp encoders and fit their scaling on released history."""
 
 from __future__ import annotations
+import os
 
 from collections import abc
 import dataclasses
 import numbers
-from pathlib import Path
 import zoneinfo
 
 import numpy as np
@@ -17,6 +17,7 @@ from falak_ml.forecast import _encoder_archive
 from falak_ml.forecast import _neural_windows
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _shared
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import objects
 from falak_ml.forecast.calendar_lags import offset
@@ -135,7 +136,9 @@ class FittedEncoder:
     _plan: _Plan = dataclasses.field(repr=False)
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Save fitted built-in features and their release cutoff as JSON.
 
         Custom timestamp functions require application code and cannot be
@@ -146,7 +149,13 @@ class FittedEncoder:
 
     @classmethod
     @objects.reads
-    def load(cls, path: str | Path, *, trusted: bool = False) -> FittedEncoder:
+    def load(
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
+    ) -> FittedEncoder:
         """Restore a built-in encoder without reading its training rows."""
         if objects.stored(path):
             return objects.restored(path, cls, trusted)
@@ -324,7 +333,7 @@ class SequentialEncoder:
             plan,
         )
 
-    def wrap(self, model: abc.Callable) -> abc.Callable:
+    def wrap(self, model: Forecaster) -> Forecaster:
         """Fit at every origin in run or backtest, then call the given model."""
         if not callable(model):
             raise ValueError("Expected a callable model")
@@ -336,7 +345,7 @@ class _Encoded:
     """A forecaster with fold-local scaling and covariate release metadata."""
 
     encoder: SequentialEncoder
-    model: abc.Callable
+    model: Forecaster
 
     def __call__(self, history, future, *, freq):
         fitted = self.encoder.fit(

@@ -49,25 +49,27 @@ class Schema:
     vocabulary: _ragged.Vocabulary = ()
 
     @property
-    def fields(self):
+    def fields(self) -> _ragged.Schema:
         """Returns the reusable neural feature layout."""
         return _ragged.Schema(
             self.freq, self.known, self.static, self.past, self.vocabulary
         )
 
     @property
-    def extras(self):
+    def extras(self) -> tuple[str, ...]:
         """Returns columns with no matching future input."""
         return _extras(self.fields)
 
     @property
-    def signature(self):
+    def signature(self) -> str:
         """Binds checkpoints to all feature roles and fitted levels."""
         if not self.extras:
             return self.freq
         return json.dumps(dataclasses.asdict(self.fields), sort_keys=True)
 
-    def check(self, history, future, freq):
+    def check(
+        self, history: pd.DataFrame, future: pd.DataFrame, freq: str
+    ) -> None:
         """Rejects earlier origins, different calendars and revised fits."""
         origin = future.attrs.get("forecast_origin", future["ds"].min())
         if origin <= self.cutoff:

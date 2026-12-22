@@ -128,9 +128,9 @@ def fit_from_store(
     categorical: abc.Sequence[str] = (),
     sample_weight: str | None = None,
     validation_weight: str | None = None,
-    checkpoint: str | os.PathLike | None = None,
+    checkpoint: str | os.PathLike[str] | None = None,
     resume: bool = False,
-    best_checkpoint: str | os.PathLike | None = None,
+    best_checkpoint: str | os.PathLike[str] | None = None,
     callbacks: neural_training.Callbacks = (),
     training_options: neural_training.TrainingOptions | None = None,
 ) -> FittedNeural:

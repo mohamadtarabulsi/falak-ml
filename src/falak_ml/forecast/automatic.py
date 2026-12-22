@@ -13,13 +13,14 @@ from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _lead_weights
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _output
+from falak_ml.forecast._types import Forecaster, Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import catalog
 from falak_ml.forecast import panel
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast import runner
 
-_Models = abc.Mapping[str, abc.Callable]
+_Models = Forecasters
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -45,7 +46,7 @@ class AutoForecast:
     holdout: pd.DataFrame
     backtest: pd.DataFrame
     future: pd.DataFrame
-    model: abc.Callable
+    model: Forecaster
     search: _budget.SearchReport | None = None
     failures: pd.DataFrame = dataclasses.field(
         default_factory=lambda: errors.report(None)
@@ -128,7 +129,7 @@ def select_weights(
 
 def _blend(
     components: _Models, counts: np.ndarray, cutoff: pd.Timestamp
-) -> abc.Callable:
+) -> Forecaster:
     """Locks in the candidate order and prevents retrospective reuse."""
 
     def forecast(

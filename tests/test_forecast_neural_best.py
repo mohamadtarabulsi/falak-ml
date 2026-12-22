@@ -2,6 +2,8 @@
 """Exercises validation callbacks and live publication of trained weights."""
 
 import dataclasses
+import errno
+import os
 
 import numpy as np
 import pandas as pd
@@ -119,6 +121,21 @@ def test_write_failure(panel, tmp_path, monkeypatch):
     monkeypatch.undo()
     previous = recipe.fit(panel, callbacks=[lambda _: False])
     _check_archive(path, previous, panel)
+
+
+def test_best_is_saved_on_disks_without_hard_links(
+    panel, tmp_path, monkeypatch
+):
+    """USB sticks and network folders refuse links."""
+
+    def refuse(source, path):
+        raise OSError(errno.EOPNOTSUPP, "Operation not supported", path)
+
+    monkeypatch.setattr(os, "link", refuse)
+    path = tmp_path / "best.npz"
+    fitted = _recipe().fit(panel, best_checkpoint=path)
+    _check_archive(path, fitted, panel)
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_observer_failure_and_resume(panel, tmp_path):

@@ -9,6 +9,7 @@ from collections import abc
 import copy
 import dataclasses
 import functools
+from typing import TypeVar
 
 import pandas as pd
 
@@ -20,6 +21,8 @@ from falak_ml.forecast.data import DataSource, read_data
 # pylint: disable=protected-access
 
 COLUMN = "fallback"
+
+_Method = TypeVar("_Method", bound=abc.Callable)
 
 
 def reduced(config):
@@ -46,7 +49,7 @@ def _second(predictor):
     return result
 
 
-def paired(method: abc.Callable) -> abc.Callable:
+def paired(method: _Method) -> _Method:
     """Applies a change to the main model and to its backup, or to neither."""
 
     @functools.wraps(method)
@@ -105,7 +108,7 @@ def _combined(predictor, source: pd.DataFrame | None, run: abc.Callable):
     return result
 
 
-def covered(method: abc.Callable) -> abc.Callable:
+def covered(method: _Method) -> _Method:
     """Uses the backup model for forecasts that lack an input."""
 
     @functools.wraps(method)

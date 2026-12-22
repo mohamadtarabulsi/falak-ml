@@ -9,7 +9,7 @@ from collections import abc
 
 import pandas as pd
 
-from falak_ml.forecast import _ragged
+from falak_ml.forecast import _ragged, _types
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.history import _infer
 from falak_ml.forecast.panel import _normalize, _RESERVED
@@ -40,10 +40,10 @@ def _declared(options, ignore):
 
 def discover(
     data: DataSource,
-    freq: str | int | None,
+    freq: _types.Freq | None,
     ignore: abc.Sequence[str],
     options,
-) -> tuple[pd.DataFrame, str | int, tuple[str, ...]]:
+) -> tuple[pd.DataFrame, _types.Freq, tuple[str, ...]]:
     """Resolves a calendar and projects undeclared columns as past inputs."""
     names = _declared(options, ignore)
     source = read_data(data)

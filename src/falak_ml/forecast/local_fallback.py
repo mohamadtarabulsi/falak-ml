@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Isolates numerical failures when forecasting independent local series."""
 
-from collections import abc
 import dataclasses
 import logging
 
@@ -12,6 +11,7 @@ from falak_ml.forecast import _output
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _regression_releases
 from falak_ml.forecast import _shared
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 _KEYS = ["unique_id", "ds"]
@@ -54,7 +54,7 @@ def _subset(frame, locations):
 class _Fallback:
     """Applies a seasonal fallback independently on each released history."""
 
-    model: abc.Callable
+    model: Forecaster
     period: int
     min_history: int
     constant: bool
@@ -105,12 +105,12 @@ class _Fallback:
 
 
 def local_fallback(
-    model: abc.Callable,
+    model: Forecaster,
     *,
     period: int = 1,
     min_history: int = 1,
     constant: bool = False,
-) -> abc.Callable:
+) -> Forecaster:
     """Repeats released observations after an isolated numerical failure.
 
     Args:

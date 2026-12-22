@@ -9,8 +9,8 @@ import pathlib
 from typing import Any
 
 import numpy as np
-import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
@@ -116,7 +116,7 @@ def timesfm3_quantiles(
     device: str = "cpu",
     batch_size: int = 4,
     joint: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Builds a TimesFM 3 forecaster for ordered quantile levels.
 
     Args:
@@ -161,7 +161,7 @@ def timesfm3_model(
     device: str = "cpu",
     batch_size: int = 4,
     joint: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Uses the timesfm3_quantiles options to forecast the median."""
     return _checkpoint_forecast.point(
         timesfm3_quantiles(

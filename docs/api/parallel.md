@@ -10,16 +10,16 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`auto_polars`](../../src/falak_ml/forecast/polars_auto.py#L16) | Select and refit a native Polars regression on rolling forecasts. |
 | [`calibrate_polars`](../../src/falak_ml/forecast/polars_calibration.py#L30) | Fit a forecast and retain released errors from disjoint end windows. |
 | [`CalibratedPolars`](../../src/falak_ml/forecast/polars_calibration.py#L245) | Point forecasts with fixed, release-checked calibration evidence. |
-| [`categorical_polars_cv`](../../src/falak_ml/forecast/polars_categories.py#L223) | Evaluate categorical models with a fresh vocabulary at every refit. |
+| [`categorical_polars_cv`](../../src/falak_ml/forecast/polars_categories.py#L232) | Evaluate categorical models with a fresh vocabulary at every refit. |
 | [`CategoricalPolars`](../../src/falak_ml/forecast/polars_categories.py#L38) | Polars estimator state and a fixed categorical input schema. |
 | [`distributed_backtest`](../../src/falak_ml/forecast/distributed_cv.py#L151) | Evaluates global Dask models on the same windows as backtest. |
 | [`distributed_backtest_frame`](../../src/falak_ml/forecast/distributed_frame_cv.py#L127) | Backtests pooled models directly on a partitioned Dask DataFrame. |
 | [`distributed_lag_model`](../../src/falak_ml/forecast/distributed_lags.py#L12) | Build a Dask forecaster with bounded state for each series. |
-| [`DistributedSnapshot`](../../src/falak_ml/forecast/distributed_snapshot.py#L198) | A verified pair of portable fitted state and worker histories. |
-| [`fit_categorical_polars`](../../src/falak_ml/forecast/polars_categories.py#L193) | Fit Polars regressions with fixed one-hot columns for selected fields. |
-| [`fit_distributed`](../../src/falak_ml/forecast/distributed.py#L345) | Fits a reusable global squared-error model on Dask workers. |
+| [`DistributedSnapshot`](../../src/falak_ml/forecast/distributed_snapshot.py#L199) | A verified pair of portable fitted state and worker histories. |
+| [`fit_categorical_polars`](../../src/falak_ml/forecast/polars_categories.py#L202) | Fit Polars regressions with fixed one-hot columns for selected fields. |
+| [`fit_distributed`](../../src/falak_ml/forecast/distributed.py#L344) | Fits a reusable global squared-error model on Dask workers. |
 | [`fit_distributed_frame`](../../src/falak_ml/forecast/distributed_frame.py#L15) | Fits on complete series assembled on Dask workers. |
-| [`fit_distributed_snapshot`](../../src/falak_ml/forecast/distributed_snapshot.py#L299) | Fits from worker-written Parquet and publishes the model beside it. |
+| [`fit_distributed_snapshot`](../../src/falak_ml/forecast/distributed_snapshot.py#L300) | Fits from worker-written Parquet and publishes the model beside it. |
 | [`fit_polars`](../../src/falak_ml/forecast/polars_fit.py#L19) | Fit panel regressions for the next horizon without a backtest. |
 | [`fit_polars_boosted_cv`](../../src/falak_ml/forecast/polars_boosting.py#L227) | Choose a common tree count across rolling Polars forecast windows. |
 | [`fit_ray_lightgbm`](../../src/falak_ml/forecast/ray_lightgbm.py#L121) | Trains one shared CPU LightGBM model per booster on Ray Core. |
@@ -28,14 +28,14 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`fit_spark_lightgbm`](../../src/falak_ml/forecast/spark_lightgbm.py#L68) | Trains shared CPU LightGBM models across Spark Python workers. |
 | [`fit_spark_ridge`](../../src/falak_ml/forecast/spark_pooled.py#L63) | Fits a single global ridge forecasting recipe on Spark workers. |
 | [`fit_spark_xgboost`](../../src/falak_ml/forecast/spark_xgboost.py#L185) | Trains pooled CPU histogram trees across Spark workers. |
-| [`FittedDistributed`](../../src/falak_ml/forecast/distributed.py#L30) | A checkpointable additive model with optional Dask prediction. |
+| [`FittedDistributed`](../../src/falak_ml/forecast/distributed.py#L29) | A checkpointable additive model with optional Dask prediction. |
 | [`horizon_feature_plan`](../../src/falak_ml/forecast/portable_lags.py#L79) | Expands lead restrictions into a complete known_by_horizon mapping. |
-| [`incremental_polars`](../../src/falak_ml/forecast/polars_partial.py#L301) | Start independent series updates with the fitted Polars weights. |
+| [`incremental_polars`](../../src/falak_ml/forecast/polars_partial.py#L307) | Start independent series updates with the fitted Polars weights. |
 | [`IncrementalPolars`](../../src/falak_ml/forecast/polars_partial.py#L85) | Fixed estimators whose series or pooled groups can advance separately. |
 | [`lag_options`](../../src/falak_ml/forecast/portable_lags.py#L181) | Converts signed input lags into native regression keyword arguments. |
-| [`load_distributed`](../../src/falak_ml/forecast/distributed.py#L377) | Restores the origin and trees from a FittedDistributed.save file. |
-| [`load_distributed_snapshot`](../../src/falak_ml/forecast/distributed_snapshot.py#L355) | Verifies a trusted snapshot and restores history on a new Dask client. |
-| [`load_polars`](../../src/falak_ml/forecast/polars_persistence.py#L253) | Restore a saved Polars predictor for offline prediction and updates. |
+| [`load_distributed`](../../src/falak_ml/forecast/distributed.py#L376) | Restores the origin and trees from a FittedDistributed.save file. |
+| [`load_distributed_snapshot`](../../src/falak_ml/forecast/distributed_snapshot.py#L356) | Verifies a trusted snapshot and restores history on a new Dask client. |
+| [`load_polars`](../../src/falak_ml/forecast/polars_persistence.py#L257) | Restore a saved Polars predictor for offline prediction and updates. |
 | [`partition_ray_series`](../../src/falak_ml/forecast/ray_partitions.py#L170) | Groups arbitrarily split series without fetching histories locally. |
 | [`partitioned_lag_features`](../../src/falak_ml/forecast/partitioned.py#L248) | Compute lags using only dates that match the target row's labels. |
 | [`polars_cv`](../../src/falak_ml/forecast/polars_cv.py#L155) | Run rolling-origin forecasts on historical observations. |
@@ -45,7 +45,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PolarsBoostingCV`](../../src/falak_ml/forecast/polars_boosting.py#L33) | A final refit and the out-of-time evidence used to choose its length. |
 | [`PolarsFitted`](../../src/falak_ml/forecast/polars_fitted.py#L74) | Fixed-weight panel models with updatable Polars histories. |
 | [`PolarsRun`](../../src/falak_ml/forecast/polars_run.py#L36) | Completed evaluation with Polars tables and the final fitted models. |
-| [`PolarsTuningResult`](../../src/falak_ml/forecast/polars_tuning.py#L41) | Comparison on released outcomes and a fresh fit of the winning model. |
+| [`PolarsTuningResult`](../../src/falak_ml/forecast/polars_tuning.py#L43) | Comparison on released outcomes and a fresh fit of the winning model. |
 | [`PolarsWindow`](../../src/falak_ml/forecast/polars_windows.py#L23) | Compute one feature from a fixed number of published observations. |
 | [`predict_distributed_frame`](../../src/falak_ml/forecast/distributed_prediction.py#L71) | Forecasts existing and new IDs from complete Dask histories. |
 | [`predict_ray_regression`](../../src/falak_ml/forecast/worker_regression.py#L14) | Forecasts with fixed regression weights on Ray workers. |
@@ -58,16 +58,16 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`preprocess_polars`](../../src/falak_ml/forecast/polars_preprocess.py#L188) | Cache release-checked training examples for repeated fits. |
 | [`preprocess_ray_ridge`](../../src/falak_ml/forecast/ray_pooled.py#L310) | Prepares distributed ridge features and reusable QR factors on Ray. |
 | [`preprocess_spark_ridge`](../../src/falak_ml/forecast/spark_pooled.py#L328) | Prepares distributed ridge features and reusable QR factors on Spark. |
-| [`ray_backtest`](../../src/falak_ml/forecast/ray_exec.py#L131) | Evaluates historical forecasts independently in Ray worker processes. |
-| [`ray_predict`](../../src/falak_ml/forecast/ray_exec.py#L96) | Fits a model lineup per ID and returns point forecasts in ID order. |
-| [`ray_run`](../../src/falak_ml/forecast/ray_exec.py#L169) | Fits and scores independent historical and live forecasts on Ray. |
+| [`ray_backtest`](../../src/falak_ml/forecast/ray_exec.py#L132) | Evaluates historical forecasts independently in Ray worker processes. |
+| [`ray_predict`](../../src/falak_ml/forecast/ray_exec.py#L97) | Fits a model lineup per ID and returns point forecasts in ID order. |
+| [`ray_run`](../../src/falak_ml/forecast/ray_exec.py#L170) | Fits and scores independent historical and live forecasts on Ray. |
 | [`RayRegressionState`](../../src/falak_ml/forecast/ray_stream.py#L187) | A worker snapshot. Keep earlier handles to branch or roll back. |
 | [`RayRidgeState`](../../src/falak_ml/forecast/ray_stream.py#L312) | Worker state restricted to fitted Ridge regression. |
 | [`RaySeriesPartitions`](../../src/falak_ml/forecast/ray_partitions.py#L140) | A reusable division of complete series on the active Ray cluster. |
-| [`save_polars`](../../src/falak_ml/forecast/polars_persistence.py#L226) | Atomically save fitted numeric predictors and Polars forecast state. |
-| [`spark_backtest`](../../src/falak_ml/forecast/spark.py#L244) | Fits and scores historical forecasts within each Spark series. |
-| [`spark_predict`](../../src/falak_ml/forecast/spark.py#L208) | Fits fresh forecasters per ID and returns a lazy Spark DataFrame. |
-| [`spark_run`](../../src/falak_ml/forecast/spark.py#L270) | Evaluates and forecasts each series in one distributed operation. |
+| [`save_polars`](../../src/falak_ml/forecast/polars_persistence.py#L227) | Atomically save fitted numeric predictors and Polars forecast state. |
+| [`spark_backtest`](../../src/falak_ml/forecast/spark.py#L245) | Fits and scores historical forecasts within each Spark series. |
+| [`spark_predict`](../../src/falak_ml/forecast/spark.py#L209) | Fits fresh forecasters per ID and returns a lazy Spark DataFrame. |
+| [`spark_run`](../../src/falak_ml/forecast/spark.py#L271) | Evaluates and forecasts each series in one distributed operation. |
 | [`SparkRegressionState`](../../src/falak_ml/forecast/spark_stream.py#L165) | An immutable snapshot backed by a persisted, keyed Spark RDD. |
 | [`SparkRidgeState`](../../src/falak_ml/forecast/spark_stream.py#L298) | Worker state restricted to fitted Ridge regression. |
 | [`start_ray_regression`](../../src/falak_ml/forecast/ray_stream.py#L340) | Starts worker-resident forecasting from history or a checkpoint. |
@@ -75,9 +75,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`start_spark_regression`](../../src/falak_ml/forecast/spark_stream.py#L320) | Initializes independent per-ID lag buffers in a Spark session. |
 | [`start_spark_ridge`](../../src/falak_ml/forecast/spark_stream.py#L302) | Initializes independent per-ID lag buffers in a Spark session. |
 | [`transform_exog_polars`](../../src/falak_ml/forecast/polars_exogenous.py#L195) | Build exogenous features with explicit release times in Polars. |
-| [`tune_distributed`](../../src/falak_ml/forecast/distributed_tuning.py#L252) | Tunes distributed candidates and checkpoints each complete forecast. |
-| [`tune_distributed_frame`](../../src/falak_ml/forecast/distributed_frame_tuning.py#L151) | Ranks candidates on workers before fitting the winner on later folds. |
-| [`tune_polars`](../../src/falak_ml/forecast/polars_tuning.py#L180) | Select a Polars regressor on historical forecasts and refit the winner. |
+| [`tune_distributed`](../../src/falak_ml/forecast/distributed_tuning.py#L246) | Tunes distributed candidates and checkpoints each complete forecast. |
+| [`tune_distributed_frame`](../../src/falak_ml/forecast/distributed_frame_tuning.py#L152) | Ranks candidates on workers before fitting the winner on later folds. |
+| [`tune_polars`](../../src/falak_ml/forecast/polars_tuning.py#L182) | Select a Polars regressor on historical forecasts and refit the winner. |
 
 ## Methods and properties
 
@@ -86,7 +86,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`CalibratedPolars.asymmetric`](../../src/falak_ml/forecast/polars_calibration.py#L262) | Whether signed errors determine the two tails independently. |
 | [`CalibratedPolars.errors`](../../src/falak_ml/forecast/polars_calibration.py#L257) | Return retained absolute and, when configured, signed errors. |
 | [`CalibratedPolars.get_missing_future`](../../src/falak_ml/forecast/polars_calibration.py#L339) | Report missing keys for the selected series and forecast leads. |
-| [`CalibratedPolars.load`](../../src/falak_ml/forecast/polars_calibration.py#L387) | Restore numeric parameters, histories and calibration evidence. |
+| [`CalibratedPolars.load`](../../src/falak_ml/forecast/polars_calibration.py#L389) | Restore numeric parameters, histories and calibration evidence. |
 | [`CalibratedPolars.make_future_dataframe`](../../src/falak_ml/forecast/polars_calibration.py#L330) | Return the required future plan keys at each selected origin. |
 | [`CalibratedPolars.origins`](../../src/falak_ml/forecast/polars_calibration.py#L325) | Return the next issuance timestamp per ID. |
 | [`CalibratedPolars.predict`](../../src/falak_ml/forecast/polars_calibration.py#L354) | Predict points, interval limits and calibration sample counts. |
@@ -94,11 +94,11 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`CalibratedPolars.save`](../../src/falak_ml/forecast/polars_calibration.py#L378) | Write a validated numeric archive including calibration errors. |
 | [`CalibratedPolars.transfer`](../../src/falak_ml/forecast/polars_calibration.py#L288) | Reuse fitted models with calibration errors from new series only. |
 | [`CalibratedPolars.update`](../../src/falak_ml/forecast/polars_calibration.py#L349) | Advance selected histories without revising calibration evidence. |
-| [`CategoricalPolars.calibrate`](../../src/falak_ml/forecast/polars_categories.py#L126) | Calibrate numeric forecasts with categorical inputs. |
+| [`CategoricalPolars.calibrate`](../../src/falak_ml/forecast/polars_categories.py#L132) | Calibrate numeric forecasts with categorical inputs. |
 | [`CategoricalPolars.categories`](../../src/falak_ml/forecast/polars_categories.py#L45) | Return the learned labels in indicator order. |
 | [`CategoricalPolars.fitted_values`](../../src/falak_ml/forecast/polars_categories.py#L74) | Return retained training predictions and optional Gaussian bands. |
-| [`CategoricalPolars.load`](../../src/falak_ml/forecast/polars_categories.py#L116) | Restore a categorical archive from trusted storage. |
-| [`CategoricalPolars.load_calibrated`](../../src/falak_ml/forecast/polars_categories.py#L184) | Restore a calibrated categorical archive from trusted storage. |
+| [`CategoricalPolars.load`](../../src/falak_ml/forecast/polars_categories.py#L118) | Restore a categorical archive from trusted storage. |
+| [`CategoricalPolars.load_calibrated`](../../src/falak_ml/forecast/polars_categories.py#L190) | Restore a calibrated categorical archive from trusted storage. |
 | [`CategoricalPolars.make_future_dataframe`](../../src/falak_ml/forecast/polars_categories.py#L68) | Return the series and timestamp keys for future plans. |
 | [`CategoricalPolars.predict`](../../src/falak_ml/forecast/polars_categories.py#L50) | Encode a future plan and predict the requested leads. |
 | [`CategoricalPolars.replace_history`](../../src/falak_ml/forecast/polars_categories.py#L95) | Rebuild the current series from corrected observations. |
@@ -106,31 +106,31 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`CategoricalPolars.subset`](../../src/falak_ml/forecast/polars_categories.py#L104) | Reuse the fitted vocabulary on a subset of series. |
 | [`CategoricalPolars.transfer`](../../src/falak_ml/forecast/polars_categories.py#L90) | Reuse this vocabulary and prediction weights on new IDs. |
 | [`CategoricalPolars.update`](../../src/falak_ml/forecast/polars_categories.py#L83) | Advance the forecast state in place without relearning categories. |
-| [`DistributedSnapshot.refresh`](../../src/falak_ml/forecast/distributed_snapshot.py#L229) | Fits extra trees on arrivals and saves the full updated history. |
-| [`DistributedSnapshot.resume`](../../src/falak_ml/forecast/distributed_snapshot.py#L246) | Adds trees on the entire history and publishes a fresh snapshot. |
-| [`DistributedSnapshot.update`](../../src/falak_ml/forecast/distributed_snapshot.py#L214) | Saves a fresh snapshot with updated lags and unchanged trees. |
-| [`FittedDistributed.get_missing_future`](../../src/falak_ml/forecast/distributed.py#L59) | Lists missing keys in a partial future table, including offline. |
-| [`FittedDistributed.get_missing_future_dask`](../../src/falak_ml/forecast/distributed.py#L69) | Returns missing keys on workers for a partial Dask DataFrame. |
-| [`FittedDistributed.make_future_dask`](../../src/falak_ml/forecast/distributed.py#L65) | Builds a Dask DataFrame of expected future keys on workers. |
-| [`FittedDistributed.make_future_dataframe`](../../src/falak_ml/forecast/distributed.py#L55) | Returns the expected keys for future features. |
-| [`FittedDistributed.n_trees`](../../src/falak_ml/forecast/distributed.py#L48) | Returns the total tree count including all checkpoint rounds. |
-| [`FittedDistributed.origin`](../../src/falak_ml/forecast/distributed.py#L38) | Returns the next forecast date. |
-| [`FittedDistributed.predict`](../../src/falak_ml/forecast/distributed.py#L120) | Forecasts by partition or locally if offline or using callbacks. |
-| [`FittedDistributed.predict_dask`](../../src/falak_ml/forecast/distributed.py#L86) | Returns a Dask DataFrame of worker predictions in sorted ID order. |
-| [`FittedDistributed.refresh`](../../src/falak_ml/forecast/distributed.py#L305) | Fits extra trees on per-lead residuals from new observations only. |
-| [`FittedDistributed.refresh_dask`](../../src/falak_ml/forecast/distributed.py#L220) | Returns an extended ensemble fitted to worker-resident arrivals. |
-| [`FittedDistributed.resume`](../../src/falak_ml/forecast/distributed.py#L274) | Adds new trees fitted to the previous model's per-lead residuals. |
-| [`FittedDistributed.resume_dask`](../../src/falak_ml/forecast/distributed.py#L237) | Adds trees on full Dask histories, including the saved boundary. |
-| [`FittedDistributed.save`](../../src/falak_ml/forecast/distributed.py#L266) | Writes the numerical checkpoint without a client or raw history. |
-| [`FittedDistributed.subset`](../../src/falak_ml/forecast/distributed.py#L178) | Returns an independent forecast state for selected fitted IDs. |
-| [`FittedDistributed.to_local`](../../src/falak_ml/forecast/distributed.py#L270) | Creates an independent local forecaster with the same trees. |
-| [`FittedDistributed.training_rows`](../../src/falak_ml/forecast/distributed.py#L43) | Counts eligible positive-weight rows in the most recent fit. |
-| [`FittedDistributed.transfer_dask`](../../src/falak_ml/forecast/distributed.py#L201) | Forecasts new IDs using existing trees and fresh lag state. |
-| [`FittedDistributed.update`](../../src/falak_ml/forecast/distributed.py#L173) | Advances lag state in place for all IDs without changing trees. |
-| [`FittedDistributed.update_dask`](../../src/falak_ml/forecast/distributed.py#L182) | Advances lags in place from contiguous Dask rows without refitting. |
+| [`DistributedSnapshot.refresh`](../../src/falak_ml/forecast/distributed_snapshot.py#L230) | Fits extra trees on arrivals and saves the full updated history. |
+| [`DistributedSnapshot.resume`](../../src/falak_ml/forecast/distributed_snapshot.py#L247) | Adds trees on the entire history and publishes a fresh snapshot. |
+| [`DistributedSnapshot.update`](../../src/falak_ml/forecast/distributed_snapshot.py#L215) | Saves a fresh snapshot with updated lags and unchanged trees. |
+| [`FittedDistributed.get_missing_future`](../../src/falak_ml/forecast/distributed.py#L58) | Lists missing keys in a partial future table, including offline. |
+| [`FittedDistributed.get_missing_future_dask`](../../src/falak_ml/forecast/distributed.py#L68) | Returns missing keys on workers for a partial Dask DataFrame. |
+| [`FittedDistributed.make_future_dask`](../../src/falak_ml/forecast/distributed.py#L64) | Builds a Dask DataFrame of expected future keys on workers. |
+| [`FittedDistributed.make_future_dataframe`](../../src/falak_ml/forecast/distributed.py#L54) | Returns the expected keys for future features. |
+| [`FittedDistributed.n_trees`](../../src/falak_ml/forecast/distributed.py#L47) | Returns the total tree count including all checkpoint rounds. |
+| [`FittedDistributed.origin`](../../src/falak_ml/forecast/distributed.py#L37) | Returns the next forecast date. |
+| [`FittedDistributed.predict`](../../src/falak_ml/forecast/distributed.py#L119) | Forecasts by partition or locally if offline or using callbacks. |
+| [`FittedDistributed.predict_dask`](../../src/falak_ml/forecast/distributed.py#L85) | Returns a Dask DataFrame of worker predictions in sorted ID order. |
+| [`FittedDistributed.refresh`](../../src/falak_ml/forecast/distributed.py#L304) | Fits extra trees on per-lead residuals from new observations only. |
+| [`FittedDistributed.refresh_dask`](../../src/falak_ml/forecast/distributed.py#L219) | Returns an extended ensemble fitted to worker-resident arrivals. |
+| [`FittedDistributed.resume`](../../src/falak_ml/forecast/distributed.py#L273) | Adds new trees fitted to the previous model's per-lead residuals. |
+| [`FittedDistributed.resume_dask`](../../src/falak_ml/forecast/distributed.py#L236) | Adds trees on full Dask histories, including the saved boundary. |
+| [`FittedDistributed.save`](../../src/falak_ml/forecast/distributed.py#L265) | Writes the numerical checkpoint without a client or raw history. |
+| [`FittedDistributed.subset`](../../src/falak_ml/forecast/distributed.py#L177) | Returns an independent forecast state for selected fitted IDs. |
+| [`FittedDistributed.to_local`](../../src/falak_ml/forecast/distributed.py#L269) | Creates an independent local forecaster with the same trees. |
+| [`FittedDistributed.training_rows`](../../src/falak_ml/forecast/distributed.py#L42) | Counts eligible positive-weight rows in the most recent fit. |
+| [`FittedDistributed.transfer_dask`](../../src/falak_ml/forecast/distributed.py#L200) | Forecasts new IDs using existing trees and fresh lag state. |
+| [`FittedDistributed.update`](../../src/falak_ml/forecast/distributed.py#L172) | Advances lag state in place for all IDs without changing trees. |
+| [`FittedDistributed.update_dask`](../../src/falak_ml/forecast/distributed.py#L181) | Advances lags in place from contiguous Dask rows without refitting. |
 | [`IncrementalPolars.add`](../../src/falak_ml/forecast/polars_partial.py#L176) | Add a synchronized batch of new IDs and independent lag groups. |
 | [`IncrementalPolars.get_missing_future`](../../src/falak_ml/forecast/polars_partial.py#L211) | Find absent future keys, independent of values or availability. |
-| [`IncrementalPolars.load`](../../src/falak_ml/forecast/polars_partial.py#L284) | Recover independent update state from a data-only archive. |
+| [`IncrementalPolars.load`](../../src/falak_ml/forecast/polars_partial.py#L286) | Recover independent update state from a data-only archive. |
 | [`IncrementalPolars.make_future_dataframe`](../../src/falak_ml/forecast/polars_partial.py#L193) | Return the exact future keys for each selected series. |
 | [`IncrementalPolars.origins`](../../src/falak_ml/forecast/polars_partial.py#L101) | Return one origin per ID with native timestamp precision. |
 | [`IncrementalPolars.predict`](../../src/falak_ml/forecast/polars_partial.py#L225) | Forecast at each selected origin without changing history. |
@@ -139,7 +139,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`IncrementalPolars.update`](../../src/falak_ml/forecast/polars_partial.py#L143) | Append consecutive rows to some or all fitted series in place. |
 | [`PolarsBacktest.fitted_values`](../../src/falak_ml/forecast/polars_cv.py#L44) | Return retained training predictions with optional Gaussian bands. |
 | [`PolarsBoostingCV.predict`](../../src/falak_ml/forecast/polars_boosting.py#L54) | Forecast with the final refit using PolarsFitted.predict options. |
-| [`PolarsFitted.checkpoint`](../../src/falak_ml/forecast/polars_fitted.py#L299) | Return observations required for resume, including full prefixes. |
+| [`PolarsFitted.checkpoint`](../../src/falak_ml/forecast/polars_fitted.py#L301) | Return observations required for resume, including full prefixes. |
 | [`PolarsFitted.differences`](../../src/falak_ml/forecast/polars_fitted.py#L165) | Return the fixed or automatically selected sequence of lags. |
 | [`PolarsFitted.fitted_values`](../../src/falak_ml/forecast/polars_fitted.py#L121) | Return a copy of training predictions on the original target scale. |
 | [`PolarsFitted.frozen_scale`](../../src/falak_ml/forecast/polars_fitted.py#L170) | Return frozen centers, spreads and any fitted Box-Cox parameters. |
@@ -149,15 +149,15 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PolarsFitted.make_future_dataframe`](../../src/falak_ml/forecast/polars_fitted.py#L177) | Return the exact keys needed for the requested prediction leads. |
 | [`PolarsFitted.predict`](../../src/falak_ml/forecast/polars_fitted.py#L195) | Predict selected leads using an optional new covariate plan. |
 | [`PolarsFitted.replace_history`](../../src/falak_ml/forecast/polars_fitted.py#L160) | Rebuild every current ID from corrected, published observations. |
-| [`PolarsFitted.resume`](../../src/falak_ml/forecast/polars_fitted.py#L322) | Restore lag state from checkpoint data for the same fitted model. |
+| [`PolarsFitted.resume`](../../src/falak_ml/forecast/polars_fitted.py#L324) | Restore lag state from checkpoint data for the same fitted model. |
 | [`PolarsFitted.save`](../../src/falak_ml/forecast/polars_fitted.py#L283) | Save weights and retained observations with save_polars. |
 | [`PolarsFitted.subset`](../../src/falak_ml/forecast/polars_fitted.py#L138) | Reuse weights on selected IDs, preserving complete lag groups. |
 | [`PolarsFitted.transfer`](../../src/falak_ml/forecast/polars_fitted.py#L153) | Reuse weights on new IDs with full history and a valid origin. |
-| [`PolarsFitted.update`](../../src/falak_ml/forecast/polars_fitted.py#L307) | Advance all series in place without changing fitted estimators. |
+| [`PolarsFitted.update`](../../src/falak_ml/forecast/polars_fitted.py#L309) | Advance all series in place without changing fitted estimators. |
 | [`PolarsRun.blend`](../../src/falak_ml/forecast/polars_run.py#L68) | Learn weights from earlier releases with the run's ranking policy. |
 | [`PolarsRun.load_blend`](../../src/falak_ml/forecast/_polars_categories_blend.py#L161) | Restore a saved Polars ensemble for prediction or further updates. |
-| [`PolarsTuningResult.best_params`](../../src/falak_ml/forecast/polars_tuning.py#L83) | Return the winning trial parameters, empty for a static lineup. |
-| [`PolarsTuningResult.calibrate`](../../src/falak_ml/forecast/polars_tuning.py#L88) | Pair the final fit with held-out errors without new training. |
+| [`PolarsTuningResult.best_params`](../../src/falak_ml/forecast/polars_tuning.py#L85) | Return the winning trial parameters, empty for a static lineup. |
+| [`PolarsTuningResult.calibrate`](../../src/falak_ml/forecast/polars_tuning.py#L90) | Pair the final fit with held-out errors without new training. |
 | [`PolarsWindow.apply`](../../src/falak_ml/forecast/polars_windows.py#L56) | Reject invalid scalars before constructing the estimator input. |
 | [`PreparedDistributed.close`](../../src/falak_ml/forecast/distributed_preprocessing.py#L150) | Drops references to cached Dask tasks, leaving the client open. |
 | [`PreparedDistributed.feature_names`](../../src/falak_ml/forecast/distributed_preprocessing.py#L75) | Returns the feature columns in estimator order. |

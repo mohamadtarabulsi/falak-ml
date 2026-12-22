@@ -12,7 +12,7 @@ import statistics
 
 from falak_ml.cv import intervals
 
-Values = abc.Sequence[float | None]
+Values = abc.Collection[float | None]
 
 
 def _uniqueness(
@@ -107,7 +107,7 @@ def compute_sample_weights(
     timestamps: intervals.Times,
     *,
     label_ends: intervals.Times,
-    series_ids: abc.Sequence[abc.Hashable] | None = None,
+    series_ids: abc.Collection[abc.Hashable] | None = None,
     realized_returns: Values | None = None,
     liquidity: Values | None = None,
     half_life: datetime.timedelta | None = None,

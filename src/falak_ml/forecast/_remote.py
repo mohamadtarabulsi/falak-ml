@@ -11,9 +11,11 @@ import pathlib
 import re
 import shutil
 import tempfile
-from typing import Any
+from typing import Any, ParamSpec, TypeVar
 from urllib import parse
 
+_Options = ParamSpec("_Options")
+_Result = TypeVar("_Result")
 _SCHEME = re.compile(r"[a-z][a-z0-9+.-]+://", re.IGNORECASE)
 
 
@@ -34,8 +36,13 @@ def _open(url: str, mode: str) -> Any:
 
 
 def _name(url: str) -> str:
-    """Keeps the file name, whose suffix selects a table format."""
-    return pathlib.PurePosixPath(parse.urlsplit(url).path).name or "file"
+    """Keeps the file name, whose suffix selects a table format.
+
+    Storage names can hold characters that Windows refuses, such as the colons
+    of a time.
+    """
+    name = pathlib.PurePosixPath(parse.urlsplit(url).path).name or "file"
+    return re.sub(r'[<>:"\\|?*\x00-\x1f]', "_", name)
 
 
 @contextlib.contextmanager
@@ -58,14 +65,22 @@ def writing(url: str) -> abc.Iterator[pathlib.Path]:
             shutil.copyfileobj(source, target)
 
 
-def _redirect(opener: abc.Callable) -> abc.Callable:
+def _redirect(
+    opener: abc.Callable[
+        [str], contextlib.AbstractContextManager[pathlib.Path]
+    ],
+) -> abc.Callable[
+    [abc.Callable[_Options, _Result]], abc.Callable[_Options, _Result]
+]:
     """Builds a decorator that replaces a URL in the path argument."""
 
-    def decorate(method: abc.Callable) -> abc.Callable:
+    def decorate(
+        method: abc.Callable[_Options, _Result],
+    ) -> abc.Callable[_Options, _Result]:
         signature = inspect.signature(method)
 
         @functools.wraps(method)
-        def call(*args, **options):
+        def call(*args: _Options.args, **options: _Options.kwargs) -> _Result:
             bound = signature.bind(*args, **options)
             path = bound.arguments["path"]
             if not is_url(path):
@@ -141,28 +156,22 @@ def _source(path: Any, sha256: str | None) -> abc.Iterator[Any]:
         yield path
 
 
-def reads(method: abc.Callable) -> abc.Callable:
-    """Lets a loader open cloud files and gives it the option sha256.
+def reads(
+    method: abc.Callable[_Options, _Result],
+) -> abc.Callable[_Options, _Result]:
+    """Lets a loader open cloud files and checks its option sha256.
 
     With a fingerprint from file_sha256, the loader receives a checked copy
     and never sees a file with other contents.
     """
     signature = inspect.signature(method)
-    if "sha256" not in signature.parameters:
-        option = inspect.Parameter(
-            "sha256", inspect.Parameter.KEYWORD_ONLY, default=None
-        )
-        settings = [*signature.parameters.values(), option]
-        shown = signature.replace(parameters=settings)
-    else:
-        shown = signature
 
     @functools.wraps(method)
-    def call(*args, sha256: str | None = None, **options):
+    def call(*args: _Options.args, **options: _Options.kwargs) -> _Result:
         bound = signature.bind(*args, **options)
+        sha256 = bound.arguments.pop("sha256", None)
         with _source(bound.arguments["path"], sha256) as path:
             bound.arguments["path"] = path
             return method(*bound.args, **bound.kwargs)
 
-    call.__signature__ = shown
     return call

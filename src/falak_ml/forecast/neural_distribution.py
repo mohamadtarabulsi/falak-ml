@@ -11,6 +11,7 @@ import pandas as pd
 from falak_ml.forecast import _neural_sampling
 from falak_ml.forecast import _neural_shifted
 from falak_ml.forecast import _neural_windows
+from falak_ml.forecast.anomalies import _Cutoff
 from falak_ml.forecast import historical_errors
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.neural import FittedNeural
@@ -34,7 +35,7 @@ class NeuralDistribution:
     calibration: pd.DataFrame
 
     def residuals(
-        self, *, as_of=None, last_points_only: bool = False
+        self, *, as_of: _Cutoff | None = None, last_points_only: bool = False
     ) -> historical_errors.ResidualReport:
         """Compares historical medians using only outcomes released by as_of."""
         if "actual" not in self.raw:

@@ -1,0 +1,118 @@
+name: Platforms
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - tests/**
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/platforms.yml
+  schedule:
+    # Mondays, to notice changes in the systems and the unlocked packages.
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+# The running commit finishes and only the newest waiting one follows it.
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+jobs:
+  tests:
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-latest, macos-latest]
+        part: [0, 1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Install OpenMP, which LightGBM needs on macOS
+        if: runner.os == 'macOS'
+        run: brew install libomp
+      - name: Install the locked forecasting, table, Excel and plot packages
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --python 3.12 --extra forecast --extra tables \
+            --extra excel --extra diagnostics --extra columnar --extra test
+      # Files that need another optional package, such as PyTorch, skip
+      # themselves.
+      - name: Run a fifth of the test files
+        run: |
+          git ls-files 'tests/test_*.py' 'tests/*/test_*.py' \
+            | awk 'NR % 5 == ${{ matrix.part }}' > files.txt
+          xargs uv run --no-sync python -m pytest -Werror --durations=10 < files.txt
+  guide:
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows-latest
+            # The terminal that every Windows computer has.
+            shell: powershell
+          - system: macos-latest
+            shell: bash
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install uv==0.13.9
+      # The commands of docs/install.md with the newest packages, not the
+      # locked ones, and this commit instead of the latest release.
+      - run: uv tool install --python 3.14 ".[forecast,excel]"
+      - run: uv tool update-shell
+      - name: Let the next steps find falak-ml, like a new terminal
+        shell: bash
+        run: uv tool dir --bin >> "$GITHUB_PATH"
+      - run: falak-ml auto daily.csv --horizon "1 week"
+        working-directory: examples
+      - run: uv run --no-project --python 3.14 --with "..[forecast]" first_forecast.py
+        working-directory: examples
+  newest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.14"
+      # What a new user gets today. The lock can hold older versions.
+      - name: Install the built wheel with the newest packages
+        run: |
+          python -m pip install uv==0.13.9
+          uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+          uv venv --python 3.14 "$RUNNER_TEMP/newest"
+          wheel=$(ls "$RUNNER_TEMP"/dist/*.whl)
+          uv pip install --python "$RUNNER_TEMP/newest" "${wheel}[forecast,test]"
+      - name: Run half of the test files
+        run: |
+          git ls-files 'tests/test_*.py' 'tests/*/test_*.py' \
+            | awk 'NR % 2 == ${{ matrix.part }}' > files.txt
+          xargs "$RUNNER_TEMP/newest/bin/python" -m pytest -Werror < files.txt

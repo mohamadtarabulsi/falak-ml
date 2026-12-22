@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: SUL-1.0
 """Fits optional boosting libraries with the same stopping rule."""
 
-import importlib
-import importlib.util
 import warnings
 
 import numpy as np
 import pandas as pd
 from sklearn import base
 from sklearn import model_selection
+
+from falak_ml import _native
 
 NAMES = ("lightgbm", "xgboost", "catboost")
 _PATIENCE = 50
@@ -59,7 +59,7 @@ _CLASSES = {
 
 def installed() -> list[str]:
     """Lists the boosting libraries that can be imported."""
-    return [name for name in NAMES if importlib.util.find_spec(name)]
+    return [name for name in NAMES if _native.usable(name)]
 
 
 def _words(inputs: pd.DataFrame) -> pd.DataFrame:
@@ -84,7 +84,7 @@ class Booster(base.BaseEstimator):
 
     def _build(self, inputs: pd.DataFrame):
         """Creates the library's own model."""
-        library = importlib.import_module(self.library)
+        library = _native.load(self.library)
         kind = _CLASSES[self.library][0 if self.classes else 1]
         options = _OPTIONS[self.library] | (self.options or {})
         if self.library == "catboost":
@@ -110,7 +110,7 @@ class Booster(base.BaseEstimator):
         )
         options = {"verbose": False}
         if self.library == "lightgbm":
-            library = importlib.import_module("lightgbm")
+            library = _native.load("lightgbm")
             stop = library.early_stopping(_PATIENCE, verbose=False)
             options = {"callbacks": [stop]}
         with warnings.catch_warnings():

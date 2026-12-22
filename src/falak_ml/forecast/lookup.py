@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import panel
@@ -159,7 +160,7 @@ class _Training(_pooled.Training):
 
 
 @dataclasses.dataclass(frozen=True)
-class _Lookup:
+class _Lookup(ForecasterBase):
     """Augments pooled fixed-origin regressions with event-conditioned lags."""
 
     base: _Regression

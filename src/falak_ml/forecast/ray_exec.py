@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 
 from falak_ml.forecast import _output
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import runner
 from falak_ml.forecast.data import DataSource
@@ -18,7 +19,7 @@ from falak_ml.forecast.independent import (
     _worker_data,
 )
 
-_Models = abc.Mapping[str, abc.Callable]
+_Models = Forecasters
 _Frequencies = abc.Mapping[str, str]
 _Result = pd.DataFrame | runner.Run
 
@@ -100,7 +101,7 @@ def ray_predict(
     horizon: int,
     frequencies: _Frequencies | None = None,
     max_pending: int = 32,
-    **kwargs,
+    **kwargs: Any,
 ) -> pd.DataFrame:
     """Fits a model lineup per ID and returns point forecasts in ID order.
 
@@ -136,7 +137,7 @@ def ray_backtest(
     windows: int,
     frequencies: _Frequencies | None = None,
     max_pending: int = 32,
-    **kwargs,
+    **kwargs: Any,
 ) -> pd.DataFrame:
     """Evaluates historical forecasts independently in Ray worker processes.
 
@@ -174,7 +175,7 @@ def ray_run(
     windows: int,
     frequencies: _Frequencies | None = None,
     max_pending: int = 32,
-    **kwargs,
+    **kwargs: Any,
 ) -> runner.Run:
     """Fits and scores independent historical and live forecasts on Ray.
 

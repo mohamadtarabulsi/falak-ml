@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Named forecast candidates with fresh fits at each origin."""
 
-from collections import abc
 from typing import Any
 
 from sklearn import ensemble
@@ -11,6 +10,7 @@ from sklearn import pipeline
 from sklearn import preprocessing
 from sklearn import svm
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import baselines
 from falak_ml.forecast import classical
 from falak_ml.forecast import intermittent as sparse
@@ -141,7 +141,7 @@ def _estimator(name: str, options: dict[str, Any]) -> Any:
     return constructor(**{**defaults, **options})
 
 
-def model(name: str, **kwargs: Any) -> abc.Callable:
+def model(name: str, **kwargs: Any) -> Forecaster:
     """Builds a point forecaster from the named model catalog.
 
     Args:

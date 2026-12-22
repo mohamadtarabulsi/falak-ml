@@ -4,19 +4,22 @@
 from collections import abc
 import dataclasses
 import fractions
-from typing import Any
+from typing import Any, TypeAlias
 
 import numpy as np
 import pandas as pd
 from sklearn import ensemble
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _validation
 from falak_ml.forecast.regression import _Regression
 from falak_ml.forecast.regression import regression
 
-_Regressor = ensemble.RandomForestRegressor | ensemble.ExtraTreesRegressor
+_Regressor: TypeAlias = (
+    ensemble.RandomForestRegressor | ensemble.ExtraTreesRegressor
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -167,7 +170,7 @@ def _fit(
 
 
 @dataclasses.dataclass(frozen=True)
-class _Forecast:
+class _Forecast(ForecasterBase):
     """Applies the selected distribution strategy at each forecast origin."""
 
     model: _Regression

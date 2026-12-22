@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -53,7 +54,7 @@ class _Domain:
         return cls(labels, tuple(columns))
 
     @property
-    def classes(self) -> dict[str, tuple]:
+    def classes(self) -> dict[str, tuple[str | int, ...]]:
         """Returns the vocabulary per target in declaration order."""
         return {key: vocab for key, _, vocab in self.columns}
 
@@ -131,7 +132,7 @@ class FittedJointClassification:
     _domain: _Domain
 
     @property
-    def classes(self) -> dict[str, tuple]:
+    def classes(self) -> dict[str, tuple[str | int, ...]]:
         """Returns the labels per component in first-declared order."""
         return self._domain.classes
 
@@ -185,7 +186,7 @@ def fit_joint_classification(
     states: _States,
     horizon: int,
     releases: abc.Mapping[str, str] | None = None,
-    **options,
+    **options: Any,
 ) -> FittedJointClassification:
     """Learns conditional probabilities over legal combinations.
 
@@ -215,7 +216,7 @@ def backtest_joint_classification(
     horizon: int,
     windows: int,
     releases: abc.Mapping[str, str] | None = None,
-    **options,
+    **options: Any,
 ) -> dict[str, pd.DataFrame]:
     """Refits at successive origins with a fixed state domain.
 

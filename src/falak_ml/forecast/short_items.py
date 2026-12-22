@@ -45,7 +45,7 @@ def _fallback(item, history, dates, season):
             "unique_id": item,
             "ds": dates,
             "origin": dates[0],
-            "horizon": np.arange(1, len(dates) + 1),
+            "horizon": np.arange(1, len(dates) + 1, dtype=np.int64),
             "reference": values[-1],
             "prediction": np.resize(
                 values[-season if seasonal else -1 :], len(dates)

@@ -8,13 +8,14 @@ import pandas as pd
 
 from falak_ml.forecast import _gaps_grid
 from falak_ml.forecast import _objective
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import runner
 from falak_ml.forecast import scoring
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.panel import Panel, _calendar
 
-_Models = abc.Mapping[str, abc.Callable]
+_Models = Forecasters
 _KEYS = ["unique_id", "ds"]
 
 

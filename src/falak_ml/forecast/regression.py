@@ -18,7 +18,7 @@ from falak_ml.forecast import _global_design
 from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _observed, _pooled
 from falak_ml.forecast import _processors
-from falak_ml.forecast import _ragged
+from falak_ml.forecast import _ragged, _types
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _regression_releases
 from falak_ml.forecast import pooled_features
@@ -216,7 +216,7 @@ def _window(model, blocks, schema, future) -> _Window:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Regression:
+class _Regression(_types.ForecasterBase):
     """Fits one pooled forecasting model per training fold or lead time."""
 
     estimator: Any

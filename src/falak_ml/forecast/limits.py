@@ -139,7 +139,7 @@ class SignalLimits:
         ).astype({"lower": float, "upper": float})
 
     @property
-    def series(self) -> tuple:
+    def series(self) -> tuple[str | int, ...]:
         """Returns the voters discovered from released training observations."""
         return tuple(item.unique_id for item in self._limits)
 

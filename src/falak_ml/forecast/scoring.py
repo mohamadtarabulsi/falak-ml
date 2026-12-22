@@ -4,6 +4,7 @@
 import bisect
 from collections import abc
 import fractions
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -138,7 +139,9 @@ def _radii(
     return radii, counts
 
 
-def positions(frame: pd.DataFrame, keys: tuple[str, ...]) -> dict:
+def positions(
+    frame: pd.DataFrame, keys: tuple[str, ...]
+) -> dict[Any, np.ndarray]:
     """Returns group positions even when column and index names overlap."""
     return (
         frame.reset_index(drop=True)
@@ -277,7 +280,9 @@ def percentage_errors(point: np.ndarray, actual: np.ndarray) -> np.ndarray:
         )
 
 
-def wrong_way(point, actual, reference):
+def wrong_way(
+    point: np.ndarray, actual: np.ndarray, reference: np.ndarray
+) -> np.ndarray:
     """Compares up, flat and down without subtracting extreme values."""
     return ((actual > reference) != (point > reference)) | (
         (actual < reference) != (point < reference)

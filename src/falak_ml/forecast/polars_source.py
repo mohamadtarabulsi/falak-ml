@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 from falak_ml.forecast.data import _library, read_data, to_polars
 
 if TYPE_CHECKING:
     import polars as pl
 
-    Source = pl.DataFrame | pl.LazyFrame | str | os.PathLike
+    Source: TypeAlias = pl.DataFrame | pl.LazyFrame | str | os.PathLike[str]
 
 # These formats have no lazy reader and load completely.
 _WHOLE = (".json", ".tsv", ".gz", ".xlsx", ".xlsm")

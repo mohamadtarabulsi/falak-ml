@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+from typing import Any
 
 from sklearn import base
 from sklearn import model_selection
@@ -11,7 +12,7 @@ from falak_ml import dataset
 from falak_ml import training
 from falak_ml.cv import walkforward
 
-_Grid = dict[str, abc.Sequence[object]] | list[dict[str, abc.Sequence[object]]]
+_Grid = dict[str, Any] | abc.Sequence[dict[str, Any]]
 
 
 @dataclasses.dataclass(frozen=True)

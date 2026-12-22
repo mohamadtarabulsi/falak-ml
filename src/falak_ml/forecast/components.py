@@ -133,10 +133,10 @@ class Components(
         self,
         values: npt.ArrayLike,
         *,
-        dates: abc.Iterable,
-        components: abc.Iterable = ("series",),
+        dates: abc.Iterable[Any],
+        components: abc.Iterable[str | int] = ("series",),
         axes: _Axes | None = None,
-        available_at: npt.ArrayLike | None = None,
+        available_at: npt.ArrayLike | abc.Sequence[Any] | None = None,
         static: pd.DataFrame | None = None,
     ) -> None:
         array = np.asanyarray(values)
@@ -185,10 +185,10 @@ class Components(
         cls,
         values: npt.ArrayLike,
         *,
-        dates: abc.Iterable,
-        components: abc.Iterable = ("series",),
+        dates: abc.Iterable[Any],
+        components: abc.Iterable[str | int] = ("series",),
         axes: _Axes | None = None,
-        available_at: npt.ArrayLike | None = None,
+        available_at: npt.ArrayLike | abc.Sequence[Any] | None = None,
         static: pd.DataFrame | None = None,
     ) -> "Components":
         """Imports one to three named axes of finite numeric values.
@@ -367,6 +367,8 @@ class Components(
             0
         ]
         frame["model"] = model
-        frame["horizon"] = np.repeat(np.arange(1, times + 1), count * draws)
+        frame["horizon"] = np.repeat(
+            np.arange(1, times + 1, dtype=np.int64), count * draws
+        )
         scoring.check_times(frame.iloc[::draws], history=False)
         return frame

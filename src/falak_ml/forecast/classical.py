@@ -6,6 +6,7 @@ from collections import abc
 import copy
 import importlib
 import numbers
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -14,6 +15,7 @@ from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _prophet_draws
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _sample_panel
+from falak_ml.forecast._types import ExplainedForecaster, Forecaster
 from falak_ml.forecast import _validation
 
 
@@ -137,11 +139,11 @@ def _component_frame(panel, predictions):
 def prophet(
     *,
     country: str | None = None,
-    seasonalities: abc.Sequence[abc.Mapping] = (),
-    regressors: abc.Mapping[str, abc.Mapping] | None = None,
+    seasonalities: abc.Sequence[abc.Mapping[str, Any]] = (),
+    regressors: abc.Mapping[str, abc.Mapping[str, Any]] | None = None,
     seed: int = 1,
-    **options,
-) -> abc.Callable:
+    **options: Any,
+) -> ExplainedForecaster:
     """Build a point forecaster using the Prophet package.
 
     Args:
@@ -171,11 +173,11 @@ def prophet_samples(
     num_samples: int = 1000,
     quantiles: abc.Sequence[float] | None = None,
     country: str | None = None,
-    seasonalities: abc.Sequence[abc.Mapping] = (),
-    regressors: abc.Mapping[str, abc.Mapping] | None = None,
+    seasonalities: abc.Sequence[abc.Mapping[str, Any]] = (),
+    regressors: abc.Mapping[str, abc.Mapping[str, Any]] | None = None,
     seed: int = 1,
-    **options,
-) -> abc.Callable:
+    **options: Any,
+) -> ExplainedForecaster:
     """Simulate Prophet paths with trend and observation uncertainty.
 
     Args:
@@ -370,7 +372,7 @@ def _smoothing(family, periods, options):
     return forecast
 
 
-def tbats(periods: abc.Sequence[float] = (), **options) -> abc.Callable:
+def tbats(periods: abc.Sequence[float] = (), **options: Any) -> Forecaster:
     """Build a trigonometric seasonal forecaster from the tbats package.
 
     Args:
@@ -383,7 +385,7 @@ def tbats(periods: abc.Sequence[float] = (), **options) -> abc.Callable:
     return _smoothing("TBATS", periods, options)
 
 
-def bats(periods: abc.Sequence[int] = (), **options) -> abc.Callable:
+def bats(periods: abc.Sequence[int] = (), **options: Any) -> Forecaster:
     """Build a seasonal state space forecaster from the tbats package.
 
     Args:

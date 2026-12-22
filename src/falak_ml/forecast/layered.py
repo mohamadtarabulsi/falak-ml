@@ -106,7 +106,9 @@ class LayeredQuantiles:
 
     @classmethod
     @objects.reads
-    def load(cls, path, *, trusted: bool = False) -> "LayeredQuantiles":
+    def load(
+        cls, path, *, trusted: bool = False, sha256: str | None = None
+    ) -> "LayeredQuantiles":
         """Validates the archive and restores the ensemble without refitting."""
         if objects.stored(path):
             return objects.restored(path, cls, trusted)

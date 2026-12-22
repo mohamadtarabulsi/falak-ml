@@ -12,6 +12,7 @@ import tempfile
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _adapt_targets
 from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import _checkpoint_windows
@@ -323,7 +324,7 @@ def finetuned_chronos_model(
     patience: int | None = None,
     min_delta: float = 0.0,
     covariates: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Builds a median forecaster that fine-tunes Chronos every window.
 
     Args:

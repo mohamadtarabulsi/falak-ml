@@ -10,6 +10,7 @@ import pandas as pd
 from sklearn import base
 from sklearn import ensemble
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
 from falak_ml.forecast.regression import _training
@@ -48,7 +49,7 @@ def _typical(moves: features.Array, signs: np.ndarray) -> features.Array:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Direction:
+class _Direction(ForecasterBase):
     """Trains one pooled classifier for each distance from the history."""
 
     estimator: Any

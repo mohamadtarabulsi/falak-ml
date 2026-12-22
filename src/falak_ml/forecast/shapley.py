@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _output
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast import shapley_masks
@@ -172,7 +173,7 @@ def _refits(
 
 def shapley(
     data: DataSource,
-    models: abc.Mapping[str, abc.Callable],
+    models: Forecasters,
     *,
     horizon: int,
     lag_groups: abc.Mapping[str, abc.Sequence[int]] | None = None,

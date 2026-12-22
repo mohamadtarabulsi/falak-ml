@@ -10,6 +10,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _booster_tables
 from falak_ml.forecast import _distributed_mix
 from falak_ml.forecast import _distributed_ranks
@@ -199,7 +200,7 @@ def _fit(
 
 
 @dataclasses.dataclass(frozen=True)
-class _Pooled:
+class _Pooled(ForecasterBase):
     """Partitions series for feature calculation, pooled fit and prediction."""
 
     client: Any

@@ -260,7 +260,9 @@ def _manifest(data: dict) -> tuple[persistence_schema.Layout, dict | None]:
     return persistence_schema.parse(data), transform
 
 
-def _write(fitted: _Fitted, inner: FittedRegression, path: str | Path) -> None:
+def _write(
+    fitted: _Fitted, inner: FittedRegression, path: str | os.PathLike[str]
+) -> None:
     """Writes metadata, arrays and a checksum before replacing path."""
     description = persistence_schema.describe(inner)
     inner = _target_change.strip(inner)
@@ -302,7 +304,7 @@ def _write(fitted: _Fitted, inner: FittedRegression, path: str | Path) -> None:
 
 @objects.writes
 def save_regression(
-    fitted: _Fitted, path: str | Path, *, data_only: bool = False
+    fitted: _Fitted, path: str | os.PathLike[str], *, data_only: bool = False
 ) -> None:
     """Saves a fitted forecaster for prediction, updates and transfer.
 
@@ -331,7 +333,12 @@ def save_regression(
 
 
 @objects.reads
-def load_regression(path: str | Path, *, trusted: bool = False) -> _Fitted:
+def load_regression(
+    path: str | os.PathLike[str],
+    *,
+    trusted: bool = False,
+    sha256: str | None = None,
+) -> _Fitted:
     """Restores a fitted forecaster from save_regression.
 
     Args:

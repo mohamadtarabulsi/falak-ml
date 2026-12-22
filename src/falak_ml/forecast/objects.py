@@ -58,7 +58,7 @@ def _versions() -> dict[str, str]:
 
 
 @writes
-def save_object(value: Any, path: str | Path) -> None:
+def save_object(value: Any, path: str | os.PathLike[str]) -> None:
     """Saves any Python object, including your own classes and functions.
 
     The file holds the complete object and the library versions in use. It
@@ -119,7 +119,10 @@ def _unpack(block: bytes) -> tuple[dict, bytes]:
 
 @reads
 def load_object(
-    path: str | Path, *, trusted: bool = False, sha256: str | None = None
+    path: str | os.PathLike[str],
+    *,
+    trusted: bool = False,
+    sha256: str | None = None,
 ) -> Any:
     """Opens a file from save_object, or a model saved with custom code.
 
@@ -139,7 +142,6 @@ def load_object(
         ImportError: If a library or module used by the object is missing.
         OSError: If reading the file fails.
     """
-    del sha256  # Checked by the decorator.
     path = Path(path)
     metadata, payload = _unpack(path.read_bytes())
     kind, python = metadata["type"], metadata["python"]
@@ -164,7 +166,7 @@ def load_object(
 
 @contextlib.contextmanager
 def fallback(
-    value: Any, path: str | Path, data_only: bool
+    value: Any, path: str | os.PathLike[str], data_only: bool
 ) -> abc.Iterator[None]:
     """Saves the whole object if the block cannot describe it as data."""
     try:
@@ -175,13 +177,13 @@ def fallback(
         save_object(value, path)
 
 
-def stored(path: str | Path) -> bool:
+def stored(path: str | os.PathLike[str]) -> bool:
     """Checks for an object file without reading its contents."""
     with Path(path).open("rb") as stream:
         return stream.read(len(_MAGIC)) == _MAGIC
 
 
-def restored(path: str | Path, kind: Any, trusted: bool) -> Any:
+def restored(path: str | os.PathLike[str], kind: Any, trusted: bool) -> Any:
     """Opens an object file that must contain the given type."""
     value = load_object(path, trusted=trusted)
     if not isinstance(value, kind):

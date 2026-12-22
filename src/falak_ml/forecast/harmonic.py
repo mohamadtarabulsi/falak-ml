@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import harmonic_states as states
 
@@ -213,7 +214,7 @@ def harmonic(
     *,
     max_harmonics: int = 3,
     trend: str = "auto",
-) -> abc.Callable:
+) -> Forecaster:
     """Build a local multiple-seasonality exponential smoothing model.
 
     Args:

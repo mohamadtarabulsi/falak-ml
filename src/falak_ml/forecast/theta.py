@@ -9,6 +9,7 @@ import numpy as np
 from numpy import typing as npt
 from scipy import optimize, signal, special
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml import _arrays
 from falak_ml.forecast import _validation
 from falak_ml.forecast._sample_panel import Sampling
@@ -334,7 +335,7 @@ def auto_theta(
     model: str | None = None,
     decomposition: str = "multiplicative",
     seasonality: bool | None = None,
-) -> abc.Callable:
+) -> Forecaster:
     """Fits Theta per series at each origin in predict, run or backtest.
 
     The arguments follow fit_theta. Leave model unset to compare all four

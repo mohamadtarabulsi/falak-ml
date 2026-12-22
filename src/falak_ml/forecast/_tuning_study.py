@@ -3,6 +3,7 @@
 
 import dataclasses
 import hashlib
+import importlib
 import inspect
 import math
 from typing import Any
@@ -88,6 +89,25 @@ def _rank(record):
     return (*values, record.number)
 
 
+def _storage(optuna, storage):
+    """Opens a SQLite file so that no connection outlives its transaction.
+
+    SQLAlchemy would keep one open after the search. Windows then refuses to
+    move or delete the file, and Python 3.13 and later warn about it.
+    """
+    if not isinstance(storage, str):
+        return storage
+    sqlalchemy = importlib.import_module("sqlalchemy")
+    url = sqlalchemy.engine.make_url(storage)
+    if url.get_backend_name() != "sqlite" or ":memory:" in (
+        url.database or ":memory:"
+    ):
+        return storage
+    return optuna.storages.RDBStorage(
+        storage, engine_kwargs={"poolclass": sqlalchemy.pool.NullPool}
+    )
+
+
 @dataclasses.dataclass(frozen=True)
 class Persistence:
     """Options shared by all the independent family studies."""
@@ -101,16 +121,17 @@ class Persistence:
         """Open a compatible study and recover one incumbent for rescoring."""
         name = self.name if family is None else f"{self.name}::{family}"
         signature = f"{family}:{self.fingerprint}"
+        storage = _storage(optuna, self.storage)
         try:
             study = optuna.create_study(
-                storage=self.storage,
+                storage=storage,
                 study_name=name,
                 direction="minimize",
             )
         except optuna.exceptions.DuplicatedStudyError:
             if not self.resume:
                 raise
-            study = optuna.load_study(storage=self.storage, study_name=name)
+            study = optuna.load_study(storage=storage, study_name=name)
         else:
             study.set_user_attr(_SIGNATURE, signature)
         observed = study.user_attrs.get(_SIGNATURE)

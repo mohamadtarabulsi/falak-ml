@@ -10,6 +10,7 @@ import tempfile
 
 import pandas as pd
 
+from falak_ml import _output
 from falak_ml.forecast import _neural_panel as pooled
 from falak_ml.forecast import _ragged
 
@@ -48,7 +49,7 @@ class Best:
             if self._written:
                 os.replace(archive, self.path)
             else:
-                os.link(archive, self.path)
+                _output.publish(archive, self.path)
                 self._written = True
 
 

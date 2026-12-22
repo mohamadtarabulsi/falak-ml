@@ -2,6 +2,7 @@
 """Portable state for Polars series with independent release calendars."""
 
 from __future__ import annotations
+import os
 
 from pathlib import Path
 
@@ -68,7 +69,9 @@ def describe(models: tuple[PolarsFitted, ...]) -> dict:
     }
 
 
-def save(models: tuple[PolarsFitted, ...], path: str | Path) -> None:
+def save(
+    models: tuple[PolarsFitted, ...], path: str | os.PathLike[str]
+) -> None:
     """Store each retained calendar and just one copy of model parameters."""
     first = models[0]
     data = describe(models)
@@ -77,7 +80,7 @@ def save(models: tuple[PolarsFitted, ...], path: str | Path) -> None:
     polars_archive.write(Path(path), block, payload)
 
 
-def load(path: str | Path) -> tuple[PolarsFitted, ...]:
+def load(path: str | os.PathLike[str]) -> tuple[PolarsFitted, ...]:
     """Recover previously validated numeric estimators and Polars histories."""
     engine = _library("polars")
     try:

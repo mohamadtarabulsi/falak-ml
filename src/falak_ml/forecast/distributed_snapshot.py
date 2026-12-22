@@ -6,6 +6,7 @@ import dataclasses
 import hashlib
 import importlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -215,7 +216,7 @@ class DistributedSnapshot:
         self,
         new_data: Any,
         *,
-        path: str | Path,
+        path: str | os.PathLike[str],
         as_of: str | pd.Timestamp | None = None,
     ) -> FittedDistributed:
         """Saves a fresh snapshot with updated lags and unchanged trees.
@@ -231,7 +232,7 @@ class DistributedSnapshot:
         new_data: Any,
         model: _Pooled,
         *,
-        path: str | Path,
+        path: str | os.PathLike[str],
         as_of: str | pd.Timestamp | None = None,
     ) -> FittedDistributed:
         """Fits extra trees on arrivals and saves the full updated history.
@@ -248,7 +249,7 @@ class DistributedSnapshot:
         new_data: Any,
         model: _Pooled,
         *,
-        path: str | Path,
+        path: str | os.PathLike[str],
         as_of: str | pd.Timestamp | None = None,
     ) -> FittedDistributed:
         """Adds trees on the entire history and publishes a fresh snapshot.
@@ -300,7 +301,7 @@ def fit_distributed_snapshot(
     data: Any,
     model: _Pooled,
     *,
-    path: str | Path,
+    path: str | os.PathLike[str],
     freq: str = "D",
     known: abc.Sequence[str] = (),
     static: abc.Sequence[str] = (),
@@ -353,7 +354,7 @@ def fit_distributed_snapshot(
 
 
 def load_distributed_snapshot(
-    path: str | Path, *, client: Any
+    path: str | os.PathLike[str], *, client: Any
 ) -> DistributedSnapshot:
     """Verifies a trusted snapshot and restores history on a new Dask client.
 

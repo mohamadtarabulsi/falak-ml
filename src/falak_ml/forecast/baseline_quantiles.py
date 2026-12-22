@@ -14,6 +14,7 @@ from scipy import special
 
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 
@@ -60,7 +61,7 @@ def baseline_quantiles(
     *,
     period: int | None = None,
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
-) -> abc.Callable:
+) -> Forecaster:
     """Build a fast marginal quantile benchmark for each series.
 
     Args:

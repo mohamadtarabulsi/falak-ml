@@ -8,6 +8,7 @@ import numpy as np
 from scipy import special
 
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import kalman_system
 
@@ -185,7 +186,7 @@ def _model(rank, lags, deterministic, *, levels=None, count=None, seed=0):
 
 def vecm(
     rank: int = 1, *, lags: int = 1, deterministic: str = "ci"
-) -> abc.Callable:
+) -> Forecaster:
     """Fits a vector error correction model on each released training panel.
 
     Args:
@@ -210,7 +211,7 @@ def vecm_samples(
     deterministic: str = "ci",
     num_samples: int = 1000,
     seed: int = 0,
-) -> abc.Callable:
+) -> Forecaster:
     """Simulates joint Gaussian paths through a fitted VECM.
 
     See vecm for model options. Each of the num_samples paths uses the full
@@ -228,7 +229,7 @@ def vecm_quantiles(
     lags: int = 1,
     deterministic: str = "ci",
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
-) -> abc.Callable:
+) -> Forecaster:
     """Computes Gaussian marginal quantiles via VECM impulse responses.
 
     See vecm for model options. Quantile probabilities must be distinct

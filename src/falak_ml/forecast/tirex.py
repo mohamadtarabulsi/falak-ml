@@ -12,8 +12,8 @@ import re
 from typing import Any
 
 import numpy as np
-import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
@@ -157,7 +157,7 @@ def tirex_quantiles(
     sha256: str = _DIGEST,
     device: str = "cpu",
     batch_size: int = 32,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Builds an independent TiRex forecast callable for target-only histories.
 
     Args:
@@ -201,7 +201,7 @@ def tirex_model(
     sha256: str = _DIGEST,
     device: str = "cpu",
     batch_size: int = 32,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Uses tirex_quantiles settings to return just the median."""
     return _checkpoint_forecast.point(
         tirex_quantiles(
@@ -224,7 +224,7 @@ def tirex2_quantiles(
     device: str = "cpu",
     batch_size: int = 32,
     joint: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Builds a TiRex 2 forecaster with optional known future covariates.
 
     Args:
@@ -261,7 +261,7 @@ def tirex2_model(
     device: str = "cpu",
     batch_size: int = 32,
     joint: bool = False,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Uses tirex2_quantiles settings to return just the median."""
     return _checkpoint_forecast.point(
         tirex2_quantiles(

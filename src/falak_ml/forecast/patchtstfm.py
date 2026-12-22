@@ -10,8 +10,8 @@ import pathlib
 from typing import Any
 
 import numpy as np
-import pandas as pd
 
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
@@ -216,7 +216,7 @@ def _predictor(
     batch_size: int,
     quantiles: abc.Sequence[float],
     mean: bool,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     checkpoint, revision = _checkpoint_forecast.source(
         checkpoint, revision, REVISIONS
     )
@@ -235,7 +235,7 @@ def patchtstfm_model(
     revision: str | None = None,
     device: str = "cpu",
     batch_size: int = 16,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Returns the mean of IBM's trained distribution with constant tails."""
     return _checkpoint_forecast.point(
         _predictor(checkpoint, revision, device, batch_size, (0.5,), True)
@@ -249,7 +249,7 @@ def patchtstfm_quantiles(
     revision: str | None = None,
     device: str = "cpu",
     batch_size: int = 16,
-) -> abc.Callable[..., pd.DataFrame]:
+) -> Forecaster:
     """Returns native quantiles from PatchTST-FM's trained distribution."""
     return _predictor(
         checkpoint, revision, device, batch_size, quantiles, False

@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+from typing import TypeAlias
 
 import numpy as np
 import pandas as pd
@@ -27,7 +28,7 @@ _TREES = {
     "boosted": _quantile_trees.QuantileTrees,
     "pooled": _pooled_quantiles.PooledQuantiles,
 }
-_Fit = (
+_Fit: TypeAlias = (
     base.BaseEstimator
     | np.ndarray
     | _quantile_trees.QuantileTrees

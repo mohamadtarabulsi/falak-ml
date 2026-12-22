@@ -224,7 +224,9 @@ class Sampler:
                         origin=origin,
                         calibration_origin=periods[start],
                         context_end=periods[stop - 1],
-                        horizon=np.tile(np.arange(1, horizon + 1), size),
+                        horizon=np.tile(
+                            np.arange(1, horizon + 1, dtype=np.int64), size
+                        ),
                         actual=actual.ravel(),
                         raw_median=np.median(
                             paths[:, -horizon:], axis=-1

@@ -271,7 +271,9 @@ class FittedRegression:
             inputs, self._schema, self._model.calendar, dates
         )
         result["origin"] = self.origin
-        result["horizon"] = np.tile(leads, len(self._ids))
+        result["horizon"] = np.tile(
+            np.asarray(leads, dtype=np.int64), len(self._ids)
+        )
         context = self._context
         callbacks = hooks.Hooks(
             before_predict,

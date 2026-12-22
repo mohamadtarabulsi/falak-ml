@@ -30,7 +30,7 @@ class TrainingBudget:
     max_num_samples: int | None = None
     seed: int = 0
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         for name in ("max_num_items", "max_num_samples"):
             limit = getattr(self, name)
             if limit is not None:

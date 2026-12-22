@@ -66,7 +66,7 @@ class Feedback:
 
     def __init__(self, inverse: Inverse | None):
         self.inverse = inverse
-        self.anchors = (
+        self.anchors: list[np.ndarray] = (
             [] if inverse is None else [a.copy() for a in inverse.anchors]
         )
 

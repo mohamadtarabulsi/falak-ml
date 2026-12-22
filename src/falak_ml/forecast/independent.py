@@ -8,6 +8,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import _objective
 from falak_ml.forecast import runner
@@ -89,12 +90,12 @@ def _distributed(
 
 def run_independent(
     data: DataSource,
-    models: abc.Mapping[str, abc.Callable] | None = None,
+    models: Forecasters | None = None,
     *,
     frequencies: abc.Mapping[str, str] | None = None,
     workers: int = 1,
     client: Any = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> runner.Run:
     """Compares local forecasts on series with different dates or frequencies.
 

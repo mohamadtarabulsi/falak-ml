@@ -92,7 +92,7 @@ def rank(
     frame: pd.DataFrame,
     *,
     weights: _balanced.Ranking = _balanced.Ranking(),
-    by: tuple[str, ...] = (),
+    by: tuple[str, ...] | list[str] = (),
     level: float | None = None,
     interval_weight: float = 0.0,
     horizon_weight: abc.Sequence[float] | None = None,

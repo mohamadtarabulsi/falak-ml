@@ -3,12 +3,14 @@
 
 from collections import abc
 import dataclasses
+import os
 from pathlib import Path
 
 import pandas as pd
 
 from falak_ml.forecast import _pipeline_archive
 from falak_ml.forecast import _shared
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import fitted
 from falak_ml.forecast import objects
 from falak_ml.forecast import panel
@@ -147,7 +149,9 @@ class FittedPipeline:
         return result
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Saves supported stages and a fitted regressor to one data file."""
         with objects.fallback(self, path, data_only):
             _pipeline_archive.save(self._stages, self._predictor(), Path(path))
@@ -155,7 +159,11 @@ class FittedPipeline:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, trusted: bool = False
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> "FittedPipeline":
         """Restores inference parameters without the training panel."""
         if objects.stored(path):
@@ -222,7 +230,7 @@ class _Wrapped:
     """Stores a reusable pipeline recipe and a forecast callable."""
 
     steps: tuple[PanelStep, ...]
-    model: abc.Callable
+    model: Forecaster
 
     def __call__(self, history, future, *, freq):
         """Fits exclusively on the released training slice from the runner."""
@@ -285,7 +293,7 @@ class PanelPipeline:
         history = published_history(prepared, cutoff)
         return FittedPipeline(cutoff, *_fit(self.steps, history), freq)
 
-    def wrap(self, model: abc.Callable) -> abc.Callable:
+    def wrap(self, model: Forecaster) -> Forecaster:
         """Fits anew per forecast call and returns predictions in input units.
 
         Use with the forecast runner, which enforces publication cutoffs

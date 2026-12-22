@@ -4,7 +4,7 @@
 from collections import abc
 import copy
 import dataclasses
-from pathlib import Path
+import os
 from typing import Any
 
 import numpy as np
@@ -20,6 +20,8 @@ from falak_ml.forecast import _portfolio_presets
 from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _predictor_minimum as minimum
+from falak_ml.forecast import _types
+from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast import objects
 from falak_ml.forecast import _predictor_plan as plan
 from falak_ml.forecast import _predictor_presets as presets
@@ -59,7 +61,9 @@ class PortfolioResult:
     family_order: tuple[str, ...] = ()
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Saves the fitted predictor, sampled parameters and trial reports."""
         with objects.fallback(self, path, data_only):
             _portfolio_io.save(path, self)
@@ -67,7 +71,12 @@ class PortfolioResult:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, checkpoints=(), trusted: bool = False
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        checkpoints: abc.Collection[Checkpoint] = (),
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> "PortfolioResult":
         """Restores a saved portfolio with optional trusted checkpoints."""
         if objects.stored(path):
@@ -108,7 +117,7 @@ def tune_portfolio(
     data: DataSource,
     predictor: Predictor,
     *,
-    families: FamilySearch | abc.Mapping[str, abc.Callable] | None = None,
+    families: FamilySearch | abc.Mapping[str, _types.Suggest] | None = None,
     preset: str | None = None,
     exclude: abc.Sequence[str] = (),
     trials: int = 10,

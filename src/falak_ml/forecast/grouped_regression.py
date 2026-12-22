@@ -4,7 +4,7 @@
 from collections import abc
 import copy
 import dataclasses
-from pathlib import Path
+import os
 from typing import Any
 
 import numpy as np
@@ -68,7 +68,9 @@ class FittedGroupedRegression:
     _trained_at: pd.Timestamp = dataclasses.field(repr=False)
 
     @objects.writes
-    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+    def save(
+        self, path: str | os.PathLike[str], *, data_only: bool = False
+    ) -> None:
         """Write a data-only archive including the current panel and weights."""
         with objects.fallback(self, path, data_only):
             _grouped_archive.save(path, self)
@@ -76,7 +78,11 @@ class FittedGroupedRegression:
     @classmethod
     @objects.reads
     def load(
-        cls, path: str | Path, *, trusted: bool = False
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        trusted: bool = False,
+        sha256: str | None = None,
     ) -> "FittedGroupedRegression":
         """Read a saved grouped model after verifying its feature designs."""
         if objects.stored(path):

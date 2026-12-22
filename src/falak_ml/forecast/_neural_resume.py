@@ -9,7 +9,6 @@ import hashlib
 import json
 import os
 import pathlib
-import tempfile
 from typing import TYPE_CHECKING
 import zipfile
 
@@ -18,6 +17,7 @@ import pandas as pd
 import torch
 from torch import nn
 
+from falak_ml import _output
 from falak_ml.forecast import _neural_custom
 from falak_ml.forecast import _neural_dropout
 from falak_ml.forecast import _neural_extensions
@@ -123,14 +123,8 @@ def _array(archive, key: str, template: torch.Tensor) -> torch.Tensor:
 
 def _atomic_save(path: pathlib.Path, arrays: dict) -> None:
     """Leaves the previous complete epoch intact on interrupted writes."""
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        temporary = pathlib.Path(stream.name)
-        try:
-            np.savez(stream, **arrays)
-            stream.close()
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+    with _output.replacing(path) as stream:
+        np.savez(stream, **arrays)
 
 
 @dataclasses.dataclass
@@ -349,7 +343,7 @@ class Session:
         self,
         frame: pd.DataFrame,
         freq: str,
-        checkpoint: str | os.PathLike | None,
+        checkpoint: str | os.PathLike[str] | None,
         resume: bool,
         callbacks: training.Callbacks = (),
         initial: nn.Module | None = None,

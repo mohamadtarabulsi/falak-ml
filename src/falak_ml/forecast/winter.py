@@ -4,6 +4,7 @@
 from collections import abc
 import copy
 import dataclasses
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -11,6 +12,7 @@ import pandas as pd
 from falak_ml.forecast import _diagnostic_inputs
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _sample_panel
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast.classical import _results
 
@@ -111,9 +113,9 @@ def holt_winters(
     trend: str | None = "add",
     seasonal: str | None = None,
     damped_trend: bool = False,
-    fit_options: abc.Mapping | None = None,
-    **options,
-) -> abc.Callable:
+    fit_options: abc.Mapping[str, Any] | None = None,
+    **options: Any,
+) -> Forecaster:
     """Build a per-series Holt-Winters point model.
 
     Args:
@@ -155,8 +157,8 @@ def holt_winters_samples(
     seed: int = 0,
     error: str = "add",
     bootstrap: bool = False,
-    **options,
-) -> abc.Callable:
+    **options: Any,
+) -> Forecaster:
     """Simulate Holt-Winters trajectories from the last observed state.
 
     Args:

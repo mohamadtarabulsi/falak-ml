@@ -11,6 +11,7 @@ from scipy import optimize
 
 from falak_ml.forecast import _innovations
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 
 _INVALID = 1e100
@@ -40,7 +41,7 @@ _FORMS = {
 }
 
 
-def _local(method: abc.Callable) -> abc.Callable:
+def _local(method: abc.Callable) -> Forecaster:
     """Fits one local model per series and advances through any release gap."""
 
     def forecast(
@@ -119,7 +120,7 @@ def _fit(
 
 def ets(
     code: str = "AAN", *, period: int = 1, damped: bool = False
-) -> abc.Callable:
+) -> Forecaster:
     """Fits an error, trend and seasonal innovations model.
 
     Args:
@@ -167,7 +168,7 @@ def _fixed_fit(code: str, period: int, damped: bool) -> abc.Callable:
     return fit
 
 
-def auto_ets(*, period: int = 1, forms: str = "common") -> abc.Callable:
+def auto_ets(*, period: int = 1, forms: str = "common") -> Forecaster:
     """Selects the lowest penalized likelihood ETS structure per series.
 
     Args:
@@ -216,7 +217,7 @@ def _ets_fit(period: int, forms: str) -> abc.Callable:
     return fit
 
 
-def auto_ces(*, period: int = 1) -> abc.Callable:
+def auto_ces(*, period: int = 1) -> Forecaster:
     """Selects nonseasonal, simple, partial or full complex smoothing."""
     return _local(_ces_fit(period))
 

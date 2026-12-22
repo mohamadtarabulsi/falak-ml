@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: SUL-1.0
 """Electricity transformer temperature benchmarks on fixed calendar splits."""
 
-from collections import abc
 import dataclasses
 import os
 
 import pandas as pd
 
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast import _validation
 from falak_ml.forecast import datasets
 from falak_ml.forecast import runner
@@ -33,7 +33,7 @@ class ETTBenchmark:
 
     def backtest(
         self,
-        models: abc.Mapping[str, abc.Callable],
+        models: Forecasters,
         *,
         horizon: int,
         split: str = "validation",
@@ -92,7 +92,7 @@ def ett_benchmark(
     name: str,
     *,
     task: str = "MS",
-    cache_dir: str | os.PathLike | None = None,
+    cache_dir: str | os.PathLike[str] | None = None,
     offline: bool = False,
 ) -> ETTBenchmark:
     """Loads the Informer calendar splits of an ETT-small dataset.

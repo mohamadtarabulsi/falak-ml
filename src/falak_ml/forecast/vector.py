@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Conditional vector autoregression with exogenous inputs and lagged shocks."""
 
-from collections import abc
 import dataclasses
 import numbers
 
@@ -10,6 +9,7 @@ import pandas as pd
 from scipy import optimize
 
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import kalman_system
 
@@ -302,7 +302,7 @@ def varima(
     alpha: float = 0.0,
     constant: bool = True,
     max_iter: int = 300,
-) -> abc.Callable:
+) -> Forecaster:
     """Fits one joint vector ARIMA to two or more named, aligned series.
 
     Args:
@@ -328,7 +328,7 @@ def varima_samples(
     num_samples: int = 1000,
     block_length: int = 1,
     seed: int = 0,
-) -> abc.Callable:
+) -> Forecaster:
     """Simulates joint paths from fitted vector autoregressive dynamics.
 
     Args:
