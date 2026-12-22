@@ -59,3 +59,48 @@ def test_a_forecast_without_a_lean_has_no_such_line():
     assert (table["low"] < table["forecast"]).all()
     assert (table["forecast"] < table["high"]).all()
     assert "past forecasts were too" not in _words(result)
+
+
+def _rare(days=140):
+    """Goods that sell on one day in five, in amounts from 1 to 9."""
+    rng = np.random.default_rng(4)
+    sold = np.where(rng.random(days) < 0.2, rng.integers(1, 10, days), 0)
+    dates = pd.date_range("2026-01-01", periods=days)
+    return pd.DataFrame({"Date": dates, "Units": sold})
+
+
+def _miss(errors):
+    """Returns the plain average and the one that squares give."""
+    return errors.abs().mean(), (errors**2).mean() ** 0.5
+
+
+def test_the_average_miss_is_an_average_for_rare_sales():
+    data = _rare()
+    result = _run(data, 7, models=["tsb"], metric="rmsse")
+    fitted = result.predictor
+    rows = pd.concat(
+        [fitted.validation_predictions(), fitted.calibration_predictions()]
+    )
+    rows = rows[rows["model"] == "ensemble"]
+    tested = data.iloc[-len(rows) :]
+    assert rows["actual"].sum() == tested["Units"].sum()
+    average, root = _miss(rows["actual"] - rows["prediction"])
+    # The simple guess is the value of the same day a week earlier.
+    week, week_root = _miss(data["Units"].diff(7).iloc[-len(rows) :])
+    less = 1 - average / week, 1 - root / week_root
+    # Squares alone would hide that last week's value is closer on average.
+    assert less[0] < -0.05 and less[1] > 0.05
+    text = _words(result)
+    share = average / tested["Units"].mean()
+    assert f"missed by {average:,.4g} on average, or {share:.0%} of" in text
+    assert (
+        f"That is {-less[0]:.0%} more than repeating the last season. "
+        f"Counting large misses more, that is {less[1]:.0%} less than "
+        "repeating the last season." in text
+    )
+
+
+def test_other_goods_get_one_comparison():
+    text = _words(_run(_monthly(10), 3))
+    assert "That is the same as repeating the last season." in text
+    assert "Counting large misses" not in text

@@ -46,18 +46,23 @@ def _line(text: str) -> list[str]:
     return _wrap(text, "- ", "  ")
 
 
-def _error(rows: pd.DataFrame, column: str, squared: bool) -> float:
-    """Returns the typical error, where squares weigh large misses more."""
+def _error(rows: pd.DataFrame, column: str, squared: bool = False) -> float:
+    """Returns the average error, or one where squares weigh large misses."""
     errors = (rows[column] - rows["actual"]).abs()
     return float((errors**2).mean() ** 0.5 if squared else errors.mean())
 
 
-def _compared(gain: float, words: str) -> str:
+def _compared(rows: pd.DataFrame, words: str, squared: bool = False) -> str:
     """Says how much lower the error is than that of a simple guess."""
+    simple = _error(rows, "reference", squared) if len(rows) else 0.0
+    if not simple:
+        return ""
+    gain = 1 - _error(rows, "prediction", squared) / simple
+    start = " Counting large misses more, that" if squared else " That"
     if abs(gain) < 0.005:
-        return f" That is the same as {words}."
+        return f"{start} is the same as {words}."
     side = "less" if gain > 0 else "more"
-    return f" That is {abs(gain):.0%} {side} than {words}."
+    return f"{start} is {abs(gain):.0%} {side} than {words}."
 
 
 def _accuracy(result) -> list[str]:
@@ -68,8 +73,7 @@ def _accuracy(result) -> list[str]:
     rows = checks.evidence(state)
     if rows.empty:
         return ["The history was too short to test the forecast."]
-    squared = result.settings.metric.startswith("r")
-    error = _error(rows, "prediction", squared)
+    error = _error(rows, "prediction")
     usual = rows["actual"].abs().mean()
     dates = rows["origin"].nunique()
     share = f", or {error / usual:.0%} of the usual size" if usual else ""
@@ -83,10 +87,10 @@ def _accuracy(result) -> list[str]:
         # pylint: disable-next=protected-access
         guess = checks._season_ago(rows, state.history, season)
         words = "repeating the last season"
-    simple = _error(guess, "reference", squared) if len(guess) else 0.0
-    if simple:
-        gain = 1 - _error(guess, "prediction", squared) / simple
-        text += _compared(gain, words)
+    text += _compared(guess, words)
+    if result.settings.metric.startswith("r"):
+        # The models were ranked by squares, which suits rare sales.
+        text += _compared(guess, words, squared=True)
     return _wrap(text)
 
 
