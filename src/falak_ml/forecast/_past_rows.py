@@ -301,6 +301,7 @@ def prepare(
     ahead: int,
     freq: str | None,
     season: int | None,
+    closing: bool | None,
     level: float | None,
     notes: list[str],
 ) -> Past:
@@ -317,7 +318,7 @@ def prepare(
     both = pd.concat([table[["item", "ds"]], known[["item", "ds"]]])
     most = table["ahead"].max() if "ahead" in table else ahead
     made = table["made"] if dated else None
-    calendar = _past_calendar.build(both, made, most, freq, season)
+    calendar = _past_calendar.build(both, made, most, freq, season, closing)
     rows, late = _timed(table, calendar, ahead)
     counts = rows.loc[late, "model"].value_counts().to_dict()
     if late.all():

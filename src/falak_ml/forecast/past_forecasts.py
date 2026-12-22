@@ -328,6 +328,7 @@ def check_forecasts(
         ahead=lead,
         freq=freq,
         season=season,
+        closing=_past_columns.closing(found.names["date"]),
         level=found.level if level is None else level,
         notes=notes,
     )

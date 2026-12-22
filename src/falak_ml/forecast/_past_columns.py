@@ -52,6 +52,7 @@ _PATTERNS = {
     "forecast": rf"(?:{_GUESS})(?: (?:{_SIZE}))?|(?:{_SIZE}) (?:{_GUESS})",
 }
 _LOOSE_ACTUAL = rf"(?:{_SIZE})(?: sold)?|sold|revenue"
+_STARTS = {"start", "starting", "starts", "commencing", "beginning", "of"}
 _SIDE = (
     r"(?:.* )?(lower|low|lo|min|upper|high|hi|max)(?: bound| limit)?"
     r"(?: (\d\d))?"
@@ -79,6 +80,18 @@ def _plain(name: object) -> str:
     """Writes ForecastQty and forecast_qty as forecast qty."""
     text = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", str(name))
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def closing(name: str) -> bool | None:
+    """Tells whether a date column names a period by its last day.
+
+    Returns:
+        None if the name doesn't say, as in Week.
+    """
+    words = set(_plain(name).split())
+    if words & {"end", "ending", "ends"}:
+        return True
+    return False if words & _STARTS else None
 
 
 def _edge(text: str) -> tuple[str, str] | None:

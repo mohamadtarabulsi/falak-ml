@@ -45,19 +45,30 @@ class Calendar:
         """Returns the position of each period."""
         return self.dates.get_indexer(ds)
 
+    def example(self, place: int) -> str:
+        """Names the first and the last day of a period after the first."""
+        first = self.ends[place - 1] + _INSTANT
+        return (
+            f"The {self.unit} {self.dates[place]:%Y-%m-%d} runs from "
+            f"{first:%Y-%m-%d} to {self.ends[place]:%Y-%m-%d}"
+        )
+
     def over(self, moments: pd.Series) -> np.ndarray:
         """Returns the last period that was over before each moment."""
         return self.ends.searchsorted(moments, side="left") - 1
 
 
-def _ends(dates: pd.DatetimeIndex, offset) -> pd.DatetimeIndex:
+def _ends(
+    dates: pd.DatetimeIndex, offset, closing: bool | None
+) -> pd.DatetimeIndex:
     """Finds the last moment of each period from its label."""
     name = offset.name if not isinstance(offset, pd.offsets.Tick) else ""
-    closing = (
-        name in ("B", "C", *_CLOSING)
-        or name.split("-")[0].endswith("E")
-        or isinstance(offset, _frequencies.Timeline)
-    )
+    if closing is None or not (name.startswith("W") or _is_long(offset)):
+        closing = (
+            name in ("B", "C", *_CLOSING)
+            or name.split("-")[0].endswith("E")
+            or isinstance(offset, _frequencies.Timeline)
+        )
     if closing:
         return dates + _DAY - _INSTANT
     return dates[1:].append(pd.DatetimeIndex([dates[-1] + offset])) - _INSTANT
@@ -70,8 +81,15 @@ def _season(freq: str) -> int:
     return presets.season(freq)
 
 
+def _is_long(offset) -> bool:
+    """Tells periods of several days or hours, such as two weeks."""
+    return isinstance(offset, pd.offsets.Tick) and offset.n > 1
+
+
 def unit(offset) -> str:
     """Names one period, where a business month is a month."""
+    if _is_long(offset):
+        return "period"
     if isinstance(offset, pd.offsets.Tick):
         return _UNITS.get(offset.name, "period")
     found = [_UNITS[key] for key in offset.name.split("-")[0] if key in _UNITS]
@@ -91,6 +109,7 @@ def build(
     ahead: int,
     freq: str | None,
     season: int | None,
+    closing: bool | None = None,
 ) -> Calendar:
     """Lists every period from the first forecast or outcome to the last.
 
@@ -100,6 +119,8 @@ def build(
         ahead: Most periods between a forecast and its target otherwise.
         freq: Calendar given by the user, or None to work it out.
         season: Cycle given by the user, or None for the usual one.
+        closing: Whether weeks are named by their last day, or None if only
+            that day can tell.
 
     Returns:
         The calendar. Dates that follow none are numbered in order.
@@ -126,5 +147,8 @@ def build(
         raise ValueError(f"{odd:%Y-%m-%d} is not on the calendar {freq}")
     dates = dates.as_unit("ns")
     return Calendar(
-        dates, _ends(dates, offset), season or _season(freq), unit(offset)
+        dates,
+        _ends(dates, offset, closing),
+        season or _season(freq),
+        unit(offset),
     )

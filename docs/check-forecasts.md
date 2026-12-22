@@ -87,6 +87,9 @@ further than the forecasts, for example by product.
   example if one store reported late.
 - A week or month between the first and the last sale of an item counts as zero
   if the file has no row for it, since most files list only what was sold.
+- Names such as Week starting and Week ending say which seven days belong to a
+  week. Without such a word, weeks named by a Friday, Saturday or Sunday end on
+  that day, and the others start on theirs. A note shows the days of one week.
 
 Notes at the end of the report say how often that happened. A total is never
 compared with a single day: without `combine`, the check stops and says so.

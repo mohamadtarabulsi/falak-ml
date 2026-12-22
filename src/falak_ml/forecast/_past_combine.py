@@ -6,6 +6,7 @@ import pandas as pd
 
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _past_calendar
+from falak_ml.forecast import _past_columns
 from falak_ml.forecast import _past_coverage
 from falak_ml.forecast import _past_detail
 from falak_ml.forecast._past_words import plural
@@ -82,29 +83,41 @@ def _partial(rows: pd.DataFrame, calendar) -> str:
     )
 
 
-def _combined(forecasts, known, freq: str, way: str, notes) -> pd.DataFrame:
-    """Reduces the outcomes of each period to one."""
-    known = known.sort_values("ds", kind="stable")
-    if _frequencies.spacing(freq) >= _DAY:
-        known = known.assign(ds=known["ds"].dt.normalize())
-    rows = forecasts[["item", "ds"]].dropna()
-    calendar = _past_calendar.build(rows, known["ds"], 1, freq, None)
+def _by_period(
+    known: pd.DataFrame, calendar, way: str, notes: list[str]
+) -> pd.DataFrame:
+    """Reduces the outcomes of each item and whole period to one."""
     place = calendar.ends.searchsorted(known["ds"])
     items, covered = _past_coverage.whole(known, place, calendar)
     known = known.assign(code=items.get_indexer(known["item"]), place=place)
     known = known[known["actual"].notna() & (place < len(calendar.dates))]
     full = covered[known["code"], known["place"]]
     result = _reduce(known[full], way)
-    notes.append(
+    note = (
         f"Combined {int(full.sum()):,} actuals into {len(result):,}, one per "
         f"{calendar.unit}, by {way}"
     )
+    if calendar.unit in ("week", "period") and len(result):
+        note += f". {calendar.example(result['place'].iloc[-1])}"
+    notes.append(note)
     if not full.all():
         notes.append(_partial(known[~full], calendar))
     if way == "sum":
         result = _with_zeros(result, covered)
     result["item"] = items[result.pop("code")]
     result["ds"] = calendar.dates[result.pop("place")]
+    return result
+
+
+def _combined(forecasts, known, name, freq: str, way: str, notes):
+    """Gives each period of the forecasts one outcome made of many."""
+    known = known.sort_values("ds", kind="stable")
+    if _frequencies.spacing(freq) >= _DAY:
+        known = known.assign(ds=known["ds"].dt.normalize())
+    rows = forecasts[["item", "ds"]].dropna()
+    closing = _past_columns.closing(name)
+    calendar = _past_calendar.build(rows, known["ds"], 1, freq, None, closing)
+    result = _by_period(known, calendar, way, notes)
     if way == "sum":
         _count_zeros(forecasts, result, calendar.unit, notes)
     return result
@@ -151,4 +164,4 @@ def fit(
             'Pass freq, such as "W-MON" or "MS", since the dates of the '
             "forecasts follow no calendar"
         )
-    return _combined(forecasts, known, own, combine, notes), freq
+    return _combined(forecasts, known, name, own, combine, notes), freq
