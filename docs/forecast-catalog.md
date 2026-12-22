@@ -9,7 +9,7 @@ from falak_ml import forecast
 models = {
     "last week": forecast.model("seasonal", period=7),
     "direct ridge": forecast.model("ridge", strategy="direct"),
-    "smoothing": forecast.model("holt_winters", period=7),
+    "smoothing": forecast.model("ets", code="AAA", period=7),
     "trees": forecast.model(
         "forest",
         lags=[1, 7, 14, 21],
@@ -73,7 +73,7 @@ such an option says what to pass instead.
 | `varima` | [Joint autoregression for aligned series](vector.md) |
 | `sarimax`, `state_space_arima` | [State-space models fitted separately for each series](state-space.md) |
 | `varmax`, `state_space_varima` | [Joint dynamics with correlated errors](state-space.md) |
-| `kalman` | [Linear Gaussian dynamics](kalman.md) |
+| `kalman` | [A changing level and slope](kalman.md), or a linear system that you describe. [`forecast.n4sid`](n4sid.md) learns such a system from the data. |
 | `prophet`, `bats`, `tbats` | [Original estimators and optional dependencies](classical.md) |
 | `decomposable` | [Trend changes, calendar effects and regressors](decomposable.md) |
 | `harmonic` | [Multiple seasonal patterns with exponential smoothing](harmonic.md) |
@@ -83,9 +83,9 @@ such an option says what to pass instead.
 | `ets`, `auto_ets`, `auto_ces` | [Estimated and automatically selected smoothing models](statistical.md#automatic-smoothing) |
 | `croston`, `croston_sba`, `croston_optimized`, `tsb`, `adida`, `imapa` | [Intermittent demand](statistical.md) |
 | `mean`, `moving_average`, `drift`, `linear_trend`, `seasonal_mean`, `seasonal_trend`, `fft` | [Local levels, trends and cycles](statistical.md) |
-| `auto_theta`, `four_theta` | [Automatic Theta](theta.md) and [FourTheta](four-theta.md) |
+| `auto_theta`, `four_theta`, `theta` | [Automatic Theta](theta.md) and [FourTheta](four-theta.md) |
 | `mfles`, `auto_mfles` | [Multiple seasonalities and model selection](mfles.md) |
-| `ewma`, `holt`, `damped_holt`, `holt_winters`, `theta` | [Exponential smoothing and Theta](statistical.md) |
+| `ewma`, `holt`, `damped_holt`, `holt_winters` | Smoothing with the same rates for every series. [`ets` fits them](statistical.md#fit-the-smoothing-rates-to-your-data). |
 | `poisson`, `hurdle`, `negative_binomial` | [Pooled count forecasts](count-regression.md) for nonnegative integer targets |
 | `demand` | Select levels or weekday patterns for nonnegative daily data |
 | `direction` | [Classify moves](direction-model.md) as up, flat or down at each lead |
