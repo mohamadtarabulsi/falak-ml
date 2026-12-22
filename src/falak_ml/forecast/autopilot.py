@@ -13,13 +13,14 @@ from falak_ml.forecast import _auto_engine as engine
 from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _auto_report
+from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _auto_trials
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _pretrained_presets
 from falak_ml.forecast import _progress
 from falak_ml.forecast import trust
 from falak_ml.forecast.cleaning import CleanData
-from falak_ml.forecast.data import DataSource, read_data
+from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.predictor import Predictor
 from falak_ml.forecast.settings import check, plain, read, Settings
 
@@ -195,7 +196,7 @@ def _choose(
 ) -> AutoResult:
     """Fills in the plan step by step, then trains with it."""
     _progress.say("Reading the table")
-    source = read_data(data)
+    source = _auto_table.load(data)
     clean, skipped = _auto_plan.rows(plan, source)
     last = clean.data.loc[clean.data["y"].notna(), "ds"].max()
     plan.put(
@@ -283,7 +284,7 @@ def advanced(
     reasons = dict.fromkeys(dataclasses.asdict(settings), reason)
     with _progress.shown(progress):
         _progress.say("Reading the table")
-        source = read_data(data)
+        source = _auto_table.load(data)
         if settings.horizon != start.horizon:
             settings = _tested(source, settings, change)
             again = "chosen again for the new horizon"

@@ -13,6 +13,7 @@ from falak_ml.forecast import _column_roles as roles
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _messy_text as text
 from falak_ml.forecast._cleaning_work import day, integers
+from falak_ml.forecast.data import DataSource, read_data
 
 _FIELDS = ("unique_id", "ds", "y")
 _JOIN = " / "
@@ -186,6 +187,14 @@ def _numbered(frame: pd.DataFrame) -> pd.DataFrame:
     if places and len(places) == len(frame):
         frame.index = list(places)
     return frame
+
+
+def load(data: DataSource) -> pd.DataFrame:
+    """Reads a table whose column names may be numbers, such as years."""
+    frame = read_data(data)
+    if all(isinstance(name, str) for name in frame):
+        return frame
+    return read_data(frame.set_axis(list(map(str, frame)), axis=1))
 
 
 def shape(

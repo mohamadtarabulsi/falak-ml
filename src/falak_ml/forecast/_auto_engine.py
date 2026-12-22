@@ -19,7 +19,7 @@ from falak_ml.forecast import cleaning
 from falak_ml.forecast import predictor as predictors
 from falak_ml.forecast import trust
 from falak_ml.forecast.catalog import model
-from falak_ml.forecast.data import DataSource, read_data
+from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.settings import Settings
 
 # Settings that name columns.
@@ -121,7 +121,7 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
         ValueError: If a column is missing, no date or too little history is
             left, or a known input ends too early.
     """
-    frame = read_data(data)
+    frame = _auto_table.load(data)
     if lost := missing(frame, settings):
         raise ValueError(lost)
     result, names = clean(

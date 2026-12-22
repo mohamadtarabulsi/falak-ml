@@ -76,6 +76,18 @@ def test_source_is_left_alone():
     pd.testing.assert_frame_equal(data, before)
 
 
+def test_columns_may_have_numbers_as_names():
+    data = _sales().drop(columns="Promo")
+    expected = _run(data).forecast
+    result = _run(data.rename(columns={"Sales": 2026}), target="2026")
+    pd.testing.assert_frame_equal(result.forecast, expected)
+    named = data.set_axis(range(3), axis=1)
+    assert list(_run(named).forecast)[:2] == ["1", "0"]
+    named["0"] = 1.0
+    with pytest.raises(ValueError, match="distinct column names"):
+        _run(named)
+
+
 def test_advanced_repeats_an_automatic_run(tmp_path):
     data = _sales(ahead=7)
     first = _run(data)

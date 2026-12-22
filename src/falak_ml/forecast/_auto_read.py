@@ -5,10 +5,10 @@ from collections import abc
 from typing import Any
 
 from falak_ml.forecast import _auto_plan
+from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _past_words
 from falak_ml.forecast.cleaning import CleanData
 from falak_ml.forecast.data import DataSource
-from falak_ml.forecast.data import read_data
 
 _OWN = {"date": "ds", "target": "y", "series": ["unique_id"]}
 
@@ -40,7 +40,7 @@ def read(
         which column was read as what. It is empty if the table already had
         those names.
     """
-    frame = read_data(data)
+    frame = _auto_table.load(data)
     fixed = {name: value for name, value in chosen.items() if value is not None}
     ready = {"ds", "y"}.issubset(frame) and fixed.keys() <= {"freq"}
     if ready:
