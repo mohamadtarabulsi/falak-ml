@@ -1,12 +1,35 @@
 # SPDX-License-Identifier: SUL-1.0
 """Gives LightGBM the same row and worker order each time a model is fitted."""
 
+from collections import abc
 import importlib
+import time
+import types
 from typing import Any
+import uuid
 
 import numpy as np
 
 from falak_ml.forecast import _distributed_xgboost as xgb
+
+_ATTEMPTS = 3
+_RETURN = 60.0  # Seconds in which a stopped worker is usually replaced.
+_PATROL = 1.0  # Seconds between two looks at the workers during training.
+_PAUSE = 0.02  # Longest delay in seconds until a finished step is noticed.
+_GRACE = 10.0  # Seconds for the other workers to notice that one is gone.
+_running = []  # Fits with a LightGBM step in this process.
+
+
+def restored(client: Any, count: int) -> dict[str, int]:
+    """Gives a stopped worker time to come back and lists who is there."""
+    deadline = time.monotonic() + _RETURN
+    while len(client.nthreads()) < count and time.monotonic() < deadline:
+        time.sleep(0.1)
+    workers = client.nthreads()
+    if not workers:
+        # Dask would wait for one without end.
+        raise ConnectionError("No Dask worker is left to train on")
+    return workers
 
 
 def _stored(
@@ -61,6 +84,28 @@ def _homes(client: Any, parts: list) -> list[str]:
     ]
 
 
+def _connected(
+    fit: str, function: abc.Callable, *args: Any, **kwargs: Any
+) -> Any:
+    """Runs a LightGBM step in a thread without connections of its own.
+
+    A fit that lost a peer leaves its sockets behind. The next fit in that
+    thread would send to them, even if it needs no other worker.
+    """
+    booster = importlib.import_module("lightgbm").Booster
+    booster.free_network(types.SimpleNamespace())
+    _running.append(fit)
+    try:
+        return function(*args, **kwargs)
+    finally:
+        _running.remove(fit)
+
+
+def _busy(fit: str) -> bool:
+    """Tells if a step of the fit still runs in this worker process."""
+    return fit in _running
+
+
 class _Ordered:
     """Pins training parts and reports their workers in part order.
 
@@ -72,16 +117,90 @@ class _Ordered:
     def __init__(self, client: Any, parts: list):
         self._client = client
         self._homes = _homes(client, parts)
+        self._name = uuid.uuid4().hex
+        self._parts = []
+        self._places = {}  # Workers by the key of a step that names them.
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._client, name)
 
+    def _watch(self, jobs: list) -> None:
+        """Waits for pinned tasks, which Dask never moves to another worker.
+
+        distributed.wait would report each timeout with an exception that
+        keeps the futures of this fit, and so its rows on the workers.
+        """
+        pause = 0.001
+        look = time.monotonic() + _PATROL
+        while True:
+            states = {job.status for job in jobs}
+            if "error" in states or not states & {"pending", "lost"}:
+                return
+            if time.monotonic() > look:
+                if not set(self._homes) <= self._client.nthreads().keys():
+                    raise ConnectionError(
+                        "A Dask worker stopped during training"
+                    )
+                look = time.monotonic() + _PATROL
+            time.sleep(pause)
+            pause = min(2 * pause, _PAUSE)
+
+    def submit(self, function: abc.Callable, *args: Any, **kwargs: Any) -> Any:
+        """Starts each step on its worker, without sockets of earlier fits.
+
+        LightGBM opens a socket on every worker and then takes the pair of
+        socket and port apart on any of them. A socket cannot move, so those
+        steps follow the pair to its worker.
+        """
+        if "workers" not in kwargs:
+            places = (self._places.get(getattr(a, "key", None)) for a in args)
+            place = next(filter(None, places), None)
+            return self._client.submit(function, *args, workers=place, **kwargs)
+        name = getattr(function, "__name__", "step")
+        job = self._client.submit(
+            _connected,
+            self._name,
+            function,
+            *args,
+            key=f"{name}-{uuid.uuid4().hex}",
+            **kwargs,
+        )
+        self._places[job.key] = kwargs["workers"]
+        return job
+
     def compute(self, parts: list) -> list:
         """Builds every part on the worker that will train on it."""
-        return [
+        self._parts = [
             self._client.compute(part, workers=[home])
             for part, home in zip(parts, self._homes, strict=True)
         ]
+        self._watch(self._parts)
+        return self._parts
+
+    def release(self) -> None:
+        """Frees the other workers after one of them stopped.
+
+        The parts would keep waiting for their old worker. LightGBM never
+        gives up on a peer that stopped before they were connected, so a
+        worker that still tries has to start again.
+        """
+        self._client.cancel(self._parts)
+        deadline = time.monotonic() + _GRACE
+        while stuck := self._stuck():
+            if time.monotonic() > deadline:
+                self._client.restart_workers(stuck, raise_for_error=False)
+                return
+            time.sleep(0.1)
+
+    def _stuck(self) -> list[str]:
+        """Lists the workers that still run a step of this fit."""
+        found = self._client.run(_busy, self._name, on_error="ignore")
+        return [worker for worker, busy in found.items() if busy]
+
+    def gather(self, jobs: Any) -> Any:
+        """Collects results unless a worker they depend on has stopped."""
+        self._watch(list(jobs.values() if isinstance(jobs, dict) else jobs))
+        return self._client.gather(jobs)
 
     def who_has(self, parts: list) -> dict[str, list[str]]:
         """Lists the training workers by the position of their first part."""
@@ -89,8 +208,28 @@ class _Ordered:
         return {part.key: found[part.key] for part in parts}
 
 
-def ordered(model: Any, parts: list) -> Any:
-    """Fixes the worker order of a LightGBM model. XGBoost needs no help."""
-    if not xgb.matches(model):
-        model.set_params(client=_Ordered(model.client, parts))
-    return model
+def train(
+    model: Any, parts: list, data: Any, labels: Any, **options: Any
+) -> Any:
+    """Fits with a fixed worker order, and again if a worker stops.
+
+    LightGBM cannot finish without a worker that it started on. Dask rebuilds
+    the lost rows, and a supervised worker comes back under a new address.
+    With as many workers as before the trees are the same. XGBoost needs no
+    help with the order.
+    """
+    client = model.client
+    ordered = not xgb.matches(model)
+    count = len(client.nthreads())
+    for left in reversed(range(_ATTEMPTS)):
+        workers = restored(client, count)
+        if ordered:
+            model.set_params(client=_Ordered(client, parts))
+        try:
+            return model.fit(data, labels, **options)
+        except Exception:  # pylint: disable=broad-exception-caught
+            if not left or workers.keys() <= client.nthreads().keys():
+                raise
+            if ordered:
+                model.client.release()
+    raise AssertionError("The last attempt returns or raises")

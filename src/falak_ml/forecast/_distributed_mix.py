@@ -43,12 +43,13 @@ def _mix(
             raise block.exception()
         source = min(locations[block.key])
         resident[source] += count
-        order = client.submit(
-            _order, count, width, seed, workers=[source], pure=False
-        )
+        # The rows decide the trees, not the place. Another worker may take
+        # over if this one stops.
+        near = {"workers": [source], "allow_other_workers": True}
+        order = client.submit(_order, count, width, seed, pure=False, **near)
         for start in range(min(count, width)):
             part = client.submit(
-                _piece, block, order, start, width, workers=[source], pure=False
+                _piece, block, order, start, width, pure=False, **near
             )
             batches[(start + offset) % width].append(part)
         offset = (offset + count) % width
@@ -56,7 +57,13 @@ def _mix(
     # already have the largest shares of the training data.
     destinations = sorted(workers, key=lambda w: -resident[w])[:width]
     return [
-        client.submit(np.concatenate, batch, workers=[worker], pure=False)
+        client.submit(
+            np.concatenate,
+            batch,
+            workers=[worker],
+            allow_other_workers=True,
+            pure=False,
+        )
         for batch, worker in zip(batches, destinations, strict=True)
     ]
 

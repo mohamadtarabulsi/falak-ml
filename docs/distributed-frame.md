@@ -150,6 +150,33 @@ number of IDs, so very long series can still cause skew. The input is
 persisted on workers during the shuffle. LightGBM reductions can differ
 slightly across worker layouts.
 
+## When a worker stops
+
+Dask rebuilds the lost rows on another worker. LightGBM cannot finish a fit
+without a worker that it started on, so Falak ML starts that fit again, at
+most twice. It first waits up to a minute for a replacement, which Dask's
+nanny or your cluster manager starts. If no replacement comes, the fit runs
+on the workers that are left, or stops with an error if there are none. A
+`LocalCluster` gives up on a worker that needs more than 15 seconds to start
+again. Dask's setting `distributed.deploy.lost-worker-timeout` changes that.
+
+LightGBM can wait forever for a worker that stopped while they connected.
+Falak ML then restarts the waiting worker processes as well. Dask computes
+any data they held again.
+
+With as many workers and threads per worker as before, LightGBM gives the
+same trees as without the interruption. XGBoost numbers its workers anew,
+which can change its trees slightly. LightGBM picks its split points from the
+rows on each worker, so another number of workers also gives slightly
+different trees. Set `partitions=2` in `distributed_model` to train on two workers of
+any larger cluster with the same trees.
+
+If the client itself stops, only saved work is left. See
+[resuming a search](distributed-frame-tuning.md) and
+[training snapshots](distributed-snapshot.md).
+
+## Saving for later
+
 Call `model.save(path)` to keep the fitted state after the cluster shuts
 down. For local prediction, load the file with `load_distributed(path)`.
 See [rolling validation on workers](distributed-frame-cv.md) for backtests.

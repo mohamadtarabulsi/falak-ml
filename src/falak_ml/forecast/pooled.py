@@ -182,8 +182,9 @@ def _fit(
             )
         options = {"sample_weight": data[:, 0]} if weighted else {}
         labels = data[:, -1] - (baseline or 0.0)
-        model = _distributed_ranks.ordered(model, parts)
-        model.fit(data[:, int(weighted) : -1], labels, **options)
+        model = _distributed_ranks.train(
+            model, parts, data[:, int(weighted) : -1], labels, **options
+        )
     if xgb.matches(model):
         return _booster_tables.convert(model, "xgboost")
     local = model.to_local().booster_
