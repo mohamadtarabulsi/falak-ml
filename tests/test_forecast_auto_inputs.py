@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Inputs known ahead in tables with missing rows."""
+"""Inputs known ahead in tables with missing rows and unfinished plans."""
 
 import numpy as np
 import pandas as pd
@@ -9,6 +9,7 @@ from falak_ml.forecast import advanced, auto
 
 # Two quick models keep these runs short.
 _QUICK = {"preset": None, "models": ["seasonal", "ridge"], "trust": "none"}
+_FIRST = "2026-04-11"  # First of the seven dates to forecast.
 
 
 def _plan(stores=("north", "south"), ahead=7):
@@ -73,3 +74,29 @@ def test_a_store_that_closed_for_good_needs_no_plan(planned):
     assert result.settings.known == ["Promo=yes"]
     assert set(result.forecast["Store"]) == {"north", "south"}
     _follows(result, data)
+
+
+def test_a_plan_that_ends_early_names_the_date_and_two_ways_on(settings):
+    data = _plan()
+    short = data["Store"].eq("south") & data["Date"].gt("2026-04-13")
+    message = (
+        "Promo is an input known ahead, but south has no Promo on 2026-04-14. "
+        "Fill it in up to 2026-04-17, or ask for a horizon of at most 3"
+    )
+    blank = data.assign(Promo=data["Promo"].mask(short))
+    for table in (data[~short], blank):
+        with pytest.raises(ValueError) as error:
+            advanced(table, settings)
+        assert str(error.value) == message
+    assert advanced(data[~short], settings, horizon=3).forecast.shape[0] == 6
+
+
+def test_a_missing_plan_says_how_to_go_on_without_it(settings):
+    data = _plan(("north",), ahead=0)
+    message = (
+        f"has no value on {_FIRST}. Fill it in up to 2026-04-17, or take "
+        "'Promo=yes' out of the setting known to forecast without it"
+    )
+    with pytest.raises(ValueError, match=message):
+        advanced(data, settings)
+    assert len(advanced(data, settings, known=[]).forecast) == 7

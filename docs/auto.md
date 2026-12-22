@@ -137,7 +137,8 @@ leaves it out.
 
 ## Run saved settings again
 
-When new rows arrive, repeat the run without choosing again:
+When new rows arrive, repeat the run without choosing again. If it uses an
+input known ahead, such as a promotion, first fill in the coming dates:
 
 ```sh
 falak-ml advanced sales.csv sales-forecast/settings.json --output july

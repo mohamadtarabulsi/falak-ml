@@ -9,6 +9,7 @@ import pandas as pd
 from falak_ml.forecast import _auto_history
 from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast._cleaning_work import day
 from falak_ml.forecast._column_roles import words
 
 _KEYS = ("unique_id", "ds", "y", "known_at", "available_at")
@@ -140,6 +141,36 @@ def _known_at(ds: pd.Series, freq: str | int, horizon: int) -> pd.Series:
     return pd.Series(every[calendar.places(ds, freq)], ds.index)
 
 
+def _check_plan(rows: pd.DataFrame, settings, dates: pd.Index) -> None:
+    """Explains a known input that ends before the forecast does.
+
+    Args:
+        rows: Rows to forecast by date, blank where the table has none.
+        settings: Settings with the known inputs.
+        dates: Dates to forecast.
+    """
+    blank = rows[settings.known].isna()
+    if not blank.any(axis=None):
+        return
+    place = blank.any(axis=1).idxmax()
+    known = blank.columns[blank.loc[place]][0]
+    series, date = rows.loc[place, ["unique_id", "ds"]]
+    # A text column has one input per word, such as color=red.
+    name = known.split("=")[0]
+    several = rows["unique_id"].nunique() > 1
+    who = f"{series} has no {name}" if several else "it has no value"
+    ready = dates.get_loc(date)
+    other = (
+        f"ask for a horizon of at most {ready}"
+        if ready
+        else f"take {known!r} out of the setting known to forecast without it"
+    )
+    raise ValueError(
+        f"{name} is an input known ahead, but {who} on {day(date)}. "
+        f"Fill it in up to {day(dates[-1])}, or {other}"
+    )
+
+
 def _calendar(first, last, freq: str | int) -> pd.Index:
     """Lists every date between two."""
     if isinstance(freq, int):
@@ -183,7 +214,7 @@ def prepare(
     """Splits the table at the last target and fills blank inputs.
 
     A blank input takes the value before it in the same series, or the first
-    one if none came before.
+    one if none came before. Inputs known ahead must reach the last date.
 
     Args:
         data: Cleaned rows sorted by series and date.
@@ -192,11 +223,15 @@ def prepare(
 
     Returns:
         The history, and the known inputs of the dates to forecast.
+
+    Raises:
+        ValueError: If a known input ends too early.
     """
     data = _flag(data, settings.flags)
     freq, dates = settings.freq, ahead(last, settings.freq, settings.horizon)
     if settings.known:
         going = _auto_history.going(data, freq, settings.max_gap)
+        _check_plan(_ahead(data, going, dates), settings, dates)
         data = _complete(data, going, dates, settings)
     numbers = [*settings.known, *settings.past, *settings.static]
     used = [*numbers, *settings.categorical]
