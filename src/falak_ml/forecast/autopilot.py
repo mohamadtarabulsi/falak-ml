@@ -228,16 +228,20 @@ def advanced(
     Raises:
         ValueError: If a setting is missing. The message explains each one.
     """
+    reason = "you chose it"
     if isinstance(settings, (str, os.PathLike)):
-        settings = Settings.load(settings)
+        settings, reason = Settings.load(settings), "from the saved settings"
     elif not isinstance(settings, Settings):
         settings = {**settings, **change}
     settings = read(settings)
     settings = read({**dataclasses.asdict(settings), **change})
-    values = dataclasses.asdict(settings)
     choices = pd.DataFrame(
-        {"setting": list(values), "value": list(values.values())}
-    ).assign(reason="you chose it")
+        [
+            (name, value, "you chose it" if name in change else reason)
+            for name, value in dataclasses.asdict(settings).items()
+        ],
+        columns=["setting", "value", "reason"],
+    )
     with _progress.shown(progress):
         _progress.say("Reading the table")
         prepared = engine.prepare(data, settings)

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Automatic runs from a raw table to a tested forecast."""
 
+import dataclasses
 import json
 import subprocess
 import sys
@@ -80,7 +81,20 @@ def test_advanced_repeats_an_automatic_run(tmp_path):
     first.settings.save(tmp_path / "settings.json")
     again = advanced(data, tmp_path / "settings.json")
     pd.testing.assert_frame_equal(first.forecast, again.forecast)
-    assert set(again.choices["reason"]) == {"you chose it"}
+    assert set(again.choices["reason"]) == {"from the saved settings"}
+    assert "- Dates: Date (from the saved settings)" in str(again)
+
+
+def test_only_your_own_choices_are_called_yours(tmp_path):
+    data = _sales()
+    settings = _run(data).settings
+    settings.save(tmp_path / "settings.json")
+    edited = advanced(data, tmp_path / "settings.json", level=0.5)
+    reasons = edited.choices.set_index("setting")["reason"]
+    assert reasons.pop("level") == "you chose it"
+    assert set(reasons) == {"from the saved settings"}
+    mine = advanced(data, dataclasses.asdict(settings))
+    assert set(mine.choices["reason"]) == {"you chose it"}
 
 
 def test_advanced_applies_changes():
