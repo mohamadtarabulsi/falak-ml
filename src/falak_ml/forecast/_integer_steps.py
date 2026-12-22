@@ -195,7 +195,8 @@ def _wrap(method: abc.Callable) -> abc.Callable:
         if not isinstance(result, type(self)):
             return _decoded(clock, result)
         target = self if result is inner else result
-        target._config = dataclasses.replace(config, start=clock.start)
+        # Training may have measured the scales of the metric.
+        target._config = dataclasses.replace(result._config, start=clock.start)
         target._fit = result._fit
         return target
 

@@ -62,6 +62,24 @@ def test_matches_the_same_panel_on_dates():
     assert rows["train_end"].equals(rows["origin"] - 2)
 
 
+@pytest.mark.parametrize("metric", ["mase", "rmsse"])
+def test_steps_can_be_scored_against_the_season(metric, tmp_path):
+    data = _panel()
+    predictor = forecast.Predictor(3, freq=2, metric=metric, metric_period=1)
+    options = {"windows": 2, "ensemble_size": 1}
+    models = predictor.candidates(data, preset="fast", windows=2)
+    predictor.fit(data, models, **options)
+    board = predictor.leaderboard()
+    days = pd.to_timedelta((data["ds"] - 5) // 2, unit="D")
+    dated = data.assign(ds=pd.Timestamp("2024-01-01") + days)
+    dates = forecast.Predictor(3, metric=metric, metric_period=1)
+    dates.fit(dated, models, **options)
+    pd.testing.assert_frame_equal(board, dates.leaderboard())
+    predictor.save(tmp_path / "steps.falak", data_only=True)
+    loaded = forecast.Predictor.load(tmp_path / "steps.falak")
+    pd.testing.assert_frame_equal(loaded.leaderboard(), board)
+
+
 def test_update_transfer_and_archive(tmp_path):
     data = _panel()
     predictor = forecast.Predictor(3, freq=2).fit(data, preset="fast")
