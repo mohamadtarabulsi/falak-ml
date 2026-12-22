@@ -239,6 +239,47 @@ def test_later_weights_do_not_reach_earlier_forecasts(name):
     assert not np.allclose(changed["prediction"], rows[0]["prediction"])
 
 
+@pytest.mark.parametrize("name", _NAMES)
+def test_a_late_store_forecasts_like_one_with_unweighted_rows(name):
+    """Days before a store opened are worth the same absent or at weight 0."""
+    data = _sales()
+    recipe = forecast.model(name, lags=(1, 2), windows=(3,), ewm=())
+    opened = pd.Timestamp("2025-01-20")
+    late = data["unique_id"].eq("east") & data["ds"].lt(opened)
+    # The first three days have no complete lag window of their own.
+    early = data["ds"].lt(opened + pd.Timedelta(3, "D"))
+    early &= data["unique_id"].eq("east")
+    padded = data.assign(
+        y=data["y"].where(~late, 0.0), cost=data["cost"].where(~early, 0.0)
+    )
+    found = []
+    for rows in (padded, padded[~late]):
+        predictor = forecast.Predictor(1, known=["event"], sample_weight="cost")
+        predictor.fit(rows, {"counts": recipe}, windows=2)
+        found += [
+            predictor.predict(_future(predictor), model="counts"),
+            predictor.validation_predictions(),
+        ]
+    for expected, actual in zip(found[:2], found[2:], strict=True):
+        columns = ["unique_id", "ds", "prediction"]
+        pd.testing.assert_frame_equal(actual[columns], expected[columns])
+
+
+def test_known_inputs_can_have_any_name():
+    """The column that holds the weights never replaces an input."""
+    data = _sales()
+    late = data["unique_id"].eq("east") & data["ds"].lt("2025-01-20")
+    found = []
+    for name in ("event", "forecast_weights"):
+        rows = data[~late].rename(columns={"event": name})
+        predictor = forecast.Predictor(2, known=[name], sample_weight="cost")
+        predictor.fit_single(rows, _plain()["poisson"])
+        future = _future(predictor)
+        future[name] = future["event"]
+        found.append(predictor.predict(future)["prediction"])
+    np.testing.assert_array_equal(found[1], found[0])
+
+
 def test_unweighted_dates_must_leave_examples():
     """A model never trains on nothing without saying so."""
     data = _sales().assign(cost=0.0)

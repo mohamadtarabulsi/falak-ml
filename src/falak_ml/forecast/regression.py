@@ -174,7 +174,8 @@ def _unequal(model, history, future, freq) -> _Window:
         frame["available_at"] = releases
     if known_at is not None:
         frame["known_at"] = known_at
-    blocks = list(_global_design.blocks(frame, schema, model))
+    weights = dict(sample_weight=_sample_weights.attach(frame, history))
+    blocks = list(_global_design.blocks(frame, schema, model, **weights))
     return _window(model, blocks, schema, future)
 
 

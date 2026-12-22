@@ -68,8 +68,14 @@ def _panels(frame, requests, schema, freq, model, ended=False):
         if not shared:
             raise ValueError("Joint models require common validation origins")
         calendar = _check_rows(frame, freq, allow_unequal_starts=batched)
+        starts = frame.groupby("unique_id", observed=True)["ds"].min()
         yield panel.Panel(
-            calendar[:-1], calendar[-1], freq, schema.known, frame
+            calendar[:-1],
+            calendar[-1],
+            freq,
+            schema.known,
+            frame,
+            _common_start=starts.max(),
         ), dates
         return
     chosen = _alike.Rows(frame)

@@ -39,6 +39,9 @@ def _forecast(recipe, history, future, *, known, freq, origin, sample_weight):
     requested.attrs = {"forecast_origin": origin}
     if known:
         observed.attrs["forecast_known_at"] = _shared.times(history["known_at"])
+    starts = observed.groupby("unique_id", observed=True)["ds"].min()
+    if starts.nunique() > 1:
+        observed.attrs["forecast_unequal_starts"] = True
     _short_gaps.mark(observed, history)
     _sample_weights.mark(observed, history, sample_weight)
     grid = requested[_KEYS].copy()

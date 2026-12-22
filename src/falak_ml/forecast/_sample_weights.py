@@ -33,6 +33,17 @@ def grid(history: pd.DataFrame, shape: tuple[int, int]) -> np.ndarray | None:
     return np.asarray(values, dtype=float).reshape(shape)
 
 
+def attach(frame: pd.DataFrame, history: pd.DataFrame) -> str | None:
+    """Adds the weights of a marked history as a column and names it."""
+    if _MARK not in history.attrs:
+        return None
+    name = _MARK
+    while name in frame:
+        name += "_"
+    frame[name] = np.asarray(history.attrs[_MARK], dtype=float)
+    return name
+
+
 def align(
     source: pd.DataFrame,
     frame: pd.DataFrame,

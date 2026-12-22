@@ -229,7 +229,8 @@ def requires_panel(recipe) -> bool:
 
 def batches(recipe) -> bool:
     """Returns whether one call can forecast series of any length."""
-    return isinstance(recipe, hub.HubModel) or not is_local(recipe)
+    pooled = (hub.HubModel, *_count_recipes.TYPES)
+    return isinstance(recipe, pooled) or not is_local(recipe)
 
 
 def _fallback(recipe):

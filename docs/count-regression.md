@@ -91,6 +91,10 @@ fixed, so multiplying every weight by 1000 also weakens that penalty. Your own
 estimators must accept `sample_weight`. See
 [training weights](forecast-inputs.md) for the rules on the column.
 
+The models pool the examples of all series. A shop that opened later joins
+with the days it has, in `Predictor` and in `fit_quantiles`. All series must
+end on the same date.
+
 `fit_quantiles` can also keep a known input out of the days for which it is
 not published yet. See [inputs by
 lead](predictor-quantiles.md#weight-training-rows-and-choose-inputs-by-lead).
