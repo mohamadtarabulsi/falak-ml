@@ -186,6 +186,9 @@
   `10.12.2025` beside real dates.
 - Tables that were pasted twice are noticed also when they hold lists or no
   order numbers.
+- Predictions for a spreadsheet leave out a total with any usual word in seven
+  languages, also with a note below it. A company called Total stays, and so
+  does a real last row whose number happens to be the sum of the others.
 
 ## 0.7.0
 

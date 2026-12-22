@@ -184,6 +184,19 @@ def typed(answers: pd.Series) -> tuple[pd.Series, str | None, list[str]]:
     return names, None, notes
 
 
+def _outweighs(answers: pd.Series) -> list[str]:
+    """Finds an answer as large as all others together, such as a total."""
+    if not pd.api.types.is_numeric_dtype(answers) or answers.min() < 0:
+        return []
+    top = answers.max()
+    if answers.nunique() <= _MANY or top < 0.99 * (answers.sum() - top):
+        return []
+    return [
+        f"One {answers.name}, {top:,.10g}, is as large as all others "
+        "together. If its row holds a total, remove it and run again"
+    ]
+
+
 def pointed(examples: list[str]) -> str:
     """Says how numbers such as 1.250 were read."""
     listed = ", ".join(examples[:3])
@@ -200,7 +213,7 @@ def doubts(given: pd.DataFrame, answers: pd.Series) -> list[str]:
         given: Rows with an answer as they are in the file.
         answers: The answers as they were read.
     """
-    found = []
+    found = _outweighs(answers)
     later = answers[answers.astype(str).str.casefold().isin(_LATER)]
     if len(later):
         words = " or ".join(later.unique())

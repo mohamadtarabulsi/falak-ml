@@ -16,33 +16,6 @@ from falak_ml.tables import _new_rows
 _BLANK = 0.9
 # Chance below which so many blanks are no accident.
 _ACCIDENT = 0.01
-_TOTALS = {"total", "totals", "grand total", "sum", "summe", "gesamt"}
-
-
-def complete(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
-    """Leaves out blank rows, and a last row that holds a total.
-
-    Returns:
-        The other rows, and what to say about those left out.
-    """
-    blank, notes = _messy_text.empty_rows(frame), []
-    if count := blank.sum():
-        rows = "1 blank row was" if count == 1 else f"{count:,} blank rows were"
-        notes.append(f"{rows} left out")
-    frame = frame[~blank]
-    if frame.empty:
-        return frame, notes
-    for name, cell in frame.tail(1).items():
-        word = str(cell.iat[0]).strip()
-        if word.strip(": ").casefold() not in _TOTALS:
-            continue
-        # A company can have this name, but then hardly in one row only.
-        if frame[name].eq(cell.iat[0]).sum() == 1:
-            notes.append(
-                f"The last row was left out, since it holds the word {word}"
-            )
-            return frame[:-1], notes
-    return frame, notes
 
 
 def renamed(rows: pd.DataFrame, names: abc.Iterable[str]) -> pd.DataFrame:

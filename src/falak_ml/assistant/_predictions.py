@@ -14,6 +14,7 @@ from falak_ml.assistant import _files
 from falak_ml.assistant import _open_rows
 from falak_ml.assistant import _outcomes
 from falak_ml.assistant import _texts
+from falak_ml.assistant import _totals
 from falak_ml.assistant import _words
 from falak_ml.tables import _columns
 from falak_ml.tables import _new_rows
@@ -95,7 +96,8 @@ def _new(
     Returns:
         The rows, and notes on how they were read.
     """
-    rows, notes = _open_rows.complete(_files.read(source, sheet))
+    rows = _open_rows.renamed(_files.read(source, sheet), frame)
+    rows, notes = _totals.complete(rows, frame)
     if rows.empty:
         raise ValueError(
             "The table with the rows to predict has no rows. Name another "
@@ -109,7 +111,6 @@ def _new(
             f"new_rows and new_sheet to fill the blanks in {target!r}, or name "
             f"another table{other}"
         )
-    rows = _open_rows.renamed(rows, frame)
     done = 0
     if target in rows:
         done = (~_outcomes.waits(rows[target])).sum()
@@ -248,7 +249,7 @@ def predict(
     said: abc.Callable[..., None],
 ) -> dict:
     """Learns a column from the filled rows and predicts the blank ones."""
-    frame, left = _open_rows.complete(_files.read(source, sheet))
+    frame, left = _totals.complete(_files.read(source, sheet))
     (target, group, time), roles = _named(
         frame, (target, group, time), ignore or []
     )
