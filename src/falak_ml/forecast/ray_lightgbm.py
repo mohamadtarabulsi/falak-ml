@@ -93,7 +93,7 @@ def _fit(ray, groups, params, count, timeout, models):
         [{"CPU": 1}] * len(groups), strategy="SPREAD"
     )
     try:
-        ray.get(group.ready(), timeout=timeout)
+        ray_exec._reserve(ray, group, len(groups), timeout)
         worker = ray.remote(num_cpus=1, max_restarts=0)(_Worker)
         actors = [
             worker.options(

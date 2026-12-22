@@ -355,6 +355,18 @@ def test_names_a_lost_process_before_network_errors(cluster):
         ray_exec._collective(cluster, tasks[:1], 30)
 
 
+def test_too_many_workers(cluster):
+    """Says how many CPUs a fit needs instead of a bare Ray timeout."""
+    group = cluster.util.placement_group([{"CPU": 1}] * 3)
+    expected = "num_workers=3 needs one each. The cluster has 2 in total"
+    try:
+        with pytest.raises(TimeoutError, match=expected):
+            # pylint: disable-next=protected-access
+            ray_exec._reserve(cluster, group, 3, 1)
+    finally:
+        cluster.util.remove_placement_group(group)
+
+
 def test_failed_publish_preserves_old_prefix(tmp_path, monkeypatch):
     """A failed atomic rename leaves just the last usable checkpoint."""
     # pylint: disable=protected-access

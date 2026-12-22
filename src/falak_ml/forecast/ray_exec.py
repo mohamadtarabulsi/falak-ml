@@ -76,6 +76,20 @@ def _tree(ray, shards, summarize, merge, limit, *args, capture=None):
     return _reduce(roots, merge)
 
 
+def _reserve(ray: Any, group: Any, workers: int, timeout: int) -> None:
+    """Waits until every training worker has a CPU of its own."""
+    try:
+        ray.get(group.ready(), timeout=timeout)
+    except ray.exceptions.GetTimeoutError as error:
+        total = ray.cluster_resources().get("CPU", 0)
+        raise TimeoutError(
+            f"Ray did not free {workers} CPUs within {timeout} seconds. "
+            f"num_workers={workers} needs one each. The cluster has "
+            f"{total:g} in total. Lower num_workers, wait for other jobs or "
+            "raise timeout"
+        ) from error
+
+
 def _collective(ray: Any, tasks: list, timeout: int) -> list:
     """Waits for every rank and names a lost process ahead of other errors.
 

@@ -216,7 +216,7 @@ def _fit(ray, assignments, progress, timeout):
     scheduling = importlib.import_module("ray.util.scheduling_strategies")
     group = ray.util.placement_group([{"CPU": 1}] * workers, strategy="SPREAD")
     try:
-        ray.get(group.ready(), timeout=timeout)
+        ray_exec._reserve(ray, group, workers, timeout)
         worker = ray.remote(num_cpus=1, max_restarts=0)(_Worker)
         actors = [
             worker.options(

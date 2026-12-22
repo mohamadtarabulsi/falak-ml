@@ -129,7 +129,8 @@ held fixed. To learn new trees, train again on the updated histories.
   training matrix.
 - Reserve one CPU per worker and allow the workers to connect directly to
   each other and the XGBoost tracker on the first worker. `timeout` limits
-  each scheduling or training phase in seconds. After three restarts the driver
+  each scheduling or training phase in seconds. A fit that gets no free CPUs
+  in that time stops and says how many it needs. After three restarts the driver
   reports a worker failure to the caller. Supply a checkpoint to resume manually.
 - The estimator template supports CPU histogram trees and squared error,
   up to 256 trees of depth 1 through 8, plus `learning_rate`,

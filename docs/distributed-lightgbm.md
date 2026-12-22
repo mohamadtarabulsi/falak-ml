@@ -99,8 +99,9 @@ for path in ("ray.falak", "spark.falak"):
 
 Use a trusted IPv4 network that allows workers to connect to ephemeral TCP
 ports on one another. Reserve one simultaneous CPU slot per worker. Spark
-uses a barrier stage. Ray uses a placement group. Each booster needs at
-least one eligible row per worker and positive total weight.
+uses a barrier stage. Ray uses a placement group and stops with a clear
+error if the CPUs are not free within `timeout` seconds. Each booster needs
+at least one eligible row per worker and positive total weight.
 
 Each worker must have room for complete series during preparation and a
 share of the numeric examples during training. Workers redistribute rows
