@@ -50,6 +50,21 @@ def test_a_name_in_two_folders_needs_its_full_path(place, allowed):
         allowed.table("a b.csv")
 
 
+def test_a_hidden_folder_opens_if_the_user_names_it(place):
+    hidden = place / ".data"
+    for name in ("x.csv", ".y.csv"):
+        hidden.mkdir(exist_ok=True)
+        (hidden / name).write_text("a\n")
+    for folders in ([place, hidden], [hidden, place]):
+        allowed = Access(folders)
+        for name in ("x.csv", ".data/x.csv", str(hidden / "x.csv")):
+            assert allowed.table(name) == str(hidden / "x.csv")
+        with pytest.raises(ValueError, match="hidden"):
+            allowed.table(str(hidden / ".y.csv"))
+    with pytest.raises(ValueError, match="hidden"):
+        Access([place, place / "sales"]).table(str(hidden / "x.csv"))
+
+
 def test_folders_in_each_other_hold_a_file_once(place):
     allowed = Access([place, place / "sales"])
     path = str(place / "sales" / "sales.csv")

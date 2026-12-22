@@ -134,11 +134,12 @@ class Access:
         self.web = web
 
     def _below(self, path: pathlib.Path) -> pathlib.Path | None:
-        """Returns the path below the allowed folder that holds it."""
-        for folder in self.folders:
-            for root in (folder, folder.resolve()):
-                if path.is_relative_to(root):
-                    return path.relative_to(root)
+        """Returns the path below the nearest allowed folder that holds it."""
+        roots = {*self.folders, *(place.resolve() for place in self.folders)}
+        # The user may name a folder in another one, even if it is hidden.
+        for root in sorted(roots, key=lambda root: -len(root.parts)):
+            if path.is_relative_to(root):
+                return path.relative_to(root)
         return None
 
     def _holds(self, path: pathlib.Path) -> bool:
