@@ -20,6 +20,8 @@ from falak_ml.forecast import _validation
 
 _FIRST = "NX-AI/TiRex"
 _SECOND = "NX-AI/TiRex-2"
+# The original TiRex asks for its license each time, so no archive holds it.
+REVISIONS = {_SECOND: "352636173653592b6dceb3fbeee9224ca97952a9"}
 _DIGEST = "b8c3f5a036c63272ce4b91c00187e26922a394cb6cb49d4e16db070ad0422314"
 
 
@@ -123,6 +125,12 @@ def _second(
     """Builds TiRex 2 queries, each with its own history and forecast inputs."""
     torch, provider, model, grid = loaded
     columns = _columns(grid, levels)
+    limit = model.model.future_len
+    if panel.horizon > limit:
+        raise ValueError(
+            f"TiRex 2 forecasts at most {limit} steps, but {panel.horizon} "
+            "were requested. A reporting delay counts as extra steps."
+        )
     features = panel.known.transpose(0, 2, 1)
     width = len(panel.targets) if joint else 1
     queries = []
@@ -240,9 +248,7 @@ def tirex2_quantiles(
         A callable producing one forecast per future key and quantile.
     """
     checkpoint, revision = _checkpoint_forecast.source(
-        checkpoint,
-        revision,
-        {_SECOND: "352636173653592b6dceb3fbeee9224ca97952a9"},
+        checkpoint, revision, REVISIONS
     )
     if not isinstance(joint, bool):
         raise ValueError("joint must be a boolean.")

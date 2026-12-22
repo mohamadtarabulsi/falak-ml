@@ -8,9 +8,10 @@ and reuses the network across windows.
 
 ## Compare stores with a scheduled promotion
 
-Use a daily CSV with `unique_id`, `ds`, `y` and numeric `promotion`. Include
-future promotion dates with blank targets. Only pass promotions already
-scheduled at the forecast origin.
+Use a daily CSV with `unique_id`, `ds`, `y`, numeric `promotion` and
+`known_at`, the time at which the promotion was scheduled. Include future
+promotion dates with blank targets. Only pass promotions already scheduled at
+the forecast origin.
 
 ```python
 from falak_ml.forecast import run, seasonal, tirex2_model
@@ -49,6 +50,10 @@ The provider's quantiles are direct model outputs. The point forecaster
 uses the median. With delayed observations, the prediction window also
 covers the gap before the origin. Retain those dates when passing known
 inputs. Both providers accept only levels available in the checkpoint.
+
+TiRex 2 forecasts at most 320 steps, including any reporting delay. It reads
+the latest 2,048 observations of each series. The original TiRex reads as
+many and has no such limit on the steps.
 
 ## Use the original TiRex
 

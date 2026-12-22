@@ -164,6 +164,9 @@ def test_recipe_settings():
     assert _local_recipes.encode(_local_recipes.decode(encoded)) == encoded
     toto = forecast.hub_model("toto", "Datadog/Toto-2.0-22m")
     assert not toto.joint and isinstance(toto, hub.HubModel)
+    tirex = forecast.hub_model("tirex2", "NX-AI/TiRex-2", joint=True)
+    encoded = _local_recipes.encode(tirex)
+    assert _local_recipes.decode(encoded).descriptor() == tirex.descriptor()
     with pytest.raises(ValueError, match="family"):
         forecast.hub_model("other", _ID)
     with pytest.raises(ValueError, match="model ID"):

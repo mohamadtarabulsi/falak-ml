@@ -20,10 +20,11 @@ from falak_ml.forecast import _validation
 from falak_ml.forecast import chronos
 from falak_ml.forecast import patchtstfm
 from falak_ml.forecast import t0
+from falak_ml.forecast import tirex
 from falak_ml.forecast import toto
 from falak_ml.forecast import toto1
 
-# Median factory, quantile factory and pinned commits of each family.
+# Point factory, quantile factory and pinned commits of each family.
 _FAMILIES = {
     "chronos": (
         chronos.chronos_model,
@@ -36,6 +37,7 @@ _FAMILIES = {
         patchtstfm.REVISIONS,
     ),
     "t0": (t0.t0_model, t0.t0_quantiles, t0.REVISIONS),
+    "tirex2": (tirex.tirex2_model, tirex.tirex2_quantiles, tirex.REVISIONS),
     "toto": (toto.toto_model, toto.toto_quantiles, toto.REVISIONS),
     "toto1": (toto1.toto1_model, toto1.toto1_quantiles, toto1.REVISIONS),
 }
@@ -55,7 +57,7 @@ class HubModel(ForecasterBase):
 
     Attributes:
         name: Model family.
-        quantiles: Sorted probabilities, or None for a median forecast.
+        quantiles: Sorted probabilities, or None for a point forecast.
     """
 
     name: str
@@ -164,10 +166,10 @@ def hub_model(
     the provider package and access to the weights.
 
     Args:
-        name: Model family: chronos, patchtstfm, t0, toto or toto1.
+        name: Model family: chronos, patchtstfm, t0, tirex2, toto or toto1.
         checkpoint: Official model ID, such as "amazon/chronos-3-small".
-        quantiles: Probabilities for a quantile recipe. Omit for a median
-            forecast.
+        quantiles: Probabilities for a quantile recipe. Omit for a point
+            forecast: the median, or the mean from patchtstfm and toto1.
         devices: "all" splits the series over every NVIDIA GPU, a number over
             that many. Each one holds a copy of the model. device="auto", the
             default for several devices, also accepts computers without a GPU.

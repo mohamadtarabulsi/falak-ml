@@ -232,6 +232,11 @@ def test_second(tmp_path: pathlib.Path, joint: bool, known: bool) -> None:
     np.testing.assert_allclose(
         point.prediction, expected[:, 1, :].ravel()[::-1]
     )
+    # The last 26 released days and the next 7 are one step too many.
+    late = history.ds >= history.ds.max() - pd.Timedelta(25, "D")
+    longer = pd.concat([history[late].drop(columns="y"), future])
+    with pytest.raises(ValueError, match="at most 32 steps, but 33"):
+        predict(history[~late], longer, freq="D")
     path.write_text(json.dumps({"act_func": "other.module"}), encoding="utf-8")
     with pytest.raises(ValueError, match="SiLU"):
         tirex.tirex2_model(tmp_path)(history, future, freq="D")
