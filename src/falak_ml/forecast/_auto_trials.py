@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _auto_engine as engine
+from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast.settings import Settings
 
 _WINDOWS = 3
@@ -16,8 +17,10 @@ _SERIES = 100
 _POOLED = ("ridge", "hist_boosting", "direct_ridge")
 
 
-def _early(prepared: engine.Prepared, settings: Settings) -> pd.DataFrame:
-    """Leaves out the dates that later measure the final error.
+def _early(
+    prepared: engine.Prepared, freq: str | int, held: int
+) -> pd.DataFrame:
+    """Leaves out the held periods, which later measure the final error.
 
     Series spread over the table stand in for all of a very large one.
     """
@@ -25,9 +28,9 @@ def _early(prepared: engine.Prepared, settings: Settings) -> pd.DataFrame:
     keys = history["unique_id"].unique()
     some = np.linspace(0, len(keys) - 1, min(len(keys), _SERIES)).astype(int)
     history = history[history["unique_id"].isin(keys[some])]
-    dates = np.sort(history["ds"].unique())
-    held = settings.calibration_windows * settings.horizon
-    return history[history["ds"] <= dates[len(dates) - held - 1]]
+    # Periods without any row count too, as when a shop is closed.
+    place = calendar.places(history["ds"], freq)
+    return history[place <= place.max() - held]
 
 
 def _loss(history: pd.DataFrame, settings: Settings) -> float:
@@ -98,7 +101,8 @@ def helpful(
     options = _choices(settings)
     if len(options) == 1:
         return settings, {}
-    history = _early(prepared, settings)
+    held = settings.calibration_windows * settings.horizon
+    history = _early(prepared, settings.freq, held)
     losses = [_loss(history, option) for option in options]
     best = int(np.argmin(losses))
     kept = {*options[best].known, *options[best].past}
