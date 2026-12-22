@@ -57,7 +57,8 @@ as `fit`. It applies `stride` and `max_samples_per_ts` before checking each
 simulated issue date. A window requires all preceding target releases and
 all known inputs through the last predicted date strictly before its
 first target date. This extra check can exclude training windows that
-ordinary `fit` would use with inputs released by the fit cutoff. If
+ordinary `fit` would use with inputs released by the fit cutoff. Fewer
+windows can cost more accuracy than late plans do, so compare both. If
 reporting is always a full period late, no such windows exist. Use the
 [ordinary forecast workflow](neural.md) to forecast across a release gap.
 

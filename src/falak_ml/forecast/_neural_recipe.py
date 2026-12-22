@@ -40,6 +40,10 @@ class Trainable(windows.Recipe):
     ) -> FittedNeural:
         """Trains once using data released before the next forecast origin.
 
+        A training window can read a plan that was published after the
+        window's first target date. Use training_dataset() and
+        fit_from_dataset() to leave such windows out.
+
         Args:
             data: Historical panel or data path accepted by forecast.prepare.
             freq: Pandas frequency shared by all series.

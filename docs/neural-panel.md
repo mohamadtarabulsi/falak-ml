@@ -60,7 +60,10 @@ on data that is later than all of the training rows.
 - `known` contains numeric schedules such as promotions. Supply the full
   future grid including any intermediate dates, with `known_at` strictly
   before the shared forecast origin. Leave out `future` if there are no
-  scheduled columns.
+  scheduled columns. Training reads every plan
+  published by the end of the history, also one that came out after the
+  first date of its window. [training_dataset](neural-dataset.md) leaves
+  such windows out.
 - `past` contains numeric observations such as returns. They share the
   target's publication time `available_at`, which defaults to one
   nanosecond before the next period. A
