@@ -42,16 +42,16 @@ def moves_of(history: pd.DataFrame, ids: pd.Index) -> pd.Series:
     return means.reindex(ids).astype(float)
 
 
-def _grid(rows: pd.DataFrame, ids: pd.Index) -> _Errors:
-    """Arranges the errors of one model."""
+def _grid(rows: pd.DataFrame, ids: pd.Index, steps: int) -> _Errors:
+    """Arranges the errors of one model. Some steps may have none."""
     window, origins = pd.factorize(rows["origin"], sort=True)
     step = rows["horizon"].to_numpy() - 1
-    shape = (len(ids), len(origins), int(step.max()) + 1)
+    shape = (len(ids), len(origins), steps)
     values = np.full(shape, np.nan)
     errors = (rows["actual"] - rows["prediction"]).to_numpy(dtype=float)
     values[ids.get_indexer(rows["unique_id"]), window, step] = errors
     ends = rows.groupby([step, window])["ds"].max().unstack()
-    ends = ends.ffill().bfill().to_numpy()
+    ends = ends.reindex(range(steps)).ffill().bfill().to_numpy()
     starts = np.asarray(origins)
     later = starts[None, None, :] > ends[:, :, None]
     return _Errors(values, later | later.transpose(0, 2, 1))
@@ -113,7 +113,8 @@ def base_sizes(errors: np.ndarray, moves: np.ndarray) -> np.ndarray:
 def _model(rows, targets, moves, requests) -> tuple[np.ndarray, int]:
     """Computes the offsets for one model."""
     ids = moves.index
-    errors = _grid(rows, ids)
+    steps = int(max(rows["horizon"].max(), targets["horizon"].max()))
+    errors = _grid(rows, ids, steps)
     base = base_sizes(errors.values, moves.to_numpy())
     ahead, ratios = [], []
     for step, apart in enumerate(errors.apart):
@@ -122,8 +123,8 @@ def _model(rows, targets, moves, requests) -> tuple[np.ndarray, int]:
         ahead.append(size)
         ratios.append((values / past)[np.isfinite(values)])
     ratios = np.concatenate(ratios)
-    steps = len(ahead)
-    distinct = max(1, len(ratios) * min(steps, DISTINCT) // steps)
+    seen = rows["horizon"].nunique()
+    distinct = max(1, len(ratios) * min(seen, DISTINCT) // seen)
     size = np.array(ahead)[
         targets["horizon"].to_numpy() - 1,
         ids.get_indexer(targets["unique_id"]),
