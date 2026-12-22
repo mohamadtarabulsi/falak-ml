@@ -8,6 +8,7 @@ import pandas as pd
 from falak_ml.forecast import _alike
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _local_recipes
+from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _origins
 from falak_ml.forecast import _output
 from falak_ml.forecast import _ragged
@@ -69,7 +70,9 @@ def _panels(frame, requests, schema, freq, model, ended=False):
         ), dates
         return
     chosen = _alike.Rows(frame)
-    for names in _alike.groups(frame, requests):
+    for names in _alike.groups(
+        frame, requests, _model_costs.series(model, frame)
+    ):
         rows = chosen.of(names)
         first = rows[rows["unique_id"] == names[0]]
         series = panel.Panel(
@@ -105,7 +108,11 @@ def plan(
         for origin in dates
     ]
     name = _local_recipes.label(model)
-    return _side_by_side.Plan(calls, functools.partial(_finish, frame, name))
+    return _side_by_side.Plan(
+        calls,
+        functools.partial(_finish, frame, name),
+        requests["origin"].nunique(),
+    )
 
 
 def backtest(history, model, **options) -> pd.DataFrame:

@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: SUL-1.0
 """Rough training times of models that keep a single processor busy."""
 
+import math
 from typing import Any
+
+import pandas as pd
 
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast.neural import _Neural
@@ -19,10 +22,18 @@ _FITS = {
     "XGBRegressor": 0.2,
     "CatBoostRegressor": 0.5,
 }
-_SEARCHES = frozenset(
-    ("auto_ets", "auto_ces", "auto_arima", "auto_mfles", "bats")
-)
-_SECONDS_PER_ROW = 1e-3
+# Seconds per row of history for models of single series.
+_ROWS = {
+    "auto_ets": 1e-3,
+    "auto_arima": 1e-3,
+    "bats": 1e-3,
+    "auto_ces": 2e-4,
+    "auto_mfles": 1e-4,
+    "auto_theta": 2e-5,
+    "ets": 2e-5,
+}
+# One call for a group of series should take about this many seconds.
+_CALL = 1.0
 
 
 def one_fit(learner: Any) -> float:
@@ -46,6 +57,24 @@ def one_fit(learner: Any) -> float:
     return seconds
 
 
+def _per_row(model: Any) -> float:
+    """Returns the seconds per row of a slow model of single series."""
+    if not _local_recipes.is_local(model):
+        return 0.0
+    return _ROWS.get(_local_recipes.label(model), 0.0)
+
+
+def series(model: Any, history: pd.DataFrame) -> int | None:
+    """Returns how many series one call should forecast, or None for all.
+
+    Short calls of a slow model keep every process busy to the end.
+    """
+    seconds = _per_row(model) * len(history)
+    if not seconds:
+        return None
+    return math.ceil(history["unique_id"].nunique() * _CALL / seconds)
+
+
 def one_date(model: Any, rows: int, horizon: int) -> float:
     """Estimates the seconds to train a candidate for one past date.
 
@@ -60,13 +89,8 @@ def one_date(model: Any, rows: int, horizon: int) -> float:
     if isinstance(model, _Neural):
         return 0.0
     if isinstance(model, _Regression):
-        if model.spec.transforms:
+        if model.spec.transforms or rows > ROWS:
             return 0.0
         fits = horizon if model.strategy == "direct" else 1
         return fits * one_fit(model.estimator)
-    if (
-        _local_recipes.is_local(model)
-        and _local_recipes.label(model) in _SEARCHES
-    ):
-        return rows * _SECONDS_PER_ROW
-    return 0.0
+    return rows * _per_row(model)

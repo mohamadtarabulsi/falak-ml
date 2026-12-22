@@ -117,6 +117,19 @@ def test_series_forecast_together_match_separate_calls(recipe):
     assert sorted(calls) == [["a", "d"], ["b", "e"], ["c"]]
 
 
+def test_series_in_one_call_need_the_same_requests():
+    frame = pd.concat([_series(name, 9) for name in "abcd"], ignore_index=True)
+    frame["origin"] = frame["ds"].max() + pd.Timedelta(days=1)
+    last = frame["origin"].iloc[0]
+    earlier = last - pd.Timedelta(days=2)
+    requests = pd.DataFrame(
+        [("a", last), ("b", earlier), ("b", last), ("c", last), ("d", last)],
+        columns=["unique_id", "origin"],
+    )
+    assert _alike.groups(frame, requests) == [["a", "c", "d"], ["b"]]
+    assert _alike.groups(frame, requests, 2) == [["a", "c"], ["d"], ["b"]]
+
+
 def test_rows_of_named_series():
     frame = pd.DataFrame({"unique_id": list("aabccc"), "y": range(6)})
     rows = _alike.Rows(frame)

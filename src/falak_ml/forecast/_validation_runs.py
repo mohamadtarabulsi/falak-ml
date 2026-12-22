@@ -51,11 +51,7 @@ class Runs:
     def start(self, lineup: dict) -> None:
         """Gives the slow candidates to other processes, if that pays off."""
         rows = len(self._history)
-        if (
-            self._started
-            or rows > _model_costs.ROWS
-            or _side_by_side.processes() < 2
-        ):
+        if self._started or _side_by_side.processes() < 2:
             return
         plans, calls, total = {}, [], 0.0
         for name, model in lineup.items():
@@ -65,7 +61,7 @@ class Runs:
                 plan = self._plan(model)
                 plans[name] = plan, len(calls), time.perf_counter() - start
                 calls += plan.calls
-                total += seconds * len(plan.calls)
+                total += seconds * (plan.dates or len(plan.calls))
         self.close()
         self._ahead = _side_by_side.ahead(calls, total)
         if self._ahead is not None:

@@ -106,6 +106,43 @@ def test_processes_do_not_change_a_fit(taken, monkeypatch, refit):
     assert (seconds.dropna() > 0).all(axis=None)
 
 
+def test_groups_of_series_go_to_processes(taken, monkeypatch):
+    """A slow model of single series also forecasts new dates in groups."""
+    models = {"smooth": forecast.model("auto_ets")}
+    options = dict(windows=2, calibration_windows=0)
+    single = forecast.Predictor(3).fit(_data(), models, **options)
+    single = single.validation_predictions(), single.predict()
+    del taken[:]
+    monkeypatch.setattr(_model_costs, "_CALL", 1e-9)
+    several = forecast.Predictor(3).fit(_data(), models, **options)
+    # Each of the two series alone, at each of two dates.
+    assert taken == ["elsewhere"] * 4
+    pd.testing.assert_frame_equal(
+        several.validation_predictions(), single[0], check_exact=True
+    )
+    pd.testing.assert_frame_equal(
+        several.predict(), single[1], check_exact=True
+    )
+    assert taken == ["elsewhere"] * 6
+
+
+def test_long_tables_keep_pooled_models_here():
+    """Per-series models carry only their own rows to another process."""
+    rows = _model_costs.ROWS + 1
+    trees = forecast.regression(_trees())
+    assert _model_costs.one_date(trees, rows - 1, 3) > 0
+    assert _model_costs.one_date(trees, rows, 3) == 0
+    assert _model_costs.one_date(forecast.model("auto_ets"), rows, 3) > 100
+
+
+def test_calls_cover_more_series_of_a_quick_model():
+    """A call should take about a second, whatever the model."""
+    history = pd.DataFrame({"unique_id": np.repeat(np.arange(500), 100)})
+    assert _model_costs.series(forecast.model("auto_ets"), history) == 10
+    assert _model_costs.series(forecast.model("ets"), history) == 500
+    assert _model_costs.series(forecast.model("naive"), history) is None
+
+
 def test_a_failing_candidate_is_reported_as_before(taken):
     """The error is raised again here, where it can be recorded."""
     broken = forecast.regression(_trees(max_leaf_nodes=1), strategy="direct")

@@ -3,16 +3,19 @@
 
 from collections import abc
 import dataclasses
+import functools
 
 import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _alike
 from falak_ml.forecast import _local_recipes
+from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _output
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _short_gaps
+from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.demand import _Demand
@@ -22,6 +25,21 @@ from falak_ml.forecast.panel import _check_rows
 from falak_ml.forecast.pretrained import _Projection
 
 _KEYS = ["unique_id", "ds"]
+
+
+def _forecast(recipe, history, future, *, known, freq, origin):
+    """Gives each fit the same feature and release contract as run()."""
+    observed = history[[*_KEYS, "y", *known]].reset_index(drop=True)
+    requested = future[_KEYS + known].reset_index(drop=True)
+    observed.attrs = {
+        "forecast_releases": _shared.times(history["available_at"])
+    }
+    requested.attrs = {"forecast_origin": origin}
+    if known:
+        observed.attrs["forecast_known_at"] = _shared.times(history["known_at"])
+    _short_gaps.mark(observed, history)
+    grid = requested[_KEYS].copy()
+    return _output.aligned(grid, recipe(observed, requested, freq=freq))
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -122,25 +140,19 @@ class LocalMember:
             (self._ids, dates), names=_KEYS
         ).to_frame(index=False)
 
-    def _forecast(self, history, future):
-        """Gives each fit the same feature and release contract as run()."""
-        columns = _KEYS + list(self.known)
-        observed = history[_KEYS + ["y"] + list(self.known)].reset_index(
-            drop=True
+    def _call(
+        self, history: pd.DataFrame, future: pd.DataFrame
+    ) -> functools.partial:
+        """Prepares a forecast of some series that other processes can make."""
+        return functools.partial(
+            _forecast,
+            self.recipe,
+            history,
+            future,
+            known=list(self.known),
+            freq=self.freq,
+            origin=self.origin,
         )
-        requested = future[columns].reset_index(drop=True)
-        observed.attrs = {
-            "forecast_releases": _shared.times(history["available_at"])
-        }
-        requested.attrs = {"forecast_origin": self.origin}
-        if self.known:
-            observed.attrs["forecast_known_at"] = _shared.times(
-                history["known_at"]
-            )
-        _short_gaps.mark(observed, history)
-        grid = requested[_KEYS].copy()
-        raw = self.recipe(observed, requested, freq=self.freq)
-        return _output.aligned(grid, raw)
 
     def _forecast_alike(self, inputs: pd.DataFrame) -> pd.Series:
         """Passes series with the same dates together, as validation does."""
@@ -150,12 +162,24 @@ class LocalMember:
             origin=rows["ds"].shift(-1).where(~last, self.origin)
         )
         train, wanted = _alike.Rows(self.history), _alike.Rows(inputs)
-        parts = []
-        for names in _alike.groups(rows, rows[last].assign(origin=self.origin)):
-            future = wanted.of(names)
-            values = self._forecast(train.of(names), future)
-            parts.append(pd.Series(values, index=future.index))
-        return pd.concat(parts).sort_index()
+        groups = _alike.groups(
+            rows,
+            rows[last].assign(origin=self.origin),
+            _model_costs.series(self.recipe, rows),
+        )
+        grids = [wanted.of(names) for names in groups]
+        calls = [
+            self._call(train.of(names), grid)
+            for names, grid in zip(groups, grids, strict=True)
+        ]
+        seconds = _model_costs.one_date(self.recipe, len(rows), self.horizon)
+        values = _side_by_side.results(calls, seconds)
+        return pd.concat(
+            [
+                pd.Series(part, index=grid.index)
+                for part, grid in zip(values, grids, strict=True)
+            ]
+        ).sort_index()
 
     def predict(
         self,
@@ -176,7 +200,7 @@ class LocalMember:
         if _local_recipes.batches(self.recipe) or _local_recipes.requires_panel(
             self.recipe
         ):
-            predictions = self._forecast(self.history, inputs)
+            predictions = self._call(self.history, inputs)()
         else:
             predictions = self._forecast_alike(inputs).to_numpy()
         series = self.history.groupby("unique_id", sort=True)

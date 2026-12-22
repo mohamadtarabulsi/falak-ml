@@ -100,7 +100,7 @@ def test_similar_series_share_calls_without_changing_forecasts(
     monkeypatch.setattr(
         _alike,
         "groups",
-        lambda rows, _: [[key] for key in rows["unique_id"].unique()],
+        lambda rows, *_: [[key] for key in rows["unique_id"].unique()],
     )
     alone = _local_backtest.backtest(data, inner, **options)
     pd.testing.assert_frame_equal(shared, alone)

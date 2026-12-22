@@ -24,7 +24,9 @@ class Rows:
         return self._frame.iloc[np.concatenate([self._spans[n] for n in names])]
 
 
-def groups(frame: pd.DataFrame, requests: pd.DataFrame) -> list[list[str]]:
+def groups(
+    frame: pd.DataFrame, requests: pd.DataFrame, size: int | None = None
+) -> list[list[str]]:
     """Finds series with the same dates and the same requested origins.
 
     A series whose values arrive late stays alone, because its delays decide
@@ -33,6 +35,7 @@ def groups(frame: pd.DataFrame, requests: pd.DataFrame) -> list[list[str]]:
     Args:
         frame: Regular rows with unique_id, ds, origin and available_at.
         requests: Rows with unique_id and origin for each wanted forecast.
+        size: Largest number of series in one list, without a limit if None.
 
     Returns:
         Lists of names that together hold every requested series once.
@@ -44,4 +47,12 @@ def groups(frame: pd.DataFrame, requests: pd.DataFrame) -> list[list[str]]:
     asked = requests.groupby("unique_id", sort=False)["origin"].agg(tuple)
     rows = rows.join(asked.rename("asked"), how="inner")
     keys = ["min", "max", "alone", "asked"]
-    return [list(part.index) for _, part in rows.groupby(keys, sort=False)]
+    result = []
+    for _, part in rows.groupby(keys, sort=False):
+        members = list(part.index)
+        step = size or len(members)
+        result += [
+            members[start : start + step]
+            for start in range(0, len(members), step)
+        ]
+    return result

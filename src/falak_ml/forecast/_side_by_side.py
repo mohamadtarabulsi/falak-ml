@@ -8,6 +8,7 @@ step runs the same code on the same rows, so the results do not change.
 
 from collections import abc
 from concurrent.futures import process
+import contextlib
 import dataclasses
 import math
 import multiprocessing
@@ -19,6 +20,8 @@ import warnings
 import joblib
 import threadpoolctl
 
+from falak_ml.forecast import _processors
+
 # Seconds of work that repay starting the processes or using waiting ones.
 _COLD = 6.0
 _WARM = 1.0
@@ -29,10 +32,15 @@ _LAST = {"used": -math.inf}
 
 @dataclasses.dataclass(frozen=True)
 class Plan:
-    """Independent calls and the step that joins their results in order."""
+    """Independent calls and the step that joins their results in order.
+
+    A plan names its number of past dates if one call covers only some of the
+    series at a date.
+    """
 
     calls: list[abc.Callable[[], Any]]
     finish: abc.Callable[[list], Any]
+    dates: int | None = None
 
     def run(self) -> Any:
         """Makes all calls in this process."""
@@ -142,3 +150,18 @@ def ahead(calls: list[abc.Callable[[], Any]], seconds: float) -> Ahead | None:
     if count < 2 or seconds < (_WARM if waiting else _COLD):
         return None
     return Ahead(calls, count)
+
+
+def results(calls: list[abc.Callable[[], Any]], seconds: float) -> list:
+    """Makes all calls, in other processes if that takes less time.
+
+    Args:
+        calls: Independent calls that return anything but None.
+        seconds: Rough time that all calls take in one process.
+    """
+    with _processors.every():
+        started = ahead(calls, seconds)
+    if started is None:
+        return [call() for call in calls]
+    with contextlib.closing(started):
+        return [started.take(index)[0] for index in range(len(calls))]
