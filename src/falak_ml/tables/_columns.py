@@ -47,14 +47,19 @@ class Column:
     swapped: bool = False
 
 
+def _trimmed(values: pd.Series) -> pd.Series:
+    """Trims text and treats placeholders as missing."""
+    trimmed = values.astype("string").str.strip()
+    return trimmed.mask(trimmed.str.lower().isin(BLANK))
+
+
 def plain_text(values: pd.Series) -> pd.Series:
     """Trims text, treats placeholders as missing and writes 3.0 as 3."""
     if pd.api.types.is_float_dtype(values):
         # A missing value turns whole codes such as 3 into 3.0.
         whole = values.dropna().mod(1).eq(0).all()
         values = values.astype("Int64") if whole else values
-    trimmed = values.astype("string").str.strip()
-    trimmed = trimmed.mask(trimmed.str.lower().isin(BLANK))
+    trimmed = _trimmed(values)
     return trimmed.str.replace(r"^(-?\d+)\.0+$", r"\1", regex=True)
 
 
@@ -92,9 +97,9 @@ def convert(
     for name in frame.select_dtypes(["object", "string"]):
         if name in later or _media_cells.holds_objects(frame[name]):
             continue
-        filled = plain_text(frame[name])
-        if _counts(filled.dropna()):
-            changed[name] = pd.to_numeric(filled)
+        # 10.000 is ten thousand beside 850, so its zeros have to stay.
+        if _counts(_trimmed(frame[name]).dropna()):
+            changed[name] = pd.to_numeric(plain_text(frame[name]))
     for name in frame.columns.intersection(list(answers)):
         if _messy_text.looks_numeric(changed[name]):
             changed[name] = _messy_text.numbers(changed[name])[0]
@@ -115,7 +120,7 @@ def read_numbers(
         return values.astype(float)
     if decimal_comma is None:
         decimal_comma = _messy_text.decimal_comma(values)
-    plain = plain_text(values).str.replace(_MARKS, "", regex=True)
+    plain = _trimmed(values).str.replace(_MARKS, "", regex=True)
     plain = plain.str.replace(r"^\((.+)\)$", r"-\1", regex=True)
     if decimal_comma:
         plain = plain.str.replace(".", "").str.replace(",", ".")

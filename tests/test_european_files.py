@@ -63,6 +63,9 @@ def test_one_clear_date_settles_the_whole_column(dates, wanted):
     [
         (["3,5", "12,25"], True, 3.5),
         (["1.234,50 €", "7", None], True, 1234.5),
+        (["10.000", "10.500", "1.234,50"], True, 10_000),
+        (["10.000", "850"], True, 10_000),
+        (["3.0", "4.0"], False, 3),
         (["1,250", "2,500"], False, 1250),
         (["1.250", "2.500"], False, 1.25),
         (["1.250", "850", "?"], True, 1250),
@@ -78,6 +81,17 @@ def test_the_column_shows_which_sign_marks_decimals(numbers, wanted, first):
     values = pd.Series(numbers)
     assert _messy_text.decimal_comma(values) == wanted
     assert _columns.read_numbers(values).iloc[0] == first
+
+
+def test_round_thousands_keep_their_zeros():
+    """Points with only zeros behind them look like 3.0."""
+    given = pd.DataFrame(
+        {"paid": ["10.000", "850", "2.000"], "id": ["3.0"] * 3}
+    )
+    found = _columns.convert(given)
+    assert found["paid"].tolist() == given["paid"].tolist()
+    assert found["id"].tolist() == [3, 3, 3]
+    assert _columns.convert(given, ["paid"])["paid"].tolist() == [1e4, 850, 2e3]
 
 
 def test_points_between_thousands_are_named():
