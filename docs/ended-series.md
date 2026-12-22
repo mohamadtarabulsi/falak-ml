@@ -45,8 +45,9 @@ scored it. A window needs enough released rows for every model you compare.
 With `known` inputs it also needs the whole horizon, since nobody recorded
 inputs after the end.
 
-Prediction ranges are calibrated on running series alone. The stored file
-includes the ended rows, so `refit_full` still learns from them.
+Prediction ranges are calibrated on the series that were still running when
+you called `fit`. The stored file includes the ended rows, so `refit_full`
+still learns from them.
 
 If an `update` has no rows for a series, that series has ended. Pass
 `refit=True` to train the models again on everything seen so far.

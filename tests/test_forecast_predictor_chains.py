@@ -63,6 +63,9 @@ _CASES = {
     ),
     "mase": ({"metric": "mase", "metric_period": 7}, _panel()),
 }
+_OTHER = pd.concat(
+    [_series("x", 0, _END, 44), _series("z", 20, _END, 90)], ignore_index=True
+)
 
 
 def _split(data):
@@ -73,9 +76,9 @@ def _split(data):
 
 @functools.lru_cache(maxsize=None)
 def _fitted(case, part):
-    """Fits the options of a case to its old rows or to all rows."""
+    """Fits the options of a case to its old rows, all rows or new series."""
     options, data = _CASES[case]
-    rows = {"old": _split(data)[0], "all": data}[part]
+    rows = {"old": _split(data)[0], "all": data, "other": _OTHER}[part]
     predictor = forecast.Predictor(3, **{"metric": "mae", **options})
     return predictor.fit(rows, _MODELS, **_HOW)
 
@@ -137,6 +140,31 @@ def test_refresh_equals_a_fit_on_all_rows(case, tmp_path):
     _same_evidence(result, expected)
     _same_series(result, expected)
     _reloaded(result, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "case, before",
+    [
+        ("grows", "refit"),
+        ("ended", "fit"),
+        ("all options", "update"),
+        ("all options", "refit"),
+        ("mase", "fit"),
+    ],
+)
+def test_files_open_after_series_joined_or_left(case, before, tmp_path):
+    """Calibration errors stay with the series that were measured."""
+    source = _base(case)
+    if before != "fit":
+        _, new = _split(_CASES[case][1])
+        source.update(new, refit=before == "refit")
+        _reloaded(source, tmp_path)
+    moved = source.transfer(_OTHER, use_source_calibration=True)
+    restored = _reloaded(moved, tmp_path)
+    pd.testing.assert_frame_equal(
+        restored.calibration_predictions(), source.calibration_predictions()
+    )
+    _same_forecasts(restored.refit_full(), _fitted(case, "other"))
 
 
 def test_refresh_waits_for_the_labels_of_a_series_that_grew():

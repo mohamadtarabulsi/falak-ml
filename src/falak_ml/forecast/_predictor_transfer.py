@@ -45,10 +45,13 @@ def apply(
     source = fit.calibration_history
     if source is None and fit.calibration is not None:
         # The original targets are needed to verify calibration on reload.
-        # Keep only the reserved dates, even after further transfers.
-        dates = fit.calibration["ds"]
-        selected = fit.history["ds"].between(dates.min(), dates.max())
-        source = _targets(fit.history).loc[selected].reset_index(drop=True)
+        # Keep only the reserved dates, even after further transfers. Series
+        # can have joined or left the shared history since then.
+        dates, names = fit.calibration["ds"], fit.calibration["unique_id"]
+        rows = _series_split.together(fit)
+        selected = rows["ds"].between(dates.min(), dates.max())
+        selected &= rows["unique_id"].isin(names)
+        source = _targets(rows).loc[selected].reset_index(drop=True)
     return dataclasses.replace(
         fit,
         members=members,
@@ -159,7 +162,16 @@ def _check_settings(fit: fitting.Fit, reserved: frozenset[str]) -> None:
         raise ValueError("Inconsistent transfer history across members")
 
 
-def _check_source(fit: fitting.Fit, original: set[str], freq: str) -> None:
+def _check_calendars(source: pd.DataFrame, freq: str) -> None:
+    """Allows an early end only if the rest of a series is complete."""
+    last = source.groupby("unique_id")["ds"].transform("max")
+    ended = last < source["ds"].max()
+    _ragged.Schema(freq, (), (), (), ()).history(source[~ended])
+    if ended.any():
+        _ragged.checked_history(source[ended], freq, (), (), (), ())
+
+
+def _check_source(fit: fitting.Fit, freq: str) -> None:
     """Matches the retained source history with its calibration errors."""
     source = fit.calibration_history
     if (fit.calibration is None) != (source is None):
@@ -168,12 +180,12 @@ def _check_source(fit: fitting.Fit, original: set[str], freq: str) -> None:
         return
     if (
         list(source.columns) != list(_targets(fit.history).columns)
-        or set(source["unique_id"]) != original
+        or set(source["unique_id"]) != set(fit.calibration["unique_id"])
         or source["ds"].min() != fit.calibration["ds"].min()
         or source["ds"].max() != fit.calibration["ds"].max()
     ):
         raise ValueError("Unexpected transfer calibration history")
-    _ragged.Schema(freq, (), (), (), ()).history(source)
+    _check_calendars(source, freq)
 
 
 def check(fit: fitting.Fit, freq: str, horizon: int) -> None:
@@ -197,7 +209,7 @@ def check(fit: fitting.Fit, freq: str, horizon: int) -> None:
         _check_target(fit, freq, horizon)
     elif not original <= reserved:
         raise ValueError("Inconsistent transfer IDs")
-    _check_source(fit, original, freq)
+    _check_source(fit, freq)
 
 
 def _check_target(fit: fitting.Fit, freq: str, horizon: int) -> None:

@@ -10,6 +10,7 @@ import pandas as pd
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _scaled_errors
+from falak_ml.forecast import _series_split
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _short_series
 from falak_ml.forecast import _validation
@@ -33,6 +34,28 @@ def evidence(fit: fitting.Fit) -> pd.DataFrame:
     return fit.calibration
 
 
+def _outcomes(
+    fit: fitting.Fit, table: pd.DataFrame, horizon: int
+) -> pd.DataFrame:
+    """Finds the stored targets of the calibrated series and dates.
+
+    History can include newer data appended by update, so both ends of the
+    grid matter. Since the fit, short series can have joined it and calibrated
+    ones can have ended.
+    """
+    history = fit.calibration_history
+    if history is None:
+        history = _series_split.together(fit)
+    if fit.short is not None or fit.ended is not None:
+        history = history[history["unique_id"].isin(table["unique_id"])]
+    # The last dates of a window have no rows if their targets are missing.
+    begin, last = table["origin"].min(), table["origin"].max()
+    dates = history.loc[history["ds"] >= last, "ds"].drop_duplicates()
+    return history.loc[
+        history["ds"].between(begin, dates.nsmallest(horizon).max())
+    ].reset_index(drop=True)
+
+
 def check(fit: fitting.Fit, horizon: int) -> None:
     """Checks the calibration grid, release cutoffs, outcomes and votes."""
     table = evidence(fit)
@@ -52,34 +75,24 @@ def check(fit: fitting.Fit, horizon: int) -> None:
     if set(frames) != set(fit.members) | {"ensemble"}:
         raise ValueError("Inconsistent calibration model names")
 
-    # The same targets must be present once per model. History can include
-    # newer data appended by update, so constrain both ends of the grid.
-    history = fit.calibration_history
-    if history is None:
-        history = fit.history
-    if fit.short is not None:
-        # Short series can join the history when an update trains again.
-        history = history[history["unique_id"].isin(table["unique_id"])]
-    # The last dates of a window have no rows if their targets are missing.
-    begin, last = table["origin"].min(), table["origin"].max()
-    dates = history.loc[history["ds"] >= last, "ds"].drop_duplicates()
-    expected = history.loc[
-        history["ds"].between(begin, dates.nsmallest(horizon).max())
-    ].reset_index(drop=True)
-    if len(expected) % (horizon * history["unique_id"].nunique()):
+    # The same targets must be present once per model.
+    expected = _outcomes(fit, table, horizon)
+    dates = pd.DatetimeIndex(expected["ds"].unique()).sort_values()
+    if len(dates) % horizon:
         raise ValueError("Incomplete calibration windows")
-    ordinal = np.arange(len(expected))
-    starts = expected["ds"].to_numpy()[ordinal - ordinal % horizon]
+    # A series that ended since has no rows after its last observed target.
+    places = dates.get_indexer(expected["ds"])
+    starts = dates[places - places % horizon]
     if _short_gaps.FILLED in expected:
         observed = ~expected[_short_gaps.FILLED].to_numpy()
-        expected, ordinal, starts = (
-            values[observed] for values in (expected, ordinal, starts)
+        expected, places, starts = (
+            values[observed] for values in (expected, places, starts)
         )
     for frame in frames.values():
         aligned = frame.sort_values(["unique_id", "ds"])
         for name, values in (
             ("origin", starts),
-            ("horizon", ordinal % horizon + 1),
+            ("horizon", places % horizon + 1),
             ("unique_id", expected["unique_id"]),
             ("ds", expected["ds"]),
             ("actual", expected["y"]),
