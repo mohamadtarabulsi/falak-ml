@@ -11,8 +11,10 @@ from falak_ml import _arrays
 from falak_ml.forecast import (
     _polars_bands,
     _polars_calendar,
+    _polars_tail,
     _remote,
     _types,
+    polars_alignment,
     polars_callbacks,
     polars_horizon,
     polars_input,
@@ -25,50 +27,6 @@ if TYPE_CHECKING:
     import polars as pl
 
 _KEYS = ["unique_id", "ds"]
-_SORT = ["origin", "model", "unique_id", "ds"]
-
-
-def _feedback(
-    plan: polars_state.Plan,
-    history: pl.DataFrame,
-    origin: int,
-    step: int,
-    rows: pl.DataFrame,
-    *,
-    partial: bool = False,
-) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Append one model's predictions with releases frozen at issuance."""
-    engine = _library("polars")
-    if step == origin:
-        # Later steps must not unlock real observations after issuance.
-        history = history.with_columns(
-            release=engine.when(engine.col("release") <= origin)
-            .then(engine.col("release"))
-            .otherwise(origin + plan.horizon)
-        )
-    predicted = rows.select(
-        *_KEYS,
-        *plan.fields.extra,
-        *plan.lags.published,
-        y="prediction",
-        step=engine.lit(step, engine.Int64),
-        release=engine.lit(step + 1, engine.Int64),
-        available_at="ds",
-    )
-    if plan.fields.groups:
-        membership = history.select("unique_id", *plan.fields.groups).unique()
-        predicted = predicted.join(membership, on="unique_id")
-    width = plan.lags.width
-    if width is not None and step >= width:
-        history = history.filter(engine.col("step") > step - width)
-    history = history.vstack(predicted.select(history.columns))
-    # The synthetic slot uses only step for window membership.
-    slot = engine.lit(None, dtype=history.schema["ds"])
-    features = plan.features(history, step + 1, slot)
-    if partial:
-        eligible = features.filter(engine.col("step") == step + 1)
-        return history, eligible.drop("step", "ds").drop_nulls()
-    return history, polars_state.issued(features, step + 1, rows["unique_id"])
 
 
 @dataclasses.dataclass
@@ -224,7 +182,8 @@ class PolarsFitted:
         polars_callbacks.validate(before_predict, after_predict)
         plan, state = polars_horizon.select(self._plan, self._state, horizon)
         grid = state.inputs(plan, future)
-        batches = grid.sort("horizon", "unique_id").partition_by("horizon")
+        # The grid lists each series in order of its dates.
+        batches = grid.partition_by("horizon")
         predictions = []
         strategy = plan.strategy
         for name, fitted in self.estimators.items():
@@ -233,10 +192,11 @@ class PolarsFitted:
             history = state.normalized
             if history is None:
                 history = state.history
+            tail = _polars_tail.start(plan, history, state.origin)
             features = state.features
             for batch in batches:
                 lead = batch["horizon"][0]
-                rows = batch.join(features, on="unique_id").sort("unique_id")
+                rows = polars_alignment.matched(batch, features)
                 if plan.lags.partitions:
                     step = state.origin + (
                         lead - 1 if strategy == "recursive" else 0
@@ -269,10 +229,13 @@ class PolarsFitted:
                             prediction=engine.Series(feedback)
                         )
                     origin = state.origin
-                    history, features = _feedback(
+                    if tail is not None:
+                        features = tail.advance(rows, origin + lead)
+                        continue
+                    history, features = _polars_tail.feedback(
                         plan, history, origin, origin + lead - 1, rows
                     )
-        table = engine.concat(predictions).sort(_SORT)
+        table = polars_alignment.arranged(predictions, list(self.estimators))
         if after_predict is None and state.inverse is not None:
             table = state.inverse.restore(table)
         if len(plan.leads) < plan.horizon:

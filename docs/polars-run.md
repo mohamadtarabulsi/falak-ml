@@ -52,6 +52,14 @@ Use distinct field names, for example
 `past=("traffic",), static=("capacity",), known=("promo",)`.
 Supply past and static values on all historical rows.
 
+Recursive prediction keeps the latest targets of each series and computes
+one new row of features per lead. This holds for lags and for full rolling
+or seasonal windows of the mean, standard deviation, sum, minimum or maximum,
+also for groups with a `time_agg`. Expanding, exponential, quantile, partial,
+partitioned and custom windows read the retained panel again at every lead,
+which takes longer on a panel with many series. So do windows over about a
+thousand dates or more on a few series, where the panel is faster.
+
 ## Try a second promotion plan without refitting
 
 Fit once on past sales. Provide exactly one row per expected series and

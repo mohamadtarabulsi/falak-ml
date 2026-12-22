@@ -9,13 +9,13 @@ from __future__ import annotations
 import dataclasses
 from typing import TYPE_CHECKING
 
-from falak_ml.forecast import polars_diagnostics, polars_fitted
+from falak_ml.forecast import _polars_tail, polars_diagnostics
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
     import polars as pl
 
-    from falak_ml.forecast import polars_design, polars_state
+    from falak_ml.forecast import polars_design, polars_fitted, polars_state
 
 
 def extend(
@@ -61,8 +61,7 @@ def extend(
                     rows.select("unique_id"), on="unique_id", how="semi"
                 )
                 # Use the same release-aware feedback as deployment.
-                # pylint: disable-next=protected-access
-                past, features = polars_fitted._feedback(
+                past, features = _polars_tail.feedback(
                     plan,
                     past,
                     origin,

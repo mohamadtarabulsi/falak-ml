@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from falak_ml.forecast.polars_group import Features
 
 
-def _width(ids: pl.Series) -> int | None:
+def common_length(ids: pl.Series) -> int | None:
     """Return the common block length only for sorted, equal-length IDs."""
     if ids.is_empty() or not ids.is_sorted():
         return None
@@ -31,7 +31,7 @@ def layout(frame: pl.DataFrame) -> tuple[pl.Series, pl.Series] | None:
     if frame["y"].null_count():
         return None
     engine = _library("polars")
-    width = _width(frame["unique_id"])
+    width = common_length(frame["unique_id"])
     if width is None:
         return None
     dates = frame["ds"].head(width)
@@ -78,7 +78,7 @@ def point_lags(
     lags = features.local.spec.lags
     if not lags or features.names != tuple(f"lag{lag}" for lag in lags):
         return None
-    width = _width(history["unique_id"])
+    width = common_length(history["unique_id"])
     if (
         width is None
         or history["release"].null_count()

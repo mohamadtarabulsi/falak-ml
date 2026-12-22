@@ -215,3 +215,23 @@ def planned(
             "Use known_by_horizon to leave columns out of a lead"
         )
     return result
+
+
+def matched(batch: pl.DataFrame, features: pl.DataFrame) -> pl.DataFrame:
+    """Put the features beside each key, in the order of the series."""
+    if batch["unique_id"].equals(features["unique_id"]):
+        return batch.hstack(features.drop("unique_id"))
+    return batch.join(features, on="unique_id").sort("unique_id")
+
+
+def arranged(
+    batches: list[pl.DataFrame], models: abc.Sequence[str]
+) -> pl.DataFrame:
+    """Join one batch per model and lead in order of model, series and date.
+
+    Every batch lists the same series in the same order.
+    """
+    table = _library("polars").concat(batches, rechunk=True)
+    rows = np.arange(table.height).reshape(len(models), -1, batches[0].height)
+    order = sorted(range(len(models)), key=models.__getitem__)
+    return table[rows[order].swapaxes(1, 2).ravel()]

@@ -54,6 +54,19 @@ class Pool:
         suffix = "" if self.time_agg is None else f"_time_agg{self.time_agg}"
         return tuple(f"{prefix}{name}{suffix}" for name in self.shared.names)
 
+    def totals(self, members: pl.DataFrame) -> pl.DataFrame:
+        """Combine the targets of each group on each date."""
+        engine = _library("polars")
+        total = getattr(engine.col("y"), self.time_agg)()
+        return (
+            members.group_by(_KEYS)
+            .agg(
+                y=total.cast(engine.Float64),
+                release=engine.col("release").max(),
+            )
+            .sort(_KEYS)
+        )
+
     def features(self, frame: pl.DataFrame, size: int) -> pl.DataFrame:
         """Calculate each group feature once, then broadcast to members."""
         engine = _library("polars")
@@ -74,15 +87,7 @@ class Pool:
             )
             values.columns = list(self.names)
             return values
-        aggregate = getattr(engine.col("y"), self.time_agg)()
-        pooled = (
-            members.group_by(_KEYS)
-            .agg(
-                y=aggregate.cast(engine.Float64),
-                release=engine.col("release").max(),
-            )
-            .sort(_KEYS)
-        )
+        pooled = self.totals(members)
         values = self.shared.features(pooled, size)
         values.columns = list(self.names)
         return (
