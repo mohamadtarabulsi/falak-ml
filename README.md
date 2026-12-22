@@ -118,8 +118,9 @@ MLForecast needs about 1 second where Falak needs 2. [See how we measured, and
 where Falak is slower](https://mohamadtarabulsi.github.io/falak-ml/speed-and-memory/).
 
 - **Tables.** With two minutes for each of 24 public tables and no graphics
-  card, the `best` setting had a lower error than AutoGluon's on 23, seven of
-  them by about 1% or less. We improved Falak on half of these tables, so
+  card, the `best` setting had a lower error than AutoGluon's on 22 of the 23
+  that both finished, seven of them by about 1% or less. AutoGluon didn't finish
+  the other one. We improved Falak on half of these tables, so
   [look at each one](https://mohamadtarabulsi.github.io/falak-ml/tables-benchmark/).
 - **Ranges.** On 28 public datasets, 90% ranges that correct themselves held
   88.9% of the later values. Fixed ranges held 80.3%.
