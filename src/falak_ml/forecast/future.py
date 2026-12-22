@@ -72,9 +72,10 @@ def _plan(history, horizon, freq, columns) -> _Plan:
     ).any():
         raise ValueError("Missing y inside observed history")
     if "available_at" in source:
-        release = _timestamps(source.loc[observed, "available_at"])
+        release = source.loc[observed, "available_at"]
+        release = _column(release, labels, _timestamps)
         if (release < labels["ds"]).any():
-            raise ValueError("available_at cannot precede ds")
+            raise _row_errors.early(labels, release)
     keys = _grid(labels, horizon, freq)
     embedded = source.loc[~observed].drop(columns="y")
     embedded[_KEYS] = frame.loc[~observed, _KEYS]
@@ -122,7 +123,7 @@ def _features(history, known) -> tuple[str, ...]:
         or name.endswith("_at")
         for name in names
     ) or len(names) != len(set(names)):
-        raise ValueError("known must contain distinct covariate names")
+        raise _row_errors.reserved_names(names, _RESERVED)
     return names
 
 

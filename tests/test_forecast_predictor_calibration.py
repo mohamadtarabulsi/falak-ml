@@ -142,7 +142,7 @@ def test_groups_and_evaluation(calibrated, by, size):
 def test_evaluation_rejects_impossible_release(calibrated):
     """A realized target cannot be observed before its own timestamp."""
     _, observed = _data()
-    with pytest.raises(ValueError, match="available_at precedes ds"):
+    with pytest.raises(ValueError, match="cannot precede ds. It does for a on"):
         calibrated.evaluate(observed.assign(available_at="2020-01-01"))
 
 

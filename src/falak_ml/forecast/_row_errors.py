@@ -308,3 +308,37 @@ def unreadable(
     if filled and repr(filled[0]) not in str(error):
         text += f", such as {filled[0]!r}"
     return ValueError(text)
+
+
+def other_format(dates: pd.Series, wrong: object) -> str:
+    """Says what to do about a date that isn't written the ISO way."""
+    if pd.api.types.is_integer_dtype(dates.dtype):
+        return (
+            ". For integer steps pass freq=1 to Predictor "
+            "or convert them with forecast.StepIndex"
+        )
+    text = f" such as 2025-01-31, not {wrong!r}"
+    if isinstance(wrong, str):
+        text += ". forecast.clean_data reads other formats"
+    return text
+
+
+def early(keys: pd.DataFrame, release: pd.Series) -> ValueError:
+    """Names values that were published before their own date."""
+    wrong = keys.loc[(release < keys["ds"]).to_numpy()]
+    return ValueError(
+        f"available_at cannot precede ds. It does for {rows(wrong)}"
+    )
+
+
+def reserved_names(
+    columns: abc.Sequence, reserved: abc.Container
+) -> ValueError:
+    """Says which name can't be an input."""
+    text = "known must contain distinct covariate names"
+    for place, name in enumerate(columns):
+        if name in columns[:place]:
+            return ValueError(f"{text}, but {name!r} appears twice")
+        if isinstance(name, str) and (name in reserved or "_at" == name[-3:]):
+            return ValueError(f"{text}. {name!r} is a reserved name")
+    return ValueError(f"{text}, not {[*columns]}")

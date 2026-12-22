@@ -12,7 +12,8 @@ from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _sample_weights
 from falak_ml.forecast import data as inputs
-from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
+from falak_ml.forecast.panel import _calendar, _column
+from falak_ml.forecast.panel import _normalize, _timestamps
 
 _KEYS = ["unique_id", "ds"]
 Vocabulary = tuple[tuple[str, tuple[str | int, ...]], ...]
@@ -105,8 +106,8 @@ class Schema:
             raise _calendar_errors.uneven(frame)
         self._released(frame, dates[-1])
         if "available_at" in source:
-            releases = _timestamps(source.loc[frame.index, "available_at"])
-            frame["available_at"] = releases
+            releases = source.loc[frame.index, "available_at"]
+            frame["available_at"] = _column(releases, frame, _timestamps)
             _calendar_errors.released(frame, dates[-1])
         if (
             fixed
@@ -222,7 +223,8 @@ def checked_history(
     frame["origin"] = _next_dates(frame, freq)
     frame["n_train"] = grouped.cumcount() + 1
     if "available_at" in source:
-        frame["available_at"] = _timestamps(source["available_at"])
+        releases = source.loc[frame.index, "available_at"]
+        frame["available_at"] = _column(releases, frame, _timestamps)
         _calendar_errors.released(frame)
     else:
         frame["available_at"] = frame["origin"] - pd.Timedelta(1, "ns")

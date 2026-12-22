@@ -393,3 +393,60 @@ def test_empty_plan():
     ):
         with pytest.raises(ValueError, match=r"No row for 01 on 2025-02-10"):
             predict(rows)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda data: forecast.prepare(data, freq="D"),
+        lambda data: forecast.future_frame(data, 3),
+        lambda data: forecast.fit_regression(data, horizon=3),
+        lambda data: forecast.predict_staggered(
+            data, forecast.regression(), horizon=3
+        ),
+        lambda data: forecast.fit_delayed(data, horizon=3, origin=_FIRST),
+        lambda data: forecast.Predictor(3).fit(
+            data, {"model": forecast.regression()}, windows=2
+        ),
+    ],
+)
+def test_wrong_release_times_are_located(call):
+    """One bad time among many rows can be found from the message."""
+    history = _data()[0].assign(available_at=lambda rows: rows["ds"])
+    times = history["available_at"].astype(object)
+    row = _at(history, "03", -5)
+    for time, words in (
+        (None, "Missing or unreadable for 03 on 2025-02-05"),
+        ("soon", "for 03 on 2025-02-05, such as 'soon'"),
+        ("2025-02-04", "03 .*2025-02-05"),
+    ):
+        with pytest.raises(ValueError, match=f"available_at.*{words}"):
+            call(history.assign(available_at=times.mask(row, time)))
+
+
+@pytest.mark.parametrize(
+    ("known", "words"),
+    [
+        (["y"], "'y' is a reserved name"),
+        (["known_at"], "'known_at' is a reserved name"),
+        (["promo", "promo"], "'promo' appears twice"),
+        (["promo", 3], r"not \['promo', 3\]"),
+    ],
+)
+def test_wrong_input_names_are_quoted(known, words):
+    """The message says which entry of known is at fault, and why."""
+    history, plan = _data()
+    with pytest.raises(ValueError, match=f"distinct covariate names.*{words}"):
+        forecast.fit_regression(history, horizon=3, known=known)
+    with pytest.raises(ValueError, match=f"distinct covariate names.*{words}"):
+        forecast.missing_future(history, plan, horizon=3, known=known)
+
+
+def test_dates_in_another_format_lead_to_clean_data():
+    """The message quotes the date and names the function that reads it."""
+    history = _data()[0]
+    words = history["ds"].dt.strftime("%d/%m/%Y")
+    with pytest.raises(ValueError, match="'01/01/2025'. forecast.clean_data"):
+        forecast.fit_regression(history.assign(ds=words), horizon=3)
+    data = forecast.clean_data(history[["unique_id", "y"]].assign(ds=words))
+    assert data.data["ds"].equals(history["ds"])

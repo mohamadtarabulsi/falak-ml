@@ -41,11 +41,8 @@ def _timestamps(values: pd.Series) -> pd.Series:
     typed = pd.api.types.is_datetime64_any_dtype(values)
     odd = [] if typed else [value for value in values if not _iso(value)]
     if odd:
-        if values.name == "ds" and pd.api.types.is_integer_dtype(values.dtype):
-            message += ". For integer steps pass freq=1 to Predictor "
-            message += "or convert them with forecast.StepIndex"
-        elif values.name == "ds":
-            message += f" such as 2025-01-31, not {odd[0]!r}"
+        if values.name == "ds":
+            message += _row_errors.other_format(values, odd[0])
         raise ValueError(message)
     try:
         # Parsing an existing datetime array can box every timestamp.
@@ -289,7 +286,7 @@ def _normalize(
         or key.endswith("_at")
         for key in columns_requested
     ) or len(columns_requested) != len(set(columns_requested)):
-        raise ValueError("known must contain distinct covariate names")
+        raise _row_errors.reserved_names(columns_requested, _RESERVED)
     required = {"ds", "y", *columns_requested}
     if known:
         required.add("known_at")
@@ -371,9 +368,10 @@ def prepare(
     else:
         history_dates = frame.loc[observed, "ds"]
         if "available_at" in data:
-            release = _timestamps(data.loc[observed, "available_at"])
+            release = data.loc[observed, "available_at"]
+            release = _column(release, frame.loc[observed], _timestamps)
             if (release < history_dates).any():
-                raise ValueError("available_at cannot precede ds")
+                raise _row_errors.early(frame.loc[observed], release)
         else:
             release = calendar[calendar.get_indexer(history_dates) + 1]
             release = release - pd.Timedelta(1, unit="ns")

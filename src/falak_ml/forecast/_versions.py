@@ -11,7 +11,8 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _calendar_errors
-from falak_ml.forecast.panel import _KEYS, _normalize, _timestamps
+from falak_ml.forecast.panel import _KEYS, _column
+from falak_ml.forecast.panel import _normalize, _timestamps
 
 
 @dataclasses.dataclass(frozen=True)
@@ -184,9 +185,9 @@ def split(
         # Equal rows can be single orders, so one of them is not the total.
         raise _calendar_errors.repeated(rows[copies])
     if "available_at" in source:
-        rows["available_at"] = _timestamps(
-            source.loc[rows["y"].notna(), "available_at"]
-        )
+        given = rows[rows["y"].notna()]
+        releases = source.loc[given.index, "available_at"]
+        rows["available_at"] = _column(releases, given, _timestamps)
     elif not known:
         raise _calendar_errors.repeated(rows)
     labels = _labels(rows, [*_KEYS, "y", *observed])

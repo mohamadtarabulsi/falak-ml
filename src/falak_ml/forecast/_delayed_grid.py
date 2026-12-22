@@ -17,7 +17,8 @@ from falak_ml.forecast import _validation
 from falak_ml.forecast import _versions
 from falak_ml.forecast.data import read_data
 from falak_ml.forecast.fitted import FittedRegression
-from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
+from falak_ml.forecast.panel import _calendar, _column
+from falak_ml.forecast.panel import _normalize, _timestamps
 from falak_ml.forecast.regression import _Regression
 
 
@@ -86,7 +87,9 @@ def _released(data, origin, freq, previous, known):
     keys = _normalize(source.assign(y=0.0), ())
     source["unique_id"] = keys["unique_id"]
     source["ds"] = keys["ds"]
-    source["available_at"] = _timestamps(source["available_at"])
+    source["available_at"] = _column(
+        source["available_at"], source, _timestamps
+    )
     if previous is not None:
         if origin <= previous.origin:
             raise ValueError("Update origin must advance")
