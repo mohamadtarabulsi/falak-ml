@@ -229,6 +229,8 @@ def _two_tables(frame, other, chosen, notes, combine):
     parts = [name for name in parts if name not in others]
     known = _past_twice.without_parts(known, other[parts], notes)
     _past_combine.check_split(known, split, combine)
+    if combine is not None:
+        known = _past_twice.once(known, other, notes)
     return table, known, found
 
 

@@ -18,6 +18,15 @@ def _sales(items="ABC", periods=120) -> pd.DataFrame:
     return frame.assign(Units=_RNG.poisson(8, len(frame)))
 
 
+def _orders() -> pd.DataFrame:
+    """Lists single sales, of which some are equal by chance."""
+    dates = pd.date_range("2025-01-06", periods=120)
+    dates = dates.repeat(_RNG.integers(1, 9, 120))
+    skus = _RNG.choice(["A", "B"], len(dates))
+    units = _RNG.integers(1, 4, len(dates))
+    return pd.DataFrame({"Date": dates, "SKU": skus, "Units": units})
+
+
 def _weekly(sales: pd.DataFrame, keys=("SKU",)) -> pd.DataFrame:
     """Adds up each week from Monday to Sunday as a perfect forecast."""
     first = sales["Date"] - pd.to_timedelta(sales["Date"].dt.dayofweek, "D")
@@ -63,3 +72,24 @@ def test_large_product_is_no_total():
     sales["SKU"] = sales["SKU"].replace("B", "Total")
     check = check_forecasts(_weekly(sales, ()), sales, combine="sum")
     assert check.table.loc[0, "mae"] == 0
+
+
+def test_days_that_were_exported_twice_count_once():
+    for sales in (_sales(), _orders()):
+        again = sales[sales["Date"].between("2025-02-03", "2025-02-23")]
+        for copy in (again, sales):
+            check = check_forecasts(
+                _weekly(sales), pd.concat([sales, copy]), combine="sum"
+            )
+            assert check.table.loc[0, "mae"] == 0
+            days = copy["Date"].nunique()
+            assert _told(check, f"hold all rows of {days} days from 2025-0")
+
+
+def test_equal_sales_are_counted_and_told():
+    sales = _orders()
+    check = check_forecasts(_weekly(sales), sales, combine="sum")
+    assert check.table.loc[0, "mae"] == 0
+    copies = int(sales.duplicated().sum())
+    assert copies > 9
+    assert _told(check, f"Counted {copies} rows of the actuals although")

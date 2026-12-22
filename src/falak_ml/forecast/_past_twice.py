@@ -7,12 +7,17 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _past_columns
+from falak_ml.forecast._past_words import plural
 
 _TOTAL = "(?:grand )?totals?|all|sum|overall|gesamt"
 # Share of the dates on which a label has to be the total of the others.
 _MOST = 0.9
 # Dates that show it if the label has another name.
 _SHOWN = 5
+# Chance that equal sales look like days that were exported twice.
+_CHANCE = 0.01
+# Rows that weigh as much as the variety of values in how likely copies are.
+_PRIOR = 10
 
 
 def _labels(rows: pd.DataFrame, keys: list[str], name: str) -> pd.DataFrame:
@@ -75,3 +80,66 @@ def without_parts(
             "the sum of the others"
         )
     return known.loc[rows.index]
+
+
+def _repeated(rows: pd.DataFrame) -> pd.Series:
+    """Counts how often each day is in the table as a whole.
+
+    Args:
+        rows: Each different row once with its day, item, actual and copies.
+
+    Returns:
+        The number of times by day. It is one for a day that may just have a
+        few equal sales.
+    """
+    same = rows.groupby(["item", "actual"])["day"].transform("size")
+    alike = (same / rows.groupby("item")["day"].transform("size")).mean()
+    table = rows.groupby("day")["copies"].agg(times=np.gcd.reduce, rows="size")
+    whole = table["times"] > 1
+    other = rows.loc[~rows["day"].map(whole), "copies"] > 1
+    # Equal values are likely where values repeat, or where copies are common.
+    alike = (other.sum() + _PRIOR * alike) / (len(other) + _PRIOR)
+    runs = table.where(whole, 0).groupby((~whole).cumsum())
+    chance = len(table) * alike ** runs["rows"].transform("sum")
+    times = runs["times"].transform(np.gcd.reduce)
+    return times.where(whole & (chance < _CHANCE), 1)
+
+
+def once(
+    known: pd.DataFrame, frame: pd.DataFrame, notes: list[str]
+) -> pd.DataFrame:
+    """Uses days once that a file holds several times, and tells of copies.
+
+    A few equal rows can be separate sales. If all rows of several days are
+    there twice, the file was exported twice.
+
+    Args:
+        known: Outcomes with item, ds and actual.
+        frame: The table as it was read, with the same rows.
+        notes: Receives a sentence about copies.
+    """
+    filled = known.dropna(subset=["ds", "actual"])
+    frame = frame.loc[filled.index]
+    if not frame.duplicated().any():
+        return known
+    code = frame.groupby(list(frame), dropna=False, sort=False).ngroup()
+    copies = code.map(code.value_counts())
+    rows = filled.assign(day=filled["ds"].dt.normalize(), copies=copies)
+    times = _repeated(rows[~code.duplicated()])
+    kept = code.groupby(code).cumcount() < copies / rows["day"].map(times)
+    again = times.index[times > 1]
+    if len(again):
+        days, left = plural(len(again), "day"), plural(sum(~kept), "row")
+        notes.append(
+            f"The actuals hold all rows of {days} from {again[0]:%Y-%m-%d} to "
+            f"{again[-1]:%Y-%m-%d} more than once, as after a second export. "
+            f"Counted them once and left out {left}"
+        )
+    if extra := int(code[kept].duplicated().sum()):
+        rows = plural(extra, "row")
+        notes.append(
+            f"Counted {rows} of the actuals although an equal row is there, "
+            "since both can be real sales. Remove the copies if a file was "
+            "exported twice"
+        )
+    return known.drop(index=filled.index[~kept])
