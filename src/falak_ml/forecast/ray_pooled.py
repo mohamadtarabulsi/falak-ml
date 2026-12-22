@@ -2,7 +2,6 @@
 """Fits shared ridge regressions from complete histories on Ray workers."""
 
 from collections import abc
-import itertools
 from typing import Any
 
 import pandas as pd
@@ -14,6 +13,10 @@ from falak_ml.forecast import _ridge_preprocessing as prep
 from falak_ml.forecast import _ridge_windows as windows_api
 from falak_ml.forecast import _validation
 from falak_ml.forecast import ray_exec
+from falak_ml.forecast import ray_partitions
+
+# Share the task tree and the shuffle with the other Ray estimators.
+# pylint: disable=protected-access
 
 
 def _summarize(
@@ -30,55 +33,17 @@ def _summarize(
         return f"Shard {index}: {error}"
 
 
-def _reduce(parts: list, merge: Any) -> Any:
-    """Builds a balanced tree of Ray tasks without fetching intermediates."""
-    while len(parts) > 1:
-        pairs = zip(parts[::2], parts[1::2])
-        carry = parts[-1:] if len(parts) % 2 else []
-        parts = [merge.remote(a, b) for a, b in pairs] + carry
-    return parts[0]
-
-
 def _submit(
     shards: abc.Iterable[Any], spec: pooled.Recipe, limit: int
 ) -> pooled.Partial | str | None:
     """Bounds concurrent shard processing and reduces the batches in order."""
-    ray = ray_exec._cluster()  # pylint: disable=protected-access
-    if isinstance(shards, (pd.DataFrame, str, bytes, ray.ObjectRef)):
-        raise TypeError("Pass an iterable of frames or Ray object references")
+    ray = ray_exec._cluster()
+    shards = ray_partitions._whole(ray, shards, limit)
     recipe = ray.put(spec)
     summarize = ray.remote(num_cpus=1)(_summarize)
     merge = ray.remote(num_cpus=1)(pooled.merge)
-    result = _tree(ray, shards, summarize, merge, limit, recipe)
+    result = ray_exec._tree(ray, shards, summarize, merge, limit, recipe)
     return None if result is None else ray.get(result)
-
-
-def _tree(ray, shards, summarize, merge, limit, *args, capture=None):
-    """Reduces bounded batches of shard tasks without loading the result."""
-    items = enumerate(shards)
-    levels = {}
-    while True:
-        batch = [
-            summarize.remote(frame, *args, index)
-            for index, frame in itertools.islice(items, limit)
-        ]
-        if not batch:
-            break
-        if capture is not None:
-            capture.extend(block for block, _ in batch)
-            batch = [summary for _, summary in batch]
-        root = _reduce(batch, merge)
-        # One aggregate per power of two keeps the inter-batch tree shallow.
-        level = 0
-        while level in levels:
-            root = merge.remote(levels.pop(level), root)
-            level += 1
-        ray.wait([root], fetch_local=False)
-        levels[level] = root
-    if not levels:
-        return None
-    roots = [levels[k] for k in sorted(levels, reverse=True)]
-    return _reduce(roots, merge)
 
 
 def fit_ray_ridge(
@@ -106,8 +71,8 @@ def fit_ray_ridge(
     """Fits a single global ridge forecasting recipe on Ray Core workers.
 
     Args:
-        shards: Pandas frames or Ray object references to these frames.
-            Provide unique_id, ds and y, placing each ID in one shard.
+        shards: A Ray Dataset, or pandas frames or Ray object references to
+            frames that hold each ID in one shard. Provide unique_id, ds and y.
             Supply available_at on every nonempty shard or none.
             Series can have unequal lengths. Each series must fit on one
             worker and have a contiguous history up to the same date.
@@ -195,7 +160,7 @@ def predict_ray_ridge(
     """Fits shared ridge forecasts and keeps predictions on Ray workers.
 
     Args:
-        shards: Frames or Ray references as for fit_ray_ridge. Histories
+        shards: A Dataset, frames or references as for fit_ray_ridge. Histories
             can start on different dates and end together by default. Append
             future known values with null y.
         horizon: Scored periods from each origin, excluding publication delays.
@@ -241,25 +206,23 @@ def dispatch(
 ) -> list[Any]:
     """Schedules checked requests and retains predictions on workers."""
     limit = _validation.positive(max_pending, "max_pending")
-    ray = ray_exec._cluster()  # pylint: disable=protected-access
-    if isinstance(shards, (pd.DataFrame, str, bytes, ray.ObjectRef)):
-        raise TypeError("Pass an iterable of frames or Ray object references")
+    ray = ray_exec._cluster()
     refs = [
         item if isinstance(item, ray.ObjectRef) else ray.put(item)
-        for item in shards
+        for item in ray_partitions._whole(ray, shards, limit)
     ]
     if not refs:
         raise ValueError("Expected at least one nonempty history")
     config = ray.put(request)
     task = ray.remote(num_cpus=1)
-    scanned = _tree(
+    scanned = ray_exec._tree(
         ray, refs, task(_scan), task(windows_api.merge), limit, config
     )
     compact = ray.get(task(windows_api.compact).remote(scanned))
     checked = windows_api.checked(compact)
     plan = ray.put(checked)
     if fitted is None:
-        reduced = _tree(
+        reduced = ray_exec._tree(
             ray,
             refs,
             task(_contract),
@@ -302,7 +265,7 @@ class PreparedRayRidge(prep.PreparedRidge):
     def to_shards(self) -> list[Any]:
         """Returns one Ray reference to a pandas design per input shard."""
         self._require_open()
-        ray = ray_exec._cluster()  # pylint: disable=protected-access
+        ray = ray_exec._cluster()
         inspect = ray.remote(num_cpus=1)(prep.inspect)
         return [inspect.remote(block, self._columns) for block in self._blocks]
 
@@ -317,7 +280,7 @@ def preprocess_ray_ridge(
     """Prepares distributed ridge features and reusable QR factors on Ray.
 
     Args:
-        shards: Iterable of frames or Ray references as in fit_ray_ridge.
+        shards: A Ray Dataset, or frames or references as in fit_ray_ridge.
             Each series must appear in one shard only.
         as_of: First forecast timestamp.
         max_pending: Maximum simultaneous shard summaries per batch.
@@ -330,13 +293,12 @@ def preprocess_ray_ridge(
     """
     spec = pooled.recipe(as_of=as_of, **kwargs)
     limit = _validation.positive(max_pending, "max_pending")
-    ray = ray_exec._cluster()  # pylint: disable=protected-access
-    if isinstance(shards, (pd.DataFrame, str, bytes, ray.ObjectRef)):
-        raise TypeError("Pass an iterable of frames or Ray object references")
+    ray = ray_exec._cluster()
+    shards = ray_partitions._whole(ray, shards, limit)
     blocks = []
     prepare = ray.remote(num_cpus=1, num_returns=2)(_prepare)
     merge = ray.remote(num_cpus=1)(pooled.merge)
-    root = _tree(
+    root = ray_exec._tree(
         ray, shards, prepare, merge, limit, ray.put(spec), capture=blocks
     )
     summary = prep.checked(None if root is None else ray.get(root), "Ray")

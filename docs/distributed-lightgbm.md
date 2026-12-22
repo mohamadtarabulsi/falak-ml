@@ -87,8 +87,9 @@ for path in ("ray.falak", "spark.falak"):
   Historical examples use only inputs released at their simulated issue.
   Follow the [pooled input rules](spark-pooled.md) for known covariates,
   static columns, past observations, scaling and weights.
-- Ray accepts pandas frames or object references. Put a series in exactly
-  one shard. Spark accepts a DataFrame and groups rows by series.
+- Ray accepts a [Ray Dataset](ray-pooled.md#fit-from-a-ray-dataset-or-split-histories),
+  or pandas frames or object references with each series in exactly one of
+  them. Spark accepts a DataFrame. Both group the rows by series.
 - `stacked` fits one booster with lead as a feature. `direct` fits one
   booster per lead. `recursive` repeatedly applies a one-step model.
   Use `restored.update(new_rows)` to advance the lag state. Run another

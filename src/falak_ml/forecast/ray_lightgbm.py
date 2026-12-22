@@ -11,6 +11,7 @@ from falak_ml.forecast import _pooled_ridge as pooled
 from falak_ml.forecast import _validation
 from falak_ml.forecast import _worker_lightgbm as lgb
 from falak_ml.forecast import ray_exec
+from falak_ml.forecast import ray_partitions
 from falak_ml.forecast import ray_xgboost
 
 # Reuse the eligibility checks and the same numeric worker blocks as XGBoost.
@@ -131,8 +132,8 @@ def fit_ray_lightgbm(
     """Trains one shared CPU LightGBM model per booster on Ray Core.
 
     Args:
-        shards: Iterable of pandas frames or Ray references. Each series
-            must be in one shard. The workers exchange eligible training rows.
+        shards: A Ray Dataset, or pandas frames or Ray references with each
+            series in one shard. The workers exchange eligible training rows.
         as_of: First forecast timestamp, one step after all histories.
             Releases must strictly precede it.
         estimator: LGBMRegressor with max_depth between 1 and 8. May set
@@ -157,6 +158,7 @@ def fit_ray_lightgbm(
         raise ValueError("alpha applies only to ridge")
     recipe = pooled.recipe(as_of=as_of, **options)
     ray = ray_exec._cluster()
+    shards = ray_partitions._whole(ray, shards, limit, 4 * workers)
     blocks, state, rows, _ = ray_xgboost._collect(
         ray, shards, recipe, limit, timeout, False
     )

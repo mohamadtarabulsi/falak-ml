@@ -1,8 +1,7 @@
 # Fit a shared ridge forecast on Ray
 
-Use `fit_ray_ridge` when series share coefficients. If their histories span
-multiple input blocks, use `partition_ray_series` to assemble them on the
-workers. Each task builds its own training rows.
+Use `fit_ray_ridge` when series share coefficients. Pass a Ray Dataset, or
+frames that each hold complete series. Each task builds its own training rows.
 A tree of Ray tasks combines their weighted QR factors. The driver solves
 the pooled ridge problem and returns a [fitted regression](global.md)
 that can predict after the cluster stops. For a separate model and rolling
@@ -86,9 +85,9 @@ with tempfile.TemporaryDirectory() as directory:
 
 ## Prepare shards for `fit_ray_ridge`
 
-- Pass an iterable of pandas frames, Ray object references to frames, or
-  both. Each nonempty frame can hold several series. Keep each series
-  entirely in one frame. Duplicate IDs across frames raise an error.
+- Pass a Ray Dataset, or an iterable of pandas frames, Ray object references
+  to frames, or both. Each nonempty frame can hold several series. Keep each
+  series entirely in one frame. Duplicate IDs across frames raise an error.
   Empty frames are skipped. See the shuffle example below for split data.
 - Each series can start at a different time. Supply contiguous observations
   at `freq` up to one period before `as_of`, the first forecast timestamp.
@@ -107,14 +106,24 @@ with tempfile.TemporaryDirectory() as directory:
 ## Fit from a Ray Dataset or split histories
 
 When a file contains one day across all stores, the same store can appear
-in many input blocks. `forecast.partition_ray_series` puts each store's
-observations in one output shard. Keep the result to route later updates
-and future features to the same workers.
+in many input blocks. Pass the Dataset as it is. Falak brings each store's
+rows together on one worker before it builds features. `fit_ray_lightgbm`,
+`fit_ray_xgboost`, `preprocess_ray_ridge`, `predict_ray_ridge` and
+`predict_ray_regression` accept a Dataset too. Ridge and prediction divide
+the series into one shard per CPU of the cluster. The tree models make four
+shards per worker, so the trees don't depend on the size of the cluster.
+Predictions come back one reference per shard, in ID order.
+
+Call `forecast.partition_ray_series` yourself to choose the number of
+shards, to use the shards more than once, or to start from pandas frames
+that split a series. Keep the result to route later updates and future
+features to the same workers. `start_ray_ridge` and `start_ray_regression`
+need it.
 
 For Ray Datasets, install `ray[data]` on every node. You can replace the
-sample dataset below with `ray.data.read_parquet(...)`. If you already
-have pandas frames or references to them, pass that iterable directly
-without installing the data extra.
+sample dataset below with `ray.data.read_parquet(...)`. If you already have
+pandas frames or references to them, pass that iterable directly without
+installing the data extra.
 
 ```python
 import pandas as pd
@@ -137,8 +146,8 @@ ray.init(
 )
 try:
     data = ray.data.from_pandas([pd.concat(daily[:12]), pd.concat(daily[12:24])])
+    fitted = forecast.fit_ray_ridge(data, as_of="2026-01-25")
     parts = forecast.partition_ray_series(data, partitions=2)
-    fitted = forecast.fit_ray_ridge(parts, as_of="2026-01-25")
     state = forecast.start_ray_ridge(parts, fitted=fitted)
     latest = state.update(parts.align([daily[-1]]))
     first = ray.get(latest.predict(horizon=1)[0])

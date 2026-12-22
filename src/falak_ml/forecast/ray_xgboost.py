@@ -16,6 +16,7 @@ from falak_ml.forecast import _pooled_ridge as pooled
 from falak_ml.forecast import _ray_rounds as rounds
 from falak_ml.forecast import _validation
 from falak_ml.forecast import ray_exec
+from falak_ml.forecast import ray_partitions
 from falak_ml.forecast import spark_xgboost
 
 # Reuse the portable recipe, eligibility, training rows and context.
@@ -98,8 +99,6 @@ def _prepare(frame, recipe, index, checkpoint):
 
 def _collect(ray, shards, recipe, limit, timeout, checkpoint):
     """Bounds concurrent preprocessing before reserving collective slots."""
-    if isinstance(shards, (pd.DataFrame, bytes, str, ray.ObjectRef)):
-        raise TypeError("Pass an iterable of frames or Ray object references")
     config = ray.put(recipe)
     prepare = ray.remote(num_cpus=1, num_returns=2)(_prepare)
     items = enumerate(shards)
@@ -271,8 +270,8 @@ def fit_ray_xgboost(
     """Trains shared CPU histogram trees across Ray Core actors.
 
     Args:
-        shards: Iterable of pandas frames or Ray references. Keep each series
-            on a single shard. Each booster needs at least one nonempty
+        shards: A Ray Dataset, or pandas frames or Ray references with each
+            series on a single shard. Each booster needs at least one nonempty
             training shard per worker.
         as_of: First forecast timestamp, one step after all histories.
             Releases must strictly precede it.
@@ -303,6 +302,7 @@ def fit_ray_xgboost(
     path = rounds.validate(checkpoint, checkpoint_every, resume, settings)
     recipe = pooled.recipe(as_of=as_of, **options)
     ray = ray_exec._cluster()
+    shards = ray_partitions._whole(ray, shards, limit, 4 * workers)
     blocks, state, rows, signatures = _collect(
         ray, shards, recipe, limit, timeout, path is not None
     )

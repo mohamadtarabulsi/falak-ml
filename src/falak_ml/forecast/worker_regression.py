@@ -32,7 +32,8 @@ def predict_ray_regression(
     No training histories or native boosting objects travel with the model.
 
     Args:
-        shards: Pandas frames or Ray references with each ID in one shard.
+        shards: A Ray Dataset, or pandas frames or Ray references with each
+            ID in one shard.
         fitted: A fitted linear model or portable tree ensemble.
         as_of: First forecast timestamp for live forecasts.
         horizon: Number of forecast steps at each issue date.

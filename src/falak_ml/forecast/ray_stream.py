@@ -157,11 +157,21 @@ def _predict(
     )
 
 
+def _is_dataset(data: Any) -> bool:
+    """Recognizes a Ray Dataset without importing the optional Ray Data."""
+    return callable(getattr(data, "to_pandas_refs", None))
+
+
 def _shards(
     ray: Any, shards: abc.Iterable[Any], size: int | None = None
 ) -> tuple[Any, ...]:
     if isinstance(shards, (pd.DataFrame, str, bytes)):
         raise ValueError("Supply a sequence of Ray references or DataFrames")
+    if _is_dataset(shards):
+        raise ValueError(
+            "Call partition_ray_series on the Dataset first. Keep the result "
+            "to align later batches with the same shards"
+        )
     values = tuple(shards)
     if not values or (size is not None and len(values) != size):
         raise ValueError("Expected one shard per original Ray partition")

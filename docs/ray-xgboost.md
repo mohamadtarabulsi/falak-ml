@@ -104,11 +104,12 @@ held fixed. To learn new trees, train again on the updated histories.
 
 ## Prepare the data and size the job
 
-- Pass pandas frames or Ray references to them. Keep each series in one
-  shard. Series can start on different dates and must all end one period
-  before `as_of`. Supply `available_at` in every shard if releases are
-  delayed. All inputs must be released before `as_of`. Falak also checks
-  lag and feature availability at each historical forecast origin.
+- Pass a Ray Dataset, or pandas frames or Ray references to them with each
+  series in one shard. A Dataset may split a series over its blocks. Series
+  can start on different dates and must all end one period before `as_of`.
+  Supply `available_at` in every shard if releases are delayed. All inputs
+  must be released before `as_of`. Falak also checks lag and feature
+  availability at each historical forecast origin.
 - Use the same `known`, `past`, `static`, `scale` and `sample_weight`
   options as [pooled Ridge](ray-pooled.md). Weights follow the target
   timestamp. Keep inputs within the finite float32 range.

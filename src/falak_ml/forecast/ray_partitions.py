@@ -14,7 +14,6 @@ from falak_ml.forecast import _distributed_partitions as partitions_api
 from falak_ml.forecast import _validation
 from falak_ml.forecast import panel
 from falak_ml.forecast import ray_exec
-from falak_ml.forecast import ray_pooled
 from falak_ml.forecast import ray_stream
 
 # The worker functions use the same normalized keys as Dask.
@@ -65,14 +64,14 @@ def _check(metadata: _Metadata, ids: set[str]) -> None:
 
 def _inputs(ray: Any, data: Any, limit: int) -> tuple[tuple, Any]:
     """Resolves a Ray Dataset to references or uploads each local block once."""
-    if callable(getattr(data, "to_pandas_refs", None)):
+    if ray_stream._is_dataset(data):
         data = data.to_pandas_refs()
     blocks = ray_stream._shards(ray, data)
     refs = tuple(
         ray.put(block) if isinstance(block, pd.DataFrame) else block
         for block in blocks
     )
-    metadata = ray_pooled._tree(
+    metadata = ray_exec._tree(
         ray, refs, ray.remote(_describe), ray.remote(_merge), limit
     )
     return refs, metadata
@@ -120,7 +119,7 @@ def _shuffle(
         if count == 1:
             pieces = [[ref] for ref in pieces]
         batch = [
-            ray_pooled._reduce(list(column), merge)
+            ray_exec._reduce(list(column), merge)
             for column in zip(*pieces, strict=True)
         ]
         # Merge equally sized batches to avoid retaining a reference
@@ -194,3 +193,20 @@ def partition_ray_series(
     ids, cuts, size = ray.remote(num_returns=3)(_plan).remote(metadata, count)
     shards = _shuffle(ray, refs, cuts, ray.get(size), limit)
     return RaySeriesPartitions(tuple(shards), ids, cuts, limit)
+
+
+def _whole(ray: Any, data: Any, limit: int, count: int | None = None) -> Any:
+    """Shuffles a Dataset, whose blocks can split a series, before training.
+
+    Frames and references pass through unread. Without a count, use one shard
+    per CPU of the cluster.
+    """
+    if ray_stream._is_dataset(data):
+        count = count or max(1, int(ray.cluster_resources().get("CPU", 1)))
+        return partition_ray_series(data, partitions=count, max_pending=limit)
+    if isinstance(data, (pd.DataFrame, str, bytes, ray.ObjectRef)):
+        raise TypeError(
+            "Pass a Ray Dataset or an iterable of frames or Ray object "
+            "references"
+        )
+    return data

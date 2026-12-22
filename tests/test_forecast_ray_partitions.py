@@ -118,8 +118,8 @@ def test_input_errors(cluster):
         forecast.partition_ray_series([block], partitions=1, max_pending=True)
 
 
-def test_dataset(cluster):
-    """Consumes a real Ray Dataset when the extra data runtime is present."""
+def _ray_data():
+    """Opens the optional data runtime with its own warnings set apart."""
     data = pytest.importorskip("ray.data")
     # Ray 2.61 assigns three deprecated fields to its own default context.
     # Check them at construction and keep dataset operations under -Werror.
@@ -138,9 +138,66 @@ def test_dataset(cluster):
                 "`use_arrow_tensor_v2` is deprecated.",
             )
         )
+    return data
+
+
+def test_dataset(cluster):
+    """Consumes a real Ray Dataset when the extra data runtime is present."""
+    data = _ray_data()
     frame = pd.DataFrame({"unique_id": [1, 2, 1, 2], "x": [4, 5, 6, 7]})
     source = data.from_pandas([frame.iloc[:2], frame.iloc[2:]])
     parts = forecast.partition_ray_series(source, partitions=2)
     left, right = cluster.get(list(parts))
     assert list(left.x) == [4, 6]
     assert list(right.x) == [5, 7]
+
+
+def test_dataset_straight_to_a_model(cluster):
+    """Fits and predicts from a Dataset whose blocks split every series."""
+    lightgbm = pytest.importorskip("lightgbm")
+    xgboost = pytest.importorskip("xgboost", minversion="3.2")
+    pyarrow = pytest.importorskip("pyarrow")
+    frames = [cases.observations(uid, "2025-01-01", 30) for uid in "cbad"]
+    panel = pd.concat(frames).sample(frac=1, random_state=0)
+    # From Ray 2.56 on, Arrow blocks turn into frames with Arrow dtypes.
+    source = _ray_data().from_arrow(
+        [
+            pyarrow.Table.from_pandas(panel.iloc[i::3], preserve_index=False)
+            for i in range(3)
+        ]
+    )
+    options = dict(as_of="2025-01-31", horizon=2, strategy="direct")
+    small = dict(n_estimators=3, max_depth=2)
+    fits = [
+        (forecast.fit_ray_ridge, {}),
+        (
+            forecast.fit_ray_lightgbm,
+            dict(estimator=lightgbm.LGBMRegressor(**small, num_leaves=3)),
+        ),
+        (
+            forecast.fit_ray_xgboost,
+            dict(estimator=xgboost.XGBRegressor(**small)),
+        ),
+    ]
+    blocks = [panel.iloc[i::2] for i in range(2)]
+    parts = forecast.partition_ray_series(blocks, partitions=8)
+    for fit, extra in fits:
+        fitted = fit(source, **options, **extra)
+        expected = fit(parts, **options, **extra)
+        cases.check(fitted.predict(), expected.predict())
+
+    ordered = pd.concat(
+        cluster.get(
+            forecast.predict_ray_regression(source, fitted=fitted, horizon=2)
+        ),
+        ignore_index=True,
+    )
+    assert list(ordered.unique_id) == list("aabbccdd")
+    cases.check(ordered, fitted.predict())
+    refs = forecast.predict_ray_ridge(source, horizon=2, strategy="direct")
+    linear = forecast.fit_ray_ridge(frames, **options).predict()
+    cases.check(pd.concat(cluster.get(refs)), linear)
+    with forecast.preprocess_ray_ridge(source, **options) as prepared:
+        cases.check(prepared.fit().predict(), linear)
+    with pytest.raises(ValueError, match="partition_ray_series"):
+        forecast.start_ray_regression(source, fitted=fitted)

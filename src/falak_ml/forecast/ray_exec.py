@@ -3,6 +3,7 @@
 
 from collections import abc
 import importlib
+import itertools
 from typing import Any
 
 import pandas as pd
@@ -33,6 +34,43 @@ def _cluster() -> Any:
     if not ray.is_initialized():
         raise RuntimeError("Call ray.init() before forecasting")
     return ray
+
+
+def _reduce(parts: list, merge: Any) -> Any:
+    """Builds a balanced tree of Ray tasks without fetching intermediates."""
+    while len(parts) > 1:
+        pairs = zip(parts[::2], parts[1::2])
+        carry = parts[-1:] if len(parts) % 2 else []
+        parts = [merge.remote(a, b) for a, b in pairs] + carry
+    return parts[0]
+
+
+def _tree(ray, shards, summarize, merge, limit, *args, capture=None):
+    """Reduces bounded batches of shard tasks without loading the result."""
+    items = enumerate(shards)
+    levels = {}
+    while True:
+        batch = [
+            summarize.remote(frame, *args, index)
+            for index, frame in itertools.islice(items, limit)
+        ]
+        if not batch:
+            break
+        if capture is not None:
+            capture.extend(block for block, _ in batch)
+            batch = [summary for _, summary in batch]
+        root = _reduce(batch, merge)
+        # One aggregate per power of two keeps the inter-batch tree shallow.
+        level = 0
+        while level in levels:
+            root = merge.remote(levels.pop(level), root)
+            level += 1
+        ray.wait([root], fetch_local=False)
+        levels[level] = root
+    if not levels:
+        return None
+    roots = [levels[k] for k in sorted(levels, reverse=True)]
+    return _reduce(roots, merge)
 
 
 def _evaluate(
