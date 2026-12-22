@@ -65,6 +65,7 @@ the last line selects the coming week. Use `run` for the scored dates.
 All trainers share the arguments above. Install the matching extra, then
 swap out the trainer and its comparison model. Follow the model links for
 checkpoint sources, terms, supported quantiles and inference limits.
+Chronos models have their own trainer, [`finetune_chronos`](adapt.md).
 
 | Trainer | Extra | Default layers and training objective |
 | --- | --- | --- |
@@ -107,8 +108,8 @@ must have room for history after allocating forecast slots.
 The defaults draw eight historical windows with replacement for each of
 ten Adam steps at `learning_rate=1e-4`. The seed controls sampling. Use
 `device="cuda"` with a CUDA-enabled PyTorch build and sufficient memory,
-or keep the CPU default. Only Toto 1 uses `num_samples` and `seed` on
-`finetuned_quantiles`. Evaluate the fitted model on a held-out period before
+or keep the CPU default. Only Toto 1 and Chronos-T5 use `num_samples` and
+`seed` on `finetuned_quantiles`. Evaluate the fitted model on a held-out period before
 using it. The training losses are measured on different sampled windows.
 
 ## Fit low-rank updates
@@ -269,6 +270,9 @@ earlier history cutoff or a different frequency. Use a fresh base checkpoint
 for earlier backtests. A raw provider checkpoint has no Falak cutoff record,
 so check the training dates of any external weights you supply.
 
+`finetuned_model` and `finetuned_quantiles` also open the output of
+`finetune_chronos`. They use its features and its `cross_learning` setting
+as in training. Continue such a fit with `finetune_chronos`.
 
 ## Adapt original TiRex offline
 

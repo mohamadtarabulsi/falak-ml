@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from falak_ml.forecast import adapt, chronos, panel, runner
+from falak_ml.forecast import adapt, chronos, panel, refine, runner
 
 _PROVIDER = pytest.importorskip("chronos")
 _TORCH = pytest.importorskip("torch")
@@ -165,6 +165,46 @@ def test_cutoff_and_release_guard(base, tmp_path) -> None:
         predict(*plan.window(delayed, 2), freq="D")
     with pytest.raises(ValueError, match="fit cutoff"):
         runner.run(data, {"stored": predict}, windows=3, step=2, horizon=2)
+
+
+@pytest.mark.parametrize("cross", [False, True])
+def test_opens_like_other_fits(base, tmp_path, cross) -> None:
+    """finetuned_model restores the inference settings of a Chronos fit."""
+    data = _data().assign(promo=lambda rows: (rows.y > 0.5) * 1)
+    names = ("price", "promo")
+    path = adapt.finetune_chronos(
+        data,
+        tmp_path / "fit",
+        checkpoint=base,
+        origin=_ORIGIN,
+        horizon=2,
+        batch_size=6,
+        steps=1,
+        known=names,
+        cross_learning=cross,
+        learning_rate=0.01,
+    )
+    window = panel.prepare(data, known=names).window(_ORIGIN, 2)
+    options = dict(covariates=True, cross_learning=cross)
+    pd.testing.assert_frame_equal(
+        refine.finetuned_model(path)(*window, freq="D"),
+        chronos.chronos_model(path, **options)(*window, freq="D"),
+    )
+    pd.testing.assert_frame_equal(
+        refine.finetuned_quantiles(path, quantiles=(0.9, 0.1))(
+            *window, freq="D"
+        ),
+        chronos.chronos_quantiles(path, quantiles=(0.9, 0.1), **options)(
+            *window, freq="D"
+        ),
+    )
+    swapped = panel.prepare(data, known=names[::-1]).window(_ORIGIN, 2)
+    with pytest.raises(ValueError, match="training order"):
+        refine.finetuned_model(path)(*swapped, freq="D")
+    with pytest.raises(ValueError, match="frequency"):
+        refine.finetuned_model(path)(*window, freq="h")
+    with pytest.raises(ValueError, match="with finetune_chronos"):
+        refine.finetune_t0(data, tmp_path / "next", horizon=2, checkpoint=path)
 
 
 def test_repeated_calls_refit_from_base(base) -> None:

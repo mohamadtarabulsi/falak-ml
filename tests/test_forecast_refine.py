@@ -14,6 +14,7 @@ import pytest
 from falak_ml.forecast import _refine_heads
 from falak_ml.forecast import baselines
 from falak_ml.forecast import panel
+from falak_ml.forecast import patchtstfm
 from falak_ml.forecast import refine
 from falak_ml.forecast import runner
 
@@ -44,6 +45,12 @@ def _source(family: str, tmp_path: pathlib.Path) -> pathlib.Path:
     name = "_network" if family == "timesfm" else "_checkpoint"
     getattr(module, name).__wrapped__(folder)
     return folder
+
+
+def _module(family: str):
+    """Finds the module with the forecasters of one family."""
+    name = "tirex" if family == "tirex2" else family
+    return importlib.import_module(f"falak_ml.forecast.{name}")
 
 
 def _data() -> pd.DataFrame:
@@ -135,7 +142,7 @@ def test_real_fit(
     results = model(*window, freq="D")
     assert len(results) == 10
     assert np.isfinite(results.prediction).all()
-    module = getattr(refine, "tirex" if family == "tirex2" else family)
+    module = _module(family)
     base = getattr(module, f"{family}_model")(source)
     baseline = base(*window, freq="D")
     assert not results.prediction.equals(baseline.prediction)
@@ -294,7 +301,7 @@ def test_held_out_weeks(tmp_path: pathlib.Path) -> None:
         path,
         {
             "weekly": baselines.seasonal(7),
-            "original": refine.patchtstfm.patchtstfm_model(source),
+            "original": patchtstfm.patchtstfm_model(source),
             "fitted": refine.finetuned_model(fit),
         },
         horizon=7,
@@ -353,7 +360,7 @@ def test_joint_fit(tmp_path: pathlib.Path, family: str, monkeypatch) -> None:
     assert record["joint_series"] == ["a", "b"]
     assert np.isfinite(record["losses"]).all()
     window = panel.prepare(data).window(origin, 4)
-    module = getattr(refine, "tirex" if family == "tirex2" else family)
+    module = _module(family)
     factory = getattr(module, f"{family}_model")
     model = refine.finetuned_model(fit)
     result = model(*window, freq="D")

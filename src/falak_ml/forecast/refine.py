@@ -18,20 +18,14 @@ from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import _checkpoint_windows
-from falak_ml.forecast import _observed
+from falak_ml.forecast import _chronos_source
+from falak_ml.forecast import _refine_fits
 from falak_ml.forecast import _refine_heads
 from falak_ml.forecast import _refine_records
 from falak_ml.forecast import _refine_tirex
 from falak_ml.forecast import _refine_training
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import panel
-from falak_ml.forecast import patchtstfm
-from falak_ml.forecast import t0
-from falak_ml.forecast import timesfm
-from falak_ml.forecast import timesfm3
-from falak_ml.forecast import tirex
-from falak_ml.forecast import toto
-from falak_ml.forecast import toto1
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.patchtstfm import REVISIONS as _PATCH
 from falak_ml.forecast.t0 import REVISIONS as _T0
@@ -49,19 +43,6 @@ _SOURCES = {
     "tirex2": {_SECOND: "352636173653592b6dceb3fbeee9224ca97952a9"},
     "toto": _TOTO2,
     "toto1": _TOTO,
-}
-_PREDICTORS = {
-    "patchtstfm": (
-        patchtstfm.patchtstfm_model,
-        patchtstfm.patchtstfm_quantiles,
-    ),
-    "t0": (t0.t0_model, t0.t0_quantiles),
-    "timesfm": (timesfm.timesfm_model, timesfm.timesfm_quantiles),
-    "timesfm3": (timesfm3.timesfm3_model, timesfm3.timesfm3_quantiles),
-    "tirex": (_refine_tirex.point, _refine_tirex.distribution),
-    "tirex2": (tirex.tirex2_model, tirex.tirex2_quantiles),
-    "toto": (toto.toto_model, toto.toto_quantiles),
-    "toto1": (toto1.toto1_model, toto1.toto1_quantiles),
 }
 
 
@@ -98,8 +79,19 @@ def _write(
         staged.rename(destination)
 
 
+def _check_family(family: str, checkpoint: str | pathlib.Path | None) -> None:
+    """Names the right function for a published model of another family."""
+    if not isinstance(checkpoint, str) or checkpoint in _SOURCES[family]:
+        return
+    published = {**_SOURCES, "chronos": _chronos_source.REVISIONS}
+    for name, models in published.items():
+        if checkpoint in models:
+            raise ValueError(f"Train {checkpoint} with finetune_{name}.")
+
+
 def _check_options(family, joint, sha256, checkpoint, acknowledge_license):
     """Checks the options that only some model families accept."""
+    _check_family(family, checkpoint)
     if joint and family not in _refine_records.JOINT:
         raise ValueError(
             "Only Toto 1, Toto 2 and TiRex 2 support joint training."
@@ -299,41 +291,11 @@ finetune_toto = _trainer("toto")
 finetune_toto1 = _trainer("toto1")
 
 
-def _predictor(
-    path: str | os.PathLike[str],
-    device: str,
-    options: dict[str, Any] | None,
-) -> Forecaster:
-    """Restores a native forecaster and guards each reuse at its own origin."""
-    path = pathlib.Path(path).resolve()
-    metadata = _refine_records.read(path, _SOURCES)
-    family = metadata["family"]
-    if family != "toto1" and options is not None:
-        options = {"quantiles": options["quantiles"]}
-    factory = _PREDICTORS[family][int(options is not None)]
-    if metadata.get("joint"):
-        options = {**(options or {}), "joint": True}
-    if family == "toto" and metadata.get("known"):
-        options = {**(options or {}), "covariates": True}
-    forecast = factory(path / "weights", device=device, **(options or {}))
-
-    @_observed.reader
-    def predict(
-        history: pd.DataFrame, future: pd.DataFrame, *, freq: str
-    ) -> pd.DataFrame:
-        if metadata["freq"] != freq:
-            raise ValueError("Forecast frequency differs from the fit.")
-        _refine_records.check_cutoff(metadata, history, future)
-        return forecast(history, future, freq=freq)
-
-    return predict
-
-
 def finetuned_model(
     path: str | os.PathLike[str], *, device: str = "cpu"
 ) -> Forecaster:
-    """Restores a guarded point forecaster from a fitted provider directory."""
-    return _predictor(path, device, None)
+    """Opens the output of any finetune function as a point forecaster."""
+    return _refine_fits.load(path, device, None)
 
 
 def finetuned_quantiles(
@@ -344,8 +306,11 @@ def finetuned_quantiles(
     num_samples: int = 100,
     seed: int = 0,
 ) -> Forecaster:
-    """Restores quantiles. Only Toto 1 uses num_samples and seed."""
+    """Opens any fit for quantiles.
+
+    Only Toto 1 and Chronos-T5 use num_samples and seed.
+    """
     if quantiles is None:
         raise ValueError("Specify at least one quantile.")
     options = dict(quantiles=quantiles, num_samples=num_samples, seed=seed)
-    return _predictor(path, device, options)
+    return _refine_fits.load(path, device, options)

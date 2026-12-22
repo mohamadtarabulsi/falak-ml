@@ -40,8 +40,21 @@ def _check_known(record: dict[str, Any]) -> None:
         raise ValueError("Invalid known features in fit metadata.")
 
 
+def chronos(path: pathlib.Path) -> dict[str, Any] | None:
+    """Returns the record of a finetune_chronos fit, or None for others."""
+    file = path / "falak_fit.json"
+    record = json.loads(file.read_text(encoding="utf-8"))
+    # That trainer keeps its weights beside the record and saves no family.
+    found = isinstance(record, dict) and "cross_learning" in record
+    return record if found else None
+
+
 def read(path: pathlib.Path, families: abc.Container[str]) -> dict[str, Any]:
     """Requires a supported family and usable dates before loading a fit."""
+    if chronos(path) is not None:
+        raise ValueError(
+            f"{path} holds a Chronos fit. Continue it with finetune_chronos."
+        )
     record = json.loads((path / "falak_fit.json").read_text(encoding="utf-8"))
     if (
         not isinstance(record, dict)
@@ -59,6 +72,22 @@ def read(path: pathlib.Path, families: abc.Container[str]) -> dict[str, Any]:
     return record
 
 
+def _check_features(record: dict[str, Any], future: pd.DataFrame) -> None:
+    if record.get("known") and record["known"] != list(
+        future.drop(columns=["unique_id", "ds"])
+    ):
+        raise ValueError("Expected the same known features in training order.")
+
+
+def check_reuse(
+    record: dict[str, Any], future: pd.DataFrame, freq: str
+) -> None:
+    """Rejects another frequency or other known features than in training."""
+    if record["freq"] != freq:
+        raise ValueError("Forecast frequency differs from the fit.")
+    _check_features(record, future)
+
+
 def check_cutoff(
     record: dict[str, Any], history: pd.DataFrame, future: pd.DataFrame
 ) -> None:
@@ -69,10 +98,7 @@ def check_cutoff(
         != record["joint_series"]
     ):
         raise ValueError("Expected the same series as the joint fit.")
-    if record.get("known") and record["known"] != list(
-        future.drop(columns=["unique_id", "ds"])
-    ):
-        raise ValueError("Expected the same known features in training order.")
+    _check_features(record, future)
     origin = future.attrs.get("forecast_origin", future.ds.min())
     if not origin >= pd.Timestamp(
         record["origin"]

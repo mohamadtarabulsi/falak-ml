@@ -135,6 +135,11 @@ folder along with it, and pass `checkpoint_model` with its new place and the
 same options to `Predictor.load`. See
 [pretrained models in a predictor](checkpoints.md).
 
+`finetuned_model(path)` and `finetuned_quantiles(path)` open the same folder
+without repeating these settings. They read `covariates` and
+`cross_learning` from the manifest and require the frequency and the order
+of the features from training.
+
 ## Train related series together
 
 Use `cross_learning=True` with Chronos-2 or Chronos-3 to let each series
