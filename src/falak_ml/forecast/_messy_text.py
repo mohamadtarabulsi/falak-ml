@@ -81,6 +81,21 @@ def written(values: pd.Series) -> pd.Series:
     return text
 
 
+def _untyped(rows: pd.DataFrame) -> pd.DataFrame:
+    """Stores text as object, also in the names of the columns."""
+    text = [isinstance(kind, pd.StringDtype) for kind in rows.dtypes]
+    changed = rows.astype(dict.fromkeys(rows.columns[text], object))
+    return changed.set_axis(changed.columns.astype(object), axis=1)
+
+
+def same_rows(left: pd.DataFrame, right: pd.DataFrame) -> bool:
+    """Compares tables, one of which another version of pandas can have made.
+
+    pandas 2 stores text as object and pandas 3 as str.
+    """
+    return left.equals(right) or _untyped(left).equals(_untyped(right))
+
+
 def is_blank(values: pd.Series) -> pd.Series:
     """Marks entries that hold nothing, or a word for it such as n/a."""
     text = values.astype(str).str.strip().str.lower()

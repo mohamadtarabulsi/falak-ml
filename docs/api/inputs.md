@@ -123,7 +123,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Components.get_timestamp_at_point`](../../src/falak_ml/forecast/_component_index.py#L124) | Returns the UTC date of the resolved observation. |
 | [`Components.head`](../../src/falak_ml/forecast/_component_index.py#L177) | Keeps the first observations, components or samples. |
 | [`Components.kurtosis`](../../src/falak_ml/forecast/_component_stats.py#L171) | Returns excess population kurtosis, rejecting constant inputs. |
-| [`Components.load`](../../src/falak_ml/forecast/_component_archive.py#L260) | Reads a Components archive and validates each axis and release. |
+| [`Components.load`](../../src/falak_ml/forecast/_component_archive.py#L262) | Reads a Components archive and validates each axis and release. |
 | [`Components.map`](../../src/falak_ml/forecast/_component_ops.py#L310) | Transforms each scalar independently while retaining all labels. |
 | [`Components.max`](../../src/falak_ml/forecast/_component_stats.py#L129) | Returns the largest entry along one axis. |
 | [`Components.mean`](../../src/falak_ml/forecast/_component_stats.py#L94) | Returns the arithmetic mean along one axis. |
@@ -134,7 +134,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Components.rename`](../../src/falak_ml/forecast/_component_ops.py#L183) | Gives components new labels and keeps everything else. |
 | [`Components.resample`](../../src/falak_ml/forecast/_component_resample.py#L211) | Places observations on a new UTC calendar. |
 | [`Components.rolling`](../../src/falak_ml/forecast/_component_time.py#L131) | Summarizes each path over trailing observations. |
-| [`Components.save`](../../src/falak_ml/forecast/_component_archive.py#L229) | Writes a single data-only archive in an existing directory. |
+| [`Components.save`](../../src/falak_ml/forecast/_component_archive.py#L231) | Writes a single data-only archive in an existing directory. |
 | [`Components.select`](../../src/falak_ml/forecast/_component_ops.py#L147) | Slices an inclusive UTC range and reorders series and draws. |
 | [`Components.shape`](../../src/falak_ml/forecast/components.py#L168) | Returns counts in time, component, sample order. |
 | [`Components.shift`](../../src/falak_ml/forecast/_component_time.py#L55) | Shifts calendar labels without moving publication times earlier. |

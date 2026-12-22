@@ -198,6 +198,18 @@ def test_update_retains_prior_state_and_checks_all_series():
         advanced.update(observations)
 
 
+def test_history_of_pandas_2_joins_new_observations():
+    """A model opened from a file keeps the text type that pandas 2 saved."""
+    recipe = catalog.model("seasonal", period=3)
+    history = _history().astype({"unique_id": object})
+    member = LocalMember(recipe, history, 4, "D")
+    new = member.make_future_dataframe(1).assign(
+        y=[99.0, 100.0], available_at=member.origin
+    )
+    predicted = member.update(new).predict(1)
+    assert predicted["prediction"].tolist() == [14, 114]
+
+
 def test_transfer_blocks_earlier_origins_and_reuse():
     member = _member()
     new = member.history.assign(unique_id=member.history["unique_id"] + "2")

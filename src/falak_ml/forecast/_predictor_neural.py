@@ -6,6 +6,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _neural_windows
 from falak_ml.forecast import _sample_weights
 from falak_ml.forecast import _short_gaps
@@ -57,7 +58,8 @@ class NeuralMember:
         ):
             raise ValueError("Expected normalized neural history")
         frame = fields.history(self.history)
-        if not frame[_KEYS].equals(self.history[_KEYS].reset_index(drop=True)):
+        keys = self.history[_KEYS].reset_index(drop=True)
+        if not _messy_text.same_rows(frame[_KEYS], keys):
             raise ValueError("Expected sorted, normalized neural history")
         extra = set(self.history) - set(frame) - {_short_gaps.FILLED}
         if len(extra) > 1:

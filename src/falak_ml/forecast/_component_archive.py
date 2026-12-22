@@ -88,6 +88,8 @@ def _column(entry, size):
         )
     ):
         raise ValueError("Invalid static column data")
+    if dtype == "object" and all(isinstance(x, str) for x in values):
+        dtype = None  # Text of pandas 2 becomes the text type of this version.
     with np.errstate(over="ignore"):
         result = pd.Series(values, dtype=dtype)
     if result.tolist() != values:

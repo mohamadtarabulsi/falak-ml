@@ -162,6 +162,32 @@ def test_valid_checksum_still_requires_valid_metadata(tmp_path, field, value):
         Components.load(path)
 
 
+def test_joins_components_saved_by_another_pandas_version(tmp_path):
+    """pandas 2 records text as object, pandas 3 as str."""
+    path = tmp_path / "record"
+    dates = pd.date_range("2025-01-01", periods=2)
+    first, second = (
+        Components(
+            np.ones((1, 2, 1)),
+            axes=("sample", "time", "component"),
+            components=[name],
+            dates=dates,
+            static=pd.DataFrame(
+                {"city": [name], "size": [2]}, index=[name], dtype=object
+            ).assign(city=[name]),
+        )
+        for name in ("north", "south")
+    )
+    first.save(path)
+    static = [None, {"city": ["object", ["north"]], "size": ["object", [2]]}]
+    _modify(path, field="static", value=static)
+    joined = Components.concat(
+        [Components.load(path), second], axis="component"
+    )
+    assert joined.static["city"].tolist() == ["north", "south"]
+    assert joined.static["size"].dtype == object
+
+
 @pytest.mark.parametrize(
     "offset,block",
     [

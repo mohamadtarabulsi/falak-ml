@@ -98,6 +98,20 @@ def test_a_missing_value_is_written_out(values, expected):
     assert text.tolist() == expected
 
 
+def test_rows_of_another_version_are_the_same_rows():
+    text = "string[python]"  # Every version has it, unlike str.
+    new = pd.DataFrame({"unique_id": ["a", "b"], "ds": _DAYS[:2]})
+    new = new.astype({"unique_id": text}).set_axis(
+        pd.Index(["unique_id", "ds"], dtype=text), axis=1
+    )
+    old = pd.DataFrame(
+        {"unique_id": pd.Series(["a", "b"], dtype=object), "ds": _DAYS[:2]}
+    ).set_axis(pd.Index(["unique_id", "ds"], dtype=object), axis=1)
+    assert _messy_text.same_rows(old, new)
+    assert not _messy_text.same_rows(old, new.assign(unique_id=["a", "c"]))
+    assert not _messy_text.same_rows(old.astype("category"), new)
+
+
 def test_dates_get_one_type_wherever_they_come_from():
     pytest.importorskip("pyarrow")
     days = pd.Series(_DAYS)

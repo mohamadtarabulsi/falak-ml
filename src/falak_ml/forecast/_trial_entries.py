@@ -6,6 +6,7 @@ import pandas as pd
 
 from falak_ml.forecast import _append_log
 from falak_ml.forecast import _log_tables as tables
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast.data import DataSource, read_data
 
 SIDES = ["live", "candidate"]
@@ -130,7 +131,7 @@ class Ledger:
         before = self.forecasts[self.forecasts["origin"] == origin]
         if len(before):
             keys = before[tables.KEYS].reset_index(drop=True)
-            if keys.equals(rows[tables.KEYS]) and np.allclose(
+            if _messy_text.same_rows(keys, rows[tables.KEYS]) and np.allclose(
                 before[SIDES], rows[SIDES], rtol=1e-9
             ):
                 return False

@@ -227,7 +227,7 @@ def test_named_baseline_lifecycle(tmp_path, name, settings):
     ("name", "options"),
     [
         ("aggregate_baseline", dict(reducer=np.max)),
-        ("kernel_npts", dict(calendar=lambda dates: dates.weekday)),
+        ("kernel_npts", dict(calendar=lambda dates: dates.day_of_week)),
     ],
 )
 def test_custom_callbacks_stay_out_of_archives(name, options):
