@@ -12,10 +12,10 @@ import pandas as pd
 import scipy
 
 from falak_ml.forecast._lag_scans import scan
-from falak_ml.forecast import _validation, columnar_spec, lag_plan
+from falak_ml.forecast import _lag_panel, _validation
+from falak_ml.forecast import columnar_spec, lag_plan, panel
 from falak_ml.forecast import lag_transforms as lt
-from falak_ml.forecast.data import DataSource
-from falak_ml.forecast import panel
+from falak_ml.forecast.data import DataSource, read_data
 
 
 @dataclasses.dataclass(frozen=True)
@@ -241,6 +241,67 @@ def _history(batch: panel.Panel, dates: pd.DatetimeIndex) -> _History:
     return _History(keys, values, release)
 
 
+def _run(
+    tasks: list[abc.Callable[[], dict[str, np.ndarray]]], threads: int
+) -> dict[str, np.ndarray]:
+    """Collect the arrays of independent calculations in request order."""
+    columns = {}
+    workers = min(threads, len(tasks), os.cpu_count() or 1)
+    if workers == 1:
+        for task in tasks:
+            columns.update(task())
+    else:
+        with futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            jobs = [pool.submit(task) for task in tasks]
+            for job in jobs:
+                columns.update(job.result())
+    return columns
+
+
+def _features(
+    history: _History,
+    spec: columnar_spec.Features,
+    plan: lag_plan.Plan,
+    threads: int,
+) -> dict[str, np.ndarray]:
+    """Calculate every requested column for one rectangle of histories."""
+    tasks = [functools.partial(history.lag, lag) for lag in spec.lags]
+    tasks.extend(
+        functools.partial(history.rolling, window, spec.fixed)
+        for window in spec.windows
+    )
+    if spec.prefix or spec.ewm is not None:
+        tasks.append(functools.partial(history.cumulative, spec))
+    tasks.extend(functools.partial(history.lag, lag) for lag in plan.points)
+    tasks.extend(
+        functools.partial(_transform, history, window, requests)
+        for window, requests in plan.windows.items()
+    )
+    columns = _run(tasks, threads)
+    plan.finish(columns)
+    return columns
+
+
+def _staggered(
+    batches: list[tuple[panel.Panel, pd.DatetimeIndex]],
+    features: abc.Callable[[_History], dict[str, np.ndarray]],
+) -> pd.DataFrame:
+    """Calculate each block of similar lengths, then drop its padding."""
+    tables = []
+    for batch, dates in batches:
+        for block in _lag_panel.blocks(batch, dates):
+            history = _History(block.keys, block.values, block.release)
+            inside = block.inside.ravel()
+            columns = dict(block.keys.items())
+            for name, values in features(history).items():
+                columns[name] = values[inside]
+            tables.append(pd.DataFrame(columns, copy=False))
+    table = pd.concat(tables, ignore_index=True)
+    # Rows of one series are already in date order inside its block.
+    order = table["unique_id"].argsort(kind="stable")
+    return table.take(order).reset_index(drop=True)
+
+
 def lag_features(
     data: DataSource,
     *,
@@ -261,7 +322,8 @@ def lag_features(
 
     Args:
         data: Regular panel or data path as accepted by prepare, with ds, y and
-            optional unique_id and available_at columns.
+            optional unique_id and available_at columns. Series may start and
+            end on different dates.
         lags: Distinct positive offsets in periods for point features.
         lag_transforms: Map positive ages to lists of lag_transforms
             expressions. Each age is in periods, including for seasonal
@@ -281,7 +343,7 @@ def lag_features(
         num_threads: Maximum concurrent feature calculations.
         freq: Positive pandas frequency shared by all series.
         origin: Final feature timestamp as an ISO string or pandas Timestamp.
-            Defaults to the first period after the last observation.
+            Defaults to the first period after a series' last observation.
 
     Returns:
         One row per series and time through origin, sorted by unique_id and
@@ -304,30 +366,12 @@ def lag_features(
     )
     plan = lag_plan.prepare(lag_transforms, spec.lags)
     threads = _validation.positive(num_threads, "num_threads")
-    batch = panel.prepare(data, freq=freq)
-    dates = batch.dates.append(pd.DatetimeIndex([batch.next_date]))
-    history = _history(batch, columnar_spec.through(dates, origin))
-    tasks = [functools.partial(history.lag, lag) for lag in spec.lags]
-    tasks.extend(
-        functools.partial(history.rolling, window, spec.fixed)
-        for window in spec.windows
+    batches, even = _lag_panel.read(read_data(data), freq, origin)
+    features = functools.partial(
+        _features, spec=spec, plan=plan, threads=threads
     )
-    if expanding or ewm is not None:
-        tasks.append(functools.partial(history.cumulative, spec))
-    tasks.extend(functools.partial(history.lag, lag) for lag in plan.points)
-    tasks.extend(
-        functools.partial(_transform, history, window, requests)
-        for window, requests in plan.windows.items()
-    )
-    columns = dict(history.keys.items())
-    workers = min(threads, len(tasks), os.cpu_count() or 1)
-    if workers == 1:
-        for task in tasks:
-            columns.update(task())
-    else:
-        with futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            jobs = [pool.submit(task) for task in tasks]
-            for job in jobs:
-                columns.update(job.result())
-    plan.finish(columns)
+    if not even:
+        return _staggered(batches, features)
+    history = _history(*batches[0])
+    columns = {**history.keys, **features(history)}
     return pd.DataFrame(columns, copy=False)

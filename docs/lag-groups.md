@@ -42,13 +42,16 @@ the next period by default. Use `origin` to end at an earlier decision.
   Its default equals the window length, so two products on day one
   suffice for a first two-day rolling mean on day two.
 
-Use a shared, gap-free calendar. Each group column must have a nonempty
-string or integer label that stays constant per series. Set `available_at`
-to each target's publication time when there is a delay. Every member of
-every included timestamp must have been published **strictly before**
-the feature's `ds`. An unfinished window returns NaN for the entire group,
-including for `count`. Other groups are unaffected. For training, also
-filter the target labels by their own publication times.
+Use a gap-free calendar. Series can start on different dates. Each date
+then pools the members that have started. All series must end on the same
+date, because the next row needs a value from every member. For a
+discontinued series, add rows with zero first or remove it. Each group
+column must have a nonempty string or integer label that stays constant per
+series. Set `available_at` to each target's publication time when there is
+a delay. Every member of every included timestamp must have been published
+**strictly before** the feature's `ds`. An unfinished window returns NaN
+for the entire group, including for `count`. Other groups are unaffected.
+For training, also filter the target labels by their own publication times.
 
 The [MLForecast pooled transforms](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/lag_transforms.py)
 use similar names. Falak sets the grouping and timestamp aggregation once

@@ -87,6 +87,7 @@ print(pooled.tail(3))
   default to their width in observations, or matching timestamps after
   aggregation. Set `min_samples` up to the window width to change that
   threshold. Sample standard deviation requires at least two values.
+- Series can start on different dates but must end on the same one.
 - All partition keys must be present, with their latest publication in
   `known_at`. An unpublished key could change membership, so it blocks a
   window even when its eventual value does not match. Only matching

@@ -7,7 +7,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast import columnar_spec, lag_plan, panel
+from falak_ml.forecast import _lag_panel, columnar_spec, lag_plan, panel
 from falak_ml.forecast import lag_transforms as lt
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast._lag_scans import scan
@@ -17,50 +17,7 @@ from falak_ml.forecast.lags import (
     _transform,
     _visible,
 )
-from falak_ml.forecast.panel import _RESERVED, _series_ids
-
-
-def _members(
-    frame: pd.DataFrame, ids: np.ndarray, names: abc.Sequence[str]
-) -> abc.Iterable[np.ndarray]:
-    """Batch disjoint groups with the same number of member series."""
-    message = "groupby requires distinct static column names"
-    if (
-        not isinstance(names, abc.Sequence)
-        or isinstance(names, str)
-        or not all(
-            isinstance(name, str) and name.strip() and name not in _RESERVED
-            for name in names
-        )
-        or len(set(names)) != len(names)
-    ):
-        raise ValueError(message)
-    absent = [name for name in names if name not in frame]
-    if absent:
-        raise ValueError(f"{message}. The data has no column {absent[0]!r}")
-    if not names:
-        return [np.arange(len(ids))[None, :]]
-    labels = frame[list(names)].copy()
-    for name in names:
-        values = labels[name]
-        kind = pd.api.types.infer_dtype(values.astype(object))
-        if values.isna().any() or kind not in {"string", "integer"}:
-            raise ValueError(f"{name} needs complete string or integer labels")
-        if kind == "string" and any(not key.strip() for key in values.unique()):
-            raise ValueError(f"{name} needs nonempty labels")
-    labels["unique_id"] = _series_ids(frame)
-    labels = labels.drop_duplicates().set_index("unique_id")
-    if not labels.index.is_unique:
-        key = labels.index[labels.index.duplicated()][0]
-        raise ValueError(
-            f"groupby labels must be static per series. {key} has several. "
-            "Put labels that change over time in partition_by"
-        )
-    groups = labels.loc[ids].groupby(list(names), observed=True, sort=False)
-    batches = {}
-    for indices in groups.indices.values():
-        batches.setdefault(len(indices), []).append(indices)
-    return (np.stack(batch) for batch in batches.values())
+from falak_ml.forecast.partitioned import _pooled
 
 
 def _pool(values: np.ndarray, spec: lag_plan.Window) -> np.ndarray:
@@ -152,6 +109,56 @@ def _batch(
     return columns
 
 
+def _aligned(
+    history: _History,
+    frame: pd.DataFrame,
+    groupby: abc.Sequence[str],
+    plan: lag_plan.Plan,
+    time_agg: str | None,
+) -> dict[str, np.ndarray]:
+    """Calculate groups of equal size together on one shared calendar."""
+    ids = history.keys.unique_id.to_numpy()[:: history.values.shape[1]]
+    output = {name: np.empty_like(history.values) for name in plan.outputs}
+    for indices in _lag_panel.members(frame, ids, groupby):
+        arrays = _batch(history, indices, plan, time_agg)
+        for name, array in arrays.items():
+            output[name][indices] = array.reshape(len(indices), 1, -1)
+    return {name: array.ravel() for name, array in output.items()}
+
+
+def _staggered(
+    batch: panel.Panel,
+    dates: pd.DatetimeIndex,
+    parents: np.ndarray,
+    plan: lag_plan.Plan,
+    time_agg: str | None,
+) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
+    """Pool whichever members have started, then copy to their own rows."""
+    frame, size = batch.frame, len(dates)
+    ids, first = np.unique(frame["unique_id"], return_index=True)
+    start = dates.searchsorted(frame["ds"].iloc[first])
+    member = np.repeat(np.arange(len(ids)), np.diff(np.r_[first, len(frame)]))
+    source = pd.DataFrame(
+        {
+            "tick": dates.searchsorted(frame["ds"]),
+            "bucket": parents[member],
+            "value": frame["y"],
+            "release": dates.searchsorted(frame["available_at"], side="right"),
+        }
+    )
+    columns = _pooled(
+        source[source["tick"] < size - 1],
+        (parents.max() + 1, size),
+        plan,
+        time_agg,
+    )
+    inside = np.arange(size) >= start[:, None]
+    rows, ticks = np.nonzero(inside)
+    keys = {"unique_id": ids[rows], "ds": dates.to_numpy()[ticks]}
+    index = parents[rows] * size + ticks
+    return keys, {name: values[index] for name, values in columns.items()}
+
+
 def grouped_lag_features(
     data: DataSource,
     *,
@@ -165,6 +172,7 @@ def grouped_lag_features(
 
     Args:
         data: A table or path accepted by prepare, with static group labels.
+            Series may start on different dates but must end on the same one.
         lag_transforms: Positive lags mapped to Falak lag expressions. With
             raw pooling, window sizes count timestamps and the threshold for
             an initial estimate counts individual observations.
@@ -184,35 +192,23 @@ def grouped_lag_features(
     Raises:
         ValueError: For an invalid panel, grouping, transform or overflow.
     """
-    if time_agg is not None and (
-        not isinstance(time_agg, str)
-        or time_agg not in ("mean", "sum", "min", "max", "count")
-    ):
-        raise ValueError("time_agg must be mean, sum, min, max or count")
-    plan = lag_plan.prepare(lag_transforms, ())
-    if not plan.outputs:
-        raise ValueError("Expected a nonempty lag_transforms mapping")
-    if time_agg is None and (
-        plan.points or any(spec.alpha is not None for spec in plan.windows)
-    ):
-        raise ValueError("Use time_agg for Lag and exponential smoothing")
+    plan = _lag_panel.request(lag_transforms, time_agg, pooled=True)
     frame = read_data(data)
-    batch = panel.prepare(frame, freq=freq)
+    batch = panel.prepare(frame, freq=freq, allow_unequal_starts=True)
     dates = batch.dates.append(pd.DatetimeIndex([batch.next_date]))
-    history = _history(batch, columnar_spec.through(dates, origin))
-    members = _members(
-        frame,
-        history.keys.unique_id.to_numpy()[:: history.values.shape[1]],
-        groupby,
-    )
+    dates = columnar_spec.through(dates, origin)
+    if _lag_panel.staggered(batch):
+        ids = np.unique(batch.frame["unique_id"])
+        parents = _lag_panel.parents(frame, ids, groupby)
+        keys, output = _staggered(batch, dates, parents, plan, time_agg)
+    else:
+        history = _history(batch, dates)
+        keys, output = history.keys, _aligned(
+            history, frame, groupby, plan, time_agg
+        )
     prefix = "groupby_" + "__".join(groupby) + "_" if groupby else "global_"
     suffix = f"_time_agg{time_agg}" if time_agg else ""
-    output = {name: np.empty_like(history.values) for name in plan.outputs}
-    for indices in members:
-        arrays = _batch(history, indices, plan, time_agg)
-        for name, array in arrays.items():
-            output[name][indices] = array.reshape(len(indices), 1, -1)
-    columns = dict(history.keys.items())
+    columns = dict(keys.items())
     for name, array in output.items():
-        columns[prefix + name + suffix] = array.ravel()
+        columns[prefix + name + suffix] = array
     return pd.DataFrame(columns, copy=False)

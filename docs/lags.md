@@ -43,10 +43,15 @@ print(upcoming[keys + ["prediction"]])
 ```
 
 Replace `data` with a DataFrame or a UTF-8 CSV path. Provide `ds` and `y`,
-plus `unique_id` for multiple series. All series must share one gap-free
-calendar. Set the same `freq` in both calls for other frequencies, for
-example `freq="h"` for hourly data. The output uses string IDs and UTC times
-without a timezone. Join by both keys because Falak sorts the rows.
+plus `unique_id` for multiple series. Set the same `freq` in both calls for
+other frequencies, for example `freq="h"` for hourly data. The output uses
+string IDs and UTC times without a timezone. Join by both keys because Falak
+sorts the rows.
+
+A series may not skip a date, but series can start and end on different
+dates. Lags of a new product begin at its own first sale. A product that
+stopped early gets its last row on the first date after its last value, so
+filter on `ds` if you only want rows for the newest date.
 
 ## What each feature knows
 
@@ -67,7 +72,7 @@ A late label can leave `lag1` missing even when `lag7` is available. Choose
 longer offsets for persistently delayed series. Backfilling with later rows
 would leak future observations.
 
-By default, each series ends with the first timestamp after the last labeled
+By default, each series ends with the first timestamp after its last labeled
 period. Pass an observed timestamp such as `origin="2025-02-20"` to stop
 earlier. Use that same cutoff to filter training labels. Each row represents
 a separate one-step decision. For a seven-day forecast issued on Monday,

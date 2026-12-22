@@ -7,12 +7,11 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast import _validation, lag_plan, panel
+from falak_ml.forecast import _lag_panel, _validation, lag_plan, panel
 from falak_ml.forecast import lag_transforms as lt
 from falak_ml.forecast._lag_scans import scan
 from falak_ml.forecast._partition_scans import summarize
 from falak_ml.forecast.data import DataSource, read_data
-from falak_ml.forecast.lag_group import _members
 from falak_ml.forecast.lags import _restore, _rows, _visible
 
 
@@ -31,12 +30,29 @@ class _Bounds(pd.api.indexers.BaseIndexer):
         return self.left, self.right
 
 
-def _rolling(values, left, right):
-    # Time aggregation can leave fewer sources than query rows.
+def _rolling(
+    values: np.ndarray,
+    left: np.ndarray,
+    right: np.ndarray,
+    stat: str,
+    *args: float,
+) -> np.ndarray:
+    """Apply a pandas statistic to the slice between each pair of bounds."""
+    count = max(len(values), len(left))
     series = pd.Series(values)
-    if len(values) < len(left):
-        series = series.reindex(pd.RangeIndex(len(left)))
-    return series.rolling(_Bounds(left=left, right=right), min_periods=1)
+    if len(values) < count:
+        # Time aggregation can leave fewer sources than query rows.
+        series = series.reindex(pd.RangeIndex(count))
+    # Pooled queries have one row per group, fewer than their sources.
+    spare = (0, count - len(left))
+    window = series.rolling(
+        _Bounds(
+            left=np.pad(left, spare, mode="edge"),
+            right=np.pad(right, spare, mode="edge"),
+        ),
+        min_periods=1,
+    )
+    return getattr(window, stat)(*args).to_numpy()[: len(left)]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -53,7 +69,7 @@ class _Window:
     ready: np.ndarray
     values: np.ndarray
 
-    def feature(self, spec, minimum):
+    def feature(self, spec: lag_plan.Window, minimum: int) -> np.ndarray:
         """Evaluate one statistic with its own minimum number of matches."""
         stat = spec.statistic
         if spec.alpha is not None:
@@ -71,59 +87,38 @@ class _Window:
                 stat,
             )
         else:
-            window = _rolling(self.values, self.left, self.right)
-            if stat.startswith("q"):
-                scores = window.quantile(float(stat[1:])).to_numpy()
-            else:
-                scores = getattr(window, stat)().to_numpy()
+            call = ("quantile", float(stat[1:])) if stat[0] == "q" else (stat,)
+            scores = _rolling(self.values, self.left, self.right, *call)
         ready = self.ready & (self.right - self.left >= minimum)
         result = np.empty(len(self.index))
         result[self.index] = _visible(scores, ready)
         return result
 
 
-def _encode(raw, partition_by):
+def _encode(raw: pd.DataFrame, partition_by: abc.Sequence[str]) -> pd.DataFrame:
     """Preserve exact equality of labels before numeric panel validation."""
     message = "partition_by requires distinct column names"
-    if (
-        not isinstance(partition_by, abc.Sequence)
-        or isinstance(partition_by, str)
-        or not partition_by
-        or not raw.columns.is_unique
-        or not all(isinstance(name, str) for name in partition_by)
-        or len(set(partition_by)) != len(partition_by)
-    ):
+    if not raw.columns.is_unique:
         raise ValueError(message)
-    absent = [name for name in partition_by if name not in raw]
-    if absent:
-        raise ValueError(f"{message}. The data has no column {absent[0]!r}")
+    _lag_panel.check_names(raw, partition_by, message)
+    if not partition_by:
+        raise ValueError(message)
     frame = raw.copy()
     for name in partition_by:
-        column = raw[name]
-        kind = pd.api.types.infer_dtype(column.astype(object))
-        if kind == "string":
-            valid = all(value.strip() for value in column.dropna().unique())
-        elif kind in ("integer", "floating", "mixed-integer-float", "boolean"):
-            valid = np.isfinite(column.dropna().to_numpy(float)).all()
-        else:
-            valid = False
-        if column.isna().any() or not valid:
+        if raw[name].isna().any() or not _usable(raw[name]):
             raise ValueError(f"{name} requires complete finite or text labels")
-        frame[name] = pd.factorize(column)[0]
+        frame[name] = pd.factorize(raw[name])[0]
     return frame
 
 
-def _parents(raw, ids, groupby):
-    """Assign each series to a fixed parent calendar."""
-    if groupby is None:
-        return np.arange(len(ids))
-    groups = np.empty(len(ids), dtype=int)
-    index = 0
-    for batch in _members(raw, ids, groupby):
-        for group in batch:
-            groups[group] = index
-            index += 1
-    return groups
+def _usable(column: pd.Series) -> bool:
+    """Tells whether complete labels are all text or all finite numbers."""
+    kind = pd.api.types.infer_dtype(column.astype(object))
+    if kind == "string":
+        return all(value.strip() for value in column.unique())
+    if kind in ("integer", "floating", "mixed-integer-float", "boolean"):
+        return np.isfinite(column.to_numpy(float)).all()
+    return False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -145,7 +140,7 @@ class _Partition:
         latest = _restore(scan(phases, spec.width, "max"), self.due.shape)
         return latest[self.parent, np.maximum(end, 0)] <= self.cutoff
 
-    def window(self, age, spec):
+    def window(self, age: int, spec: lag_plan.Window) -> _Window:
         """Restrict each calendar window to matching labels and phases."""
         size = self.due.shape[1]
         end = self.tick - age
@@ -169,7 +164,7 @@ class _Partition:
         left = np.searchsorted(ordered, first[index])
         right = np.searchsorted(ordered, last[index], side="right")
         release = self.source.release.to_numpy()
-        latest = _rolling(release[rank], left, right).max().to_numpy()
+        latest = _rolling(release[rank], left, right, "max")
         valid = (
             (end >= 0)
             & (self.known <= self.cutoff)
@@ -179,7 +174,8 @@ class _Partition:
 
         # Never feed a label that remains hidden until after its window
         # expires into even the running arithmetic of later windows.
-        expires = src_time + age + span + self.cutoff[0]
+        delay = self.tick[0] - self.cutoff[0]
+        expires = src_time + age + span - delay
         usable = (release < size) & (release <= expires)
         values = np.where(usable, self.source.value.to_numpy(), 0.0)
         return _Window(
@@ -223,12 +219,53 @@ class _Partition:
         return columns
 
 
-def _partition(rows, parents, keys, time_agg, lead):
+def _reduced(source: pd.DataFrame, time_agg: str | None) -> pd.DataFrame:
+    """Combine the rows of each date, or keep them as separate sources."""
+    if time_agg is None:
+        return source
+    return source.groupby(["bucket", "tick"], sort=False, as_index=False).agg(
+        {"value": time_agg, "release": "max"}
+    )
+
+
+def _pooled(
+    source: pd.DataFrame,
+    shape: tuple[int, int],
+    plan: lag_plan.Plan,
+    time_agg: str | None,
+) -> dict[str, np.ndarray]:
+    """Evaluate groups whose members differ from date to date.
+
+    The source has one row per observation with its tick, bucket, value and
+    release. The shape gives the number of buckets and ticks. Arrays hold
+    every tick of the first bucket, then every tick of the next.
+    """
+    bucket, tick = (axis.ravel() for axis in np.indices(shape))
+    known = np.zeros_like(tick)
+    batch = _Partition(
+        tick,
+        bucket,
+        bucket,
+        known,
+        tick,
+        known.reshape(shape),
+        _reduced(source, time_agg),
+    )
+    return batch.features(plan, False)
+
+
+def _partition(
+    rows: pd.DataFrame,
+    parents: np.ndarray,
+    keys: abc.Sequence[str],
+    time_agg: str | None,
+    lead: int,
+) -> _Partition:
     """Build the source table and strict publication deadlines once."""
-    size = rows.ds.nunique()
-    dates = rows.ds.to_numpy()[:size]
-    tick = np.tile(np.arange(size), len(parents))
-    parent = np.repeat(parents, size)
+    dates = np.sort(rows.ds.unique())
+    size = len(dates)
+    tick = np.searchsorted(dates, rows.ds.to_numpy())
+    parent = parents[pd.factorize(rows.unique_id)[0]]
     bucket = rows.groupby([parent, *keys], sort=False).ngroup().to_numpy()
     known = np.searchsorted(dates, rows.known_at.to_numpy(), side="right")
     release = np.searchsorted(dates, rows.available_at.to_numpy(), side="right")
@@ -240,10 +277,7 @@ def _partition(rows, parents, keys, time_agg, lead):
     source = pd.DataFrame(
         {"tick": tick, "bucket": bucket, "value": rows.y, "release": release}
     )
-    if time_agg is not None:
-        source = source.groupby(
-            ["bucket", "tick"], sort=False, as_index=False
-        ).agg({"value": time_agg, "release": "max"})
+    source = _reduced(source, time_agg)
     return _Partition(tick, parent, bucket, known, cutoff, due, source)
 
 
@@ -262,6 +296,7 @@ def partitioned_lag_features(
     Args:
         data: A regular panel including known_at for the partition labels.
             Include explicit future rows with blank y for future queries.
+            Series may start on different dates but must end on the same one.
         partition_by: Time-varying text, boolean or numeric column names.
             All keys must match. Windows count parent calendar periods.
         lag_transforms: Positive lags mapped to Falak expressions. By default,
@@ -284,26 +319,18 @@ def partitioned_lag_features(
         ValueError: For invalid panel data, partitions, lags or aggregation.
     """
     lead = _validation.positive(lead, "lead")
-    if time_agg is not None and (
-        not isinstance(time_agg, str)
-        or time_agg not in ("mean", "sum", "min", "max", "count")
-    ):
-        raise ValueError("time_agg must be mean, sum, min, max or count")
-    plan = lag_plan.prepare(lag_transforms, ())
-    if not plan.outputs:
-        raise ValueError("Expected a nonempty lag_transforms mapping")
-    if (
-        groupby is not None
-        and time_agg is None
-        and (
-            plan.points or any(spec.alpha is not None for spec in plan.windows)
-        )
-    ):
-        raise ValueError("Use time_agg for pooled Lag or exponential smoothing")
+    plan = _lag_panel.request(
+        lag_transforms, time_agg, pooled=groupby is not None
+    )
     raw = read_data(data).reset_index(drop=True)
     frame = _encode(raw, partition_by)
-    rows = panel.prepare(frame, known=partition_by, freq=freq).all_rows
-    parents = _parents(raw, rows.unique_id.unique(), groupby)
+    rows = panel.prepare(
+        frame, known=partition_by, freq=freq, allow_unequal_starts=True
+    ).all_rows
+    ids = rows.unique_id.unique()
+    parents = np.arange(len(ids))
+    if groupby is not None:
+        parents = _lag_panel.parents(raw, ids, groupby)
     if groupby and set(groupby).intersection(partition_by):
         raise ValueError("groupby and partition_by must be disjoint")
     batch = _partition(rows, parents, partition_by, time_agg, lead)

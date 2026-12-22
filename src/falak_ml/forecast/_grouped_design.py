@@ -7,10 +7,10 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast import lag_plan, panel
+from falak_ml.forecast import _lag_panel, lag_plan, panel
 from falak_ml.forecast import lag_transforms as lt
 from falak_ml.forecast.data import read_data
-from falak_ml.forecast.lag_group import _members, grouped_lag_features
+from falak_ml.forecast.lag_group import grouped_lag_features
 from falak_ml.forecast.lags import lag_features
 from falak_ml.forecast.panel import _series_ids, _timestamps
 from falak_ml.forecast.partitioned import (
@@ -106,7 +106,7 @@ class Config:
         batch = panel.prepare(encoded, known=self.inputs, freq=self.freq)
         rows = batch.all_rows
         if self.static:
-            _members(raw, rows.unique_id.unique(), self.static)
+            _lag_panel.members(raw, rows.unique_id.unique(), self.static)
         if self.static or self.partitions:
             ordered = raw.assign(
                 unique_id=_series_ids(raw), ds=_timestamps(raw["ds"])
