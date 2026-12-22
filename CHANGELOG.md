@@ -176,6 +176,8 @@
 - `feature_importance` reports 0 at once for inputs that no model reads.
 - With a time limit, presets start with the quick models, and a warning names
   the models that were not tried.
+- `StaggeredPredictor` shares its `time_limit` between the end dates instead of
+  giving each one the whole limit.
 
 ## 0.7.0
 

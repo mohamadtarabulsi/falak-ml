@@ -11,6 +11,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _budget
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast.checkpoints import Checkpoint
@@ -28,7 +29,11 @@ from falak_ml.forecast import staggered_quantiles
 
 
 def _panels(data, config, pool):
-    """Selects complete, released prefixes at each group's issue date."""
+    """Selects complete, released prefixes at each group's issue date.
+
+    Yields the target IDs, their rows with those of longer series, and how
+    many groups are left, including this one.
+    """
     frame, _ = _ragged.checked_history(
         data,
         config.freq,
@@ -41,7 +46,8 @@ def _panels(data, config, pool):
     ends = frame.groupby("unique_id", sort=False).tail(1)
     starts = frame.groupby("unique_id", sort=False)["origin"].transform("max")
     _calendar_errors.released(frame, starts)
-    for origin, rows in ends.groupby("origin", sort=True):
+    dates = ends.groupby("origin", sort=True)
+    for done, (origin, rows) in enumerate(dates):
         targets = tuple(rows["unique_id"])
         ready = frame["origin"].eq(origin) & frame["released_at"].lt(origin)
         if pool:
@@ -57,9 +63,16 @@ def _panels(data, config, pool):
             if late.isin(targets).any():
                 raise ValueError("Expected known_at before each ID's origin")
             history = history.loc[~history["unique_id"].isin(late)]
-        yield targets, history.drop(
-            columns=["origin", "n_train", "released_at"]
-        )
+        columns = ["origin", "n_train", "released_at"]
+        yield targets, history.drop(columns=columns), dates.ngroups - done
+
+
+def _share(budget: _budget.Budget, left: int) -> float | None:
+    """Splits the seconds that remain evenly over the fits that are left."""
+    if budget.time_limit is None:
+        return None
+    # Without any time left, a fit still validates one model.
+    return max(budget.time_limit - budget.elapsed, 1e-9) / left
 
 
 def _active(predictor, ids):
@@ -152,12 +165,15 @@ class StaggeredPredictor:
     ) -> "StaggeredPredictor":
         """Validates candidates, calibrates and refits at each distinct origin.
 
-        Predictor.fit arguments apply separately to each group, including
-        the optional validation time limit. Existing forecasts remain
-        available if any group fails to fit.
+        Predictor.fit arguments apply separately to each group. The groups
+        share time_limit, and time that one leaves over goes to the next.
+        Existing forecasts remain available if any group fails to fit.
         """
         groups = {}
-        for ids, history in _panels(data, self._template._config, self._pool):
+        budget = _budget.Budget(time_limit, None, [])
+        budget.start()
+        panels = _panels(data, self._template._config, self._pool)
+        for ids, history, left in panels:
             groups[ids] = copy.copy(self._template).fit(
                 history,
                 models,
@@ -169,7 +185,7 @@ class StaggeredPredictor:
                 step=step,
                 calibration_windows=calibration_windows,
                 ensemble_size=ensemble_size,
-                time_limit=time_limit,
+                time_limit=_share(budget, left),
                 patience=patience,
             )
         self._groups = groups
@@ -185,7 +201,8 @@ class StaggeredPredictor:
     ) -> "StaggeredPredictor":
         """Fits the chosen model at each issue date without a ranking."""
         groups = {}
-        for ids, history in _panels(data, self._template._config, self._pool):
+        panels = _panels(data, self._template._config, self._pool)
+        for ids, history, _ in panels:
             groups[ids] = copy.copy(self._template).fit_single(
                 history,
                 model,

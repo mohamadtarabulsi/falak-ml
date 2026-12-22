@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Selection and forecasting at different issue dates within one panel."""
 
+import contextlib
 import json
 import zipfile
 
@@ -9,6 +10,7 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.forecast import _budget
 
 pytest.importorskip("sklearn")
 
@@ -246,6 +248,35 @@ def test_reopens_with_the_scales_of_each_group(tmp_path, metric):
     )
     score = restored.leaderboard().groupby("issue_at")[metric].first()
     assert score.iloc[1] == alone.leaderboard()[metric].iloc[0]
+
+
+@pytest.mark.parametrize(
+    "limit, tried",
+    [(6, [2, 2, 2]), (8, [3, 3, 2]), (1, [1, 1, 1]), (99, [4] * 3)],
+)
+def test_groups_share_the_time_limit(monkeypatch, limit, tried):
+    """Each model takes one second, and later dates share what is left."""
+    clock = [0]
+    monkeypatch.setattr(_budget, "perf_counter", lambda: clock[0])
+
+    def slow(history, future, *, freq):
+        assert freq == "D" and len(history)
+        clock[0] += 1
+        return future[["unique_id", "ds"]].assign(prediction=0.0)
+
+    data = _data()
+    data = data[(data["unique_id"] != 22) | (data["ds"] < "2025-03-10")]
+    model = forecast.StaggeredPredictor(forecast.Predictor(2))
+    warned = contextlib.nullcontext()
+    if limit < 99:
+        warned = pytest.warns(UserWarning, match="Not tried: .*d")
+    with warned:
+        model.fit(
+            data, dict.fromkeys("abcd", slow), windows=1, time_limit=limit
+        )
+    counts = model.leaderboard().groupby("issue_at")["model"].nunique() - 1
+    assert counts.tolist() == tried
+    assert clock == [sum(tried)]
 
 
 @pytest.mark.parametrize("network", [False, True])

@@ -54,7 +54,7 @@ def _check(groups, pool, panels):
         history = predictor._state.history
         histories.append(history.loc[history["unique_id"].isin(ids)])
     source = pd.concat(histories, ignore_index=True)
-    for (ids, history), (keys, predictor) in zip(
+    for (ids, history, _), (keys, predictor) in zip(
         panels(source, config, pool), groups.items(), strict=True
     ):
         expected = history.reset_index(drop=True)
