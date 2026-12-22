@@ -8,6 +8,7 @@ import warnings
 
 import pandas as pd
 
+from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _callers
 from falak_ml.forecast import _ragged
 
@@ -25,6 +26,18 @@ def released(frame: pd.DataFrame, origin: pd.Timestamp) -> pd.DataFrame:
             f"target with available_at on {origin} or later. Check that column"
         )
     return frame
+
+
+def cutoff(
+    frame: pd.DataFrame, schema: _ragged.Schema, origin: pd.Timestamp
+) -> pd.Timestamp:
+    """Checks the releases governing both observed targets and side inputs."""
+    columns = ["available_at", *(["known_at"] if schema.known else [])]
+    latest = frame[columns].max()
+    for column in columns:
+        if latest[column] >= origin:
+            raise _calendar_errors.too_late(frame, column, origin)
+    return latest.max()
 
 
 def _named(sizes: pd.Series) -> str:

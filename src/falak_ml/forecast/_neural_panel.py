@@ -136,18 +136,6 @@ def _training_grid(frame, schema, calendar, sample_weight=None, after=None):
     )
 
 
-def _cutoff(frame, schema, origin):
-    """Checks the releases governing both observed targets and side inputs."""
-    cutoff = frame["available_at"].max()
-    if cutoff >= origin:
-        raise ValueError("available_at must be strictly before origin")
-    if schema.known:
-        cutoff = max(cutoff, frame["known_at"].max())
-        if cutoff >= origin:
-            raise ValueError("known_at must be strictly before origin")
-    return cutoff
-
-
 def training(
     data,
     freq,
@@ -188,7 +176,7 @@ def training(
         _encode(frame, schema)
         signature = json.dumps(dataclasses.asdict(schema))
     schema = compact.encoding(schema, recipe.static_embeddings)
-    cutoff = _cutoff(frame, schema, origin)
+    cutoff = _neural_history.cutoff(frame, schema, origin)
     frame = _sample_weights.align(
         source,
         frame,
@@ -239,7 +227,7 @@ def plan(fitted, history, horizon):
     origin = ends.max()
     if origin <= fitted.cutoff:
         raise ValueError("Prediction must follow the training cutoff")
-    _cutoff(frame, schema, origin)
+    _neural_history.cutoff(frame, schema, origin)
     context = fitted.recipe.context
     if grouped.size().min() < context:
         raise ValueError(f"Prediction needs {context} periods per series")

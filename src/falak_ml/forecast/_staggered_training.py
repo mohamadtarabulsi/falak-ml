@@ -17,7 +17,6 @@ from falak_ml.forecast import _ragged
 from falak_ml.forecast._neural_panel import (
     _KEYS,
     _batches,
-    _cutoff,
     _dates,
     _training_grid,
 )
@@ -201,7 +200,7 @@ def neural(
     """Trains on schedule and advances requested IDs to the issue date."""
     origin = fields.cutoff
     fields = compact.encoding(fields, recipe.static_embeddings)
-    _cutoff(history, fields, origin)
+    _neural_history.cutoff(history, fields, origin)
     if recipe.validation_windows:
         _neural_history.check_ends(history)
 

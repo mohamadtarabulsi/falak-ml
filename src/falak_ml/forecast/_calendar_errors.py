@@ -153,3 +153,38 @@ def short(sizes: pd.Series, needed: int) -> ValueError:
         f"{needed}. Use fewer windows, or Predictor(min_history={needed}) "
         "to keep short series out of validation and still forecast them"
     )
+
+
+def varying(frame: pd.DataFrame, columns: tuple[str, ...]) -> ValueError:
+    """Names the first static column and series with two values."""
+    first = frame.groupby("unique_id", sort=False)[list(columns)]
+    changed = frame[list(columns)].ne(first.transform("first"))
+    name = changed.any().idxmax()
+    key, date = frame.loc[changed[name], _KEYS].iloc[0]
+    return ValueError(
+        f"Static features must be constant within each ID. {name} of {key} "
+        f"changes at {date}. Pass a column that varies as known, or as past "
+        "if its future values are unknown"
+    )
+
+
+def too_late(
+    frame: pd.DataFrame, column: str, origin: pd.Timestamp
+) -> ValueError:
+    """Names the first row that comes out at the origin or later."""
+    rows = frame.loc[frame[column] >= origin].sort_values("ds")
+    key, date, stamp = rows.iloc[0][[*_KEYS, column]]
+    return ValueError(
+        f"{column} must be strictly before origin. The forecast starts at "
+        f"{origin}, and the row of {key} for {date} has {column} {stamp}"
+    )
+
+
+def unplanned(names: list[str], known: tuple[str, ...]) -> ValueError:
+    """Explains a forecast that lacks the columns planned ahead."""
+    return ValueError(
+        f"Missing columns: {names}. The model was fitted with "
+        f"known={list(known)}, so pass future= with these columns, known_at "
+        "and one row per series and date. A column whose future values are "
+        "unknown belongs in past"
+    )

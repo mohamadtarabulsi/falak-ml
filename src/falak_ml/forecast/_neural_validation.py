@@ -11,11 +11,7 @@ import pandas as pd
 from falak_ml.forecast import _neural_categories as compact
 from falak_ml.forecast import _neural_history
 from falak_ml.forecast import _ragged
-from falak_ml.forecast._neural_panel import (
-    _cutoff,
-    _encode,
-    _training_grid,
-)
+from falak_ml.forecast._neural_panel import _encode, _training_grid
 
 
 def _split(train, holdout, recipe, schema):
@@ -47,8 +43,8 @@ def _split(train, holdout, recipe, schema):
             raise ValueError(f"Static feature {key} changed in validation_data")
     # Require every training target at the first issue, and every selection
     # label by deployment. Intermediate issues use release-aware rollouts.
-    _cutoff(train, schema, first.iloc[0])
-    return _cutoff(holdout, schema, holdout["origin"].max())
+    _neural_history.cutoff(train, schema, first.iloc[0])
+    return _neural_history.cutoff(holdout, schema, holdout["origin"].max())
 
 
 def _weights(train, holdout, sample_weight, validation_weight):

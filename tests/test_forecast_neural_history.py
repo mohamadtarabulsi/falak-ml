@@ -152,3 +152,15 @@ def test_separate_validation_rows_start_the_next_day():
     tables = [data[data["ds"] < "2024-01-18"], data[data["ds"] > "2024-01-18"]]
     with pytest.raises(ValueError, match="a starts at 2024-01-19.* 2024-01-18"):
         _recipe(validation_windows=1).fit(tables[0], validation_data=tables[1])
+
+
+def test_late_inputs_name_the_row():
+    """A row that is out only after the forecast starts is refused."""
+    data = _long(_panel()).assign(promo=0, known_at="2023-12-01")
+    model = _recipe().fit(data, known=["promo"])
+    late = data["unique_id"].eq("b") & data["ds"].eq("2024-01-15")
+    for column in ("available_at", "known_at"):
+        stamps = data["ds"].where(~late, pd.Timestamp("2024-01-21"))
+        message = f"row of b for 2024-01-15.* has {column} 2024-01-21"
+        with pytest.raises(ValueError, match=message):
+            model.future_frame(data.assign(**{column: stamps}), horizon=2)

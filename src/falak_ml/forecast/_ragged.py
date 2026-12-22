@@ -119,7 +119,7 @@ class Schema:
                 != 1
             ).any()
         ):
-            raise ValueError("Static features must be constant within each ID")
+            raise _calendar_errors.varying(frame, fixed)
         return frame.reset_index(drop=True)
 
     def _released(self, frame: pd.DataFrame, origin: pd.Timestamp) -> None:
@@ -148,6 +148,9 @@ class Schema:
                 source, expected, self.known, self.known_by_horizon, leads
             )
         else:
+            missing = sorted({*self.known}.difference(source))
+            if missing:
+                raise _calendar_errors.unplanned(missing, self.known)
             frame = _normalize(source.assign(y=0.0), self.known)
         frame = frame.sort_values(_KEYS, ignore_index=True)
         if not frame[_KEYS].equals(expected):
@@ -222,7 +225,7 @@ def checked_history(
     frame = frame.sort_values(_KEYS)
     grouped = frame.groupby("unique_id", sort=False)
     if fixed and (grouped[list(fixed)].nunique().to_numpy() != 1).any():
-        raise ValueError("Static features must be constant within each ID")
+        raise _calendar_errors.varying(frame, fixed)
     frame["origin"] = _next_dates(frame, freq)
     frame["n_train"] = grouped.cumcount() + 1
     if "available_at" in source:
