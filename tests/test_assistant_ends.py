@@ -69,6 +69,8 @@ def test_nothing_is_left_when_the_server_ends(shop, end):
 
     SIGHUP comes when somebody closes the window of the terminal.
     """
+    if end != "closed" and signal.getsignal(end) == signal.SIG_IGN:
+        pytest.skip("nohup keeps a server running")
     scratch = shop.parent / "scratch"
     scratch.mkdir()
     options = assistant_client.command("--folder", shop, TMPDIR=str(scratch))
