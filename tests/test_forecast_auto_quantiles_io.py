@@ -130,6 +130,23 @@ def test_all_recipes(tmp_path):
             forecast.AutoQuantiles.load(path)
 
 
+def test_training_budget_survives_a_file_without_objects(tmp_path):
+    """The limit on training rows is stored as numbers and read back."""
+    budget = forecast.TrainingBudget(max_num_samples=12, seed=3)
+    model = forecast.quantile_regression(
+        (0.2, 0.8), strategy="stacked", training_budget=budget, lags=(1, 2)
+    )
+    result = forecast.auto_quantiles(
+        _data(), {"small": model}, quantiles=(0.2, 0.8), horizon=2, windows=2
+    )
+    path = tmp_path / "sales.falak"
+    result.save(path, data_only=True)
+    restored = forecast.AutoQuantiles.load(path)
+    _equal(result, restored)
+    updated = _data(42)
+    _equal(result.refresh(updated), restored.refresh(updated))
+
+
 def test_presets():
     for preset, expected in (
         ("forest", {"forest_quantiles", "forest_samples"}),

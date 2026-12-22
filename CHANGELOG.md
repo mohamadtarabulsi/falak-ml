@@ -152,6 +152,8 @@
   yearly and 11% on quarterly M4 data.
 - The `stacked` model of the quantile presets trains about seven times faster
   48 steps ahead.
+- A quantile model with a `training_budget` can be loaded from a file saved
+  with `data_only=True`.
 
 ## 0.6.0
 

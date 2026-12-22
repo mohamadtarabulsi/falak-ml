@@ -221,8 +221,10 @@ def _options(spec):
     """Reads the regression features and bounds how many a file may ask for."""
     if spec["kind"] != "regression":
         raise ValueError("Expected native regression features")
-    _model(spec)
+    # The model turns stored settings, such as the budget, into objects again.
+    budget = _model(spec).training_budget
     options = {k: v for k, v in spec.items() if k != "kind"}
+    options["training_budget"] = budget
     if sum(len(options[k]) for k in ("lags", "windows", "ewm")) > _MAX_FEATURES:
         raise ValueError("Too many features")
     return options
