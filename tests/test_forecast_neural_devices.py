@@ -132,6 +132,16 @@ def test_resume_and_saved_model_match_one_device(tmp_path):
         )
 
 
+def test_dropout_continues_exactly(tmp_path):
+    """Two calls draw the same masks as one."""
+    recipe = _spread(_recipe("gru", epochs=2, hidden_size=4, dropout=0.3))
+    state = tmp_path / "state.npz"
+    expected = recipe.fit(_panel())
+    dataclasses.replace(recipe, epochs=1).fit(_panel(), checkpoint=state)
+    resumed = recipe.fit(_panel(), checkpoint=state, resume=True)
+    assert resumed.training == expected.training
+
+
 def test_a_reached_target_ends_a_restart(tmp_path):
     """The processes know the target although the callbacks run here."""
     recipe = _recipe(epochs=2)

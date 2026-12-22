@@ -10,6 +10,8 @@ from torch import distributed as dist
 from torch import nn
 from torch.nn import parallel
 
+from falak_ml.forecast import _neural_dropout
+
 _BATCH_NORMS = (
     nn.BatchNorm1d,
     nn.BatchNorm2d,
@@ -85,6 +87,12 @@ class Replica:
             broadcast_buffers=False,
             find_unused_parameters=any(item is None for item in gradients),
         )
+        recipe = self._session.recipe
+        if recipe.dropout or recipe.recurrent_dropout:
+            # The check used up masks. A resumed fit repeats it in another
+            # epoch, which would then differ from that of a fit in one go.
+            masks = self._masks(self._session.epochs)
+            _neural_dropout.configure(network, masks)
 
     def _masks(self, epoch: int) -> torch.Generator:
         """Draws other dropout masks on each device without shared state."""
