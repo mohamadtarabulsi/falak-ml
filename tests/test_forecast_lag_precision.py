@@ -42,10 +42,13 @@ def test_ewm_precision(alpha):
     expected = pd.DataFrame(values.T).ewm(alpha=alpha, adjust=False).mean()
     actual = features.ewm_mean.to_numpy().reshape(len(values), -1)
     assert np.isnan(actual[:, 0]).all()
-    # Apple chips round the last digits of long sums in another way.
-    np.testing.assert_allclose(
-        actual[:, 1:], expected.to_numpy().T, rtol=1e-13, atol=0
-    )
+    expected = expected.to_numpy().T
+    np.testing.assert_allclose(actual[:3, 1:], expected[:3], rtol=1e-14, atol=0)
+    # Where values cancel, processors that round a product and a sum once, such
+    # as Apple's, keep other last digits. Allow one rounding for each step.
+    scale = pd.DataFrame(np.abs(values).T).ewm(alpha=alpha, adjust=False).mean()
+    allowed = size * np.finfo(float).eps * scale.to_numpy().T
+    assert (np.abs(actual[:, 1:] - expected) <= allowed).all()
 
 
 @pytest.mark.parametrize("freq", ["B", "ME", "W-THU", "3h"])
