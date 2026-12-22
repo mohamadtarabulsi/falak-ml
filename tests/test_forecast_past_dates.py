@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Tests the ways in which files write dates and numbers of the past."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from falak_ml.forecast import check_forecasts
+
+_SWAP = "Day and month could be swapped"
+
+
+def _days(periods=212, items="A") -> pd.DataFrame:
+    """Lists the sales of every day from January to July."""
+    dates = pd.date_range("2025-01-01", periods=periods)
+    random = np.random.default_rng(3)
+    parts = [
+        pd.DataFrame({"Date": dates, "SKU": name}).assign(
+            Sales=random.integers(1200, 1900, periods)
+        )
+        for name in items
+    ]
+    return pd.concat(parts, ignore_index=True)
+
+
+def _months(style=None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Returns perfect forecasts of a year and the outcomes of three."""
+    dates = pd.date_range("2023-01-01", periods=36, freq="MS")
+    real = pd.DataFrame({"Month": dates, "Sales": np.arange(36) ** 2})
+    plan = real.tail(12).rename(columns={"Sales": "Forecast"})
+    if style:
+        plan["Month"] = plan["Month"].dt.strftime(style)
+    return plan, real
+
+
+def _plan(days: pd.DataFrame, first: str, last: str) -> pd.DataFrame:
+    """Copies the sales of some days as their forecast."""
+    rows = days[days["Date"].between(first, last)]
+    return rows.rename(columns={"Sales": "Forecast"})
+
+
+def _notes(check) -> str:
+    return "\n".join(check.notes)
+
+
+@pytest.mark.parametrize("name", ["Month", "Date"])
+@pytest.mark.parametrize("other", ["%Y-%m-%d", None])
+def test_other_table_settles_the_day_of_months(name, other):
+    plan, real = _months("%d/%m/%Y")
+    if other:
+        real["Month"] = real["Month"].dt.strftime(other)
+    check = check_forecasts(plan.rename(columns={"Month": name}), real)
+    assert len(check.rows) == 12
+    assert check.table.loc[0, "mae"] == 0
+    assert f"Read 01/12/2025 in {name} as 2025-12-01, which fits" in _notes(
+        check
+    )
+
+
+def test_first_week_of_a_month_is_not_seven_months():
+    days = _days()
+    plan = _plan(days, "2025-07-01", "2025-07-07")
+    made = plan["Date"] - pd.Timedelta(3, "D")
+    plan = plan.assign(
+        Date=plan["Date"].dt.strftime("%d/%m/%Y"),
+        Made=made.dt.strftime("%d/%m/%Y"),
+    )
+    # The day of the forecast above 12 settles all dates of the table.
+    assert check_forecasts(plan, days).table.loc[0, "mae"] == 0
+    check = check_forecasts(plan.drop(columns="Made"), days)
+    assert check.table.loc[0, "mae"] == 0
+    assert check.rows["ds"].max() == pd.Timestamp("2025-07-07")
+    # The same holds for sales of a few days against dated forecasts.
+    few = days[days["Date"].dt.month.eq(7) & days["Date"].dt.day.lt(8)]
+    few = few.assign(Date=few["Date"].dt.strftime("%d/%m/%Y"))
+    plan = _plan(days, "2025-07-01", "2025-07-07")
+    assert check_forecasts(plan, few).table.loc[0, "mae"] == 0
+
+
+def test_errors_mention_that_day_and_month_could_be_swapped():
+    days = _days()
+    plan, _ = _months("%d/%m/%Y")
+    check = check_forecasts(plan.rename(columns={"Month": "Date"}), days)
+    assert _SWAP in _notes(check)
+    later = days.assign(Date=days["Date"] + pd.Timedelta(700, "D"))
+    single = plan.head(1).rename(columns={"Month": "Date"})
+    single["Date"] = "05/06/2025"
+    with pytest.raises(ValueError, match=f"No forecast matches.*{_SWAP}"):
+        check_forecasts(single, later, freq="D")

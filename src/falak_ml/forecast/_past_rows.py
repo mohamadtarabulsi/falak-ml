@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _past_calendar
 from falak_ml.forecast import _past_columns as columns
+from falak_ml.forecast import _past_dates
 from falak_ml.forecast._past_words import plural
 
 _KEYS = ["model", "item", "ds"]
@@ -59,12 +60,12 @@ def read_forecasts(
     table = pd.DataFrame(
         {
             "item": columns.labels(frame, found.items),
-            "ds": columns.dates(frame, names["date"], notes, written),
+            "ds": _past_dates.dates(frame, names["date"], notes, written),
         }
     )
     for part in ("made", "available"):
         if part in names:
-            table[part] = columns.dates(frame, names[part], notes, written)
+            table[part] = _past_dates.dates(frame, names[part], notes, written)
     for part in ("actual", "ahead", "lower", "upper", "price"):
         if part in names:
             table[part] = columns.numbers(frame, names[part], notes)
@@ -95,12 +96,12 @@ def read_actuals(
     table = pd.DataFrame(
         {
             "item": columns.labels(frame, found.items),
-            "ds": columns.dates(frame, names["date"], notes, written),
+            "ds": _past_dates.dates(frame, names["date"], notes, written),
             "actual": columns.numbers(frame, names["actual"], notes),
         }
     )
     if "available" in names:
-        table["available"] = columns.dates(
+        table["available"] = _past_dates.dates(
             frame, names["available"], notes, written
         )
     if "price" in names:

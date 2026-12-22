@@ -11,6 +11,7 @@ from falak_ml import _folder
 from falak_ml.forecast import _past_checks
 from falak_ml.forecast import _past_columns
 from falak_ml.forecast import _past_combine
+from falak_ml.forecast import _past_dates
 from falak_ml.forecast import _past_report
 from falak_ml.forecast import _past_rows
 from falak_ml.forecast import _past_twice
@@ -188,7 +189,7 @@ def one_table(frame, chosen, notes):
     """Reads forecasts and outcomes that stand side by side."""
     found = _past_columns.find(frame, chosen, ("date", "actual", "forecast"))
     notes.append(_told(found, "the table"))
-    written = _past_columns.written((frame, found))
+    written = _past_dates.written((frame, found.names))
     table = _past_rows.read_forecasts(frame, found, notes, written)
     return table, _past_twice.outcomes(table, notes), found
 
@@ -221,7 +222,10 @@ def _two_tables(frame, other, chosen, notes, combine):
     truth = dataclasses.replace(truth, items=others)
     notes.append(_told(found, "the forecasts"))
     notes.append(_told(truth, "the actuals"))
-    written = _past_columns.written((frame, found), (other, truth))
+    dated = _past_dates.settle(frame, found.names, other, truth.names, notes)
+    other = _past_dates.settle(other, truth.names, frame, found.names, notes)
+    frame = dated
+    written = _past_dates.written((frame, found.names), (other, truth.names))
     table = _past_rows.read_forecasts(frame, found, notes, written)
     known = _past_rows.read_actuals(other, truth, notes, written)
     loose = {key: name for key, name in second.items() if key != "item"}
@@ -240,6 +244,15 @@ def _loaded(data: DataSource) -> pd.DataFrame:
     if frame.empty:
         raise ValueError("The table has no rows")
     return frame
+
+
+def _read(frame, actuals, chosen, notes, combine):
+    """Reads the forecasts and the outcomes from one table or from two."""
+    if actuals is not None:
+        return _two_tables(frame, _loaded(actuals), chosen, notes, combine)
+    if combine is not None:
+        raise ValueError("Combining needs the actuals in a second table")
+    return one_table(frame, chosen, notes)
 
 
 def check_forecasts(
@@ -318,25 +331,22 @@ def check_forecasts(
     chosen = {key: name for key, name in chosen.items() if name is not None}
     notes: list[str] = []
     frame = _loaded(forecasts)
-    if actuals is None:
-        if combine is not None:
-            raise ValueError("Combining needs the actuals in a second table")
-        table, known, found = one_table(frame, chosen, notes)
-    else:
-        other = _loaded(actuals)
-        table, known, found = _two_tables(frame, other, chosen, notes, combine)
-        known, freq = _past_combine.fit(
-            table, known, found.names["date"], freq, combine, notes
+    table, known, found = _read(frame, actuals, chosen, notes, combine)
+    name = found.names["date"]
+    with _past_dates.doubted(notes):
+        if actuals is not None:
+            known, freq = _past_combine.fit(
+                table, known, name, freq, combine, notes
+            )
+            known = _past_twice.outcomes(known, notes)
+        past = _past_rows.prepare(
+            table,
+            known,
+            ahead=lead,
+            freq=freq,
+            season=season,
+            closing=_past_columns.closing(name),
+            level=found.level if level is None else level,
+            notes=notes,
         )
-        known = _past_twice.outcomes(known, notes)
-    past = _past_rows.prepare(
-        table,
-        known,
-        ahead=lead,
-        freq=freq,
-        season=season,
-        closing=_past_columns.closing(found.names["date"]),
-        level=found.level if level is None else level,
-        notes=notes,
-    )
     return _result(past, price)
