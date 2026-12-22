@@ -94,9 +94,14 @@ def whole(values: pd.Series) -> pd.Series:
 
 
 def bare(text: pd.Series) -> pd.Series:
-    """Strips spaces, currencies and brackets around negative numbers."""
+    """Strips currencies, brackets around negative numbers and most spaces.
+
+    A space between digits stays, unless it separates thousands. So 1 250 is
+    a number, but not a postal code such as 811 01 or a telephone number.
+    """
     text = text.str.lower().str.replace(r"(?:us|r)?\$", "", regex=True)
-    text = text.str.replace(r"[€£¥₹%\s'’\u00a0]", "", regex=True)
+    text = text.str.replace(r"[€£¥₹%'’]", "", regex=True)
+    text = text.str.replace(_text_style.SPACES, "", regex=True)
     text = text.str.replace(r"^\((.+)\)$", r"-\1", regex=True)
     text = text.str.replace("−", "-")
     text = text.str.replace(rf"^(-?)(?:{_CODES})(-?\d.*)$", r"\1\2", regex=True)
@@ -105,7 +110,8 @@ def bare(text: pd.Series) -> pd.Series:
 
 def _plain(values: pd.Series) -> pd.Series:
     """Writes numbers without the signs that people put beside them."""
-    return bare(values.astype(str).str.strip().str.replace("_", ""))
+    text = values.astype(str).str.strip()
+    return bare(text.str.replace(_text_style.UNDERSCORE, "", regex=True))
 
 
 def _grouped(text: pd.Series, given: pd.Series) -> bool:

@@ -209,6 +209,12 @@ def test_answers_can_have_a_unit(tmp_path):
     )
     guess = prediction_work.saved(found)["predicted Price"]
     assert (guess - minutes / 1e3).abs().mean() < 9
+    frame, weight = prediction_work.houses(
+        lambda price: f"{price / 100:,.0f} kg".replace(",", " ")
+    )
+    found = prediction_work.predict(tmp_path, frame, "Price")
+    guess = prediction_work.saved(found)["predicted Price"]
+    assert (guess - weight / 100).abs().mean() < 90
     # A few sizes are a choice between them.
     sizes = pd.Series(np.resize(["10 ml", "20 ml", "50 ml"], 90), name="Size")
     assert _outcomes.typed(sizes)[0].tolist() == sizes.tolist()

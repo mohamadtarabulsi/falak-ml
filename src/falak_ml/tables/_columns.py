@@ -32,7 +32,8 @@ UNKNOWN = {"unknown", "not known", "missing", "pending", "tbd"}
 _MANY = 20
 _FEW_UNITS = 5
 _PLAIN = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
-_PADDED = r"0\d+"
+# Codes such as 07030, and telephone numbers.
+_CODES = r"0\d[\d\s]*|\+\d{1,3}(?:\s\d+){3,}"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -77,7 +78,7 @@ def plain_text(values: pd.Series) -> pd.Series:
 
 def _padded(filled: pd.Series) -> bool:
     """Finds codes such as 07030, which lose a digit as numbers."""
-    return bool(filled.str.fullmatch(_PADDED).any())
+    return bool(filled.str.fullmatch(_CODES).any())
 
 
 def _counts(given: pd.Series) -> bool:

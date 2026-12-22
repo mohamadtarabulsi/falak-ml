@@ -5,6 +5,10 @@ import pandas as pd
 
 # Points that may separate thousands, as in 1.250.
 THOUSANDS = r"[+-]?[1-9]\d{0,2}(?:\.\d{3})+"
+# A sign between thousands has three digits behind it.
+UNDERSCORE = r"_(?=\d{3}(?!\d))"
+# Spaces between thousands, and all that don't stand between digits.
+SPACES = r"(?<!\d)\s++|\s++(?!\d)|(?<!\d{4})\s++(?=\d{3}(?!\d))"
 # Two short numbers and a year, as in 5/4/2025 or 05.04.25 10:30.
 _SHORT_DATE = (
     r"^(?P<date>(?P<first>\d{1,2})(?P<sign>[/.-])(?P<second>\d{1,2})"

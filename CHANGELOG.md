@@ -193,6 +193,8 @@
   thousand, and about another currency in the new rows.
 - Each of several long answers has its own column with its chance in
   `predictions.csv`.
+- Numbers such as `72 °C`, `80 km/h` and `1 250 kg` are read as numbers. Postal
+  codes such as `811 01` stay text.
 
 ## 0.7.0
 
