@@ -10,6 +10,7 @@ from falak_ml.forecast import _predictor_presets
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _update_errors
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _zones
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
 
@@ -233,7 +234,7 @@ def complete(data: DataSource, config) -> pd.DataFrame:
             missing, 0
         )
     result[FILLED] = missing
-    return result
+    return _zones.noted(result, frame)
 
 
 def append(

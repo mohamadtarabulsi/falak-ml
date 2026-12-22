@@ -28,6 +28,13 @@ print(forecast.scores(rows)[["model", "mae", "rmse"]].round(2))
   to add a fortnightly cycle. Falak adds each known future feature as a
   regressor. For logistic growth, supply `cap` and, optionally, `floor`
   through the known features for the full history and forecast horizon.
+  Holidays fall on local days, so give `ds` in local time without a time
+  zone. Falak reads dates with a zone in UTC, where midnight in Riyadh is
+  21:00 of the day before. Prophet with holidays then stops and asks you to
+  remove the zone with `data["ds"].dt.tz_localize(None)`. For hourly data in a
+  zone that changes its clock, leave out `country` and add
+  [event or holiday columns](events.md) made with
+  `timezone="America/Chicago"` as known inputs.
 - [BATS and TBATS](https://github.com/intive-DataScience/tbats) measure
   periods in observations and use only target history. BATS needs integer
   periods. TBATS supports fractional and multiple periods, for example

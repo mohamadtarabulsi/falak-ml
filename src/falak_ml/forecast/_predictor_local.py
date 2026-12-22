@@ -22,6 +22,7 @@ from falak_ml.forecast import _shared
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _zones
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.demand import _Demand
 from falak_ml.forecast.kalman import _observation_order
@@ -51,6 +52,7 @@ def _forecast(
     _sample_weights.mark(observed, history, sample_weight)
     if inputs:
         _observed.carry(observed, history, freq, tuple(known), **inputs)
+    _zones.noted(observed, history)
     grid = requested[_KEYS].copy()
     return _output.aligned(grid, recipe(observed, requested, freq=freq))
 

@@ -11,6 +11,7 @@ from falak_ml.forecast import _shared
 from falak_ml.forecast import _statistical_distributions as statistical
 from falak_ml.forecast import _structured_distributions as structured
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _zones
 from falak_ml.forecast import smoothing
 from falak_ml.forecast.baseline_quantiles import _average
 from falak_ml.forecast.baseline_quantiles import _naive
@@ -164,6 +165,7 @@ def predict(model, history, future, freq):
             for key in ("forecast_releases", "forecast_known_at")
             if key in history.attrs
         }
+        _zones.noted(past, history)
         upcoming = future.iloc[grids[width]].reset_index(drop=True)
         if "seed" in params and name != "intermittent_samples":
             # Different cohorts must not inadvertently share simulated paths.

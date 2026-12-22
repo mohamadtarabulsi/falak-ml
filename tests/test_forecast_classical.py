@@ -162,6 +162,109 @@ def test_unsupported_features():
         )
 
 
+def _riyadh(length=40, known=False):
+    """Give a daily table with local midnights in a zone ahead of UTC."""
+    history, _ = _data(length, known=known)
+    if known:
+        history["known_at"] = pd.Timestamp("2024-01-01")
+    return history.assign(ds=history.ds.dt.tz_localize("Asia/Riyadh"))
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda data, model: forecast.predict(data, model, horizon=3),
+        lambda data, model: forecast.run(data, model, horizon=3, windows=2),
+        lambda data, model: forecast.backtest(
+            data, model, horizon=3, windows=2
+        ),
+        lambda data, model: forecast.Predictor(3).fit(data, model, windows=2),
+        lambda data, model: forecast.Predictor(3).fit_single(
+            data, *model.values()
+        ),
+        lambda data, model: forecast.Predictor(3, max_gap=2).fit(
+            data[data.ds != data.ds.iat[9]], model, windows=2
+        ),
+    ],
+    ids=["predict", "run", "backtest", "fit", "fit_single", "gaps"],
+)
+def test_holidays_with_zone(call):
+    """Never match holidays with UTC days when the dates were local."""
+    data = _riyadh()
+    table = pd.DataFrame({"holiday": "closed", "ds": ["2024-03-30"]})
+    for model in (
+        forecast.prophet(country="SA"),
+        forecast.prophet(holidays=table),
+    ):
+        with pytest.raises(ValueError, match="Asia/Riyadh.*tz_localize"):
+            call(data, {"p": model})
+    text = data.assign(ds=data.ds.map(lambda date: date.isoformat()))
+    with pytest.raises(ValueError, match="UTC.03:00"):
+        call(text, {"p": forecast.prophet(country="SA")})
+
+
+def test_holidays_after_clock_change():
+    """London shows UTC in winter only, so the first date is not enough."""
+    hours = pd.date_range("2024-03-30", "2024-11-02", freq="h", tz="UTC")
+    dates = pd.Series(hours.tz_convert("Europe/London"))
+    text = dates.head(72).map(str)
+    for ds, zone in ((dates, "London"), (text, "UTC.01:00")):
+        data = pd.DataFrame({"ds": ds, "y": 1.0})
+        with pytest.raises(ValueError, match=f"{zone}.*event_features"):
+            forecast.predict(
+                data, {"p": forecast.prophet(country="GB")}, horizon=3, freq="h"
+            )
+
+
+def test_nested_holidays_with_zone():
+    """Keep the check behind other recipes and unequal histories."""
+    data = _riyadh(known=True)
+    paths = forecast.prophet_samples(
+        country="SA", num_samples=2, quantiles=[0.1, 0.5, 0.9]
+    )
+    with pytest.raises(ValueError, match="Asia/Riyadh"):
+        forecast.probabilistic(
+            data,
+            {"p": forecast.adjust_covariates(paths)},
+            known=("campaign",),
+            horizon=3,
+            windows=2,
+        )
+    data = data.drop(columns=["campaign", "known_at"])
+    change = forecast.transform(forecast.prophet(country="SA"), differences=1)
+    fitted = forecast.Predictor(3).fit_single(data, change)
+    with pytest.raises(ValueError, match="Asia/Riyadh"):
+        fitted.predict()
+    late = data[(data.unique_id == "A") | (data.ds.dt.month == 4)]
+    with pytest.raises(ValueError, match="Asia/Riyadh"):
+        forecast.Predictor(3).fit_quantiles(late, {"p": paths}, windows=2)
+
+
+def test_accepted_dates(monkeypatch):
+    """Stop only when a zone moved the clock and holidays depend on it."""
+    seen = []
+
+    def fit(frame, target, *_):
+        seen.append(frame.ds.iat[0])
+        return np.ones(len(frame) - len(target))
+
+    monkeypatch.setattr(classical, "_prophet_fit", fit)
+    data = _riyadh()
+    local = data.assign(ds=data.ds.dt.tz_localize(None))
+    holidays = {"p": forecast.prophet(country="SA")}
+    forecast.predict(local, holidays, horizon=3)
+    utc = local.assign(ds=local.ds.dt.tz_localize("UTC"))
+    forecast.predict(utc, holidays, horizon=3)
+    winter = local[local.ds < "2024-03-25"]
+    winter = winter.assign(ds=winter.ds.dt.tz_localize("Europe/London"))
+    forecast.predict(winter, holidays, horizon=3)
+    text = utc.assign(ds=utc.ds.map(lambda date: date.isoformat()))
+    forecast.predict(text, holidays, horizon=3)
+    assert set(seen) == {pd.Timestamp("2024-03-01")}
+    forecast.predict(data, {"p": forecast.prophet()}, horizon=3)
+    assert seen[-1] == pd.Timestamp("2024-02-29 21:00")
+
+
 @pytest.mark.parametrize("provider", ["prophet", "tbats"])
 def test_install_hint(monkeypatch, provider):
     """Give a precise installation hint only for an absent provider."""

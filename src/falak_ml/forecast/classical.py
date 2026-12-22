@@ -15,11 +15,13 @@ import pandas as pd
 
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _per_series
+from falak_ml.forecast import _prophet_checks as checks
 from falak_ml.forecast import _prophet_draws
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _sample_panel
 from falak_ml.forecast._types import ExplainedForecaster, Forecaster
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _zones
 
 
 def _provider(name: str):
@@ -207,21 +209,6 @@ def prophet_samples(
     )
 
 
-def _seasons(seasonalities):
-    """Copies the user's seasons after checking their required fields."""
-    if (
-        not isinstance(seasonalities, abc.Sequence)
-        or isinstance(seasonalities, str)
-        or any(
-            not isinstance(item, abc.Mapping)
-            or not {"name", "period", "fourier_order"}.issubset(item)
-            for item in seasonalities
-        )
-    ):
-        raise ValueError("Expected named seasonalities.")
-    return copy.deepcopy(tuple(seasonalities))
-
-
 def _provider_settings(options, sampling):
     """Copies the Prophet options and allows no hidden sampling."""
     settings = copy.deepcopy(options)
@@ -247,27 +234,6 @@ def _known_columns(history, future, freq):
     return panel, columns
 
 
-def _conditions(panel, columns, seasons, terms):
-    """Finds the columns that switch seasons on and checks their values."""
-    conditions = {
-        season["condition_name"]
-        for season in seasons
-        if season.get("condition_name") is not None
-    }
-    if missing := (conditions | terms.keys()).difference(columns):
-        raise ValueError(f"Missing known Prophet columns {sorted(missing)}.")
-    for name in conditions:
-        if not np.isin(panel.known[:, :, columns.index(name)], (0, 1)).all():
-            raise ValueError(f"Expected binary condition column {name!r}.")
-    return conditions
-
-
-def _check_growth(settings, columns):
-    logistic = settings.get("growth") == "logistic"
-    if logistic != ("cap" in columns) or ("floor" in columns and not logistic):
-        raise ValueError("Use cap and optional floor for logistic growth.")
-
-
 def _prophet_pipeline(
     country, seasonalities, regressors, seed, options, sampling
 ):
@@ -277,15 +243,18 @@ def _prophet_pipeline(
         not isinstance(country, str) or not country.strip()
     ):
         raise ValueError("country must be a nonempty holiday country code.")
-    seasons = _seasons(seasonalities)
+    seasons = checks.copied_seasons(seasonalities)
     terms = _terms(regressors, seasons)
     settings = _provider_settings(options, sampling)
+    local_days = country is not None or settings.get("holidays") is not None
 
     def forecast(history, future, *, freq, _report=False):
         """Fit on released observations and predict the full future grid."""
         panel, columns = _known_columns(history, future, freq)
-        conditions = _conditions(panel, columns, seasons, terms)
-        _check_growth(settings, columns)
+        if local_days:
+            _zones.check_local(history)
+        conditions = checks.gates(panel, columns, seasons, terms)
+        checks.check_growth(settings, columns)
         dates = pd.date_range(
             history["ds"].min(),
             periods=panel.known.shape[1],
@@ -315,6 +284,7 @@ def _prophet_pipeline(
         return forecast(history, future, freq=freq, _report=True)
 
     forecast.components = components
+    forecast.local_days = local_days
     return forecast
 
 

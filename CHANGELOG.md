@@ -93,6 +93,9 @@
   window, so backtests with Prophet paths are several times faster. The same
   seed gives the same paths as before, and your own NumPy random numbers stay
   untouched.
+- Prophet with country= or holidays= now stops with a clear message when the
+  dates have a time zone other than UTC, because Falak reads them in UTC and
+  holidays could land on the wrong day. The message says how to remove the zone.
 
 ## 0.7.0
 

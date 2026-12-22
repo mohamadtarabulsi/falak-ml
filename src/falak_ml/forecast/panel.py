@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _calendar_errors
-from falak_ml.forecast import _frequencies, _row_errors, _validation
+from falak_ml.forecast import _frequencies, _row_errors, _validation, _zones
 from falak_ml.forecast._panel_ids import series_ids as _series_ids
 from falak_ml.forecast._panel_numbers import numeric_column as _numbers
 from falak_ml.forecast._shared import times as _times
@@ -310,7 +310,7 @@ def _normalize(
         columns[key] = _column(data[key], columns)
     if known:
         columns["known_at"] = _column(data["known_at"], columns, _timestamps)
-    return pd.DataFrame(columns)
+    return _zones.noted(pd.DataFrame(columns), data)
 
 
 def prepare(

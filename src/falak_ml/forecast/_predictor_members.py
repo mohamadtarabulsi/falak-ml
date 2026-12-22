@@ -12,6 +12,7 @@ from falak_ml.forecast import _ragged
 from falak_ml.forecast import _recipe_inputs
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _staggered_training as training_grids
+from falak_ml.forecast import _zones
 from falak_ml.forecast import fitted
 from falak_ml.forecast._predictor_local import LocalMember, training_inputs
 from falak_ml.forecast._predictor_neural import NeuralMember
@@ -119,5 +120,8 @@ def fit(config, model, history: pd.DataFrame, training: pd.DataFrame):
             **training_inputs(config),
             inputs=_recipe_inputs.select(model, config),
         )
+        if getattr(model, "local_days", False):
+            # A saved history no longer tells which zone its dates had.
+            _zones.check_local(history)
     member.validate()
     return member
