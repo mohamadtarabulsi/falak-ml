@@ -19,7 +19,7 @@ CLASSES = ("binary", "multiclass")
 TABLES = (*CLASSES, "regression")
 FORECAST = "forecast"
 # Packages that add checks for a task of the same name when imported.
-OTHERS = ("survival", "recommend")
+OTHERS = ("survival", "recommend", "effects", "groups")
 
 
 @dataclasses.dataclass(frozen=True)

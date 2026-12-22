@@ -42,6 +42,8 @@ class UpliftPredictor(_saved.Saved):
     stand-in that is noisy for one row and right on average.
     """
 
+    check_task = "effects"
+
     def __init__(
         self,
         treatment: str,

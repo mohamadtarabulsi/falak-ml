@@ -131,6 +131,26 @@ def _goals(rows: Rows, lineup: abc.Mapping[str, _learners.Learner]):
     ]
 
 
+def _held(rows: Rows, goals, count: int, splits, jobs) -> list[np.ndarray]:
+    """Predicts every goal for unseen rows, with one column per model."""
+    done = joblib.Parallel(jobs)(
+        joblib.delayed(_fold)(rows, goals, train, test)
+        for train, test in splits
+    )
+    tables = [np.empty((len(rows), count)) for _ in goals]
+    for (_, test), found in zip(splits, done):
+        for table, columns in zip(tables, found):
+            table[test] = np.column_stack(columns)
+    return tables
+
+
+def _useful(rows: Rows, lineup: abc.Mapping[str, _learners.Learner]):
+    """Leaves one simple model if there is nothing to learn from."""
+    if all(column.role == "ignored" for column in rows.columns):
+        return {"average": _learners.average()}
+    return lineup
+
+
 def guess(
     rows: Rows,
     lineup: abc.Mapping[str, _learners.Learner],
@@ -138,18 +158,28 @@ def guess(
     jobs: int | None = 1,
 ) -> Guesses:
     """Predicts each row from models trained on the other folds."""
-    if all(column.role == "ignored" for column in rows.columns):
-        lineup = {"average": _learners.average()}  # Nothing to learn from.
+    lineup = _useful(rows, lineup)
     goals = _goals(rows, lineup)
-    done = joblib.Parallel(jobs)(
-        joblib.delayed(_fold)(rows, goals, train, test)
-        for train, test in splits
-    )
-    mixed = []
-    for position, (_, target, used) in enumerate(goals):
-        columns = np.empty((len(rows), len(lineup)))
-        for (_, test), found in zip(splits, done):
-            columns[test] = np.column_stack(found[position])
-        mixed.append(_mix(columns, target, used))
+    tables = _held(rows, goals, len(lineup), splits, jobs)
+    mixed = [
+        _mix(columns, target, used)
+        for columns, (_, target, used) in zip(tables, goals)
+    ]
     # For amounts, the first prediction stands for both groups.
     return Guesses(mixed[0], mixed[-2], mixed[-1])
+
+
+def guess_treatment(
+    rows: Rows,
+    lineup: abc.Mapping[str, _learners.Learner],
+    splits: list[_folds.Split],
+    jobs: int | None = 1,
+) -> np.ndarray:
+    """Predicts who is treated, with one column per model.
+
+    A mixture can't be used to test whether that works at all, since its
+    weights have seen every row.
+    """
+    lineup = _useful(rows, lineup)
+    goals = _goals(rows, lineup)[-1:]
+    return _held(rows, goals, len(lineup), splits, jobs)[0]

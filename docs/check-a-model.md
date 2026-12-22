@@ -71,6 +71,11 @@ that fits the task runs. `check.failures` names the failed checks,
   it knows its own columns.
 - A fitted [`recommend.Recommender` or `Pipeline`](recommend.md). The data are
   the events that came after the training.
+- A fitted [`effects.UpliftPredictor`](whom-to-treat.md#check-it-on-the-next-campaign),
+  or any function that returns the expected change per row. The data are newer
+  rows that were treated or not.
+- A fitted [`groups.GroupFinder`](groups.md#check-the-groups-later). The data
+  are items that came later, or newer data of the same ones.
 
 ```sh
 falak-ml check-model model.joblib new-rows.csv --target price --trusted
@@ -82,8 +87,8 @@ Opening a joblib or pickle file runs code from it. `--trusted`, or
 ## Pick checks
 
 `checks.checks()` lists them all. `checks.checks("forecast")` lists those for a
-task, such as `"survival"` for predicting when something happens or
-`"recommend"` for recommendations.
+task, such as `"survival"` for predicting when something happens,
+`"recommend"` for recommendations, `"effects"` for whom to treat or `"groups"`.
 
 | Name | What must hold | Tasks |
 | --- | --- | --- |

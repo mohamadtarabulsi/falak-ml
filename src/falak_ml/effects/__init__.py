@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Find out what an action changed, and for whom."""
 
+from falak_ml.effects import _model_checks
 from falak_ml.effects._catalog import models
 from falak_ml.effects.effect_estimator import EffectEstimator
 from falak_ml.effects.event import event_effect
@@ -22,3 +23,5 @@ __all__ = [
     "plan_region_test",
     "spend_effect",
 ]
+
+_model_checks.fill()

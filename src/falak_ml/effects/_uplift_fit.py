@@ -80,6 +80,26 @@ def _fold(rows, share, learners, models, train, test):
     return found, failures, seconds
 
 
+def measure(rows, guesses, share):
+    """Measures each row's effect, with noise that averages out.
+
+    Returns:
+        The guesses with the known chance of treatment, which rows have
+        counterparts in the other group, and one effect per row.
+    """
+    if share is not None:
+        guesses = dataclasses.replace(guesses, chance=share)
+    edge = _effect_methods.EDGE
+    kept = (guesses.chance >= edge) & (guesses.chance <= 1 - edge)
+    pulls = _scores.pulls(
+        _scores.Comparison(rows, guesses),
+        guesses.untreated,
+        guesses.treated,
+        guesses.chance,
+    )
+    return guesses, kept, pulls
+
+
 def compare(rows, share, learners, models, folds, jobs):
     """Predicts the effect in each row with models trained on other rows.
 
@@ -89,17 +109,8 @@ def compare(rows, share, learners, models, folds, jobs):
     """
     splits = rows.split(folds, 0)
     guesses = _nuisances.guess(rows, learners, splits, jobs)
-    if share is not None:
-        guesses = dataclasses.replace(guesses, chance=share)
-    edge = _effect_methods.EDGE
-    kept = (guesses.chance >= edge) & (guesses.chance <= 1 - edge)
+    guesses, kept, pulls = measure(rows, guesses, share)
     _effect_methods.check(rows, kept, folds)
-    pulls = _scores.pulls(
-        _scores.Comparison(rows, guesses),
-        guesses.untreated,
-        guesses.treated,
-        guesses.chance,
-    )
     done = joblib.Parallel(jobs)(
         joblib.delayed(_fold)(rows, share, learners, models, train, test)
         for train, test in splits

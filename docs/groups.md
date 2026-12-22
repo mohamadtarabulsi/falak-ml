@@ -57,6 +57,30 @@ Group 1 is always the largest. `predict` places new rows in the same groups.
 If there are no clear groups, the report says so and all rows are in group 1.
 Pass `groups=3` to cut them up anyway, with arbitrary borders.
 
+## Check the groups later
+
+Some months later, [`checks.check_model`](check-a-model.md) tells whether the same
+groups still hold. It places the newer items and looks at who changed group,
+whether a group grew, and whether the groups come back in the new data alone.
+
+```python
+from falak_ml import checks
+
+later = customers.assign(visits=customers["visits"] + 3)
+print(checks.check_model(finder, later, checks=["moves", "again"]))
+```
+
+```text
+Model check (groups): 2 passed
+
+PASS         Items stay in their group: 4% of the 600 rows known from fit are in another group now.
+PASS         The same groups come back in new data: Groups found in this data alone agree 87% with the old ones, where 0% is chance.
+```
+
+On the command line, save the model with `finder.save("groups.falak")` and use
+`falak-ml check-model groups.falak later.csv --trusted`. For purchases, pass as
+many days as in `fit`, since counts grow with time.
+
 ## Group series or purchases
 
 A table with several dates per store or product is grouped by how each series

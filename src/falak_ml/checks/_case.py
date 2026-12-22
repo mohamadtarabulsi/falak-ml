@@ -51,6 +51,7 @@ class Settings:
         irrelevant: Columns that must not matter.
         level: Share of outcomes that ranges claim to hold.
         slowest: Most seconds one answer may take.
+        inputs: Columns to pass to the model. Empty if it knows them.
     """
 
     group: tuple[str, ...] = ()
@@ -59,6 +60,7 @@ class Settings:
     irrelevant: tuple[str, ...] = ()
     level: float = 0.8
     slowest: float = 1.0
+    inputs: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True, eq=False)

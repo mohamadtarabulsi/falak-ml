@@ -59,6 +59,8 @@ class GroupFinder(_saved.Saved):
     rows lie between its groups. Otherwise everything stays one group.
     """
 
+    check_task = "groups"
+
     def __init__(
         self,
         id: str | None = None,  # pylint: disable=redefined-builtin
@@ -146,6 +148,15 @@ class GroupFinder(_saved.Saved):
             before: Only rows before this date are used. Purchases are counted
                 back from it, or else from the last day in fit or in data.
         """
+        items = self._read(data, before)
+        if items.rows.index.empty:
+            return pd.Series(index=items.names, name="group", dtype=int)
+        model = self._state.result.model
+        labels = model.assign(model.place.transform(items))
+        return pd.Series(labels, index=items.names, name="group")
+
+    def _read(self, data: sources.DataSource, before=None) -> _sources.Items:
+        """Describes items the way it was done in fit."""
         frame, source = sources.read_data(data), self._state.source
         needed = {source.item, source.time, source.value} - {None}
         if source.kind == "table":
@@ -158,15 +169,10 @@ class GroupFinder(_saved.Saved):
         if missing:
             raise ValueError(f"Missing columns: {missing}")
         items = _sources.items(frame, source, before, self._state.items)
-        if items.rows.index.empty:
-            return pd.Series(index=items.names, name="group", dtype=int)
-        items = dataclasses.replace(
+        return dataclasses.replace(
             items,
             rows=items.rows.reindex(columns=self._state.items.rows.columns),
         )
-        model = self._state.result.model
-        labels = model.assign(model.place.transform(items))
-        return pd.Series(labels, index=items.names, name="group")
 
     def add_to(
         self, data: sources.DataSource, *, flags: bool = False

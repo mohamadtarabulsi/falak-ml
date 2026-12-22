@@ -51,6 +51,53 @@ Watch out:
 rows. `who.curve()` shows what treating the best tenth, fifth and so on brings.
 All of it is measured on rows that the models hadn't seen.
 
+## Check it on the next campaign
+
+[`checks.check_model`](check-a-model.md) tests the finished model on newer rows
+that were treated or not. It doesn't train it again.
+
+```python
+from falak_ml import checks
+
+campaign = people.sample(1_500, random_state=0)
+campaign["sales"] = 20 + rng.normal(0, 8, 1_500)  # The coupon stopped working.
+print(checks.check_model(who, campaign, checks=["chance", "ranking", "picks"]))
+```
+
+```text
+Model check (effects): 1 passed, 2 failed
+
+FAIL         Ranks first those who improve most: Treatment improved the 24% it expects most from by -1.73 on average, and the others by 0.182. A random order is as good.
+             Next: Treat everyone or nobody, and train it again on recent rows.
+FAIL         Beats treating everyone or nobody: Treating the 24% that it picks is worth -0.912 per row, against -2.28 for everyone and 0 for nobody.
+             Next: Do whichever is worth most, and check the cost.
+PASS         Treated rows have fair counterparts: 49% of the rows were treated, and no input predicts which.
+```
+
+A model from another library works too, as a function that returns the expected
+change per row. Say what was done, and which column it may have changed:
+
+```python
+check = checks.check_model(
+    lambda rows: 8 * (rows["months"] < 12),
+    people,
+    task="effects",
+    options={
+        "treatment": "coupon", "outcome": "sales", "random": True, "cost": 2
+    },
+    checks=["ranking", "picks", "sizes"],
+)
+print(check)
+```
+
+```text
+Model check (effects): 3 passed
+
+PASS         Ranks first those who improve most: Treatment improved the 25% it expects most from by 7.58 on average, and the others by -0.0773.
+PASS         Beats treating everyone or nobody: Treating the 25% that it picks is worth 1.38 per row, against -0.188 for everyone and 0 for nobody.
+PASS         Expected changes have the right size: Among 5 groups of rows with similar expected changes, the measured one is 0.431 off on average, no more than by luck.
+```
+
 ## Models to pick from
 
 Pass names with `models=["t_learner", "r_linear"]`. By default all of them are

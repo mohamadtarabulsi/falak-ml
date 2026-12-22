@@ -19,7 +19,7 @@ _HALVINGS = 3
 # _gaps.ENOUGH. Of 343 data sets without groups, 2 passed.
 _SURE = 1.2
 # Rows are regrouped nearly at random below this agreement.
-_STEADY = 0.5
+STEADY = 0.5
 _INSIDE = 0.93
 # A fit on all rows may agree this much less with the halves than they do
 # with each other.
@@ -63,7 +63,7 @@ class Trial:
     @property
     def real(self) -> bool:
         """Whether the groups show up again and have gaps between them."""
-        return self.surety >= _SURE and self.stability >= _STEADY
+        return self.surety >= _SURE and self.stability >= STEADY
 
 
 class Candidate(typing.NamedTuple):

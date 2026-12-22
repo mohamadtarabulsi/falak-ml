@@ -218,7 +218,8 @@ def check_model(
     task = task or _task(model, table, target)
     options = dict(options or {})
     settings = _case.Settings(
-        _names(group), key, time, _names(irrelevant), level, slowest
+        *(_names(group), key, time, _names(irrelevant), level, slowest),
+        inputs=_names(inputs),
     )
     if task == _registry.FORECAST:
         case = _forecast_case.prepare(
