@@ -79,6 +79,8 @@
 - `forecast.quantile_regression` accepts `strategy="masked"`: each quantile
   trains like `masked_tabular`, on one row per past date for any number of
   leads. This keeps training small for long horizons.
+- Chronos functions now say which name to use for AutoGluon's copies, such as
+  `autogluon/chronos-2`, and list the supported names for any other unknown one.
 
 ## 0.7.0
 
