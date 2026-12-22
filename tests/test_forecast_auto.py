@@ -11,6 +11,7 @@ import pytest
 
 from falak_ml._commands import auto as auto_command
 from falak_ml import _arguments
+from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _auto_report
 from falak_ml.forecast import _pretrained_presets
 from falak_ml.forecast import advanced, auto, Predictor, Settings
@@ -172,6 +173,62 @@ def test_short_history_says_what_is_possible():
 def test_wrong_options(options, message):
     with pytest.raises(ValueError, match=message):
         auto(_sales(), 7, pretrained=False, **options)
+
+
+def _shelf(days=210):
+    """Sales of two items that sell out before every second delivery."""
+    rng = np.random.default_rng(0)
+    parts = []
+    for item, level in {"bread": 20, "milk": 40}.items():
+        wanted = rng.poisson(level * (1 + 0.3 * (np.arange(days) % 7 == 5)))
+        left, sold = [], []
+        stock = 0
+        for day, units in enumerate(wanted):
+            stock = 5 * level if day % 5 == 0 else stock
+            sold.append(min(units, stock))
+            stock -= sold[-1]
+            left.append(stock)
+        parts.append(
+            pd.DataFrame(
+                {
+                    "Day": pd.date_range("2026-01-01", periods=days),
+                    "Item": item,
+                    "Units sold": sold,
+                    "On hand": left,
+                    "wanted": wanted,
+                }
+            )
+        )
+    return pd.concat(parts, ignore_index=True)
+
+
+def test_sold_out_days_are_found_and_reported():
+    data = _shelf()
+    wanted = data.pop("wanted")
+    result = _run(data)
+    plain = _run(data, change={"stock": None})
+
+    assert result.settings.stock == "On hand"
+    assert "Days that sold out: On hand" in str(result)
+    assert "On hand: used only to find days that sold out" in str(result)
+    assert plain.settings.stock is None
+    assert "sold out" not in str(plain)
+    truth = wanted.mean()
+    close = abs(result.forecast["forecast"].mean() - truth)
+    assert close < abs(plain.forecast["forecast"].mean() - truth)
+    again = advanced(data, result.settings, progress=False)
+    pd.testing.assert_frame_equal(again.forecast, result.forecast)
+
+
+def test_many_series_say_that_slower_models_are_left_out(monkeypatch):
+    monkeypatch.setattr(_auto_plan, "_MANY", 1)
+    change = {**_QUICK, "windows": 1, "calibration_windows": 0}
+    change.pop("preset")
+    found = auto(
+        _sales(days=60), 7, pretrained=False, change=change, progress=False
+    )
+    assert found.settings.preset == "fast"
+    assert "Slower models: a search for each of 2 series" in str(found)
 
 
 def test_report_never_breaks_a_path():

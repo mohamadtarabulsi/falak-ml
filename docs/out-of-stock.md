@@ -61,6 +61,10 @@ The example knows what customers wanted. On days that sold out, the file shows
 15.6 units and customers wanted 24.7. The cleaned value is 25.3. Over all days
 the average rises from 18.3 to 20.4, and the truth is 20.3.
 
+[Automatic mode](auto.md) does this by itself if a column named like `On hand`,
+`Stock` or `In stock` shows days with nothing left. Its report says so, and
+`--set stock=null` turns it off.
+
 ## What changes
 
 | Day | What happens |

@@ -92,6 +92,16 @@ def _merged(table: pd.DataFrame, freq: str | int) -> dict[str, str]:
     return skipped
 
 
+def _stock(frame: pd.DataFrame, keys: dict) -> tuple[str | None, str]:
+    """Finds the units left, which tell an empty shelf from a quiet day."""
+    targets = _column_roles.many(keys["target"])
+    used = [*_column_roles.many(keys["date"]), *targets, *keys["series"]]
+    name = _column_roles.stock(frame.drop(columns=used))
+    if name is None or len(targets) > 1:
+        return None, "no column shows the units left"
+    return name, "a sale that emptied the shelf says less than was wanted"
+
+
 def _repairs(table: pd.DataFrame) -> tuple[list[str], str]:
     """Returns the repairs that are safe for a table, and why."""
     fix = list(cleaning.usual(table))
@@ -128,10 +138,12 @@ def rows(
         ),
     )
     fix = plan.put("fix", *_repairs(table))
+    stock = plan.put("stock", *_stock(frame, keys))
     options = {**keys, "freq": freq, "empty": empty, "fix": fix}
-    result = engine.clean(frame, **options, combine=combine)[0]
+    result = engine.clean(frame, **options, combine=combine, stock=stock)[0]
     plan.put("freq", result.freq, "the usual distance between dates")
-    return result, _merged(table, result.freq) if combine else {}
+    skipped = {stock: "used only to find days that sold out"} if stock else {}
+    return result, (_merged(table, result.freq) if combine else {}) | skipped
 
 
 def history(plan: Plan, data: pd.DataFrame, published: bool) -> pd.DataFrame:
@@ -280,8 +292,12 @@ def preset_for(quality: str, count: int, published: bool) -> tuple[str, str]:
 
 def models(
     plan: Plan, data: pd.DataFrame, quality: str, published: bool
-) -> None:
-    """Chooses the models and how they are judged."""
+) -> dict[str, str]:
+    """Chooses the models and how they are judged.
+
+    Returns:
+        The reason for leaving out slower models, if they are.
+    """
     count = data["unique_id"].nunique()
     plan.put("preset", *preset_for(quality, count, published))
     plan.put("weights", {}, "the best mix on past dates is used")
@@ -294,3 +310,7 @@ def models(
         "full" if full else "quick",
         f"the {quality} setting" if full else "a full report takes longer",
     )
+    if count <= _MANY or published or "preset" in plan.fixed:
+        return {}
+    reason = plan.reasons["preset"]
+    return {"Slower models": f"{reason}. Set preset to high_quality to wait"}

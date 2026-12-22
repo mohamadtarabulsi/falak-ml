@@ -231,8 +231,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PreparedRegression.iter_xy`](../../src/falak_ml/forecast/fitted.py#L66) | Yield (lead, X, y, weights) per estimator, lead None for stacks. |
 | [`PreparedRegression.to_frame`](../../src/falak_ml/forecast/fitted.py#L80) | Returns eligible training rows in estimator order. |
 | [`Ranking.weights`](../../src/falak_ml/forecast/_balanced.py#L50) | Returns normalized weights in field order, avoiding sum overflow. |
-| [`Settings.load`](../../src/falak_ml/forecast/settings.py#L122) | Reads a file written by save, with any edits made since. |
-| [`Settings.save`](../../src/falak_ml/forecast/settings.py#L111) | Writes a JSON file with one line per setting. |
+| [`Settings.load`](../../src/falak_ml/forecast/settings.py#L125) | Reads a file written by save, with any edits made since. |
+| [`Settings.save`](../../src/falak_ml/forecast/settings.py#L114) | Writes a JSON file with one line per setting. |
 | [`SignalLimits.detect`](../../src/falak_ml/forecast/limits.py#L146) | Checks later signals against fixed limits without updating them. |
 | [`SignalLimits.events`](../../src/falak_ml/forecast/limits.py#L184) | Combines alerts across the fitted series using aggregate_alerts. |
 | [`SignalLimits.limits`](../../src/falak_ml/forecast/limits.py#L134) | Returns fitted bounds and counts, with NaN on disabled sides. |

@@ -41,6 +41,7 @@ Nothing is decided for you here. Still open:
   freq: Calendar, such as D, W-SUN, MS or h
   combine: How to turn several rows of a period into one, such as sum or mean
   empty: Target for a period without rows when combining, or null
+  stock: Column with the units left at the end of each period, or null
   fix: Repairs of clean_data to apply
   known: Number columns filled in for future dates
   past: Number columns known only up to today
@@ -72,7 +73,8 @@ wrong type stops the run too, and the message names the setting.
 ```python
 settings = {
     "horizon": 7, "date": "Date", "target": "Sales", "series": [],
-    "freq": "D", "combine": None, "empty": None, "fix": [],
+    "freq": "D", "combine": None, "empty": None, "stock": None,
+    "fix": [],
     "known": ["Promotion"], "past": [], "static": [], "categorical": [],
     "flags": {}, "max_gap": 0, "cut_gaps": False, "keep_ended": False,
     "min_history": 0, "metric": "mae", "season": 7, "preset": None,

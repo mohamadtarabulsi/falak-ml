@@ -115,6 +115,7 @@ def _choices(result) -> list[str]:
         "target": "Forecast column",
         "series": "One forecast for each",
         "combine": "Rows of one period are combined by",
+        "stock": "Days that sold out",
         "known": "Inputs known ahead",
         "past": "Inputs known up to today",
         "static": "Fixed facts about a series",

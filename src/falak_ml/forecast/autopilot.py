@@ -183,7 +183,7 @@ def _choose(
     history = _auto_plan.history(plan, clean.data, pretrained)
     _auto_plan.tests(plan, history)
     skipped = _auto_plan.inputs(plan, history, skipped)
-    _auto_plan.models(plan, history, quality, pretrained)
+    slower = _auto_plan.models(plan, history, quality, pretrained)
     settings = plan.settings()
     prepared = engine.prepare(source, settings)
     if settings.known or settings.past:
@@ -193,7 +193,7 @@ def _choose(
     with _progress.shown(False):
         settings, dropped = _auto_trials.helpful(prepared, settings)
     prepared = engine.prepare(source, settings)
-    notes = _unused({**skipped, **leaks, **dropped})
+    notes = _unused({**skipped, **leaks, **dropped, **slower})
     return _finish(prepared, settings, plan.table(settings), notes)
 
 

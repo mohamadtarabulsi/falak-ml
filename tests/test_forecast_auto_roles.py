@@ -96,3 +96,28 @@ def test_unclear_tables_say_what_to_pass(frame, message):
 def test_unknown_column():
     with pytest.raises(ValueError, match="No column 'sales'"):
         roles.find(_table(), target="sales")
+
+
+@pytest.mark.parametrize(
+    ("name", "values", "found"),
+    [
+        ("On hand", [3, 0, 2], True),
+        ("stock_qty", ["1,200", "0", "40"], True),
+        ("InStock", ["yes", "no", "yes"], True),
+        ("inventory level", [3.5, 0.0, None], True),
+        ("On hand", [3, 1, 2], False),
+        ("Stock", ["AAPL", "MSFT", "AAPL"], False),
+        ("StockCode", [0, 1, 2], False),
+        ("out of stock", ["yes", "no", "yes"], False),
+        ("stock price", [3, 0, 2], False),
+    ],
+)
+def test_only_a_clear_stock_column_counts(name, values, found):
+    frame = pd.DataFrame({"note": ["a", "b", "c"], name: values})
+    assert roles.stock(frame) == (name if found else None)
+
+
+def test_units_left_are_not_the_target():
+    days = pd.date_range("2026-01-01", periods=20)
+    frame = pd.DataFrame({"day": days, "bread": 5, "stock": [0, 4] * 10})
+    assert roles.find(frame).target == "bread"

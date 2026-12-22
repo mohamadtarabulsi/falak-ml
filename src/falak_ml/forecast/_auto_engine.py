@@ -39,14 +39,11 @@ class Prepared:
 
 
 def clean(
-    frame: pd.DataFrame, *, date, target, series, freq, combine, empty, fix
+    frame: pd.DataFrame, *, date, target, series, **options
 ) -> tuple[cleaning.CleanData, _auto_table.Names]:
-    """Renames the columns and repairs the rows."""
+    """Renames the columns and repairs the rows with clean_data's options."""
     table, names = _auto_table.shape(frame, date, target, series)
-    result = cleaning.clean_data(
-        table, freq=freq, combine=combine, empty=empty, fix=fix
-    )
-    return result, names
+    return cleaning.clean_data(table, **options), names
 
 
 def prepare(data: DataSource, settings: Settings) -> Prepared:
@@ -59,6 +56,7 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
         freq=settings.freq,
         combine=settings.combine,
         empty=settings.empty,
+        stock=settings.stock,
         fix=settings.fix,
     )
     table, notes = result.data, []

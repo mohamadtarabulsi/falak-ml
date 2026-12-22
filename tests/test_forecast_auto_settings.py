@@ -17,6 +17,7 @@ _VALUES = {
     "freq": "D",
     "combine": None,
     "empty": None,
+    "stock": None,
     "fix": [],
     "known": [],
     "past": [],

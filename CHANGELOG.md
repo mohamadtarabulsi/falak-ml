@@ -38,7 +38,7 @@
   the product's own sales as they come in.
 - [Tell an empty shelf from a day without demand](docs/out-of-stock.md) with
   `clean_data(stock="on_hand")`. A sold-out day no longer teaches the models
-  that nobody wanted the item.
+  that nobody wanted the item. Automatic mode finds the stock column by itself.
 - `clean_data` no longer removes equal rows from a list of single sales, where
   two customers can buy the same thing on the same day.
 - A saved `Predictor` with `max_gap` opens again if one series was blank on

@@ -70,6 +70,9 @@ class Settings:
     empty: float | None = _said(
         "Target for a period without rows when combining, or null"
     )
+    stock: str | None = _said(
+        "Column with the units left at the end of each period, or null"
+    )
     fix: list[str] = _said("Repairs of clean_data to apply")
     known: list[str] = _said("Number columns filled in for future dates")
     past: list[str] = _said("Number columns known only up to today")

@@ -10,6 +10,7 @@ import pandas as pd
 
 from falak_ml.forecast import _cleaning_work
 from falak_ml.forecast import _messy_text as text
+from falak_ml.forecast import _stock_rules
 
 _DATES = (
     "ds date datetime timestamp day week month quarter period time year"
@@ -25,6 +26,12 @@ _SERIES = (
     "customer client account brand category department dept family group name "
     "code"
 ).split()
+# A column of units left has one of these words and no others than the second.
+_STOCK = {"stock", "inventory", "hand"}
+_STOCK_WORDS = _STOCK | set(
+    "on in is at end of day units qty quantity level left closing available "
+    "store shelf".split()
+)
 _TEXT = {"string", "mixed", "mixed-integer", "decimal"}
 _SAMPLE = 200
 # Rows that a series needs on average, so that order numbers are none.
@@ -162,6 +169,25 @@ def _target(frame: pd.DataFrame, used: list[str]) -> tuple[str, str]:
     )
 
 
+def stock(frame: pd.DataFrame) -> str | None:
+    """Finds the column with the units left, if some rows show none.
+
+    Args:
+        frame: Source table without the columns that have another role.
+    """
+    for name in frame:
+        found = set(words(name))
+        if not found & _STOCK or not found <= _STOCK_WORDS:
+            continue
+        try:
+            left = _stock_rules.read(frame[name])
+        except ValueError:
+            continue
+        if (left == 0).any():
+            return name
+    return None
+
+
 def _is_label(values: pd.Series, name: str) -> bool:
     """Tells whether a column can name a series."""
     if pd.api.types.is_integer_dtype(values):
@@ -236,6 +262,7 @@ def find(
         date, reasons["date"] = _date(rest)
     if target is None:
         used = [*many(date), *many(series), *filter(_is_id, frame)]
+        used += [stock(frame.drop(columns=used))]
         target, reasons["target"] = _target(frame, used)
     if series is None:
         series, reasons["series"] = _series(frame, many(date), many(target))
