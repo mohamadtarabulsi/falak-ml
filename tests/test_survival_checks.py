@@ -2,6 +2,8 @@
 """Checks of a finished SurvivalPredictor must catch planted faults."""
 
 import re
+import subprocess
+import sys
 
 import numpy as np
 import pandas as pd
@@ -142,3 +144,32 @@ def test_too_few_rows_are_not_judged(fitted):
         fitted, _machines(60, 3), checks=["probabilities"]
     )
     assert check.table["status"].tolist() == ["not checked"]
+
+
+_WRONG = """
+import pandas as pd
+from falak_ml import checks
+for task in ("survival", "recommend", "groups", "effects"):
+    try:
+        checks.check_model(None, pd.DataFrame({"age": [31]}), task=task)
+    except ValueError as error:
+        print(error)
+"""
+
+
+def test_a_model_of_another_kind_is_refused_whatever_was_imported():
+    first, second = (
+        subprocess.run(
+            [sys.executable, "-c", start + _WRONG],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        for start in ("", "from falak_ml import survival, recommend, groups")
+    )
+    lines = first.splitlines()
+    assert "need a fitted SurvivalPredictor, not NoneType" in lines[0]
+    assert "need a fitted Recommender, not NoneType" in lines[1]
+    assert "need a fitted GroupFinder, not NoneType" in lines[2]
+    assert "Say what was done" in lines[3]
+    assert second == first

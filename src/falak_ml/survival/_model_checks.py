@@ -81,6 +81,7 @@ def prepare(
     options: abc.Mapping[str, Any],
 ) -> SurvivalCase:
     """Reads the outcomes and leaves the inputs for the checks."""
+    _registry.expect(model, TASK, "SurvivalPredictor")
     # The predictor is trained, and only it knows how to read its columns.
     # pylint: disable-next=protected-access
     fitted, clock = model._fitted, model._clock

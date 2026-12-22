@@ -130,6 +130,7 @@ def prepare(
     options: abc.Mapping[str, Any],
 ) -> RecommendCase:
     """Reads the later events the way the training events were read."""
+    _registry.expect(model, TASK, "Recommender")
     # The model is fitted, and only it knows how to read its columns.
     fitted = model._state  # pylint: disable=protected-access
     log, goal = fitted.context.log, None

@@ -157,6 +157,8 @@
   s before and 0.09 s now, with the same numbers.
 - Tables of up to 20,000 values are trained on one thread with scikit-learn
   versions before 1.10 too, which saves minutes on a busy computer.
+- `check_model` loads the tasks survival, recommend, groups and effects by
+  itself and names the predictor each one needs.
 
 ## 0.7.0
 

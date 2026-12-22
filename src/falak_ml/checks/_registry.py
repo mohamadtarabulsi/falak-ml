@@ -101,9 +101,9 @@ def reuse(names: abc.Sequence[str], source: str, task: str) -> None:
         register(name, item.title, item.run, tasks=[task])
 
 
-def _load(task: str | None) -> None:
-    """Imports the packages that add the checks of a task, or of all."""
-    for name in OTHERS if task is None else {task} & {*OTHERS}:
+def load(tasks: abc.Iterable[str | None]) -> None:
+    """Imports the packages that add the checks of these tasks."""
+    for name in {*tasks} & {*OTHERS}:
         importlib.import_module(f"falak_ml.{name}")
 
 
@@ -117,7 +117,7 @@ def checks(task: str | None = None) -> pd.DataFrame:
     Returns:
         One row per check with its name, what must hold and the tasks.
     """
-    _load(task)
+    load(OTHERS if task is None else [task])
     found = [
         {
             "name": item.name,
@@ -128,6 +128,16 @@ def checks(task: str | None = None) -> pd.DataFrame:
         if task is None or _CHECKS.get((task, item.name)) == item
     ]
     return pd.DataFrame(found, columns=["name", "what must hold", "tasks"])
+
+
+def expect(model: Any, task: str, kind: str) -> None:
+    """Raises an error unless a model belongs to the package of a task."""
+    if getattr(model, "check_task", None) != task:
+        raise ValueError(
+            f"Checks for task {task!r} need a fitted {kind}, not "
+            f"{type(model).__name__}. Pass one, or register checks of your "
+            "own for a task with another name"
+        )
 
 
 def known(task: str) -> str:
