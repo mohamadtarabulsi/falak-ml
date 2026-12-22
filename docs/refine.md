@@ -73,14 +73,20 @@ Chronos models have their own trainer, [`finetune_chronos`](adapt.md).
 
 | Trainer | Extra | Default layers and training objective |
 | --- | --- | --- |
-| [`finetune_patchtstfm`](patchtstfm.md) | `patchtstfm` | Output projection, pinball loss on standardized targets transformed with inverse hyperbolic sine |
+| [`finetune_patchtstfm`](patchtstfm.md) | `patchtstfm` | Output projection, pinball loss with inverse hyperbolic sine |
 | [`finetune_t0`](t0.md) | `t0` | Decoder, pinball loss over the model's quantile grid |
 | [`finetune_timesfm`](timesfm.md) | `timesfm` | TimesFM 2.5 output projections, pinball loss |
 | [`finetune_timesfm3`](timesfm3.md) | `timesfm3` | Output head, pinball loss on raw quantiles. Requires a local path and research license acknowledgment |
 | [`finetune_tirex`](tirex.md) | `tirex` | Original TiRex output patch projection, pinball loss across one or more patches. Requires a local path and license acknowledgment |
 | [`finetune_tirex2`](tirex.md) | `tirex2` | Future patch projection, pinball loss |
-| [`finetune_toto`](toto.md) | `toto` | Toto 2 output head, pinball loss at nine deciles after causal scaling and inverse hyperbolic sine |
+| [`finetune_toto`](toto.md) | `toto` | Toto 2 output head, pinball loss at nine deciles with inverse hyperbolic sine |
 | [`finetune_toto1`](toto1.md) | `toto1` | Mixture parameters, negative log likelihood with completed training patches as context |
+
+Every pinball loss counts errors in units of the spread of the example's own
+history. A series recorded in cents therefore teaches the same as one in
+dollars, and the series with the largest values does not decide the fit. T0
+itself reads a series with a spread below about 1 differently, so rescale such
+a series first. The inverse hyperbolic sine makes far-off values count less.
 
 By default, `scope="head"` freezes the backbone and updates the layers in
 the table. All eight trainers also accept `scope="full"` to train the

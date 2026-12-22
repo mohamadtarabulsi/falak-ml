@@ -301,7 +301,7 @@ def test_refine_head(checkpoint: pathlib.Path, scope: str) -> None:
 
 
 def test_refine_loss(checkpoint: pathlib.Path) -> None:
-    """Matches native raw deciles across a partial second output patch."""
+    """Matches native raw deciles in units of the spread of each context."""
     provider = pytest.importorskip("timesfm3")
     head = _refine_heads.load("timesfm3", checkpoint, "cpu")
     reference = provider.TimesFM3Forecaster.from_pretrained(
@@ -313,6 +313,7 @@ def test_refine_loss(checkpoint: pathlib.Path) -> None:
         list(x), 17, return_quantiles=True, sort_quantiles=False
     )
     error = y[:, :, None] - np.stack([row.quantiles for row in raw])
+    error /= x.std(axis=1)[:, None, None]
     levels = np.arange(1, 10) / 10
     expected = np.maximum(levels * error, (levels - 1) * error).mean()
     batch = head.torch.tensor(x), head.torch.tensor(y)

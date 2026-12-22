@@ -58,6 +58,20 @@ def _pinball(prediction: Any, y: Any, levels: Any) -> Any:
     return ((levels - (error < 0).to(error.dtype)) * error).mean()
 
 
+def relative_pinball(x: Any, prediction: Any, y: Any, levels: Any) -> Any:
+    """Scores errors in units of the spread of each context.
+
+    In data units, the series with the largest values would decide how to
+    change weights that all series share.
+    """
+    size = x.abs().mean(dim=-1, keepdim=True)
+    scale = x.std(dim=-1, correction=0, keepdim=True)
+    # Rounding leaves a tiny spread in a constant context.
+    scale = scale.where(scale > 1e-6 * size, size)
+    scale = scale.masked_fill(scale == 0, 1)
+    return _pinball(prediction / scale.unsqueeze(-1), y / scale, levels)
+
+
 class _PatchHead(_Transformer):
     """Reuses the R1 encoder with a loss in normalized coordinates."""
 
@@ -185,7 +199,7 @@ def _timesfm3_loss(provider: Any, x: Any, y: Any) -> Any:
         and importlib.import_module("torch").is_grad_enabled()
     ):
         raise ValueError("This TimesFM 3 decoder does not support gradients.")
-    return _pinball(prediction, y, y.new_tensor(model.quantiles))
+    return relative_pinball(x, prediction, y, y.new_tensor(model.quantiles))
 
 
 def _timesfm_loss(model: Any, x: Any, y: Any) -> Any:
@@ -201,7 +215,8 @@ def _timesfm_loss(model: Any, x: Any, y: Any) -> Any:
         forecast_context_len=context,
         truncate_negative=False,
     )
-    return _pinball(
+    return relative_pinball(
+        x,
         output.full_predictions[:, : y.shape[1], 1:],
         y,
         y.new_tensor(config.quantiles),
@@ -221,7 +236,8 @@ def _t0_loss(model: Any, x: Any, y: Any) -> Any:
     )
     first = width // patch - 1
     values = predictions[:, first : first + horizon // patch].flatten(1, 2)
-    return _pinball(values[:, : y.shape[1]], y, model.head.quantile_levels)
+    values = values[:, : y.shape[1]]
+    return relative_pinball(x, values, y, model.head.quantile_levels)
 
 
 def _tirex_loss(
@@ -254,7 +270,7 @@ def _tirex_loss(
             preserve_grad=True,
         )
     predictions = torch.cat(outputs).transpose(1, 2).reshape(*y.shape, -1)
-    return _pinball(predictions, y, model.quantiles)
+    return relative_pinball(x, predictions, y, model.quantiles)
 
 
 def dependencies(family: str, *, remote: bool) -> None:

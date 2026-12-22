@@ -14,7 +14,7 @@ import pandas as pd
 
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _pretrained_inputs
-from falak_ml.forecast._refine_heads import Head, _pinball
+from falak_ml.forecast._refine_heads import Head, relative_pinball
 from falak_ml.forecast.tirex import (
     _DIGEST,
     _first,
@@ -67,8 +67,8 @@ def _loss(model: Any, x: Any, y: Any) -> Any:
     _check_length(model, y.shape[1])
     forecast = getattr(model, "_forecast_tensor")
     tensor = forecast(x, prediction_length=y.shape[1])
-    return _pinball(
-        tensor.transpose(1, 2), y, y.new_tensor(model.config.quantiles)
+    return relative_pinball(
+        x, tensor.transpose(1, 2), y, y.new_tensor(model.config.quantiles)
     )
 
 

@@ -13,20 +13,42 @@ from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import refine
 from tests import test_forecast_refine as fixtures
 
-
-@pytest.mark.parametrize(
-    "family",
-    [
-        "patchtstfm",
-        "timesfm",
-        "t0",
-        "toto1",
-        "tirex2",
-        "tirex",
-        "timesfm3",
-        "toto",
-    ],
+FAMILIES = (
+    "patchtstfm",
+    "timesfm",
+    "t0",
+    "toto1",
+    "tirex2",
+    "tirex",
+    "timesfm3",
+    "toto",
 )
+
+
+def tiny_checkpoint(family: str, folder: pathlib.Path) -> tuple[dict, dict]:
+    """Saves a small network and returns its options and its weights."""
+    tensors = pytest.importorskip("safetensors.torch")
+    if family == "tirex":
+        helper = importlib.import_module("tests.test_forecast_tirex")
+        network, options, _, _ = getattr(helper, "_original")(folder)
+        return options, network.state_dict()
+    options = {}
+    if family == "timesfm3":
+        helper = importlib.import_module("tests.test_forecast_timesfm3")
+        source = getattr(helper, "_checkpoint").__wrapped__(folder)
+        options["acknowledge_license"] = True
+    elif family == "toto":
+        pytest.importorskip("toto2")
+        helper = importlib.import_module("tests.test_forecast_toto_network")
+        getattr(helper, "_network").__wrapped__(folder)
+        source = folder
+    else:
+        source = getattr(fixtures, "_source")(family, folder)
+    options["checkpoint"] = source
+    return options, tensors.load_file(source / "model.safetensors")
+
+
+@pytest.mark.parametrize("family", FAMILIES)
 @pytest.mark.parametrize("rank", [None, 1])
 def test_select_held_out(
     tmp_path: pathlib.Path, family: str, rank: int | None
@@ -34,25 +56,7 @@ def test_select_held_out(
     """Matches the original weights or a fit that never saw holdout labels."""
     torch = pytest.importorskip("torch")
     tensors = pytest.importorskip("safetensors.torch")
-    options = {}
-    if family == "tirex":
-        helper = importlib.import_module("tests.test_forecast_tirex")
-        network, options, _, _ = getattr(helper, "_original")(tmp_path)
-        original = network.state_dict()
-    else:
-        if family == "timesfm3":
-            helper = importlib.import_module("tests.test_forecast_timesfm3")
-            source = getattr(helper, "_checkpoint").__wrapped__(tmp_path)
-            options["acknowledge_license"] = True
-        elif family == "toto":
-            pytest.importorskip("toto2")
-            helper = importlib.import_module("tests.test_forecast_toto_network")
-            getattr(helper, "_network").__wrapped__(tmp_path)
-            source = tmp_path
-        else:
-            source = getattr(fixtures, "_source")(family, tmp_path)
-        options["checkpoint"] = source
-        original = tensors.load_file(source / "model.safetensors")
+    options, original = tiny_checkpoint(family, tmp_path)
     train = getattr(refine, f"finetune_{family}")
     data = getattr(fixtures, "_data")()
     options.update(
