@@ -30,7 +30,7 @@ _VERSION_FIELDS = {
     3: "tree_sizes average booster ",
     4: "learner sizes ",
 }
-_OPTIONAL = {"changes", "compact", "scaled_inputs"}
+_OPTIONAL = {"changes", "compact", "scaled_inputs", "splits"}
 _MAX_LEAD = 1_000_000
 
 
@@ -267,10 +267,29 @@ def _positive(values: list, count: int, error: str) -> tuple[int, ...]:
     return sizes
 
 
+def _tree_options(data: dict, sizes: tuple[int, ...]) -> dict:
+    """Bounds the memory for the nodes of all trees."""
+    average, splits = data["average"], data.get("splits")
+    count = sum(sizes)
+    if not isinstance(average, bool):
+        raise ValueError("Invalid tree aggregation")
+    if splits is None:
+        # Each node takes three doubles.
+        valid = "splits" not in data and count <= 512 * 1024**2 // 24
+    else:
+        valid = average and _integer(splits) and 0 <= splits < count
+        valid = valid and count <= 512 * 1024**2 // 7
+    if not valid:
+        raise ValueError("Invalid tree ensemble parameters")
+    return {"tree_sizes": sizes, "average": average, "splits": splits}
+
+
 def _learner(
     data: dict, version: int, counts: tuple[int, ...]
 ) -> tuple[Any, dict]:
     """Restores the estimator's settings and the sizes of its arrays."""
+    if "splits" in data and version not in (2, 3):
+        raise ValueError("Unexpected tree splits")
     if version == _VERSION:
         return None, {}
     if version == 4:
@@ -280,13 +299,10 @@ def _learner(
         return estimator, {"sizes": sizes}
     error = "Invalid tree ensemble parameters"
     sizes = _positive(data["tree_sizes"], len(counts), error)
-    average = data["average"]
-    if sum(sizes) > 512 * 1024**2 // 24 or not isinstance(average, bool):
-        raise ValueError(error)
-    result = {"tree_sizes": sizes, "average": average}
+    result = _tree_options(data, sizes)
     if version == 2:
         return None, result
-    if average or max(sizes) > 256 * 511 or sum(sizes) > 2_000_000:
+    if result["average"] or max(sizes) > 256 * 511 or sum(sizes) > 2_000_000:
         raise ValueError("Invalid boosted tree sizes or aggregation")
     estimator = _booster_archive.restore(data["booster"])
     return estimator, result | {"engine": data["booster"]["family"]}

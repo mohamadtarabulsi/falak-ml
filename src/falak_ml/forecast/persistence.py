@@ -18,6 +18,7 @@ from sklearn import preprocessing
 
 from falak_ml.forecast import _booster_archive
 from falak_ml.forecast import _booster_tables
+from falak_ml.forecast import _forest_pack
 from falak_ml.forecast import _global_design
 from falak_ml.forecast import _input_scales_io as input_scales
 from falak_ml.forecast import _sklearn_archive
@@ -38,7 +39,6 @@ _HEADER = struct.Struct("<8sI")
 _DIGEST_SIZE = hashlib.sha256().digest_size
 _MAX_HEADER = 16 * 1024**2
 _MAX_DATA = 512 * 1024**2
-_DTYPE = np.dtype("<f8")
 _LINEAR = (
     linear_model.Ridge,
     linear_model.LinearRegression,
@@ -98,6 +98,19 @@ def _linear(estimator: Any) -> _Linear:
     return _Linear(mean, deviation, coef, estimator.intercept_)
 
 
+def _nodes(
+    forests: tuple[_tree_tables.Forest, ...], description: dict
+) -> dict[str, np.ndarray]:
+    """Joins the trees of all estimators and packs those of a forest."""
+    nodes = np.concatenate([forest.nodes for forest in forests])
+    if forests[0].average:
+        packed = _forest_pack.pack(nodes, forests[0].width)
+        if packed is not None:
+            description["splits"] = len(packed["thresholds"])
+            return packed
+    return {"nodes": nodes}
+
+
 def _arrays(
     fitted: FittedRegression, description: dict
 ) -> dict[str, np.ndarray]:
@@ -132,7 +145,7 @@ def _arrays(
         )
         return dict(
             arrays,
-            nodes=np.concatenate([f.nodes for f in forests]),
+            **_nodes(forests, description),
             intercept=np.asarray([f.intercept for f in forests]),
         )
     weights = [_linear(item) for item in fitted._estimators]
@@ -151,7 +164,12 @@ def _restore(
             layout.model.estimator, layout.sizes, arrays
         )
     elif layout.tree_sizes:
-        blocks = np.split(arrays["nodes"], np.cumsum(layout.tree_sizes)[:-1])
+        nodes = (
+            arrays["nodes"]
+            if layout.splits is None
+            else _forest_pack.unpack(arrays)
+        )
+        blocks = np.split(nodes, np.cumsum(layout.tree_sizes)[:-1])
         weights = tuple(
             _tree_tables.Forest(
                 nodes, intercept, layout.width, layout.average, layout.engine
@@ -239,11 +257,13 @@ def _unpack(
     arrays = {}
     for name, shape in layout.shapes().items():
         count = math.prod(shape)
-        end = offset + count * _DTYPE.itemsize
+        dtype = layout.dtype(name)
+        end = offset + count * dtype.itemsize
         if end > len(data):
             raise ValueError(f"Insufficient regression archive data for {name}")
-        values = np.frombuffer(data, _DTYPE, count=count, offset=offset)
-        arrays[name] = values.reshape(shape).astype(float, copy=True)
+        values = np.frombuffer(data, dtype, count=count, offset=offset)
+        native = dtype.newbyteorder("=")
+        arrays[name] = values.reshape(shape).astype(native, copy=True)
         offset = end
     if offset != len(data):
         raise ValueError("Unexpected extra regression archive data")
@@ -281,7 +301,8 @@ def _write(
     layout.validate(arrays)
     if transform is not None:
         _transform_archive.restore(transform, inner)
-    if sum(a.size for a in arrays.values()) * _DTYPE.itemsize > _MAX_DATA:
+    size = sum(a.size * layout.dtype(key).itemsize for key, a in arrays.items())
+    if size > _MAX_DATA:
         raise ValueError("Regression archive data exceeds limit")
     path = Path(path)
     header = _HEADER.pack(_MAGIC, len(metadata))
@@ -293,7 +314,9 @@ def _write(
                 stream.write(chunk)
                 digest.update(chunk)
             for key in layout.shapes():
-                block = np.ascontiguousarray(arrays[key], dtype=_DTYPE)
+                block = np.ascontiguousarray(
+                    arrays[key], dtype=layout.dtype(key)
+                )
                 stream.write(block)
                 digest.update(block)
             stream.write(digest.digest())

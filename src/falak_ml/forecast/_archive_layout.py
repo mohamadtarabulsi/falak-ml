@@ -7,11 +7,14 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _forest_pack
 from falak_ml.forecast import _input_scales_io as input_scales
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _sklearn_archive
 from falak_ml.forecast import pooled_features
 from falak_ml.forecast.regression import _Regression
+
+DTYPE = np.dtype("<f8")
 
 
 def widths(model: _Regression) -> tuple[int, int]:
@@ -60,6 +63,7 @@ class Layout:
 
     tree_sizes: tuple[int, ...] = ()
     average: bool = False
+    splits: int | None = None
     engine: str = ""
     compact: bool = False
     sizes: tuple[int, ...] = ()
@@ -79,10 +83,26 @@ class Layout:
         width += int(self.model.strategy == "stacked")
         return width + 7 * int(self.model.calendar)
 
+    def _trees(self) -> dict[str, tuple[int, ...]]:
+        """Describes full rows of tree nodes or their packed columns."""
+        count = sum(self.tree_sizes)
+        if self.splits is None:
+            return {"nodes": (count, 3)}
+        sizes = (count, self.splits, count - self.splits)
+        return {
+            name: (size,)
+            for name, size in zip(_forest_pack.NAMES, sizes, strict=True)
+        }
+
+    def dtype(self, name: str) -> np.dtype:
+        """Returns the stored type, a little-endian double by default."""
+        small = {} if self.splits is None else _forest_pack.dtypes(self.width)
+        return small.get(name, DTYPE)
+
     def shapes(
         self, *, context_only: bool = False
     ) -> dict[str, tuple[int, ...]]:
-        """Defines the storage order for little-endian doubles."""
+        """Defines the storage order of the arrays."""
         size = len(self.ids)
         channels, moments = widths(self.model)
         arrays = {
@@ -100,11 +120,7 @@ class Layout:
         if self.sizes:
             return _sklearn_archive.shapes(arrays, self.sizes, self.width)
         if self.tree_sizes:
-            return dict(
-                arrays,
-                nodes=(sum(self.tree_sizes), 3),
-                intercept=(len(self.counts),),
-            )
+            return dict(arrays, **self._trees(), intercept=(len(self.counts),))
         weights = (len(self.counts), self.width)
         arrays.update(mean=weights, deviation=weights, coef=weights)
         return dict(arrays, intercept=(len(self.counts),))

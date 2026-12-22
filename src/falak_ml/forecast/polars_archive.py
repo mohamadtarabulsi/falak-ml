@@ -12,8 +12,8 @@ from typing import Any
 import numpy as np
 
 from falak_ml.forecast import _tree_tables
+from falak_ml.forecast._archive_layout import DTYPE
 from falak_ml.forecast.persistence import (
-    _DTYPE,
     _HEADER,
     _Linear,
     _MAGIC,
@@ -73,10 +73,10 @@ def pack(data: dict, models: dict, plan: Plan) -> tuple[bytes, bytes]:
         for key in keys:
             descriptor, values = _weights(group[key], len(data["names"]))
             layout[name].append(descriptor)
-            size += values.size * _DTYPE.itemsize
+            size += values.size * DTYPE.itemsize
             if size > _MAX_DATA:
                 raise ValueError("Polars archive data exceeds limit")
-            blocks.append(np.ascontiguousarray(values, dtype=_DTYPE).tobytes())
+            blocks.append(np.ascontiguousarray(values, dtype=DTYPE).tobytes())
     metadata = json.dumps(
         dict(data, models=layout),
         allow_nan=False,
@@ -120,7 +120,7 @@ def unpack(
     """Read weights without importing estimator names from an archive."""
     if not isinstance(layout, dict) or not layout:
         raise ValueError("Missing Polars estimators")
-    values = np.frombuffer(payload, dtype=_DTYPE)
+    values = np.frombuffer(payload, dtype=DTYPE)
     if not np.isfinite(values).all():
         raise ValueError("Nonfinite estimator values")
     result = {}

@@ -224,6 +224,12 @@ design and its responses. The loader rebuilds the neighbor search index
 from these rows. Archives for direct KNN models can grow rapidly because each
 lead keeps a separate training table.
 
+Averaged forests take about a third of the space of 64-bit arrays. They compare
+inputs in 32 bits, so the file keeps each threshold as the 32-bit number that
+splits the inputs in the same way. Leaf values keep 64 bits. The optional field
+`splits` marks these files. Forecasts are identical, and files from earlier
+releases still open. An earlier release cannot open a file with this field.
+
 The loader checks the version, expected fields, dimensions, values and a
 SHA-256 checksum. It uses only validated numerical data for prediction
 without deserializing Python objects or calling LightGBM. The limits are

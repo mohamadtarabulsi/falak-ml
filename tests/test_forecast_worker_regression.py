@@ -6,6 +6,7 @@ import pytest
 from sklearn import ensemble, linear_model, neighbors, pipeline, preprocessing
 
 from falak_ml import forecast
+from falak_ml.forecast import _forest_pack
 from falak_ml.forecast import _ridge_checkpoint as checkpoints
 from falak_ml.forecast import _ridge_stream as stream
 from falak_ml.forecast import worker_regression
@@ -85,6 +86,23 @@ def test_reload(tmp_path, estimator, name, strategy):
         reloaded.predict("a", advanced, 2, cases.future(frame, 21)),
         cases.expected(trained, [frame], [21]).assign(model=name),
     )
+
+
+def test_checkpoints_of_earlier_releases(monkeypatch):
+    """They name the unrounded thresholds of a forest."""
+    estimator = ensemble.ExtraTreesRegressor(n_estimators=3, random_state=2)
+    core = stream.core(_trained(estimator), regression=True)
+    frame = cases.observations("a", "2025-01-01", 30)
+    codec = checkpoints.Codec(core, checkpoints.stamp(1))
+    recent = codec.pack("a", core.start(frame.iloc[:16]))
+    with monkeypatch.context() as context:
+        context.setattr(_forest_pack, "rounded", lambda nodes: nodes)
+        codec = checkpoints.Codec(core, checkpoints.header(recent))
+        record = codec.pack("a", core.start(frame.iloc[:16]))
+    assert record != recent
+    codec = checkpoints.Codec(core, checkpoints.header(record))
+    for saved in (record, recent):
+        assert codec.restore("a", saved).origin == frame["ds"].iloc[16]
 
 
 def test_ridge_labels():

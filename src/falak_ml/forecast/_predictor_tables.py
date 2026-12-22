@@ -26,34 +26,74 @@ _NAMES = (
 )
 
 
-def _levels(column: pd.Series) -> tuple[np.ndarray, np.ndarray] | None:
+def _small(values: np.ndarray) -> np.ndarray:
+    """Converts whole numbers to the smallest type that holds all of them."""
+    kinds = map(np.min_scalar_type, (values.min(), values.max()))
+    return values.astype(np.result_type(*kinds))
+
+
+def _levels(column: pd.Series) -> dict[str, np.ndarray] | None:
     """Encodes text as positions in a list of its distinct values."""
     codes, levels = pd.factorize(column.astype(object))
     if (codes < 0).any() or not all(isinstance(level, str) for level in levels):
         return None
     names = json.dumps(list(levels)).encode("utf-8")
-    return codes.astype(np.int32), np.frombuffer(names, dtype=np.uint8)
+    return {"codes": _small(codes), "levels": np.frombuffer(names, np.uint8)}
+
+
+def _numbers(values: np.ndarray) -> dict[str, np.ndarray]:
+    """Keeps fractions, and whole numbers with an example of their type."""
+    if values.dtype.kind not in "iu":
+        return {"values": values}
+    return {"small": _small(values), "type": values[:0]}
+
+
+def _times(values: np.ndarray) -> dict[str, np.ndarray]:
+    """Encodes dates, which repeat in every series, by their position."""
+    ticks = values.astype("datetime64[ns]").astype(np.int64)
+    codes, dates = pd.factorize(ticks)
+    if len(dates) > len(ticks) // 2:
+        return {"times": ticks}
+    return {"codes": _small(codes), "dates": dates}
+
+
+def _parts(column: pd.Series) -> dict[str, np.ndarray] | None:
+    """Converts one column, or returns None if it needs text."""
+    kind = getattr(column.dtype, "kind", "O")
+    values = column.to_numpy()
+    if kind in "iub" or (kind == "f" and np.isfinite(values).all()):
+        return None if values.dtype == object else _numbers(values)
+    if kind == "M" and values.dtype.kind == "M" and column.notna().all():
+        return _times(values)
+    return _levels(column)
 
 
 def _arrays(frame: pd.DataFrame) -> dict[str, np.ndarray] | None:
     """Converts all columns, or returns None if one needs text."""
     result = {}
     for index, name in enumerate(frame):
-        column = frame[name]
-        kind = getattr(column.dtype, "kind", "O")
-        values = column.to_numpy()
-        if kind in "iub" or (kind == "f" and np.isfinite(values).all()):
-            if values.dtype == object:
-                return None
-            result[f"{index}.values"] = values
-        elif kind == "M" and values.dtype.kind == "M" and column.notna().all():
-            ticks = values.astype("datetime64[ns]").astype(np.int64)
-            result[f"{index}.times"] = ticks
-        elif (encoded := _levels(column)) is not None:
-            result[f"{index}.codes"], result[f"{index}.levels"] = encoded
-        else:
+        parts = _parts(frame[name])
+        if parts is None:
             return None
+        result |= {f"{index}.{key}": part for key, part in parts.items()}
     return result
+
+
+def _decoded(parts: dict[str, np.ndarray]) -> np.ndarray:
+    """Restores the values and the type of one column."""
+    if "values" in parts:
+        return parts["values"]
+    if "small" in parts:
+        return parts["small"].astype(parts["type"].dtype)
+    if "times" in parts:
+        return parts["times"].astype("datetime64[ns]")
+    codes = parts["codes"]
+    if codes.min() < 0:
+        raise ValueError("Invalid predictor table")
+    if "dates" in parts:
+        return parts["dates"].astype("datetime64[ns]")[codes]
+    levels = json.loads(parts["levels"].tobytes())
+    return np.array(levels, dtype=object)[codes]
 
 
 def text(frame: pd.DataFrame) -> dict:
@@ -105,26 +145,14 @@ def _read(bundle: zipfile.ZipFile, entry: str, columns: list) -> dict:
     """Restores the columns of one table without executing any code."""
     with bundle.open(entry) as stream, zipfile.ZipFile(stream) as nested:
         check(nested)
-        arrays = {}
+        parts: list[dict] = [{} for _ in columns]
         for name in nested.namelist():
+            index, key = name.removesuffix(".npy").split(".")
             with nested.open(name) as part:
-                arrays[name.removesuffix(".npy")] = npy.read_array(
+                parts[int(index)][key] = npy.read_array(
                     part, allow_pickle=False
                 )
-    result = {}
-    for index, name in enumerate(columns):
-        if f"{index}.values" in arrays:
-            result[name] = arrays[f"{index}.values"]
-        elif f"{index}.times" in arrays:
-            ticks = arrays[f"{index}.times"]
-            result[name] = ticks.astype("datetime64[ns]")
-        else:
-            levels = json.loads(arrays[f"{index}.levels"].tobytes())
-            codes = arrays[f"{index}.codes"]
-            if codes.min() < 0:
-                raise ValueError("Invalid predictor table")
-            result[name] = np.array(levels, dtype=object)[codes]
-    return result
+    return dict(zip(columns, map(_decoded, parts), strict=True))
 
 
 def resolve(bundle: zipfile.ZipFile, manifest: dict) -> list[str]:

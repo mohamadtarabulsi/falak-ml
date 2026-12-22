@@ -104,6 +104,35 @@ def test_unusual_columns_stay_text():
     assert all(isinstance(rows, list) for rows in entries.values())
 
 
+def test_columns_keep_their_types(tmp_path):
+    """Whole numbers and repeated dates are stored small and return as is."""
+    size = 300
+    frame = pd.DataFrame(
+        {
+            "ds": np.tile(pd.date_range("2025-01-01", periods=30), 10),
+            "seen": pd.date_range("2025-01-01", periods=size, freq="h"),
+            "wide": np.arange(size) * 10**15,
+            "below": np.arange(size) - 200,
+            "tiny": np.arange(size, dtype=np.uint16),
+            "flag": np.arange(size) % 2 == 0,
+            "single": np.linspace(0, 1, size, dtype=np.float32),
+        }
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(_predictor_tables, "_LARGE", 1)
+        writer = _predictor_tables.Writer()
+        manifest = {"history": writer.table("history", frame)}
+    with zipfile.ZipFile(tmp_path / "tables", "w") as bundle:
+        writer.save(bundle)
+    with zipfile.ZipFile(tmp_path / "tables") as bundle:
+        assert _predictor_tables.resolve(bundle, manifest) == ["history.table"]
+        with bundle.open("history.table") as stream, np.load(stream) as stored:
+            assert stored["0.codes"].dtype == np.uint8
+            assert stored["3.small"].dtype == np.int16
+    result = pd.DataFrame(manifest["history"]["data"])
+    pd.testing.assert_frame_equal(result, frame)
+
+
 def _compressed(entries):
     with zipfile.ZipFile(io.BytesIO(entries["history.table"])) as nested:
         parts = {name: nested.read(name) for name in nested.namelist()}

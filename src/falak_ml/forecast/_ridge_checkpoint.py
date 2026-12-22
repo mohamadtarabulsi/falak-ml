@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _distributed_transforms as target_ops
+from falak_ml.forecast import _forest_pack
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _ridge_stream as stream
 from falak_ml.forecast import _transform_archive, _tree_tables
@@ -58,8 +59,14 @@ def check_size(snapshot: bytes | None, count: int) -> int:
     return count
 
 
-def _digest(core: stream.Core, weights: dict[str, np.ndarray]) -> bytes:
-    """Identifies the actual forecast function before and after model reload."""
+def _digest(
+    core: stream.Core, weights: dict[str, np.ndarray], *, exact: bool = False
+) -> bytes:
+    """Identifies the actual forecast function before and after model reload.
+
+    Saving a forest rounds its thresholds without changing any forecast.
+    Earlier releases did not, so exact=True identifies their checkpoints.
+    """
     description = {
         "model": persistence_schema._description(core.recipe.model),
         "schema": dataclasses.asdict(core.recipe.schema),
@@ -96,7 +103,10 @@ def _digest(core: stream.Core, weights: dict[str, np.ndarray]) -> bytes:
         digest.update(value.tobytes())
     if not weights:
         for tree in core.estimators:
-            digest.update(np.asarray(tree.nodes, dtype="<f8").tobytes())
+            nodes = tree.nodes
+            if tree.average and not exact:
+                nodes = _forest_pack.rounded(nodes)
+            digest.update(np.asarray(nodes, dtype="<f8").tobytes())
     return digest.digest()
 
 
@@ -128,6 +138,7 @@ class Codec:
                 for key in ("mean", "deviation", "coef", "intercept")
             }
         self._model = _digest(core, self._weights)
+        self._earlier = _digest(core, self._weights, exact=True)
         self._shapes = self._layout.shapes(context_only=True)
         self._lags = core.recipe.differences
         self._log1p = core.recipe.log1p
@@ -140,7 +151,7 @@ class Codec:
             + 8 * sum(math.prod(shape) for shape in self._shapes.values())
         )
 
-    def _checksum(self, uid: str, payload: bytes) -> bytes:
+    def _checksum(self, model: bytes, uid: str, payload: bytes) -> bytes:
         if (
             not isinstance(uid, str)
             or not uid.isprintable()
@@ -148,7 +159,7 @@ class Codec:
             or uid != uid.strip()
         ):
             raise ValueError("Invalid checkpoint unique_id")
-        return hashlib.sha256(self._model + uid.encode() + payload).digest()
+        return hashlib.sha256(model + uid.encode() + payload).digest()
 
     def pack(self, uid: str, buffer: stream.Buffer) -> bytes:
         """Serializes the unscaled reference and incremental context."""
@@ -170,7 +181,7 @@ class Codec:
                 for key in self._shapes
             )
         )
-        return payload + self._checksum(uid, payload)
+        return payload + self._checksum(self._model, uid, payload)
 
     def _decode(
         self, uid: str, values: np.ndarray | None, reference: np.ndarray
@@ -209,7 +220,10 @@ class Codec:
         if len(record) != self._length:
             raise ValueError("Unexpected checkpoint length for this model")
         payload = bytes(record[:-_CHECKSUM])
-        if self._checksum(uid, payload) != record[-_CHECKSUM:]:
+        if record[-_CHECKSUM:] not in (
+            self._checksum(self._model, uid, payload),
+            self._checksum(self._earlier, uid, payload),
+        ):
             raise ValueError("Corrupt checkpoint or incompatible model or ID")
         date = _DATE.unpack_from(payload, _HEADER.size)[0]
         origin = pd.Timestamp(date, unit="ns")
