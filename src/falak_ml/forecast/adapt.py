@@ -18,6 +18,7 @@ from falak_ml.forecast import _checkpoint_data
 from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import _checkpoint_windows
 from falak_ml.forecast import _chronos_source
+from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
 from falak_ml.forecast import chronos
@@ -380,6 +381,7 @@ def finetuned_chronos_model(
     def forecast(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
+        history = _pretrained_inputs.without_past(history)
         with tempfile.TemporaryDirectory() as folder:
             path = _save(
                 history, future, freq, settings, pathlib.Path(folder) / "fit"

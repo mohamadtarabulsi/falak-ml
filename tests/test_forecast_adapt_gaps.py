@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from falak_ml.forecast import _adapt_targets
+from falak_ml.forecast import _observed
 from falak_ml.forecast import _shared
 from falak_ml.forecast import adapt
 from falak_ml.forecast import chronos
@@ -198,3 +199,25 @@ def test_validation_and_warning(tmp_path) -> None:
     plan = panel.prepare(data[data.unique_id == "full"])
     window = plan.window(plan.next_date, 3)
     assert np.isfinite(forecast(*window, freq="D").prediction).all()
+
+
+def test_inputs_without_a_plan_are_left_out(tmp_path: pathlib.Path) -> None:
+    """A fit learns from known inputs only, so its forecast reads no others."""
+    data = _panel().dropna()
+    data = data[data["unique_id"] == "full"].reset_index(drop=True)
+    data["price"] = np.arange(30.0)
+    data["visits"] = np.arange(30.0) % 4
+    data["known_at"] = pd.Timestamp("2023-12-01")
+    model = adapt.finetuned_chronos_model(
+        _checkpoint(tmp_path, "3"), steps=1, covariates=True
+    )
+    forecasts = []
+    for past in ((), ("visits",)):
+        plan = _observed.prepare(data, "D", ("price",), past, (), ())
+        window = plan.window(data["ds"].iloc[27], 3, include_releases=True)
+        if past:
+            with pytest.warns(UserWarning, match="not read them: visits"):
+                forecasts.append(model(*window, freq="D"))
+        else:
+            forecasts.append(model(*window, freq="D"))
+    pd.testing.assert_frame_equal(forecasts[0], forecasts[1])

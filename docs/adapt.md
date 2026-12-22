@@ -390,6 +390,8 @@ decay of 0.01 and gradient norm clipping at 1.
   Future feature values are used at prediction time. The optimizer sees
   only values from the retained history. All selected features, including
   the forecast schedule, must have `known_at` strictly before origin.
+  Fine-tuning reads the target and `known` features. It leaves out inputs that
+  are only known in the past and names them in a warning.
 - Keep at least twice the total forecast length in released history per
   series, including after any `max_history` limit. The forecast length
   including delays must fit the base checkpoint's prediction length.

@@ -107,6 +107,14 @@ def _warn(history: pd.DataFrame, past: bool) -> None:
         )
 
 
+def without_past(history: pd.DataFrame) -> pd.DataFrame:
+    """Leaves out the inputs that a fit did not learn from and names them."""
+    _warn(history, False)
+    result = history.copy(deep=False)
+    result.attrs.pop("forecast_inputs", None)
+    return result
+
+
 def _units(values: Array, least: float) -> Array:
     """Makes covariates readable. Their units don't return in a forecast."""
     rows = np.moveaxis(values, -1, 1)
