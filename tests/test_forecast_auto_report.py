@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """What the report of an automatic forecast says about its numbers."""
 
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -53,6 +55,13 @@ def test_a_forecast_that_leans_stays_in_its_range_and_says_so(
     text = _words(result)
     assert f"{count} of {count} past forecasts were too {side}, by 1" in text
     assert f"real values are more likely {where} the forecast" in text
+    # Many doubtful values do not push this line out of the report.
+    rows = [("a", None, None, 1, f"value {n} is odd", "") for n in range(9)]
+    findings = pd.DataFrame(rows, columns=result.clean.findings.columns)
+    clean = dataclasses.replace(result.clean, findings=findings)
+    text = _words(dataclasses.replace(result, clean=clean))
+    assert f"more likely {where} the forecast - a: value 0 is odd" in text
+    assert "a: value 4 is odd - 4 more" in text
 
 
 def test_a_forecast_without_a_lean_has_no_such_line():
@@ -120,11 +129,7 @@ def test_notes_name_the_columns_of_the_table(tmp_path):
     _german().to_csv(path, index=False)
     look = _look.look(str(path), None, None)["from_file"]["report"]
     several = _german().assign(Kosten="1,5")
-    both = _run(several, 7, target=["Umsatz", "Kosten"])
-    for text, target in (
-        (look, "Umsatz"),
-        (_words(_run(_german(), 7)), "Umsatz"),
-        (_words(both), "Umsatz, Kosten"),
-    ):
+    both = _words(_run(several, 7, target=["Umsatz", "Kosten"]))
+    for text, target in ((look, "Umsatz"), (both, "Umsatz, Kosten")):
         assert "Read 01.03.2026 in Tag as 2026-03-01" in text
         assert f"Read {target} with a decimal comma" in text

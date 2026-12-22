@@ -193,8 +193,7 @@ def _gaps(result) -> list[str]:
 
 def _doubts(result) -> list[str]:
     """Collects everything that needs a look."""
-    found = result.clean.findings
-    lines = [f"{row.unique_id}: {row.finding}" for row in found.itertuples()]
+    lines = []
     if result.trust is not None:
         bad = result.trust.table
         bad = bad[bad["status"] == checks.FAIL]
@@ -202,7 +201,9 @@ def _doubts(result) -> list[str]:
     lines += [*_gaps(result), *_lean(result)]
     if not result.settings.calibration_windows:
         lines.append("The history is too short for a range around the forecast")
-    return lines
+    # A long list of values must not hide the lines on the whole forecast.
+    found = result.clean.findings.itertuples()
+    return lines + [f"{row.unique_id}: {row.finding}" for row in found]
 
 
 def _failed(result) -> bool:
