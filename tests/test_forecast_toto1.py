@@ -213,12 +213,6 @@ def test_long_forecasts_read_each_patch_once(
             checkpoint, joint=joint, num_samples=samples
         )
     memory, network = _toto1_network.Memory, _toto1_network.Network
-    with mock.patch.object(
-        memory, "extend", autospec=True, side_effect=memory.extend
-    ) as extend:
-        result = model(history, future, freq="D")
-    sizes = [call.args[3].size(2) for call in extend.call_args_list]
-    assert sizes[0] == 4 and set(sizes[1:]) == {1}
     whole = network.predict
 
     def forget(self, values, prefix, _):
@@ -226,6 +220,12 @@ def test_long_forecasts_read_each_patch_once(
 
     with mock.patch.object(network, "predict", forget):
         expected = model(history, future, freq="D")
+    with mock.patch.object(
+        memory, "extend", autospec=True, side_effect=memory.extend
+    ) as extend:
+        result = model(history, future, freq="D")
+    sizes = [call.args[3].size(2) for call in extend.call_args_list]
+    assert sizes[0] == 4 and set(sizes[1:]) == {1}
     pd.testing.assert_frame_equal(result, expected, rtol=1e-6)
 
 
@@ -292,11 +292,27 @@ def test_invalid_inputs(checkpoint: pathlib.Path) -> None:
         toto1.toto1_model(checkpoint)(history, future, freq="D")
     config["num_layers"] = 3
     path.write_text(json.dumps(config), encoding="utf-8")
-    with pytest.raises(ValueError, match="evaluate"):
+    with pytest.raises(ValueError, match="Incompatible"):
         toto1.toto1_model(checkpoint)(history, future, freq="D")
     path.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="configuration"):
         toto1.toto1_model(checkpoint)(history, future, freq="D")
+
+
+def test_full_memory(checkpoint: pathlib.Path) -> None:
+    """A full device is reported as that and not as wrong weights."""
+    network = _toto1_network.Network
+    predict = network.predict
+
+    def limited(self, history, *args):
+        """Has memory for two patches at a time."""
+        if history.size(-1) > 8:
+            raise RuntimeError("out of memory")
+        return predict(self, history, *args)
+
+    with mock.patch.object(network, "predict", limited):
+        with pytest.raises(RuntimeError, match="out of memory"):
+            toto1.toto1_model(checkpoint)(*_panel(), freq="D")
 
 
 def test_error_messages() -> None:

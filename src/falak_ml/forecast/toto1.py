@@ -72,7 +72,15 @@ def _load(
     config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
     _check_config(config)
     tensors = weights.load_file(folder / "model.safetensors", device=device)
-    return _toto1_network.Network(torch, config, tensors)
+    model = _toto1_network.Network(torch, config, tensors)
+    patch = config["patch_size"]
+    try:
+        with torch.inference_mode():
+            zeros = torch.zeros((1, 1, patch), device=device)
+            model.predict(zeros, patch, _toto1_network.Memory())
+    except (KeyError, RuntimeError) as exc:
+        raise ValueError("Incompatible Toto 1 weights.") from exc
+    return model
 
 
 def _extended(
@@ -186,13 +194,10 @@ def _predictor(
         targets = model.torch.tensor(
             panel.targets, dtype=model.torch.float32, device=device
         )
-        try:
-            with model.torch.inference_mode():
-                values = _forecast(
-                    model, targets, panel.horizon, joint, samples, seed
-                )
-        except (KeyError, RuntimeError) as exc:
-            raise ValueError("Could not evaluate Toto 1 checkpoint.") from exc
+        with model.torch.inference_mode():
+            values = _forecast(
+                model, targets, panel.horizon, joint, samples, seed
+            )
         if samples:
             return np.quantile(values, levels, axis=0).transpose(1, 2, 0)
         return values[0, ..., None]
