@@ -30,6 +30,13 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--group", help="column whose rows belong together")
     parser.add_argument("--time", help="column with the time of each row")
     parser.add_argument(
+        "--ignore",
+        nargs="+",
+        default=[],
+        metavar="COLUMN",
+        help="columns to leave out, such as what is only known afterwards",
+    )
+    parser.add_argument(
         "--cache",
         help="folder that keeps what was read from photos and texts, so that "
         "a second run is faster",
@@ -74,6 +81,18 @@ def _fit(model, args: argparse.Namespace) -> None:
         model.fit(args.file, preset=args.quality)
 
 
+def _model(tables, frame, target: str, args: argparse.Namespace):
+    """Names the columns to use, whatever their capitals."""
+    roles = importlib.import_module("falak_ml.forecast._column_roles")
+    return tables.TablePredictor(
+        target,
+        group=args.group and roles.by_name(frame, args.group),
+        time=args.time and roles.by_name(frame, args.time),
+        roles={roles.by_name(frame, name): "ignored" for name in args.ignore},
+        media=tables.MediaSettings(cache=args.cache),
+    )
+
+
 def execute(args: argparse.Namespace) -> None:
     """Trains, prints the report and writes the results to a new folder."""
     folder = args.output or args.file.with_name(f"{args.file.stem}-table")
@@ -89,12 +108,7 @@ def execute(args: argparse.Namespace) -> None:
     # Without another table, the rows without an answer are the new ones.
     if new is None:
         new = _open_rows(frame, target, args.file.parent)
-    model = tables.TablePredictor(
-        target,
-        group=args.group and roles.by_name(frame, args.group),
-        time=args.time and roles.by_name(frame, args.time),
-        media=tables.MediaSettings(cache=args.cache),
-    )
+    model = _model(tables, frame, target, args)
     _fit(model, args)
     report = model.report()
     folder.mkdir(parents=True)

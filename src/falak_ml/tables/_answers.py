@@ -109,16 +109,22 @@ class Answers:
         labels: Class labels in the order of the predicted chances. Empty
             for regression.
         shares: Share of each class in the training rows.
+        note: Which spellings of an answer were merged.
     """
 
     task: str
     metric: str
     labels: tuple = ()
     shares: tuple = ()
+    note: str = ""
 
     @classmethod
     def prepare(
-        cls, values: pd.Series, task: str | None, metric: str | None
+        cls,
+        values: pd.Series,
+        task: str | None,
+        metric: str | None,
+        note: str = "",
     ) -> "Answers":
         """Checks the answers and settles the task and score."""
         if values.isna().any():
@@ -147,7 +153,7 @@ class Answers:
                 f"Each class needs at least two rows, but {once[0]!r} is in "
                 f"one row of {values.name!r} only. Correct or clear that cell"
             )
-        return cls(task, metric, labels, tuple(counts))
+        return cls(task, metric, labels, tuple(counts), note)
 
     @property
     def classes(self) -> bool:

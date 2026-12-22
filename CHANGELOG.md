@@ -12,6 +12,11 @@
   trades, daily results or the value of an account after everything you tried.
 - [Honest chances](docs/check-chances.md): `falak-ml check-chances` compares
   prices of prediction markets, scores or forecasts with what happened.
+- [Table predictions](docs/tables.md#inputs-that-are-known-too-late) question
+  inputs that may only be filled in after the answer, and show the score without
+  them. With `time`, they leave out [inputs that stopped
+  helping](docs/tables.md#inputs-that-stopped-helping). Answers such as yes, Yes
+  and Y count as one.
 - New commands: `clean` repairs a table and lists the changes, `unusual` finds
   [odd days or rows](docs/unusual.md), `use` predicts new rows with a saved
   model, and `find` turns a description into the right command or guide.

@@ -69,8 +69,10 @@ small as noise.
    or the day. `predictor.columns()` lists each choice. New rows may write them
    in another way, such as `37,6` after 37.6. A warning names text that can mean
    two things, such as `1.019`.
+   Answers written as `yes`, `Yes` and `Y` count as one, and the report says so.
 2. A [`LeakageWarning`](input-leaks.md) names any input that nearly gives the
-   answer on its own.
+   answer on its own. The report also questions [inputs that may be filled in too
+   late](#inputs-that-are-known-too-late).
 3. Every model trains on four fifths of the rows and predicts the rest, five
    times. Gaps, categories and words are learned from the training part alone.
    In columns with more than 250 different names, such as job titles, names are
@@ -84,6 +86,37 @@ small as noise.
 If nothing beats always guessing the average, the report says not to use the
 model. It says the same if the gain is so small that it can be chance: smaller
 than 1.65 times its standard error over the rows.
+
+## Inputs that are known too late
+
+A collection fee is charged after a loan has gone wrong. A model that sees it
+looks excellent in every test and is useless for a new loan. The report asks
+about such inputs and gives the score without them:
+
+```text
+Check this before you use it:
+- collection_fee is filled in for 90% of the rows where defaulted is yes and
+  for hardly any other row. Leave it out if you don't know it yet when you
+  predict defaulted (log loss 0.4587 without it, 0.1383 with it, with quick
+  models).
+```
+
+It asks about an input that is only filled in for one answer, one that sounds
+like the end of the matter and says a lot about the answer, and one that does
+nearly all of the work. Leave them out with `--ignore collection_fee`, or with
+`roles={"collection_fee": "ignored"}` in Python. `falak-ml loans.csv` asks you
+before it trains.
+
+## Inputs that stopped helping
+
+With `time`, an input is left out if it clearly helped in earlier rows, does
+nothing for the latest sixth, and the latest rows are predicted better without
+it. A branch code that once stood for risky customers is an example. In 400
+made-up tables without such a change, no input was left out. Where one of the
+inputs had lost its link in the last third of the rows, 90% were found.
+
+The report also says so if the latest rows were harder to predict than all of
+them together.
 
 ## Choose how long to train
 

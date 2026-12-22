@@ -10,6 +10,7 @@ from scipy import stats
 from falak_ml.forecast import _column_roles
 from falak_ml.forecast import _messy_text as text
 from falak_ml.forecast import data as sources
+from falak_ml.tables import _spellings
 
 _FEWEST = 30
 _BANDS = 10
@@ -27,8 +28,8 @@ _HAPPENED = (
     "outcome result happened won win settled settlement resolved occurred "
     "actual event defaulted default label target y"
 ).split()
-_YES = frozenset("1 1.0 yes true y won win happened hit".split())
-_NO = frozenset("0 0.0 no false n lost loss missed miss".split())
+_YES = _spellings.YES | {"won", "win", "happened", "hit"}
+_NO = _spellings.NO | {"lost", "loss", "missed", "miss"}
 
 
 @dataclasses.dataclass(frozen=True, eq=False)

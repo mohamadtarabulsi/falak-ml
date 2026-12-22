@@ -130,11 +130,16 @@ def run(command: list[str]) -> None:
     importlib.import_module(f"falak_ml._commands.{module}").execute(args)
 
 
+def _yes(question: str) -> bool:
+    """Asks something that counts as no unless the user agrees."""
+    answer = input(f"{question} [y/N] ")
+    return answer.strip().casefold() in ("y", "yes")
+
+
 def _trusts() -> bool:
     """Asks before a file is opened that can run code."""
     print("Opening a model can run code that its author put inside.")
-    answer = input("Do you trust whoever made this file? [y/N] ")
-    return answer.strip().casefold() in ("y", "yes")
+    return _yes("Do you trust whoever made this file?")
 
 
 def _command(question: _asking.Question, ask: bool) -> list[str]:
@@ -146,6 +151,26 @@ def _command(question: _asking.Question, ask: bool) -> list[str]:
         else:
             command += _asked(part) if ask else [part.default]
     return command
+
+
+def _unknown_yet(command: list[str], ask: bool) -> list[str]:
+    """Leaves out columns that are only filled in after the answer.
+
+    Args:
+        command: Arguments of the table command.
+        ask: Whether to ask about each one. Without that, all are left out.
+    """
+    late = importlib.import_module("falak_ml._commands._late_columns")
+    found, target = late.find(command)
+    dropped = []
+    for name, why in found.items():
+        print(f"\n{name} {why}.")
+        if not ask:
+            print("It may only be known afterwards, so it is left out.")
+        elif _yes(f"Do you already know it when you predict {target}?"):
+            continue
+        dropped.append(name)
+    return ["--ignore", *dropped] if dropped else []
 
 
 def _choose(args: argparse.Namespace, found: _questions.Overview) -> list[str]:
@@ -161,6 +186,8 @@ def _choose(args: argparse.Namespace, found: _questions.Overview) -> list[str]:
         raise EOFError
     if command[0] in _PRINTED:
         return command
+    if command[0] == "table":
+        command += _unknown_yet(command, ask=args.answer is None)
     folder = args.output or _folder(command, args.file)
     return [*command, "--output", str(folder)]
 
