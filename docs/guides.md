@@ -262,6 +262,7 @@ Use your browser's Find command to search by topic or filename.
 - [Local statistical forecasts](statistical.md) · `statistical.md`
 - [Make forecasts add up](reconciliation.md) · `reconciliation.md`
 - [Measure a change in the mix of series](density-ratio.md) · `density-ratio.md`
+- [Measure how much a price can lose](price-risk.md) · `price-risk.md`
 - [Migrate a forecasting workflow to Falak](migration.md) · `migration.md`
 - [Model changes and forecast levels](transforms.md) · `transforms.md`
 - [Model positive targets with a local Box-Cox power](polars-boxcox.md) · `polars-boxcox.md`

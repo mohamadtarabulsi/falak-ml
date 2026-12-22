@@ -34,6 +34,10 @@ QUESTIONS = {
         "check-chances",
         "Are chances honest? Prediction market prices or scores",
     ),
+    "price-risk": (
+        "price-risk",
+        "How much could I lose? Volatility, worst days, value at risk",
+    ),
     "options": (
         "option-chains",
         "What do option prices expect? Volatility, Greeks, dealers",

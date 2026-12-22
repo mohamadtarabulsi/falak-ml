@@ -33,6 +33,7 @@ or the [leakage notebook](https://colab.research.google.com/github/mohamadtarabu
 | Check past forecasts from any tool or person | [Compare them with what happened](check-forecasts.md) | [Watch new ones](monitor.md) |
 | Find out if a trading strategy is skill or luck | [Give it your trades or daily results](check-strategy.md) | [Count everything you tried](trial-log.md) |
 | Find out if market prices or scores are honest chances | [Compare them with what happened](check-chances.md) | [Check the model behind them](check-a-model.md) |
+| Know how much a price can lose | [Measure its risk](price-risk.md) | [Read what option prices expect](option-chains.md) |
 | Read what option prices expect | [Give it an option chain](option-chains.md) | [Check a strategy](check-strategy.md) |
 | Know if an order book tells the next move | [Test it on later updates](order-books.md) | [Check a strategy](check-strategy.md) |
 | Check a finished model before using it | [Pick checks and run them](check-a-model.md) | [Check for drift](monitoring.md) |
@@ -63,7 +64,7 @@ or the [leakage notebook](https://colab.research.google.com/github/mohamadtarabu
 - **Deep learning** · [Neural networks](neural.md) · [Training across series](neural-panel.md) · [Pretrained checkpoints](forecast-catalog.md#pretrained-models) · [Fine-tuning](refine.md) · [Chronos training](adapt.md)
 - **Selection** · [Quality presets](predictor-quality.md) · [Search](tuning.md) · [Stacking](stack.md) · [Holdouts](predictor-stages.md)
 - **Scoring** · [Value and direction](ranking.md) · [Forecast metrics](metrics.md) · [Custom scores](custom-scores.md) · [Class probabilities](classification-calibration.md)
-- **Trading** · [Skill or luck](check-strategy.md) · [Honest prices](check-chances.md) · [Option chains](option-chains.md) · [Order books](order-books.md) · [Exchange calendars](trading-calendar.md) · [Figures as first published](published-data.md) · [Delisted stocks](ended-series.md) · [Label trades](trade-labels.md) · [Beat no change](no-change.md) · [Rank stocks](rank-correlation.md) · [Score after costs](after-costs.md) · [Log every trial](trial-log.md)
+- **Trading** · [Skill or luck](check-strategy.md) · [Honest prices](check-chances.md) · [Price risk](price-risk.md) · [Option chains](option-chains.md) · [Order books](order-books.md) · [Exchange calendars](trading-calendar.md) · [Figures as first published](published-data.md) · [Delisted stocks](ended-series.md) · [Label trades](trade-labels.md) · [Beat no change](no-change.md) · [Rank stocks](rank-correlation.md) · [Score after costs](after-costs.md) · [Log every trial](trial-log.md)
 - **Stock** · [Order plan](order-plan.md) · [New products](new-products.md)
 - **Uncertainty** · [Quantile forecasts](predictor-quantiles.md) · [Joint sample paths](paths.md) · [Reconcile hierarchies](hierarchy.md) · [Calibrate a Polars forecast](polars-calibration.md)
 - **Cause and effect** · [What an action changed](effects.md) · [Whom to treat](whom-to-treat.md) · [One store or region](test-by-region.md) · [Ad spend](marketing-spend.md)

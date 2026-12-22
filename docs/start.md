@@ -56,6 +56,7 @@ If the models are no better than the simple guess, the report says so.
 | The forecasts of two models | [Is the new one better?](model-trial.md) |
 | Trades, daily results or the value of an account | [Is it skill or luck?](check-strategy.md) |
 | Prices of prediction markets or scores, and what happened | [Are the chances honest?](check-chances.md) |
+| Prices of a share, coin or fund | [How much could be lost on a bad day?](price-risk.md) |
 | Prices of options | [What do they expect?](option-chains.md) |
 | Bids and asks of an order book | [Do they tell the next move?](order-books.md) |
 | Any other table | [Can the other columns predict this one?](tables.md) |

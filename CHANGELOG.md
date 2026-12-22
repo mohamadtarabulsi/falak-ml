@@ -12,6 +12,8 @@
   trades, daily results or the value of an account after everything you tried.
 - [Honest chances](docs/check-chances.md): `falak-ml check-chances` compares
   prices of prediction markets, scores or forecasts with what happened.
+- [Price risk](docs/price-risk.md): `falak-ml price-risk` tells how rough a price
+  is, how much it loses on bad days and how often that was right before.
 - [Option chains](docs/option-chains.md): `falak-ml options` reads volatility,
   Greeks, expected moves and quotes that contradict each other from the prices
   of any vendor. It uses our library Falak Options.

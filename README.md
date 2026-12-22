@@ -117,6 +117,7 @@ print(result)
 | Should the new model replace the live one? | `falak-ml model-trial` | [Run a fair trial](https://mohamadtarabulsi.github.io/falak-ml/model-trial/) |
 | Is my trading strategy skill or luck? | `falak-ml check-strategy` | [Check a strategy](https://mohamadtarabulsi.github.io/falak-ml/check-strategy/) |
 | Are these prices, scores or chances honest? | `falak-ml check-chances` | [Check stated chances](https://mohamadtarabulsi.github.io/falak-ml/check-chances/) |
+| How much could I lose with this price? | `falak-ml price-risk` | [Measure the risk of a price](https://mohamadtarabulsi.github.io/falak-ml/price-risk/) |
 | What do these option prices expect? | `falak-ml options` | [Read an option chain](https://mohamadtarabulsi.github.io/falak-ml/option-chains/) |
 | Does this order book tell where the price goes next? | `falak-ml order-book` | [Test an order book](https://mohamadtarabulsi.github.io/falak-ml/order-books/) |
 | Which days or customers are far from usual? | `falak-ml unusual` | [Find unusual days and rows](https://mohamadtarabulsi.github.io/falak-ml/unusual/) |

@@ -10,7 +10,11 @@ from falak_ml.forecast import _past_subject
 from falak_ml.forecast import _profits
 from falak_ml.markets import _book_columns
 from falak_ml.markets import _chain_columns
+from falak_ml.markets import _price_columns
 from falak_ml.tables import chances
+
+# Prices needed to tell how bad a day can get.
+_HISTORY = 300
 
 
 def _forecasts(
@@ -91,6 +95,14 @@ def _book(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
         return []
     text = "Does this order book tell where the price goes next?"
     return [_asking.Question(text, ("order-book", file))]
+
+
+def prices(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
+    """Recognizes the prices of a market, whose next move can't be known."""
+    if len(frame) < _HISTORY or not _price_columns.recognized(frame):
+        return []
+    text = "How much could be lost with this price on a bad day?"
+    return [_asking.Question(text, ("price-risk", file))]
 
 
 def questions(

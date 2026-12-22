@@ -323,6 +323,7 @@ def overview(path: pathlib.Path) -> Overview:
     # Rows that share a date and a name are orders or customers, not periods.
     if future and (plan.values["combine"] is None or questions):
         lines += _look.roles(plan)
+        future[1:1] = _judged.prices(frame, file)
         questions += future
     else:
         date = plan.values.get("date") if future else None

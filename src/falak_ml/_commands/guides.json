@@ -1062,7 +1062,7 @@
  "option-chains": [
   "Read what option prices expect",
   "Prices of options say how far the market expects a price to move, how much people pay for insurance against a fall, and which quotes must be wrong.",
-  "In Python. What the numbers mean. Limits. Give it an option chain. Option chains. Read an option chain. What do they expect?"
+  "In Python. What the numbers mean. Limits. Give it an option chain. Option chains. Read an option chain. Read what option prices expect. What do they expect?"
  ],
  "optional-models": [
   "Train an XGBoost, LightGBM or PyTorch classifier",
@@ -1408,6 +1408,11 @@
   "Start with an offline forecast",
   "models = { \"balanced\": forecast.pretrained(), \"weekly\": forecast.pretrained(\"weekly\"), \"repeat\": forecast.seasonal(7), } run = forecast.run(\"examples/daily.csv\", models, horizon=7, windows=5) print(run.leaderboard) print(run.future)",
   "Save and update a comparison. Offline projections. offline pretrained models. pretrained\nmodels"
+ ],
+ "price-risk": [
+  "Measure how much a price can lose",
+  "Nobody can tell if a price rises tomorrow. How far it may move can be told much better, because rough days follow rough days. This says how rough a price is now, how much it loses on bad days, and how often that was right before.",
+  "In Python. How it works. Limits. How much could be lost on a bad day?. Measure its risk. Measure the risk of a price. Price risk"
  ],
  "probability": [
   "How likely is an increase?",
