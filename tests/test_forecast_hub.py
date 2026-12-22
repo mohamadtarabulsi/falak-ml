@@ -310,6 +310,17 @@ def test_preset_sizes():
     ]
 
 
+def test_presets_read_series_with_inputs_alone():
+    """Series share a reading only if no inputs explain them."""
+    shared = [
+        _pretrained_presets.model(
+            "best", series, covariates=inputs
+        ).descriptor()["options"]["cross_learning"]
+        for series, inputs in [(2, False), (2, True), (1, False)]
+    ]
+    assert shared == [True, False, False]
+
+
 @pytest.mark.parametrize(
     ("size", "calibration", "windows"), [(40, 0, 5), (12, 0, 4), (50, 18, 5)]
 )

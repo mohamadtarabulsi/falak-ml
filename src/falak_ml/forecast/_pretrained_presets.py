@@ -44,14 +44,17 @@ def model(preset: str, series: int, **options) -> hub.HubModel:
 
     Panels are read in one pass. That beat reading each series alone on
     public data, and averaging both readings doubled the work for no gain.
+    With inputs, each series is read alone. Shared readings raised the error
+    of made-up stores with promotions by a tenth or more.
     A computer with NVIDIA GPUs splits the series over all of them.
     """
     if available() and _on_gpu():
         options = {"devices": "all"} | options
+    alone = series == 1 or options.get("covariates", False)
     return hub.hub_model(
         NAME,
         _checkpoint(preset),
-        cross_learning=series > 1,
+        cross_learning=not alone,
         fast=True,
         **options,
     )
