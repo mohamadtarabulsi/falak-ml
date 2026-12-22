@@ -226,6 +226,9 @@
   of 20 seconds took 52 before and takes 19 now.
 - A series that repeats every week exactly no longer makes the default ridge
   model explode. A past average that hardly moves counts as constant.
+- The leak check compares every match with the newest targets that were out by
+  then. An honest old value or average of a very smooth series no longer counts
+  as a leak.
 
 ## 0.7.0
 

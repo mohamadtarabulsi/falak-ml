@@ -9,7 +9,10 @@ _MOST_SERIES = 50
 _WIDEST = 24
 _BLOCKS = 10
 # Three released targets give the level, slope and bend of a smooth series.
-_NEWEST = 3
+# Five continue two waves added together.
+_NEWEST = (5, 4, 3, 2)
+# Fewest rows per column of the regression that confirms a match.
+_CONFIRMING = 1.5
 # Averages, totals and mixes of the target leave nothing. Real inputs in public
 # forecasting tasks left almost 4% or more.
 _SHARE = 0.03
@@ -35,11 +38,8 @@ def _share(x: np.ndarray, before: np.ndarray, after: np.ndarray) -> float:
     """Returns how much of x stays unknown once later targets are known too.
 
     One means that earlier targets already explain x, as with an honest lag.
-    NaN means that there are too few rows to tell.
     """
     both = np.column_stack([before, after])
-    if len(x) < 2 * both.shape[1]:
-        return np.nan
     usual = _rest(before, x)
     if not np.ptp(x) or usual < 1e-10 * x.var():
         return 1.0
@@ -58,7 +58,7 @@ def _shifted(values: np.ndarray, offset: int) -> np.ndarray:
     return result
 
 
-class _Series:
+class Series:
     """Targets of one series with the time each one was released."""
 
     def __init__(self, y: np.ndarray, released: np.ndarray, season: int):
@@ -75,37 +75,59 @@ class _Series:
         rows = rows[(rows + offset >= 0) & (rows + offset < len(rows))]
         return bool(np.all(known[rows] < self.released[rows + offset]))
 
-    def _newest(self, known: np.ndarray) -> np.ndarray:
-        """Returns the last three targets that were out at each known time."""
+    def _newest(self, known: np.ndarray, size: int) -> np.ndarray:
+        """Returns the newest targets that were out at each known time."""
         # One target can come out long after the ones that follow it.
         released = np.minimum.accumulate(self.released[::-1])[::-1]
         count = np.searchsorted(released, known, side="right")
-        row = count[:, None] - np.arange(1, _NEWEST + 1)
+        row = count[:, None] - np.arange(1, size + 1)
         return np.where(row >= 0, self.y[np.maximum(row, 0)], np.nan)
 
-    def _explain(self, x, known, before, after) -> float:
+    def confirm(self, x, known, before, after) -> float:
+        """Explains x again with the newest released targets in before."""
+        for size in _NEWEST:
+            newest = self._newest(known, size)
+            full = np.isfinite(newest).all(axis=1)
+            old = before[full]
+            # The regression can't handle a column that is there twice.
+            fresh = [
+                column
+                for column in newest[full].T
+                if not (old.T == column).all(axis=1).any()
+            ]
+            both = np.column_stack([old, *fresh])
+            width = both.shape[1] + after.shape[1]
+            if len(both) >= _CONFIRMING * width:
+                return _share(x[full], both, after[full])
+        return np.nan
+
+    def _explain(self, x, known, before, after, seasons=0) -> float:
         """Returns the share of x that later targets leave unexplained.
 
         Any targets close to an old value of a smooth series almost give it.
         So a match must hold with the newest released targets in before too.
+
+        Args:
+            x: Input in each row.
+            known: Time at which each value of x was known.
+            before: Columns that may explain an honest input.
+            after: Targets that came out later.
+            seasons: Columns of before that mark the weekday or season.
+
+        Returns:
+            The share, or NaN if there are too few rows to tell.
         """
+        if len(x) < 2 * (before.shape[1] + after.shape[1]):
+            return np.nan
         share = _share(x, before, after)
-        if np.isnan(share) or share >= _SHARE:
+        if share >= _SHARE:
             return share
-        newest = self._newest(known)
-        full = np.isfinite(newest).all(axis=1)
-        before = before[full]
-        # The regression can't handle a column that is there twice.
-        fresh = [
-            column
-            for column in newest[full].T
-            if not (before.T == column).all(axis=1).any()
-        ]
-        # A short history leaves room for the very newest targets only.
-        room = len(before) // 2 - before.shape[1] - after.shape[1]
-        both = np.column_stack([before, *fresh[: max(room, 0)]])
-        again = _share(x[full], both, after[full])
-        return share if np.isnan(again) else again
+        again = self.confirm(x, known, before, after)
+        if np.isnan(again) and seasons:
+            # A short history has no room for weekdays as well.
+            level = np.column_stack([np.ones(len(x)), before[:, seasons:]])
+            again = self.confirm(x, known, level, after)
+        return again
 
     def window(self, x: np.ndarray, known: np.ndarray, width: int) -> tuple:
         """Explains x by the targets around its date.
@@ -122,7 +144,8 @@ class _Series:
         early = [near[at] for at in offsets if at not in late]
         before = np.column_stack([self.calendar, *early])[full]
         after = np.array([near[at][full] for at in late]).T
-        share = self._explain(x[full], known[full], before, after)
+        seasons = self.calendar.shape[1] - 1
+        share = self._explain(x[full], known[full], before, after, seasons)
         if np.isnan(share) or share >= _SHARE:
             return share, 0
         # The fewest later targets that suffice tell how far x looks ahead.
@@ -167,6 +190,28 @@ class _Series:
         return self._explain(x[rows], known[rows], before, values[block, None])
 
 
+def surprising(series: Series, x, known, ahead: int, most: float) -> bool:
+    """Returns whether an input tells more about a target than the past does.
+
+    A smooth series goes on as before, so an old value of it nearly gives the
+    next ones. The newest released targets then give them as well.
+
+    Args:
+        series: Targets of one series.
+        x: Input in each row.
+        known: Time at which each value of x was known.
+        ahead: Rows from an input to the target that it matches.
+        most: Share of the surprise in a target that may stay unexplained.
+    """
+    row = np.arange(len(x))
+    row = row[(row + ahead > 0) & (row + ahead < len(x))]
+    row = row[known[row] < series.released[row + ahead]]
+    y, last = series.y[row + ahead], series.y[row + ahead - 1]
+    before = np.column_stack([np.ones(len(row)), row, last])
+    share = series.confirm(y, known[row], before, x[row, None])
+    return not share >= most
+
+
 def _closest(matches: abc.Iterable[tuple]) -> tuple:
     """Returns the match that leaves the smallest share unexplained."""
     return min(matches, key=lambda match: np.nan_to_num(match[0], nan=np.inf))
@@ -194,7 +239,7 @@ def _summary(name: str, matches: list[tuple]) -> dict:
     }
 
 
-def _best(series: _Series, x, known, season: int) -> tuple:
+def _best(series: Series, x, known, season: int) -> tuple:
     """Returns the closest match from windows that fit and from blocks."""
     found = [series.blocks(x, known)]
     for width in _widths(season):
@@ -224,8 +269,8 @@ def search(
     detailed, matches = panel.detailed(x), []
     chosen = np.linspace(0, panel.count - 1, _MOST_SERIES).astype(int)
     for code in np.unique(chosen):
-        rows = np.flatnonzero(panel.code == code)
         if detailed[code] and panel.usual[code] > 0:
-            series = _Series(panel.y[rows], panel.released[rows], season)
+            rows = np.flatnonzero(panel.code == code)
+            series = Series(panel.y[rows], panel.released[rows], season)
             matches.append(_best(series, x[rows], known[rows], season))
     return _summary(name, matches)

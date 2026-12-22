@@ -222,6 +222,19 @@ class _Panel:
         return np.nan_to_num(slope)[code] * x
 
 
+def _honest(panel: _Panel, x, known, ahead: int, close: np.ndarray) -> list:
+    """Lists the matching series whose earlier targets say as much as x."""
+    found = []
+    for code in np.flatnonzero(close):
+        rows = np.flatnonzero(panel.code == code)
+        series = _leak_formulas.Series(panel.y[rows], panel.released[rows], 1)
+        if not _leak_formulas.surprising(
+            series, x[rows], known[rows], ahead, _SHARE
+        ):
+            found.append(code)
+    return found
+
+
 def _worst(panel: _Panel, name: str, x, known: np.ndarray, reach: int) -> dict:
     """Finds the date offset at which an input matches the most series."""
     detailed = panel.detailed(x)
@@ -230,8 +243,12 @@ def _worst(panel: _Panel, name: str, x, known: np.ndarray, reach: int) -> dict:
         # Prefer the same date, then the nearest one, when several match.
         for ahead in sorted(range(-reach, reach + 1), key=abs):
             share = score(x, known, ahead)
-            close = share[detailed & (share < _SHARE)]
-            if len(close) > found.get("series", 0):
+            match = detailed & (share < _SHARE)
+            most = found.get("series", 0)
+            if match.sum() > most and score == panel.unexplained:
+                match[_honest(panel, x, known, ahead, match)] = False
+            close = share[match]
+            if len(close) > most:
                 found = {
                     "input": name,
                     "match": "repeats",
