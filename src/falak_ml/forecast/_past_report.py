@@ -197,7 +197,11 @@ def _first_place(rows: pd.DataFrame, best: str, second: str) -> str:
     """Says whether the lead of the best forecaster could be luck."""
     keys = ["item", "place", "issued"]
     first = rows[rows["model"] == best].reset_index(drop=True)
-    other = rows[rows["model"] == second].set_index(keys)["forecast"]
+    other = rows[rows["model"] == second]
+    if not other.duplicated(keys[:2]).any():
+        # The two can look at one target from different distances.
+        keys = keys[:2]
+    other = other.set_index(keys)["forecast"]
     guess = other.reindex(pd.MultiIndex.from_frame(first[keys]))
     found = checks.against(first, pd.Series(guess.to_numpy()))
     if found.status == "better":

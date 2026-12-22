@@ -122,20 +122,19 @@ def bias_share(rows: pd.DataFrame) -> float:
     return summed / total if total > 0 else np.nan
 
 
-def balance(rows: pd.DataFrame, priced: bool = False) -> Line:
+def balance(rows: pd.DataFrame, unit: str) -> Line:
     """Checks whether forecasts are too high or too low on average.
 
     Args:
         rows: Forecasts of one forecaster.
-        priced: Whether errors count in money. Many cheap units can be too
-            high while the few expensive ones are too low.
+        unit: Words for errors in money, or nothing. Many cheap units can be
+            too high while the few expensive ones are too low.
     """
     check = "Neither too high nor too low on average"
     share = bias_share(rows)
     lean = (rows["error"] * rows["weight"]).mean()
     side = "high" if lean > 0 else "low"
-    money = " in money" if priced else ""
-    finding = f"They are too {side} by {amount(abs(lean))}{money} on average"
+    finding = f"They are too {side} by {amount(abs(lean))}{unit} on average"
     if np.isfinite(share):
         finding += f", {abs(share):.1%} of the actual total"
     status = steady(rows, rows["error"] * rows["weight"])["status"]
@@ -320,5 +319,6 @@ def judge(
     if season > 1:
         step = pd.Timedelta(np.median(np.diff(dates)))
         lines.append(beats(guesses["season"], plain.season_ago(season, step)))
-    lines += [balance(rows, past.priced), ranges(rows, past.level), trend(rows)]
+    unit = " in money" if past.priced else ""
+    lines += [balance(rows, unit), ranges(rows, past.level), trend(rows)]
     return [line for line in lines if line is not None]

@@ -45,3 +45,50 @@ def test_guess_without_any_error_has_no_percentage(level):
     assert line["status"] == "fail"
     assert "exactly right on all 11 forecast dates" in line["finding"]
     assert "nan" not in check.report() and "inf" not in check.report()
+
+
+@pytest.mark.parametrize(
+    ("freq", "words"),
+    [
+        ("h", "yesterday"),
+        ("D", "last week"),
+        ("W-MON", "last year"),
+        ("MS", "last year"),
+        ("YS", None),
+    ],
+)
+def test_season_has_its_everyday_name(freq, words):
+    dates = pd.date_range("2024-01-01", periods=60, freq=freq)
+    log = pd.DataFrame({"Date": dates, "Forecast": 9.0, "Actual": range(60)})
+    found = check_forecasts(log).checks["check"]
+    season = [f"Beats repeating {words}"] if words else []
+    beats = found[found.str.startswith("Beats")].tolist()
+    assert beats == [_LAST, *season]
+
+
+def test_forecasters_of_different_days_are_ranked_on_the_same_weeks():
+    weeks = pd.date_range("2025-03-03", periods=20, freq="W-MON")
+    truth = 400 + 10 * np.arange(20.0)
+    parts = [
+        pd.DataFrame(
+            {
+                "Week": weeks,
+                "Model": name,
+                "Made": weeks - pd.Timedelta(days, "D"),
+                "Actual": truth,
+                "Forecast": truth + miss * (-1) ** np.arange(20),
+            }
+        )
+        for name, days, miss in (("System", 3, 5), ("Planner", 0, 3))
+    ]
+    log = pd.concat(parts, ignore_index=True)
+    check = check_forecasts(log)
+    assert check.table["model"].tolist() == ["Planner", "System"]
+    assert check.table["mae"].tolist() == [3, 5]
+    assert "Planner is clearly closer than System" in check.report()
+    text = "usually System 2 weeks and Planner 1 week ahead. A later"
+    assert any(text in note for note in check.notes)
+    # Two versions of one forecaster can't be paired with one of the other.
+    again = log.assign(Made=log["Made"] - pd.Timedelta(14, "D"))
+    with pytest.raises(ValueError, match="no target in common"):
+        check_forecasts(pd.concat([log, again[again["Model"] == "System"]]))

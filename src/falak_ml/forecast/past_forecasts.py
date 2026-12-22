@@ -89,12 +89,37 @@ class ForecastCheck:
         )
 
 
-def _comparable(rows: pd.DataFrame, notes: list[str]) -> pd.DataFrame:
-    """Keeps the targets that every forecaster has a forecast for."""
+def _times(rows: pd.DataFrame, unit: str) -> str:
+    """Says how far ahead each forecaster usually forecasts."""
+    usual = rows.groupby("model", sort=False)["ahead"].median()
+    leads = (
+        f"{model} {_past_words.plural(int(ahead), unit)}"
+        for model, ahead in usual.items()
+    )
+    return _past_words.listed(leads)
+
+
+def _comparable(
+    rows: pd.DataFrame, unit: str, notes: list[str]
+) -> pd.DataFrame:
+    """Keeps the targets that every forecaster has a forecast for.
+
+    Forecasts of one target count as equal if they were made in the same
+    period, or if each forecaster has a single one.
+    """
     count = rows["model"].nunique()
     if count == 1:
         return rows
     shared = rows.groupby(_KEYS)["model"].transform("size") == count
+    alone = ~rows.duplicated(["model", "item", "place"], keep=False)
+    makers = rows[alone].groupby(["item", "place"])["model"].transform("size")
+    loose = makers.reindex(rows.index) == count
+    if loose.sum() > 2 * shared.sum():
+        notes.append(
+            "The forecasters did not forecast at the same time, but usually "
+            f"{_times(rows[loose], unit)} ahead. A later forecast can know more"
+        )
+        shared = loose
     if not shared.any():
         raise ValueError(
             "The forecasters have no target in common, so they can't be "
@@ -152,7 +177,9 @@ def _result(past: _past_rows.Past, price: str | None) -> ForecastCheck:
     if price is not None and not past.priced:
         raise ValueError(f"Some forecasts have no number in {price!r}")
     notes = list(past.notes)
-    past = dataclasses.replace(past, rows=_comparable(past.rows, notes))
+    past = dataclasses.replace(
+        past, rows=_comparable(past.rows, past.calendar.unit, notes)
+    )
     rows = past.rows
     guessed = _guessed(rows)
     table = _board(rows, past.level, guessed)
