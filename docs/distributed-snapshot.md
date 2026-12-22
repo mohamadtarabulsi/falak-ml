@@ -112,6 +112,9 @@ those rows in training. A later `refresh` only trains on its own arrivals.
   path to every worker and the driver. Use trusted, immutable storage
   supporting exclusive file creation and atomic rename. This workflow
   does not implement object-store transactions.
+- If a worker stops while the histories are written, Dask writes its file
+  again on another worker. Training then waits up to a minute for a
+  replacement, so that the trees stay the same.
 - Histories include normalized string IDs, dates, targets, release times,
   requested known features with `known_at`, static attributes, and the
   named weight if used.

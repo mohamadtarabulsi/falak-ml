@@ -14,6 +14,7 @@ import pandas as pd
 
 from falak_ml.forecast import _distributed_history as history
 from falak_ml.forecast import _distributed_partitions as partitions
+from falak_ml.forecast import _distributed_ranks as ranks
 from falak_ml.forecast import _distributed_transforms as targets
 from falak_ml.forecast import _ragged
 from falak_ml.forecast.distributed import (
@@ -71,9 +72,12 @@ def _write(
     """Writes canonical history once, excluding unused input columns."""
     if previous is not None:
         frame = pd.concat([previous, frame], ignore_index=True)
-    with path.open("xb") as stream:
-        frame.to_parquet(stream, engine="pyarrow", index=False)
-    return _digest(path)
+    # Dask runs this again if the worker stops, also after the file is there.
+    pending = path.with_suffix(".tmp")
+    frame.to_parquet(pending, engine="pyarrow", index=False)
+    digest = _digest(pending)
+    pending.replace(path)
+    return digest
 
 
 def _read(path, digest, schema, ids, weight, origin):
@@ -162,11 +166,11 @@ def _prepare(
     data, client, schema, weight, as_of, path, *, count, previous=None
 ):
     """Shuffles once to check complete series before writing any files."""
-    count = count or _workers(client, _dependencies()[0])
+    workers = _workers(client, _dependencies()[0])
+    count = count or workers
     expected = start = None
     if previous is not None:
-        expected = previous._layout.ids
-        start = previous._layout.origin
+        expected, start = previous._layout.ids, previous._layout.origin
     path.mkdir(parents=True, exist_ok=False)
     ids, parts = partitions.partition(data, client, count, expected)
     groups = partitions.groups(ids, count)
@@ -192,8 +196,9 @@ def _prepare(
             for i, (part, old) in enumerate(zip(jobs, prior, strict=True))
         ]
     )
-    frame, _ = layout.read(client, path, digests)
-    return frame, layout, digests
+    # The next fit needs every worker, also one that stopped while it wrote.
+    ranks.restored(client, workers)
+    return layout.read(client, path, digests)[0], layout, digests
 
 
 @dataclasses.dataclass(frozen=True)

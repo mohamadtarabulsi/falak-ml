@@ -3,12 +3,15 @@
 
 import contextlib
 import json
+import os
 import shutil
+import signal
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import _distributed_ranks as ranks
 from falak_ml.forecast import distributed_snapshot as snapshots
 from falak_ml.forecast.distributed import load_distributed
 from falak_ml.forecast.pooled import distributed_model
@@ -250,6 +253,55 @@ def _same_predictions(left, right):
     pd.testing.assert_frame_equal(
         left.predict(future=future), right.predict(future=future)
     )
+
+
+def test_worker_stopped_after_writing(saved, monkeypatch, tmp_path):
+    """Dask writes a file again if its worker stops before it can report."""
+    dask = pytest.importorskip("dask")
+    write = snapshots._write  # pylint: disable=protected-access
+    marker = tmp_path / "stopped"
+
+    def stop(*args, **kwargs):
+        digest = write(*args, **kwargs)
+        with contextlib.suppress(FileExistsError):
+            marker.touch(exist_ok=False)
+            os.kill(os.getpid(), signal.SIGKILL)
+        return digest
+
+    fit = snapshots.fit_distributed_frame
+    workers = []
+
+    def count(frame, model, **kwargs):
+        workers.append(len(model.client.nthreads()))
+        return fit(frame, model, **kwargs)
+
+    monkeypatch.setattr(snapshots, "_write", stop)
+    monkeypatch.setattr(snapshots, "fit_distributed_frame", count)
+    monkeypatch.setattr(ranks, "_RETURN", 600.0)  # For a busy machine.
+    patient = {"distributed.deploy.lost-worker-timeout": "600s"}
+    path = tmp_path / "saved"
+    data = _data()
+    with dask.config.set(patient), _cluster() as client:
+        snapshots.fit_distributed_snapshot(
+            _table(data[data.ds < "2025-02-12"]),
+            _config(client),
+            path=path,
+            sample_weight="weight",
+            known=["promo"],
+            static=["size"],
+            horizon=2,
+            as_of="2025-02-12",
+        )
+        assert marker.exists()
+        assert workers == [2]  # The fit waits for the replacement.
+    assert {item.name for item in path.iterdir()} == {
+        item.name for item in saved[0].iterdir()
+    }
+    with _cluster() as client:
+        fitted = snapshots.load_distributed_snapshot(path, client=client).fitted
+        pd.testing.assert_frame_equal(
+            fitted.predict(future=_future(fitted)), saved[1]
+        )
 
 
 def test_incremental_restart(saved, client, tmp_path):
