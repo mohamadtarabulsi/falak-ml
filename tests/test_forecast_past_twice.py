@@ -119,6 +119,9 @@ def test_corrected_outcome_is_the_one_beside_the_latest_forecast():
     rows = check.rows
     assert (rows["error"] == rows["ahead"]).all()
     assert _told(check, "The actual value of 1 date differs")
+    log["Actual"] += log["Lead"]
+    with pytest.raises(ValueError, match="several actual values for 2024-01"):
+        check_forecasts(log)
 
 
 def test_message_for_several_outcomes_fits_the_tables():

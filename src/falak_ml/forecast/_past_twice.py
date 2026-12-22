@@ -19,6 +19,8 @@ _SHOWN = 5
 _CHANCE = 0.01
 # Rows that weigh as much as the variety of values in how likely copies are.
 _PRIOR = 10
+# Share of the outcomes that can have been corrected later.
+_CORRECTED = 0.2
 _KEYS = ["item", "ds"]
 
 
@@ -152,7 +154,8 @@ def _corrected(table: pd.DataFrame, known: pd.DataFrame, notes: list[str]):
     """Keeps the value of the latest forecast where outcomes were corrected.
 
     Returns:
-        The outcomes, unchanged if forecasts of one moment have different ones.
+        The outcomes, unchanged if forecasts of one moment have different ones
+        or if too many change to be corrections.
     """
     if "made" not in table and "ahead" not in table:
         return known
@@ -162,9 +165,12 @@ def _corrected(table: pd.DataFrame, known: pd.DataFrame, notes: list[str]):
         return known
     known = known.loc[order.sort_values(kind="stable").index]
     old = known.duplicated(_KEYS, keep="last")
-    count = plural(len(known[old].drop_duplicates(_KEYS)), "date")
+    count = len(known[old].drop_duplicates(_KEYS))
+    if count > _CORRECTED * (~old).sum():
+        return known
+    dates = plural(count, "date")
     notes.append(
-        f"The actual value of {count} differs between forecasts made at "
+        f"The actual value of {dates} differs between forecasts made at "
         "different times. Used the one beside the latest forecast"
     )
     return known[~old].sort_index()
