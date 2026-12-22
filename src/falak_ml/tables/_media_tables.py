@@ -43,12 +43,19 @@ class Media:
     unread: pd.DataFrame
     reader: _media_read.Reader | None = None
 
+    def at(self, rows: np.ndarray) -> "Media":
+        """Names unread files by where their rows were before."""
+        unread = self.unread.assign(
+            row=rows[self.unread["row"].to_numpy(dtype=int)]
+        )
+        return dataclasses.replace(self, unread=unread)
+
 
 def folder_of(data) -> pathlib.Path | None:
-    """Returns the folder of a table that comes from a file."""
+    """Returns the folder of a table that comes from a file, if known."""
     if isinstance(data, (str, pathlib.Path)):
         return pathlib.Path(data).parent
-    return None
+    return getattr(data, "attrs", {}).get("folder")
 
 
 def warn_unread(unread: pd.DataFrame, level: int) -> None:

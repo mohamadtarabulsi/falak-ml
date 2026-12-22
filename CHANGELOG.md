@@ -8,6 +8,9 @@
   rows for a test. That series gets [a forecast without a
   test](docs/staggered-predictor.md) and a warning. The error of
   `Predictor.fit_quantiles` now names the short series and `min_history`.
+- Rows without an answer no longer stop [table predictions](docs/tables.md) or
+  count as a class of their own. `TablePredictor.fit` leaves them out and says
+  how many. `falak-ml table` predicts them if there is no `--new`.
 
 ## 0.7.0
 

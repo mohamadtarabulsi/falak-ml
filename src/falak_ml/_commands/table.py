@@ -11,11 +11,15 @@ HELP = "Predict one column of a table from the others"
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     """Describes the options of the command."""
     parser.add_argument(
-        "file", type=pathlib.Path, help="table with known answers, as CSV"
+        "file",
+        type=pathlib.Path,
+        help="table with known answers. Blank ones are filled in",
     )
     parser.add_argument("--target", required=True, help="column to predict")
     parser.add_argument(
-        "--new", type=pathlib.Path, help="table whose answers are unknown"
+        "--new",
+        type=pathlib.Path,
+        help="another table whose answers are unknown, instead of the blanks",
     )
     parser.add_argument(
         "--quality",
@@ -37,7 +41,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _predictions(model, path: pathlib.Path, target: str, rows):
+def _predictions(model, path, target: str, rows):
     """Adds the answers to new rows, with chances or a low and high value."""
     if "accuracy" in model.leaderboard():
         rows[target] = model.predict(path).to_numpy()
@@ -52,6 +56,24 @@ def _predictions(model, path: pathlib.Path, target: str, rows):
     return rows
 
 
+def _open_rows(frame, target: str, folder: pathlib.Path):
+    """Returns the rows of a table that lack an answer."""
+    answers = importlib.import_module("falak_ml.tables._answers")
+    known = answers.given(frame[target])
+    rows = frame.drop(index=frame.index[known]).reset_index(drop=True)
+    rows.attrs["folder"] = folder  # Photos are named from the table's folder.
+    return rows
+
+
+def _fit(model, args: argparse.Namespace) -> None:
+    """Trains without a warning about the rows that are predicted next."""
+    warnings = importlib.import_module("warnings")
+    with warnings.catch_warnings():
+        if args.new is None:
+            warnings.filterwarnings("ignore", message=".*without an answer")
+        model.fit(args.file, preset=args.quality)
+
+
 def execute(args: argparse.Namespace) -> None:
     """Trains, prints the report and writes the results to a new folder."""
     folder = args.output or args.file.with_name(f"{args.file.stem}-table")
@@ -64,13 +86,16 @@ def execute(args: argparse.Namespace) -> None:
     new = data.read_data(args.new) if args.new else None
     frame = data.read_data(args.file)
     target = roles.by_name(frame, args.target)
+    # Without another table, the rows without an answer are the new ones.
+    if new is None:
+        new = _open_rows(frame, target, args.file.parent)
     model = tables.TablePredictor(
         target,
         group=args.group and roles.by_name(frame, args.group),
         time=args.time and roles.by_name(frame, args.time),
         media=tables.MediaSettings(cache=args.cache),
     )
-    model.fit(args.file, preset=args.quality)
+    _fit(model, args)
     report = model.report()
     folder.mkdir(parents=True)
     (folder / "report.txt").write_text(report + "\n", encoding="utf-8")
@@ -81,7 +106,8 @@ def execute(args: argparse.Namespace) -> None:
     if not model.unread_files().empty:
         model.unread_files().to_csv(folder / "unread_files.csv", index=False)
     print(report)
-    if new is not None:
-        rows = _predictions(model, args.new, target, new)
+    if len(new):
+        rows = _predictions(model, args.new or new, target, new.copy())
         rows.to_csv(folder / "predictions.csv", index=False)
+        print(f"\nPredicted {target} in {len(rows):,} rows: predictions.csv")
     print(f"\nResults are in {folder}")
