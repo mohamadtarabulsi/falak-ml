@@ -117,7 +117,7 @@ def test_raw_gaps(tmp_path, batches, options) -> None:
     for context, labels in batches:
         assert labels.isfinite().any(dim=1).all()
         assert np.isin(context[context.isfinite()].numpy(), known).all()
-        levels |= {int(np.log10(row.nanmean())) for row in context}
+        levels |= {int(np.log10(row.nanmean().item())) for row in context}
     assert levels == {0, 1, 2}
 
 

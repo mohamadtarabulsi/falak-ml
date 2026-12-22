@@ -172,7 +172,10 @@ def prepare(
     limits = _Gaps(freq, 2 * len(source), known)
     rows = _short_gaps.complete(source[past], limits)
     missing = rows.pop(FILLED).to_numpy()
-    plan = panel.prepare(pd.concat([rows, source[~past]]), **options)
+    # Pandas warns about joining an empty table, or blanks of another type.
+    if not past.all():
+        rows = pd.concat([rows, source[~past].assign(y=np.nan)])
+    plan = panel.prepare(rows, **options)
     marks = plan.frame[["unique_id", "ds"]].assign(**{FILLED: missing})
     fields = {f.name: getattr(plan, f.name) for f in dataclasses.fields(plan)}
     return _Uneven(**fields, marks=marks, joint=joint)

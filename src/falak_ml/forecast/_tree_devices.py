@@ -34,6 +34,10 @@ _BUILDS = {
 }
 
 
+# Words in the messages of the libraries. CatBoost has its own on macOS.
+_SIGNS = ("cuda", "opencl", "gpu support", "task type [gpu]")
+
+
 class GPUError(RuntimeError):
     """A tree library cannot use the GPU that it was asked to use."""
 
@@ -184,7 +188,7 @@ def explained(engine: str) -> abc.Iterator[None]:
         yield
     except Exception as error:
         text = str(error).lower()
-        if any(sign in text for sign in ("cuda", "opencl", "gpu support")):
+        if any(sign in text for sign in _SIGNS):
             raise GPUError(
                 f"{_no_support(engine)} Its message was: {error}"
             ) from error

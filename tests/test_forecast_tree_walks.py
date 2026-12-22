@@ -137,8 +137,14 @@ def test_same_bits_as_a_slow_walk(engine, leaves):
     np.testing.assert_array_equal(
         forest.predict(np.tile(probes, (copies, 1))), np.tile(expected, copies)
     )
-    small = leaves <= 64 or engine == "hist_gradient_boosting"
-    way = _tree_walks.Masks if small else _tree_walks.Steps
+    # Versions of a library grow trees of other sizes, so count the leaves.
+    roots = forest._walk._trees[1]
+    ends = np.append(roots[1:], len(forest.nodes))
+    most = max(
+        np.count_nonzero(forest.nodes[start:end, 0] < 0)
+        for start, end in zip(roots, ends, strict=True)
+    )
+    way = _tree_walks.Masks if most <= 64 else _tree_walks.Steps
     assert isinstance(forest._walk._way, way)
 
 

@@ -105,7 +105,8 @@ def test_training_table_is_freed_before_the_estimator(monkeypatch, fitted):
     original = _pooled.Batch.fit
 
     def fit(batch, estimator, **options):
-        tables = [x for x in gc.get_objects() if isinstance(x, pl.DataFrame)]
+        # Unlike type, isinstance runs code of objects such as PyTorch's.
+        tables = [x for x in gc.get_objects() if type(x) is pl.DataFrame]
         rows = [x for x in tables if {"y", "release", "lag1"} <= {*x.columns}]
         alive.append(bool(rows))
         return original(batch, estimator, **options)

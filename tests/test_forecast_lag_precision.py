@@ -45,9 +45,10 @@ def test_ewm_precision(alpha):
     expected = expected.to_numpy().T
     np.testing.assert_allclose(actual[:3, 1:], expected[:3], rtol=1e-14, atol=0)
     # Where values cancel, processors that round a product and a sum once, such
-    # as Apple's, keep other last digits. Allow one rounding for each step.
+    # as Apple's, keep other last digits. Allow for the steps that still count.
     scale = pd.DataFrame(np.abs(values).T).ewm(alpha=alpha, adjust=False).mean()
-    allowed = size * np.finfo(float).eps * scale.to_numpy().T
+    steps = min(size, 8 / alpha)
+    allowed = steps * np.finfo(float).eps * scale.to_numpy().T
     assert (np.abs(actual[:, 1:] - expected) <= allowed).all()
 
 
