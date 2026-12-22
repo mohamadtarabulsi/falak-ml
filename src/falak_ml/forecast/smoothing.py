@@ -47,6 +47,8 @@ _FORMS = {
 
 # Settings that are newer than 0.6.0, with what models did before.
 _ADDED = {
+    "auto_ces": {"legacy": True},
+    "auto_ces_samples": {"legacy": True},
     "auto_ets": {"forms": "all", "max_history": None, "legacy": True},
     "auto_ets_samples": {"forms": "all", "max_history": None, "legacy": True},
     "auto_theta": {"max_history": None, "legacy": True},
@@ -78,18 +80,37 @@ def _local(method: abc.Callable) -> Forecaster:
     return forecast
 
 
+def _minimize(
+    objective: abc.Callable, initial: list[float], bounds: list, simplex: bool
+) -> np.ndarray:
+    """Follows the slope, or moves a simplex where the slope misleads."""
+    if simplex:
+        # More steps would only fit the history a little better.
+        limits = {"maxfev": 40 * len(initial), "xatol": 1e-3, "fatol": 1e-3}
+    else:
+        limits = {"maxiter": 120}
+    return optimize.minimize(
+        objective,
+        initial,
+        method="Nelder-Mead" if simplex else "L-BFGS-B",
+        bounds=bounds,
+        options=limits,
+    ).x
+
+
 def _search(
     values: list[float],
     horizon: int,
     candidates: abc.Iterable,
     skip: int,
     widest: float,
+    simplex: bool = False,
 ) -> tuple | None:
     """Returns the rollout, coefficients and path with the best criterion.
 
     A model whose relative errors have a standard deviation above widest only
     wins if there is no other. A fourth item of a candidate, a function of its
-    coefficients, adds to its criterion.
+    coefficients and the number of errors, adds to its criterion.
     """
     best, selected = (True, math.inf), None
     size = len(values) - skip
@@ -104,19 +125,13 @@ def _search(
             try:
                 loss, adjustment, _ = rollout(values, params.tolist(), 0, skip)
                 score = size * math.log(max(loss / size, 1e-20)) + adjustment
-                score += sum(cost(params) for cost in extra)
+                score += sum(cost(params, size) for cost in extra)
             except (ArithmeticError, ValueError):
                 return _INVALID
             return score if math.isfinite(score) else _INVALID
 
-        result = optimize.minimize(
-            objective,
-            initial,
-            method="L-BFGS-B",
-            bounds=bounds,
-            options={"maxiter": 120},
-        )
-        for params in (np.asarray(initial), result.x):
+        found = _minimize(objective, initial, bounds, simplex)
+        for params in (np.asarray(initial), found):
             score = objective(params) + penalty
             if score >= _INVALID:
                 continue
@@ -155,11 +170,12 @@ def _fit(
     *,
     draw: abc.Callable | None = None,
     average: bool = False,
+    simplex: bool = False,
 ) -> np.ndarray:
     """Compares conditional likelihoods with a small-sample penalty.
 
-    With average, ETS candidates start from the averages of all cycles. If
-    none of them fits, they start from the first cycle.
+    With average, candidates start from the averages of all cycles. If none of
+    them fits, they start from the first cycle.
     """
     scale = max(abs(series.min()), abs(series.max())) or 1.0
     values = (series / scale).tolist()
@@ -174,9 +190,9 @@ def _fit(
             (functools.partial(update, start=start), *settings)
             for update, *settings in candidates
         )
-        selected = _search(values, horizon, averaged, skip, _WIDEST) or _search(
-            values, horizon, _slower(candidates), skip, _WIDEST
-        )
+        selected = _search(
+            values, horizon, averaged, skip, _WIDEST, simplex
+        ) or _search(values, horizon, _slower(candidates), skip, _WIDEST)
     else:
         plain = (candidate[:3] for candidate in candidates)
         selected = _search(values, horizon, plain, skip, math.inf)
@@ -284,8 +300,8 @@ def auto_ets(
 def upgrade(descriptor: dict) -> dict:
     """Adds the settings that models saved by 0.6.0 do not have yet.
 
-    ETS models started from the first cycle. Automatic ones compared all
-    forms, and all models read all rows.
+    ETS and CES models started from the first cycle. Automatic ETS models
+    compared all forms, and all models read all rows.
     Theta models left the ends of the history out of the season.
     Fourier models looked for a cycle only on grids with a step of one.
     """
@@ -339,12 +355,22 @@ def _ets_fit(
     return fit
 
 
-def auto_ces(*, period: int = 1) -> Forecaster:
-    """Selects nonseasonal, simple, partial or full complex smoothing."""
-    return _local(_ces_fit(period))
+def auto_ces(*, period: int = 1, legacy: bool = False) -> Forecaster:
+    """Selects nonseasonal, simple, partial or full complex smoothing.
+
+    Args:
+        period: Cycle length. One disables seasonal models.
+        legacy: Whether to estimate as version 0.7.0 did, with the states of
+            the first cycle and no limit on the trend. Models saved by 0.7.0
+            open with True.
+
+    Returns:
+        A callable for predict, run and backtest.
+    """
+    return _local(_ces_fit(period, legacy))
 
 
-def _ces_fit(period: int) -> abc.Callable:
+def _ces_fit(period: int, legacy: bool) -> abc.Callable:
     """Builds the shared automatic complex smoothing fitter."""
     period = _validation.positive(period, "period")
 
@@ -359,6 +385,8 @@ def _ces_fit(period: int) -> abc.Callable:
             (_innovations.complex_candidate(k, period) for k in kinds),
             period if len(kinds) > 1 else 1,
             draw=draw,
+            average=not legacy,
+            simplex=not legacy,
         )
 
     return fit

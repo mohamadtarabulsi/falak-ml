@@ -229,6 +229,12 @@
 - `auto_ets` picks a structure with multiplicative errors only if they stay
   below a quarter of the forecast. Values near zero at night no longer spoil the
   day.
+- `auto_ces` and `auto_ces_samples` start from averaged seasons, search more
+  steadily and no longer drift away on long histories. The error falls by 7 to
+  15% on half-hourly electricity demand, by up to a third on hourly data, by
+  1 to 4% on yearly to monthly data and changes by at most 2% on daily data.
+  Models saved by 0.7.0 forecast as
+  before. Pass `legacy=True` for the old way.
 - `ets` tries again with slower changes when a multiplicative structure reaches
   zero, instead of stopping the run.
 - `time_limit` in `Predictor.fit` and `tune_predictor` now covers the whole fit.

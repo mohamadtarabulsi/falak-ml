@@ -229,22 +229,31 @@ Seasonal candidates require two complete cycles.
   a shared level plus additive seasonality, and a pair of interacting
   complex states for level and season.
 
-For a cycle of 48 or more steps also try AutoCES in
-[StatsForecast](statsforecast-models.md) with
-`forecast.statsforecast_model(AutoCES(season_length=52))`. Its mean absolute
-scaled error is 0.41 against 0.44 for `auto_ces` on 60 random weekly series of
-the M4 competition, and 1.10 against 1.31 on half-hourly electricity demand.
-With shorter cycles `auto_ces` is as good or better, on 240 quarterly, 240
-monthly, 120 daily and 80 hourly series.
+StatsForecast has an [AutoCES](statsforecast-models.md) of its own. The table
+shows the mean absolute scaled error of both on random series of the M4
+competition and on 24 days of demand in five Australian states. The settings of
+`auto_ces` were chosen on other series and days. Lower is better.
+
+| Data | `auto_ces` | `AutoCES` |
+| --- | ---: | ---: |
+| 1,500 yearly, 20 values each | 2.79 | 2.79 |
+| 1,000 quarterly, 60 values | 1.11 | 1.14 |
+| 600 monthly, 120 values | 0.89 | 0.91 |
+| 146 weekly, 260 values, yearly cycle | 0.39 | 0.45 |
+| 300 daily, 300 values | 1.03 | 1.05 |
+| 207 hourly, 700 values | 1.13 | 1.12 |
+| Half-hourly demand, 1,344 values | 1.07 | 1.08 |
 
 The optimizer minimizes conditional Gaussian deviance. For multiplicative
 errors it uses relative innovations and accounts for changing scale in the
 likelihood. Every candidate skips the first seasonal cycle when scoring, or
 the first observation without seasonal candidates. The selection
 penalty is `2kn / max(1, n - k - 1)`, where `n` counts scored observations
-and `k` counts estimated coefficients plus the innovation variance. ETS models
-add two points for each averaged season and eight times the rate at which the
-trend changes.
+and `k` counts estimated coefficients plus the innovation variance. ETS and
+CES models add two points for each averaged season. ETS models also add
+eight times the rate at which the trend changes. CES models add `2n` times the
+distance of their second coefficient from one, where the forecast stops
+drifting, and leave out coefficients that never forget an old error.
 
 ### How many ETS structures to compare
 
@@ -277,7 +286,8 @@ of three lines, through all values, the first fifth and the last fifth. A fifth
 means at least two cycles and ten values. If one line rises and another falls,
 the trend starts flat. It then takes at least one cycle to adapt. So the morning
 rise of hourly data isn't taken for growth.
-`auto_ces` starts from the first cycle alone.
+`auto_ces` starts its seasons from the same averages. Without a season it runs
+through the history forward and backward to find its first states.
 
 A trend that changes fast fits a short series well, and then repeats its last
 steps forever. So a trend has to improve the fit more, the faster it changes.
@@ -301,7 +311,7 @@ changes. So one unusual series rarely stops a run. A structure that doesn't suit
 a series can still forecast badly, for example after the level drops to a tenth.
 Compare it with others in a [backtest](evaluation.md) first.
 
-Version 0.7.0 started ETS models from the first cycle too. Models saved by it
+Version 0.7.0 started these models from the first cycle. Models saved by it
 keep doing so and forecast the same. Pass `legacy=True` to do it in a new model.
 
 ## Nonparametric forecasts

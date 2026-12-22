@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """State recursions for conditional exponential smoothing."""
 
+import functools
 import itertools
 import math
 
@@ -11,6 +12,8 @@ _LOWEST = 0.01
 # What a trend rate of one adds to the criterion. A fast rate fits a short
 # series well and then extends its last steps far into the future.
 _TREND_COST = 8
+# The same for complex models, per observation. Their trend never flattens.
+_DRIFT_COST = 2
 
 
 def _positive(states, floor):
@@ -107,7 +110,8 @@ def ets_candidate(code: str, period: int, damped: bool) -> tuple:
 
     Returns:
         The rollout, the first coefficients, their bounds and what to add to
-        the criterion when start is passed, as a function of the coefficients.
+        the criterion when start is passed, as a function of the coefficients
+        and the number of errors.
     """
     error, trend, season = code
     width = period if season != "N" else 1
@@ -117,8 +121,9 @@ def ets_candidate(code: str, period: int, damped: bool) -> tuple:
         initial.append(0.94)
         bounds.append((0.8, 0.9999))
 
-    def cost(params):
+    def cost(params, size):
         """Counts the averaged seasons as estimates and slows the trend."""
+        del size
         rate = params[1] if trend != "N" else 0.0
         return 2 * (width - 1) + _TREND_COST * rate
 
@@ -181,8 +186,59 @@ def ets_candidate(code: str, period: int, damped: bool) -> tuple:
     return rollout, initial, bounds, cost
 
 
+def _memory(first, second):
+    """Returns the share of an old error that a complex state still keeps."""
+    matrix = (
+        (1 - first + second, second - 1),
+        (1 - first - second, 1 - first),
+    )
+    return max(abs(np.linalg.eigvals(matrix)))
+
+
+def _complex_cost(kind, width, params, size):
+    """Counts averaged seasons, slows a drift and rejects endless memory."""
+    pairs = [params[:2], params[2:]] if kind == "full" else [params[:2]]
+    if any(_memory(*pair) >= 1 for pair in pairs):
+        return math.inf
+    return 2 * (width - 1) + _DRIFT_COST * size * abs(params[1] - 1)
+
+
+def _advance(state, first, second, error):
+    """Updates the observed and latent components simultaneously."""
+    level, potential = state
+    return (
+        level - (1 - second) * potential + (first - second) * error,
+        level + (1 - first) * potential + (first + second) * error,
+    )
+
+
+def _complex_start(kind, width, values, params, start):
+    """Sets the shared state and those of the seasons."""
+    rate = params[0]
+    if start is None:
+        mean = sum(values[:width]) / width
+        levels = values[:width]
+    else:
+        mean, _, effects = start("N", "N" if kind == "none" else "A")
+        levels = [mean + effect for effect in effects]
+    if kind == "simple":
+        return None, [(level, level / rate) for level in levels]
+    state = (mean, mean / rate)
+    if kind == "none" and start is not None:
+        for value in itertools.chain(values, reversed(values)):
+            state = _advance(state, *params, value - state[0])
+    return state, [(level - mean, 0.0) for level in levels]
+
+
 def complex_candidate(kind: str, period: int) -> tuple:
-    """Constructs the level and potential states of complex smoothing."""
+    """Constructs the level and potential states of complex smoothing.
+
+    Pass start as for ets_candidate to begin with averaged seasons. A model
+    without a season then runs forward and backward once to find its states.
+
+    Returns:
+        The same four items as ets_candidate.
+    """
     initial = [1.3, 1.0]
     bounds = [(0.01, 1.99), (0.01, 1.99)]
     if kind == "full":
@@ -192,23 +248,11 @@ def complex_candidate(kind: str, period: int) -> tuple:
         initial.append(0.2)
         bounds.append((0.0, 1.0))
 
-    def advance(state, first, second, error):
-        """Updates the observed and latent components simultaneously."""
-        level, potential = state
-        return (
-            level - (1 - second) * potential + (first - second) * error,
-            level + (1 - first) * potential + (first + second) * error,
-        )
+    width = period if kind != "none" else 1
 
-    def rollout(values, params, horizon, skip=0, *, draw=None):
+    def rollout(values, params, horizon, skip=0, *, draw=None, start=None):
         """Evolves a single complex state or a seasonal ring of states."""
-        width = period if kind != "none" else 1
-        mean = sum(values[:width]) / width
-        state = (mean, mean / params[0])
-        if kind == "simple":
-            phases = [(value, value / params[0]) for value in values[:width]]
-        else:
-            phases = [(value - mean, 0.0) for value in values[:width]]
+        state, phases = _complex_start(kind, width, values, params, start)
         loss = 0.0
         future = []
         residuals = []
@@ -231,13 +275,14 @@ def complex_candidate(kind: str, period: int) -> tuple:
                     error = shocks[index - len(values)]
                 future.append(expected + error)
             if kind == "simple":
-                phases[slot] = advance(phase, params[0], params[1], error)
+                phases[slot] = _advance(phase, params[0], params[1], error)
             else:
-                state = advance(state, params[0], params[1], error)
+                state = _advance(state, params[0], params[1], error)
                 if kind == "full":
-                    phases[slot] = advance(phase, params[2], params[3], error)
+                    phases[slot] = _advance(phase, params[2], params[3], error)
                 elif kind == "partial":
                     phases[slot] = (phase[0] + params[2] * error, 0.0)
         return loss, 0.0, future
 
-    return rollout, initial, bounds
+    cost = functools.partial(_complex_cost, kind, width)
+    return rollout, initial, bounds, cost

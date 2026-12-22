@@ -70,7 +70,7 @@ def test_known_innovations():
 
 def test_complex_states():
     """The second latent coordinate affects the next complex prediction."""
-    rollout, _, _ = _innovations.complex_candidate("none", 1)
+    rollout = _innovations.complex_candidate("none", 1)[0]
     loss, _, points = rollout([0, 2], [1.5, 0.75], 2)
     assert loss == 4
     assert points == [1.5, 0.375]

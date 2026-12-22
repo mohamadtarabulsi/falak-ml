@@ -216,7 +216,7 @@ def test_costs_of_averages_and_trends():
     """Averaged seasons count as estimates, and a fast trend costs more."""
     params = np.array([0.4, 0.5, 0.1])
     costs = {
-        code: _innovations.ets_candidate(code, 4, False)[3](params)
+        code: _innovations.ets_candidate(code, 4, False)[3](params, 50)
         for code in ("ANN", "AAN", "ANA", "AAA")
     }
     assert costs == {"ANN": 0, "AAN": 4, "ANA": 6, "AAA": 10}
@@ -245,6 +245,59 @@ def test_weekday_noise_is_no_season():
     assert sum(width < 0.5 for width in chosen) >= 15
 
 
+def _filter(values, state, first, second):
+    """Applies the published equations of one complex state to each value."""
+    level, potential = state
+    for value in values:
+        error = value - level
+        level, potential = (
+            level - (1 - second) * potential + (first - second) * error,
+            level + (1 - first) * potential + (first + second) * error,
+        )
+    return level, potential
+
+
+def test_complex_state_starts_from_both_ends():
+    """One pass to the end and one back give the states before the start."""
+    values = [3.0, 4.0, 6.0, 5.0, 8.0]
+    first, second = 1.2, 0.9
+    rollout = _innovations.complex_candidate("none", 1)[0]
+    start = lambda *_: (3.0, 0.0, [0.0])  # pylint: disable=C3001
+    _, _, points = rollout(values, [first, second], 1, start=start)
+    state = _filter(values, (3.0, 3.0 / first), first, second)
+    state = _filter(values[::-1], state, first, second)
+    state = _filter(values, state, first, second)
+    assert points == pytest.approx([state[0]])
+
+
+def test_costs_of_complex_models():
+    """Drift costs more in a long history, and no state may last forever."""
+    costs = {
+        kind: _innovations.complex_candidate(kind, 7)[3]
+        for kind in ("none", "simple", "partial", "full")
+    }
+    steady, drifting = [1.3, 1.0, 1.3, 1.0], [1.3, 0.9, 1.3, 1.0]
+    for kind, seasons in (("none", 0), ("simple", 12), ("partial", 12)):
+        assert costs[kind](steady, 100) == seasons
+        assert costs[kind](drifting, 100) == pytest.approx(seasons + 20)
+    assert costs["full"](steady, 100) == 12
+    # Errors of a pure level with a rate of 2.5 grow by half at each step.
+    assert costs["none"]([2.5, 1.0], 100) == np.inf
+    assert costs["full"]([1.3, 1.0, 2.5, 1.0], 100) == np.inf
+    assert costs["partial"]([1.3, 1.0, 2.5], 100) == 12
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_complex_cycle_does_not_drift(seed):
+    """Five days ahead, hourly forecasts stay near the known daily cycle."""
+    hours = np.arange(24 * 25)
+    clean = 100 + 30 * np.sin(2 * np.pi * hours / 24)
+    noise = np.random.default_rng(seed).normal(0, 3, hours.size)
+    values = (clean + noise)[: 24 * 20]
+    result = _future(forecast.auto_ces(period=24), values, 120)
+    assert np.abs(result - clean[24 * 20 :]).max() < 6
+
+
 def test_steep_start_still_fits():
     """A line that starts below zero is no first level for growth in percent."""
     values = np.r_[np.ones(8), 50.0 * np.arange(1, 23)]
@@ -267,6 +320,10 @@ _SAVED = [
     (
         {"name": "auto_ets", "parameters": {"period": 4}},
         [17.055871, 11.054896, 13.99063, 21.119963],
+    ),
+    (
+        {"name": "auto_ces", "parameters": {"period": 4}},
+        [18.395435, 11.15446, 13.939889, 23.574196],
     ),
 ]
 
@@ -323,6 +380,7 @@ def test_saving_keeps_the_choice(legacy):
     for model in (
         forecast.ets("AAA", period=4, legacy=legacy),
         forecast.auto_ets(period=4, legacy=legacy),
+        forecast.auto_ces(period=4, legacy=legacy),
     ):
         saved = _local_recipes.encode(model)
         assert saved["parameters"]["legacy"] is legacy
