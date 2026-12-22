@@ -44,7 +44,53 @@ print(forecast.scores(rows)[["model", "mae", "rmse"]].round(2))
   on them first. Both use one worker by default. To search over ARMA errors
   and the Box-Cox transform, omit the two `False` settings in the example.
 
-These builders produce point forecasts. For uncertainty bands, use
-[calibration errors from earlier windows](asymmetric.md). To run without
-the additional packages, see Falak's [decomposable model](decomposable.md)
-and [harmonic regression](harmonic.md).
+## Start with the fast TBATS
+
+`forecast.tbats` calls the tbats package, which searches slowly.
+[StatsForecast](statsforecast-models.md) has its own version with a similar
+error. On monthly, daily and hourly test series, `forecast.tbats` took 20 to
+80 times as long. If every period is a whole number, start with AutoTBATS
+from the `statsforecast` extra:
+
+```python
+from statsforecast.models import AutoTBATS
+
+fast = AutoTBATS(season_length=7, use_arma_errors=False, use_boxcox=False)
+rows = forecast.backtest(
+    "examples/daily.csv",
+    {"AutoTBATS": forecast.statsforecast_model(fast), "TBATS": models["TBATS"]},
+    horizon=7,
+    windows=2,
+)
+print(forecast.scores(rows)[["model", "mae", "rmse"]].round(2))
+#        model   mae  rmse
+# 0  AutoTBATS  3.51  4.29
+# 1      TBATS  3.56  4.36
+```
+
+Use `forecast.tbats` for periods such as 365.25, which StatsForecast
+rejects, and `forecast.bats` for the model without trigonometric terms.
+Without the two `False` settings, one series of 186 days took 23 seconds in
+`forecast.tbats` and 1.5 in AutoTBATS. `forecast.bats` can take minutes.
+
+## Get ranges, use more inputs, handle uneven dates
+
+The builders on this page return one number per date.
+
+- **Ranges from Prophet.** [`prophet_samples`](prophet-samples.md) returns
+  paths or quantiles. On four public datasets its 80% ranges held only 47% to
+  81% of the outcomes, so check them on past windows before you rely on them.
+- **Ranges from TBATS.** Use
+  [`statsforecast_quantiles`](statsforecast-models.md#check-interval-coverage)
+  with `AutoTBATS`, or
+  [calibrate any model on earlier windows](asymmetric.md).
+- **Promotion patterns and settings per input.** See
+  [Prophet terms](prophet-terms.md).
+- **Prices or promotions for a model without inputs.** See
+  [adjust_covariates](covariate-adjustment.md).
+- **Series that end on different dates.** Use
+  [`run_independent`](independent.md).
+- **Missing days.** Use [`Predictor(max_gap=...)`](calendar-gaps.md).
+
+To run without the additional packages, see Falak's
+[decomposable model](decomposable.md) and [harmonic regression](harmonic.md).

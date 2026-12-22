@@ -106,6 +106,10 @@
   inputs.
 - Two Prophet errors now say what to do: how to write a custom cycle, and which
   column logistic growth needs.
+- The guide to Prophet, BATS and TBATS now points to the much faster AutoTBATS
+  from StatsForecast and to the pages about ranges, inputs, uneven dates and
+  missing days. The promotion example in the StatsForecast guide runs as
+  written.
 
 ## 0.7.0
 
