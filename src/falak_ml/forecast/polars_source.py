@@ -95,8 +95,9 @@ def _table(
             )
     try:
         # Arrow alone drops the nanoseconds of timestamps in object columns.
-        # The copy keeps the model apart from later edits to the table.
-        return to_polars(frame.infer_objects())
+        # The copy keeps the model apart from later edits to the table. From
+        # pandas 3 on, infer_objects shares the memory.
+        return to_polars(frame.infer_objects().copy())
     except (TypeError, ValueError) as error:
         reason = ". ".join(str(part).rstrip(".") for part in error.args)
         raise ValueError(

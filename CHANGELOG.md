@@ -199,6 +199,8 @@
   A model saved with pandas 2 opens with pandas 3. If a file from pandas 3 can't
   be opened with pandas 2, the error names the versions that open it. The extras
   `statsforecast`, `toto` and `spark` still install pandas 2.
+- With pandas 3, editing a table after `fit_polars` no longer changes the
+  forecasts of the model.
 
 ## 0.7.0
 

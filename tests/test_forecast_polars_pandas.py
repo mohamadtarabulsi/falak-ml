@@ -124,7 +124,7 @@ def test_table_and_model_stay_apart():
     options = {"horizon": 3, "freq": 1, "lags": (1,)}
     prepared = forecast.preprocess_polars(frame, **options)
     pd.testing.assert_frame_equal(frame, before)
-    frame["y"].to_numpy()[:] = np.arange(30.0) ** 2
+    frame.iloc[:, 1] = np.arange(30.0) ** 2
     expected = forecast.fit_polars(before, **options).predict()
     assert prepared.fit().predict().equals(expected)
 
@@ -140,7 +140,7 @@ def test_labelled_model_stays_apart():
             frame, horizon=1, lags=(1, 2), **options
         )
         if level is not None:
-            frame["y"].to_numpy()[:] = level
+            frame.iloc[:, 1] = level
         results.append(fitted.update(rows[-1:]).predict())
     assert results[1].equals(results[0])
 
