@@ -159,6 +159,7 @@ def mixed(table: pd.DataFrame, freq: str | int) -> list[str]:
         name
         for name in others
         if not pd.api.types.is_numeric_dtype(table[name])
+        and not text.looks_numeric(table[name])
     ]
     if not names or integers(table["ds"]):
         return names

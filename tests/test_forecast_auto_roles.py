@@ -7,6 +7,7 @@ import pytest
 
 from falak_ml import forecast
 from falak_ml.forecast import _auto_plan
+from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles as roles
 
 
@@ -165,6 +166,22 @@ def test_columns_without_entries_are_no_target():
     frame = _table(Left=None, Right="", Unit=np.nan)
     frame = frame.drop(columns="Unit Price").rename(columns={"Units Sold": "a"})
     assert roles.find(frame).target == "a"
+
+
+def test_only_labels_are_reported_when_orders_are_combined():
+    """A price that differs between orders is a number in every format."""
+    days = pd.date_range("2026-01-01", periods=20)
+    frame = pd.DataFrame(
+        {
+            "Date": np.repeat(days, 2),
+            "Units": range(40),
+            "Price": np.arange(40) / 8,
+            "Shop": ["a", "b"] * 20,
+        }
+    )
+    for table in (frame, frame.astype(object), frame.astype(str)):
+        table = _auto_table.shape(table, "Date", "Units", [])[0]
+        assert _auto_table.mixed(table, "D") == ["Shop"]
 
 
 def _shop(days=100, ahead=7):
