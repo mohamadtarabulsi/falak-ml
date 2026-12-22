@@ -23,6 +23,7 @@ from a checkout, install extras from the same checkout, for example
 | --- | --- | --- |
 | Forecast a spreadsheet with one command | [Let Falak choose everything](auto.md) | [Decide everything yourself](advanced.md) |
 | Find out whether my data can be forecast | [Judge it before training](can-it-be-predicted.md) | [Fit a predictor](predictor.md) |
+| Ask Claude or ChatGPT for a forecast | [Connect Falak](assistant.md) | [Read the report](auto.md#read-the-report) |
 | Predict next week's sales | [Fit a predictor](predictor.md) | [Save, refit and update](predictor-refit.md) |
 | Fix a messy file | [Clean it and read what changed](cleaning.md) | [Fit a predictor](predictor.md) |
 | Decide what to order today | [Plan orders from a forecast](order-plan.md) | [Tell an empty shelf from no demand](out-of-stock.md) |
@@ -64,7 +65,7 @@ from a checkout, install extras from the same checkout, for example
 ## Explain, deploy and monitor
 
 - **Diagnostics** · [Trust report](trust-report.md) · [Feature importance](predictor-importance.md) · [Historical SHAP values](historical-shap.md) · [Attention weights](tft.md) · [Detect anomalies](anomalies.md) · [Find groups](groups.md) · [Monitor live forecasts](monitor.md) · [Check for drift](monitoring.md)
-- **Production** · [Save a fit](persistence.md) · [Serve predictions](serving.md) · [ONNX](onnx.md) · [MLflow](mlflow.md) · [Online updates](online.md)
+- **Production** · [Save a fit](persistence.md) · [Serve predictions](serving.md) · [Use Falak from Claude or ChatGPT](assistant.md) · [ONNX](onnx.md) · [MLflow](mlflow.md) · [Online updates](online.md)
 - **Live forecasts** · [Adapt ensemble weights](live-predictor.md) · [Ranges that correct themselves](ranges-that-adapt.md) · [Try a new model beside the old one](model-trial.md) · [Forecast when an input is missing](missing-inputs.md) · [Log manual changes](adjustments.md)
 - **Distributed data** · [Build features on workers](distributed-frame.md) · [Backtest](distributed-frame-cv.md) · [Tune](distributed-frame-tuning.md) · [Predict](distributed-prediction.md)
 - **Scale** · [Polars](polars-run.md) · [Distributed tuning and checkpoints](distributed-fit.md) · [Train from a database](neural-store.md) · [Dask](forecast-pooled.md) · [Ray](ray-pooled.md) · [Spark](spark-pooled.md)

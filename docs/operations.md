@@ -88,12 +88,12 @@ the build for the recorded tag.
 ## Verify provenance and repeat the build
 
 Use a recent GitHub CLI. Download into an empty directory and verify the
-workflow identity on all three files before trusting the checksum list.
+workflow identity on every file before trusting the checksum list.
 
 ```sh
 repo=mohamadtarabulsi/falak-ml
 gh release download v0.6.0 --repo "$repo"
-for file in *.whl *.tar.gz SHA256SUMS; do
+for file in $(awk '{print $2}' SHA256SUMS) SHA256SUMS; do
   gh attestation verify "$file" --repo "$repo" --bundle provenance.jsonl \
     --signer-workflow "$repo/.github/workflows/release.yml" || exit 1
 done

@@ -21,8 +21,8 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
-          gh release download "$TAG" -p '*.whl' -p '*.tar.gz' -p SHA256SUMS -p provenance.jsonl
-          for file in *.whl *.tar.gz SHA256SUMS; do
+          gh release download "$TAG" -p '*.whl' -p '*.tar.gz' -p '*.mcpb' -p SHA256SUMS -p provenance.jsonl
+          for file in *.whl *.tar.gz *.mcpb SHA256SUMS; do
             gh attestation verify "$file" --repo "$GH_REPO" --bundle provenance.jsonl \
               --signer-workflow "$GH_REPO/.github/workflows/release.yml"
           done

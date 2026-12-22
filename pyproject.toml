@@ -109,6 +109,7 @@ images = ["falak-ml[tables]", "timm>=1.0.20,<2", "torchvision>=0.21,<1", "pillow
 documents = ["falak-ml[tables]", "model2vec>=0.6,<1", "pypdf>=5,<8"]
 sentences = ["falak-ml[documents]", "sentence-transformers>=5,<7"]
 cloud = ["falak-ml[forecast]", "fsspec>=2024.6"]
+assistant = ["falak-ml[tables,excel]", "mcp>=2.4,<3", "pyarrow>=15"]
 excel = ["falak-ml[forecast]", "openpyxl>=3.1,<4"]
 columnar = ["falak-ml[forecast]", "polars>=1.21,<3", "pyarrow>=15"]
 ray = ["falak-ml[forecast]", "ray>=2.46,<3"]

@@ -61,6 +61,7 @@ nav = [
     { "Overview" = "README.md" },
     { "Install" = "install.md" },
     { "Forecast sales from a spreadsheet" = "auto.md" },
+    { "Ask Claude or ChatGPT for a forecast" = "assistant.md" },
     "can-it-be-predicted.md",
     "advanced.md",
     { "Forecast next week's sales in Python" = "predictor.md" },

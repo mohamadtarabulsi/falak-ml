@@ -201,6 +201,7 @@ Each extra below pulls in the forecasting dependencies.
 | --- | --- |
 | [CSV, pandas and custom models](forecast-panel.md) | `forecast` |
 | [Parquet, Arrow and Polars](input.md#parquet-arrow-and-polars) or [xarray](components.md) | `columnar` or `xarray` |
+| [Claude or ChatGPT on your computer](assistant.md) | `assistant` |
 | [Excel files](input.md) or [files in cloud storage](input.md#read-and-save-in-cloud-storage) | `excel` or `cloud` |
 | [Holidays](events.md), [exchange calendars](trading-calendar.md) or [diagnostic plots](diagnostics.md) | `holidays`, `calendars` or `diagnostics` |
 | [Prophet and TBATS](classical.md) or [StatsForecast models](statsforecast-models.md) | `prophet`, `tbats` or `statsforecast` |

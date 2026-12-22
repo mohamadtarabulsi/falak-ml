@@ -52,7 +52,8 @@ jobs:
           tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/suite" --strip-components=1
           (cd "$RUNNER_TEMP/suite" && find tests -name 'test_*.py' | sort |
             xargs -P 4 -n 24 python -m pytest -q -Werror)
-          (cd dist && sha256sum *.tar.gz *.whl > SHA256SUMS)
+          python tools/build_bundle.py dist/*.whl
+          (cd dist && sha256sum *.tar.gz *.whl *.mcpb > SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
@@ -77,6 +78,7 @@ jobs:
           subject-path: |
             *.whl
             *.tar.gz
+            *.mcpb
             SHA256SUMS
       - name: Attach verified packages to the existing draft
         env:
@@ -87,7 +89,7 @@ jobs:
           test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
           sha256sum -c SHA256SUMS
           cp "${{ steps.sign.outputs.bundle-path }}" provenance.jsonl
-          for file in *.whl *.tar.gz SHA256SUMS; do
+          for file in *.whl *.tar.gz *.mcpb SHA256SUMS; do
             gh attestation verify "$file" --repo "$GH_REPO" --bundle provenance.jsonl
           done
-          gh release upload "$TAG" *.whl *.tar.gz SHA256SUMS provenance.jsonl
+          gh release upload "$TAG" *.whl *.tar.gz *.mcpb SHA256SUMS provenance.jsonl

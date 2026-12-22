@@ -18,4 +18,5 @@ MODULES = {
     "check-model": "check_model",
     "model-trial": "model_trial",
     "order-plan": "order_plan",
+    "serve": "serve",
 }
