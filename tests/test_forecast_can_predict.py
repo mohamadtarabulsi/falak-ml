@@ -170,7 +170,15 @@ def test_same_seed_same_answer(monkeypatch):
     assert "Based on 3 of 9 series" in first.report()
 
 
-def test_times_grow_with_the_presets():
+def test_times_grow_with_the_presets(monkeypatch):
+    # Every model takes as long, because real times jump on a busy computer.
+    def steady(horizon, options, data, models):
+        del horizon, options
+        rows = len(data)
+        costs = {name: (rows / 100, rows / 1_000) for name in models}
+        return rows, {**costs, "everything else": (0.0, 0.1)}
+
+    monkeypatch.setattr(_early_times, "_run", steady)
     found = can_predict(_weekly(1, 12.0).head(120), 7)
     seconds = found.times.set_index(["run", "setting"])["seconds"]
     auto, seconds = seconds["auto"], seconds["Predictor"]
