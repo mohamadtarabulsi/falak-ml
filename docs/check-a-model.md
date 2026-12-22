@@ -67,6 +67,8 @@ that fits the task runs. `check.failures` names the failed checks,
 - For forecasts, a fitted `forecast.Predictor`, or a function that takes the
   history and returns forecasts. It is replayed from past dates, and `horizon`
   and `windows` set how far and how often.
+- A fitted [`survival.SurvivalPredictor`](survival.md). Leave out `target`, as
+  it knows its own columns.
 
 ```sh
 falak-ml check-model model.joblib new-rows.csv --target price --trusted
@@ -77,7 +79,9 @@ Opening a joblib or pickle file runs code from it. `--trusted`, or
 
 ## Pick checks
 
-`checks.checks()` lists them all, `checks.checks("forecast")` those for a task.
+`checks.checks()` lists them all. `checks.checks("forecast")` lists those for a
+task, and `checks.checks("survival")` those for predicting when something
+happens.
 
 | Name | What must hold | Tasks |
 | --- | --- | --- |

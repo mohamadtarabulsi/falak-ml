@@ -61,6 +61,8 @@ class _Check:
 
 # One entry per task and name, so a check can differ between tasks.
 _CHECKS: dict[tuple[str, str], _Check] = {}
+# Functions that build the case for models of other packages, by task.
+PREPARE: dict[str, abc.Callable[..., Any]] = {}
 
 
 def register(
@@ -87,6 +89,13 @@ def register(
         raise ValueError("Expected a name, a title, a function and tasks")
     for task in tasks:
         _CHECKS[task, name] = _Check(name, title, run, tuple(tasks))
+
+
+def reuse(names: abc.Sequence[str], source: str, task: str) -> None:
+    """Runs checks of one task for another as well."""
+    for name in names:
+        item = _CHECKS[source, name]
+        register(name, item.title, item.run, tasks=[task])
 
 
 def checks(task: str | None = None) -> pd.DataFrame:

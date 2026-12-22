@@ -88,14 +88,28 @@ def time_weights(times: np.ndarray) -> np.ndarray:
     return (np.append(gaps, 0) + np.append(0, gaps)) / 2 / gaps.sum()
 
 
+def _errors(
+    rows: np.ndarray, times: np.ndarray, curves: np.ndarray
+) -> np.ndarray:
+    """Returns the part of each row in the Brier score at each time."""
+    answers, weights = outcomes(rows, times)
+    entered = (rows[:, _curves.ENTRY, None] < times).sum(axis=0)
+    gaps = answers - conditional(rows, times, curves)
+    return weights * gaps**2 / entered
+
+
 def brier(
     rows: np.ndarray, times: np.ndarray, curves: np.ndarray
 ) -> np.ndarray:
     """Returns the Brier score at each time, the average squared error."""
-    answers, weights = outcomes(rows, times)
-    entered = (rows[:, _curves.ENTRY, None] < times).sum(axis=0)
-    errors = weights * (answers - conditional(rows, times, curves)) ** 2
-    return errors.sum(axis=0) / entered
+    return _errors(rows, times, curves).sum(axis=0)
+
+
+def row_losses(
+    rows: np.ndarray, times: np.ndarray, curves: np.ndarray
+) -> np.ndarray:
+    """Returns one loss per row. They average to the integrated Brier score."""
+    return len(rows) * _errors(rows, times, curves) @ time_weights(times)
 
 
 @dataclasses.dataclass(frozen=True, eq=False)

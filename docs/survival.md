@@ -128,6 +128,9 @@ error of the chances over time. Lower is better. `concordance` is the share of
 pairs put in the right order (Uno's version), where 0.5 is a guess.
 `calibration()` compares predicted chances with how often it happened.
 
+To test a finished predictor on rows that came in later, pass both to
+[`checks.check_model`](check-a-model.md).
+
 ## What to watch out for
 
 - **Columns filled in afterwards.** A reason for leaving, or a total that grows

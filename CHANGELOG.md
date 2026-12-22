@@ -28,7 +28,7 @@
 - [Check a finished model](docs/check-a-model.md) without training it, with
   `checks.check_model` or `falak-ml check-model`. Pick checks by name, such as
   inputs that give the answer away or groups where it fails, and add your own
-  with `checks.register`.
+  with `checks.register`. It also covers models of when something happens.
 - The linear model of `TablePredictor` no longer bends the effect of counts and
   other numbers with a common lowest value.
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Finds columns and dates that make a model look better than it is."""
 
+from collections import abc
 import itertools
 import warnings
 
@@ -13,6 +14,7 @@ from falak_ml.survival import _clocks
 from falak_ml.survival import _curves
 from falak_ml.survival import _reading
 from falak_ml.tables import _answers
+from falak_ml.tables import _columns
 from falak_ml.tables import _table_leaks
 
 _RARE = 0.01
@@ -20,7 +22,7 @@ _CHANCE = 1e-6
 _CLOSE = 0.9
 _FEWEST = 20
 _MISSED = 10
-_ADVICE = (
+ADVICE = (
     "Use only what was known when the time started to count. Leave a column "
     'out by giving it the role "ignored".'
 )
@@ -82,26 +84,45 @@ def _copies(
     return found
 
 
-def check_inputs(
-    frame: pd.DataFrame,
-    encoded: pd.DataFrame,
-    dates: dict[str, pd.Series],
+def find(
+    inputs: pd.DataFrame,
+    columns: abc.Sequence[_columns.Column],
     rows: np.ndarray,
-) -> None:
-    """Warns about inputs that were filled in after the fact.
+    starts: pd.Series | None = None,
+) -> list[str]:
+    """Describes inputs that were filled in after the fact.
 
     Args:
-        frame: Input columns as the user gave them.
-        encoded: The same inputs as the models see them.
-        dates: Input columns with dates, and the start of each row if known.
+        inputs: Input columns as the user gave them.
+        columns: How the models read each input.
         rows: Observed rows.
+        starts: Date at which each row started, if known.
     """
+    used = [column.name for column in columns if column.role != "ignored"]
+    dates = {
+        column.name: _columns.read_dates(inputs[column.name])
+        for column in columns
+        if column.role == "date"
+    }
+    if starts is not None:
+        dates[starts.name] = _reading.dates(starts)
+    encoded = _columns.Encoder(columns).fit(inputs).transform(inputs)
     event = rows[:, _curves.EVENT] > 0
-    found = _filled_late(frame, event)
-    found = _tells(encoded, event) | _copies(frame, dates, rows) | found
-    if found:
+    late = _filled_late(inputs[used], event)
+    found = _tells(encoded, event) | _copies(inputs[used], dates, rows) | late
+    return list(found.values())
+
+
+def check_inputs(
+    inputs: pd.DataFrame,
+    columns: abc.Sequence[_columns.Column],
+    rows: np.ndarray,
+    starts: pd.Series | None,
+) -> None:
+    """Warns about inputs that were filled in after the fact."""
+    if found := find(inputs, columns, rows, starts):
         warnings.warn(
-            " ".join([*found.values(), _ADVICE]),
+            " ".join([*found, ADVICE]),
             _input_leaks.LeakageWarning,
             stacklevel=3,
         )

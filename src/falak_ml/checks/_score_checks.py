@@ -81,7 +81,8 @@ def _candidates(case: _case.TableCase) -> dict[str, pd.Series]:
                 values = _binned(values)
             found[name] = values
         return found
-    roles = _columns.inspect(case.data.drop(columns=case.target), {})
+    others = [name for name in case.data if name != case.target]
+    roles = _columns.inspect(case.data[others], {})
     return {
         item.name: case.data[item.name].iloc[case.rows]
         for item in roles

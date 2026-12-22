@@ -142,23 +142,15 @@ def _choose(outcome, actual, results):
     return board, weights, scored[best]
 
 
-def _warn(request: Request, frame, inputs, columns, rows) -> None:
+def _warn(clock: _clocks.Clock, frame, inputs, columns, rows) -> None:
     """Looks for traps in a sample of the rows."""
     chosen = np.random.default_rng(0).permutation(len(rows))[:_CHECKED]
-    clock, inputs, rows = request.clock, inputs.iloc[chosen], rows[chosen]
-    frame = frame.iloc[chosen]
-    dates = {
-        column.name: _columns.read_dates(inputs[column.name])
-        for column in columns
-        if column.role == "date"
-    }
+    frame, rows, starts = frame.iloc[chosen], rows[chosen], None
     if isinstance(clock, _clocks.Dates):
-        dates[clock.start] = _reading.dates(frame[clock.start])
+        starts = frame[clock.start]
         if clock.entry is None:
             _traps.check_start(clock, frame, rows)
-    used = [column.name for column in columns if column.role != "ignored"]
-    encoded = _columns.Encoder(columns).fit(inputs).transform(inputs)
-    _traps.check_inputs(inputs[used], encoded, dates, rows)
+    _traps.check_inputs(inputs.iloc[chosen], columns, rows, starts)
 
 
 def learn(request: Request, frame: pd.DataFrame) -> Fitted:
@@ -168,7 +160,7 @@ def learn(request: Request, frame: pd.DataFrame) -> Fitted:
     apart = [*clock.columns(frame), request.group]
     inputs = frame.drop(columns=[name for name in apart if name in frame])
     columns = _columns.inspect(inputs, request.roles)
-    _warn(request, frame, inputs, columns, rows)
+    _warn(clock, frame, inputs, columns, rows)
     splits, ordered = _splits(request, frame, rows[:, _curves.EVENT] > 0)
     tested = np.concatenate([test for _, test in splits])
     outcome = _scores.Outcome(_scores.score_times(rows[tested]))

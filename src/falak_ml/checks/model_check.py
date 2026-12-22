@@ -212,6 +212,9 @@ def check_model(
     training = _loaded(training, falak)
     task = task or _task(model, table, target)
     options = dict(options or {})
+    settings = _case.Settings(
+        _names(group), key, time, _names(irrelevant), level, slowest
+    )
     if task == _registry.FORECAST:
         case = _forecast_case.prepare(
             model,
@@ -222,15 +225,11 @@ def check_model(
             training,
             options,
         )
-    elif task is None or task in _registry.TABLES:
-        if target is None:
-            raise ValueError(
-                'Name the column with the answers, such as target="price". '
-                "Forecasts need the columns ds and y instead"
-            )
-        settings = _case.Settings(
-            _names(group), key, time, _names(irrelevant), level, slowest
+    elif task in _registry.PREPARE:
+        case = _registry.PREPARE[task](
+            model, table, training, settings, options
         )
+    elif task is None or task in _registry.TABLES:
         case = _table_case(
             model, table, target, task, training, inputs, settings, options
         )
@@ -239,7 +238,7 @@ def check_model(
             model, _registry.known(task), table, target, training, options
         )
     chosen = _registry.select(checks, case.task)
-    if case.task in (*_registry.TABLES, _registry.FORECAST):
+    if isinstance(case, (_case.TableCase, _forecast_case.ForecastCase)):
         _answered(case)
     lines = [_run(item, case) for item in chosen]
     return ModelCheck(pd.DataFrame(lines), case.task)
@@ -262,6 +261,11 @@ def _table_case(
     model, table, target, task, training, inputs, settings, options
 ) -> _case.TableCase:
     """Prepares a model that answers row by row."""
+    if target is None:
+        raise ValueError(
+            'Name the column with the answers, such as target="price". '
+            "Forecasts need the columns ds and y instead"
+        )
     if target not in table:
         raise ValueError(
             f"No column {target!r}. The table has {list(table.columns)}"

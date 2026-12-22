@@ -34,6 +34,8 @@ class SurvivalPredictor:
     happened yet also count, for as long as they were watched.
     """
 
+    check_task = "survival"  # The checks that checks.check_model runs.
+
     def __init__(
         self,
         duration: str | None = None,

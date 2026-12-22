@@ -335,17 +335,17 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`survival.cause_predictor.CausePredictor.save`](../../src/falak_ml/survival/cause_predictor.py#L194) | Stores the fitted predictor with its models in one file. |
 | [`survival.cause_predictor.CausePredictor.load`](../../src/falak_ml/survival/cause_predictor.py#L200) | Opens a saved predictor. |
 | [`survival.survival_predictor.SurvivalPredictor`](../../src/falak_ml/survival/survival_predictor.py#L29) | Compares models on held-out rows and predicts with the best mix. |
-| [`survival.survival_predictor.SurvivalPredictor.fit`](../../src/falak_ml/survival/survival_predictor.py#L95) | Trains each model on several splits and chooses their mix. |
-| [`survival.survival_predictor.SurvivalPredictor.checked_times`](../../src/falak_ml/survival/survival_predictor.py#L151) | Sorts times and checks them against the longest time watched. |
-| [`survival.survival_predictor.SurvivalPredictor.predict_chances`](../../src/falak_ml/survival/survival_predictor.py#L165) | Returns the chance that it has happened by each time. |
-| [`survival.survival_predictor.SurvivalPredictor.curve`](../../src/falak_ml/survival/survival_predictor.py#L186) | Returns the chance that it hasn't happened yet over time. |
-| [`survival.survival_predictor.SurvivalPredictor.predict_time`](../../src/falak_ml/survival/survival_predictor.py#L222) | Returns the typical time until it happens, the median. |
-| [`survival.survival_predictor.SurvivalPredictor.remaining`](../../src/falak_ml/survival/survival_predictor.py#L260) | Returns the chance that it happens within the next days or months. |
-| [`survival.survival_predictor.SurvivalPredictor.leaderboard`](../../src/falak_ml/survival/survival_predictor.py#L314) | Ranks models by the integrated Brier score on held-out rows. |
-| [`survival.survival_predictor.SurvivalPredictor.calibration`](../../src/falak_ml/survival/survival_predictor.py#L326) | Compares predicted chances with how often it happened. |
-| [`survival.survival_predictor.SurvivalPredictor.importance`](../../src/falak_ml/survival/survival_predictor.py#L350) | Ranks inputs by how much shuffling each one hurts the score. |
-| [`survival.survival_predictor.SurvivalPredictor.risk_factors`](../../src/falak_ml/survival/survival_predictor.py#L363) | Shows how the chance moves with the most important inputs. |
-| [`survival.survival_predictor.SurvivalPredictor.columns`](../../src/falak_ml/survival/survival_predictor.py#L372) | Lists how each input was read and what was changed. |
-| [`survival.survival_predictor.SurvivalPredictor.report`](../../src/falak_ml/survival/survival_predictor.py#L376) | Explains the result in plain sentences. |
-| [`survival.survival_predictor.SurvivalPredictor.save`](../../src/falak_ml/survival/survival_predictor.py#L380) | Stores the fitted predictor with its models in one file. |
-| [`survival.survival_predictor.SurvivalPredictor.load`](../../src/falak_ml/survival/survival_predictor.py#L386) | Opens a saved predictor. |
+| [`survival.survival_predictor.SurvivalPredictor.fit`](../../src/falak_ml/survival/survival_predictor.py#L97) | Trains each model on several splits and chooses their mix. |
+| [`survival.survival_predictor.SurvivalPredictor.checked_times`](../../src/falak_ml/survival/survival_predictor.py#L153) | Sorts times and checks them against the longest time watched. |
+| [`survival.survival_predictor.SurvivalPredictor.predict_chances`](../../src/falak_ml/survival/survival_predictor.py#L167) | Returns the chance that it has happened by each time. |
+| [`survival.survival_predictor.SurvivalPredictor.curve`](../../src/falak_ml/survival/survival_predictor.py#L188) | Returns the chance that it hasn't happened yet over time. |
+| [`survival.survival_predictor.SurvivalPredictor.predict_time`](../../src/falak_ml/survival/survival_predictor.py#L224) | Returns the typical time until it happens, the median. |
+| [`survival.survival_predictor.SurvivalPredictor.remaining`](../../src/falak_ml/survival/survival_predictor.py#L262) | Returns the chance that it happens within the next days or months. |
+| [`survival.survival_predictor.SurvivalPredictor.leaderboard`](../../src/falak_ml/survival/survival_predictor.py#L316) | Ranks models by the integrated Brier score on held-out rows. |
+| [`survival.survival_predictor.SurvivalPredictor.calibration`](../../src/falak_ml/survival/survival_predictor.py#L328) | Compares predicted chances with how often it happened. |
+| [`survival.survival_predictor.SurvivalPredictor.importance`](../../src/falak_ml/survival/survival_predictor.py#L352) | Ranks inputs by how much shuffling each one hurts the score. |
+| [`survival.survival_predictor.SurvivalPredictor.risk_factors`](../../src/falak_ml/survival/survival_predictor.py#L365) | Shows how the chance moves with the most important inputs. |
+| [`survival.survival_predictor.SurvivalPredictor.columns`](../../src/falak_ml/survival/survival_predictor.py#L374) | Lists how each input was read and what was changed. |
+| [`survival.survival_predictor.SurvivalPredictor.report`](../../src/falak_ml/survival/survival_predictor.py#L378) | Explains the result in plain sentences. |
+| [`survival.survival_predictor.SurvivalPredictor.save`](../../src/falak_ml/survival/survival_predictor.py#L382) | Stores the fitted predictor with its models in one file. |
+| [`survival.survival_predictor.SurvivalPredictor.load`](../../src/falak_ml/survival/survival_predictor.py#L388) | Opens a saved predictor. |
