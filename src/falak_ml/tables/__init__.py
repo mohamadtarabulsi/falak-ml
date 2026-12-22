@@ -7,6 +7,8 @@ from falak_ml.tables.table_models import KumoTabular
 from falak_ml.tables.table_models import TabICL
 from falak_ml.tables.table_models import TabSil
 from falak_ml.tables.table_predictor import TablePredictor
+from falak_ml.tables.unusual_rows import unusual_rows
+from falak_ml.tables.unusual_rows import UnusualRows
 
 __all__ = [
     "KumoTabular",
@@ -14,5 +16,7 @@ __all__ = [
     "TabICL",
     "TabSil",
     "TablePredictor",
+    "UnusualRows",
     "media_models",
+    "unusual_rows",
 ]

@@ -81,6 +81,16 @@ def find_columns(frame: pd.DataFrame, chosen: abc.Mapping) -> dict[str, str]:
     return columns
 
 
+def customer_column(frame: pd.DataFrame) -> str:
+    """Finds the column with the customers, without the other roles."""
+    if (name := _find(list(frame.columns), "customer")) is None:
+        raise ValueError(
+            "Can't tell which column holds the customers. Pass a table with "
+            f"that column alone, instead of {list(frame.columns)}"
+        )
+    return name
+
+
 def _labels(values: pd.Series) -> pd.Series:
     """Removes outer spaces and the .0 that a gap adds to whole numbers."""
     if isinstance(values.dtype, pd.CategoricalDtype):

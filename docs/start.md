@@ -13,9 +13,12 @@ churn.csv: 900 rows and 5 columns.
 What do you want to know?
   1  What belongs in the 60 blank cells of left?
   2  When will it happen? left says if it did and tenure the time
-  3  Can the other columns predict left?
-  4  Which rows are alike?
+  3  Which rows are alike?
+  4  Which rows are unusual?
   5  Did a discount, campaign or treatment change something?
+  6  Can the other columns predict one of them?
+  7  Is a model that I already have right about these rows?
+  8  Something else. Describe it and get the command or guide
 
 Type a number, or press Enter for 1:
 ```
@@ -52,10 +55,35 @@ If the models are no better than the simple guess, the report says so.
 | Past forecasts beside the outcome | [Were they any good?](check-forecasts.md) |
 | The forecasts of two models | [Is the new one better?](model-trial.md) |
 | Any other table | [Can the other columns predict this one?](tables.md) |
+| A model that Falak ML saved | [What does it predict for new rows?](saved-models.md) |
 
 It goes by the names of the columns and by their values. A guess can be wrong,
 so it prints the command before it starts. Pick another number, or answer with
 the name of another column.
+
+## Everything else it can do
+
+A table with dates also offers these:
+
+- [Is a forecast worth it?](can-it-be-predicted.md) It answers in seconds.
+- [How much should I order?](order-plan.md) It needs a second table with the
+  stock.
+- [Which shops or products are alike?](groups.md)
+- [Which days are far from usual?](unusual.md)
+- [Is the data clean?](cleaning.md) It repairs what it can and lists every
+  change.
+- [Did something that started in some shops work?](effects.md)
+- [Where should I try something new first?](test-by-region.md) It plans a fair
+  test.
+- [Can I decide every setting?](advanced.md)
+
+The last entry of every list is *Something else*. Type what you want to do, in
+your own words, and it names the command or the guide. This works without a
+file, too:
+
+```sh
+falak-ml find days when a product was sold out
+```
 
 ## Without questions
 

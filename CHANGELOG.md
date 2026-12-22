@@ -4,7 +4,13 @@
 
 - [One command for any table](docs/start.md): `falak-ml yourfile.csv` works out
   what the table can answer and lets you pick, or press Enter. It then cleans,
-  trains, tests, explains and saves by itself.
+  trains, tests, explains and saves by itself. It also opens [saved
+  models](docs/saved-models.md).
+- New commands: `clean` repairs a table and lists the changes, `unusual` finds
+  [odd days or rows](docs/unusual.md), `use` predicts new rows with a saved
+  model, and `find` turns a description into the right command or guide.
+- [Claude and ChatGPT](docs/assistant.md) can now ask all the questions of the
+  command line, with `list_questions` and `answer_question`.
 - [Forecasts compared with AutoGluon](docs/forecast-benchmark.md) in 43 public
   tasks, with every result.
 - `StaggeredPredictor.fit_quantiles` no longer stops when one series has too few
@@ -14,6 +20,14 @@
 - Rows without an answer no longer stop [table predictions](docs/tables.md) or
   count as a class of their own. `TablePredictor.fit` leaves them out and says
   how many. `falak-ml table` predicts them if there is no `--new`.
+- `falak-ml table` no longer calls a model better than a guess when the gain is
+  within what chance does. It now asks for 1.65 standard errors instead of one.
+- [Ad spend](docs/marketing-spend.md) also considers curves that rise steeply
+  with the first bit of spend. For such channels, 87% of the ranges now hold the
+  true return in our simulations. It was 38%. Most ranges are wider than before.
+- [Recommendations](docs/recommend.md) show items a customer already bought if
+  most of the latest purchases are such items. The report says which it is.
+  Decide it with `repeat=True` or `repeat=False`.
 - The guides install from PyPI, and say [where to get the files they
   read](docs/install.md#files-that-the-guides-read).
 

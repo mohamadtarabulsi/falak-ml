@@ -176,6 +176,37 @@ def test_nothing_is_trained_without_an_answer(tmp_path, monkeypatch, capsys):
     assert [file.name for file in tmp_path.iterdir()] == ["sales.csv"]
 
 
+def test_places_are_checked_and_split(tmp_path, monkeypatch):
+    """Several shops become several arguments, in the spelling of the file."""
+    path = tmp_path / "sales.csv"
+    _sales(shops=6).to_csv(path, index=False)
+    ran = []
+    monkeypatch.setattr(start, "run", ran.append)
+    asked = _questions.overview(path).questions
+    number = next(
+        place
+        for place, question in enumerate(asked, 1)
+        if "started" in question.text
+    )
+    typed = [str(number), "shop 9", "SHOP 1, shop 4", "2026-04-01"]
+    _start(monkeypatch, path, typed=typed)
+    assert ran[0][2:8] == [
+        *("--unit", "shop 1", "shop 4", "--start", "2026-04-01", "--output")
+    ]
+
+
+def test_something_else_finds_the_guide(tmp_path, monkeypatch, capsys):
+    """The last entry takes any words and writes no folder."""
+    path = tmp_path / "people.csv"
+    _people().to_csv(path, index=False)
+    count = str(len(_questions.overview(path).questions))
+    _start(monkeypatch, path, typed=[count, "", "days when it was sold out"])
+    printed = capsys.readouterr().out
+    assert "Please type an answer" in printed
+    assert "falak-ml/out-of-stock/" in printed
+    assert [file.name for file in tmp_path.iterdir()] == ["people.csv"]
+
+
 def test_a_second_run_gets_its_own_folder(tmp_path, monkeypatch):
     """Earlier results stay, and --output names the folder."""
     path = tmp_path / "past.csv"
@@ -197,7 +228,7 @@ def test_a_stock_file_that_does_not_exist_is_asked_again(
         stock, index=False
     )
     ran = []
-    monkeypatch.setattr(start, "_run", ran.append)
+    monkeypatch.setattr(start, "run", ran.append)
     _start(monkeypatch, path, typed=["3", "none.csv", str(stock), "2"])
     assert "No such file" in capsys.readouterr().out
     assert ran[0][:6] == [

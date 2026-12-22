@@ -60,6 +60,15 @@ predictor.fit(clean.data)
 print(predictor.predict().head())
 ```
 
+## From the command line
+
+```sh
+falak-ml clean sales.csv
+```
+
+This prints what was repaired and saves `clean.csv`, `changes.csv` and
+`to_look_at.csv` in a new folder. `falak-ml sales.csv` offers it, too.
+
 ## What it repairs
 
 | Fault | What happens | Name in `fix` |

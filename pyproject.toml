@@ -138,6 +138,7 @@ markers = ["ray: requires Ray for local parallel forecasting", "spark: requires 
 
 [tool.setuptools.package-data]
 falak_ml = ["py.typed"]
+"falak_ml._commands" = ["*.json"]
 "falak_ml.forecast" = ["*.json", "*.pyi"]
 
 [dependency-groups]

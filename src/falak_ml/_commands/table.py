@@ -41,7 +41,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _predictions(model, path, target: str, rows):
+def predictions(model, path, target: str, rows):
     """Adds the answers to new rows, with chances or a low and high value."""
     if "accuracy" in model.leaderboard():
         rows[target] = model.predict(path).to_numpy()
@@ -107,7 +107,7 @@ def execute(args: argparse.Namespace) -> None:
         model.unread_files().to_csv(folder / "unread_files.csv", index=False)
     print(report)
     if len(new):
-        rows = _predictions(model, args.new or new, target, new.copy())
+        rows = predictions(model, args.new or new, target, new.copy())
         rows.to_csv(folder / "predictions.csv", index=False)
         print(f"\nPredicted {target} in {len(rows):,} rows: predictions.csv")
     print(f"\nResults are in {folder}")

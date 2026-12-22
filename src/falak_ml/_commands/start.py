@@ -19,7 +19,15 @@ if typing.TYPE_CHECKING:
 HELP = "Say what a file can answer, and answer it (the same as falak-ml FILE)"
 
 _ENDINGS = {"auto": "forecast"}
+_MODELS = (".falak", ".joblib", ".pkl", ".onnx")
+# These print their answer and write no folder.
+_PRINTED = ("find",)
 _AGAIN = "Please type one of: "
+_WRONG = {
+    "file": "No such file. Type its name, such as stock.csv",
+    "text": "Please type an answer",
+}
+_SHOWN = 12
 
 
 def routed(arguments: abc.Sequence[str]) -> list[str]:
@@ -31,12 +39,17 @@ def routed(arguments: abc.Sequence[str]) -> list[str]:
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     """Declares the file, the answer known beforehand and the folder."""
-    parser.add_argument("file", type=pathlib.Path, help="CSV or other table")
+    parser.add_argument("file", type=pathlib.Path, help="table or saved model")
     parser.add_argument(
         "--answer",
         type=int,
         metavar="NUMBER",
         help="question to answer, without asking which one",
+    )
+    parser.add_argument(
+        "--trusted",
+        action="store_true",
+        help="open a saved model without asking whether you trust its author",
     )
     parser.add_argument(
         "--output",
@@ -45,30 +58,32 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _match(text: str, blank: _questions.Blank, columns: list[str]) -> list[str]:
+def match(text: str, blank: _questions.Blank) -> list[str]:
     """Reads one answer, or returns nothing if it doesn't fit."""
     if blank.kind == "file":
         return [text] if pathlib.Path(text).is_file() else []
     if blank.kind == "text":
         return [text] if text else []
-    known = {name.strip().casefold(): name for name in columns}
-    name = known.get(text.casefold())
-    return [name] if name is not None else []
+    known = {name.strip().casefold(): name for name in blank.options}
+    several = text.split(",") if blank.kind == "names" else [text]
+    names = [known.get(part.strip().casefold()) for part in several]
+    return [] if None in names else names
 
 
-def _asked(blank: _questions.Blank, columns: list[str]) -> str:
+def _asked(blank: _questions.Blank) -> list[str]:
     """Asks until the answer fits."""
     usual = f" [{blank.default}]" if blank.default else ""
+    names = blank.options
+    shown = ", ".join(names[:_SHOWN]) + ", ..." * (len(names) > _SHOWN)
     if blank.kind == "column":
-        print("Columns: " + ", ".join(columns))
+        print("Columns: " + ", ".join(names))
+    elif blank.kind == "names":
+        print(f"One or several of: {shown}")
     while True:
         text = input(f"{blank.prompt}{usual} ").strip() or blank.default
-        if found := _match(text, blank, columns):
-            return found[0]
-        if blank.kind == "column":
-            print(_AGAIN + ", ".join(columns))
-        else:
-            print("No such file. Type its name, such as stock.csv")
+        if found := match(text, blank):
+            return found
+        print(_WRONG.get(blank.kind, _AGAIN + shown))
 
 
 def _number(count: int) -> int:
@@ -102,12 +117,30 @@ def _folder(command: list[str], file: pathlib.Path) -> pathlib.Path:
     return folder
 
 
-def _run(command: list[str]) -> None:
+def run(command: list[str]) -> None:
     """Runs another command of the program."""
     arguments = importlib.import_module("falak_ml._arguments")
     module = _commands.MODULES[command[0]]
     args = arguments.build_parser(None).parse_args(command)
     importlib.import_module(f"falak_ml._commands.{module}").execute(args)
+
+
+def _trusts() -> bool:
+    """Asks before a file is opened that can run code."""
+    print("Opening a model can run code that its author put inside.")
+    answer = input("Do you trust whoever made this file? [y/N] ")
+    return answer.strip().casefold() in ("y", "yes")
+
+
+def _command(question: _questions.Question, ask: bool) -> list[str]:
+    """Fills in the blanks, by asking or with the usual answers."""
+    command = []
+    for part in question.command:
+        if isinstance(part, str):
+            command.append(part)
+        else:
+            command += _asked(part) if ask else [part.default]
+    return command
 
 
 def _choose(args: argparse.Namespace, found: _questions.Overview) -> list[str]:
@@ -117,14 +150,12 @@ def _choose(args: argparse.Namespace, found: _questions.Overview) -> list[str]:
     if not 1 <= number <= count:
         raise ValueError(f"--answer needs a number from 1 to {count}")
     question = found.questions[number - 1]
-    if args.answer and question.ready:
-        # Someone who names the question beforehand doesn't want to be asked.
-        command = [getattr(part, "default", part) for part in question.command]
-    else:
-        command = [
-            part if isinstance(part, str) else _asked(part, found.columns)
-            for part in question.command
-        ]
+    # Someone who names the question beforehand doesn't want to be asked.
+    command = _command(question, ask=not (args.answer and question.ready))
+    if "--trusted" in command and not (args.trusted or _trusts()):
+        raise EOFError
+    if command[0] in _PRINTED:
+        return command
     folder = args.output or _folder(command, args.file)
     return [*command, "--output", str(folder)]
 
@@ -142,7 +173,9 @@ def execute(args: argparse.Namespace) -> None:
     """
     if not args.file.is_file():
         raise ValueError(f"No file is named {args.file}")
-    questions = importlib.import_module("falak_ml._commands._questions")
+    is_model = args.file.suffix.lower() in _MODELS
+    module = "_saved" if is_model else "_questions"
+    questions = importlib.import_module(f"falak_ml._commands.{module}")
     found = questions.overview(args.file)
     print("\n".join([f"{args.file}: {found.lines[0]}", *found.lines[1:]]))
     print("\nWhat do you want to know?")
@@ -159,4 +192,4 @@ def execute(args: argparse.Namespace) -> None:
         print("\nNothing was changed.")
         return
     print(f"\n{_written(command)}\n")
-    _run(command)
+    run(command)

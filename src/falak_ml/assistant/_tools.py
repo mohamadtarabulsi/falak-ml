@@ -334,6 +334,74 @@ class Tools:
 
         return await self._do(context, "check", prepare)
 
+    async def list_questions(
+        self, context: mcpserver.Context, file: options.File
+    ) -> types.CallToolResult:
+        """List everything that Falak can find out from a table.
+
+        Use it for anything but a forecast or a predicted column: whether a
+        discount, campaign or ad spend worked, when customers leave, which
+        ones are alike, what to recommend, what to order, which model is
+        better, unusual days, cleaning. It trains nothing.
+        """
+        return await self._do(
+            context,
+            "questions",
+            lambda: {"source": self._access.table(file)},
+            long=False,
+        )
+
+    # pylint: disable-next=too-many-arguments,too-many-positional-arguments
+    async def answer_question(
+        self,
+        context: mcpserver.Context,
+        file: options.File,
+        question: Annotated[
+            int, pydantic.Field(ge=1, description="Number from list_questions")
+        ],
+        answers: Annotated[
+            list[str] | None,
+            options.text(
+                "One text for each thing the question asks, in its order. An "
+                "empty text takes the usual answer. Join several names with "
+                "commas"
+            ),
+        ] = None,
+        output: options.Output = None,
+    ) -> types.CallToolResult:
+        """Answer one of the questions from list_questions.
+
+        The answer has the report and the first rows of the tables. Everything
+        is saved in a new folder.
+        """
+
+        def prepare() -> dict[str, Any]:
+            source = self._access.table(file)
+            return {
+                "source": source,
+                "question": question,
+                "answers": answers or [],
+                "folders": self._folders,
+                "folder": self._access.new_folder(output, source, "answer"),
+            }
+
+        return await self._do(context, "answer", prepare)
+
+    async def find_guide(
+        self,
+        context: mcpserver.Context,
+        words: Annotated[
+            str, options.text("What the user wants to do, in a few words")
+        ],
+    ) -> types.CallToolResult:
+        """Find the guide or command for anything else that Falak can do.
+
+        Use it when no other tool fits, or when the user wants to write Python.
+        """
+        return await self._do(
+            context, "guide", lambda: {"words": words}, long=False
+        )
+
     async def open_result(
         self,
         context: mcpserver.Context,

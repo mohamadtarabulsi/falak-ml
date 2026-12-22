@@ -19,10 +19,19 @@ READABLE = (
 RESULTS = (
     "report.txt settings.json forecast.csv changes.csv predictions.csv "
     "leaderboard.csv importance.csv rows.csv by_item.csv by_month.csv "
-    "by_ahead.csv forecasters.csv checks.csv"
+    "by_ahead.csv forecasters.csv checks.csv columns.csv held_out.csv "
+    "clean.csv to_look_at.csv unusual.csv series.csv times.csv members.csv "
+    "differences.csv outliers.csv map.csv recommendations.csv choices.csv "
+    "channels.csv suggested_split.csv by_date.csv weights.csv "
+    "hidden_causes.csv who_ranked.csv who_leaderboard.csv risk_factors.csv "
+    "calibration.csv still_running.csv dates.csv orders.csv orders.txt "
+    "replay.csv"
 ).split()
 # Anybody can have a report.txt. Beside it, a run writes one of these.
-_SIGNS = ("model.falak", "settings.json", "leaderboard.csv", "checks.csv")
+_SIGNS = (
+    "model.falak settings.json leaderboard.csv checks.csv clean.csv "
+    "unusual.csv series.csv choices.csv dates.csv orders.csv"
+).split()
 LONGEST_PATH = 4096
 # Bytes that most systems allow in the name of a file or folder.
 _LONGEST_NAME = 255

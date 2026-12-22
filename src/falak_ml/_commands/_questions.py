@@ -19,6 +19,7 @@ from falak_ml.tables import _columns
 # How far ahead to look unless the user says so, in periods.
 _AHEAD = {"h": 48, "D": 14, "B": 10, "W": 8, "M": 6, "Q": 4, "Y": 3}
 _FEWEST_ALIKE = 20
+_FEWEST_PLACES = 5
 _MOST_GAPS = 3
 
 
@@ -28,13 +29,15 @@ class Blank:
 
     Attributes:
         prompt: What to ask.
-        kind: column, file or text.
+        kind: column, file, text or names. Names are several of the options.
         default: Answer if the user presses Enter, or nothing.
+        options: Possible names. For a column, those of the table.
     """
 
     prompt: str
     kind: str = "column"
     default: str = ""
+    options: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -59,11 +62,59 @@ class Question:
 
 @dataclasses.dataclass(frozen=True)
 class Overview:
-    """What a table holds and what it can answer, the likeliest first."""
+    """What a file holds and what it can answer, the likeliest first."""
 
     lines: list[str]
-    columns: list[str]
     questions: list[Question]
+
+
+ELSE = Question(
+    "Something else. Describe it and get the command or guide",
+    ("find", Blank("What do you want to do?", "text")),
+)
+
+
+def _places(data: pd.DataFrame, file: str) -> list[Question]:
+    """Asks about tests in some places while the others stay the same."""
+    names = tuple(map(str, data["unique_id"].unique()))
+    if len(names) < _FEWEST_PLACES:
+        return []
+    return [
+        Question(
+            f"Did something that started in some of the {len(names):,} work?",
+            (
+                *("effect", file, "--unit"),
+                Blank("Where did it start?", "names", options=names),
+                "--start",
+                Blank("On which date, such as 2026-03-01?", "text"),
+            ),
+        ),
+        Question(
+            "Where should I try something new first? Plans a fair test",
+            (
+                *("effect", file, "--days"),
+                Blank("How many days should it last?", "text", "28"),
+                "--size",
+                Blank("Smallest effect worth finding?", "text", "0.05"),
+            ),
+        ),
+    ]
+
+
+def _dated(data: pd.DataFrame, file: str) -> list[Question]:
+    """Asks about the values themselves instead of the next ones."""
+    return [
+        Question("Which days are far from usual?", ("unusual", file)),
+        Question(
+            "Is the data clean? Repairs it and lists every change",
+            ("clean", file),
+        ),
+        *_places(data, file),
+        Question(
+            "Can I decide every setting? Needs settings.json from a forecast",
+            ("advanced", file, Blank("Which settings file?", "file")),
+        ),
+    ]
 
 
 def _future(plan: _auto_plan.Plan, data: pd.DataFrame, file: str):
@@ -101,7 +152,7 @@ def _future(plan: _auto_plan.Plan, data: pd.DataFrame, file: str):
         questions.append(
             Question(f"Which of the {count:,} are alike?", ("groups", file))
         )
-    return questions
+    return questions + _dated(data, file)
 
 
 def _gaps(frame: pd.DataFrame, file: str) -> list[Question]:
@@ -163,10 +214,14 @@ def _when(frame: pd.DataFrame, file: str) -> Question:
     )
 
 
-def _others(frame: pd.DataFrame, file: str, date: str | None) -> Question:
+def _others(
+    frame: pd.DataFrame, file: str, date: str | None, gaps: list[Question]
+) -> Question:
     """Asks whether one column follows from the others."""
     known = frame.drop(columns=date) if date else frame
     answer = str(_guesses.answer(known))
+    # A column with blank cells has a question of its own.
+    answer = "" if any(answer in gap.command for gap in gaps) else answer
     subject = answer or "one of them"
     # Dated rows are tested on later dates than the ones they learn from.
     later = ("--time", date) if date else ()
@@ -184,14 +239,28 @@ def _rows(
     frame: pd.DataFrame, file: str, date: str | None = None
 ) -> list[Question]:
     """Asks about a table with one row per customer, order or machine."""
+    gaps = _gaps(frame, file)
     questions = [
-        *_gaps(frame, file),
+        *gaps,
         _changed(frame, file),
         _when(frame, file),
-        _others(frame, file, date),
+        _others(frame, file, date, gaps),
     ]
     if len(frame) >= _FEWEST_ALIKE:
-        questions.append(Question("Which rows are alike?", ("groups", file)))
+        questions += [
+            Question("Which rows are alike?", ("groups", file)),
+            Question("Which rows are unusual?", ("unusual", file, "--rows")),
+        ]
+    questions.append(
+        Question(
+            "Is a model that I already have right about these rows?",
+            (
+                "check-model",
+                Blank("Which file holds the model?", "file"),
+                *(file, "--trusted"),
+            ),
+        )
+    )
     return sorted(questions, key=lambda question: not question.ready)
 
 
@@ -247,6 +316,19 @@ def _bought(frame: pd.DataFrame, file: str) -> list[Question]:
     ]
 
 
+def _named(question: Question, names: tuple[str, ...]) -> Question:
+    """Lists the columns to choose from in each blank for a column."""
+    command = [
+        (
+            dataclasses.replace(part, options=names)
+            if getattr(part, "kind", "") == "column"
+            else part
+        )
+        for part in question.command
+    ]
+    return dataclasses.replace(question, command=tuple(command))
+
+
 def overview(path: pathlib.Path) -> Overview:
     """Reads a table and finds what it can answer.
 
@@ -254,7 +336,7 @@ def overview(path: pathlib.Path) -> Overview:
         path: CSV, Excel, Parquet or JSON file.
 
     Returns:
-        A few lines about the table, its columns and the questions.
+        A few lines about the table and the questions.
     """
     frame, file = forecast.read_data(path), str(path)
     lines = [f"{len(frame):,} rows and {frame.shape[1]:,} columns."]
@@ -276,4 +358,5 @@ def overview(path: pathlib.Path) -> Overview:
     else:
         date = plan.values.get("date") if future else None
         questions += [*_rows(typed, file, date), *future]
-    return Overview(lines, [str(name) for name in frame], questions)
+    names = tuple(str(name) for name in frame)
+    return Overview(lines, [_named(q, names) for q in [*questions, ELSE]])

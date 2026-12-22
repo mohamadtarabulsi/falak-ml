@@ -19,5 +19,9 @@ MODULES = {
     "check-model": "check_model",
     "model-trial": "model_trial",
     "order-plan": "order_plan",
+    "use": "use",
+    "clean": "clean",
+    "unusual": "unusual",
+    "find": "find",
     "serve": "serve",
 }

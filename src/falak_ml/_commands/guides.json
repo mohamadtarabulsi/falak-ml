@@ -1,0 +1,1907 @@
+{
+ "adapt": [
+  "Fine-tune Chronos on your panel",
+  "Compare full and low-rank fine-tuning with pretrained forecasts on the same historical dates. Fit once more on released history when you want to save a model. Install the optional dependencies with python -m pip install \"falak-ml[chronos]\".",
+  "Compare fresh fits at each origin. Save a checkpoint and predict quantiles. Keep the tuned model in a Predictor. Train related series together. Choose a checkpoint on held-out history. Reduce optimizer memory with LoRA. Train with missing targets and different first dates. Train Chronos-3 with a known schedule. Train Chronos-Bolt and Chronos-T5 without features. Sampling and optimization. Training boundaries. Chronos training. Fine-tune Chronos. adaptation. finetune_chronos"
+ ],
+ "adjustments": [
+  "Change a forecast by hand and see if it helped",
+  "You know about a promotion or a closed road that a model can't see. An AdjustmentLog applies your change, remembers who made it, when and why, and keeps the untouched forecast. Once outcomes arrive, it tells you whether the changes made the forecast better.",
+  "Did the changes help?. How it is measured. What to watch out for. Change a forecast by hand and see if it helped. Log manual changes. a log of changes by hand"
+ ],
+ "advanced": [
+  "Decide everything yourself",
+  "This makes 120 days of sales. A promotion is known a week ahead. The column Tomorrow holds the sales of the next day, which nobody can know in time.",
+  "See what must be set. Set it all. Leaks still raise a warning. Edit the settings file. Advanced mode. Can I decide every setting?. Decide everything yourself. advanced mode"
+ ],
+ "after-costs": [
+  "Score forecasts after trading costs",
+  "A model that changes its mind every day pays the spread every day. The forecast with the smaller error can be the worse trade. score_after_costs trades each model's forecasts on real prices and subtracts your own costs.",
+  "Compare models on their backtests. When orders fill. Correct for luck. Score after costs. Subtract trading costs. scores after costs. subtract your costs"
+ ],
+ "aggregate-baseline": [
+  "Build a custom baseline from recent values",
+  "A store has occasional large orders. Compare its recent average with a median and a trimmed mean that drops the highest and lowest daily totals.",
+  "Aggregate across time. aggregate_baseline. custom summary of recent values"
+ ],
+ "alert-evaluation": [
+  "Evaluate alert windows and notification delays",
+  "A sensor fault on Monday can trigger a three-day anomaly detector on Wednesday. To judge that alert, ask whether any date from Monday through Wednesday had a reviewed fault. To measure the response time, compare the first published alert to the start of the fault.",
+  "Prepare the calendar. Interpret the four tables and curves. measure detection delays"
+ ],
+ "algorithms": [
+  "Keeping evaluation data separate",
+  "In the pseudocode, ← assigns a value, = tests equality and indentation groups statements. Time intervals include both endpoints.",
+  "Which training rows can stay?. Prepare the test windows once per fold. Who can evaluate a reserved window?. What could the model know at each decision?. Read observations. Add a trailing feature before loading the matrix. Evaluate an expanding training window. Refit for later decisions. Which labels can a historical forecast use?. How much do series share their blend weights?. Which errors set the intervals of a blend?. Which outcomes count after a gap is filled?. When does another model replace a trusted one?. How does an input that runs at different levels keep its meaning?. When is a value a typing mistake?. How much was wanted when the shelf was empty?. How much to order?. How does a new product start?. Does an input already contain the answer?. Does a forecast know more than it should?. How are table models mixed without fooling themselves?. How do table models end in time?. How does a row still running count?. How do table models use a photo or a long text?. How do sampled shares keep summing to one?. When does a model beat an unchanged value?. When does a report say that a model can't be trusted?. Why did a forecast change?. How do several recommendation methods share one list?. When are groups in data real?. Deflated Sharpe variance floor. How wide is a range?. Which inputs does an automatic forecast keep?. What did an event change?. What did ad spend bring?. Online coverage feedback. Ranges that correct themselves. Switch to a new model. Deflated Sharpe ratio. How the checks work. algorithm notes"
+ ],
+ "allocate": [
+  "Keep selected totals fixed",
+  "A retail planner may trust a chain's demand forecast and still need a target for each store. Top-down allocation keeps the chain forecast fixed. Middle-out allocation keeps a set of regional forecasts fixed, distributes them to stores and recomputes the chain total.",
+  "Where the shares come from. Allocate joint scenarios. fix totals"
+ ],
+ "anomalies": [
+  "Detect anomalies in historical forecasts",
+  "Use forecast.anomalies on the output of forecast.backtest or on result.backtest from forecast.run. Pick a model by its name in the backtest. Both methods check each series and target date once, using the latest forecast origin. They return the forecast columns and a nullable is_anomaly flag. Count missing flags separately from normal observations.",
+  "Check prediction intervals. Score unusual forecast errors with Isolation Forest. Which observations count?. Anomalies. Detect anomalies. anomaly detection. historical anomaly checks. interval and isolation forest checks. unusual values"
+ ],
+ "anomaly_detectors": [
+  "Monitor forecast errors against a fixed history",
+  "Fit once on a reference period and score later batches against the same baseline. This keeps a sustained shift visible as new data arrives. For a rolling baseline or a single alert per target date, see historical anomaly checks.",
+  "Flag a jump and measure false alarms. Watch months of hourly data. Choose a detector. trained anomaly detectors"
+ ],
+ "arima-distributions": [
+  "Forecast intervals and complete paths with ARIMA",
+  "Use arima_quantiles to estimate the range of a single day's outcome. For the range of a weekly total, simulate each week with arima_samples and sum within each path before calculating percentiles. A shock on Monday can affect the forecast for Tuesday.",
+  "Check interval coverage on held-out days. Estimate the total for next week. What determines interval width?. ARIMA and AutoARIMA"
+ ],
+ "assistant": [
+  "Let Claude or ChatGPT run Falak",
+  "Ask in your own words: \"How much will each store sell next week? Use sales.csv.\" The assistant runs Falak ML on your computer and explains the result. You need no Python and no commands after the setup.",
+  "Claude Desktop. Claude Code. ChatGPT and other programs. What you can ask. Read the answer. What it can't do. Try the tools from Python. If it does not work. Claude or ChatGPT on your computer. Connect Falak. Connect it. Use Falak from Claude or ChatGPT"
+ ],
+ "asymmetric": [
+  "Give the two tails different error budgets",
+  "A capacity forecast can tolerate spare capacity more easily than a shortage. To target 90% coverage with a 2.5% upper miss rate, allocate 75% of the 10% miss budget to outcomes below the interval. Check both tails on a walk forward evaluation before using the upper limit for planning.",
+  "How calibration works. Reading the diagnostics. asymmetric intervals. calibration errors from earlier windows"
+ ],
+ "auto-quantiles": [
+  "Choose a probabilistic forecast",
+  "Use auto_quantiles to compare the forecasts you would have issued at earlier dates. It accepts native quantile regressions, forests and other probabilistic models that return quantiles or samples. Omit models to compare a separate gradient-boosted model per lead against one that pools all leads.",
+  "Read the evidence. Save, predict and refresh. Score forecasts after the outcomes arrive. auto_quantiles. automatic quantile selection. supported recipes"
+ ],
+ "auto": [
+  "Forecast a spreadsheet with one command",
+  "Use auto when you have a table with dates and numbers and want a tested forecast without choosing anything. It finds the columns, repairs the rows, compares models on past dates, mixes the best and explains the result.",
+  "Install it. Get a table. Run it. Read the report. Open the folder. Do the same from Python. Change one choice. Run saved settings again. Automatic mode. Forecast a spreadsheet. Forecast a spreadsheet with one command. Let Falak choose everything. What comes next?. auto. automatic mode. falak-ml auto"
+ ],
+ "automatic": [
+  "Choose and test a forecast automatically",
+  "Use auto_forecast when you want a single forecast from a set of candidates. It learns weights from an earlier part of the timeline, tests the combination on later dates and predicts the next block. All presets run locally.",
+  "Weigh forecast values and direction together. Choose a budget. How selection works. Command line. Candidate failures. Select a forecast. automatic forecasting. automatic search"
+ ],
+ "baseline-quantiles": [
+  "Benchmark forecast quantiles",
+  "Compare a new model against simple predictions with uncertainty. The four baselines need only a released target history. They ignore covariates. This example holds out four weeks of daily demand. Each forecast waits for a one-day reporting delay, so the first scored day is two steps past the last available observation.",
+  "Reference"
+ ],
+ "batch-size": [
+  "Choose a minibatch size for neural training",
+  "Try short training runs on the device and data you plan to use. Each size gets a fresh network and optimizer. The largest size that completes the requested updates with finite diagnostics becomes suggested_size.",
+  "Interpret the measurements. Reuse the same windows. Choose the batch size. how to find a size"
+ ],
+ "blends": [
+  "Learn forecast weights by series and lead",
+  "A weekly baseline may work best for one store two days ahead while a regression wins tomorrow. Use forecast.blend to learn different weights for each store and lead from predictions you already have. It accepts one or more forecast.run results and never refits the underlying models.",
+  "Compare the combination with its components. Decide where to share evidence. Audit each decision. Reuse weights and calibrate intervals. Falak's blend. blend. learned weights. rolling combinations"
+ ],
+ "boosted-distribution": [
+  "Joint horizon and distribution forecasts with trees",
+  "Use boosted_joint when one forecast should predict an entire horizon from a shared set of tree splits. Use boosted_quantiles or boosted_samples to estimate the uncertainty of each prediction.",
+  "Backtest a delivery schedule. Reuse one fit for intervals and samples. Save the trees and forecast without retraining. Boosted distributions"
+ ],
+ "boosting-cv": [
+  "Choose a boosting round across forecast dates",
+  "Use fit_boosted_cv to choose one boosting budget for several rolling validation windows. At each evaluation, Falak uses the trees through that round to issue and score the entire forecast. The default score is mean absolute error (MAE) in the original target units. In a recursive weekly sales forecast, for example, Monday's prediction becomes an input to Tuesday's forecast.",
+  "Reserve a final week. Read the results. Choose what counts as an improvement. Match the release calendar. Rolling validation. compare boosting rounds. fit_boosted_cv. pandas boosting. rolling validation"
+ ],
+ "boosting-series": [
+  "Choose the boosting round by store and date",
+  "A few large stores can dominate the average error in a panel. Pass series_metric to rolling validation to compare rounds using an error per store or a cost function that knows the store and target date. The same scoring rules work with fit_boosted_cv and fit_polars_boosted_cv. Choose one rule before opening the final holdout.",
+  "Give stores equal influence. Price a weekend shortage. choosing the boosting round by store and date"
+ ],
+ "boosting-stages": [
+  "Control when a boosting run is evaluated",
+  "Suppose an unfilled order costs three times as much as unused inventory. Choose the number of trees using that cost, give recent weeks more weight, and check validation every four trees. This works with fit_boosted_cv and fit_polars_boosted_cv. Run python -m pip install \"falak-ml[forecast]\" 'lightgbm>=4.6,<5'.",
+  "Read the results"
+ ],
+ "boosting": [
+  "Choose the tree count on later dates",
+  "Use fit_boosted_regression to train a panel model with LightGBM, XGBoost or CatBoost. Falak builds the same lag features as global regression, reserves a chronological validation window and stops adding trees when its weighted mean absolute error stops improving.",
+  "Forecast three days of demand. Check what influenced the fit. Issue forecasts when stores report at different times. Forecast with changing categories. Boosted trees. single-window workflow. stop boosting early"
+ ],
+ "bounded": [
+  "Forecast sales within capacity",
+  "A store with 60 seats cannot sell 71 seats. Capping its forecast in isolation can leave the chain forecast above the sum of its stores. Use reconcile_bounded to adjust store and chain forecasts together, then compare the errors from the adjusted backtest with the original ones.",
+  "Replay each limit at the time it was known. Simulate feasible demand. How the adjustment works. bounded reconciliation"
+ ],
+ "build-your-own-algorithm": [
+  "Build your own recommendation algorithm",
+  "Use this when you want to decide what goes on a list, in what order and why. An algorithm has four steps, and you can replace each one:",
+  "Try it. See why an item is on the list, or isn't. Test it before you use it. Pieces to choose from. Use your own code. What to watch out for. Build your own algorithm. Your own algorithm. your own algorithm"
+ ],
+ "calendar-gaps": [
+  "Forecast through missing observations",
+  "A shop can miss a day's sales report without recording zero sales. Use inspect_gaps to locate missing observations, then decide how long an old value can stand in during training. The ordinary run function still requires complete series on a shared calendar. To compare and save models on such data, set max_gap on a Predictor.",
+  "Fill gaps while comparing models. Choose a calendar and a fill policy. Publication times and evaluation. Calendar gaps. Gaps. Handle interior gaps. calendar gaps. calendar repair. gap policy. gaps. inspect_gaps. internal gaps. max_gap. missing observations. missing periods. prepare_gaps"
+ ],
+ "calendar-lags": [
+  "Choose lags from the sampling frequency",
+  "Use calendar_lags to give a regression recent values and observations around recurring calendar periods. The offsets count observations, so on a monthly grid lag 12 means the same month last year.",
+  "calendar lags"
+ ],
+ "can-it-be-predicted": [
+  "Find out whether your data can be forecast",
+  "rng = np.random.default_rng(0) days = np.arange(300) week = 30 np.sin(2 np.pi days / 7) sales = pd.DataFrame( { \"unique_id\": np.repeat([\"bread\", \"coffee\", \"lost umbrellas\"], 300), \"ds\": np.tile(pd.date_range(\"2025-01-01\", periods=300), 3), \"y\": np.concatenate( [ 100 + week + rng.normal(0, 12, 300), 200 + 2 week + rng.normal(0, 25, 300), 50 + rng.normal(0, 10, 300), ] ), } ) found = forecast.can_predict(sales, horizon=14, times=False) print(found)",
+  "How to read the verdict. How it works. See how long training will take. From the command line. What to watch out for. Is a forecast worth it?. Judge it before training. falak-ml can-predict"
+ ],
+ "capabilities": [
+  "Check a forecast recipe before training",
+  "Use forecast.model_capabilities(name, options) with the settings you plan to pass to forecast.model. The result is an immutable ModelCapabilities record. Looking up defaults does not train a model, open a checkpoint, download weights or accept license terms.",
+  "Size the first fold. Find compatible candidates. Find a probabilistic companion. Use weights from outside the package. Check model capabilities. Check model requirements. history requirements, supported inputs and persistence"
+ ],
+ "catboost-cv": [
+  "Choose CatBoost trees with rolling validation",
+  "For a shop with known opening schedules and delayed sales, choose the number of trees against forecasts from several historical issue dates. The event names go directly to CatBoost as categories. Each fold learns the event vocabulary from its own positive-weight training examples.",
+  "Forecast two days of sales. Training and evaluation. rolling validation"
+ ],
+ "check-a-model": [
+  "Check a finished model",
+  "from falak_ml import checks",
+  "What you can pass as a model. Pick checks. Add your own check. What to watch out for. Check a finished model. Check a model. Check that it still holds. Pick checks and run them. checks.check_model"
+ ],
+ "check-forecasts": [
+  "Check past forecasts against what happened",
+  "from falak_ml import forecast",
+  "Use your own file. What each line checks. Read the tables. What to watch out for. Check past forecasts. Compare them with what happened. Were they any good?. check_forecasts"
+ ],
+ "checkpoints": [
+  "Use pretrained models in a predictor",
+  "Pretrained models forecast without any training. A Predictor can compare them with other candidates and save the result. The archive never contains the provider's weights.",
+  "Use a published model. Inputs that a pretrained model reads. Save a predictor that uses local model weights. Supported families. Local model checkpoints. Predictor. Use pretrained models in a predictor. pretrained model. pretrained models in a predictor. save the model by its ID"
+ ],
+ "chronos": [
+  "Forecast with Chronos",
+  "Compare a pretrained model against a seasonal baseline without training a network. Falak calls Amazon's Chronos package directly. From a source checkout, install the optional dependencies with python -m pip install \"falak-ml[chronos]\". The first forecast downloads the selected checkpoint from Hugging Face. Later calls with the same forecaster reuse its loaded weights.",
+  "Compare median forecasts. Get model quantiles. Use it in a Predictor. Share information across series. Forecast far ahead. Pick a checkpoint. Reproduce a run offline. Chronos. Chronos-3. Chronos-3 small. Pretrained model. chronos_model. pretrained forecasts. the model guide"
+ ],
+ "class-paths": [
+  "Forecasting sequences of categorical outcomes",
+  "How likely is a machine to stay in an alert state for two consecutive days? Daily class probabilities alone cannot answer this question. Fit a chain of classifiers and count how often the event occurs in the simulated paths.",
+  "Save a model and compare schedules. Choose different lags for different inputs. Use categories in schedules and observations. Try a different classifier. What the model learns. Score whole paths and individual days. Choose a stopping round from earlier forecasts. Simulate and score class paths. class path options"
+ ],
+ "classical": [
+  "Prophet, BATS and TBATS",
+  "For the original estimators, run python -m pip install \"falak-ml[prophet,tbats]\". You can install either extra separately. The example below tests each model on the same two weeks, fitting one model per series at each weekly cutoff.",
+  "Choose the period and inputs. Original estimators and optional dependencies. Prophet and TBATS"
+ ],
+ "classification-calibration": [
+  "Calibrate probabilities as outcomes arrive",
+  "A model that predicts dry weather with 90% confidence may be right only three days in four. Temperature scaling can soften those forecasts before you use them to decide whether to cover a crop. Use a walk-forward replay to check whether the adjustment improves forecasts on your own data.",
+  "Compare reliability before and after. Apply to the next forecast. Control the fit. Class probabilities. probability calibration"
+ ],
+ "classification-evaluation": [
+  "Evaluate published labels and choose actions",
+  "A production planner can prepare the north line, prepare the south line or pay for an inspection. Preparing the wrong line costs more when the south line is needed. Use this asymmetry to decide what to do with each forecast.",
+  "Choose an action before labels arrive. Compare forecasts and policies at an evaluation date. Score saved forecasts when outcomes arrive. Evaluate published labels. classification evaluation"
+ ],
+ "classification": [
+  "Forecast a categorical outcome",
+  "When tomorrow's outcome is a named state, use a classifier to estimate the probability of each state. The example below predicts which production line will run, using recent assignments and a maintenance schedule known in advance.",
+  "Supply your own data and classifier. Match inputs to their release times. Check what was available. Read the scores. Categorical targets. Multiclass forecasts. categories. classification backtests. classification inputs. run_classification. supported classifier"
+ ],
+ "cleaning": [
+  "Clean a messy file",
+  "Real files hold typed text, repeated rows, a missing decimal point or -999 where nobody knew the number. clean_data repairs the faults it is nearly certain of, reports the rest and lists every change. Your own table stays as it was.",
+  "From the command line. What it repairs. Turn orders into daily or weekly totals. Does it use the future?. How well does it work?. Clean a messy file. Clean it and read what changed. Clean the file. Cleaning. Is the data clean?. Repair it and list every change. clean it first. clean_data. forecast.clean_data"
+ ],
+ "columnar": [
+  "Grouped features with Polars",
+  "Run python -m pip install \"falak-ml[columnar]\". Use polars_features to build one-step inputs for each series in a Polars DataFrame or LazyFrame. For example, a store can use both the last week of sales and the four previous matching weekdays to forecast tomorrow.",
+  "Choose the observations. Compare stores and weeks. Timing and input types. Polars features"
+ ],
+ "compare-global": [
+  "When does a shared model help?",
+  "A regional sales team may need a good estimate of the units to order and the direction of the change. These can point to different winners. On the hourly M4 data, repeating yesterday had the lowest symmetric percentage error among the methods below. Separate regressions gave the fewest direction mistakes and the lowest scaled error among these individual methods.",
+  "Results on the published test sets. Time and memory for the same ridge forecast. Protocol. Reproduce. Combining forecasts and checking interval coverage. M4 comparison. M4 instructions. M4 weekly and hourly holdouts. Matched ridge forecasts. global regression comparison. matched regression. ridge comparison. validation protocol. weekly and hourly results on 773 M4 series"
+ ],
+ "component-detector": [
+  "Find which sensor changed",
+  "A single alert across all machines can hide where a fault started. Use fit_component_detector to fit one detector for every machine and signal on the same observation schedule. Each learns its own baseline and holds out its own calibration windows.",
+  "identify affected sensors"
+ ],
+ "component-hierarchy": [
+  "Save a sales hierarchy with paired paths",
+  "A store can belong to a region and a sales channel. Keep a single copy of the sales draws and describe both dimensions in the same graph. Every underlying sale contributes exactly once to the company total.",
+  "Moving between representations. ComponentHierarchy(c, tree)"
+ ],
+ "component-map": [
+  "Transform individual measurements",
+  "Use Components.map when each observation has its own conversion. For example, a meter may change units on a known date. Pass with_time=True to receive the observation date and the value for each component and simulated path.",
+  "Transform observations"
+ ],
+ "component-math": [
+  "Combine series without losing publication dates",
+  "Subtract daily costs from gross sales to model net sales. Costs arrive three days late, so the January 1 result first becomes usable at the January 5 daily origin. A release exactly at the origin is still unavailable.",
+  "Alignment and units. Keep scenario paths paired. component arithmetic"
+ ],
+ "component-pipeline": [
+  "Forecast changes and recover levels",
+  "A store manager needs a range of possible daily sales in units. Fit a log scale, subtract the value seven days earlier, then standardize each store's weekly changes. Use the fitted pipeline to recover sales from each simulated path before computing percentiles.",
+  "Bootstrap paired changes. Calendars, releases and steps. component pipeline. fit_component_pipeline"
+ ],
+ "component-reductions": [
+  "How much stock covers a week across two stores?",
+  "Each sample represents one possible week across both stores. In one scenario all 100 orders arrive at the east store on Monday. In the other they arrive at the west store on Sunday. Both scenarios require 100 units. Add the stores and dates within each sample before taking a quantile.",
+  "Choose the axis. Shift dates without releasing a target early. aggregate demand. definitions"
+ ],
+ "component-rolling": [
+  "Trailing summaries over paired scenarios",
+  "A warehouse has two sections. In each simulated path, compute two days of total demand across both sections. Then find the 90th percentile across the paths, keeping the dependence between locations and days.",
+  "Check which observations are usable. Expanding and exponential windows. expanding and ewm. trailing summaries. trailing windows"
+ ],
+ "component-transform": [
+  "Scale a panel and restore forecast samples",
+  "The example uses the first two weeks to fit a scale and fixes it for five later evaluation windows. A weekly baseline provides historical errors for forecast paths. Replace sales with your own aligned history.",
+  "Forecast two series. Choose what to fit. Publication times. component transforms. restore joint forecast samples"
+ ],
+ "components": [
+  "Convert multivariate histories and simulation paths",
+  "Use Components when a dense array or a MultiIndex table holds related series on a shared calendar. Each value has a timestamp, component ID and sample number. A deterministic series has a single sample. The storage order is time, component, sample. Labels follow the UTC and series ID rules of panel preparation.",
+  "Prepare a history. Read a wide table with fixed attributes. Fill a table that has gaps. Slice, align and append observations. Change the observation frequency. Convert simulated paths. Measure spread and event probabilities. Save and reload a complete grid. Exchange xarray DataArrays. Components. component matrices. component metadata. components. multicomponent data. xarray"
+ ],
+ "count-regression": [
+  "Forecast counts and simulate demand",
+  "Use poisson_model for the expected number of arrivals, orders or incidents. An average of 2.3 orders is a valid point forecast. Use poisson_quantiles when you need integer thresholds for individual dates. Use poisson_samples to estimate an event spanning several dates, such as running out of stock before the next delivery.",
+  "Give some days less weight. Choose the forecast. Count regression. Poisson, hurdle and negative binomial models. Pooled count forecasts. count models"
+ ],
+ "covariate-adjustment": [
+  "Adjust a forecast for promotions or other known effects",
+  "Use adjust_covariates when you want to keep a forecaster you like and give it access to prices, scheduled promotions or store attributes. The wrapper learns a shared relationship between these inputs and the target, forecasts the residuals, then adds back the estimated effect for each future date.",
+  "Compare weekly forecasts with and without promotions. Choose inputs and a regressor. adjust for covariates"
+ ],
+ "covariate-blocks": [
+  "Forecast a block of dates after a planning gap",
+  "A shop needs a two-day order two days in advance. At the time it places the order, yesterday's sales are still pending. Prices are set five days in advance and inventory is recorded daily.",
+  "Which dates can each model see?. known inputs after a gap"
+ ],
+ "covariate-lags": [
+  "Use different lags and publication times for each input",
+  "Suppose a shop reports stock counts the next morning and announces prices a week ahead. When orders close at midnight, yesterday's closing stock is unavailable. The last two published prices for the upcoming days can still help predict demand.",
+  "Reading the offsets. Publication rules. covariate lags. covariate_regression. lags by feature. the generic runner"
+ ],
+ "cqr": [
+  "Calibrate quantile forecasts on earlier dates",
+  "A two-day inventory forecast can have a wider range for weekends than for weekdays. If the model regularly misses spikes, adjust its two quantiles using the size of earlier misses. Conformalized quantile regression (CQR) preserves the model's varying widths when it expands the bands.",
+  "Check coverage on a later block. Adjust the two tails separately. How the default limits are computed. calibrate quantiles. conformalized quantile\nregression. conformalized quantile regression"
+ ],
+ "custom-scores": [
+  "Score the decision a forecast drives",
+  "A warehouse sends one truck to supply two stores for three days. If the load is too small, dispatching a second truck costs $40 plus $3 per missing unit. Leftover units cost $1 each. Store-level errors can offset one another when the stores share stock. Calculate the total load first, then charge the fee.",
+  "Choose what to combine. Write a metric. Compare released outcomes. Custom losses. Custom scores"
+ ],
+ "cusum": [
+  "Catch persistent bias in a forecast",
+  "Daily errors can stay inside their prediction intervals even after a model starts to underpredict every day. A cumulative sum (CUSUM) chart adds up evidence across releases. It can flag the change while each individual error still looks ordinary.",
+  "Find a change in backtest errors. Monitor new reports in batches. Choose a signal and tune alert sensitivity. detect a shift in errors"
+ ],
+ "daily-benchmark": [
+  "Bike demand at two forecast horizons",
+  "The benchmark compares ridge regression and a random forest with a weekly seasonal naive forecast. Every method predicts the same 366 daily rental totals from January 1 to December 31, 2012. Ridge had the lowest mean absolute error (MAE) at both horizons. The forest beat the baseline on average at horizon 1 and fell behind at horizon 7.",
+  "Reproduce the comparison. When a rental count becomes usable. Training and uncertainty. Data credit. bike rental benchmark. the earlier ridge model"
+ ],
+ "datasets": [
+  "Try a forecast with public data",
+  "Discover the available series locally. The first download happens when you call load_dataset. Install the forecast extra to use this workflow.",
+  "Forecast bike rentals. Choose a series. Load just the columns you need. Count pickups by location. Reproduce a download. Sources and reuse. Example datasets. Public datasets. daily bike-sharing series. dataset loader"
+ ],
+ "date_scores": [
+  "Find the dates behind a score",
+  "Use date_scores on historical rows to see which forecasts contributed to a model's average loss. The same target date can appear at several leads. Keep origin and horizon when comparing those forecasts.",
+  "errors by date"
+ ],
+ "decomposable": [
+  "Forecast with trend, seasonality and scheduled events",
+  "Use forecast.decomposable() to estimate how much of a forecast comes from long-term growth, repeating calendar patterns and known events. Each series gets its own coefficients. The model refits from released data at every forecast origin.",
+  "Estimate a promotion effect. Adjust the fit. Read the components. Trend changes, calendar effects and regressors. decomposable model. trend and holiday effects"
+ ],
+ "density-ratio": [
+  "Measure a change in the mix of series",
+  "A predictor trained on one group of stores might move to a region with larger stores. To find source series that resemble the new population, give estimate_density_ratio one row per store. Include only descriptors available before calibration starts.",
+  "Measure changes in the mix of series. out-of-fold density ratios"
+ ],
+ "detection": [
+  "Combine anomaly detectors",
+  "A large forecasting error can signal a change in demand or a bad measurement. Combine an operational limit with thresholds that adapt to past errors. Use incident labels to measure how often each detector and the combined vote miss an incident or raise a false alarm.",
+  "Flag large forecast errors. Evaluate the decisions. Monitor a score stream. Choose a rule and a vote. combine anomaly scores. detection metrics. detection scores. per-series detectors. rolling detection. the detection guide"
+ ],
+ "diagnostics": [
+  "Diagnose a series before choosing a model",
+  "Run python -m pip install \"falak-ml[diagnostics]\" for statsmodels and Matplotlib. Run this example from the repository root. It uses the bundled daily panel to investigate weekly and 30-day variation, then asks whether past changes in one series help predict the other.",
+  "Read the components. Interpret the tests. Inspect the plots. diagnostic plots. diagnostics"
+ ],
+ "direction-model": [
+  "Predict whether a series will rise, fall or stay flat",
+  "Use direction_model() when the sign of a move matters to a decision. For example, a store may schedule extra packing staff if orders are likely to rise above the last reported count. Compare the classifier with repeating last week before choosing a staffing rule.",
+  "How the classifier learns. Change the estimator or features. Classify moves. Direction. Direction models"
+ ],
+ "distributed-cv": [
+  "Compare training schedules on Dask",
+  "A weekly fit and a daily forecast can share one model. Set step=1 and refit=7 to train on the first origin and every seventh origin thereafter. The same trees see updated lag values as observations arrive. Use refit=False to train once or refit=True to train at every origin.",
+  "Compare the same folds. Control recursive predictions. Cross-validation. Dask. distributed_backtest"
+ ],
+ "distributed-direct": [
+  "Predict selected dates with Dask",
+  "A store ordering tomorrow's stock and planning next week's delivery may want only days 1 and 7. Set strategy=\"direct\" on distributed_model and pass horizon=(1, 7) to train one booster for each of those leads. Both use the observed history. The day 7 model learns against day 7 labels, without feeding predictions for days 1 through 6 back into its lags.",
+  "Hold out a week and predict offline. How the lead selection works. direct. direct forecasts. direct leads"
+ ],
+ "distributed-fit": [
+  "Tune, checkpoint and serve a distributed model",
+  "Start with a panel of series on a shared calendar. This example chooses a tree count using rolling forecasts, evaluates the winner on a later window and fits the chosen configuration on all available training data. It keeps the final week aside to demonstrate three ways of ingesting updates.",
+  "Compare series with different units. Recover from interruptions. Choose how to update a model. What a refresh learns. Scope. Dask. Distributed tuning and checkpoints. checkpoint and update options. checkpoint continuation. continue training later. distributed fitting. distributed training workflow. distributed tuning. portable checkpoint. refits and refreshed trees. saved model"
+ ],
+ "distributed-forests": [
+  "Compare distributed random forests",
+  "Train two forests on the same released examples and compare their predictions after the workers stop. Both engines split the training work across Dask processes. A local scikit-learn random forest cannot serve as a distributed estimator.",
+  "Hold out a week and reopen both models. Sampling and later updates. random forests"
+ ],
+ "distributed-frame-cv": [
+  "Backtest a panel on Dask workers",
+  "Use distributed_backtest_frame to validate one or more pooled LightGBM models when history is already partitioned. Each refit trains a shared model across series. Workers keep the rows and forecasts. You can write the results to Parquet and fetch only a summary.",
+  "What a fold can see. Cluster boundaries. Backtest. Partitioned validation. distributed cross-validation. partitioned cross-validation. rolling validation on workers. rolling windows. worker-side cross-validation"
+ ],
+ "distributed-frame-tuning": [
+  "Select a model on Dask workers",
+  "Use tune_distributed_frame for a Dask DataFrame that cannot fit on the driver. It partitions by series once and reuses those worker shards for validation and the later holdout. Predictions stay on the workers. Only the winning recipe is fitted on the held-out dates.",
+  "Resume an interrupted search. How the ranking works. Tune. resuming a search. stopped search"
+ ],
+ "distributed-frame": [
+  "Forecast from Dask DataFrames",
+  "Use fit_distributed_frame when history is already partitioned on a cluster. Both the training panel and future feature rows can stay on workers. The fitted model uses the same portable checkpoint as fit_distributed.",
+  "Choose how to advance. What is checked. Memory and scope. When a worker stops. Saving for later. Build features on workers. Dask DataFrames. Prediction callbacks. checkpoint. continuation rules. fit_distributed_frame. partitioned\nfit. saved model. several computers"
+ ],
+ "distributed-lags": [
+  "Train with seasonal and expanding statistics on Dask",
+  "Use distributed_lag_model when a plain lag misses a pattern in the history. For daily demand, the mean of the last three Mondays can complement the trailing week and an exponentially weighted measure of recent demand. Workers build the same features as lag_regression. The estimator, publication checks and target transforms follow the distributed training workflow. For other engines, see shared lag models on Ray and Spark.",
+  "Inspect rows, fit and refresh. How windows advance. Dask lag features"
+ ],
+ "distributed-lightgbm": [
+  "Fit a shared LightGBM forecast on Ray or Spark",
+  "Pool examples from related series across CPU workers. The workers build a shared tree ensemble using LightGBM's data-parallel learner. The driver receives the fitted trees and a bounded amount of history per series. The saved forecast works on a laptop with the forecast extra alone.",
+  "Try both engines. Define the training window. Size the job"
+ ],
+ "distributed-mix": [
+  "Train across series with very different scales",
+  "Try distributed_model(client, mix_rows=True) if a pooled tree misses an obvious split between small and large series. Distributed LightGBM assigns features to workers to construct split bins. With one series per worker, the worker choosing the bins for a lag might see only one of its two ranges. Mixing gives each worker a sample of each sufficiently large block. The default, mix_rows=False, avoids this extra communication.",
+  "Reproduce a missed split. What moves and when. Does it help on real series?. Mixing rows. mixing training\nrows. mixing training rows"
+ ],
+ "distributed-prediction": [
+  "Forecast a mixed batch of series on Dask",
+  "Use predict_distributed_frame when a saved model must score existing and new series together. Each series may start and end on a different date. Its forecast origin is the first date after its final observation at the fitted frequency. A newer observation for one series never advances another series' release cutoff.",
+  "Forecast two stores with different reporting dates. Input checks and state. Predict"
+ ],
+ "distributed-preprocessing": [
+  "Prepare distributed training rows once",
+  "Use forecast.preprocess_distributed to compare LightGBM and XGBoost on the same examples. Falak validates the history, builds features and checks releases once. A PreparedDistributed object keeps the results on the Dask workers. Each call to fit trains fresh trees. You can also compare random forests on the same prepared rows.",
+  "Compare a week of demand forecasts. Inspect the examples. Reuse and release the cache. Preprocessing. reuse training data. reusing features"
+ ],
+ "distributed-ridge-preprocessing": [
+  "Inspect the training data and reuse it for several Ridge fits",
+  "Use preprocess_ray_ridge or preprocess_spark_ridge to check the examples a pooled Ridge estimator sees before choosing a penalty. Workers build features once. They return compact weighted QR factors and recent lag state to the driver. Each call to fit(alpha=...) solves the same training problem for a different positive penalty on the driver.",
+  "Prepare a small weekly demand example. Inspect a Ray shard. Inspect a Spark DataFrame. Update each fitted model offline. What the cache contains. Inspect and reuse the training data. Ridge feature cache"
+ ],
+ "distributed-snapshot": [
+  "Restart Dask training with the original observations",
+  "A compact model can forecast on a laptop. To add trees later using the same old observations, save a snapshot. Each worker writes the released history for its series to Parquet. Falak trains from those files and saves the fitted model beside them. Loading a snapshot on another cluster checks the files before exposing the histories as a Dask DataFrame.",
+  "Which file does what. Run it. Choose how to use new observations. What survives a restart. save a snapshot. training snapshots"
+ ],
+ "distributed-static": [
+  "Use fixed series attributes on Dask",
+  "A shared model can learn from attributes such as a store's original floor area. Use static only for numeric values known before the first observation of each series. Repeat them on every history row, including rows provided during updates. Falak verifies that each value is finite and constant within its series and checks it against the saved value on refresh.",
+  "Train, predict and refresh. Validate the same inputs"
+ ],
+ "distributed-transforms": [
+  "Train on differences and forecast original values",
+  "For daily sales with a weekly pattern, try differences=7 to predict the change from the same day a week earlier. Use differences=(1, 7) to subtract yesterday's value first, then subtract the change a week ago. Each ID loses eight observations before the first lag feature can be built. Start with an untransformed baseline and compare both on the same future dates in sales units.",
+  "Compare, refresh and serve offline. What is available at each step. differencing. distributed target transforms. its own transforms"
+ ],
+ "distributed-weights": [
+  "Weight observations during Dask training",
+  "Use sample_weight to name a column that controls how much each target contributes to the squared-error objective. For example, give weekend observations extra weight if missed weekend demand costs more. The column is used during training only. No weights are needed to predict.",
+  "What the weights change. Sample weights. sample weight. sample weights. sample_weight. weighted training"
+ ],
+ "distributed-worker-lags": [
+  "Train shared lag models on Ray or Spark",
+  "To capture weekly seasonality, combine a trailing average with the same weekday in earlier weeks. Pass lag_features to the pooled Ridge, LightGBM or XGBoost fit on either engine. The Ridge feature cache and worker prediction functions take the same mapping for a fresh fit.",
+  "Check two stores against a local model. Run a fitted model on the workers. Adjust forecasts on workers. Train on changes and predict in original units. Choose the history each feature sees. shared lag models on Ray and Spark"
+ ],
+ "distributed-xgboost": [
+  "Train XGBoost on Dask and forecast offline",
+  "Pass xgboost.dask.DaskXGBRegressor to forecast.distributed_model. LightGBM remains the default. Install the pooled extra and one XGBoost distribution on the client and every worker. From the repository root, the CPU build can be installed with",
+  "Compare recipes and handle new data. Supported XGBoost settings. CPU histogram limits. XGBoost. XGBoost guide. XGBoost on Dask"
+ ],
+ "distribution-plots": [
+  "Inspect observed and simulated demand",
+  "Run python -m pip install \"falak-ml[diagnostics]\" for plotting. Each call returns a Matplotlib figure with one histogram per selected component.",
+  "Will three days of demand exceed stock?. Compare observations available at a cutoff. Forecast distributions"
+ ],
+ "dtw": [
+  "Compare series with dynamic time warping",
+  "Use dynamic time warping (DTW) to find similar shapes when peaks arrive at different times or last for different durations. For example, compare a new demand curve against a library of past promotions. Keep the original dates for forecast evaluation. Shifting a peak to match the outcome can hide a late prediction.",
+  "Inspect the matched rows. Compare multivariate series. Bound the alignment. Memory and runtime. Align long series at several resolutions. dynamic time warping"
+ ],
+ "effects": [
+  "Find out what an action changed",
+  "\"Did the discount raise sales, or would those customers have bought more anyway?\" Use EffectEstimator when something was done to some rows of a table, such as customers or orders.",
+  "What it needs from you. Other questions. How far to trust the range. Models to pick from. From the command line. Cause and effect. Compare similar rows. Did it change the sales?. Did something that started in some shops work?. What an action changed"
+ ],
+ "encoders": [
+  "Fit time encoders inside each forecast window",
+  "Suppose two stores follow the same weekly schedule but started trading on different days. Use a cyclic pair for weekday, a calendar field for month and a custom indicator for the last three days of each month. Position tracks the number of steps from the end of training.",
+  "Compare models with fresh features at each origin. Forecast every week without training again. Reuse the same transformations for neural inference. Restore the feature scale after a restart. What gets fitted. SequentialEncoder.fit. calendar encoders. date features. function of the date"
+ ],
+ "ended-series": [
+  "Learn from series that stopped",
+  "Stocks get delisted, stores close and products are discontinued. If you drop them, a model learns from the survivors and its backtest skips every failure. Set keep_ended to train and test on the panel that existed at the time.",
+  "Delisted stocks. keep_ended"
+ ],
+ "error-correction": [
+  "Forecast series that drift together",
+  "Two sensors measure the same changing signal. Each reading can wander for months, while the difference stays near the calibration offset. A vector error correction model (VECM) estimates this kind of relationship. When a gap grows, the fitted relationship can pull both forecasts back toward equilibrium.",
+  "Compare forecasts on held-out dates. Forecast a difference. Settings and input requirements. Estimation and checks. error correction"
+ ],
+ "ett": [
+  "Forecast transformer oil temperature",
+  "Compare a persistence baseline and a regression on the hourly ETTh1 data. This example forecasts a day at a time on four dates, spaced 30 days apart. Each fit uses the preceding 30 days. The six load readings are measured alongside the oil temperature. Each forecast sees only readings from its history.",
+  "Choose a target and frequency. ETT guide"
+ ],
+ "evaluation": [
+  "Compare forecasts when some leads matter more",
+  "Use forecast.evaluate to compare point predictions, quantiles and sample paths on the same dates. For example, a shop might place tomorrow's order using a two-day forecast. With horizon_weight=(1, 3), the second day gets three times the weight of the first.",
+  "Read the results. Scaling across series and origins. Score existing predictions. evaluation guide. horizon weights"
+ ],
+ "events": [
+  "Forecast demand around events",
+  "A holiday closure and the rush on the previous day can have different effects. Generate separate indicators for the days before, during, and after an event, then pass them to a model as known future inputs.",
+  "Use your own schedule. Add public holidays. Record the actual release. Holidays. Holidays and promotions. holidays and scheduled events"
+ ],
+ "excel-report": [
+  "Send a forecast as an Excel file",
+  "rng = np.random.default_rng(0) days = np.arange(120) sales = pd.DataFrame( { \"unique_id\": \"coffee\", \"ds\": pd.date_range(\"2025-01-01\", periods=120), \"y\": 100 + 20 np.sin(2 np.pi days / 7) + rng.normal(0, 3, 120), } ) models = {\"weekly\": forecast.seasonal(7), \"naive\": forecast.model(\"naive\")} predictor = forecast.Predictor(14).fit(sales, models, calibration_windows=4) print(forecast.write_excel(\"coffee.xlsx\", predictor))",
+  "What is in the file. Use a table instead of a predictor. What to watch out for. an Excel workbook"
+ ],
+ "experiments": [
+  "Record and replay a walk-forward evaluation",
+  "Install the training dependencies and run these commands from a checkout. Each record needs a new path in an existing directory.",
+  "Use Python. What a record preserves. Record versions. Replay procedure. Compare experiment records. Experiment records. Run records. others can repeat. run record"
+ ],
+ "explain": [
+  "Which observations changed the forecast?",
+  "Use explain to see whether a recent observation changed tomorrow's prediction or helped the model get the direction right. Choose a model and a group of inputs. Falak refits the model with that group changed at each historical origin, then pairs both forecasts with the same held-out target.",
+  "Trace one decision. Compare groups over time. What changes during a refit?. Forecast perturbations. explain. feature perturbations. paired refits. perturbation tests"
+ ],
+ "explanation-plots": [
+  "Explain one forecast and compare many",
+  "Run python -m pip install \"falak-ml[diagnostics]\" for the plots. These functions return Matplotlib figures and leave display or file output to the caller.",
+  "Which inputs moved the prediction?. Where did the network place attention?. attention and feature contributions"
+ ],
+ "explorer": [
+  "Inspect a forecast against released outcomes",
+  "Use explore_forecast to review decisions for one forecast origin. A shared cursor shows the median, prediction interval, reported outcome and capacity risk for the same date across locations. Press w to jump to the largest absolute error among released outcomes. Scroll over a panel to zoom every time axis together. Press r to restore the full range.",
+  "Compare sales with capacity. Read the diagnostics. Bring your own forecasts. Inspect errors against released outcomes"
+ ],
+ "external-forecasts": [
+  "Compare MLForecast and Darts on the same weeks",
+  "Would a model trained on recent demand beat simply repeating last week? Run the example to compare two forecasts issued every Monday for the next seven days. Falak ML supplies the walk-forward splits and scores the predictions. Both forecasting libraries are optional.",
+  "Run it. How each forecast is made. Use your own series. Darts and MLForecast example"
+ ],
+ "features": [
+  "Add a trailing feature and reuse its history",
+  "The example script computes signal_gap by subtracting the mean of the previous three signals from the current one. For values 1, 2, 3 and 8, the first gap is 6. The window includes the current observation, so its signal must be known before the decision.",
+  "Start with row timestamps. Track each input separately. Define a different calculation. Build your own. Feature engineering. Features. custom features"
+ ],
+ "filtering": [
+  "Estimate a signal and fill gaps on a time grid",
+  "Use pip install \"falak-ml[forecast]\". Supply one value per row or a wide numeric frame with one column per component. Use an increasing, unique time index. Insert absent dates as rows with NaN so that moving windows and Kalman transitions count the missing steps. For example, use data.pivot(index=\"ds\", columns=\"unique_id\", values=\"y\").asfreq(\"D\") for a daily panel.",
+  "Choose a rolling window. Interpolate with a Gaussian process. Share a latent level between sensors. Estimate noise on training data. Keep later observations out of backtests. signal filters"
+ ],
+ "forecast-api": [
+  "Forecasting API",
+  "Guides · Model catalog · Predictor · Validation API",
+  "Browse by task. Predictor. Forecasting API. forecasting API"
+ ],
+ "forecast-benchmark": [
+  "Compare forecasts with AutoGluon",
+  "Predictor and AutoGluon TimeSeries 1.6.4 forecast the same rows in 43 tasks from fev-bench, a benchmark made by the authors of AutoGluon. The tasks use 39 public datasets, because some forecast two different columns of one dataset. The benchmark's own code scored both. We fixed the list of tasks before the first result: every one whose first test has fewer than 50,000 rows. We never changed Falak ML to do better on them.",
+  "Where the lead comes from. Where Falak ML loses. Every task. How the comparison works. Forecasts against AutoGluon. See every\ndataset, and the three that Falak\nlost"
+ ],
+ "forecast-bikes": [
+  "Forecasting daily bike rentals with Falak, Darts and MLForecast",
+  "Averaging five forecasts gave a mean absolute error (MAE) of 883 rentals per day across the 366 days of 2012. That's a 20.5% reduction compared with repeating last week's count. Demand averaged 5,600 rentals per day. The ensemble still missed by more than 1,000 rentals on 120 days.",
+  "Reproduce the results. What each model can see. How much of the difference is clear?. Data credit. bike benchmark. daily refit experiment. real rental benchmark"
+ ],
+ "forecast-catalog": [
+  "Compare named forecasting models",
+  "Run python -m pip install \"falak-ml[forecast]\". Compare four approaches to next week's sales on the same six Mondays.",
+  "Falak models. Pretrained models. 92 models. Model catalog. catalog name. forecasting models. model catalog. model families. named model"
+ ],
+ "forecast-comparison": [
+  "How much does a model improve on a baseline?",
+  "Use forecast.compare to estimate the change in mean absolute error (MAE) against a reference model. The gap is candidate MAE minus reference MAE. Negative values favor the candidate. The gap and its interval use the same units as the target.",
+  "Compare weekly forecasts. Which forecast calls the direction more often?. Choose the block size before looking at scores. paired comparison. paired comparisons. paired uncertainty estimates"
+ ],
+ "forecast-energy": [
+  "Forecasting a home's electricity use with Falak, Darts and MLForecast",
+  "Can yesterday's pattern or last week's pattern improve a tree forecast? On 14 days of appliance readings, Falak's blend reduced mean absolute error from 254.98 to 250.17 Wh per hour and made 14 fewer direction mistakes. It also had higher root mean squared error (RMSE), which puts more weight on large misses.",
+  "Reproduce the comparison. What each model knew at midnight. Data and license. appliance energy comparison"
+ ],
+ "forecast-exogenous": [
+  "Lag a covariate and keep its publication time",
+  "Suppose you predict orders two days ahead using traffic counts. A count for Tuesday becomes available at 18:00 UTC on Tuesday. At midnight on Wednesday, Tuesday's count can help predict both Wednesday and Thursday. Wednesday's count is still unknown. A two-day lag works for both leads.",
+  "Forecast two days of orders. Supply your own data. Moving from MLForecast. Choose a different transform for each lag. Record when each value was known. Release times. known ahead. known inputs. record when each value became known. release times. the pandas transformer"
+ ],
+ "forecast-inputs": [
+  "Weight training targets and choose inputs by horizon",
+  "A retailer may care most about high-volume days and know tomorrow's offer but have no offer information for the day after. Specify both constraints once for validation, final training and later refits.",
+  "inputs by lead. training weights"
+ ],
+ "forecast-misses": [
+  "Predicting the direction of weekly U.S. gasoline supply",
+  "The vote, equal-weight average and default MAE selector each got 127 of 156 moves right from 2018 through 2020. The direction selector got 126 right. Repeating the value from 52 weeks ago got 121 right. On these weeks, optimizing for direction did not improve on the default selector.",
+  "Reproduce the comparison. What was known each Friday. What if reports arrive a week later?. What each forecast uses. How much did selection change the miss rate?. historical benchmark"
+ ],
+ "forecast-panel": [
+  "Forecast one or many series",
+  "A buyer ordering stock every Monday needs seven daily predictions for each store. The useful test repeats that Monday decision on earlier weeks, using only the sales and promotions the buyer knew about at the time. The panel runner handles training, this historical test, and the next order in one run.",
+  "Start with a CSV. Replace the sample. Save a fit when recent labels are pending. Compare settings and select a forecast. Count wrong directions. Read the results. CSV, Parquet and frames. CSV, pandas and custom models. Panel inputs. forecast.run. panel runner. point forecast. publication dates"
+ ],
+ "forecast-pooled": [
+  "One model trained across workers",
+  "Use forecast.distributed_model when many series share a calendar and you want one set of trees to learn from all of them. Install falak-ml[pooled] on the client and workers. Each worker must be able to reach its peers over TCP. Run this example as a Python file from the repository root.",
+  "Dask. Dask, Ray and Spark. distributed training. pooled training. pooled training with Dask"
+ ],
+ "forecasting": [
+  "Compare forecasts on your own data",
+  "Follow the GitHub installation steps for the forecast command and training dependencies. Run these examples from the repository root. To try your data, replace examples/daily.csv with the path to your file.",
+  "Prepare a CSV. Bring your own estimator. Use the folds with scikit-learn. Compare errors across scales. forecasting rules. run. the corresponding local functions"
+ ],
+ "forest-distribution": [
+  "Forecast quantiles and paths with regression forests",
+  "Use forest_quantiles when each lead needs a median and prediction bands. Use forest_samples when decisions depend on multiple dates, such as whether three days of total demand will exceed stock.",
+  "Backtest prediction bands. Simulate three-day totals. Inputs and limits. forest paths. forest sampler. forests"
+ ],
+ "four-theta-selection": [
+  "Choosing FourTheta settings for each series",
+  "Use forecast.select_four_theta to choose trend and seasonal settings separately for each series on the same calendar. This daily example has a weekly pattern and reports that arrive two days late. Each candidate must forecast through the reporting gap before scoring the seven days of interest.",
+  "What the search compares. Inspecting fitted values. Keeping release dates aligned. Saving a predictor. FourTheta search"
+ ],
+ "four-theta": [
+  "Forecast a local trend with FourTheta",
+  "FourTheta separates trend from short-term variation. Use a linear trend when sales tend to grow by a fixed number of units. Try an exponential trend when a positive series grows by a roughly constant percentage. Compare them on the same forecast dates.",
+  "Choose the components. How the forecast is calculated. FourTheta"
+ ],
+ "future": [
+  "Check the next forecast dates before training",
+  "A retailer needs a promotion schedule for each store and each day it plans to forecast. Generate those dates first. Then check which rows still need a value or publication time before starting a backtest.",
+  "Choose the input form. Read the message for a wrong plan. Different endpoints. Future inputs. future rows. future_frame"
+ ],
+ "gaps": [
+  "Forecasting coverage",
+  "Start with the migration guide to match an existing forecasting workflow. The following checks help decide where to test your own data before replacing a production system.",
+  "Check compatibility. Coverage and remaining work"
+ ],
+ "gaussian-quantiles": [
+  "Estimate quantiles from held-out point errors",
+  "A model that only returns a point forecast can still answer questions such as how many deliveries to plan for on a busy day. Use forecast.gaussian_quantiles to turn earlier forecast errors into a normal distribution for each series and model. First score the resulting quantiles at past forecast origins. Then use the same procedure for the next forecast.",
+  "Read the output. Keep labels in chronological order. Reference check"
+ ],
+ "global": [
+  "Train one model on related series of different lengths",
+  "A new shop has 10 days of sales. Another has 30. With a seven-day input window the two shops contribute 3 and 23 next-day examples. The regression learns one set of coefficients from all 26 examples. Each shop keeps its own lags and target scale.",
+  "Add information known at different times. Give every weekday its own column. Fit only the leads you need. Global regression. Pooled regression. fit_regression. fitted regression. global fit. global regression. pooled regression. published inputs. training with unequal histories"
+ ],
+ "grouped-panel": [
+  "Forecast a table keyed by store and product",
+  "Use forecast.read_grouped for one row per business key and date. Each key gets its own observation window. Two keys such as (\"a-b\", \"c\") and (\"a\", \"b-c\") stay distinct even though joining them with a dash would give both the same ID.",
+  "Use your own table. Choose the representation. Multiple keys"
+ ],
+ "grouped-regression": [
+  "Forecast with changing groups",
+  "A store may sell more during a promotion. Give a pooled estimator ordinary store demand, regional demand and demand on earlier dates with the same promotion status. The status used for matching is the one planned for the target date. Every lag still starts at the forecast origin.",
+  "Define a group's history. When data arrive. Reuse a fitted model. Changing groups. grouped regression"
+ ],
+ "groups": [
+  "Find groups of customers, products or series",
+  "Use GroupFinder to answer \"Which customers or products behave alike?\". It tries several methods and numbers of groups, tests them on rows they haven't seen, and says so if there are no real groups.",
+  "Start with a table. Read the result. Check the groups later. Group series or purchases. Use the groups in a forecast. From the command line. Models to pick from. How often is it right?. What to watch out for. Find groups. GroupFinder. Which shops or products are alike?"
+ ],
+ "harmonic": [
+  "Exponential smoothing for several seasonal cycles",
+  "An hourly demand series can change with both the hour of the day and the day of the week. forecast.harmonic fits a separate model to each series and lets recent forecast errors adjust the strength and phase of its cycles. Specify periods in observations. A year in daily data can be 365.25.",
+  "Compare against a repeating week. Inspect one fit. Selection and equations. Multiple seasonal patterns with exponential smoothing. harmonic regression"
+ ],
+ "hierarchy": [
+  "Forecast a total from its parts",
+  "Stores need local forecasts for staffing. A distribution center needs the sum across the stores it supplies. With bottom-up forecasting, those point predictions agree by construction. Fit the store models once, then use forecast.aggregate to evaluate each total on the same historical dates.",
+  "From stores to a region and a chain. Reading the results. Reconcile hierarchies. aggregate. bottom-up aggregation. group totals. hierarchical forecasting. regional and\ncompany totals"
+ ],
+ "historical-shap": [
+  "Explain changes in forecasts over time",
+  "A missed sales forecast can come from an unusual recent observation or a change in the way the model uses its inputs. Hold the fitted model and training reference rows fixed to study how much each input contributed on different issue dates.",
+  "Explain a holdout with a reporting delay. Align the dates. Historical SHAP values"
+ ],
+ "historical": [
+  "Daily bike rental forecasts",
+  "The historical check compares each held-out forecast from training.evaluate with an independent NumPy calculation. It uses 731 consecutive days of observed rentals from 2011 and 2012.",
+  "Reproduce the check. What each forecast can use. Independent calculation. Data credit. Historical benchmark. daily bike rental check. historical check's input verification. historical test. rental example"
+ ],
+ "holt-winters": [
+  "Forecast weekly totals with Holt-Winters",
+  "Run python -m pip install \"falak-ml[diagnostics]\" for the statsmodels backend. Use holt_winters to compare point forecasts and holt_winters_samples to simulate complete paths. Each path carries the changing level, trend and seasonal state forward. Sum by path before taking quantiles to estimate the range of a weekly total.",
+  "Holt-Winters"
+ ],
+ "horizon-features": [
+  "Use different features at different forecast horizons",
+  "A shop knows tomorrow's price and promotion schedule. For a forecast a week ahead, neither figure is final. With a direct or stacked regression, specify which target-date columns are available at each lead. Predictor takes the same option for its regressions and count models.",
+  "Carry the last published value to later days. different features at different horizons. different features by horizon. horizon features"
+ ],
+ "hurdle": [
+  "Forecast promotions and intermittent demand",
+  "A promotion can change the chance of selling anything and the number of units sold on days with sales. A hurdle model fits these effects separately. Use hurdle_model() for expected units, hurdle_quantiles() for daily risk and hurdle_samples() for plans that depend on several consecutive days.",
+  "Compare ordinary and promotional days. Plan inventory over the two days together. Fitting and timing. Customize the distribution. hurdle model. promotions and stock levels. rare demand"
+ ],
+ "incidents": [
+  "Detect incidents across multiple series",
+  "Two meters can both read within their usual ranges and still disagree in a way that warrants investigation. Use fit_joint_detector to find unusual combinations without incident labels. When you have a reviewed incident log, fit_event_aggregator learns which signals together predict an event. Both produce one decision per date across the selected series.",
+  "Catch unusual combinations. Monitor forecast errors. Learn how detector votes translate to an incident. Timing and missing signals. detect incidents. incident aggregation. joint detector"
+ ],
+ "independent": [
+  "Forecast series on different calendars",
+  "Use run_independent when each series has its own history. A store that reports daily and one that reports weekly can share an evaluation without padding either calendar. For a model trained jointly on synchronized series, use run.",
+  "Run several series at once. Train across processes or machines. Independent calendars. Independent series. Multiple calendars. independent calendars. independent fits. independent forecasting. independent runs. run_independent"
+ ],
+ "input-leaks": [
+  "Catch inputs that already contain the answer",
+  "A column filled in after the fact can hold the value you want to predict. Past accuracy then looks excellent, and new forecasts fail because the column isn't filled in yet. Predictor, run and backtest look for this every time.",
+  "Check your own date functions. What it compares. How many rows it needs. Check features you build yourself. Inputs that leak the answer. LeakageWarning. already contain the answer. check_inputs. checks its inputs. give the answer away. input check. warns about columns that give the answer away"
+ ],
+ "input-levels": [
+  "Use inputs that run at different levels",
+  "One store sells at $4 and another at $40. One city averages 8°C and another 27°C. A shared model that sees only the raw number learns little from it, because the same value is high for one series and low for another.",
+  "What gets a copy. Choose for yourself. Effect on real data. Inputs at different levels. dated input. different levels. inputs run at different levels"
+ ],
+ "input": [
+  "Bring your own data",
+  "The same panel works with predict, run, auto_forecast and probabilistic. Use a pandas DataFrame or a file with dates in ds, numeric observations in y, and a text unique_id for each series. Omit unique_id for a single series. Use available_at for delayed observations. If you supply known future features, include known_at and their values through the forecast horizon. Features and weights are numbers, or True and False, which count as 1 and 0. A CSV or TSV file passed by its path needs 1 and 0 instead. If the file has typing mistakes, repeated rows or numbers stored as text, clean it first.",
+  "Rename columns once. Pick a file format. Read and save in cloud storage. Query a database. Parquet, Arrow and Polars. Excel files. supported columnar\n  input"
+ ],
+ "install": [
+  "Install Falak ML",
+  "New to Python? Pick your system below and copy each line into the terminal. You don't need to install Python first. The first step installs uv, a free tool that downloads the right Python and keeps Falak ML apart from everything else on your computer.",
+  "Windows. macOS. Linux. Make your first forecast. If something goes wrong. The terminal doesn't know uv or falak-ml. No such file or directory. Building or compiling pandas. Use it in your own Python code. Update or remove it. I already use Python. Install from GitHub. Files that the guides read. Choose extras. Follow the steps. Follow the steps for Windows, macOS or Linux. Install the forecasting extra. Install uv. Installation"
+ ],
+ "intermittent-intervals": [
+  "Forecast a range for intermittent demand",
+  "When an item often sells zero units, a single demand rate can hide large replenishment errors. Use intermittent_quantiles to add a range based on past forecast misses. Check the fraction of actuals below each bound at each lead before using the range for orders.",
+  "How the range is estimated"
+ ],
+ "intermittent-paths": [
+  "Plan for intermittent demand over a replenishment window",
+  "A part sells eight units on either Monday or Tuesday. The order covering both days needs eight units. Summing the two daily 90th percentiles could suggest sixteen. lead_time_totals adds the days within each simulated path first, so every simulated two-day total in this example is eight.",
+  "Compare two demand models, then size the next order. Simulate occurrence and size. Read the order quantities. Related point forecasts. Intermittent sample paths. demand scenarios. simulated paths"
+ ],
+ "inventory": [
+  "Compare forecasts by inventory cost",
+  "A missing unit can cost more than a leftover unit. Use inventory_scores to compare decisions on the same demand windows, then inventory_plan to turn future forecasts into quantities. The example uses three currency units per shortage and one per surplus.",
+  "Choose quantities from a distribution. Compare on fully published windows. inventory costs. inventory decisions"
+ ],
+ "joint-classification": [
+  "Forecast outcomes that must agree",
+  "A pump can be on with no flow. A switched-off pump cannot deliver water. Two classifiers can learn accurate probabilities and still produce impossible pairs when sampled independently. Fit one classifier over the allowed combinations when the list is small and known in advance.",
+  "Compare joint and independent scenarios. Inspect probabilities and score earlier forecasts. Choose a domain and inputs. forecast joint states"
+ ],
+ "joint-intervals": [
+  "Cover a whole forecast window",
+  "One bike station can have modest daily errors and still miss at least one day most weeks. When a plan must work for every day and group, measure coverage of the complete vector. calibrate_joint_intervals uses archived upper and lower bounds and their eventual outcomes. It returns a simultaneous band and empirical sample paths for each issue.",
+  "A held-out bike rental example. How the calibration works. Replay and live use. whole forecast windows"
+ ],
+ "joint-neural": [
+  "Forecast related targets together",
+  "When yesterday's demand at one shop helps predict today's demand at another, fit forecast.joint_neural to both. Every training example contains both shops' histories. A shared temporal encoder predicts a vector of future values for each lead. The Gaussian and Student-t heads learn how forecast errors move together. This matters when estimating uncertainty for the total.",
+  "Weight training and reserve a separate validation set. Save a fit and forecast new dates. Fit a linear model across shops. Mix scheduled promotions, past traffic and shop details. Compare mixed inputs at rolling origins. Estimate the uncertainty of total demand. Forecast shares that add up to one. Choosing a workflow. Multivariate networks and sample paths. joint networks"
+ ],
+ "joint": [
+  "Simulate and evaluate joint scenarios",
+  "When two locations draw on the same inventory, the risk of a shortage depends on how often their peaks coincide. Use the same sample number across locations and dates to track one possible future at each origin.",
+  "What enters each simulation. Interpreting the scores. forecast paths. joint samples. joint simulation. sample path table"
+ ],
+ "kalman": [
+  "Forecast trends and correlated time series",
+  "Use forecast.kalman() for a level and slope that can change over time. Supply a KalmanSystem when you know how several observed series relate to one or more hidden states. The same models support rolling backtests, point forecasts, analytic quantiles and simulated paths.",
+  "Fit a trend and get a 90% prediction interval. Simulate a total across stores and dates. Save a joint predictor. Inspect the filtered state and handle missing measurements. Model details. Forecast trends and correlated time series. Linear Gaussian dynamics"
+ ],
+ "keep-last": [
+  "Limit history in a fitted regression",
+  "Use keep_last_n to bound the recent target values held for each series and the dates returned by fitted_values(). This is useful when retaining diagnostics across many series and forecast leads. Fit on the full training data, then keep the last six target dates for inspection.",
+  "history cap"
+ ],
+ "kernel-npts": [
+  "Forecast demand from comparable dates",
+  "Use a nonparametric time series model when past observations from similar days provide a useful reference for future demand. This example predicts seven days at a shop where every other week starts with a promotion.",
+  "Choose comparable observations. Weight past observations by similarity. calendar and feature\nsimilarity. kernel-weighted sampling"
+ ],
+ "lag-groups": [
+  "Build features from several series",
+  "A store's sales across all products can help predict sales for one product. Use grouped_lag_features to pool series within a store, or omit groupby to pool the entire panel. Run python -m pip install \"falak-ml[forecast]\".",
+  "Choose the observation unit. Grouped lags. shared lags"
+ ],
+ "lag-reference": [
+  "Comparing lag features with MLForecast",
+  "All six cases matched across 262,144 rows, including the missing values at the start of each series. The 49 feature columns across the cases give 12,845,056 comparisons. The same panel appears in each case, so these cells do not represent independent observations.",
+  "Reproduce the comparison. What the cases measure. Measurements. Optional rolling quantile. Lag transforms. Reproduce the MLForecast comparison"
+ ],
+ "lags": [
+  "Build lag features for your own model",
+  "Use forecast.lag_features to turn one or more regular time series into a training table and one prediction row per series. Falak computes all series together with NumPy and pandas. Install the forecasting extra with pip install \"falak-ml[forecast]\".",
+  "Predict the next day's rentals. What each feature knows. Compare this week's average with last week's. Add regional and whole-panel lags. Parallel calculations. Lag features. Lag tables. lag features. lag transforms. lag_features. the lag feature definitions. transform objects"
+ ],
+ "layered-points": [
+  "Compare a two-stage ensemble on held-out forecasts",
+  "Use layered_ensemble to test whether another layer of blending helps your models. It can learn different combinations for nearby and distant horizons. Start with rolling forecasts from a run or a fitted Predictor that retains validation predictions.",
+  "Read the leaderboard. Reuse a blend. Save a fitted ensemble. Layered ensembles"
+ ],
+ "layered": [
+  "Combine quantiles on separate validation periods",
+  "Use layered_quantiles to learn which models work for each series, then learn which combinations work at each forecast horizon. Reserve the last dates to compare all candidates with the same set of weights you will use live. For continually updated weights, see rolling combinations.",
+  "Run a two-day forecast. Read the schedule. Inspect and reuse the weights. Save a fitted quantile blend. layered quantile forecasts. layered quantiles"
+ ],
+ "leak-demo": [
+  "See four leaks caught",
+  "Is a one-day gap enough? A restaurant predicts meals a week at a time. The final counts take one to five days to arrive. A fixed one-row gap lets the model train on counts it would still be waiting for.",
+  "Run four planted leaks"
+ ],
+ "leakage": [
+  "Screen features for leakage",
+  "Before fitting, inspect the development portion of your labeled history. Keep the final test period separate. Using its outcomes to choose features can bias the performance estimate.",
+  "Interpret the findings. Inspect the same diagnostics in Python. Check pull requests with GitHub Actions. Interpret findings. feature scan. leak scans"
+ ],
+ "learner-input": [
+  "Train an estimator with named features",
+  "Use iter_xy() to inspect the exact rows used by each estimator. To keep forecasting from the fitted history, wrap a scikit-learn regressor with frame_regressor() and pass it back to the same prepared design. This lets a column selector refer to lag names during training and prediction.",
+  "Select lags by name. Use named Polars columns. Extract training matrices. named features"
+ ],
+ "learning-rate": [
+  "Choose a neural learning rate",
+  "Use a short sweep to find a plausible starting rate before training a neural model. Run this example from the repository root with falak-ml[forecast] and PyTorch installed.",
+  "Read the curve. choose a learning rate. learning rate sweep. test a range of rates"
+ ],
+ "live-predictor": [
+  "Adapt a forecast ensemble after deployment",
+  "Use LivePredictor to learn from forecasts your application actually issued. It starts with a fitted Predictor and keeps its original votes until complete outcomes arrive. The example changes from alternating demand to steady demand. After the first complete two-day forecast, repeating yesterday beats repeating the last two days.",
+  "Issue and update. Replace validation windows as live observations arrive. Add ranges. Related guides. Save and resume. Adapt ensemble weights. LivePredictor. correct themselves. update online"
+ ],
+ "local-fallback": [
+  "Keep independent forecasts running when one fit fails",
+  "A local estimator may encounter a singular matrix for one store. Wrap it in local_fallback to forecast other stores normally and repeat a recent cycle for the affected store. Choose thresholds before evaluating the model.",
+  "local fallbacks"
+ ],
+ "lookup": [
+  "Forecast recurring events",
+  "If promotions move between weekdays, the last promotion can be a more useful comparison than the same weekday last week. Match on one numeric event code or a tuple of known columns. Falak searches separately within each series, so two stores never share a prior sales observation.",
+  "lookup lags. matching events"
+ ],
+ "loss_tests": [
+  "Compare forecast losses at each lead",
+  "Does a weekly forecast beat the last observation one day ahead? Does the advantage persist three days out? Use paired_losses to trace the differences over time and compare_losses to estimate a mean gap at each lead. A negative gap favors the candidate. The gap has the same units as the loss.",
+  "Compare uncertainty forecasts. What the comparison can tell you. compare losses by lead"
+ ],
+ "m4-ensemble": [
+  "Should ensemble weights change with the forecast horizon?",
+  "One set of weights gave the lowest mean absolute error on both M4 holdouts. AutoGluon and Falak agreed to six decimals with global weights. Learning separate weights for each forecast step reduced scaled error on hourly data, but increased raw error and direction misses.",
+  "Results on the published test sets. Comparing the same forecasts. Reading the scores. Reproduce on CPU. ensemble results"
+ ],
+ "m4-quantiles": [
+  "How well do combined prediction intervals work?",
+  "On the M4 weekly and hourly series, using all three quantiles as inputs reduced Falak's median error and wrong directions. The pooled stack had the lowest median error in both groups. It made 235 fewer weekly direction mistakes and 134 more hourly ones than the sorted 256-round AutoGluon pooled stack.",
+  "Fit each level separately. What the experiment compares. Use all quantiles as inputs. Reproduce. M4 interval comparison. comparison of quantile stacks"
+ ],
+ "marginal-sampling": [
+  "Sample a forecast before residuals are available",
+  "Use a model's own intervals to estimate the probability of exceeding a threshold on a particular day. Run python -m pip install \"falak-ml[statsforecast]\" for this example.",
+  ""
+ ],
+ "marketing-spend": [
+  "See what ad spend brings and split it better",
+  "This example makes two years of weekly sales. TV brings about 1.5 per unit spent and radio about 0.5.",
+  "Add what an experiment found. Models to compare. What to watch out for. From the command line. Ad spend. See what each channel brings. What did each channel add?. ad spend. marketing spend. spend_effect"
+ ],
+ "masked-tabular": [
+  "Forecast many leads with a single sampled training table",
+  "A retailer predicting the next 14 days knows yesterday's sales at the first target date. For the second target date, its one-day sales lag would require the first prediction day's actual sales. masked_tabular hides that lag, includes the forecast lead explicitly and predicts all dates in one batch.",
+  "Compare two ways to train a direct model. How time and feature availability work"
+ ],
+ "metrics": [
+  "Choose metrics for the decision",
+  "A small average error can hide a persistent shortage at one store. A forecast can also get the daily ranges right and the total order wrong. The examples below show how to check both problems.",
+  "Compare pooled and per-store results. Score intervals and the total order. Find the classes a model misses. Forecast metrics. choose metrics"
+ ],
+ "mfles": [
+  "Forecast overlapping seasonal patterns with MFLES",
+  "A shop may see peaks every weekend and a boost from scheduled promotions. MFLES can learn both from the same series. Use mfles for fixed settings or auto_mfles to choose settings separately for every series and forecast origin. The following example compares both on three held-out weeks.",
+  "Set up an evaluation. What each round fits. Multiple seasonalities and model selection"
+ ],
+ "midas": [
+  "Forecast monthly values on a quarterly grid",
+  "Use MIDAS to keep the individual observations within each period. For example, January, February and March become three separate targets on January 1. A model can then use quarterly observations alongside them without averaging those monthly values. Each predicted quarter expands back into three months.",
+  "Run a forecast and recover monthly dates. Respect publication times. Choose a calendar and handle gaps. MIDAS. mixed frequencies"
+ ],
+ "migration": [
+  "Migrate a forecasting workflow to Falak",
+  "Start with the series, dates and forecasts from one production run. Match the training cutoff, forecast horizon and feature release times. Compare new forecasts against the saved values before changing model settings.",
+  "Choose a starting point. Find a Darts TimeSeries operation. Choose the matching workflow. Check the result before switching. Find each function of Darts, MLForecast and\n  AutoGluon. Migration guide. migration. migration guide. the migration guide"
+ ],
+ "missing-inputs": [
+  "Keep forecasting when an input is missing",
+  "A model that knows about promotions needs the promotion plan for every future date. If the plan is late one morning, you still need a forecast. With missing_inputs=\"fallback\", a Predictor also trains a backup model without those inputs. It forecasts only the rows that lack one.",
+  "What does it cost?. Running it every day. Is it better than a guess?. What to watch out for. A backup. Forecast when an input is missing. Keep forecasting when an input is missing. keep a backup model ready"
+ ],
+ "mixed": [
+  "Compare daily and monthly forecasts",
+  "A planner needs a total for next month and a daily schedule that adds up to it. Fit both models using the same cutoff. Each training table keeps its own time scale, so a month can span 28, 29, 30 or 31 daily predictions.",
+  "Choose calendars and cutoffs. Choose how predictions agree. mixed frequencies"
+ ],
+ "mlflow": [
+  "Track and reload forecasts with MLflow",
+  "Run python -m pip install \"falak-ml[mlflow]\". The example uses SQLite in the current directory. Run it somewhere private, since the saved model contains series IDs, recent observations and fitted state.",
+  "Predict through MLflow. MLflow. track experiments"
+ ],
+ "model-trial": [
+  "Try a new model before you switch",
+  "A new model that wins on past dates can still lose next month. ModelTrial runs it beside the live one on the same future dates. It logs both forecasts before the outcomes arrive, then tells you to switch, to keep the live model or to wait, and about how long.",
+  "Use it every day. Compare with a forecast from elsewhere. Decide from a file of past forecasts. What the log refuses. How it decides. Is the new one better?. Run a fair trial. Try a new model beside the live one. Try a new model beside the old one. guide"
+ ],
+ "monitor": [
+  "Detect unusual observations as they arrive",
+  "Use fit_anomaly_monitor to learn the ordinary forecast errors of several related series. Each alert refers to the whole group. To investigate a flag, inspect the signed error of each component on the same date.",
+  "Replay a forecast as of each release. Replace forecasts with a filter. Score an existing backtest or sampled forecast. Evaluate alert rankings. Compare several scorers on the same forecast errors. Anomaly monitoring. Monitor. Monitor live forecasts. Watch new ones. forecast monitor"
+ ],
+ "monitoring": [
+  "Monitor a fitted model",
+  "Use monitor to check a batch of later decisions against a fixed training period. You can check features and predictions as soon as they arrive. Rerun with outcomes to see whether prediction errors have also changed. Each run reads the model and the batch without updating either.",
+  "Start with the synthetic example. Check outcomes as they resolve. Read the report. Use the Python API. Check for drift. Monitoring. monitor. monitoring. warnings when the data drifts. watch for drift"
+ ],
+ "multivariate-classification": [
+  "Forecast related categorical outcomes",
+  "A switch setting can help predict a downstream machine's next state. Put both targets in the same daily table and declare the labels for each one. The order of those labels fixes the order of the probability columns at every forecast origin. Different targets can have different label types and different numbers of classes.",
+  "Fit and evaluate a pair of machines. How the targets interact. individual classifiers"
+ ],
+ "n4sid": [
+  "Estimate a shared state-space model from several series",
+  "Use fit_n4sid when measurements move together and a schedule or other external input can affect them immediately or at later dates. The model learns the system matrices and the joint noise covariance. It can forecast without external inputs too.",
+  "Forecast total rentals across two customer groups. Evaluate weekly forecasts with delayed reports. Choose the inputs and state dimension. What the model estimates. Numerical checks. State-space identification"
+ ],
+ "nbeats": [
+  "Choose a trend and seasonal basis with N-BEATS",
+  "Use nbeats_interpretable for a polynomial trend and a repeating seasonal pattern. With a context of 28 days, Fourier frequency four has a seven-day period. The example trains a linear trend with four frequencies and predicts ten days in two blocks.",
+  "Learn a free-form forecast. Generic stacks. N-BEATS with trend and seasonal bases. Two stacks"
+ ],
+ "negative-binomial": [
+  "Plan for bursts of arrivals",
+  "Use negative binomial regression when busy days vary more than a Poisson model predicts. One model handles the full count, including zeros. If the chance of any activity has drivers of its own, try a hurdle model.",
+  "Forecast daily support tickets and a three-day total. Choose the forecast for the decision. Fit and check the variance. count regression"
+ ],
+ "neural-custom": [
+  "Train a Transformer with your own PyTorch layers",
+  "Use custom_encoder, custom_decoder or both to change how the Transformer reads history and predicts future steps. Falak constructs the windows, fits the input projections, estimates the output head and manages checkpoints.",
+  "Block contracts. Saving and resuming. custom blocks"
+ ],
+ "neural-dataset": [
+  "Reuse neural training windows and forecast inputs",
+  "Choose this workflow to inspect each training example, choose a custom subset of windows or compare several networks on the same inputs. For a single training run, see Train once and forecast for installation and the shorter fit interface.",
+  "Inspect or select training examples. Batch future predictions. Reuse training windows. training datasets. training windows. training_dataset"
+ ],
+ "neural-dense": [
+  "Configure TiDE and TSMixer",
+  "TiDE encodes all the lags together and decodes each lead with its own known inputs. TSMixer alternates between mixing lags and mixing features. Try both on the same holdout to learn which pattern fits the series.",
+  "TiDE. TSMixer. dense architecture"
+ ],
+ "neural-distribution": [
+  "Inspect raw paths, adjusted paths and the calibration history",
+  "Use forecast.neural_distribution to ask whether adjusting the distribution helps at each lead. Both forecasts use the same fitted network, input history and simulated paths. This isolates the effect of the adjustment. A separate fit on all available labels would also change the weights.",
+  "Which dates enter the forecast?. Inspect raw paths, adjusted paths and the calibration history"
+ ],
+ "neural-freeze": [
+  "Update selected neural layers",
+  "When a new sales channel opens, you may want to update the output layer using the latest sales and keep the learned recurrent weights intact. Inspect parameter_names before choosing which parts of your fitted model to update.",
+  ""
+ ],
+ "neural-gloo": [
+  "Train one neural model across CPU processes",
+  "Use TrainingOptions(distributed=True) to divide the windows in each minibatch among CPU workers. All workers update the same model. This is useful when the forward and backward passes dominate training time. Each worker can load a panel into memory or read windows from an external store. For small jobs, use a single process to avoid the cost of exchanging gradients.",
+  "Read windows on demand. Resume training. Track progress and stop on validation error. How updates work. TrainingOptions(distributed=True)"
+ ],
+ "neural-likelihoods": [
+  "Inspect the distribution behind each neural forecast",
+  "Use predict_parameters to answer questions such as how likely a store is to sell more than 75 units tomorrow. The example fits a negative binomial distribution to daily counts, then computes that probability for each store with SciPy. Follow the neural installation guide first.",
+  "Choose a target and read its parameters. Follow uncertainty across steps. neural likelihoods. predict_parameters"
+ ],
+ "neural-linear": [
+  "Choose a trend window for DLinear",
+  "DLinear splits the observed target into a moving average and the remainder, fits a linear forecast to each part and adds the two forecasts. NLinear learns one projection of the centered history. Try both when a longer history might help explain a repeating pattern.",
+  "Settings and edge behavior. Trend window and mean initialization"
+ ],
+ "neural-panel": [
+  "Train one neural model on unequal histories",
+  "Use neural(...).fit(...) to share the same network across series. The training table can have different starts and ends. Each series must be regular at the declared frequency. A training example uses a full context and target block from a single series. Longer histories supply more examples. Padding contributes neither observations nor loss.",
+  "Choose the input columns. Learn compact representations for many stores. Simulate paths through the gap. Inspect attention and variable selection. Training across series. known features. neural model. neural panels. panel prediction. pooled fits. pooled neural models. restored networks. several GPUs. shared per-series training. static embeddings. unequal histories or static\nfeatures"
+ ],
+ "neural-recurrent": [
+  "Recurrent forecasts",
+  "Choose a direct model to predict a block of leads together. Choose an autoregressive model to simulate how an early outcome changes later ones in the same trajectory.",
+  "Configure the stack. Configure the output. Autoregressive LSTM. Autoregressive recurrent networks. ar_gru, ar_rnn. rnn, lstm, gru"
+ ],
+ "neural-revin": [
+  "Normalize each forecast context separately",
+  "A store can move to a different demand level after changing its opening hours. With reversible instance normalization (RevIN), a shared model can learn patterns relative to each recent window and return forecasts in the store's original units. Use a rolling backtest to check whether this helps when absolute levels also carry information.",
+  ""
+ ],
+ "neural-shap": [
+  "Explain a neural forecast in its original units",
+  "When a model predicts fewer rentals than usual, which inputs pulled the prediction down? neural_shap_values decomposes each point forecast into a reference value plus signed contributions from recent observations, scheduled inputs and other features. It uses the frozen model's full prediction path, including any intermediate predictions.",
+  "Explain the last three days of the bike-sharing dataset. Choose a meaningful reference. Control cost and interpret the diagnostics. explain predictions. neural explanations"
+ ],
+ "neural-shift": [
+  "Predict beyond a fixed lead time",
+  "Use output_chunk_shift when an order placed today can only affect demand after a fixed delay. Each training window pairs its history with the target block after the delay. The gap contributes no inputs, labels or weights to that window. Other windows can use those dates as usual.",
+  "Release rules. Scope. Backtest shifted paths and check calibration. neural lead times. shifted predictions"
+ ],
+ "neural-store": [
+  "Train a neural model from a window store",
+  "Use forecast.fit_from_store when your data lives in a database or in partitioned files and you can retrieve dated windows on demand. For data already in a DataFrame, training datasets avoid the cost of repeated reads and validation. Both use the same neural trainer.",
+  "Read slices from SQLite. Learn a representation for each depot. Weighting targets. Store contract. A database. SQLite example. Train from a database"
+ ],
+ "neural-tide": [
+  "Give TiDE separate paths for observations and plans",
+  "A shop knows next week's promotion schedule but only has inventory counts up to today. TiDE can learn one representation of past inventory and another of promotions across the entire window. Changing a future promotion can affect every forecast in that block.",
+  "Choose the projections. Numerical check"
+ ],
+ "neural-training-options": [
+  "Train a neural model with your own PyTorch components",
+  "Use TrainingOptions to change the optimizer, learning rate scheduler or point loss for one call to fit, fit_from_dataset or fine_tune. Install the neural dependencies and run this from the project root. The example trains a GRU with momentum, halves the learning rate after each epoch and holds out two seven-day blocks for model selection.",
+  "Choose components independently. Change the learning rate after every update. Save or continue training. PyTorch components. custom PyTorch components. custom optimizer"
+ ],
+ "neural-training": [
+  "Adjust the learning rate and pause neural training",
+  "Use the neural setup to install PyTorch. This example fits a GRU to daily sales and holds back four one-week blocks for validation. It saves each complete epoch, prints the losses and pauses after epoch three.",
+  "Stop at a target and keep a forecast-ready model. Stop after a fixed time. Fit a larger effective batch. Choose a schedule. When training diverges. Interpret the events. Run the same script again after an interruption. Resume from the right state. Resuming training. schedules and callbacks"
+ ],
+ "neural-transfer": [
+  "Update a trained network as new data arrives",
+  "Use fitted.predict to refresh the input context with the latest observations. Use fitted.fine_tune when those observations should also change the weights. Each update starts with a copy of the learned parameters and a fresh optimizer. You can keep using the previous model and compare both on a later holdout.",
+  "Add a store with a shorter sales history. Choose which observations to learn from. Fine-tune. Transfer to new series"
+ ],
+ "neural-transformer": [
+  "Tune attention depth and history windows",
+  "Use transformer to ask a separate question of the history for each forecast lead. Use patchtst to attend to groups of recent observations. For hourly demand, a one-day patch over a seven-day history reduces 168 observations to 13 tokens when the stride is 12 hours.",
+  "Choose a design. Choose the activation and normalization. Measure the cost on held-out hours. Configurable patches. transformer"
+ ],
+ "neural-tsmixer": [
+  "Forecast a full promotion schedule with conditional TSMixer",
+  "A Saturday sale can change demand on Friday. Set conditional=True to let a model use the entire known promotion schedule within a forecast block. The model projects history to the forecast horizon, encodes the future inputs and mixes the leads together. A separate projection of store attributes conditions each layer. The default conditional=False retains the original TSMixer with a separate future correction and loads older checkpoints unchanged.",
+  "Compare two schedules. Choose inputs and block length. Implementation check. conditional TSMixer"
+ ],
+ "neural-weights": [
+  "Give costly forecasting errors more weight",
+  "Use sample_weight in a neural fit when two errors of the same size carry different costs. For example, suppose Friday staffing errors cost three times as much as errors on other days. The schedule is known before sales arrive.",
+  "One store. Several stores in one fit. Select an epoch with a separate validation panel. Give every series the same influence. How weights affect the fit. chronological split and release rules. sample_weight column. weight\n  column"
+ ],
+ "neural": [
+  "Train once and forecast with new observations",
+  "Install falak-ml[forecast]. Install the PyTorch build for your hardware separately. For a CPU environment use python -m pip install torch --index-url https://download.pytorch.org/whl/cpu.",
+  "Choose a device and stop on validation error. Resume an interrupted fit. How the forecasts work. Control the training budget and loss. Refresh the forecast before the end of each block. Sample a point forecast with Monte Carlo dropout. Estimate the probability of an increase. Train directly for quantiles. Choose a distribution for the target. Calibrate paths on earlier forecast windows. Attention and temporal fusion networks. Linear, mixer and residual architectures. Networks. Neural forecasting. Neural forecasts. Neural network. Neural networks. PyTorch and the forecast extra. PyTorch installed. Recurrent, convolutional and dense networks. Train once and forecast. a rolling backtest. averaged weights. averages. decoder dropout. installing PyTorch. loaded network. network. neural dependencies. neural extra. neural fit. neural forecasting. neural guide. neural installation. neural installation guide. neural installation instructions. neural model. neural networks. neural setup. neural training. ordinary forecast workflow. predict_quantiles. rank calibration. the neural dependencies. the neural setup. training"
+ ],
+ "neuralforecast-models": [
+  "Train a NeuralForecast architecture",
+  "Falak has its own neural networks and pretrained models. For anything else, neuralforecast_model trains any of the 34 architectures in NeuralForecast on the same backtest as your other candidates. That adds iTransformer, TimesNet, TimeXer, TimeMixer, xLSTM, Informer, Autoformer, FEDformer, SOFTS, KAN and StemGNN, among others. Install it with python -m pip install \"falak-ml[neuralforecast]\".",
+  "Compare two networks with a seasonal baseline. Forecast quantiles. Inputs, series length and saving. NeuralForecast architectures"
+ ],
+ "new-products": [
+  "Forecast products that have no sales yet",
+  "A new product has no history to learn from. Earlier products do: they show how sales start after a launch, and which details go with good or bad sales. forecast_new_items learns from them and forecasts the first days or weeks of a new product, with a range. Once the product is on sale, its own sales take over step by step.",
+  "The two tables. How to read the result. Models. What to expect. Watch out. Learn from earlier launches. New products. forecast_new_items. products with no sales yet"
+ ],
+ "nhits": [
+  "Choose N-HiTS resolutions",
+  "A daily demand series can have a slow trend and a sharp weekend peak. Use coarser blocks to learn broad movements and let a final block predict one value per day. Fit this example from the project root after the neural setup.",
+  "configurable pooling and knot interpolation"
+ ],
+ "no-change": [
+  "Check that a model beats no change",
+  "Tomorrow's price is often closest to today's. A leaderboard always has a top model, even when every model on it is worse than repeating the last value. compare_no_change tests each model against that forecast and states the answer in words.",
+  "Use any backtest. How the test decides. Beat no change. Check that a model beats no change. compare the models on past dates"
+ ],
+ "npts-quantiles": [
+  "Exact quantiles from comparable dates",
+  "For items sold in whole units, a median of 2.5 can be hard to interpret. The nonparametric time series (NPTS) quantile models select observed values directly. A requested 90th percentile is the smallest quantity whose cumulative probability reaches 90%. This calculation uses the model's full discrete distribution and requires no random seed.",
+  "Compare two demand forecasts. How recursive forecasts work. NPTS quantiles"
+ ],
+ "online": [
+  "Update a forecast as new observations arrive",
+  "Use fit_online to maintain one autoregression per series. After the initial fit, send only the next batch. The model updates in place and can forecast several horizons without learning from its own predictions.",
+  "Respect reporting delays. Choose the memory of the model. Save between batches. Incremental fitting. Online updates. Updates"
+ ],
+ "onnx": [
+  "Run a fitted neural forecast without PyTorch",
+  "Export once on the training machine and serve the same weights and forecast horizon with ONNX Runtime on a CPU. One file contains the network, recursive forecast steps, feature schema, category labels and training cutoff. Keep the original Falak checkpoint for further training.",
+  "Train and export. Serve a batch. Supported outputs. Tensor interface. Export a network. ONNX"
+ ],
+ "operations": [
+  "Release and operating checks",
+  "Start from a clean checkout of the release tag. Use Python 3.11 for the full checks. Repeat the build and tests with Python 3.12 in a separate environment. The lock file pins the audit environment. Installing the library alone lets the package resolver choose compatible dependencies.",
+  "Reproduce a release. Approve a use case. Respond to a failure. Prepare a GitHub release. Verify provenance and repeat the build. Publish the verified files to PyPI. Release checks. operations. release checks"
+ ],
+ "optional-models": [
+  "Train an XGBoost, LightGBM or PyTorch classifier",
+  "train_optional.py fits a binary classifier on CPU. It evaluates the model on later observations, compares it with the training prevalence, then fits a fresh model on the entire labeled history for future decisions. Models stay in memory and the script prints JSON.",
+  "Run an example. Interpret the output. Use your data. How each fit stays separate. Optional models"
+ ],
+ "order-plan": [
+  "Decide what to order today",
+  "from falak_ml import forecast",
+  "How the quantity is chosen. Settings. The table. Test it on past dates. Does it help?. From the command line. Watch out. How much should I order?. Order plan. Plan orders. Plan orders from a forecast. Turn it into a first order. how much to order. order_plan"
+ ],
+ "out-of-stock": [
+  "Tell an empty shelf from a day without demand",
+  "A shop that has no bread sells no bread. The sales file shows 0, but customers still wanted some. A model that learns from such zeros forecasts too little, the next order is too small, and the shelf is empty again.",
+  "What changes. Does it help?. Without a stock column. Watch out. Out-of-stock days. Tell an empty shelf from no demand. clean_data(stock=...). days when a product was sold out. out of stock. sold-out days"
+ ],
+ "partial-updates": [
+  "Forecast when series arrive at different times",
+  "Use forecast.incremental_regression(fitted) when one store reports today and another is still closing yesterday's books. Each ID advances on its own calendar. The fitted model keeps its original history and still requires updates for every ID. The incremental copy shares its trained estimators.",
+  "Arrival rules. Known future inputs. Saving state. incremental regression helper. incremental_regression"
+ ],
+ "partitioned": [
+  "Demand under matching conditions",
+  "A store wants a rolling sales estimate for the type of promotion planned on each forecast date. Start with a calendar window and keep only matching rows within it. For example, a 14-day window containing four promotions averages four sales figures on a promotion day. It does not reach farther back to find 14 promotions. For the last few matching events regardless of their age, use lookup lags.",
+  "Compare a model with and without the feature. Pool stores or split by region. matching conditions"
+ ],
+ "patchtstfm": [
+  "Forecast with IBM Granite PatchTST-FM",
+  "Install with python -m pip install \"falak-ml[patchtstfm]\" from a checkout. IBM's R1 checkpoint forecasts each target independently. Use a CSV with unique_id, ds and y on a complete daily grid. Leave additional features out of known.",
+  "Compare the mean against a weekly baseline. Checkpoint and verification. PatchTSTFM. finetune_patchtstfm. patchtstfm_model"
+ ],
+ "paths": [
+  "Simulate forecast paths",
+  "Use forecast.paths to ask how much demand two stores might see in total over the coming week. Each draw adds one historical week's forecast errors to the next week's point forecasts. Using the same week for both stores retains the tendency for demand to surprise them together.",
+  "How sampling works. Interpreting the spread. Joint sample paths. Paths and quantiles. empirical paths. forecast.paths. joint error resampling. joint paths. sample paths. simulated futures"
+ ],
+ "performance": [
+  "Walk-forward evaluation performance",
+  "From the repository root with uv installed, run the benchmark with the locked training packages.",
+  "Performance. runtime measurements. walk-forward timing"
+ ],
+ "persistence": [
+  "Save a fitted regression and resume forecasting",
+  "A daily forecast job can load yesterday's model, add newly published sales, and forecast the next week without training again. Run this example from the repository root after installing python -m pip install \"falak-ml[forecast]\".",
+  "Save any model. Open faster in a daily job. Open only the file you saved. Models stored as numbers. Save your own LightGBM model. Reload an ensemble. Contents of a data-only file. Predictor.save. Save a fit. forecast archive. persistence. portable models. portable regression. reloading. save_regression. saved files. saved regression. saved regressions"
+ ],
+ "photos-and-documents": [
+  "Use photos, documents and long texts as inputs",
+  "The price of a used car depends on its photos as well as on its mileage. When a column of your table names photos or documents, or holds long texts, TablePredictor reads them next to your numbers and categories. It leaves them out if they don't improve predictions for rows it hasn't seen.",
+  "What a cell can hold. Choose a model. What to watch out for. Add them as columns. Photos. documents and long texts. long texts, photos and documents. photo or document. photos and documents"
+ ],
+ "pipeline": [
+  "Fit a panel preprocessing pipeline",
+  "Use PanelPipeline to apply several transforms in order and restore forecasts to the original units. This example fits a log transform per store, pools standardization across stores, and rescales each store's planned prices.",
+  "Reuse a fitted transformation. Choose steps. Save a fitted pipeline. PanelStep. Reversible transforms"
+ ],
+ "platform": [
+  "From observations to a forecast",
+  "Start with Python 3.11 or later and python -m pip install \"falak-ml[forecast]\". This entire example runs with pandas, NumPy, SciPy and scikit-learn. Replace daily.csv with your own data. Use one row per unique_id and time ds, a numeric target y, and optionally the date the value became available, available_at.",
+  "Pick a model on earlier dates. Explore uncertainty and investigate surprises. Extend the workflow. Data and features. Models and evaluation. Testing and deployment. Migrate existing pipelines"
+ ],
+ "plot-forecast": [
+  "Plot a forecast against what happened",
+  "Install the plotting dependencies and run the saved predictor example from the repository root.",
+  "Inspect one rolling forecast. Read the uncertainty band. Plot a forecast. Plot forecasts"
+ ],
+ "polars-auto": [
+  "Compare tabular regressors on a Polars panel",
+  "Use auto_polars to search across learner families, training strategies and seeded hyperparameters. The search evaluates each candidate on the same rolling origins. Reserve later origins with holdout to check the selected model before its final refit. You can also calibrate the winner using the reserved forecasts. The learner receives NumPy arrays. Polars handles input, feature construction, fold alignment and results.",
+  "Choose the search. automatic comparison"
+ ],
+ "polars-benchmark": [
+  "Compare Polars training features",
+  "Run these commands from the repository root to compare one-step training rows on a regular panel. The second run adds a two-day publication delay.",
+  "Polars benchmark. performance comparison"
+ ],
+ "polars-blend": [
+  "Combine Polars forecasts using past results",
+  "Start with two or more models in a Polars run. Call blend() to see how a combination would have performed as results arrived. The original models and their forecasts stay unchanged. Runs with categorical columns blend, save and reload the same way.",
+  "How the weights change. Read the intervals. Use the final weights again. Save a predictor and update one series at a time. Transfer to new series. a blend. blending"
+ ],
+ "polars-boosting": [
+  "Choose a boosting round on a Polars panel",
+  "Use fit_polars_boosted_cv when the best number of trees depends on how accurately the model forecasts a full horizon. It trains one set of learners per validation origin and adds one round to every learner before scoring. The selected round applies to all leads in a fresh fit.",
+  "Measure error on a final week. Read the selection evidence. boosting rounds. fit_polars_boosted_cv"
+ ],
+ "polars-boxcox": [
+  "Model positive targets with a local Box-Cox power",
+  "When the spread of errors grows with the level, try a power transform and compare scores in the original units. Pass boxcox=True to fit_polars, preprocess_polars, polars_cv or polars_run. Each series gets its own power estimated from targets released strictly before the training origin.",
+  "Box-Cox"
+ ],
+ "polars-calendar": [
+  "Forecast on business days and calendar boundaries in Polars",
+  "Set freq on Polars training and evaluation to define one step. The example forecasts the next three weekdays from Friday's close. A one-step lag on Monday reads Friday's value.",
+  "Business calendars. calendar offsets"
+ ],
+ "polars-calibration": [
+  "Save prediction intervals for a Polars forecast",
+  "Use calibrate_polars to measure errors on a historical tail and keep those errors with the model. Future calls can change the coverage level or request selected leads without repeating the backtest. Install the columnar extra.",
+  "Compare several coverage targets. Choose the calibration split. Read a forecast. Refresh intervals without refitting. Calibrate on new series. Calibrate a Polars forecast. calibrated forecast. interval calibration. prediction intervals. rolling calibration. saving and updating calibrated forecasts"
+ ],
+ "polars-categories": [
+  "Forecast with categorical columns in Polars",
+  "Use fit_categorical_polars when a store, product or promotion has a discrete label. Declare each field's role and include its name in categorical. The regressor sees numeric indicator columns. A price or other continuous feature can share the same role without appearing in categorical.",
+  "Compare models and deploy a blend. Which rows determine the vocabulary?. Calibrate intervals for a numeric target. CategoricalPolars. categorical inputs"
+ ],
+ "polars-cv-fitted": [
+  "Inspect the training rows behind each Polars forecast",
+  "Use polars_cv(..., fitted=True) to compare training residuals with forecast errors at successive cutoffs. The default call still returns one Polars frame of historical forecasts. Collecting training predictions takes extra memory and calls each estimator's predict method on its training features.",
+  "Compare residual scales between refits. retrieve fitted values by fold"
+ ],
+ "polars-cv": [
+  "Historical forecasts with Polars",
+  "Use polars_cv to test a forecast on past dates without fitting a final model or supplying next month's plans. Install the columnar extra and run from the repository root. This example simulates a one-day reporting gap before each three-day forecast.",
+  "Apply a prediction policy. Polars. historical forecasts. one table per model and lead. polars_cv"
+ ],
+ "polars-dates": [
+  "Calendar features for Polars forecasts",
+  "Give the estimator information about the day it is predicting. A restaurant might have a different sales pattern on Fridays, even when predicting three days ahead. The calendar comes from each target timestamp, so you can forecast through a change of month without supplying future dates as covariates.",
+  "Choose an encoding. Calendar features"
+ ],
+ "polars-differences": [
+  "Choose differences from released targets in Polars",
+  "A weekly difference lets a model learn changes from the same day last week. If the level is already stable, differencing can add noise. Use differences=\"auto\" with fit_polars, preprocess_polars, polars_cv or polars_run to choose a common sequence for the panel at each fit.",
+  "How the rule works. automatic differences"
+ ],
+ "polars-exogenous": [
+  "Lag external measurements in Polars",
+  "A price published today can help predict demand tomorrow. A revised price published next week cannot enter that forecast. transform_exog_polars records the latest publication used by each lag or window, so a fitted model can enforce the release cutoff at training and prediction time.",
+  "Build a two-day plan. Choose the inputs and cutoffs. Use several lags in one call. External measurements"
+ ],
+ "polars-fit-options": [
+  "Give each Polars model its own fit options",
+  "Use fit_kwargs to pass scalar arguments to each estimator's fit method. The keys match the names in models. This lets two clones of one regressor share the same training examples while using different fitting rules.",
+  "Fit options. per-model fitting options"
+ ],
+ "polars-fitted-values": [
+  "Inspect training errors in Polars",
+  "Set fitted=True to keep the predictions each estimator makes on its own training rows. Use them to compare residuals by series or horizon. They are not forecasts: the estimator has already learned from the actual values that it is compared with, so its errors are usually smaller. The rolling backtest gives the errors on days that no model has seen.",
+  "Compare residual spread at the same lead. inspect fitted values"
+ ],
+ "polars-frozen": [
+  "Keep the training scale fixed in Polars",
+  "A spike in sales can change the mean and standard deviation of a store's history. With freeze_scale=True, the spike changes the model's lag inputs while the center and spread stay fixed until the next fit. Use this option when you want a given sales value to have the same scaled value throughout deployment.",
+  "Which observations count?. When the scale changes. freeze_scale=True. keep training scales fixed. scale=\"standard\""
+ ],
+ "polars-global": [
+  "Fit one target transformation across a Polars panel",
+  "Use global_transformer when a unit of change should mean the same thing across series. A shared standard scaler centers and scales every series using all released training observations. A longer series contributes more values to the estimate. To standardize each series independently, use scale=\"standard\" instead.",
+  "Forecast changes on a shared scale. Polars models. panel-wide transforms"
+ ],
+ "polars-groups": [
+  "Combine local, regional and global lags in Polars",
+  "A store can share seasonal patterns with its region and respond to changes in total demand across all stores. Supply one LagGroup per pool in group_lag_transforms. Each plan computes shared predictors from daily group totals, averages or individual observations. The model can use local lags alongside any combination of shared predictors.",
+  "Keeping individual readings. Choosing and updating groups. fixed groups in Polars"
+ ],
+ "polars-horizon": [
+  "Change the forecast horizon after fitting in Polars",
+  "A recursive model learns a single step. Use the same fit for a short update and a longer planning run. The fitted horizon stays the default. To return just a few leads, pass an increasing sequence of positive integers.",
+  "changing the horizon. trained leads"
+ ],
+ "polars-known": [
+  "Choose Polars covariates by forecast lead",
+  "A promotion schedule can be known a week ahead while stock estimates arrive the previous evening. Select only the columns you will be able to supply at each lead. The same selection applies during training, rolling validation and prediction.",
+  "check future inputs. known inputs"
+ ],
+ "polars-partial": [
+  "Update Polars series as observations arrive",
+  "A retailer receives two daily sales reports from one shop before another shop sends its first report. Wrap a fitted Polars model with incremental_polars to keep each shop's calendar current without retraining. The original fit stays synchronized. Both objects share its estimators.",
+  "Calendars and release times. Linked shops and new IDs. independent arrivals. selected histories. update selected series"
+ ],
+ "polars-partitions": [
+  "Forecast with changing group membership in Polars",
+  "A shop can run a promotion on some days and charge full price on others. Use partition_by to compare a forecast day with historical observations that had the same promotion flag. Use groupby to limit those comparisons to a region or other fixed group.",
+  "Choose observations for each feature. Availability and limits. Polars partitions"
+ ],
+ "polars-preprocess": [
+  "Reuse one Polars training table",
+  "Use preprocess_polars when trying several estimators on one fixed history. It builds the lag features, applies target transformations and aligns each training label and weight to its forecast origin once. Each call to fit trains fresh copies of your estimators on the same batches.",
+  "Replay recursive forecasts in sample. prepare features"
+ ],
+ "polars-ranking": [
+  "Rank Polars forecasts by value and direction",
+  "Choose how much a wrong direction costs in the same units as the value error. For a sales forecast, a penalty of two units makes a drop from 40% to 30% missed directions worth 0.2 units of mean absolute error (MAE).",
+  "Choose what wins. Check what counted. Ranking Polars forecasts. horizon weights. ranking guide. ranking policy"
+ ],
+ "polars-retention": [
+  "Limit Polars history after fitting",
+  "Use keep_last_n to cap the raw history in each series after training. For example, a model with lags 1 and 3 and differences of orders 1 and 2 needs six rows per series to reconstruct its three most recent differences. Training still sees the complete panel. The code below checks that predictions match those from a model that keeps the original history, even after an update.",
+  "keep_last_n. limited retention"
+ ],
+ "polars-run": [
+  "Forecast and validate from Polars",
+  "Run python -m pip install \"falak-ml[columnar]\". Run this example from the repository root to compare two regressors on three historical forecast dates, then predict the next three days for each store.",
+  "Try a second promotion plan without refitting. Advance history without refitting. Forecast on integer periods. Compose lag features. Share demand signals within stores. Calendar and publication rules. Interpret the backtest. Control history and refitting. Calibrate prediction intervals. Forecast selected dates. Forecast a subset or a new series. Restore forecasts to their original units. Polars. Polars forecasting. Polars run. Polars training and evaluation. a single fit. fit_polars and polars_run. fitted Polars model. polars_run and fitted prediction. supported numeric estimators"
+ ],
+ "polars-search": [
+  "Select a model on a Polars table",
+  "Suppose stocking too little costs three times as much per unit as stocking too much. Compare linear and ridge forecasts of daily orders using that cost. Run python -m pip install \"falak-ml[columnar,platform]\" to run both examples.",
+  "Search a space of estimators and lags. Polars, Dask and Optuna. custom losses and resumable studies"
+ ],
+ "polars-tuning": [
+  "Select and refit a model with Polars",
+  "Use tune_polars when the model, lag choices and cost of a missed direction all matter. Give it a Polars frame, lazy query, CSV path or Parquet path. It collects the selected columns once so each candidate sees the same history. Reserve the last two forecast origins to measure how well the winner generalizes. See custom losses and resumable studies to score each fold against its released history and resume a search.",
+  "Tune with store, product or promotion labels. Measure the winner on unseen dates. Calibrate the winner without retraining. Set the price of a direction miss. Control the search. Model selection. Polars tuning. Tuning"
+ ],
+ "polars-weights": [
+  "Weight training targets in Polars",
+  "Use sample_weight to give more influence to observations that matter more for a decision. For example, a store might care twice as much about demand on weekends when it has less flexibility to adjust staffing.",
+  "How each fit uses weights. Training weights. Weight observations"
+ ],
+ "polars-windows": [
+  "Custom lag windows in Polars",
+  "Use PolarsWindow to calculate a feature from a fixed number of released observations. For example, the range of recent sales captures volatility at a store, while the median of recent totals captures typical demand in a region.",
+  "Writing a function. Measure the change in a rolling median. custom windows"
+ ],
+ "pooled-lags": [
+  "Train a shared model with seasonal and expanding features",
+  "Suppose you need forecasts for stores that opened on different days. lag_regression learns from all eligible store histories and computes each store's features separately. You can combine yesterday's sales, the previous four matching weekdays, a trailing week and a long-run average.",
+  "Choose how to predict multiple leads. Control the inputs. lag_regression"
+ ],
+ "portable-lags": [
+  "Bring an existing lag design to Falak",
+  "The two helpers below translate feature choices into ordinary Python arguments. They require no extra forecasting packages. Fit a fresh estimator after conversion. If you already have a fitted estimator in another library, see the migration guide.",
+  "Choose columns by lead. Translate signed offsets. Lag designs. lag plan"
+ ],
+ "predictor-adapt": [
+  "Select ensemble weights on new series",
+  "A model trained on one set of stores may give the wrong weight to a seasonal baseline when applied to a new store. Use adapt_predictor to run the original candidates on the new panel and select a blend from released observations. Global model parameters stay frozen. Local baselines read the new history at each origin. The source predictor stays available for its original series.",
+  ""
+ ],
+ "predictor-compact": [
+  "Deploy only the selected forecasts",
+  "Use compact_predictor after comparing candidates to keep the blend and every model that contributes to it. The function creates a second predictor without running a new search or changing any forecasts. Pass keep to include a fallback or a baseline for monitoring.",
+  "Keep selected models. compact_predictor"
+ ],
+ "predictor-history": [
+  "Prepare a training panel",
+  "Use prepare_history before fitting to check the calendar and record which series qualify for training. Split off future and evaluation rows first. The length filter uses everything you pass in, so applying it before a backtest could select series using information from later folds.",
+  "Discover historical inputs. Aggregate complete periods"
+ ],
+ "predictor-importance": [
+  "Which inputs matter to a fitted forecast?",
+  "Suppose you can buy a more accurate promotion calendar for a group of shops. First check how much the existing model relies on knowing the right promotion for each shop and date. Reserve the next forecast horizon, then compare the error on the real calendar with the error on shuffled calendars.",
+  "Measure a frozen model. Keep the comparison fair. Read the result. Feature importance. sample series and limit the number of shuffles"
+ ],
+ "predictor-local": [
+  "Compare a seasonal baseline with a trained model",
+  "Use a local baseline to check how much a trained model improves on a simple forecast. Here each forecast covers two days. Two rolling windows select the blend. Ten separate windows calibrate its intervals, and the last two observations stay outside training until the update.",
+  "Compare your own forecasting function. Fit related series together. compare local and trained models. local model. your own functions"
+ ],
+ "predictor-neural": [
+  "Compare a GRU with ridge",
+  "Install Falak with the forecast extra and a PyTorch build for your machine. This example uses CPU training. Start with a daily series and hold out the last two observations to simulate tomorrow's update.",
+  "Restore and update. Compare a GRU with ridge. neural ensembles. neural predictors"
+ ],
+ "predictor-objectives": [
+  "Choose the error used to rank and blend",
+  "Use metric=\"rmse\" to give larger misses more influence, or metric=\"wape\" to divide total absolute error by total absolute demand. You can also pass your own function. The same objective determines each ensemble vote, the leaderboard order and the scores on subsequent data. This example prioritizes direction, then breaks ties using root mean squared error. The first two days each count twice as much as each later day.",
+  "Rank models by your own cost. Treat small moves as unchanged. Compare series of different sizes. Choose an error metric"
+ ],
+ "predictor-panel": [
+  "Evaluate a predictor on an independent panel",
+  "Use Predictor.evaluate_panel to test how well a fitted predictor transfers to unseen series or a later time span. Supply a complete history for each series, including the actuals for the windows to score. The original predictor keeps its history, fitted parameters and ensemble weights. The evaluation panel stays out of model selection, training and interval calibration.",
+  "How windows work. Supported inputs. Evaluate a subset of candidates. Forecast before the outcomes arrive. Late, new and corrected data. Independent panels"
+ ],
+ "predictor-portfolio": [
+  "Tune model families and blend their winners",
+  "Use tune_portfolio to search for the best recipe within each family, then measure how well the winners work together on later forecasts. For one winner across the entire search, use tune_predictor.",
+  "Which observations influence the result?. Start with a Predictor preset. Choose validation windows from released history. Choosing families and budgets. Keep the portfolio and its search history. Compare a portfolio. Tune and blend. portfolio tuning"
+ ],
+ "predictor-quality": [
+  "Choose a quality preset",
+  "Four presets put a Chronos-3 model in the lead. It has already learned from many public series, so it needs no training on yours.",
+  "Start with a pretrained model. Train on your own data. Validation schedule. Customize the comparison. Quality presets. preset. quality presets. set of models"
+ ],
+ "predictor-quantiles": [
+  "Compare calibrated point forecasts and native distributions",
+  "A sales forecast may need both an order quantity and a range of likely demand. Use Predictor.fit_quantiles to compare models that supply quantiles, models that simulate paths, and ordinary point models on the same dates. The returned AutoQuantiles result is independent of any existing point fit.",
+  "Start with fast local benchmarks. Fit statistical distributions. Pool sales counts. Plan inventory with intermittent demand. Compare a shortlist on the same dates. Set a search budget and watch the scores. Fit data with gaps, new and stopped series. Use all available history for a new store. Replay the forecast and update the competition. Deploy only the recipes you need. Weight training rows and choose inputs by lead. Predictor.fit_quantiles. Quantile forecasts. fit_quantiles"
+ ],
+ "predictor-refit": [
+  "Compare a selective refit with the original predictor",
+  "t = np.arange(90) panel = pd.DataFrame({ \"ds\": pd.date_range(\"2024-01-01\", periods=len(t)), \"y\": np.sin(t / 3) + 0.1 t, }) base = forecast.Predictor(2, metric=\"mae\").fit( panel.iloc[:80], models={ \"ridge\": forecast.regression(lags=(1, 7)), \"last\": forecast.model(\"naive\"), }, windows=3, ) base.update(panel.iloc[80:]) candidate = forecast.refit_predictor(base, models=\"ridge\") print(base.predict(model=\"ridge\")) print(candidate.predict(model=\"ridge_FULL\")) print(candidate.model_best, candidate.weights)",
+  "Which models change?. What evidence is retained?. Save, refit and update. refit selected models"
+ ],
+ "predictor-refits": [
+  "Refit models on a schedule",
+  "Choose a schedule that matches how often you intend to retrain. The default refits at each distinct validation date. An integer k refits at dates 1, 1 + k, 1 + 2k and so on. False fits once for validation.",
+  "schedule refits. validation refits"
+ ],
+ "predictor-refresh": [
+  "Relearn ensemble weights on new observations",
+  "Use refresh_predictor when the mix of models that worked last month may have changed. Pass a fresh batch starting at the Predictor's next forecast date. Compare the returned predictor with the original before replacing it. For routine updates that keep the current weights, call update instead.",
+  "Refresh, save and continue. Size the batch. What carries over. Refresh a predictor. refresh"
+ ],
+ "predictor-replay": [
+  "Compare saved forecasts on a fresh time period",
+  "A model can lead on validation and fall behind when demand changes. forecast.predictor_leaderboard compares every fitted candidate and the ensemble on the same later dates. forecast.replay_predictor gives you each individual forecast so you can find which series or lead changed.",
+  "Match the schedule you use in production. Read the leaderboard. Compare the cost of mistakes. Frozen predictors. compare all models on it. forecast.predictor_leaderboard(priority, test)"
+ ],
+ "predictor-stages": [
+  "Evaluate a blend on unseen windows",
+  "Use a tuple for windows in Predictor to separate learning the blend from measuring its error. In this example the first two forecast origins train a blend. The next two let a second blend choose among the same models and the first blend. The last origin measures the second blend's error with its weights frozen. Two later origins are reserved for interval calibration.",
+  "Interpret the evidence. Choose origins. Holdouts. blend stages. staged validation. windows=(3, 2)"
+ ],
+ "predictor-store": [
+  "Open selected models from a saved predictor",
+  "Use PredictorStore to inspect a saved predictor or serve one of its candidates without loading every estimator into memory. It reads the same archive as Predictor.load. Use the latter to update or refit the predictor. A predictor with a model from your own code is saved with Python objects, and only Predictor.load(path, trusted=True) opens that file.",
+  "Control memory use. Validation and lifetime. load selected models"
+ ],
+ "predictor-tuning": [
+  "Tune and deploy a Predictor",
+  "Use tune_predictor to choose one recipe with rolling validation and fit it on the full training panel. A Predictor template defines the horizon, feature roles, release rules and score. The search leaves its fitted state untouched.",
+  "Tune a quality preset. Let trials difference the target. Search settings and replay. Failed trials. Monitor validation and choose the sampler. Tune candidates. tune_predictor"
+ ],
+ "predictor-validation": [
+  "Choose validation dates for a Predictor",
+  "Use tuning_data when a labeled validation period already lives in its own file or table. The first prediction starts on its first date. In this example, two-day forecasts start every three days. The last two dates are reserved for interval calibration.",
+  "Supply an adjacent suffix. Choose the count automatically. Choose validation dates. automatic windows"
+ ],
+ "predictor": [
+  "Train, compare and reuse a forecast",
+  "Install the forecasting extra. Supply forecast.Predictor with unique_id, ds and y in a pandas DataFrame, CSV or Parquet file (extra columnar). Start dates may vary. Use a shared frequency and end date. If some series stopped for good, set keep_ended. For series that report on different dates, see StaggeredPredictor. Predictor.from_history infers the calendar and discovers historical inputs. New products with a few rows need min_history. For sequence models, see Compare a GRU with ridge. For a fixed issue date with pending observations, see fit_delayed.",
+  "Fit once and inspect the results. Read the ensemble's score with care. See which models are tied. Read why a mix was chosen, or set your own. Change the default candidates. Fit a model you have already chosen. Choose a training preset. Series that keep growing. Handle a failed candidate. Choose how often to retrain. Choose forecast dates. Give near-term forecasts more weight. Calibrate quantiles and asymmetric intervals. Save and advance. Measure what a fitted model uses. Forecast new series without retraining. Fit a predictor. Predictor. Predictor guide. Predictor persistence. Predictor presets. Predictor.load. Predictor.save. end-to-end example. forecast models and validation windows. joint model. predictor. predictor archives. predictor persistence. saved predictor"
+ ],
+ "prepared-models": [
+  "Fit several regressors on the same histories",
+  "Use PreparedRegression.fit_models to try multiple learners with the same lags, release checks and sample weights. Each learner gets an independent copy of each training batch, so an in-place operation in one fit cannot change another learner's input. Falak builds the direct design once per lead.",
+  "Learn from new rows only"
+ ],
+ "preprocessing": [
+  "Inspect training windows and reuse features",
+  "Build the lags, static encodings and per-series scalers once for each training fold. The same prepared data can fit several scikit-learn models. Each fit clones its estimator and keeps independent forecast state.",
+  "Inspect fitted predictions. Training error is not forecast error. Replay several steps. Adjust a prediction. Fit preprocessing inside each fold. fold preprocessing"
+ ],
+ "pretrained": [
+  "Start with an offline forecast",
+  "models = { \"balanced\": forecast.pretrained(), \"weekly\": forecast.pretrained(\"weekly\"), \"repeat\": forecast.seasonal(7), } run = forecast.run(\"examples/daily.csv\", models, horizon=7, windows=5) print(run.leaderboard) print(run.future)",
+  "Save and update a comparison. Offline projections. offline pretrained models. pretrained\nmodels"
+ ],
+ "probability": [
+  "How likely is an increase?",
+  "A point forecast of 102 after observing 100 could mean a near-certain small increase or a long shot at a large one. Sample complete trajectories and count how many finish above, at or below the last published value.",
+  "Score the distribution. Train a regression model for each quantile. Use a custom model. Estimate up, flat and down probabilities. Quantiles. historical or live quantile forecasts. probabilistic. sample paths"
+ ],
+ "prophet-samples": [
+  "Forecast promotion weeks with Prophet",
+  "Run python -m pip install \"falak-ml[prophet]\" and pass the promotion calendar as a known input. Forecast paths make it possible to estimate the chance that a week's total exceeds the available stock.",
+  "Prophet samples"
+ ],
+ "prophet-terms": [
+  "Forecast a weekly pattern that changes during promotions",
+  "Run python -m pip install \"falak-ml[prophet]\". A store runs promotions according to a published schedule. Use a binary gate to estimate a weekly effect only on those days, alongside the regular weekly cycle. A separate price regressor can scale the trend.",
+  "Explain a forecast. Save a known event calendar. conditional seasonality"
+ ],
+ "published-data": [
+  "Use figures as they were known on the day",
+  "A jobs report covers May, comes out in June and changes again in July. A backtest that joins today's table on the month gives the model a number nobody had. join_published gives each row the version that was public before the forecast.",
+  "Train on it. Settings. Sales that are corrected later. Weather forecasts that change every day. Figures as first published. figures as they were first published. join_published"
+ ],
+ "quantile-selection": [
+  "Select a model for quantile forecasts",
+  "Use forecast.select_quantiles when an inaccurate upper or lower forecast matters as much as an inaccurate median. It compares regression recipes on their calibrated forecasts, refits the winner and returns a Predictor ready to forecast new dates.",
+  "How to read the leaderboard. Comparing series with different scales. Save the full comparison. Which observations count. Select models by quantile loss. select_quantiles"
+ ],
+ "quickstart": [
+  "Forecast and validate from the command line",
+  "New here? Forecast a spreadsheet with one command.",
+  "Compare daily forecasts. Scan your own CSV. Train from CSV. Working with your own models. Command line"
+ ],
+ "ranges-that-adapt": [
+  "Keep the ranges of a live forecast honest",
+  "A range says how far off a forecast may be. A 90% range should hold the outcome 9 times out of 10. Ranges set at training go stale when demand gets more or less predictable. LivePredictor corrects them as outcomes arrive.",
+  "What you get. How the ranges are set. What to watch out for. Keep the ranges of a live forecast honest. Ranges that correct themselves"
+ ],
+ "rank-correlation": [
+  "Check that a model ranks stocks correctly",
+  "A stock picker buys the best few names, so the order of the forecasts matters more than their size. rank_correlation compares the order of the forecasts with the order of the outcomes on every date. Traders call the average the information coefficient.",
+  "Rank stocks"
+ ],
+ "ranking": [
+  "Choose a forecast by value and direction",
+  "A forecast of 99 for an actual of 101 misses by two. If the last published value was 100, it also gets the direction wrong. A forecast of 104 misses by three and gets the direction right. Set the cost of that tradeoff before evaluating the final test period.",
+  "Compare forecasts. Read the score. Set the priorities. Include prediction intervals. Value and direction. balanced ranking. joint ranking. size and direction of errors"
+ ],
+ "ray-pooled": [
+  "Fit a shared ridge forecast on Ray",
+  "Use fit_ray_ridge when series share coefficients. Pass a Ray Dataset, or frames that each hold complete series. Each task builds its own training rows. A tree of Ray tasks combines their weighted QR factors. The driver solves the pooled ridge problem and returns a fitted regression that can predict after the cluster stops. For a separate model and rolling backtest per series, see Ray per series.",
+  "Train on two workers and predict offline. Prepare shards for fit_ray_ridge. Fit from a Ray Dataset or split histories. Plan memory and updates for an offline model. Predict and backtest on workers. Reuse a fitted model on workers. Ray. Ray fit. pooled Ridge. shared ridge on Ray"
+ ],
+ "ray-xgboost": [
+  "Train a shared XGBoost forecast on Ray",
+  "Use fit_ray_xgboost to pool related histories across Ray workers and save a small model for offline forecasts. The workers build training rows, then cooperate on one tree ensemble per fit. The driver receives the trees, row counts and bounded history per series.",
+  "Train on two workers. Restart after a worker or driver failure. Predict offline. Prepare the data and size the job. Use Ray"
+ ],
+ "ray": [
+  "Forecast independent series with Ray",
+  "Use Ray Core to fit many independent series in parallel. Each task processes one complete series, including every backtest origin. This works well when the panel fits on the driver and each series fits on one worker. For data already partitioned in a Spark DataFrame, see Spark. To share coefficients across series, use shared ridge on Ray.",
+  "Run on two local CPUs. Choose the output. Ray. Ray per series"
+ ],
+ "recalibration": [
+  "Recalibrate quantiles at each forecast origin",
+  "A model can systematically undershoot at one lead and overshoot at another. Use recalibrate_quantiles to learn a separate signed adjustment for every model, series, lead and quantile from earlier forecast errors. The same function works for historical or live quantile forecasts. For an interval calibrated as a pair, see conformalized quantile regression.",
+  "Backtest the correction and apply it to the next forecast. Which observations count?. How corrections work. rolling recalibration"
+ ],
+ "recommend": [
+  "Recommend what each customer should see next",
+  "Use this when you have a list of who chose what and when, such as orders, views or plays, and want a short list of items for each customer. To choose every step yourself, see Build your own algorithm.",
+  "Try it. How the test works. Views, clicks and purchases. Methods to pick from. Results on public data. Check it again later. What to watch out for. Lists for each customer. Make lists from past orders or clicks. Recommendations. What should each customer see next?. recommend.Recommender or Pipeline"
+ ],
+ "reconciliation": [
+  "Make forecasts add up",
+  "Use forecast.aggregate when you only forecast the individual series. If a model also predicts the total, forecast.reconcile adjusts both the parts and the total so they agree. This example fits a model to two branches and to the chain as a whole, then estimates how reliable each forecast has been.",
+  "Choose how to distribute a mismatch. How historical errors enter the projection. Nested totals. linear reconciliation. ordinary reconciliation. reconciliation. shops that add up to the total"
+ ],
+ "refine": [
+  "Fine-tune a forecasting checkpoint",
+  "Train the output layers or the full network and compare its forecasts with the original checkpoint on later dates. Weights are shared across series. By default, each example uses one series' target history. Toto 1, Toto 2 and TiRex 2 can also learn from all series together.",
+  "Compare a fit against unseen weeks. Choose a trainer. Expect small gains. Fit low-rank updates. Train related series together. Train with missing targets and different first dates. Include scheduled features in a TiRex 2 or Toto 2 fit. Select weights on earlier forecast windows. Save, reload and continue. Adapt original TiRex offline. Fine-tuning. fine-tune a checkpoint. fine-tuning. fine-tuning guide"
+ ],
+ "regression-cv-roles": [
+  "Backtest transformed panel regressions",
+  "A store's region is fixed, returns arrive with each day's sales, and next week's price is already on the calendar. Here is a complete example that keeps those features separate and tests a single fit at three origins.",
+  "Match inputs to release times. Backtest transformed panel regressions"
+ ],
+ "regression-cv": [
+  "Inspect each rolling fit",
+  "Use regression_backtest to compare global regressors on an aligned panel and inspect how well each one fit its own training history.",
+  "Weight the training targets and limit future inputs. backtests. local regression validation. regression backtest. rolling validation"
+ ],
+ "regression-weights": [
+  "Weight training examples",
+  "Use a column of training weights to give some forecast errors more influence. For example, a shop may want to emphasize its busiest days.",
+  "Training weights. weights"
+ ],
+ "regression": [
+  "Train a regressor across many series",
+  "Use regression() to fit scikit-learn regressors across all the series in a panel. Each series contributes its own lags and rolling statistics. The estimator learns shared relationships, such as the effect of a promotion on daily store sales. Forecasts come back in the original units for each store.",
+  "Compare three strategies on the same dates. Pick a strategy. Work with publication delays. Pass a plain scikit-learn regressor. Create your own features. Fill blanks and encode labels in each fold. Custom estimators. Direct and recursive regression. LightGBM model. custom features and strategies. custom regression. custom regressors. feature and strategy options. fitted regression. forecasting runner. local regression. panel. regression. regression settings. separate model for each lead"
+ ],
+ "replace-history": [
+  "Correct observation history without retraining",
+  "When a shop corrects yesterday's sales after you issued a forecast, use replace_history to regenerate the next forecast with the same fitted estimators. The method returns a new forecasting object, leaving the previous one available for comparison.",
+  "history replacement. replace histories. replace_history"
+ ],
+ "reporting": [
+  "Explain a walk-forward evaluation",
+  "Use the labeled development sample for this analysis. Keep the final holdout separate while deciding which features to retain. Install the training extra first.",
+  "Python API. What changes when a column is removed?. HTML reports"
+ ],
+ "resampling": [
+  "Change the forecast frequency",
+  "Use resample to total daily sales by month, average hourly prices by local day, or roll many simulated paths into weekly forecasts. It accepts Components or long rows with ds, y and optional unique_id, sample and available_at. It returns Components with explicit release times, preserving component order, static attributes and sample identity. Only y is resampled. Read external fixed columns with Components.from_frame(data, static=[\"region\"]) first.",
+  "Forecast monthly sales. Aggregate draws before taking quantiles. Calendar rules. Resampling. resample. resampling"
+ ],
+ "residual-diagnostics": [
+  "Diagnose errors by forecast lead",
+  "A model that repeats yesterday's demand may miss a weekly pattern. Inspect out-of-sample errors separately for each model, series and forecast horizon to see which patterns are left. Run python -m pip install \"falak-ml[forecast]\" for the tables and falak-ml[diagnostics] to plot them.",
+  "Which errors enter a report?. Read the statistics"
+ ],
+ "residuals": [
+  "Historical forecast residuals",
+  "Use forecast.residuals to trace errors back to the dates forecasts were issued. A positive residual means the model predicted too little. The residual is actual minus prediction, so its mean has the opposite sign from the bias column in forecast.scores.",
+  "Find where a forecast misses. Review only released outcomes. Inspect aligned series. Residuals. historical errors"
+ ],
+ "ridge-stream": [
+  "Update pooled Ridge forecasts one delivery at a time",
+  "Each store may close its books on a different day. Use start_ray_ridge or start_spark_ridge to keep lag buffers on workers between deliveries. Only send new observations on each update. A store without updates keeps its previous issue date, reference and forecast.",
+  "A delivery for one store. Ray. Spark. Release checks and recovery. Restart from a checkpoint. update as data arrive"
+ ],
+ "rolling-drift": [
+  "Forecast a changing local trend",
+  "A team plans staffing five days ahead. Its case volume is rising, but the daily increase has slowed. Compare a recent average with a straight trend and a trend whose daily increase shrinks within each prediction block.",
+  "Choose when to update. Recent trend with optional damping. rolling drift"
+ ],
+ "sample_hierarchy": [
+  "Forecast totals from joint samples",
+  "For a sum such as daily demand across stores, each simulated day must add up within the same scenario. Use the same sample ID across stores and leads for a given model and origin. Matching integer labels alone cannot establish dependence. Use joint simulation to generate coupled paths.",
+  "Learn weights from earlier paths. coherent totals. joint sample paths. reconciliation"
+ ],
+ "saved-models": [
+  "Open a saved model and use it again",
+  "Every command that trains a model saves it as model.falak or under a similar name. Give that file to Falak ML to see what you can do with it.",
+  "Predict new rows. Check whether it is still right. Why it asks whether you trust the file. Open a saved model. Open it and predict new rows. What does it predict for new rows?"
+ ],
+ "schema": [
+  "Check each feature before training and prediction",
+  "A row can combine an order count known at 08:45 with inventory published at 08:59. A single row timestamp cannot tell you which input arrived late. Use a feature schema when your source retains publication times and identifies the series, definition and units behind each value.",
+  "Define the inputs. Record what was known. Train and predict. Understand the limits. Feature schemas. Map your columns. Schema and units. feature metadata. feature schema. schema"
+ ],
+ "search-presets": [
+  "Search across model families",
+  "Run python -m pip install \"falak-ml[forecast]\" and run this example from the repository root. It gives each of three families two trials. The winner is evaluated at two later origins. Replay uses only the recorded settings and the same search definition.",
+  "Give each family a turn. Tune a predictor with a short history. Match features to the season and forecast horizon. Keep the features fixed. presets"
+ ],
+ "seasonality": [
+  "Find a repeating cycle",
+  "A bakery might sell more on weekends. Start with a daily series and ask whether the sales pattern repeats every seven observations. Use only the data the bakery had when it placed its order.",
+  "Compare against a forecast you could have made. How the screen works. Find a repeating cycle. seasonality"
+ ],
+ "segments": [
+  "Separate outages from short reporting gaps",
+  "A store may miss one report or close for several days. Use gap_summary to check coverage, then split_gaps to keep a forecast from training across a long interruption. Both accept data frames and paths such as \"sales.csv\".",
+  "Choose the boundaries. Publication times. separate outages. split at gaps"
+ ],
+ "selection": [
+  "Tune a model and compare held-out forecasts",
+  "Suppose you want to know whether choosing the regularization strength each week improves on using the same value every week. Test that decision rule by repeating the whole search at each historical forecast date.",
+  "Decide what to test. What each fold measures. Read the paired difference. Fit for subsequent decisions. Model selection. paired block interval"
+ ],
+ "series-encoders": [
+  "Fit calendar features on each series' own history",
+  "When two stores report sales on different dates, the longer history can change the scale or position assigned to the shorter one. Use fit_series_encoder to learn an anchor, center and scale separately for each store. Use SequentialEncoder.fit to share one set of statistics across all stores instead.",
+  "Forecast after restarting a process. Understand the cutoff. per-series encoders"
+ ],
+ "series": [
+  "Historical checks on energy use and air quality",
+  "The series benchmark checks every held-out prediction from the default ridge regression model against a separate NumPy calculation. Two recorded series extend the daily bike rental check to higher frequencies, missing readings and partial final windows.",
+  "Reproduce the checks. What the scores mean. Timing assumptions and verification. Data credits. energy and air quality"
+ ],
+ "serving": [
+  "Score a saved forecast",
+  "Use the forecast extra to produce a CSV or serve a model to another program on your computer. Both commands open a portable regression once and forecast from its saved origin. They never refit or update the model.",
+  "Save a model. Score a CSV. Serve the same model locally. Serve predictions. serving"
+ ],
+ "shap_values": [
+  "Explain a fitted regression forecast",
+  "Use shap_values to see how the inputs to a fitted regression move its prediction away from a typical training prediction. Contributions are in the original target units. For a demand forecast, a contribution of +4 means that input adds four units relative to the chosen background.",
+  "Explain the next three days. Choose a background and a computation budget. Explain a fitted regression. regression explanations. single-issue explanations"
+ ],
+ "shapley": [
+  "Break a forecast into contributions",
+  "Use shapley to see how much each input group contributed to a particular forecast. It refits your forecaster on different combinations of inputs and shares the effects of interactions across groups. Contributions have the same units as the forecast and can be negative. For a comparison of accuracy and direction on held-out observations, use explain.",
+  "What moved tomorrow's order?. Choose a reference. Estimate contributions over several dates. Plan the cost. Shapley values. forecast perturbations. grouped Shapley\nvalues"
+ ],
+ "shifted-regression": [
+  "Forecast after a planning delay",
+  "A warehouse closes orders two days ahead. With observations through Saturday, Sunday's and Monday's orders are already fixed. Forecast Tuesday and Wednesday directly, without simulating those two intervening days.",
+  "Serving a shifted model. Rolling evaluation and late observations. shifted forecast"
+ ],
+ "short-items": [
+  "Forecast established and newly launched items together",
+  "A weekly difference needs seven earlier observations. A lagged model on the differences needs additional history. Keep a prediction for every item at the common forecast origin and expose the method used for each one.",
+  "Compare models when some series are short. min_history. min_history on a Predictor"
+ ],
+ "signal-limits": [
+  "Catch unusually low or high readings across series",
+  "Two meters report at different times. A sharp drop at both meters should trigger one incident as soon as the second reading arrives. Fit a regression on each rolling window, learn normal forecast errors from the first ten windows and monitor the last two with the same limits.",
+  "Decide when to raise an incident. Score decisions when labels arrive. Set limits for a measured value. signal limits"
+ ],
+ "simulation": [
+  "Test a forecast against a known process",
+  "Use simulate_panel for a reproducible smoke test before connecting your own data. Each series comes with an observed history, a promotion schedule and seven future dates by default. The last seven targets and release timestamps are blank. The separate truth table lets you compare predictions with both the realized values and the expected values under the generating process.",
+  "Train and score. Control the difficulty. Simulated panels"
+ ],
+ "smoothing-paths": [
+  "Simulate demand with exponential smoothing",
+  "If one day is busier than expected, tomorrow's level estimate may rise too. Each sample from ets_samples carries its own updated state across the forecast horizon. For a seven-day staffing decision, sum each sample's seven predictions before taking quantiles. Adding seven daily quantiles would assume that every day has the same rank within its distribution.",
+  "Estimate a weekly total. Evaluate and calibrate daily bands. How simulation works. Exponential smoothing"
+ ],
+ "spark-pooled": [
+  "Fit a shared ridge forecast on Spark",
+  "Use fit_spark_ridge when histories live in a Spark DataFrame and series should share regression coefficients. Spark workers build lag features and reduce eligible training rows to compact matrices. The driver solves the pooled ridge problem and returns a portable fitted regression. For independent models or rolling backtests, see Spark per series.",
+  "Train on Spark and predict offline. Input and model choices for fit_spark_ridge. Memory and precision for an offline model. Predict and backtest on workers. Reuse a fitted model on workers. Spark. Spark fit. Spark ridge input rules. pooled input rules. shared Spark estimator. shared ridge forecasts"
+ ],
+ "spark-xgboost": [
+  "Fit one XGBoost forecast across Spark workers",
+  "Use fit_spark_xgboost when related series can share decision trees. Spark prepares the training rows and XGBoost trains collectively across workers. The result is a portable fitted regression with a short history per series. You can move it to a laptop to predict or ingest new observations.",
+  "Train and save. Forecast offline. Score past windows. Plan the training job. use Spark"
+ ],
+ "spark": [
+  "Forecast many independent series with Apache Spark",
+  "Use spark_predict to train and forecast each series, spark_backtest to score historical windows, or spark_run to do both in one Spark job. Each worker fits a fresh model per series and origin. Series can start and end on different dates. Each needs a regular calendar at the requested frequency.",
+  "Publication times. Execution. Spark. Spark per series"
+ ],
+ "sparse-differences": [
+  "Forecast selected dates after differencing",
+  "Use selected leads when the decisions concern only particular dates. For example, a store might place orders for delivery in two and five days. A forecast of the fifth daily change alone cannot recover the level on day five. Falak fits the complete path, inverts the differences, then returns the requested dates in original units.",
+  "Working with intermediate forecasts. selected forecast leads. selected leads"
+ ],
+ "speed-and-memory": [
+  "Train faster and in less memory",
+  "Start with the row that matches your data. We measured the times on a computer with 4 processors and 15 GB of memory, without a GPU.",
+  "Use all processors, or fewer. Use one GPU or several. Train wide networks in 16 bits. What we measured. Choose by size. See how we measured, and\nwhere Falak is slower. Speed, memory and GPUs"
+ ],
+ "stack": [
+  "Combine point and quantile forecasts",
+  "When several models make similar mistakes, a weighted average can still miss in the same direction. forecast.stack learns a correction from historical forecasts. For a prediction range, forecast.quantile_ensemble combines matching quantiles by minimizing pinball loss. Both evaluate the ensemble on earlier forecast dates before returning its next predictions.",
+  "Learn a point correction. Learn a quantile ensemble. Correct bias at each quantile. Learn the median from uncertainty. What the fit can see. Stacking. ensembles. stack guide"
+ ],
+ "staggered-predictor": [
+  "Forecast series that end on different dates",
+  "A shop that last reported on Saturday needs a forecast starting Sunday. A second shop that reported through Tuesday needs one starting Wednesday. StaggeredPredictor fits a separate predictor for each starting date. All series share a frequency.",
+  "Compare models of ranges. Control how histories are pooled. StaggeredPredictor. Unequal histories"
+ ],
+ "staggered": [
+  "Pool series that finish on different dates",
+  "Suppose one store has reported through January 20 and another through January 25. You want the next three days for each store. The January 21 forecast can learn from both stores through January 20. The January 26 forecast can also learn from the second store's next five days. Each fit sees only observations released before its own issue time.",
+  "What gets pooled. Publication delays and features. Evaluating forecasts. staggered forecasts. staggered inputs. unequal histories"
+ ],
+ "start": [
+  "Put in your data and get a finished model",
+  "Give Falak ML a table. It works out what the table can answer, and does the rest by itself.",
+  "What happens after you press Enter. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
+ ],
+ "state-space": [
+  "State-space forecasts for related series",
+  "Use sarimax when each series has its own dynamics. Use varmax when a change in one series may help predict another or when correlated errors matter to the total. Both fit by maximum likelihood with statsmodels.",
+  "Forecast a total from joint paths. Choose the model and inputs. Match ARIMA and VARIMA point forecasts. Interpret uncertainty. Joint dynamics with correlated errors. State space. State-space models fitted separately for each series. state-space"
+ ],
+ "static": [
+  "Encode fixed attributes for new series",
+  "Use floor area and region to forecast sales for a shop with just one week of history. Fit the encoder on established shops so the new shop cannot change the training scales or add columns to the model.",
+  "What the encoder checks. Deploy the encoder with the model. static categories"
+ ],
+ "statistical": [
+  "Local statistical forecasts",
+  "These methods learn from each series' own released targets. Compare a simple baseline with a trend or a recurring pattern before tuning a larger model.",
+  "Align Fourier forecasts to the calendar. Intermittent demand. ARIMA with future inputs. Automatic smoothing. How many ETS structures to compare. Nonparametric forecasts. Exponential smoothing and Theta. Intermittent demand. Local levels, trends and cycles. Local time series. Statistical models. automatic ARIMA. statistical methods"
+ ],
+ "statsforecast-fit": [
+  "Forecast again with a fitted statistical model",
+  "A weekly retraining schedule can still produce fresh forecasts each day. fit_statsforecast estimates a separate model for each series. Call predict with the full updated history to move the forecast origin while keeping the fitted parameters. Install the optional dependency with python -m pip install \"falak-ml[statsforecast]\".",
+  "Train once and evaluate two weeks. What the estimator receives. reuse a fitted statistical model"
+ ],
+ "statsforecast-models": [
+  "Forecast with StatsForecast",
+  "Use a configured StatsForecast estimator on each series in a panel. Falak prepares the history available at each forecast date, calls the estimator's one-shot forecast method and scores the returned predictions. From a source checkout, install the optional dependency with python -m pip install \"falak-ml[statsforecast]\".",
+  "Compare weekly demand forecasts. Check interval coverage. Supply a promotion calendar. Choose supported probabilities. StatsForecast. StatsForecast models. one-shot statistical models"
+ ],
+ "step-index": [
+  "Forecast on integer steps",
+  "Some series count cycles, orders or test runs instead of dates. Pass the distance between observations as freq to use these numbers in Predictor.",
+  "Convert the steps yourself. Respect publication delays. Integer steps. StepIndex. freq=1"
+ ],
+ "survival": [
+  "Predict when something happens",
+  "Use SurvivalPredictor to ask when a customer will leave or a machine will fail. Each row is one customer or machine. For many of them it hasn't happened yet. They still tell you something: they lasted at least until today. Leaving them out would make everything look shorter than it is, and calling today their end would be wrong too. The models here use them for what they are.",
+  "Predict. Use dates instead of a duration. Models. What to watch out for. From the command line. Predict the time until it happens. Time until an event. Time until something happens. When will it happen?. survival.SurvivalPredictor"
+ ],
+ "t0": [
+  "Forecast related series with T0",
+  "Install with python -m pip install \"falak-ml[t0]\". The default Gamma model uses The Forecasting Company's PyTorch package. The first call downloads about 976 MiB of weights on a cold cache.",
+  "Compare independent and joint forecasts. Predict quantiles. Checkpoint selection and verification. T0. finetune_t0. t0_model"
+ ],
+ "tables-benchmark": [
+  "Compare table predictions with AutoGluon",
+  "TablePredictor and AutoGluon Tabular 1.6.4 trained on the same rows of 24 public tables. Each run had two minutes and the same two processor cores, without a graphics card. Each table was split once, so small differences can be chance. These are the runs we made while improving TablePredictor. The finished code has not been run again on all 24 tables.",
+  "Every table. Where Falak ML is worse. How the comparison works. Run it again. Tables against AutoGluon. comparison on 24 public tables. look at each one"
+ ],
+ "tables": [
+  "Predict a column of an ordinary table",
+  "Use TablePredictor when each row is its own case, such as a customer, a house or a loan. Rows need no dates. To predict future values of a series, use Predictor.",
+  "What happens during training. Choose how long to train. Change what is tested. Can the other columns predict this one?. Predict a column. TablePredictor. Tables without dates. Train on a table. What belongs in the blank cells?. boosted trees and pretrained table models"
+ ],
+ "tabular-quantiles": [
+  "Forecast conditional quantiles with tabular models",
+  "A shop may order stock against the 90th percentile of demand and plan staffing around the median. Use forecast.quantile_regression to learn both from sales, past foot traffic and a promotion calendar. Install the forecasting extra to follow along.",
+  "Choose a strategy. Try another way to scale each series. Account for publication delays. native quantile regressions. quantile regression"
+ ],
+ "tabular": [
+  "Search tabular forecasts",
+  "Each store reports daily sales and visits. A promotion calendar is published a week ahead. The second store opened later. Set aside the last two days from each store before selecting a model.",
+  "Forecast two stores. Choose the size of the search. Include boosting. Save a boosted predictor. Automatic tabular training"
+ ],
+ "target-steps": [
+  "Combine target transformations in order",
+  "Use forecast.transform(..., steps=...) to stabilize levels, subtract last week's observation and scale the changes separately for each series. Each positive integer is a differencing lag in observation periods. Each estimator is a template for a fresh single-column scikit-learn transformer.",
+  "Using fitted state. Check your own transformer. Supported steps. target transformations"
+ ],
+ "tcn": [
+  "Choose the history seen by a temporal convolution",
+  "For daily sales, try a four-week context and a seven-day output block. The temporal convolutional network (TCN) uses causal residual convolutions on the context. Each successive layer can reach farther into the past.",
+  "Set the receptive field. Train filter magnitudes separately. tcn"
+ ],
+ "test-by-region": [
+  "Test by region, or measure a change in one place",
+  "Sometimes you can't choose who sees a change, only where it happens: an ad on local radio, a new store layout, a price in one state. Use plan_region_test to pick the regions before you start, and event_effect to measure what happened, in a planned test or after any event with a known date.",
+  "Plan the test. Measure what happened. No other places to compare with. How far to trust the range. Models to pick from. From the command line. Confirm it with a test. One store or region. Plan a test by region. Tests by region. Where should I try something new first?. event_effect. measure a change in one place. plan_region_test"
+ ],
+ "tft": [
+  "Train and inspect a temporal fusion forecast",
+  "Suppose a station publishes its event schedule before the month begins. A large event on Friday might affect Thursday's demand. With full_attention=True, the network can learn that relationship from the published schedule across a forecast block.",
+  "Choose the architecture. Learn an embedding for each station zone. Attention weights. temporal fusion settings"
+ ],
+ "theta-distribution": [
+  "Forecast a weekly total with Theta",
+  "A high rental count on Monday can change the forecast for Tuesday. Use theta_samples to estimate a weekly total and theta_quantiles for individual days. Both fit the same Theta variants at each issue date, using the available history of each series.",
+  "Compare weekly uncertainty with and without dependence. Check daily interval coverage on later weeks. What the model simulates. Theta"
+ ],
+ "theta": [
+  "Select a Theta model for each series",
+  "Theta combines exponential smoothing with a line fitted to the history. Use it for short histories or slowly changing trends. The dynamic versions update the regression after every forecast step. Each fit needs at least four released observations.",
+  "Automatic Theta. Theta variants"
+ ],
+ "time-features": [
+  "Forecast by local time of day",
+  "A shop that opens at 8 a.m. in New York has a different opening hour in UTC after the spring clock change. forecast.time_features computes clock fields in the shop's zone and keeps training rows, releases and predictions on one regular UTC grid.",
+  "Choose fields and encoding. Keep publication times intact. Calendar effects. local time and publication rules. local times. time feature conventions. time_features"
+ ],
+ "time-onehot": [
+  "Forecast with one-hot calendar features",
+  "A shop can have a Monday delivery spike and a Saturday sale. Use encoding=\"one_hot\" to let a regression model learn separate effects for each weekday. Choose a short list of fields to keep the design small.",
+  "Read the column names. One-hot"
+ ],
+ "timesfm": [
+  "Forecast with TimesFM 2.5",
+  "Use Google's pretrained model on a regular series or a panel, with no training step. Falak runs the Transformers implementation directly. From a source checkout, install the optional dependencies with python -m pip install \"falak-ml[timesfm]\". The first forecast downloads about 925 MB. Keep the same forecaster between calls to reuse its loaded weights.",
+  "Compare with a seasonal baseline. Get the model's quantiles. Reproduce a forecast. TimesFM. TimesFM 2.5 guide. finetune_timesfm. timesfm_model"
+ ],
+ "timesfm3": [
+  "Forecast with TimesFM 3.0",
+  "Use Google's PyTorch package to forecast a panel together or each series separately. Install from a checkout with python -m pip install \"falak-ml[timesfm3]\".",
+  "Compare median forecasts. Inspect the checkpoint's own quantiles. Reproduce a forecast. Train the output head on local history. TimesFM 3. finetune_timesfm3. timesfm3_model"
+ ],
+ "tirex": [
+  "Run TiRex on an aligned panel",
+  "TiRex 2 accepts multiple targets and covariates. Install the CPU or CUDA build of PyTorch for your machine and run pip install \"falak-ml[tirex2]\". The first call downloads the pinned configuration and safetensors and reuses the network across windows.",
+  "Compare stores with a scheduled promotion. Inspect model quantiles. Add inputs without future values. Use the original TiRex. TiRex. finetune_tirex. finetune_tirex2. tirex_model and tirex2_model"
+ ],
+ "tolerance": [
+  "How often are forecasts close enough?",
+  "If a rental station can cover a miss of 10 bikes with its existing buffer, compare the fraction of days each forecast stays within 10 bikes. A single mean error can hide the difference between frequent small misses and a few large ones.",
+  "Compare like with like. Scale-free comparisons. error thresholds"
+ ],
+ "toto": [
+  "Forecast a panel with Toto 2.0",
+  "Use Datadog's Toto 2.0 to forecast each series separately or model related series together. Falak uses the official toto-2 package for the network and handles dated inputs, release cutoffs, batching, fine-tuning and scoring. Install the optional dependency on Python 3.12 or newer.",
+  "Compare independent and joint forecasts. Get the model's own deciles. Fine-tune on earlier dates. Checkpoint and runtime details. Toto 2. Toto 2.0. finetune_toto. toto_model"
+ ],
+ "toto1": [
+  "Forecast with Datadog Toto 1",
+  "Install with python -m pip install \"falak-ml[toto1]\" from a checkout. Datadog's original Toto Base predicts a mixture of Student's t distributions for each of the next 64 steps. For a rolling comparison against repeating the previous week's values, start with a daily CSV containing unique_id, ds and y.",
+  "Get a median and an 80% interval. Checkpoint and verification. Toto. finetune_toto1. toto1_model"
+ ],
+ "trade-labels": [
+  "Label trades by their first exit",
+  "\"Up or down in ten days\" ignores the stop that would have closed the trade on day two. label_events marks each trade by what happens first: its profit target, its stop or its time limit.",
+  "Decide which signals to take. Label trades"
+ ],
+ "trading-calendar": [
+  "Forecast on trading days",
+  "Stock prices skip weekends, holidays and days when an exchange closes unexpectedly. Daily steps would ask for prices that never existed, and filling those days repeats old prices that a model then learns from. Pass the market's calendar as freq and every lag, window and forecast counts real sessions.",
+  "Use an exchange's own calendar. Forecast bars inside the day. Where a calendar works. Exchange calendars. exchange calendars"
+ ],
+ "training-budget": [
+  "Limit the rows used to train a pooled regression",
+  "For a quick comparison across many series, start with a small training budget. Increase it for the final fit. Compare both runs on the same held-out dates to see how much the smaller sample costs in accuracy.",
+  "Limit the training rows. row budgets. training budget"
+ ],
+ "training": [
+  "Train a model on your own data",
+  "Suppose you want to predict whether tomorrow's demand will exceed a threshold. Each row records what you knew when you made the forecast, when you knew it, and the answer you learned later. A feature is an input such as today's order count. The target is the answer, such as 1 for above the threshold and 0 otherwise.",
+  "Prepare a CSV. Choose a model and inspect the results. Did the model improve on a simple forecast?. Create a feature and reuse it on new data. Predict on later rows. Check a saved model before loading. Use a custom scikit-learn pipeline. CSV. Train a classifier from CSV. Training. training dependencies. training extra. training guide. training setup"
+ ],
+ "trajectory": [
+  "Cover an entire forecast horizon",
+  "A warehouse may need enough stock for every day of a delivery cycle. Checking one day at a time can hide how often at least one day falls outside the band. Use trajectory_scores to count a forecast as covered only when all its leads fall within their limits. Use trajectory_intervals to calibrate for that event.",
+  "Compare daily and whole-path coverage. Calibrate from complete trajectories. Interpret the scores. whole-path bands"
+ ],
+ "transfer-intervals": [
+  "Prediction intervals for new series",
+  "A predictor trained on one group of stores can forecast a new group with different sales volumes. Before trusting its intervals, choose which historical errors should set the width. The default replays the new stores at earlier dates. It keeps the fitted models and ensemble weights fixed.",
+  "Read the diagnostics. source.transfer_intervals(history). transfer intervals"
+ ],
+ "transfer": [
+  "Forecast a selection of shops or a new shop",
+  "Fit a global regression once. Use subset to forecast only some of the shops it knows. Use transfer to forecast new shops with the same fitted weights. Each call returns a forecaster with its own history.",
+  "Fit on two shops. Choose which shops to forecast. Forecast a new shop. separate model for new IDs. subset or transfer. transfer"
+ ],
+ "transform-archive": [
+  "Save a transformed regression",
+  "Save the fitted model once and predict in the original units in another process. This example checks that the forecasts match exactly after loading.",
+  "Supported transformations. Save a transformed\nregression. archive reloads"
+ ],
+ "transformed-regression": [
+  "Update a transformed regression and forecast a new series",
+  "Consider a daily count model trained on two stores. Counts must stay nonnegative. You can enforce that rule as the model forecasts, then bring in actual sales to advance its calendar. A third store with its own history can reuse the fitted regression.",
+  "Where the rule runs. What changes with new observations. transfer. transformed regression. transformed regressions. working with a fitted\ntransformation"
+ ],
+ "transforms": [
+  "Model changes and forecast levels",
+  "For a series with a weekly pattern, fit the change from seven days ago. The pipeline converts each prediction back to its original units before computing errors, comparing directions or constructing intervals.",
+  "Select differences on the training fold. Transform positive or pooled targets. Update a fitted regression. forecast.transform. recipe. target transform. target transforms. transform(model, differences=(1,))"
+ ],
+ "trial-log": [
+  "Count everything you tried",
+  "Test enough ideas on the same prices and one will look brilliant by luck. The Deflated Sharpe ratio corrects for that, but only if you count every idea, including the ones you dropped last month. A TrialLog keeps the count for you in a file.",
+  "What counts as a trial. Read the answers. Entries can't be edited. Log every trial. a count of everything you tried. log every version you tried. trial log"
+ ],
+ "trust-report": [
+  "Check whether to trust a forecast",
+  "A good score can come from a leak, from luck or from a period that won't return. trust_report runs the checks for that on a trained Predictor and gives each one a pass, a fail or not checked, with the next step.",
+  "What each line checks. A trust report. Trust report. trust report. trust_report"
+ ],
+ "tuning-loss": [
+  "Select forecasts by the cost of shortages",
+  "When ordering too little costs three times as much as ordering too much, optimize that cost directly. Scale errors by each shop's recent average sales so a busy shop does not dominate the search. This example uses the two-shop panel and the last four weeks of history at each forecast origin. Install falak-ml[forecast] and optuna from the repository root to run the example.",
+  "What the loss receives. Control a search. forecast tuning"
+ ],
+ "tuning-studies": [
+  "Resume a forecasting search",
+  "Keep a record of Optuna trials across processes with the platform extra. Use a stable study name for each version of the validation problem. This example uses a temporary SQLite database for one writer. Use a persistent path to resume on a later day.",
+  "How study reuse works. Keep comparisons valid"
+ ],
+ "tuning": [
+  "Tune a model and test it on later dates",
+  "Choose a search below, then run it once. This example uses weekly forecasts for two stores. From the repository root, install falak-ml[forecast] and start with a small grid.",
+  "Evaluate and forecast. Limit search time. Isolating candidate failures. Search. grid or named models. later holdout. parameter grid or Optuna. tuning"
+ ],
+ "unusual": [
+  "Find days and rows that are far from usual",
+  "A typo, a broken sensor or a closed shop can hide in a long table. This looks at all of them in one go.",
+  "Days. Rows. Which guide do you need?. Find unusual days and rows. Look at the whole table in one go. Which days are far from usual?"
+ ],
+ "validation": [
+  "Evaluate time-ordered predictions",
+  "Use the installation instructions for the base package. Run examples that use files from examples/ from the repository root.",
+  "Working with your own models. Quickstart. Reserve a final test period. Methods and references. Designing an evaluation. Tests on later dates. Validate a custom model. Walk-forward splits and holdouts. validation guide"
+ ],
+ "vector": [
+  "Forecast related series jointly",
+  "If yesterday's inquiries help predict today's orders, an orders-only model misses a useful input. forecast.varima() fits one equation per series using lags from all series. It forecasts the whole vector together, so later steps can use predicted inquiries without seeing future orders or inquiries.",
+  "Compare a joint forecast with a weekly baseline. Decide what the model can see. Choose the order. How the estimates work. Joint autoregression for aligned series. VARIMA. vector autoregression"
+ ],
+ "weighted-scores": [
+  "Compare forecasts by business priorities",
+  "A store with a long backtest contributes more rows than one that opened recently. Decide whether to score each forecast or give each store a fixed share of the comparison. In both cases you can give near-term errors extra weight and compare each candidate with a baseline on exactly the same dates.",
+  "Compare stores on different calendars. Decide when to reserve extra capacity. Weight errors and evaluate threshold probabilities. weighted forecast scores. weighted scores"
+ ],
+ "what-if": [
+  "Ask what happens if a price or a plan changes",
+  "rng = np.random.default_rng(0) dates = pd.date_range(\"2025-01-01\", periods=207) price = rng.choice([8.0, 9.0, 10.0, 11.0], len(dates)) price[-7:] = 10.0 sales = pd.DataFrame( { \"unique_id\": \"coffee\", \"ds\": dates, \"y\": 200 - 10 price + rng.normal(0, 2, len(dates)), \"price\": price, \"known_at\": dates - pd.Timedelta(30, \"D\"), } ) past, plan = sales[:-7], sales[-7:].drop(columns=\"y\") models = {\"ridge\": forecast.regression(lags=(1, 7), windows=())} predictor = forecast.Predictor(7, known=[\"price\"]).fit(past, models)",
+  "Describe a change. What to watch out for. what-if questions"
+ ],
+ "whom-to-treat": [
+  "Choose whom to treat",
+  "A coupon may win some customers, change nothing for others and cost money for all of them. UpliftPredictor learns from a past campaign how much each kind of customer reacts and ranks whom to treat next.",
+  "Check it on the next campaign. Models to pick from. What to watch out for. Choose whom to treat. Whom to treat. choose whom to treat. whom to offer a coupon"
+ ],
+ "why-it-changed": [
+  "Find out why a forecast changed",
+  "rng = np.random.default_rng(0) dates = pd.date_range(\"2025-01-01\", periods=120) sales = pd.DataFrame( { \"unique_id\": np.repeat([\"bread\", \"coffee\"], 120), \"ds\": np.tile(dates, 2), \"y\": np.repeat([100.0, 200.0], 120) + rng.normal(0, 3, 240), } ) models = {\"ridge\": forecast.regression(lags=(1, 7), windows=())}",
+  "The four reasons. How it works. What to watch out for. explain_change. why a forecast changed"
+ ],
+ "window-scores": [
+  "Trace an unusual forecast back to its dates",
+  "A score at Thursday's close might cover Tuesday through Thursday. To investigate Tuesday, average the windows ending Tuesday, Wednesday and Thursday. This retrospective view helps locate an event that triggered several neighboring alerts. Keep the original trailing decisions for notifications, since later windows can change a point's score.",
+  "Interpret incomplete evidence. Trace windows back to dates. trace an unusual forecast back to its dates"
+ ],
+ "window": [
+  "Trailing windows on components",
+  "Use window_transform to turn observed targets or simulated paths into new series. Each calculation stays within one component and one draw. For a table of predictors aligned to a regression target, use lag_features.",
+  "Smooth one region and keep another. Choose the inputs. Respect publication times. Window calculations. lagged window transforms"
+ ]
+}

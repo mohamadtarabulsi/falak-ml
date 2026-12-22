@@ -315,6 +315,11 @@ class TablePredictor(_saved.Saved):
             }
         )
 
+    @property
+    def target(self) -> str:
+        """Name of the column that is predicted."""
+        return self._target
+
     def leaderboard(self) -> pd.DataFrame:
         """Ranks models by their score on held-out rows.
 
