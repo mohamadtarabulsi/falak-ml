@@ -174,7 +174,8 @@ def test_a_file_is_found_by_the_name_that_was_shown(
     folder.mkdir()
     (folder / name).write_text("a\n")
     for path in (f"a b/{shown}", str(place / "stock" / "a b" / shown)):
-        assert allowed.table(path) == str(folder / name)
+        # A Mac opens a file under other spellings, too, and keeps them.
+        assert os.path.samefile(allowed.table(path), folder / name)
     if name[0] == "s":
         # Two files would fit.
         (folder / "sales   2026.csv").write_text("a\n")
