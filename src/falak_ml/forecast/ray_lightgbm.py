@@ -86,8 +86,8 @@ class _Worker:
         )
 
 
-def _fit(ray, groups, params, count, timeout):
-    """Reserves one CPU per collective rank, including during setup."""
+def _fit(ray, groups, params, count, timeout, models):
+    """Reserves one CPU per rank and appends the model of each missing lead."""
     scheduling = importlib.import_module("ray.util.scheduling_strategies")
     group = ray.util.placement_group(
         [{"CPU": 1}] * len(groups), strategy="SPREAD"
@@ -103,18 +103,15 @@ def _fit(ray, groups, params, count, timeout):
             ).remote(*blocks)
             for i, blocks in enumerate(groups)
         ]
-        models = []
-        for index in range(count):
-            peers = ray.get(
-                [actor.prepare.remote(index) for actor in actors],
-                timeout=timeout,
+        for index in range(len(models), count):
+            peers = ray_exec._collective(
+                ray, [actor.prepare.remote(index) for actor in actors], timeout
             )
             tasks = [
                 actor.fit.remote(params, peers, i, timeout)
                 for i, actor in enumerate(actors)
             ]
-            models.append(ray.get(tasks, timeout=timeout)[0])
-        return tuple(models)
+            models.append(ray_exec._collective(ray, tasks, timeout)[0])
     finally:
         ray.util.remove_placement_group(group)
 
@@ -163,7 +160,15 @@ def fit_ray_lightgbm(
         ray, shards, recipe, limit, timeout, False
     )
     groups = _stripe(ray, blocks, rows, workers, timeout)
-    models = _fit(ray, groups, params, rows.shape[1], timeout)
+    models = []
+    ray_exec._restarted(
+        ray,
+        lambda: _fit(ray, groups, params, rows.shape[1], timeout, models),
+    )
     return pooled.assemble(
-        recipe, state, models, tuple(map(int, rows.sum(axis=0))), template
+        recipe,
+        state,
+        tuple(models),
+        tuple(map(int, rows.sum(axis=0))),
+        template,
     )

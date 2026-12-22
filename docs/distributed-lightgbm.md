@@ -109,6 +109,10 @@ The shared intercept uses the pooled weighted mean. Training examples
 use float32. Local feature bins, row order and floating point reduction
 order can change the fitted trees across engines or worker counts.
 
+If Ray loses a training process, Falak starts all workers again, up to three
+times, and repeats the unfinished booster. The model is the same as without the
+loss. Each restart logs a warning.
+
 Use squared error and specify `max_depth` from 1 to 8. Other configurable
 parameters are `n_estimators` (1 to 256), `num_leaves` (2 to 256),
 `min_child_samples` (1 to 1000), `learning_rate` (positive and at most 1)

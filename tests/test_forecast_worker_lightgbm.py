@@ -3,6 +3,7 @@
 
 import os
 import shutil
+import signal
 import sys
 
 import numpy as np
@@ -226,6 +227,44 @@ def test_releases(cluster):
             fit(first, late)
     with pytest.raises(ValueError, match="positive sample_weight"):
         fit(first.assign(weight=0.0))
+
+
+@pytest.mark.ray
+def test_killed_worker(cluster, tmp_path, monkeypatch):
+    """Repeats only the unfinished lead when a training process is lost."""
+    # pylint: disable=protected-access
+    module = pytest.importorskip("lightgbm")
+    shards = [cluster.put(s) for s in _shards()]
+    options = dict(
+        as_of="2026-04-01",
+        horizon=2,
+        strategy="direct",
+        timeout=45,
+        estimator=module.LGBMRegressor(max_depth=2, n_estimators=3),
+    )
+    expected = ray_lightgbm.fit_ray_lightgbm(shards, **options)
+
+    class Killed(ray_lightgbm._Worker):
+        """Ends one rank's process while its peer waits, the first time."""
+
+        def prepare(self, index):
+            log = tmp_path / f"{index}-{os.getpid()}"
+            log.touch()
+            return super().prepare(index)
+
+        def fit(self, params, peers, rank, timeout):
+            first = len(list(tmp_path.glob("1-*"))) == 2
+            if rank == 1 and first:
+                os.kill(os.getpid(), signal.SIGKILL)
+            return super().fit(params, peers, rank, timeout)
+
+    monkeypatch.setattr(ray_lightgbm, "_Worker", Killed)
+    trained = ray_lightgbm.fit_ray_lightgbm(shards, **options)
+    assert len(list(tmp_path.glob("0-*"))) == 2
+    assert len(list(tmp_path.glob("1-*"))) == 4
+    pd.testing.assert_frame_equal(
+        trained.predict(), expected.predict(), check_exact=True
+    )
 
 
 def test_controls():

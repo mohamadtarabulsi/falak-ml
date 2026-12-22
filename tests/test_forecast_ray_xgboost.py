@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: SUL-1.0
 """Exercises distributed CPU boosting and portable inference on real actors."""
 
+import logging
+import os
+import signal
+import time
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -8,7 +13,7 @@ import pytest
 from falak_ml import forecast
 from falak_ml.forecast import _ray_rounds
 from falak_ml.forecast import _tree_tables
-from falak_ml.forecast import ray_stream, ray_xgboost
+from falak_ml.forecast import ray_exec, ray_stream, ray_xgboost
 from tests import test_forecast_ridge_buffers as cases
 
 pytestmark = pytest.mark.ray
@@ -241,6 +246,7 @@ def test_resume_after_actor_loss(cluster, tmp_path, monkeypatch):
 
     with monkeypatch.context() as patch:
         patch.setattr(ray_xgboost, "_Worker", Interrupted)
+        patch.setattr(ray_exec, "_RESTARTS", 1)
         with pytest.raises(cluster.exceptions.RayActorError):
             ray_xgboost.fit_ray_xgboost(
                 shards, checkpoint=path, checkpoint_every=2, **options
@@ -286,6 +292,66 @@ def test_resume_after_actor_loss(cluster, tmp_path, monkeypatch):
     path.write_bytes(data[:-1])
     with pytest.raises(ValueError, match="checksum"):
         ray_xgboost.fit_ray_xgboost(shards, **options)
+
+
+def test_trains_again_after_a_killed_worker(
+    cluster, tmp_path, monkeypatch, caplog
+):
+    """Starts new workers and keeps the leads that were already complete."""
+    # pylint: disable=protected-access
+    xgb = pytest.importorskip("xgboost")
+    shards = [cluster.put(_frame(i)) for i in range(1, 5)]
+    options = dict(
+        as_of="2026-04-01",
+        estimator=xgb.XGBRegressor(n_estimators=3, max_depth=2),
+        strategy="direct",
+        horizon=2,
+        timeout=45,
+    )
+    expected = ray_xgboost.fit_ray_xgboost(shards, **options)
+
+    class Killed(ray_xgboost._Worker):
+        """Ends one rank's process while its peer waits, the first time."""
+
+        def fit(self, settings, lead, comm, rank, prior, *blocks):
+            log = tmp_path / f"{lead}-{rank}"
+            tries = len(log.read_text()) if log.exists() else 0
+            log.write_text("x" * (tries + 1))
+            if (lead, rank, tries) == (2, 1, 0):
+                os.kill(os.getpid(), signal.SIGKILL)
+            return super().fit(settings, lead, comm, rank, prior, *blocks)
+
+    monkeypatch.setattr(ray_xgboost, "_Worker", Killed)
+    with caplog.at_level(logging.WARNING, logger=ray_exec.__name__):
+        trained = ray_xgboost.fit_ray_xgboost(shards, **options)
+    assert "attempt 1 of 3" in caplog.text
+    counts = {p.name: len(p.read_text()) for p in tmp_path.iterdir()}
+    assert counts["1-0"] == counts["1-1"] == 1 and counts["2-1"] == 2
+    pd.testing.assert_frame_equal(
+        trained.predict(), expected.predict(), check_exact=True
+    )
+
+
+def test_names_a_lost_process_before_network_errors(cluster):
+    """The peers of a dead rank can report their closed sockets first."""
+    # pylint: disable=protected-access
+
+    @cluster.remote(num_cpus=0)
+    class Rank:
+        """Fails at once, or disappears a moment later."""
+
+        def run(self, lost):
+            if lost:
+                time.sleep(1)
+                os.kill(os.getpid(), signal.SIGKILL)
+            raise ConnectionError("Peer closed the socket")
+
+    ranks = [Rank.remote() for _ in range(2)]
+    tasks = [rank.run.remote(i == 1) for i, rank in enumerate(ranks)]
+    with pytest.raises(cluster.exceptions.RayActorError):
+        ray_exec._collective(cluster, tasks, 30)
+    with pytest.raises(ConnectionError, match="Peer"):
+        ray_exec._collective(cluster, tasks[:1], 30)
 
 
 def test_failed_publish_preserves_old_prefix(tmp_path, monkeypatch):

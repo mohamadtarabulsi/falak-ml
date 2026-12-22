@@ -245,7 +245,7 @@ def _fit(ray, assignments, progress, timeout):
                     zip(actors, groups, strict=True)
                 )
             ]
-            results = ray.get(tasks, timeout=timeout)
+            results = ray_exec._collective(ray, tasks, timeout)
             ray.get(actors[0].finish.remote(timeout), timeout=timeout)
             (model,) = (result for result in results if result is not None)
             progress.record(prior, model)
@@ -317,7 +317,9 @@ def fit_ray_xgboost(
         signatures,
         len(assignments),
     )
-    models = _fit(ray, assignments, progress, timeout)
+    models = ray_exec._restarted(
+        ray, lambda: _fit(ray, assignments, progress, timeout)
+    )
     return pooled.assemble(
         recipe, state, models, tuple(map(int, rows.sum(axis=0))), template
     )

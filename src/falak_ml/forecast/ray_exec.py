@@ -4,6 +4,7 @@
 from collections import abc
 import importlib
 import itertools
+import logging
 from typing import Any
 
 import pandas as pd
@@ -23,6 +24,8 @@ from falak_ml.forecast.independent import (
 _Models = Forecasters
 _Frequencies = abc.Mapping[str, str]
 _Result = pd.DataFrame | runner.Run
+_LOG = logging.getLogger(__name__)
+_RESTARTS = 3
 
 
 def _cluster() -> Any:
@@ -71,6 +74,43 @@ def _tree(ray, shards, summarize, merge, limit, *args, capture=None):
         return None
     roots = [levels[k] for k in sorted(levels, reverse=True)]
     return _reduce(roots, merge)
+
+
+def _collective(ray: Any, tasks: list, timeout: int) -> list:
+    """Waits for every rank and names a lost process ahead of other errors.
+
+    The remaining ranks fail as well once a peer's connection closes, and
+    their network errors can arrive first.
+    """
+    try:
+        return ray.get(tasks, timeout=timeout)
+    except ray.exceptions.RayTaskError:
+        done, _ = ray.wait(tasks, num_returns=len(tasks), timeout=5)
+        for task in done:
+            try:
+                ray.get(task)
+            except ray.exceptions.RayTaskError:
+                continue
+        raise
+
+
+def _restarted(ray: Any, train: abc.Callable[[], Any]) -> Any:
+    """Trains again on new workers after Ray loses one of the processes.
+
+    The prepared rows are in the object store, so only training repeats.
+    """
+    for attempt in range(1, _RESTARTS + 1):
+        try:
+            return train()
+        except ray.exceptions.RayActorError as error:
+            _LOG.warning(
+                "Ray lost a training worker: %s\nStarting all workers again, "
+                "attempt %s of %s",
+                error,
+                attempt,
+                _RESTARTS,
+            )
+    return train()
 
 
 def _evaluate(

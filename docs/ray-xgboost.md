@@ -62,11 +62,17 @@ model and uses its predictions for subsequent steps.
 
 ## Restart after a worker or driver failure
 
-The first fit creates `sales.rounds` on the driver. Every two rounds of
-each booster, Falak waits for every worker to finish before publishing
-the updated file. If the job fails, start Ray again if needed, rebuild
-`shards` and `options`, then run just the `resume=True` call and save
-the result. If no batch completed, run the initial fit again.
+If Ray loses a training process, Falak starts all workers again and goes on
+from the last completed batch, up to three times. It logs a warning each time.
+Without `checkpoint`, a batch is one whole booster. Ray itself repeats lost
+preprocessing and prediction tasks. The result is the same as without the loss.
+
+A checkpoint file also covers the loss of the driver. The first fit
+creates `sales.rounds` on the driver. Every two rounds of each booster,
+Falak waits for every worker to finish before publishing the updated
+file. If the job fails, start Ray again if needed, rebuild `shards` and
+`options`, then run just the `resume=True` call and save the result. If
+no batch completed, run the initial fit again.
 
 Falak repeats preprocessing and checks the ordered input summaries,
 forecast settings, worker count and XGBoost version. Keep the same data,
@@ -121,8 +127,8 @@ held fixed. To learn new trees, train again on the updated histories.
   training matrix.
 - Reserve one CPU per worker and allow the workers to connect directly to
   each other and the XGBoost tracker on the first worker. `timeout` limits
-  each scheduling or training phase in seconds. The driver reports worker
-  failures to the caller. Supply a checkpoint to resume manually.
+  each scheduling or training phase in seconds. After three restarts the driver
+  reports a worker failure to the caller. Supply a checkpoint to resume manually.
 - The estimator template supports CPU histogram trees and squared error,
   up to 256 trees of depth 1 through 8, plus `learning_rate`,
   `min_child_weight`, `subsample` and `random_state`. Partitioning and
