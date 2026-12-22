@@ -198,7 +198,8 @@ class TablePredictor(_saved.Saved):
         if not candidates:
             raise ValueError(f"No model could be trained: {results.failures}")
         scored = dict(results.predictions)
-        if len(candidates) > 1:
+        # The weights for one block of rows are chosen on the others.
+        if len(candidates) > 1 and len(results.parts) > 1:
             scored["ensemble"] = _blend.honest(
                 answers, actual, candidates, results.folds
             )

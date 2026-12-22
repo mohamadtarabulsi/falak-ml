@@ -111,8 +111,8 @@ yourself, with `False` for numbers.
 - `group="customer"` keeps all rows of a customer on one side of each split.
   Without it, a model can recognize the customer and look better than it is.
 - `time="signed_on"` tests each model on later rows than it was trained on, then
-  trains the chosen ones on every row. `importance` then judges the inputs on
-  the latest rows.
+  trains the chosen ones on every row. The tests start once every class has
+  occurred. `importance` then judges the inputs on the latest rows.
 - `roles={"store_id": "category"}` overrides how a column is read.
 
 For numbers, `predict_range(new, level=0.8)` adds a lower and an upper bound. Its

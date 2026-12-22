@@ -47,6 +47,21 @@ def _ordered(times: pd.Series, folds: int) -> list[Split]:
     ]
 
 
+def _taught(splits: list[Split], answers: np.ndarray, time: str) -> list[Split]:
+    """Starts to test once every class that can be learned has occurred.
+
+    Before that, no chance can be right for the classes that come later.
+    """
+    known = [len(np.unique(answers[train])) for train, _ in splits]
+    if known[-1] < 2:
+        raise ValueError(
+            f"Before the latest rows by {time}, all answers are the same, so "
+            "nothing can be learned for a test on later rows. Leave out time "
+            "to test on random rows"
+        )
+    return [split for split, count in zip(splits, known) if count == known[-1]]
+
+
 def _count(answers: np.ndarray, classes: bool, folds: int) -> int:
     """Uses fewer folds when a class has fewer rows than folds."""
     if classes:
@@ -97,7 +112,8 @@ def split(
     if times is not None:
         if groups is not None:
             raise ValueError("Choose either group or time")
-        return _ordered(_moments(times), folds)
+        splits = _ordered(_moments(times), folds)
+        return _taught(splits, answers, times.name) if classes else splits
     if groups is not None:
         return _grouped(answers, classes, folds, groups)
     folds = _count(answers, classes, folds)

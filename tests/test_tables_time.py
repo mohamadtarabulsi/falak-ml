@@ -71,3 +71,23 @@ def test_answers_may_all_be_equal_later_on():
     paid = frame.assign(cost=frame["heat"].where(frame["day"] < 30, 0.0))
     model = _fast(paid.drop(columns="defect"), "cost")
     assert model.importance(paid)["input"].tolist() == ["heat"]
+
+
+def test_an_answer_that_starts_later_is_tested_once_it_is_known():
+    """Without any defect in training, no model can learn what makes one."""
+    frame = _defects(lambda days: days > 100)
+    model = _fast(frame, "defect")
+    assert "Models left out" not in model.report()
+    held = model.held_out_predictions()
+    first = frame["day"][frame["defect"] == "yes"].min()
+    assert held["row"].min() > first and held["row"].max() == 239
+    board = model.leaderboard().set_index("model")["log_loss"]
+    assert board["linear"] < 0.6 * board["average"]
+
+
+def test_too_late_an_answer_is_explained():
+    frame = _defects(lambda days: days > 215)
+    with pytest.raises(
+        ValueError, match="by day, all answers are the same.*Leave out"
+    ):
+        _fast(frame, "defect")
