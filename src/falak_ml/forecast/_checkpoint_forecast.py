@@ -2,7 +2,6 @@
 """Validates checkpoint sources and restores forecast rows to input order."""
 
 from collections import abc
-import functools
 import importlib
 import pathlib
 import re
@@ -11,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _pretrained_weights
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _validation
@@ -133,7 +133,7 @@ def predictors(
         raise ValueError("Quantiles are required.")
     if not isinstance(device, str) or device not in ("cpu", "cuda"):
         raise ValueError("Expected device 'cpu' or 'cuda'.")
-    load = functools.cache(loader)
+    load = _pretrained_weights.Weights(loader)
 
     def predict(
         history: pd.DataFrame, future: pd.DataFrame, *, freq: str

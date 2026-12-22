@@ -54,6 +54,9 @@ its factory in the [table below](#supported-families). Set `quantiles` to use
 the model in `auto_quantiles` or `Predictor.fit_quantiles`. Toto 2.0 needs at
 least 32 observations in every series.
 
+Recipes for the same model ID, commit and device share one copy of the
+weights in memory, such as a median and a quantile recipe.
+
 ## Save a predictor that uses local model weights
 
 Keep the checkpoint directory alongside your deployment, because the archive
