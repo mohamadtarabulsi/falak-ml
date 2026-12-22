@@ -83,6 +83,40 @@ def _table(kind: str) -> pd.DataFrame:
         "models": pd.DataFrame(
             {"date": dates, "actual": actual, "new": actual, "old": actual + 9}
         ),
+        "web": pd.DataFrame(
+            {"day": dates, "users": actual, "sessions": actual, "rate": actual}
+        ),
+        "channels": pd.DataFrame(
+            {
+                "week": pd.date_range("2024-01-01", periods=90, freq="W"),
+                "tv_S": rng.uniform(100, 900, 90),
+                "ooh_S": rng.uniform(100, 900, 90),
+                "search_S": rng.uniform(100, 900, 90),
+                "competitor_sales": rng.uniform(100, 900, 90),
+                "revenue": rng.uniform(4000, 5000, 90),
+            }
+        ),
+        "trial": people.assign(
+            test_group=rng.choice(["a", "b"], 90),
+            converted=rng.integers(0, 2, 90),
+        ).drop(columns="left"),
+        "plays": pd.DataFrame(
+            {
+                "user_id": rng.integers(0, 20, 90),
+                "artist": rng.integers(0, 9, 90),
+                "played_at": dates,
+            }
+        ),
+        "load": pd.DataFrame(
+            {"at": dates, "predicted_load": actual + 1, "actual_load": actual}
+        ),
+        # The other number is no forecast of the sales.
+        "shopkeepers": pd.DataFrame(
+            {"date": dates, "sales": actual, "on_promotion": actual + 1}
+        ),
+        "rows": pd.DataFrame(
+            rng.normal(size=(90, 3)), columns=["fresh", "milk", "frozen"]
+        ),
         "homes": pd.DataFrame(
             {
                 "sold_on": rng.permutation(np.repeat(dates, 3)),
@@ -107,6 +141,13 @@ def _table(kind: str) -> pd.DataFrame:
         ("past", "check-forecasts FILE"),
         ("models", "model-trial FILE --live old --new new --actual actual"),
         ("homes", "table FILE --target price --time sold_on"),
+        ("web", "auto FILE --horizon 14"),
+        ("channels", "effect FILE --spend tv_S ooh_S search_S --sales revenue"),
+        ("trial", "effect FILE --treatment test_group --outcome converted"),
+        ("plays", "recommend FILE"),
+        ("load", "check-forecasts FILE"),
+        ("shopkeepers", "auto FILE --horizon 14"),
+        ("rows", "groups FILE"),
     ],
 )
 def test_the_first_question_fits_the_table(kind, command, tmp_path):
@@ -161,6 +202,29 @@ def test_other_questions_ask_until_the_answer_fits(
     assert printed.count("Please type one of: 1 to ") == 2
     assert "Please type one of: calls, region, left" in printed
     assert "Predicts which of 2 classes region is: north, south." in printed
+
+
+def test_an_unclear_column_is_asked_for(tmp_path, monkeypatch):
+    """Two numbers without a known name leave the choice to the user."""
+    path = tmp_path / "weather.csv"
+    sales = (
+        _sales(shops=1).rename(columns={"Sales": "wind"}).drop(columns="Shop")
+    )
+    sales.assign(rain=sales["wind"] / 2).to_csv(path, index=False)
+    ran = []
+    monkeypatch.setattr(start, "run", ran.append)
+    _start(monkeypatch, path, typed=["1", "RAIN", "7"])
+    assert ran[0][2:6] == ["--target", "rain", "--horizon", "7"]
+
+
+@pytest.mark.parametrize("system", ["nt", "posix"])
+def test_paths_with_spaces_can_be_pasted(system, monkeypatch):
+    """Windows needs double quotes, and none around a backslash."""
+    monkeypatch.setattr(start.os, "name", system)
+    # pylint: disable-next=protected-access
+    written = start._written(["clean", r"C:\my data\a.csv"])
+    quote = '"' if system == "nt" else "'"
+    assert written == rf"falak-ml clean {quote}C:\my data\a.csv{quote}"
 
 
 def test_nothing_is_trained_without_an_answer(tmp_path, monkeypatch, capsys):

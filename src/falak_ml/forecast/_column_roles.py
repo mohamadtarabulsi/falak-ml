@@ -18,7 +18,14 @@ _DATES = (
 _TARGETS = (
     "y target sales demand units quantity qty orders revenue amount close "
     "consumption load usage visitors visits traffic passengers count price "
-    "volume value total paid spent income turnover"
+    "volume value total paid spent income turnover sold cnt sessions "
+    "cases admissions patients occupancy ridership calls created kwh mw mwh "
+    "power energy generation withdrawals installs signups downloads mrr arr "
+    "temperature temp "
+    # Sales, amounts and visitors in Spanish, French, German and Portuguese.
+    "ventas unidades cantidad demanda consumo ventes quantite demande "
+    "consommation visiteurs umsatz absatz menge nachfrage verbrauch besucher "
+    "vendas quantidade receita"
 ).split()
 _SERIES = (
     "unique_id id series item sku product store shop site station sensor "
@@ -74,6 +81,21 @@ def _rank(name: str, known: list[str]) -> int:
         return known.index(str(name).lower())
     places = [known.index(word) for word in words(name) if word in known]
     return min(places, default=len(known))
+
+
+def _fit(name: str) -> tuple[int, bool, int]:
+    """Ranks a name as the target, the lowest first.
+
+    Close comes before Adj Close, and units sold before units ordered.
+    """
+    found = words(name)
+    known = sum(word in _TARGETS for word in found)
+    return _rank(name, _TARGETS), len(found) > 1, -known
+
+
+def likely(frame: pd.DataFrame) -> list[str]:
+    """Lists the columns of numbers, the likeliest to forecast first."""
+    return sorted(_amounts(frame), key=_fit)
 
 
 def typed(values: pd.Series) -> pd.Series:
@@ -225,9 +247,9 @@ def _target(
     names = _amounts(frame.drop(columns=used.intersection(frame)))
     if len(names) == 1:
         return names[0], "is the only column of numbers"
-    named = sorted(names, key=lambda name: _rank(name, _TARGETS))
-    ranks = [_rank(name, _TARGETS) for name in named]
-    if ranks and ranks[0] < len(_TARGETS) and ranks[0] < ranks[1]:
+    named = sorted(names, key=_fit)
+    ranks = [_fit(name) for name in named]
+    if ranks and ranks[0][0] < len(_TARGETS) and ranks[0] < ranks[1]:
         return named[0], "has the name of something to forecast"
     if not names:
         if _is_list(frame, date):

@@ -622,7 +622,7 @@
  "groups": [
   "Find groups of customers, products or series",
   "Use GroupFinder to answer \"Which customers or products behave alike?\". It tries several methods and numbers of groups, tests them on rows they haven't seen, and says so if there are no real groups.",
-  "Start with a table. Read the result. Check the groups later. Group series or purchases. Use the groups in a forecast. From the command line. Models to pick from. How often is it right?. What to watch out for. Find groups. GroupFinder. Which shops or products are alike?"
+  "Start with a table. Read the result. Check the groups later. Group series or purchases. Use the groups in a forecast. From the command line. Models to pick from. How often is it right?. What to watch out for. Find groups. GroupFinder. Which rows are alike?. Which shops or products are alike?"
  ],
  "harmonic": [
   "Exponential smoothing for several seasonal cycles",

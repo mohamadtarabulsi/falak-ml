@@ -6,8 +6,10 @@ from __future__ import annotations
 import argparse
 from collections import abc
 import importlib
+import os
 import pathlib
 import shlex
+import subprocess
 import sys
 import typing
 
@@ -100,10 +102,12 @@ def _written(command: abc.Iterable[str | _questions.Blank]) -> str:
     parts = []
     for part in command:
         if isinstance(part, str):
-            parts.append(shlex.quote(part))
+            parts.append(part)
         else:
             parts.append(part.default or part.kind.upper())
-    return " ".join(["falak-ml", *parts])
+    # Windows knows double quotes alone.
+    join = subprocess.list2cmdline if os.name == "nt" else shlex.join
+    return join(["falak-ml", *parts])
 
 
 def _folder(command: list[str], file: pathlib.Path) -> pathlib.Path:

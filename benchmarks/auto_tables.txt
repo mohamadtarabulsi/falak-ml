@@ -1,0 +1,123 @@
+# Column names of well-known tables, with the answer that an expert would give.
+# name | what fits first | columns as name:values=role
+# Values: id unique number, key unique text, d date, n number, iK whole number
+# below K, cK one of K words, yn, b 0 or 1, t text, y year.
+# Roles: answer, late (known only after the answer), date, target, series,
+# time, event, treated, result, channel, sales, customer, item, when,
+# forecast, actual, live, new. alt marks a second good answer.
+# --- rows with an answer
+telco_churn | table time | customerID:key gender:c2 SeniorCitizen:b Partner:yn Dependents:yn tenure:i72=time PhoneService:yn Contract:c3 PaymentMethod:c4 MonthlyCharges:n TotalCharges:n Churn:yn=answer,event
+titanic | table | PassengerId:id Pclass:i3 Name:key Sex:c2 Age:n SibSp:i5 Parch:i4 Ticket:key Fare:n Cabin:c60 Embarked:c3 Survived:b=answer
+titanic_full | table | pclass:i3 survived:b=answer name:key sex:c2 age:n fare:n embarked:c3 boat:c20=late body:i300=late home.dest:c90
+adult_income | table | age:i80 workclass:c6 fnlwgt:n education:c12 education.num:i16 marital.status:c5 occupation:c12 relationship:c5 race:c5 sex:c2 capital.gain:n hours.per.week:i80 native.country:c30 income:c2=answer
+bank_marketing | table | age:i80 job:c10 marital:c3 education:c4 default:yn balance:n housing:yn loan:yn contact:c3 day:i31 month:c12 duration:i900=late campaign:i9 pdays:i300 previous:i9 poutcome:c4 y:yn=answer
+credit_default | table | ID:id LIMIT_BAL:n SEX:i2 EDUCATION:i4 MARRIAGE:i3 AGE:i70 PAY_0:i8 PAY_2:i8 BILL_AMT1:n BILL_AMT2:n PAY_AMT1:n PAY_AMT2:n default_payment_next_month:b=answer
+heart_disease | table | age:i80 sex:b cp:i4 trestbps:i200 chol:i400 fbs:b restecg:i3 thalach:i200 exang:b oldpeak:n slope:i3 ca:i4 thal:i4 target:b=answer
+diabetes | table | Pregnancies:i12 Glucose:i200 BloodPressure:i120 SkinThickness:i60 Insulin:i400 BMI:n DiabetesPedigreeFunction:n Age:i80 Outcome:b=answer
+ames_housing | table | Id:id MSSubClass:i12 MSZoning:c5 LotArea:n Street:c2 Neighborhood:c25 OverallQual:i10 YearBuilt:y GrLivArea:n GarageCars:i4 SalePrice:n=answer
+california_housing | table | longitude:n latitude:n housing_median_age:i52 total_rooms:n total_bedrooms:n population:n households:n median_income:n median_house_value:n=answer ocean_proximity:c4
+used_cars | table | Car_Name:c60 Year:y Selling_Price:n=answer Present_Price:n Kms_Driven:n Fuel_Type:c3 Seller_Type:c2 Transmission:c2 Owner:i3
+insurance_charges | table | age:i70 sex:c2 bmi:n children:i5 smoker:yn region:c4 charges:n=answer
+card_fraud | table | Time:n V1:n V2:n V3:n V4:n Amount:n Class:b=answer
+lending_club | table | id:id loan_amnt:n term:c2 int_rate:n installment:n grade:c7 emp_length:c10 home_ownership:c4 annual_inc:n purpose:c10 dti:n total_pymnt:n=late recoveries:n=late collection_recovery_fee:n=late last_pymnt_amnt:n=late loan_status:c2=answer
+hr_attrition | table | Age:i60 Attrition:yn=answer,event BusinessTravel:c3 DailyRate:n Department:c3 DistanceFromHome:i30 Education:i5 JobRole:c9 MonthlyIncome:n YearsAtCompany:i30=time
+readmission | table | encounter_id:id patient_nbr:id race:c5 gender:c2 age:c10 time_in_hospital:i14 num_lab_procedures:i100 num_medications:i60 insulin:c4 diabetesMed:yn readmitted:c3=answer
+flight_delays | table | YEAR:y MONTH:i12 DAY:i28 AIRLINE:c14 ORIGIN_AIRPORT:c40 DESTINATION_AIRPORT:c40 SCHEDULED_DEPARTURE:i2359 ARRIVAL_TIME:i2359=late ELAPSED_TIME:n=late AIR_TIME:n=late DISTANCE:n ARRIVAL_DELAY:n=answer
+taxi_duration | table | id:key vendor_id:i2 pickup_datetime:d dropoff_datetime:d=late passenger_count:i6 pickup_longitude:n pickup_latitude:n dropoff_longitude:n trip_duration:n=answer
+wine_quality | table | fixed_acidity:n volatile_acidity:n citric_acid:n residual_sugar:n chlorides:n density:n pH:n sulphates:n alcohol:n quality:i9=answer
+iris | table | sepal_length:n sepal_width:n petal_length:n petal_width:n species:c3=answer
+mushrooms | table | class:c2=answer cap-shape:c6 cap-surface:c4 odor:c9 gill-size:c2 stalk-shape:c2 habitat:c7
+sms_spam | table | label:c2=answer message:t
+machine_failure | table | UDI:id Product_ID:key Type:c3 Air_temperature_[K]:n Process_temperature_[K]:n Rotational_speed_[rpm]:n Torque_[Nm]:n Tool_wear_[min]:i250 Machine_failure:b=answer TWF:b=late HDF:b=late PWF:b=late
+no_show | table | PatientId:id AppointmentID:id Gender:c2 ScheduledDay:d AppointmentDay:d Age:i90 Neighbourhood:c50 Scholarship:b Hipertension:b SMS_received:b No-show:yn=answer
+hotel_bookings | table | hotel:c2 is_canceled:b=answer lead_time:i400 arrival_date_month:c12 adults:i4 meal:c4 country:c30 market_segment:c6 deposit_type:c3 adr:n reservation_status:c3=late reservation_status_date:d=late
+late_delivery | table | Type:c4 Days_for_shipping_(real):i7=late Days_for_shipment_(scheduled):i5 Benefit_per_order:n Delivery_Status:c4=late Late_delivery_risk:b=answer Category_Name:c30 Customer_Segment:c3 Order_Region:c20 Shipping_Mode:c4
+loan_approval | table | Loan_ID:key Gender:c2 Married:yn Dependents:c4 Education:c2 ApplicantIncome:n CoapplicantIncome:n LoanAmount:n Credit_History:b Property_Area:c3 Loan_Status:c2=answer
+student_grades | table | school:c2 sex:c2 age:i22 studytime:i4 failures:i4 absences:i30 G1:i20 G2:i20 G3:i20=answer
+concrete | table | Cement:n Blast_Furnace_Slag:n Fly_Ash:n Water:n Superplasticizer:n Coarse_Aggregate:n Fine_Aggregate:n Age:i90 Strength:n=answer
+auto_mpg | table | mpg:n=answer cylinders:i8 displacement:n horsepower:n weight:n acceleration:n model_year:i82 origin:i3 car_name:c90
+diamonds | table | carat:n cut:c5 color:c7 clarity:c8 depth:n table:n price:n=answer x:n y:n z:n
+abalone | table | Sex:c3 Length:n Diameter:n Height:n Whole_weight:n Shucked_weight:n Viscera_weight:n Shell_weight:n Rings:i29=answer
+bank_churn | table time | RowNumber:id CustomerId:id Surname:key CreditScore:i850 Geography:c3 Gender:c2 Age:i80 Tenure:i10=time Balance:n NumOfProducts:i4 IsActiveMember:b EstimatedSalary:n Exited:b=answer,event
+stroke | table | id:id gender:c2 age:n hypertension:b heart_disease:b ever_married:yn work_type:c4 avg_glucose_level:n bmi:n smoking_status:c4 stroke:b=answer
+kickstarter | table | ID:id name:key category:c90 main_category:c15 currency:c10 deadline:d goal:n launched:d pledged:n=late state:c2=answer backers:i900=late country:c20
+airbnb_prices | table | id:id name:key host_id:i400 neighbourhood_group:c5 latitude:n longitude:n room_type:c3 price:n=answer minimum_nights:i30 number_of_reviews:i300 availability_365:i365
+claims_fraud | table | policy_number:id months_as_customer:i400 age:i70 policy_state:c3 policy_annual_premium:n incident_type:c4 incident_severity:c4 total_claim_amount:n auto_make:c14 fraud_reported:c2=answer
+passenger_satisfaction | table | id:id Gender:c2 Customer_Type:c2 Age:i80 Type_of_Travel:c2 Class:c3 Flight_Distance:n Inflight_wifi_service:i5 Cleanliness:i5 Departure_Delay_in_Minutes:i300 satisfaction:c2=answer
+crop | table | N:i140 P:i145 K:i200 temperature:n humidity:n ph:n rainfall:n label:c20=answer
+breast_cancer | table | id:id diagnosis:c2=answer radius_mean:n texture_mean:n perimeter_mean:n area_mean:n smoothness_mean:n
+lead_scoring | table | Prospect_ID:key Lead_Number:id Lead_Origin:c4 Lead_Source:c12 Converted:b=answer TotalVisits:i20 Total_Time_Spent_on_Website:n Page_Views_Per_Visit:n Last_Activity:c12 Specialization:c15 Tags:c15=late Lead_Quality:c5=late
+clothing_reviews | table | Clothing_ID:i900 Age:i80 Title:t Review_Text:t Rating:i5 Recommended_IND:b=answer Positive_Feedback_Count:i30 Division_Name:c3
+salaries | table | work_year:y experience_level:c4 employment_type:c4 job_title:c50 salary:n=late salary_currency:c12 salary_in_usd:n=answer employee_residence:c30 remote_ratio:i3 company_size:c3
+# --- dates
+rossmann | auto | Store:s20=series DayOfWeek:i7 Date:d=date Sales:n=target Customers:n Open:b Promo:b StateHoliday:c3 SchoolHoliday:b
+walmart_departments | auto | Store:s6=series Dept:s4=series Date:w=date Weekly_Sales:n=target IsHoliday:b
+walmart_weather | auto | Store:s20=series Date:w=date Weekly_Sales:n=target Holiday_Flag:b Temperature:n Fuel_Price:n CPI:n Unemployment:n
+store_items | auto | date:d=date store:s5=series item:s6=series sales:n=target
+bike_days | auto | instant:id dteday:d=date season:i4 yr:i2 mnth:i12 holiday:b weekday:i7 workingday:b weathersit:i3 temp:n atemp:n hum:n windspeed:n casual:n registered:n cnt:n=target
+air_passengers | auto | Month:m=date Passengers:n=target
+energy_hours | auto | Datetime:h=date PJME_MW:n=target
+grid_load | auto | timestamp:h=date region:s4=series load_mw:n=target temperature:n
+stock_prices | auto | Date:d=date Open:n High:n Low:n Close:n=target Adj_Close:n Volume:n
+covid | auto | iso_code:s12 location:s12=series date:d=date total_cases:n=alt new_cases:n=target total_deaths:n=alt new_deaths:n=alt population:n
+web_analytics | auto | date:d=date sessions:n=target users:n=alt pageviews:n=alt bounce_rate:n avg_session_duration:n
+call_center | auto | interval_start:h=date queue:s4=series calls_offered:n=target avg_handle_time:n
+restaurants | auto | air_store_id:s20=series visit_date:d=date visitors:n=target
+favorita | auto | id:id date:d=date store_nbr:s5=series family:s6=series sales:n=target onpromotion:i9
+avocado | auto | Date:w=date AveragePrice:n=target Total_Volume:n=alt type:s2=series region:s8=series
+city_climate | auto | date:d=date meantemp:n=target humidity:n wind_speed:n meanpressure:n
+hospital_admissions | auto | admission_date:d=date ward:s5=series admissions:n=target beds_available:n
+saas_revenue | auto | month:m=date mrr:n=target new_customers:n churned_customers:n
+car_parks | auto | SystemCodeNumber:s10=series Capacity:n Occupancy:n=target LastUpdated:h=date
+retail_inventory | auto | Date:d=date Store_ID:s4=series Product_ID:s6=series Category:c5 Region:c4 Inventory_Level:n Units_Sold:n=target Units_Ordered:n Price:n Discount:i20 Weather_Condition:c4
+german_shops | auto | Datum:d=date Filiale:s8=series Umsatz:n=target Kunden:n=alt
+spanish_shops | auto | fecha:d=date tienda:s8=series ventas:n=target precio:n
+french_visits | auto | jour:d=date magasin:s5=series visiteurs:n=target meteo:c4
+grocery_scans | auto | week_start_date:w=date store_code:s6=series product_code:s5=series units:n=target base_price:n price:n feature:b display:b
+gas_meters | auto | meter_id:s15=series reading_date:d=date kwh:n=target outdoor_temp:n
+donations | auto | gift_date:d=date campaign_name:s4=series gifts:n=alt total_amount:n=target
+# --- time until something happens
+lung_cancer | time | inst:i30 time:n=time status:b=event age:i80 sex:i2 ph.ecog:i4 wt.loss:n
+recidivism | time | week:i52=time arrest:b=event fin:b age:i45 race:b wexp:b mar:b paro:b prio:i18
+breast_cancer_survival | time | age:i80 meno:b size:i100 grade:i3 nodes:i50 pgr:i900 er:i900 hormon:b rfstime:n=time status:b=event
+veteran_lung | time | trt:i2 celltype:c4 time:n=time status:b=event karno:i100 diagtime:i80 age:i80 prior:b
+machine_life | time | unit:id cycles_run:n=time failed:b=event sensor_1:n sensor_2:n plant:c4
+subscriptions | time table | customer_id:id signup_months:i60=time plan:c3 monthly_fee:n cancelled:yn=event,answer
+job_turnover | time | stag:n=time event:b=event gender:c2 age:n industry:c12 profession:c12 traffic:c8
+heart_attack | time | id:id age:i90 gender:b hr:i180 sysbp:i220 bmi:n lenfol:n=time fstat:b=event
+devices | time | serial:key hours_in_service:n=time broke_down:yn=event avg_temperature:n vendor:c5
+prepayments | time table | loan_id:id months_on_book:i120=time prepaid:b=event,answer rate:n balance:n fico:i850
+# --- did it work
+job_training | effect | treat:b=treated age:i50 educ:i18 black:b hispan:b married:b nodegree:b re74:n re75:n re78:n=result
+email_campaign | effect | recency:i12 history:n mens:b womens:b zip_code:c3 newbie:b channel:c3 segment:c2=treated visit:b=alt conversion:b=alt spend:n=result
+ad_uplift | effect | f0:n f1:n f2:n f3:n treatment:b=treated conversion:b=result visit:b=alt
+mobile_game | effect | userid:id version:c2=treated sum_gamerounds:i900=alt retention_1:b=alt retention_7:b=result
+landing_page | effect | user_id:id timestamp:d group:c2=treated landing_page:c2 converted:b=result
+ad_test | effect | user_id:id test_group:c2=treated converted:b=result total_ads:i300 most_ads_day:c7 most_ads_hour:i24
+coupon | effect | customer_id:id age:i80 loyalty_member:b got_coupon:yn=treated basket_value:n=result
+infant_program | effect | treatment:b=treated y_factual:n=result x1:n x2:n x3:n x4:b x5:b
+store_pilot | effect | store_id:id pilot_store:b=treated size_sqm:n region:c4 sales_growth:n=result
+tutoring | effect | student:id tutored:yn=treated prior_score:n final_score:n=result grade:i6
+# --- ad spend
+robyn | spend | DATE:w=date revenue:n=sales tv_S:n=channel ooh_S:n=channel print_S:n=channel facebook_S:n=channel search_S:n=channel competitor_sales_B:n
+media_weeks | spend | Week:w=date TV_Spend:n=channel Radio_Spend:n=channel Digital_Spend:n=channel Revenue:n=sales
+app_ads | spend | week:w=date google_ads:n=channel meta_ads:n=channel tiktok_ads:n=channel orders:n=sales
+startup_costs | spend | date:d=date adwords_cost:n=channel fb_cost:n=channel influencer_cost:n=channel signups:n=sales
+channel_mix | spend | wk_strt_dt:w=date sales:n=sales mdsp_dm:n=channel mdsp_inst:n=channel mdsp_nsp:n=channel mdsp_viddig:n=channel
+# --- what to offer
+movielens | recommend | userId:u40=customer movieId:u60=item rating:i5 timestamp:x=when
+online_retail | recommend auto | InvoiceNo:u900 StockCode:u60=item Description:c60 Quantity:i12 InvoiceDate:x=when UnitPrice:n CustomerID:u40=customer Country:c10
+shop_clicks | recommend | timestamp:x=when visitorid:u40=customer event:c3 itemid:u60=item
+music_plays | recommend | user_id:u40=customer artist:u60=item played_at:x=when
+fashion | recommend auto | t_dat:x=when customer_id:u40=customer article_id:u60=item price:n sales_channel_id:i2
+bookings | recommend | guest_id:u40=customer listing_id:u60=item booked_on:x=when nights:i9
+# --- forecasts made before
+demand_plan | check | Week:w=date SKU:s6=series Forecast:n=forecast Actual:n=actual
+load_forecast | check | date:d=date region:s4=series predicted_load:n=forecast actual_load:n=actual
+unit_plan | check | month:m=date product:s5=series plan_units:n=forecast units_sold:n=actual
+model_race | trial | date:d=date actual:n=actual model_v1:n=live model_v2:n=new
+challenger | trial | ds:d=date y:n=actual champion:n=live challenger:n=new
+# --- no answer, only rows to understand
+mall_customers | groups | CustomerID:id Genre:c2 Age:i70 Annual_Income_(k$):i140 Spending_Score_(1-100):i100
+wholesale | groups | Channel:i2 Region:i3 Fresh:n Milk:n Grocery:n Frozen:n Detergents_Paper:n Delicassen:n
+countries | groups | country:key child_mort:n exports:n health:n imports:n income:n inflation:n life_expec:n gdpp:n

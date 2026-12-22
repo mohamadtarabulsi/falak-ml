@@ -1,0 +1,49 @@
+# Tables that no rule was written for. Look at the score alone, never at the
+# single mistakes, and never change a rule because of them. The format is that
+# of auto_tables.txt.
+employee_performance | table | EmpNumber:key Age:i60 Gender:c2 EmpDepartment:c6 EmpHourlyRate:i100 EmpLastSalaryHikePercent:i25 PerformanceRating:i4=answer
+water_potability | table | ph:n Hardness:n Solids:n Chloramines:n Sulfate:n Turbidity:n Potability:b=answer
+spaceship | table | PassengerId:key HomePlanet:c3 CryoSleep:yn Cabin:key Destination:c3 Age:n VIP:yn RoomService:n Spa:n Transported:yn=answer
+heart_failure | table time | age:i90 anaemia:b creatinine_phosphokinase:n diabetes:b ejection_fraction:i80 serum_sodium:n sex:b smoking:b time:i280=time,late DEATH_EVENT:b=answer,event
+obesity | table | Gender:c2 Age:n Height:n Weight:n family_history:yn FAVC:yn CH2O:n FAF:n MTRANS:c5 NObeyesdad:c7=answer
+credit_g | table | checking_status:c4 duration:i72 credit_history:c5 purpose:c10 credit_amount:n employment:c5 housing:c3 job:c4 class:c2=answer
+vehicle_insurance | table | id:id Gender:c2 Age:i80 Driving_License:b Region_Code:i52 Previously_Insured:b Vehicle_Age:c3 Vehicle_Damage:yn Annual_Premium:n Response:b=answer
+laptop_prices | table | laptop_ID:id Company:c19 Product:key TypeName:c6 Inches:n Ram:i64 OpSys:c9 Weight:n Price_euros:n=answer
+house_rent | table | Posted_On:d BHK:i6 Rent:n=answer Size:i3000 Area_Type:c3 City:c6 Furnishing_Status:c3 Bathroom:i6
+fetal_health | table | baseline_value:i160 accelerations:n fetal_movement:n uterine_contractions:n histogram_width:i180 fetal_health:i3=answer
+job_change | table | enrollee_id:id city:c90 city_development_index:n gender:c3 relevent_experience:c2 education_level:c5 training_hours:i300 target:b=answer
+online_shoppers | table | Administrative:i20 ProductRelated:i300 BounceRates:n ExitRates:n PageValues:n Month:c10 VisitorType:c3 Weekend:yn Revenue:yn=answer
+penguins | table | species:c3=answer island:c3 bill_length_mm:n bill_depth_mm:n flipper_length_mm:i230 body_mass_g:n sex:c2
+news_popularity | table | url:key n_tokens_title:i20 n_tokens_content:i900 num_hrefs:i100 num_imgs:i50 is_weekend:b shares:n=answer
+sla_tickets | table | ticket_id:id opened_at:d priority:c4 category:c12 assigned_team:c8 reopened_count:i5=late resolved_at:d=late closed_code:c9=late breached_sla:b=answer
+energy_star | table | Property_Id:id Borough:c5 Primary_Property_Type:c30 Year_Built:y Gross_Floor_Area:n Weather_Normalized_Site_EUI:n ENERGY_STAR_Score:i100=answer
+steel_plates | table | X_Minimum:n X_Maximum:n Pixels_Areas:n Steel_Plate_Thickness:i300 Edges_Index:n Fault_Type:c7=answer
+crop_yield | table | Area:c90 Item:c10 Year:y hg_per_ha_yield:n=answer average_rain_fall_mm_per_year:n pesticides_tonnes:n avg_temp:n
+m5_like | auto | item_id:s6=series store_id:s4=series date:d=date units_sold:n=target sell_price:n snap:b
+solar_plant | auto | DATE_TIME:h=date PLANT_ID:s1 SOURCE_KEY:s6=series DC_POWER:n=alt AC_POWER:n=target DAILY_YIELD:n=alt
+subway | auto | Date:d=date Station:s12=series Ridership:n=target
+air_quality | auto | Date:h=date CO_GT:n NOx_GT:n NO2_GT:n=alt PM25:n=target T:n RH:n
+bakery | auto | sale_date:d=date product_name:s8=series quantity_sold:n=target unit_price:n discount_applied:b
+er_visits | auto | arrival_day:d=date hospital:s4=series patients:n=target staff_on_duty:n avg_wait_minutes:n
+bitcoin | auto | Timestamp:h=date Open:n High:n Low:n Close:n=target Volume_BTC:n Weighted_Price:n
+cash_machines | auto | atm_name:s7=series transaction_date:d=date no_of_withdrawals:i300=alt total_amount_withdrawn:n=target
+water_use | auto | fecha:d=date sector:s5=series consumo_m3:n=target lluvia_mm:n
+tourists | auto | mois:m=date region:s6=series nuitees:n=target prix_moyen:n
+support_queue | auto | day:d=date team:s3=series tickets_created:n=target tickets_closed:n=alt agents:n
+rossi_like | time | id:id months_followed:n=time relapsed:b=event dose:n sex:c2 stage:i4
+warranty | time | vin:key km_until_claim:n=time claimed:b=event model:c6 engine:c3
+gym_members | time table | member_id:id weeks_active:i200=time quit:yn=event,answer age:i80 visits_per_week:n
+kidney | time | patient:id surv_days:n=time died:b=event age:i90 sex:c2 disease:c4
+pricing_test | effect | visitor_id:id saw_new_price:b=treated purchased:b=result device:c3 country:c12
+clinic_trial | effect | subject:id arm:c2=treated baseline_bp:n followup_bp:n=result age:i80 sex:c2
+newsletter | effect | subscriber_id:id received_email:yn=treated amount_spent:n=result months_subscribed:i60
+training_course | effect | worker_id:id attended_course:b=treated output_per_hour:n=result experience_years:i40 site:c5
+mmm_shop | spend | week_ending:w=date paid_search_spend:n=channel paid_social_spend:n=channel display_spend:n=channel email_spend:n=channel net_sales:n=sales
+mmm_app | spend | date:d=date facebook:n=channel google:n=channel tiktok:n=channel installs:n=sales
+books | recommend | User-ID:u40=customer ISBN:u60=item Book-Rating:i10
+courses | recommend | student_id:u40=customer course_id:u60=item enrolled_at:x=when
+grocery_orders | recommend auto | order_id:u900 member_number:u40=customer itemDescription:u60=item Date:x=when
+fc_review | check | period:m=date item:s6=series fcst_qty:n=forecast act_qty:n=actual
+fc_energy | check | datetime:h=date yhat:n=forecast y:n=actual
+seeds | groups | area:n perimeter:n compactness:n kernel_length:n kernel_width:n asymmetry:n groove_length:n
+rfm | groups | customer_id:id recency_days:i365 frequency:i60 monetary:n

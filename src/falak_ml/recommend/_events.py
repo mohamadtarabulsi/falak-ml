@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _column_roles
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast import data as sources
 from falak_ml.recommend import _leaks
@@ -17,11 +18,12 @@ ROLES = ("customer", "item", "time", "action", "quantity", "rating")
 _ALIASES = {
     "customer": (
         "customer user client member visitor account shopper buyer reader "
-        "viewer listener person session"
+        "viewer listener person guest student subscriber player session"
     ),
     "item": (
         "item product sku article stock asin parentasin movie film song "
-        "track video book post content game listing"
+        "track artist album video book isbn post content game listing course "
+        "recipe restaurant hotel show app itemdescription"
     ),
     "time": (
         "time timestamp date datetime when ts ds day eventtime eventdate "
@@ -64,6 +66,13 @@ def _named(frame: pd.DataFrame, chosen: abc.Mapping) -> dict[str, str]:
     return columns
 
 
+def _only_date(frame: pd.DataFrame, free: list[str]) -> str | None:
+    """Finds the one column that holds dates, whatever its name."""
+    # pylint: disable-next=protected-access
+    dates = [name for name in free if _column_roles._is_date(frame[name])]
+    return dates[0] if len(dates) == 1 else None
+
+
 def find_columns(frame: pd.DataFrame, chosen: abc.Mapping) -> dict[str, str]:
     """Finds the column of each role, keeping the user's choices."""
     columns = _named(frame, chosen)
@@ -72,6 +81,8 @@ def find_columns(frame: pd.DataFrame, chosen: abc.Mapping) -> dict[str, str]:
         if role not in columns and (name := _find(free, role)) is not None:
             columns[role] = name
             free.remove(name)
+    if "time" not in columns and (name := _only_date(frame, free)):
+        columns["time"] = name
     for role in ("customer", "item", "time"):
         if role not in columns:
             raise ValueError(

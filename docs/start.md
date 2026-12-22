@@ -55,11 +55,18 @@ If the models are no better than the simple guess, the report says so.
 | Past forecasts beside the outcome | [Were they any good?](check-forecasts.md) |
 | The forecasts of two models | [Is the new one better?](model-trial.md) |
 | Any other table | [Can the other columns predict this one?](tables.md) |
+| Numbers without a likely answer | [Which rows are alike?](groups.md) |
 | A model that Falak ML saved | [What does it predict for new rows?](saved-models.md) |
 
-It goes by the names of the columns and by their values. A guess can be wrong,
-so it prints the command before it starts. Pick another number, or answer with
-the name of another column.
+It goes by the names of the columns and by their values. If it can't tell which
+column matters to you, it asks. A guess can be wrong, so it prints the command
+before it starts. Pick another number, or answer with the name of another column.
+
+We tried it on the column names of 154 well-known tables, with an expert's
+choices beside them. The first question was the right one on 40 of the 46 tables
+that no rule was written for. The
+[list and the test](https://github.com/mohamadtarabulsi/falak-ml/blob/main/benchmarks/auto_choices.py)
+are public.
 
 ## Everything else it can do
 
