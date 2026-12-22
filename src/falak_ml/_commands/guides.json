@@ -17,7 +17,7 @@
  "after-costs": [
   "Score forecasts after trading costs",
   "A model that changes its mind every day pays the spread every day. The forecast with the smaller error can be the worse trade. score_after_costs trades each model's forecasts on real prices and subtracts your own costs.",
-  "Compare models on their backtests. When orders fill. Correct for luck. Score after costs. Subtract trading costs. scores after costs. subtract your costs"
+  "Compare models on their backtests. When orders fill. Correct for luck. Score after\n  costs. Score after costs. Subtract trading costs. scores after costs. subtract your costs"
  ],
  "aggregate-baseline": [
   "Build a custom baseline from recent values",
@@ -157,12 +157,22 @@
  "check-a-model": [
   "Check a finished model",
   "from falak_ml import checks",
-  "What you can pass as a model. Pick checks. Add your own check. What to watch out for. Check a finished model. Check a model. Check that it still holds. Pick checks and run them. checks.check_model"
+  "What you can pass as a model. Pick checks. Add your own check. What to watch out for. Check a finished model. Check a model. Check that it still holds. Check the model behind them. Pick checks and run them. checks.check_model"
+ ],
+ "check-chances": [
+  "Find out if stated chances are honest",
+  "If a market, a model or a person says 70%, it should happen seven times in ten. This compares what was said with what happened.",
+  "In Python. How it decides. What it can't see. Are the chances honest?. Check stated chances. Compare them with what happened. Honest prices"
  ],
  "check-forecasts": [
   "Check past forecasts against what happened",
   "from falak_ml import forecast",
   "Use your own file. What each line checks. Read the tables. What to watch out for. Check past forecasts. Compare them with what happened. Were they any good?. check_forecasts"
+ ],
+ "check-strategy": [
+  "Find out if a trading strategy is skill or luck",
+  "Try enough ideas on old prices and one of them looks brilliant by luck. This tells you how likely that is, from a file with your results.",
+  "What the file can hold. In Python. How it decides. What it can't see. Check a strategy. Give it your trades or daily results. Is it skill or luck?. Skill or luck. Test the\n  trades themselves"
  ],
  "checkpoints": [
   "Use pretrained models in a predictor",
@@ -1837,7 +1847,7 @@
  "trial-log": [
   "Count everything you tried",
   "Test enough ideas on the same prices and one will look brilliant by luck. The Deflated Sharpe ratio corrects for that, but only if you count every idea, including the ones you dropped last month. A TrialLog keeps the count for you in a file.",
-  "What counts as a trial. Read the answers. Entries can't be edited. Log every trial. a count of everything you tried. log every version you tried. trial log"
+  "What counts as a trial. Read the answers. Entries can't be edited. Count everything you tried. Log every trial. a count of everything you tried. counts what you try. log every version you tried. trial log"
  ],
  "trust-report": [
   "Check whether to trust a forecast",

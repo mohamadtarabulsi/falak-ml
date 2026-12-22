@@ -22,6 +22,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`can_predict`](../../src/falak_ml/forecast/can_predict.py#L259) | Estimates how good a forecast can get, before any real training. |
 | [`Change`](../../src/falak_ml/forecast/_what_if_plan.py#L19) | One edit of an input that is known ahead, such as a price. |
 | [`check_forecasts`](../../src/falak_ml/forecast/past_forecasts.py#L231) | Compares past forecasts from any tool or person with the outcomes. |
+| [`check_strategy`](../../src/falak_ml/forecast/strategy.py#L126) | Estimates whether trading results are skill or luck. |
 | [`class_decisions`](../../src/falak_ml/forecast/classification_evaluation.py#L83) | Minimizes expected cost per forecast, without using observed outcomes. |
 | [`class_report`](../../src/falak_ml/forecast/confusion.py#L13) | Scores one class against the others for every forecast group. |
 | [`ClassificationEvaluation`](../../src/falak_ml/forecast/classification_evaluation.py#L19) | Grouped diagnostics for forecasts whose labels have been published. |
@@ -99,6 +100,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Shapley`](../../src/falak_ml/forecast/shapley.py#L24) | Additive forecast breakdown in units of the target. |
 | [`shapley`](../../src/falak_ml/forecast/shapley.py#L174) | Explains individual forecasts using groups of input observations. |
 | [`stationarity`](../../src/falak_ml/forecast/diagnostics.py#L129) | Runs augmented Dickey-Fuller and KPSS tests side by side. |
+| [`StrategyCheck`](../../src/falak_ml/forecast/strategy.py#L21) | What the results of one or several strategies prove. |
 | [`tolerance_curve`](../../src/falak_ml/forecast/tolerance.py#L69) | Reports the fraction of predictions within each error tolerance. |
 | [`TrialLog`](../../src/falak_ml/forecast/trial_log.py#L44) | An append-only file that counts what you tried on your data. |
 | [`TrustReport`](../../src/falak_ml/forecast/trust.py#L38) | Results of the checks that a forecast should survive before use. |
@@ -150,6 +152,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Predictability.report`](../../src/falak_ml/forecast/can_predict.py#L57) | Answers in a few sentences, for all series and for odd ones. |
 | [`ResidualDiagnostics.plot`](../../src/falak_ml/forecast/error_diagnostics.py#L158) | Plots one complete, varying stream with the diagnostics extra. |
 | [`ResidualReport.to_components`](../../src/falak_ml/forecast/historical_errors.py#L146) | Returns one aligned residual or score series per component. |
+| [`StrategyCheck.convincing`](../../src/falak_ml/forecast/strategy.py#L43) | Says whether luck is an unlikely explanation for the best one. |
+| [`StrategyCheck.report`](../../src/falak_ml/forecast/strategy.py#L48) | Explains the result in plain words. |
 | [`TrialLog.add`](../../src/falak_ml/forecast/trial_log.py#L75) | Records something you tried outside the library. |
 | [`TrialLog.count`](../../src/falak_ml/forecast/trial_log.py#L101) | Counts distinct choices that could have been the final one. |
 | [`TrialLog.deflated_sharpe`](../../src/falak_ml/forecast/trial_log.py#L137) | Estimates the chance that returns reflect more than luck. |

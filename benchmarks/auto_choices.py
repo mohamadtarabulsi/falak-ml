@@ -12,6 +12,7 @@ import argparse
 import collections
 from concurrent import futures
 import dataclasses
+import itertools
 import pathlib
 import re
 import tempfile
@@ -44,6 +45,8 @@ _ROLES = {
     "check": ("forecast", "actual"),
     "trial": ("actual", "live", "new"),
     "groups": (),
+    "strategy": ("results",),
+    "chances": ("chance", "happened"),
 }
 _FLAGS = {
     "--target": "answer",
@@ -55,6 +58,7 @@ _FLAGS = {
     "--live": "live",
     "--new": "new",
     "--actual": "actual",
+    "--chance": "chance",
 }
 
 
@@ -108,6 +112,9 @@ def _values(kind: str, count: int, rng: np.random.Generator):
         rng.integers(0, 500 * 86_400, count), unit="s"
     )
     makers = {
+        "r": lambda: rng.normal(0.02, 1, count).round(4),
+        "p": lambda: rng.uniform(0.02, 0.98, count).round(3),
+        "q": lambda: rng.integers(2, 99, count),
         "id": lambda: 100_000 + rng.permutation(count),
         "key": lambda: [f"K{i:06d}" for i in rng.permutation(count)],
         "n": lambda: rng.lognormal(4, 0.6, count).round(2),
@@ -163,6 +170,8 @@ def _kind(command: tuple) -> str:
         "time-to-event": "time",
         "check-forecasts": "check",
         "model-trial": "trial",
+        "check-strategy": "strategy",
+        "check-chances": "chances",
         "can-predict": "auto",
     }
     if command[0] == "effect":
@@ -178,9 +187,14 @@ def _picked(command: tuple) -> dict[str, list[str]]:
         for flag, value in zip(words, words[1:])
         if flag in _FLAGS
     }
-    if "--spend" in words:
-        start = words.index("--spend") + 1
-        found["channel"] = words[start : words.index("--sales")]
+    for flag, role in (("--spend", "channel"), ("--returns", "results")):
+        if flag in words:
+            rest = words[words.index(flag) + 1 :]
+            found[role] = list(
+                itertools.takewhile(lambda word: word[:2] != "--", rest)
+            )
+    if command[0] == "check-chances":
+        found["happened"] = found.pop("result")
     return found
 
 

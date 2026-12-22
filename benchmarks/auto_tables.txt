@@ -117,6 +117,22 @@ load_forecast | check | date:d=date region:s4=series predicted_load:n=forecast a
 unit_plan | check | month:m=date product:s5=series plan_units:n=forecast units_sold:n=actual
 model_race | trial | date:d=date actual:n=actual model_v1:n=live model_v2:n=new
 challenger | trial | ds:d=date y:n=actual champion:n=live challenger:n=new
+# --- trading. r is a gain or loss, p a share and q cents from 1 to 99
+strategy_returns | strategy | date:d=date momentum_return:r=results value_return:r=results carry_return:r=results
+coin_trades | strategy | Closed_Time:x Pair:c20 Side:c2 Entry_Price:n Exit_Price:n Amount:n Fee:n Realized_PnL:r=results
+futures_trades | strategy | Symbol:c4 Qty:i5 Buy_Price:n Sell_Price:n Buy_Time:x Sell_Time:x PnL:r=results
+option_trades | strategy | Underlying:c30 Expiry:d Strike:n Type:c2 Contracts:i10 Opened:x Closed:x Net_P&L:r=results
+account_value | strategy | Date:d=date Equity:n=results
+fund_nav | strategy | date:d=date nav:n=results
+contracts_settled | chances | ticker:key title:t yes_price:q=chance result:yn=happened volume:n
+event_markets | chances | market_id:id implied_probability:p=chance liquidity:n resolved_yes:b=happened
+coin_candles | auto | open_time:h=date open:n high:n low:n close:n=target volume:n trades:i900
+order_book | auto | ts:h=date bid_price:n bid_size:n ask_price:n ask_size:n mid_price:n=target
+funding_rates | auto | fundingTime:h=date symbol:s5=series fundingRate:r=target markPrice:n=alt
+futures_curve | auto | date:d=date contract:s6=series settle:n=target volume:n=alt open_interest:n
+option_chain | table groups | contractSymbol:key strike:n lastPrice:n=alt bid:n ask:n volume:n openInterest:n impliedVolatility:n=answer inTheMoney:b
+earnings | check | report_date:d ticker:c40 eps_estimate:n=forecast eps_actual:n=actual
+releases | check | release_date:d indicator:c8 consensus:n=forecast actual:n=actual
 # --- no answer, only rows to understand
 mall_customers | groups | CustomerID:id Genre:c2 Age:i70 Annual_Income_(k$):i140 Spending_Score_(1-100):i100
 wholesale | groups | Channel:i2 Region:i3 Fresh:n Milk:n Grocery:n Frozen:n Detergents_Paper:n Delicassen:n

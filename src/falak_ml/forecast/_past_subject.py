@@ -12,7 +12,7 @@ _SIZE = "value|values|qty|quantity|units|sales|demand|volume|amount|orders"
 _GUESS = (
     "forecast|forecasts|fcst|prediction|predictions|predicted|pred|yhat|y hat"
     "|projection|projected|plan|planned|expected|estimate|estimated|budget"
-    "|p50|q50|median"
+    "|p50|q50|median|consensus"
 )
 _TRUTH = "actual|actuals|observed|realized|realised|real|outcome|y true"
 ACTUAL = rf"y|(?:{_TRUTH})(?: (?:{_SIZE}))?|(?:{_SIZE}) (?:{_TRUTH})"

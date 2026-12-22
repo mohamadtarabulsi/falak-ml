@@ -45,5 +45,18 @@ courses | recommend | student_id:u40=customer course_id:u60=item enrolled_at:x=w
 grocery_orders | recommend auto | order_id:u900 member_number:u40=customer itemDescription:u60=item Date:x=when
 fc_review | check | period:m=date item:s6=series fcst_qty:n=forecast act_qty:n=actual
 fc_energy | check | datetime:h=date yhat:n=forecast y:n=actual
+# r is a gain or loss, p a share and q cents from 1 to 99
+algo_daily | strategy | day:d=date algo_1_ret:r=results algo_2_ret:r=results algo_3_ret:r=results algo_4_ret:r=results
+prop_trades | strategy | TradeID:id Instrument:c6 Direction:c2 Lots:n OpenTime:x CloseTime:x Commission:n Profit:r=results
+bot_log | strategy | exit_time:x coin:c12 pnl_usd:r=results pnl_pct:r=results duration_min:i900
+portfolio | strategy | Date:d=date Portfolio_Value:n=results
+weather_contracts | chances | event_ticker:key market_prob:p=chance settled_yes:b=happened
+forecaster | chances | question:t probability:p=chance outcome:b=happened
+model_scores | chances | loan_id:id predicted_default_probability:p=chance defaulted:b=happened
+stock_bars | auto | Date:d=date Ticker:s5=series Open:n High:n Low:n Close:n=target Volume:n
+contract_history | auto | end_period_ts:h=date market:s4=series yes_bid:n yes_ask:n price:n=target volume:n=alt open_interest:n
+vol_index | auto | DATE:d=date OPEN:n HIGH:n LOW:n CLOSE:n=target
+commodity | auto | trade_date:d=date expiry_month:s4=series settlement_price:n=target volume:n=alt
+analyst_targets | check | quarter_end:d company:c30 revenue_forecast:n=forecast revenue_actual:n=actual
 seeds | groups | area:n perimeter:n compactness:n kernel_length:n kernel_width:n asymmetry:n groove_length:n
 rfm | groups | customer_id:id recency_days:i365 frequency:i60 monetary:n

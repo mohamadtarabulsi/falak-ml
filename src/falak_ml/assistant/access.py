@@ -25,12 +25,13 @@ RESULTS = (
     "channels.csv suggested_split.csv by_date.csv weights.csv "
     "hidden_causes.csv who_ranked.csv who_leaderboard.csv risk_factors.csv "
     "calibration.csv still_running.csv dates.csv orders.csv orders.txt "
-    "replay.csv"
+    "replay.csv strategies.csv days.csv chances.csv"
 ).split()
 # Anybody can have a report.txt. Beside it, a run writes one of these.
 _SIGNS = (
     "model.falak settings.json leaderboard.csv checks.csv clean.csv "
-    "unusual.csv series.csv choices.csv dates.csv orders.csv"
+    "unusual.csv series.csv choices.csv dates.csv orders.csv strategies.csv "
+    "chances.csv"
 ).split()
 LONGEST_PATH = 4096
 # Bytes that most systems allow in the name of a file or folder.

@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Recognizes tables whose results are known and need to be judged."""
+
+import pandas as pd
+
+from falak_ml._commands import _asking
+from falak_ml._commands import _guesses
+from falak_ml.forecast import _past_columns
+from falak_ml.forecast import _past_subject
+from falak_ml.forecast import _profits
+from falak_ml.tables import chances
+
+
+def _forecasts(
+    frame: pd.DataFrame, typed: pd.DataFrame, file: str
+) -> list[_asking.Question]:
+    """Recognizes forecasts that were made before."""
+    try:
+        parts = ("date", "forecast", "actual")
+        names = _past_columns.find(frame, {}, parts).names["forecast"]
+    except ValueError:
+        names = []
+    names = [names] if isinstance(names, str) else names
+    # The one number beside the sales may as well be a price.
+    if any(map(_past_subject.is_forecast, names)):
+        return [
+            _asking.Question(
+                "Were these forecasts any good?", ("check-forecasts", file)
+            )
+        ]
+    if (pair := _guesses.models(typed)) is None:
+        return []
+    live, new = pair
+    return [
+        _asking.Question(
+            f"Is {new} better than {live}?",
+            (
+                *("model-trial", file, "--live", live, "--new", new),
+                *("--actual", _guesses.first(typed, "actual")),
+            ),
+        )
+    ]
+
+
+def _strategy(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
+    """Recognizes trades, daily results and the value of an account."""
+    if (names := _profits.recognized(frame)) is None:
+        return []
+    chosen = ("--returns", *names) if names else ()
+    command = ("check-strategy", file, *chosen)
+    count = max(1, len(names))
+    text = "Are these strategies" if count > 1 else "Is this strategy"
+    tried = _asking.Blank("How many ideas did you try?", "text", str(count))
+    return [
+        _asking.Question(f"{text} skill or luck?", (*command, "--tried", tried))
+    ]
+
+
+def _chances(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
+    """Recognizes prices of event contracts and other stated chances."""
+    if (found := chances.recognized(frame)) is None:
+        return []
+    chance, outcome = found
+    return [
+        _asking.Question(
+            f"Are the chances in {chance} honest?",
+            (
+                *("check-chances", file, "--chance", chance),
+                *("--outcome", outcome),
+            ),
+        )
+    ]
+
+
+def questions(
+    frame: pd.DataFrame, typed: pd.DataFrame, file: str
+) -> list[_asking.Question]:
+    """Lists the questions about results that are already known.
+
+    Args:
+        frame: Table as it was read.
+        typed: The same table with numbers and dates read from text.
+        file: Path of the table.
+    """
+    return [
+        *_strategy(frame, file),
+        *_chances(frame, file),
+        *_forecasts(frame, typed, file),
+    ]

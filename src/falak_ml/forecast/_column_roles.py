@@ -18,7 +18,7 @@ _DATES = (
 _TARGETS = (
     "y target sales demand units quantity qty orders revenue amount close "
     "consumption load usage visitors visits traffic passengers count price "
-    "volume value total paid spent income turnover sold cnt sessions "
+    "volume value total paid spent income turnover mid sold cnt sessions "
     "cases admissions patients occupancy ridership calls created kwh mw mwh "
     "power energy generation withdrawals installs signups downloads mrr arr "
     "temperature temp "

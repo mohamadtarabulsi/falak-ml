@@ -16,6 +16,7 @@ import typing
 from falak_ml import _commands
 
 if typing.TYPE_CHECKING:
+    from falak_ml._commands import _asking
     from falak_ml._commands import _questions
 
 HELP = "Say what a file can answer, and answer it (the same as falak-ml FILE)"
@@ -60,7 +61,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def match(text: str, blank: _questions.Blank) -> list[str]:
+def match(text: str, blank: _asking.Blank) -> list[str]:
     """Reads one answer, or returns nothing if it doesn't fit."""
     if blank.kind == "file":
         return [text] if pathlib.Path(text).is_file() else []
@@ -72,7 +73,7 @@ def match(text: str, blank: _questions.Blank) -> list[str]:
     return [] if None in names else names
 
 
-def _asked(blank: _questions.Blank) -> list[str]:
+def _asked(blank: _asking.Blank) -> list[str]:
     """Asks until the answer fits."""
     usual = f" [{blank.default}]" if blank.default else ""
     names = blank.options
@@ -97,7 +98,7 @@ def _number(count: int) -> int:
         print(f"{_AGAIN}1 to {count}")
 
 
-def _written(command: abc.Iterable[str | _questions.Blank]) -> str:
+def _written(command: abc.Iterable[str | _asking.Blank]) -> str:
     """Writes a command to copy, with the unknown parts in capitals."""
     parts = []
     for part in command:
@@ -136,7 +137,7 @@ def _trusts() -> bool:
     return answer.strip().casefold() in ("y", "yes")
 
 
-def _command(question: _questions.Question, ask: bool) -> list[str]:
+def _command(question: _asking.Question, ask: bool) -> list[str]:
     """Fills in the blanks, by asking or with the usual answers."""
     command = []
     for part in question.command:

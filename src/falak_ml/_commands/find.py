@@ -26,6 +26,14 @@ QUESTIONS = {
     "clean": ("cleaning", "Repair a messy table with dates"),
     "check-forecasts": ("check-forecasts", "Were old forecasts any good?"),
     "check-model": ("check-a-model", "Can I trust a model I already have?"),
+    "check-strategy": (
+        "check-strategy",
+        "Is a trading strategy skill or luck? Stocks, crypto, options",
+    ),
+    "check-chances": (
+        "check-chances",
+        "Are chances honest? Prediction market prices or scores",
+    ),
     "model-trial": ("model-trial", "Should a new model replace the old one?"),
     "use": ("saved-models", "Open a saved model and predict new rows"),
     "serve": ("assistant", "Let Claude or ChatGPT do all of this"),

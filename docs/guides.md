@@ -128,6 +128,8 @@ Use your browser's Find command to search by topic or filename.
 - [Find a repeating cycle](seasonality.md) · `seasonality.md`
 - [Find days and rows that are far from usual](unusual.md) · `unusual.md`
 - [Find groups of customers, products or series](groups.md) · `groups.md`
+- [Find out if a trading strategy is skill or luck](check-strategy.md) · `check-strategy.md`
+- [Find out if stated chances are honest](check-chances.md) · `check-chances.md`
 - [Find out what an action changed](effects.md) · `effects.md`
 - [Find out whether your data can be forecast](can-it-be-predicted.md) · `can-it-be-predicted.md`
 - [Find out why a forecast changed](why-it-changed.md) · `why-it-changed.md`

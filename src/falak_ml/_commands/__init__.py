@@ -17,6 +17,8 @@ MODULES = {
     "groups": "groups",
     "check-forecasts": "check_forecasts",
     "check-model": "check_model",
+    "check-strategy": "check_strategy",
+    "check-chances": "check_chances",
     "model-trial": "model_trial",
     "order-plan": "order_plan",
     "use": "use",

@@ -66,6 +66,7 @@ from falak_ml.forecast.shap_values import shap_values
 from falak_ml.forecast.shapley import Shapley, shapley
 from falak_ml.forecast.tolerance import tolerance_curve
 from falak_ml.forecast.tolerance import plot_tolerance_curve
+from falak_ml.forecast.strategy import check_strategy, StrategyCheck
 from falak_ml.forecast.trial_log import TrialLog
 from falak_ml.forecast.weighted import weighted_scores
 from falak_ml.forecast.window_scores import project_window_scores
@@ -98,6 +99,7 @@ __all__ = [
     "ResidualDiagnostics",
     "ResidualReport",
     "Shapley",
+    "StrategyCheck",
     "TrialLog",
     "TrustReport",
     "UnusualDates",
@@ -108,6 +110,7 @@ __all__ = [
     "anomaly_scores",
     "can_predict",
     "check_forecasts",
+    "check_strategy",
     "class_decisions",
     "class_report",
     "compare_losses",

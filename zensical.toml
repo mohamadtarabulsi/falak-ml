@@ -395,7 +395,9 @@ nav = [
   { "Explain and run" = [
     "trust-report.md",
     "check-a-model.md",
+    "check-chances.md",
     "check-forecasts.md",
+    "check-strategy.md",
     "excel-report.md",
     { "Explain a forecast" = [
       "what-if.md",

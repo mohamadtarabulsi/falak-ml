@@ -4,6 +4,7 @@
 import pathlib
 import zipfile
 
+from falak_ml._commands import _asking
 from falak_ml._commands import _questions
 from falak_ml.forecast import objects
 
@@ -49,20 +50,20 @@ def overview(path: pathlib.Path) -> _questions.Overview:
     trust = () if kind == "Predictor" else ("--trusted",)
     questions = []
     if kind in _NEW:
-        blank = _questions.Blank("Which file holds the new rows?", "file")
+        blank = _asking.Blank("Which file holds the new rows?", "file")
         command = ("use", file, "--new", blank, *trust)
-        questions.append(_questions.Question(_NEW[kind], command))
+        questions.append(_asking.Question(_NEW[kind], command))
     if kind in _CHECKED:
-        blank = _questions.Blank("Which file holds rows with answers?", "file")
+        blank = _asking.Blank("Which file holds rows with answers?", "file")
         questions.append(
-            _questions.Question(
+            _asking.Question(
                 "Is it still right? Needs later rows with the answers",
                 ("check-model", file, blank, *trust),
             )
         )
     if kind:
         questions.append(
-            _questions.Question(
+            _asking.Question(
                 "What did it find? Shows its report", ("use", file, *trust)
             )
         )
