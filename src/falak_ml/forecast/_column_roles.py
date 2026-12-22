@@ -5,7 +5,6 @@ import dataclasses
 import itertools
 import re
 
-import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _cleaning_work
@@ -85,8 +84,7 @@ def typed(values: pd.Series) -> pd.Series:
         numbers = text.numbers(values)[0]
     except ValueError:
         return values
-    whole = numbers.notna().all() and (numbers % 1 == 0).all()
-    return numbers.astype(np.int64) if whole else numbers
+    return numbers if numbers.isna().any() else text.whole(numbers)
 
 
 def _is_date(values: pd.Series) -> bool:
@@ -308,7 +306,8 @@ def find(
     missing = [name for name in named if name not in frame and name != COUNT]
     if missing:
         raise ValueError(f"No column {missing[0]!r} in {list(frame)}")
-    frame = frame.apply(typed)
+    frame = frame.reset_index(drop=True)
+    frame = frame[~text.empty_rows(frame)].apply(typed)
     reasons = dict.fromkeys(("date", "target", "series"), "you chose it")
     if date is None:
         rest = frame.drop(

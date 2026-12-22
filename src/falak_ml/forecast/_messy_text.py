@@ -49,6 +49,27 @@ _TIMES = ("", " %H:%M", " %H:%M:%S", " %I:%M %p", " %I:%M:%S %p")
 _STRAY = 0.02
 
 
+def is_blank(values: pd.Series) -> pd.Series:
+    """Marks entries that hold nothing, or a word for it such as n/a."""
+    text = values.astype(str).str.strip().str.lower()
+    return values.isna() | text.isin(_BLANK)
+
+
+def empty_rows(frame: pd.DataFrame) -> pd.Series:
+    """Marks the rows in which every cell is blank."""
+    rows = frame.index
+    for name in frame:
+        rows = rows[is_blank(frame.loc[rows, name])]
+    return pd.Series(frame.index.isin(rows), frame.index)
+
+
+def whole(values: pd.Series) -> pd.Series:
+    """Writes 1.0 as 1, since a blank cell turns whole numbers into floats."""
+    if pd.api.types.is_float_dtype(values) and (values.dropna() % 1 == 0).all():
+        return values.astype("Int64" if values.isna().any() else np.int64)
+    return values
+
+
 def _plain(values: pd.Series) -> pd.Series:
     """Strips spaces, currency signs and brackets around negative numbers."""
     text = values.astype(str).str.strip().str.lower()
@@ -165,6 +186,15 @@ def _formats(text: pd.Series) -> list[pd.Series]:
     return found
 
 
+def _iso(entries: pd.Series) -> pd.Series:
+    """Reads text such as 2025-01-31. Digits alone need a format."""
+    entries = entries.mask(entries.str.fullmatch(r"\d+"))
+    stamps = pd.to_datetime(
+        entries, format="ISO8601", utc=True, errors="coerce"
+    )
+    return stamps.dt.tz_localize(None)
+
+
 def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
     """Reads timestamps written in one consistent format.
 
@@ -175,28 +205,25 @@ def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
         values: One column of dates, timestamps or text.
 
     Returns:
-        Timestamps without a zone, and a note if the format was a guess.
+        Timestamps without a zone, missing for blank entries, and a note if
+        the format was a guess.
 
     Raises:
         ValueError: If no single format reads every entry.
     """
     if pd.api.types.is_datetime64_any_dtype(values):
         return values, None
-    text = values.astype(str).str.strip()
+    text = whole(values).astype(str).str.strip()
     text = text.str.replace(r"(?<=\d)\s*(?:UTC|GMT)$", "", regex=True)
-    unique = pd.Series(text.unique())
-    try:
-        stamps = pd.to_datetime(unique, format="ISO8601", utc=True)
-        stamps, note = stamps.dt.tz_localize(None), None
-        if unique.str.fullmatch(r"\d+").any():
-            raise ValueError("Digits alone need a format")
-    except ValueError as error:
+    unique = pd.Series(text[~is_blank(values)].unique())
+    stamps, note = _iso(unique), None
+    if stamps.isna().any():
         found = _formats(unique)
         if not found:
             raise ValueError(
                 f"Cannot read dates such as {values.iloc[0]!r} in "
                 f"{values.name}. Write them as 2025-01-31"
-            ) from error
+            )
         stamps = min(found, key=_spread)
         example = stamps.iloc[-1].strftime("%Y-%m-%d")
         note = f"Read {unique.iloc[-1]} in {values.name} as {example}"

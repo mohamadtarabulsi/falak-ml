@@ -3,7 +3,6 @@
 
 import dataclasses
 
-import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _calendar_guess as calendar
@@ -41,10 +40,11 @@ class Names:
 def _dates(frame: pd.DataFrame, names: list[str]) -> pd.Series:
     """Joins year, month and day columns, and reads steps kept as text."""
     if len(names) == 1:
-        values = frame[names[0]]
-        steps = values.astype(str).str.fullmatch(r"\d{1,3}|\d{5,7}")
+        values = text.whole(frame[names[0]])
+        steps = values.dropna().astype(str)
+        steps = steps.str.fullmatch(r"(\d{1,3}|\d{5,7})(\.0)?")
         if not pd.api.types.is_numeric_dtype(values) and steps.all():
-            return values.astype(np.int64)
+            return text.whole(values.astype(float))
         return values
     parts = zip(("year", "month", "day"), names)
     parts = {unit: text.numbers(frame[name])[0] for unit, name in parts}
@@ -53,9 +53,7 @@ def _dates(frame: pd.DataFrame, names: list[str]) -> pd.Series:
 
 def _text(values: pd.Series) -> pd.Series:
     """Writes labels the way they look, without the .0 of whole numbers."""
-    if pd.api.types.is_float_dtype(values) and (values.dropna() % 1 == 0).all():
-        values = values.astype("Int64")
-    return values.astype(str).str.strip()
+    return text.whole(values).astype(str).str.strip()
 
 
 def label(frame: pd.DataFrame, names: list[str]) -> pd.Series:
@@ -87,8 +85,12 @@ def shape(
 
     Returns:
         The table with unique_id, ds, y and every other column, and the names
-        that undo the change.
+        that undo the change. A row without any entry stays, but has no
+        unique_id, so that clean_data leaves it out.
     """
+    frame = frame.reset_index(drop=True)
+    empty = text.empty_rows(frame)
+    frame.loc[empty] = None
     dates, targets = many(date), many(target)
     frame = counted(frame, target)
     rest = frame.columns.difference([*dates, *targets, *series], sort=False)
@@ -103,6 +105,7 @@ def shape(
         labels = pd.Series("series", frame.index)
         if len(key.columns):
             labels = label(key, list(key))
+        labels = labels.mask(empty)
         part = {"unique_id": labels, "y": frame[name].rename("y")}
         parts.append(base.assign(**part, _column=name))
     table = pd.concat(parts, ignore_index=True)
@@ -110,7 +113,8 @@ def shape(
     if len(targets) > 1:
         source["column"] = table["_column"]
     labels = source.set_axis(table["unique_id"].to_numpy())
-    labels = labels[~labels.index.duplicated()]
+    labels = labels[labels.index.notna() & ~labels.index.duplicated()]
+    labels = labels.infer_objects().apply(text.whole)
     names = Names(
         dates[0] if len(dates) == 1 else "date",
         targets[0] if len(targets) == 1 else "value",
@@ -137,6 +141,7 @@ def periods(table: pd.DataFrame, freq: str | int | None) -> str | int | None:
 
 def repeated(table: pd.DataFrame, freq: str | int | None) -> bool:
     """Tells whether different rows share a period within a series."""
+    table = table.dropna(subset="ds")
     if (
         not _cleaning_steps.told_apart(table)
         and table.duplicated(["unique_id", "ds"]).any()

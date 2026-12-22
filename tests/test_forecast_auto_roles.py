@@ -257,3 +257,78 @@ def test_every_format_gives_the_same_answer(tmp_path, plain, suffix, library):
         for each in (result, plain)
     )
     assert said == expected
+
+
+def _monthly(**columns):
+    """Sales of 42 months that follow the calendar exactly."""
+    dates = pd.date_range("2023-01-01", periods=42, freq="MS")
+    sales = 1000 + 100 * (dates.month % 4)
+    return pd.DataFrame({"Month": dates, "Sales": sales, **columns})
+
+
+def _with_rows(frame, *rows, at=42):
+    """Puts rows into a table, as people do in a spreadsheet."""
+    added = pd.DataFrame(rows, columns=frame.columns, dtype=object)
+    parts = [frame[:at].astype(object), added, frame[at:].astype(object)]
+    return pd.concat(parts, ignore_index=True)
+
+
+@pytest.mark.parametrize("blank", ["", " ", None])
+@pytest.mark.parametrize("form", ["%Y-%m-%d", "%d/%m/%Y"])
+@pytest.mark.parametrize("at", [3, 42])
+def test_rows_without_any_entry_do_not_count(blank, form, at):
+    full = _monthly(Shop=7)
+    full["Month"] = full["Month"].dt.strftime(form)
+    frame = _with_rows(full, *[[blank] * 3] * 2, at=at)
+    before = frame.copy(deep=True)
+    found = roles.find(frame)
+    assert (found.date, found.target, found.series) == ("Month", "Sales", [])
+    choice = ("Month", "Sales", ["Shop"])
+    table, names = _auto_table.shape(frame, *choice)
+    assert len(table) == len(frame)
+    assert names.labels["Shop"].tolist() == [7]
+    freq = _auto_table.periods(table, None)
+    assert freq is None
+    assert not _auto_table.repeated(table, "MS")
+    assert not _auto_table.mixed(table, "MS")
+    clean = forecast.clean_data(table)
+    expected = forecast.clean_data(_auto_table.shape(full, *choice)[0])
+    pd.testing.assert_frame_equal(clean.data, expected.data)
+    assert clean.changes.empty and clean.notes == expected.notes
+    pd.testing.assert_frame_equal(frame, before)
+
+
+@pytest.mark.parametrize("kind", [float, str])
+def test_blank_rows_leave_whole_numbers_whole(kind):
+    """A blank cell makes pandas store and write 1 as 1.0."""
+    frame = pd.DataFrame(
+        {
+            "Week": [*range(30)] * 2,
+            "Store": np.repeat([1, 2], 30),
+            "Sales": np.arange(60) % 5 + 0.5,
+        }
+    )
+    week = frame["Week"].astype(float).astype(kind)
+    frame = frame.assign(Week=week).reindex(range(63))
+    found = roles.find(frame)
+    assert (found.date, found.series) == ("Week", ["Store"])
+    table, names = _auto_table.shape(frame, "Week", "Sales", ["Store"])
+    assert names.labels["Store"].astype(str).tolist() == ["1", "2"]
+    clean = forecast.clean_data(table)
+    assert clean.freq == 1
+    assert clean.data["ds"].tolist() == [*range(30)] * 2
+    assert clean.data["unique_id"].unique().tolist() == ["1", "2"]
+
+
+def test_dates_without_separators_are_noted():
+    """Digits could mean something else, so the report says how they read."""
+    days = pd.date_range("2025-01-01", periods=30).strftime("%Y%m%d")
+    frame = pd.DataFrame({"ds": [*days, None], "y": [*range(30), None]})
+    clean = forecast.clean_data(frame)
+    assert clean.data["ds"].iloc[-1] == pd.Timestamp("2025-01-30")
+    assert clean.notes == ("Read 20250130 in ds as 2025-01-30",)
+
+
+def test_blank_rows_change_no_forecast(plain):
+    frame = _with_rows(_shop()[0], *[[None] * 5] * 3, at=60)
+    pd.testing.assert_frame_equal(_auto(frame).forecast, plain.forecast)
