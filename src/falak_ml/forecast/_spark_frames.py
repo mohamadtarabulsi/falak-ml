@@ -4,14 +4,18 @@
 from collections import abc
 import functools
 import importlib
+import logging
 import pickle
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
+_LOG = logging.getLogger(__name__)
 # The driver merges the results of this many partitions by itself.
 _PARTS = 32
+# With the first attempt, as many as Spark gives an ordinary task.
+_RESTARTS = 3
 _Frames = abc.Iterator[pd.DataFrame]
 
 
@@ -136,3 +140,30 @@ def reduce(
         yield record(item=functools.reduce(merge, task(frames), None))
 
     return merged(convert(source, aliases, fold, "item binary"), merge)
+
+
+def restarted(train: abc.Callable[[], Any]) -> Any:
+    """Trains again after Spark lost one of the workers that train together.
+
+    Spark repeats a failed task by itself, but stops the whole job at the
+    first failure in a group of tasks that have to run at the same time.
+    """
+    failures = (
+        importlib.import_module("pyspark.errors").PySparkException,
+        importlib.import_module("py4j.protocol").Py4JJavaError,
+    )
+    for attempt in range(1, _RESTARTS + 1):
+        try:
+            return train()
+        except failures as error:
+            reason = str(error).partition("failed barrier ResultStage. ")[2]
+            if not reason:
+                raise
+            _LOG.warning(
+                "Spark stopped the training. %s\nStarting all workers again, "
+                "attempt %s of %s",
+                reason[:400],
+                attempt,
+                _RESTARTS,
+            )
+    return train()

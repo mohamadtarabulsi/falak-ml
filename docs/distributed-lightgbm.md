@@ -119,3 +119,7 @@ parameters are `n_estimators` (1 to 256), `num_leaves` (2 to 256),
 `min_child_samples` (1 to 1000), `learning_rate` (positive and at most 1)
 and a nonnegative signed 32-bit `random_state`. The learner uses one
 thread per worker. Connection timeouts round up to whole minutes.
+
+Spark stops a job when it loses one of several workers that train together.
+Falak then starts all workers again, up to three times, and repeats only the
+unfinished booster. Each restart logs a warning.

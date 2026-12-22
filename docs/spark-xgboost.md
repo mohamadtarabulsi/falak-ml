@@ -150,6 +150,9 @@ print("trained twice", error.groupby(refits["origin"]).mean())
   Spark repartitions rows for each booster. Set `num_workers` within
   the available simultaneous task slots and the number of eligible rows.
   The driver holds the trees and a bounded context for each series.
+- If Spark loses a worker during training, Falak starts all workers again,
+  up to three times, and repeats the unfinished booster. Each restart logs
+  a warning.
 - Training uses CPU histogram trees and squared error. Choose up to 256
   trees per fit and depth 1 through 8. You can also set `learning_rate`,
   `min_child_weight`, `subsample`, `random_state` and `verbosity`.

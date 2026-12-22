@@ -2,7 +2,11 @@
 """Checks how Spark workers read complete histories through Arrow."""
 
 import functools
+import importlib
 import itertools
+import logging
+import os
+import signal
 
 import numpy as np
 import pandas as pd
@@ -176,3 +180,90 @@ def test_small_data_is_cached_in_few_parts(session):
     finally:
         for name, value in before.items():
             session.conf.set(name, value)
+
+
+@pytest.mark.spark
+def test_lost_spark_worker(session, tmp_path, monkeypatch, caplog):
+    """Repeats only the unfinished lead, and stops after the last attempt."""
+    # pylint: disable=protected-access
+    module = pytest.importorskip("lightgbm")
+    data = session.createDataFrame(pooled._data()[["unique_id", "ds", "y"]])
+    options = dict(
+        as_of="2026-01-25",
+        horizon=2,
+        strategy="direct",
+        estimator=module.LGBMRegressor(max_depth=2, n_estimators=3),
+        num_workers=2,
+    )
+    expected = spark_lightgbm.fit_spark_lightgbm(data, **options)
+    train = spark_lightgbm._train
+
+    def killed(rows, deaths, folder=str(tmp_path), **settings):
+        log = os.path.join(folder, f"attempts-{len(deaths)}")
+        context = importlib.import_module("pyspark").BarrierTaskContext.get()
+        if context.partitionId() == 1:
+            with open(log, "a", encoding="ascii") as file:
+                file.write("x")
+            if os.path.getsize(log) in deaths:
+                os.kill(os.getpid(), signal.SIGKILL)
+        yield from train(rows, **settings)
+
+    # The second lead loses a worker at its first attempt.
+    monkeypatch.setattr(
+        spark_lightgbm, "_train", functools.partial(killed, deaths=(2,))
+    )
+    with caplog.at_level(logging.WARNING, logger=spark_frames.__name__):
+        fitted = spark_lightgbm.fit_spark_lightgbm(data, **options)
+    assert "attempt 1 of 3" in caplog.text
+    assert (tmp_path / "attempts-1").stat().st_size == 3
+    pd.testing.assert_frame_equal(
+        fitted.predict(), expected.predict(), check_exact=True
+    )
+    monkeypatch.setattr(spark_frames, "_RESTARTS", 1)
+    monkeypatch.setattr(
+        spark_lightgbm, "_train", functools.partial(killed, deaths=(1, 2))
+    )
+    with pytest.raises(Exception, match="failed barrier"):
+        spark_lightgbm.fit_spark_lightgbm(data, **options)
+    assert (tmp_path / "attempts-2").stat().st_size == 2
+
+
+def test_other_spark_errors_stop_at_once():
+    """Repeats a fit only if Spark gave up on workers that train together."""
+    errors = pytest.importorskip("pyspark.errors")
+    calls = []
+
+    def train():
+        calls.append(1)
+        raise errors.PySparkException("No space left on device")
+
+    with pytest.raises(errors.PySparkException, match="No space"):
+        spark_frames.restarted(train)
+    assert len(calls) == 1
+
+
+@pytest.mark.spark
+def test_xgboost_starts_again(session, monkeypatch, caplog):
+    """Trains with all workers again after Spark stops the first attempt."""
+    errors = importlib.import_module("pyspark.errors")
+    module = pytest.importorskip("xgboost.spark")
+    data = session.createDataFrame(
+        pooled._data()[["unique_id", "ds", "y"]]  # pylint: disable=W0212
+    )
+    fit = module.SparkXGBRegressor.fit
+
+    def lost(*_):
+        monkeypatch.setattr(module.SparkXGBRegressor, "fit", fit)
+        raise errors.PySparkException(
+            "Could not recover from a failed barrier ResultStage. Most recent "
+            "failure reason: Python worker exited unexpectedly (crashed)"
+        )
+
+    monkeypatch.setattr(module.SparkXGBRegressor, "fit", lost)
+    fitted = forecast.fit_spark_xgboost(
+        data,
+        as_of="2026-01-25",
+        estimator=module.SparkXGBRegressor(n_estimators=2, max_depth=2),
+    )
+    assert len(fitted.predict()) == data.select("unique_id").distinct().count()
+    assert "worker exited unexpectedly" in caplog.text

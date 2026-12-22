@@ -197,7 +197,9 @@ def _fit(frame, estimator, settings, count):
         cpus = int(context.getConf().get("spark.task.cpus", "1"))
         if settings["num_workers"] * cpus > threads:
             raise ValueError("num_workers exceeds available local Spark slots")
-    model = type(estimator)(**settings).fit(frame)
+    model = spark_frames.restarted(
+        lambda: type(estimator)(**settings).fit(frame)
+    )
     # The Spark wrapper lacks n_features_in_. Use the public Booster API
     # to transfer only the trained trees into an ordinary numeric estimator.
     regressor = importlib.import_module("xgboost").XGBRegressor(n_jobs=1)

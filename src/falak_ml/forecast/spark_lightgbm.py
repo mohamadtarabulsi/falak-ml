@@ -58,7 +58,7 @@ def _fit(arrays, workers, params, timeout):
     task = functools.partial(_train, params=params, timeout=timeout)
     sizes = dict(arrays.mapPartitionsWithIndex(_sizes).collect())
     starts = dict(zip(sizes, itertools.accumulate(sizes.values(), initial=0)))
-    (forest,) = (
+    trained = (
         arrays.mapPartitionsWithIndex(
             functools.partial(_stripes, starts=starts, workers=workers)
         )
@@ -66,8 +66,8 @@ def _fit(arrays, workers, params, timeout):
         .values()
         .barrier()
         .mapPartitions(task)
-        .collect()
     )
+    (forest,) = spark_frames.restarted(trained.collect)
     return forest
 
 
