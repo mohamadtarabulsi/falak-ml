@@ -5,6 +5,7 @@ from collections import abc
 import dataclasses
 import math
 import numbers
+import time
 from typing import Any
 
 import numpy as np
@@ -30,8 +31,11 @@ class Schedule:
     scope: str
     joint: bool
     lora_rank: int | None = None
+    time_limit: float | None = None
 
     def __post_init__(self) -> None:
+        limit = _validation.time_limit(self.time_limit)
+        object.__setattr__(self, "time_limit", limit)
         if not isinstance(self.joint, bool):
             raise ValueError("Expected a boolean for joint.")
         if self.lora_rank is not None:
@@ -195,6 +199,25 @@ def _update(
     return loss.detach().item()
 
 
+def _updates(
+    head: _refine_heads.Head,
+    schedule: Schedule,
+    draw: abc.Callable[[], tuple],
+    check: abc.Callable[[int, bool], bool],
+) -> list[float]:
+    """Trains until the last step, the time limit or a check that says stop."""
+    parameters = head.parameters
+    optimizer = head.torch.optim.Adam(parameters, lr=schedule.learning_rate)
+    end = time.monotonic() + (schedule.time_limit or math.inf)
+    losses = []
+    for step in range(1, schedule.steps + 1):
+        losses.append(_update(head, optimizer, draw(), parameters))
+        last = step == schedule.steps or time.monotonic() >= end
+        if check(step, last) or last:
+            break
+    return losses
+
+
 def optimize(
     head: _refine_heads.Head,
     window: _regression_features.Panel,
@@ -231,24 +254,23 @@ def optimize(
             head, schedule.lora_rank, schedule.seed
         )
     parameters = head.parameters
-    optimizer = torch.optim.Adam(parameters, lr=schedule.learning_rate)
     rng = np.random.default_rng(schedule.seed)
     size = schedule.batch_size
 
-    def converged(step: int) -> bool:
-        if validation is None or not validation.due(step, schedule.steps):
+    def draw() -> tuple:
+        group = _pick(rng, groups)
+        return data.batch(group.length, *group.draw(rng, size, data.joint))
+
+    def check(step: int, last: bool = False) -> bool:
+        if validation is None or not (
+            last or validation.due(step, schedule.steps)
+        ):
             return False
         loss = _validate(head, data, held_out, size)
         return validation.observe(loss, parameters, step)
 
-    converged(0)
-    losses = []
-    for step in range(1, schedule.steps + 1):
-        group = _pick(rng, groups)
-        batch = data.batch(group.length, *group.draw(rng, size, data.joint))
-        losses.append(_update(head, optimizer, batch, parameters))
-        if converged(step):
-            break
+    check(0)
+    losses = _updates(head, schedule, draw, check)
     if validation is not None:
         validation.restore(parameters)
     if not all(torch.isfinite(p).all() for p in parameters):

@@ -134,6 +134,7 @@ def _finetune(
     sha256: str | None = None,
     acknowledge_license: bool = False,
     steps: int = 10,
+    time_limit: float | None = None,
     validation_windows: int = 0,
     patience: int | None = None,
     min_delta: float = 0.0,
@@ -162,6 +163,8 @@ def _finetune(
         sha256: Trusted hash of the original local TiRex checkpoint.
         acknowledge_license: Required for TiRex and TimesFM 3 fits.
         steps: Maximum number of Adam updates.
+        time_limit: Seconds after which training stops. The first update
+            always runs. Loading and saving weights takes extra time.
         validation_windows: Reserve this many nonoverlapping forecast windows
             and export the weights with the lowest held-out loss.
         patience: Stop after this many updates without sufficient improvement.
@@ -199,6 +202,7 @@ def _finetune(
         scope,
         joint,
         lora_rank,
+        time_limit,
     )
     _check_options(family, joint, sha256, checkpoint, acknowledge_license)
     pinned = _SOURCES[family]

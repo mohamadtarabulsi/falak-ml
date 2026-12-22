@@ -60,6 +60,10 @@ If a report arrives late, training includes the gap before the seven scored
 days. The direct quantile call also returns these intermediate dates, so
 the last line selects the coming week. Use `run` for the scored dates.
 
+Set `time_limit=60` to stop training after about a minute, even if `steps`
+allows more updates. The first update always runs. `losses` in the fit's
+`falak_fit.json` has one entry per update.
+
 ## Choose a trainer
 
 All trainers share the arguments above. Install the matching extra, then
