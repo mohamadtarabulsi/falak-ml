@@ -39,23 +39,19 @@ def test_an_input_known_only_later_is_named(tmp_path):
     )
     found = prediction_work.predict(tmp_path, frame, "Late", ignore=["Days"])
     assert not prediction_work.checks(found)
-    # A few gaps on both sides are nothing special.
-    frame["Days"] = _deliveries()["Days"].mask(frame.index % 4 == 1)
-    assert not prediction_work.checks(
-        prediction_work.predict(tmp_path, frame, "Late")
-    )
-    frame.loc[161:, "Days"] = np.nan
-    found = prediction_work.predict(tmp_path, frame, "Late")
-    assert (
-        "Days is blank in 39 of 40 rows to predict"
-        in prediction_work.checks(found)
-    )
+
+
+def test_a_few_gaps_among_the_rows_to_predict_are_nothing_special():
+    frame = _deliveries()[["Days"]]
+    frame.iloc[1::4] = np.nan
+    columns = [_columns.Column("Days", "number")]
+    known, new = frame[:160], frame[160:].copy()
+    assert not _open_rows.doubts(known, new, columns)
+    new.iloc[1:] = np.nan
+    (found,) = _open_rows.doubts(known, new, columns)
+    assert "Days is blank in 39 of 40 rows to predict" in found
     # One gap can be chance if other rows have gaps as well.
-    frame.loc[161:, "Late"] = "no"
-    frame.loc[160, "Days"] = np.nan
-    assert not prediction_work.checks(
-        prediction_work.predict(tmp_path, frame, "Late")
-    )
+    assert not _open_rows.doubts(known, new[1:2], columns)
 
 
 def _split(frame):

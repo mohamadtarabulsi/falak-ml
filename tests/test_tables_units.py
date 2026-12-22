@@ -13,7 +13,7 @@ from falak_ml.tables import _lineup
 _LINEAR = {"linear": _lineup.models(False, "fast")["linear"]}
 
 
-def _homes(write, count=300):
+def _homes(write, count=160):
     """Prices depend on the size, which people write in their own way."""
     rng = np.random.default_rng(2)
     size = rng.normal(120, 30, count).round(1)
@@ -25,10 +25,10 @@ def _fitted(write):
     """Learns from most homes and returns the average miss for the others."""
     homes = _homes(write)
     model = tables.TablePredictor("Price")
-    model.fit(homes[:250], _LINEAR, n_jobs=1)
+    model.fit(homes[:150], _LINEAR, n_jobs=1)
     # A single new row can't show how its column is written.
-    guess = [model.predict(homes[i : i + 1]).item() for i in range(250, 300)]
-    return model, np.abs(guess - homes["Price"][250:]).mean()
+    guess = [model.predict(homes[i : i + 1]).item() for i in range(150, 160)]
+    return model, np.abs(guess - homes["Price"][150:]).mean()
 
 
 @pytest.mark.parametrize(

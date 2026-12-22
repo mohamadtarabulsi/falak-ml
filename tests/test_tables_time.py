@@ -69,7 +69,8 @@ def test_answers_may_all_be_equal_later_on():
     ranks = model.importance(frame).set_index("input")["importance"]
     assert ranks["heat"] > 0
     paid = frame.assign(cost=frame["heat"].where(frame["day"] < 30, 0.0))
-    model = _fast(paid.drop(columns="defect"), "cost")
+    model = tables.TablePredictor("cost", time="day")
+    model.fit(paid.drop(columns="defect"), _LINEAR, n_jobs=1)
     assert model.importance(paid)["input"].tolist() == ["heat"]
 
 
