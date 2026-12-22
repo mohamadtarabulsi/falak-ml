@@ -55,6 +55,7 @@
 - A file at an http or https address can now be read without the cloud extra.
 - clean_data and the automatic report now point out a single value that is more
   than 4 times any other value of its series. Nothing is changed.
+- write_excel no longer stops when some series have no value on the past dates.
 
 ## 0.7.0
 

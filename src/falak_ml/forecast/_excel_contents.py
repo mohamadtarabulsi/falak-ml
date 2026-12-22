@@ -128,12 +128,17 @@ def _sums(points: pd.DataFrame) -> pd.DataFrame:
 
 
 def _total(config, fit, points: pd.DataFrame, level: float) -> pd.DataFrame:
-    """Measures the range of the total by the errors of past totals."""
+    """Measures the range of the total by the errors of past totals.
+
+    An outcome can be missing for some series. Each step then uses the past
+    dates that know the most series.
+    """
     errors = fit.calibration
     errors = errors[errors["model"] == "ensemble"]
     keys = ["origin", "ds", "horizon"]
-    whole = errors.groupby(keys)["unique_id"].transform("size")
-    errors = errors[whole == errors["unique_id"].nunique()]
+    known = errors.groupby(keys)["unique_id"].transform("size")
+    most = known.groupby(errors["horizon"]).transform("max")
+    errors = errors[known == most]
     source = errors.groupby(keys, as_index=False).agg(
         actual=("actual", "sum"),
         prediction=("prediction", "sum"),
