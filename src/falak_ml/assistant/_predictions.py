@@ -34,6 +34,25 @@ _NOTHING = (
 _OPEN = {*_messy_text._BLANK, *"–—", "#n/a", "n.a."} - {"none"}
 _FEWEST = 20
 _LEVEL = 0.8
+# Most answers whose chances get a column each.
+_MOST_CHANCES = 5
+_RIGHT = "chance that this prediction is right"
+# What predictions.csv holds beside the predictions, and how to use it.
+_RANGE = (
+    " and a range that should hold about 8 of 10 real values",
+    "",
+)
+_EACH = (
+    " and the chance of every possible answer",
+    " To find the rows at risk, sort predictions.csv by the column named "
+    "'chance of' and the answer that the user asks about. The predicted "
+    "answer alone hides them, since a rare answer is seldom the likeliest.",
+)
+_ONE = (
+    f". The column '{_RIGHT}' belongs to the predicted answer",
+    f" The column '{_RIGHT}' belongs to the predicted answer. It doesn't show "
+    "which rows are likely to get any other answer.",
+)
 
 
 def _apart(
@@ -124,10 +143,27 @@ def _typed(answers: pd.Series) -> tuple[pd.Series, str | None, str | None]:
     return _named(answers), None, None
 
 
+def _chances(
+    predictor: tables.TablePredictor, rows: pd.DataFrame, point: pd.Series
+) -> tuple[dict, tuple[str, str]]:
+    """Names each chance by its answer, or says that it is of the prediction."""
+    chances = predictor.predict_chances(rows)
+    if chances.shape[1] <= _MOST_CHANCES:
+        names = [f"chance of {_words.plain(label, 60)}" for label in chances]
+        return dict(zip(names, chances.to_numpy().T)), _EACH
+    # A rare class can be named although another one is likelier.
+    places = np.arange(len(rows)), chances.columns.get_indexer(point)
+    return {_RIGHT: chances.to_numpy()[places]}, _ONE
+
+
 def _answer(
     predictor: tables.TablePredictor, rows: pd.DataFrame, target: str
-) -> pd.DataFrame:
-    """Adds the prediction with its range or its chance to new rows."""
+) -> tuple[pd.DataFrame, tuple[str, str]]:
+    """Adds the prediction with its range or the chances to new rows.
+
+    Returns:
+        The rows, and what to say about the file and about using it.
+    """
     # Answers show 80 letters of a name, which must include what is added.
     name = _words.plain(target, 60)
     point = predictor.predict(rows)
@@ -136,14 +172,13 @@ def _answer(
         bounds = predictor.predict_range(rows, level=_LEVEL)
         added[f"{name} low"] = bounds["lower"]
         added[f"{name} high"] = bounds["upper"]
+        words = _RANGE
     except ValueError:  # Classes have chances instead of a range.
-        chances = predictor.predict_chances(rows)
-        # A rare class can be named although another one is likelier.
-        places = np.arange(len(rows)), chances.columns.get_indexer(point)
-        added[f"{name} chance"] = chances.to_numpy()[places]
+        chances, words = _chances(predictor, rows, point)
+        added |= chances
     while set(rows).intersection(added):
         added = {f"new {label}": values for label, values in added.items()}
-    return rows.assign(**added)
+    return rows.assign(**added), words
 
 
 def _write(folder: pathlib.Path, predictor, texts: str, frames: dict) -> None:
@@ -165,15 +200,20 @@ def _report(predictor: tables.TablePredictor, *notes: str | None) -> str:
     return "\n".join(lines)
 
 
-def _summary(folder: str, report: str, frames: dict) -> dict:
+def _summary(
+    folder: str, report: str, frames: dict, words: tuple[str, str] | None
+) -> dict:
     """Shows the report with the start of each table."""
+    files = {
+        name: text
+        for name, text in FILES.items()
+        if name in frames or not name.endswith(".csv")
+    }
+    if words:
+        files["predictions.csv"] += words[0]
     return {
-        "files": {
-            name: text
-            for name, text in FILES.items()
-            if name in frames or not name.endswith(".csv")
-        },
-        "next": _NEXT if "predictions.csv" in frames else _NOTHING + _NEXT,
+        "files": files,
+        "next": _NEXT + words[1] if words else _NOTHING + _NEXT,
         "from_file": {
             "folder": folder,
             "report": _words.lines(report),
@@ -231,10 +271,11 @@ def predict(
         "leaderboard.csv": predictor.leaderboard(),
         "importance.csv": predictor.importance(known, repeats=2),
     }
+    words = None
     if len(waiting):
-        frames["predictions.csv"] = _answer(predictor, waiting, target)
+        frames["predictions.csv"], words = _answer(predictor, waiting, target)
     report = _report(predictor, marks, form)
     done = _files.save(
         folder, lambda path: _write(path, predictor, report, frames), said
     )
-    return _summary(done, report, frames)
+    return _summary(done, report, frames, words)

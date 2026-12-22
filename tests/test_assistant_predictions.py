@@ -34,7 +34,8 @@ def test_blank_answers_are_predicted(tmp_path):
     folder = pathlib.Path(parts["folder"])
     table = pd.read_csv(folder / "predictions.csv")
     assert (table["predicted Left"] == truth[130:].to_numpy()).mean() > 0.7
-    assert table["Left chance"].between(0.5, 1).all()
+    likely = table["chance of yes"] > 0.5
+    assert (table["predicted Left"] == np.where(likely, "yes", "no")).all()
     assert {path.name for path in folder.iterdir()} == set(found["files"])
 
 
@@ -379,7 +380,7 @@ def test_a_rare_answer_is_shown_with_its_own_chance(tmp_path):
     rare = table["predicted Left"] == "yes"
     chances = predictor.predict_chances(table[["Visits"]])["yes"]
     assert 0 < rare.sum() < 50 and chances[rare].min() < 0.5
-    assert np.allclose(table["Left chance"], chances.where(rare, 1 - chances))
+    assert np.allclose(table["chance of yes"], chances)
 
 
 @pytest.mark.usefixtures("quick")
