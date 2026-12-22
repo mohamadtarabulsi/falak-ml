@@ -64,7 +64,7 @@ jobs:
           find tests -name 'test_*.py' | sort | awk 'NR % 4 == ${{ matrix.part }}' > files.txt
           xargs coverage run --branch --source=falak_ml \
             -m pytest -Werror < files.txt
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.python }}-${{ matrix.part }}
           path: .coverage.${{ matrix.part }}
@@ -131,7 +131,7 @@ jobs:
           uv run --locked --group benchmarks --extra columnar --extra test \
             python benchmarks/forecast_bikes.py "$RUNNER_TEMP/bikes.zip"
       - name: Retain the comparison with the latest release
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: timings
           path: performance.md
