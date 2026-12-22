@@ -256,5 +256,3 @@ def test_errors_name_the_option():
     joint = {"var": forecast.model("varima", order=(1, 0, 0))}
     with pytest.raises(ValueError, match="cannot score series that ended"):
         forecast.Predictor(3, keep_ended=True).fit(data, joint, windows=4)
-    with pytest.raises(ValueError, match="without keep_ended"):
-        forecast.Predictor(3, keep_ended=True).fit_quantiles(data)

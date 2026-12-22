@@ -18,8 +18,8 @@ Every date in the inputs and results is a whole number, including
 `available_at`, `known_at`, `origin` and `cutoffs`. `Predictor.from_history`
 finds the distance itself. Presets leave out weekday and hour features.
 A model from `get_model` and your own forecasting functions see the converted
-timestamps. `fit_quantiles` and the other forecasting functions use a
-`StepIndex` as shown below.
+timestamps. `fit_quantiles` and its result use whole numbers as well. The
+other forecasting functions use a `StepIndex` as shown below.
 
 ## Convert the steps yourself
 

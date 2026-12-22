@@ -53,5 +53,10 @@ If an `update` has no rows for a series, that series has ended. Pass
 
 A model that forecasts all series jointly, such as `varima` or your own
 function, can't score a series that stopped. `LivePredictor`,
-`StaggeredPredictor`, `adapt_predictor` and `fit_quantiles` need a predictor
-without this option.
+`StaggeredPredictor` and `adapt_predictor` need a predictor without this
+option.
+
+`fit_quantiles` fits its models again in every window. There an ended series
+trains and counts in each window that it reached in full, if it has at least
+as many earlier rows as the shortest running series has before the first
+window. It does not train the models behind the live forecast.

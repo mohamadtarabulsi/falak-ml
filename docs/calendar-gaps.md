@@ -79,8 +79,8 @@ calibration. With a `sample_weight` column they get zero weight. `update`
 applies the same limit across the boundary with the stored history. Known
 inputs need a row for every date, with `y` left blank. [Chronos](chronos.md)
 reads missing targets itself, so it sees the gap in place of the repeated
-value. `fit_quantiles`
-requires complete history.
+value. `fit_quantiles` follows the same rules, except that every model there
+sees the repeated value.
 
 The options below apply to `prepare_gaps`, which can also repeat the value
 from an earlier season.

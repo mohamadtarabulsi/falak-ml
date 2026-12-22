@@ -10,6 +10,7 @@
 import pandas as pd
 
 from falak_ml.forecast import _quantile_candidates as candidates
+from falak_ml.forecast import _quantile_series
 from falak_ml.forecast import panel
 from falak_ml.forecast.data import read_data
 
@@ -73,6 +74,11 @@ def _validation(previous, labels):
 
 def advance(previous, data, finish):
     """Slide one validation window, then rescore models and refit the blend."""
+    if previous._rules is not None:
+        raise ValueError(
+            "advance needs a Predictor without max_gap, min_history and "
+            "keep_ended. Use refresh instead"
+        )
     source = read_data(data)
     options = previous._options
     policy = previous._policy
@@ -96,7 +102,7 @@ def advance(previous, data, finish):
     # The previous forecast is exactly the next validation origin only for
     # non-overlapping, consecutive windows. Otherwise evaluate one new origin.
     fresh, live, kept = candidates.run(
-        source,
+        _quantile_series.read(source),
         previous._models,
         previous._levels,
         options,
@@ -131,6 +137,7 @@ def refresh(previous, data, compete):
         data,
         previous._models,
         objective=previous._objective,
+        rules=previous._rules,
         quantiles=previous._levels,
         on_error="raise" if previous._failures is None else "skip",
         **previous._options,

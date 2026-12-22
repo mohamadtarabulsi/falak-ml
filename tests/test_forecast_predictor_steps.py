@@ -118,7 +118,5 @@ def test_gaps_and_errors_use_the_original_labels():
         predictor.update(_next(83))
     with pytest.raises(ValueError, match="pass freq=1 to Predictor"):
         forecast.Predictor(3).fit(data, preset="fast")
-    with pytest.raises(ValueError, match="StepIndex"):
-        predictor.fit_quantiles(data, windows=2)
     with pytest.raises(ValueError, match="integer labels"):
         predictor.fit(data.assign(ds=data["ds"] + 0.5), preset="fast")

@@ -127,6 +127,9 @@
 - The shipped linear models `balanced` and `weekly` warn when the data is
   faster than daily, where they do badly.
 - `toto_quantiles` accepts series that start on different dates.
+- `Predictor.fit_quantiles` works with gaps (`max_gap`), new series
+  (`min_history`), series that stopped (`keep_ended`) and whole-number steps
+  (`freq=1`).
 
 ## 0.6.0
 

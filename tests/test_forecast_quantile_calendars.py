@@ -218,7 +218,7 @@ def test_missing_date(days):
     bad = (data.unique_id == "east") & (
         data.ds == data.ds.max() - pd.Timedelta(days=days)
     )
-    with pytest.raises(ValueError, match="calendar"):
+    with pytest.raises(ValueError, match="contiguous observations"):
         forecast.Predictor(2).fit_quantiles(data[~bad], windows=2)
 
 

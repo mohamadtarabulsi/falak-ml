@@ -81,7 +81,7 @@ def join(*parts: pd.DataFrame) -> pd.DataFrame:
     return rows.sort_values(_KEYS, ignore_index=True)
 
 
-def _baseline(rows: pd.DataFrame, config) -> pd.DataFrame:
+def baseline(rows: pd.DataFrame, config) -> pd.DataFrame:
     """Repeats the last complete cycle, or the last value before one."""
     try:
         period = seasonal_period(config.freq)
@@ -174,7 +174,7 @@ class ShortSeries:
             history = rows.loc[ready].reset_index(drop=True)
             parts.append(member.transfer(history).predict(future=inputs))
         if not ready.all():
-            parts.append(_baseline(rows.loc[~ready], self.config))
+            parts.append(baseline(rows.loc[~ready], self.config))
         return pd.concat(parts, ignore_index=True)
 
     def _check(self, future: pd.DataFrame) -> None:

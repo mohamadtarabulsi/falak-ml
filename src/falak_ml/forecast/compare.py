@@ -14,11 +14,23 @@ from falak_ml.forecast import scoring
 _AXES = ["origin", "horizon", "unique_id", "model"]
 
 
-def check_grid(frame: pd.DataFrame) -> None:
-    """Requires identical target dates and observations on a complete grid."""
+def _check_coverage(frame: pd.DataFrame, ragged: bool) -> None:
+    """Requires a row for each model on every expected target."""
     # check_times rejects duplicate keys, so equality proves full coverage.
-    if math.prod(frame[key].nunique() for key in _AXES) != len(frame):
+    if ragged:
+        targets = len(frame[["origin", "horizon", "unique_id"]].value_counts())
+        if targets * frame["model"].nunique() != len(frame):
+            raise ValueError("Expected complete forecasts from every model")
+    elif math.prod(frame[key].nunique() for key in _AXES) != len(frame):
         raise ValueError("Expected a complete model, origin, ID and lead grid")
+
+
+def check_grid(frame: pd.DataFrame, *, ragged: bool = False) -> None:
+    """Requires identical target dates and observations on a complete grid.
+
+    With ragged, a series can miss some dates as long as every model does.
+    """
+    _check_coverage(frame, ragged)
     dates = frame[["origin", "horizon", "ds"]].drop_duplicates()
     if dates.duplicated(["origin", "horizon"]).any():
         raise ValueError("Models and IDs must share target dates")

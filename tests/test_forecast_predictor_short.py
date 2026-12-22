@@ -203,7 +203,6 @@ def test_errors_name_the_option():
     for call in (
         lambda: forecast.LivePredictor(predictor),
         lambda: forecast.StaggeredPredictor(predictor),
-        lambda: predictor.fit_quantiles(data, windows=2),
         lambda: forecast.adapt_predictor(
             predictor, _series("n", 40), windows=2
         ),

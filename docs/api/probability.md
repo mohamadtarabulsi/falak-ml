@@ -16,8 +16,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`auto_arima_samples`](../../src/falak_ml/forecast/arima_distribution.py#L181) | Returns paths from a selected and refitted native ARIMA per series. |
 | [`auto_ces_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L123) | Simulates paths through the complex states selected by auto_ces. |
 | [`auto_ets_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L107) | Selects one ETS structure per series then simulates as in ets_samples. |
-| [`auto_quantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L153) | Compares native quantiles and sampled paths on rolling origins. |
-| [`AutoQuantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L25) | Quantile selection evidence and recipe for subsequent forecast dates. |
+| [`auto_quantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L167) | Compares native quantiles and sampled paths on rolling origins. |
+| [`AutoQuantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L28) | Quantile selection evidence and recipe for subsequent forecast dates. |
 | [`baseline_quantiles`](../../src/falak_ml/forecast/baseline_quantiles.py#L58) | Build a fast marginal quantile benchmark for each series. |
 | [`boosted_joint`](../../src/falak_ml/forecast/boosted_distribution.py#L183) | Predicts all steps together with a native multi-output booster. |
 | [`boosted_quantiles`](../../src/falak_ml/forecast/boosted_distribution.py#L230) | Learns all quantiles or Gaussian parameters in a single native fit. |
@@ -75,18 +75,19 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 
 | Method or property | Purpose |
 | --- | --- |
-| [`AutoQuantiles.advance`](../../src/falak_ml/forecast/auto_quantiles.py#L100) | Score the next window and reuse previous candidate forecasts. |
-| [`AutoQuantiles.compact`](../../src/falak_ml/forecast/auto_quantiles.py#L74) | Keep the winner or a shortlist, including any blend dependencies. |
+| [`AutoQuantiles.advance`](../../src/falak_ml/forecast/auto_quantiles.py#L112) | Score the next window and reuse previous candidate forecasts. |
+| [`AutoQuantiles.compact`](../../src/falak_ml/forecast/auto_quantiles.py#L81) | Keep the winner or a shortlist, including any blend dependencies. |
 | [`AutoQuantiles.evaluate`](../../src/falak_ml/forecast/_quantile_evidence.py#L56) | Ranks frozen forecasts on actuals by series, horizon or both. |
 | [`AutoQuantiles.failed_models`](../../src/falak_ml/forecast/_quantile_evidence.py#L23) | Reports candidates excluded during fitting or refresh. |
-| [`AutoQuantiles.load`](../../src/falak_ml/forecast/auto_quantiles.py#L88) | Validates an archive and replays selection on saved predictions. |
-| [`AutoQuantiles.model_best`](../../src/falak_ml/forecast/auto_quantiles.py#L69) | Best individual model or blend on the released validation rows. |
-| [`AutoQuantiles.model_names`](../../src/falak_ml/forecast/auto_quantiles.py#L64) | Names of all successfully issued forecasts, including any blend. |
-| [`AutoQuantiles.predict`](../../src/falak_ml/forecast/auto_quantiles.py#L138) | Returns the median point forecast on the requested grid. |
-| [`AutoQuantiles.predict_quantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L104) | Returns issued quantiles or refits requested recipes on newer data. |
+| [`AutoQuantiles.load`](../../src/falak_ml/forecast/auto_quantiles.py#L100) | Validates an archive and replays selection on saved predictions. |
+| [`AutoQuantiles.model_best`](../../src/falak_ml/forecast/auto_quantiles.py#L76) | Best individual model or blend on the released validation rows. |
+| [`AutoQuantiles.model_names`](../../src/falak_ml/forecast/auto_quantiles.py#L71) | Names of all successfully issued forecasts, including any blend. |
+| [`AutoQuantiles.predict`](../../src/falak_ml/forecast/auto_quantiles.py#L152) | Returns the median point forecast on the requested grid. |
+| [`AutoQuantiles.predict_quantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L116) | Returns issued quantiles or refits requested recipes on newer data. |
 | [`AutoQuantiles.predictions`](../../src/falak_ml/forecast/_quantile_evidence.py#L42) | Pairs each requested forecast with its subsequently observed outcome. |
-| [`AutoQuantiles.refresh`](../../src/falak_ml/forecast/auto_quantiles.py#L96) | Reruns successful recipes without the original budget or callback. |
-| [`AutoQuantiles.save`](../../src/falak_ml/forecast/auto_quantiles.py#L82) | Writes native recipes, validation evidence and live predictions. |
+| [`AutoQuantiles.refresh`](../../src/falak_ml/forecast/auto_quantiles.py#L108) | Reruns successful recipes without the original budget or callback. |
+| [`AutoQuantiles.save`](../../src/falak_ml/forecast/auto_quantiles.py#L89) | Writes native recipes, validation evidence and live predictions. |
+| [`AutoQuantiles.timed`](../../src/falak_ml/forecast/_integer_steps.py#L135) | Converts the public tables and every later method call. |
 | [`AutoQuantiles.validation_predictions`](../../src/falak_ml/forecast/_quantile_evidence.py#L27) | Returns released rolling forecasts, including out-of-fold blends. |
 | [`AutoQuantiles.validation_scores`](../../src/falak_ml/forecast/_quantile_evidence.py#L35) | Rescores released validation rows by series, horizon or both. |
 | [`FittedBooster.distribution`](../../src/falak_ml/forecast/boosted_distribution.py#L323) | Returns updated conditional parameters for a marginal booster. |

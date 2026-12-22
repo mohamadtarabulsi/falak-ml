@@ -9,7 +9,8 @@ from typing import Literal, Self
 import pandas as pd
 
 from falak_ml.forecast import _auto_quantiles_io as archive
-from falak_ml.forecast import _budget, _quantile_update, objects
+from falak_ml.forecast import _budget, _integer_steps
+from falak_ml.forecast import _quantile_update, objects
 from falak_ml.forecast import _predictor_selection as selection
 from falak_ml.forecast import _quantile_search as trials
 from falak_ml.forecast import _quantile_candidates as candidates
@@ -17,13 +18,16 @@ from falak_ml.forecast import _quantile_schedule as plans
 from falak_ml.forecast import _candidate_errors as errors, _choice
 from falak_ml.forecast import _quantile_compact, _quantile_evidence
 from falak_ml.forecast import _quantile_holdout
+from falak_ml.forecast import _quantile_series as series
 from falak_ml.forecast import _objective as objectives, _preferred
-from falak_ml.forecast.data import DataSource, read_data
+from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.stack import Stack
+from falak_ml.forecast.step_index import StepIndex
 
 
+@_integer_steps.timed
 @dataclasses.dataclass(frozen=True, eq=False)
-class AutoQuantiles(_quantile_evidence.Evidence):
+class AutoQuantiles(_quantile_evidence.Evidence, _integer_steps.Timed):
     """Quantile selection evidence and recipe for subsequent forecast dates.
 
     Attributes:
@@ -60,6 +64,9 @@ class AutoQuantiles(_quantile_evidence.Evidence):
     search: _budget.SearchReport | None = None
     skipped_models: tuple[str, ...] = ()
     choice: _choice.Choice | None = None
+    _rules: object = dataclasses.field(repr=False, default=None)
+    _short: pd.DataFrame | None = dataclasses.field(repr=False, default=None)
+    _clock: StepIndex | None = dataclasses.field(repr=False, default=None)
 
     @property
     def model_names(self) -> tuple[str, ...]:
@@ -83,6 +90,11 @@ class AutoQuantiles(_quantile_evidence.Evidence):
     def save(self, path: str | Path, *, data_only: bool = False) -> None:
         """Writes native recipes, validation evidence and live predictions."""
         with objects.fallback(self, path, data_only):
+            if self._rules is not None or self._clock is not None:
+                raise ValueError(
+                    "Archives need dates and no max_gap, min_history or "
+                    "keep_ended"
+                )
             archive.save(self, path, plans.config, candidates.lineup, _finish)
 
     @classmethod
@@ -119,8 +131,9 @@ class AutoQuantiles(_quantile_evidence.Evidence):
         if data is None:
             return candidates.ordered(self._issued, requested)
         recipes = candidates.required(self._models, requested)
+        source = series.read(data, self._rules)
         _, rows, _ = candidates.run(
-            read_data(data),
+            source,
             recipes,
             self._levels,
             self._options,
@@ -133,7 +146,8 @@ class AutoQuantiles(_quantile_evidence.Evidence):
         if candidates.BLEND in requested:
             blended = trials.annotate(rows, self._stack.apply(rows))
             rows = pd.concat([rows, blended])
-        return candidates.ordered(rows, requested)
+        rows = candidates.ordered(rows, requested)
+        return series.join(rows, source.baseline(self._levels))
 
     def predict(
         self,
@@ -257,12 +271,13 @@ def compete(
     patience=None,
     on_candidate=None,
     objective=None,
+    rules=None,
     **schedule,
 ):
     """Runs both distribution entry points with the requested ranking rule."""
-    source = read_data(data)
+    source = series.read(data, rules)
     levels, options, policy = plans.resolve(
-        source, schedule, calibration_windows if point_models else 0
+        source.frame, schedule, calibration_windows if point_models else 0
     )
     lineup = candidates.lineup(
         models,
@@ -271,7 +286,7 @@ def compete(
         point_models=point_models,
         calibration_windows=calibration_windows,
         options=options,
-        data=source,
+        data=source.frame,
     )
     policy["prefer"] = _preferred.settle(policy["prefer"], lineup, preset)
     schema = {}
@@ -299,6 +314,8 @@ def compete(
         objective=objective,
         search=search.budget.report,
         skipped_models=search.skipped_models,
+        rules=rules,
+        short=source.baseline(levels),
     )
 
 
@@ -316,6 +333,8 @@ def _finish(
     objective=None,
     search=None,
     skipped_models=(),
+    rules=None,
+    short=None,
 ):
     """Replays selection using only released validation targets."""
     policy = _preferred.retained(policy, lineup)
@@ -333,17 +352,18 @@ def _finish(
     best, choice = _quantile_holdout.winner(
         board, validation, policy, objective
     )
+    issued = series.join(live, short)
     return AutoQuantiles(
         selected_model=best,
         leaderboard=board,
         validation=validation,
-        future=live.loc[live["model"] == best].reset_index(drop=True),
+        future=issued.loc[issued["model"] == best].reset_index(drop=True),
         fits=pd.DataFrame() if fitted is None else fitted.fits,
         _cutoff=live["origin"].iat[0],
         _models=lineup,
         _history=history,
         _live=raw_live,
-        _issued=live.reset_index(drop=True),
+        _issued=issued,
         _policy=policy,
         _legacy=legacy,
         _levels=levels,
@@ -355,4 +375,6 @@ def _finish(
         search=search,
         skipped_models=skipped_models,
         choice=choice,
+        _rules=rules,
+        _short=short,
     )

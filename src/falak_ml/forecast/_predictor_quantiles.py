@@ -4,11 +4,14 @@
 from collections import abc
 from typing import Literal, TYPE_CHECKING
 
+from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _input_leaks
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _pretrained_presets as pretrained
-from falak_ml.forecast import _row_loss, _short_series, panel
-from falak_ml.forecast.data import DataSource, read_data
+from falak_ml.forecast import _quantile_series
+from falak_ml.forecast import _row_loss
+from falak_ml.forecast import _short_series
+from falak_ml.forecast.data import DataSource
 
 if TYPE_CHECKING:
     from falak_ml.forecast.auto_quantiles import AutoQuantiles
@@ -51,7 +54,9 @@ class Quantiles:
 
         Args:
             data: Regular series ending together, with future known inputs
-                as needed. Start dates may differ.
+                as needed. Start dates may differ. Gaps, short series and
+                series that ended follow the predictor's max_gap,
+                min_history and keep_ended.
             models: Named native quantile or sample path recipes.
             windows: Number of validation origins shared by all candidates.
                 "auto" uses up to five that leave enough earlier history.
@@ -86,22 +91,17 @@ class Quantiles:
         from falak_ml.forecast.auto_quantiles import compete
 
         config = self._config
-        if config.start is not None:
-            raise ValueError(
-                "fit_quantiles needs dates. Convert integer steps with "
-                "forecast.StepIndex and pass its freq"
-            )
-        if config.max_gap:
-            raise ValueError("fit_quantiles needs complete history (max_gap=0)")
-        _short_series.reject(self, "fit_quantiles")
+        _short_series.reject(self, "fit_quantiles", ("missing_inputs",))
         if rank_by not in ("quantile", "point"):
             raise ValueError("Expected rank_by='quantile' or 'point'")
         if rank_by == "point" and 0.5 not in quantiles:
             raise ValueError("Point ranking needs a median quantile (0.5)")
-        if config.known or config.past:
-            data = read_data(data)
-            past = data.dropna(subset="y")
-            _input_leaks.check(config, config.checked(past)[0])
+        rules = _quantile_series.rules(config)
+        source = _quantile_series.read(data, rules)
+        history, _ = config.checked(source.history)
+        if history.groupby("unique_id")["ds"].max().nunique() > 1:
+            raise _calendar_errors.uneven(history)
+        _input_leaks.check(config, history)
         if config.sample_weight is not None or config.known_by_horizon:
             if pretrained.leads(preset):
                 raise ValueError(
@@ -124,15 +124,9 @@ class Quantiles:
             }
             preset = point_models = None
         if config.objective.metric in _row_loss.SCALED:
-            rows = panel.prepare(
-                data,
-                freq=config.freq,
-                known=config.known,
-                allow_unequal_starts=True,
-            )
-            config = config.scaled(rows.all_rows)
+            config = config.scaled(history)
         return compete(
-            data,
+            source,
             models,
             horizon=config.horizon,
             freq=config.freq,
@@ -158,4 +152,5 @@ class Quantiles:
             time_limit=time_limit,
             patience=patience,
             on_candidate=on_candidate,
+            rules=rules,
         )

@@ -26,8 +26,8 @@ from falak_ml.forecast.step_index import StepIndex
 
 _TABLES = ("data", "tuning_data", "history", "future")
 _GRID = ("ds", "origin", "train_end")
-_UNCHANGED = ("close", "fit_quantiles", "persist", "save", "unpersist")
-_ANCHORS = ("candidates", "fit", "fit_single")
+_UNCHANGED = ("close", "persist", "save", "unpersist")
+_ANCHORS = ("candidates", "fit", "fit_quantiles", "fit_single")
 _STAMP = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?")
 
 
@@ -80,6 +80,8 @@ def _encoded(clock: StepIndex, name: str, value: object) -> object:
         return None
     if name in _TABLES:
         return clock.encode(value)
+    if name == "as_of":
+        return pd.Timestamp(clock._distance(value, True), unit="ns")
     if isinstance(value, pd.DataFrame):
         stamps = [clock.stamp(label) for label in value["origin"]]
         return value.assign(origin=pd.DatetimeIndex(stamps))
@@ -88,6 +90,8 @@ def _encoded(clock: StepIndex, name: str, value: object) -> object:
 
 def _decoded(clock: StepIndex, value: object) -> object:
     """Restores integers in a table, a timestamp or the input schema."""
+    if isinstance(value, Timed):
+        return value.timed(clock)
     if isinstance(value, pd.Timestamp):
         return int(clock._decode(pd.DatetimeIndex([value]), False)[0])
     if isinstance(value, dict) and "freq" in value:
@@ -112,6 +116,58 @@ def _message(clock: StepIndex, text: str) -> str:
     )
 
 
+def _run(clock: StepIndex, method, target, given: dict, options: dict):
+    """Calls a method on timestamps and reports errors in integer steps."""
+    try:
+        for name in (*_TABLES, "cutoffs", "as_of"):
+            if name in given:
+                given[name] = _encoded(clock, name, given[name])
+        return method(target, **given, **options)
+    except ValueError as error:
+        raise ValueError(_message(clock, str(error))) from error
+
+
+class Timed:
+    """A frozen result that can return integer steps instead of dates."""
+
+    _clock: StepIndex | None
+
+    def timed(self, clock: StepIndex) -> "Timed":
+        """Converts the public tables and every later method call."""
+        tables = {
+            field.name: _decoded(clock, getattr(self, field.name))
+            for field in dataclasses.fields(self)
+            if not field.name.startswith("_")
+        }
+        return dataclasses.replace(self, _clock=clock, **tables)
+
+
+def _wrap_timed(method: abc.Callable) -> abc.Callable:
+    """Converts arguments and results of a method on a fitted result."""
+    signature = inspect.signature(method)
+
+    @functools.wraps(method)
+    def call(self, *args, **kwargs):
+        clock = self._clock
+        if clock is None:
+            return method(self, *args, **kwargs)
+        given = signature.bind(self, *args, **kwargs).arguments
+        inner = dataclasses.replace(given.pop("self"), _clock=None)
+        return _decoded(clock, _run(clock, method, inner, given, {}))
+
+    return call
+
+
+def timed(cls: type) -> type:
+    """Adds integer time steps to the public methods of a fitted result."""
+    for name in dir(cls):
+        value = inspect.getattr_static(cls, name)
+        if name[0] != "_" and inspect.isfunction(value):
+            if name not in (*_UNCHANGED, "timed"):
+                setattr(cls, name, _wrap_timed(value))
+    return cls
+
+
 def _wrap(method: abc.Callable) -> abc.Callable:
     """Converts arguments and results of one public method."""
     signature = inspect.signature(method)
@@ -131,14 +187,7 @@ def _wrap(method: abc.Callable) -> abc.Callable:
         clock = _clock(config, anchor)
         inner = copy.copy(self)
         inner._config = dataclasses.replace(config, start=None)
-        try:
-            for name in (*_TABLES, "cutoffs"):
-                if name in given:
-                    given[name] = _encoded(clock, name, given[name])
-            result = method(inner, **given, **options)
-        except ValueError as error:
-            text = _message(clock, str(error))
-            raise ValueError(text) from error
+        result = _run(clock, method, inner, given, options)
         if not isinstance(result, type(self)):
             return _decoded(clock, result)
         target = self if result is inner else result

@@ -156,9 +156,9 @@ def lineup(
     return recipes
 
 
-def _native(source, name, model, levels, options, schema, **schedule):
+def _native(rows, name, model, levels, options, schema, **schedule):
     """Converts complete sample paths only after checking their full grid."""
-    frame = probabilistic(source, {name: model}, **options, **schedule)
+    frame = probabilistic(rows, {name: model}, **options, **schedule)
     label, values = _distributions.labels(frame)
     signature = (label, tuple(values))
     if schema.setdefault(name, signature) != signature:
@@ -173,10 +173,21 @@ def _native(source, name, model, levels, options, schema, **schedule):
     return rows[columns]
 
 
-def _points(source, name, recipe, levels, options, windows, step):
-    """Calibrates after a warmup period, through the live forecast."""
+def _past(source, name, model, levels, options, schema, windows, step):
+    """Issues the validation forecasts of one native recipe."""
+    parts = [
+        _native(
+            rows, name, model, levels, options, schema, windows=count, step=step
+        )
+        for rows, count in source.folds(options["horizon"][-1], windows, step)
+    ]
+    return source.scored(pd.concat(parts, ignore_index=True))
+
+
+def _evaluate(rows, name, model, options, windows, step):
+    """Issues point forecasts for past dates, or for the next one."""
     panel = _observed.prepare(
-        source,
+        rows,
         options["freq"],
         options["known"],
         options["past"],
@@ -184,23 +195,36 @@ def _points(source, name, recipe, levels, options, windows, step):
         options["categorical"],
         allow_unequal_starts=True,
     )
-    leads = options["horizon"]
     past, live = runner.evaluate(
         panel,
-        {name: recipe.model},
-        horizon=leads[-1],
-        windows=recipe.windows + windows,
+        {name: model},
+        horizon=options["horizon"][-1],
+        windows=windows,
         step=step,
         max_history=options["max_history"],
         level=None,
         calibration_window=None,
         ensemble=False,
         select=False,
-        live=True,
+        live=not windows,
     )
-    past = past.loc[past["horizon"].isin(leads)]
-    live = live.loc[live["horizon"].isin(leads)]
+    result = past if windows else live
+    return result.loc[result["horizon"].isin(options["horizon"])]
+
+
+def _points(source, name, recipe, levels, options, windows, step):
+    """Calibrates after a warmup period, through the live forecast."""
+    args = (name, recipe.model, options)
+    folds = source.folds(
+        options["horizon"][-1], windows, step, warmup=recipe.windows
+    )
+    past = pd.concat(
+        [_evaluate(rows, *args, size, step) for rows, size in folds],
+        ignore_index=True,
+    )
+    live = _evaluate(source.frame, *args, 0, step)
     origins = sorted(past["origin"].unique())
+    past = source.scored(past)
     results = []
     # Each origin sees only the already released targets of earlier forecasts.
     for index in range(recipe.windows, len(origins) + 1):
@@ -209,6 +233,8 @@ def _points(source, name, recipe, levels, options, windows, step):
             if index == len(origins)
             else past.loc[past["origin"] == origins[index]]
         )
+        if targets.empty:
+            continue
         start = origins[index - recipe.windows]
         cutoff = targets["origin"].iat[0]
         pool = past.loc[
@@ -269,16 +295,16 @@ def run(
         try:
             recipe, settings = candidate, options
             if isinstance(candidate, Training):
-                recipe, settings = candidate.bind(source, name, options)
-            args = (source, name, recipe, levels, settings)
+                recipe, settings = candidate.bind(source.rows, name, options)
+            args = (name, recipe, levels, settings)
             if isinstance(recipe, Calibrated):
-                history, live = _points(*args, windows, step)
+                history, live = _points(source, *args, windows, step)
                 schema[name] = ("quantile", levels)
             else:
                 if windows:
-                    history = _native(*args, schema, windows=windows, step=step)
+                    history = _past(source, *args, schema, windows, step)
                 stage = "predict"
-                live = _native(*args, schema)
+                live = _native(source.frame, *args, schema)
         except (ValueError, TypeError, ArithmeticError, RuntimeError) as exc:
             if failures is None:
                 raise

@@ -235,11 +235,6 @@ def test_separate_tuning_data_can_have_gaps():
     assert keys.isin(pd.MultiIndex.from_frame(data.dropna()[_KEYS])).all()
 
 
-def test_quantile_search_requires_complete_history():
-    with pytest.raises(ValueError, match="needs complete history"):
-        forecast.Predictor(3, max_gap=1).fit_quantiles(_history(), windows=2)
-
-
 @pytest.mark.parametrize(
     "change,message",
     [

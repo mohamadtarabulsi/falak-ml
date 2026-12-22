@@ -44,4 +44,6 @@ def compact(result, models, finish):
         legacy=result._legacy,
         failures=failures,
         objective=result._objective,
+        rules=result._rules,
+        short=result._short,
     )

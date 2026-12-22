@@ -211,6 +211,25 @@ never ran. Refresh compares only successful recipes again, without the
 previous limits or callback. For a fresh search across all candidates,
 call `fit_quantiles` again.
 
+## Fit data with gaps, new and stopped series
+
+`fit_quantiles` reads data by the rules of its predictor. Set
+[`max_gap`](calendar-gaps.md) to fill short gaps,
+[`min_history`](short-items.md) to leave new series out of training and
+[`keep_ended`](ended-series.md) to learn from series that stopped. Whole
+numbers work in place of dates with [`freq=1`](step-index.md).
+
+```python
+gappy = train.drop(index=5)
+patient = forecast.Predictor(horizon=2, max_gap=1)
+filled = patient.fit_quantiles(gappy, preset="local", windows=2)
+assert filled.validation["ds"].nunique() == 4
+```
+
+Filled values never count as outcomes. `refresh` and `predict_quantiles`
+apply the same options to new data. `advance` does not support them. A saved
+result with these options needs `trusted=True` when you load it.
+
 ## Use all available history for a new store
 
 The west store opened twelve days later. Both stores report through

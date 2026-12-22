@@ -45,7 +45,9 @@ def align(
     if past and past.keys() != upcoming.keys():
         raise ValueError("Expected the same quantile levels across origins")
     panels = [
-        _blends_grid.align((frame,), names, (past[level],) if past else ())
+        _blends_grid.align(
+            (frame,), names, (past[level],) if past else (), ragged=True
+        )
         for level, frame in upcoming.items()
     ]
     first = panels[0]

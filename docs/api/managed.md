@@ -24,7 +24,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`checkpoint_model`](../../src/falak_ml/forecast/checkpoints.py#L91) | Binds a local foundation model for forecasting and predictor archives. |
 | [`Choice`](../../src/falak_ml/forecast/_choice.py#L16) | The evidence behind the deployed weights. Print it to read the reason. |
 | [`compact_predictor`](../../src/falak_ml/forecast/predictor_compact.py#L11) | Keeps ensemble members and any requested alternatives without refitting. |
-| [`compare`](../../src/falak_ml/forecast/compare.py#L100) | Estimates paired error gaps with a circular moving-block bootstrap. |
+| [`compare`](../../src/falak_ml/forecast/compare.py#L112) | Estimates paired error gaps with a circular moving-block bootstrap. |
 | [`DelayedPredictor`](../../src/falak_ml/forecast/delayed.py#L20) | Reusable pooled regression fitted at an explicit forecast date. |
 | [`export_onnx`](../../src/falak_ml/forecast/onnx.py#L57) | Writes one self-contained ONNX file after testing CPU inference. |
 | [`file_sha256`](../../src/falak_ml/forecast/_remote.py#L96) | Returns the SHA-256 fingerprint of a file. |

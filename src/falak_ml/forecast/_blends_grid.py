@@ -72,8 +72,13 @@ def align(
     future: tuple[pd.DataFrame, ...],
     names: tuple[str, ...] | None,
     past: tuple[pd.DataFrame, ...] = (),
+    *,
+    ragged: bool = False,
 ) -> Panel:
-    """Pairs forecasts by their keys and verifies a common information set."""
+    """Pairs forecasts by their keys and verifies a common information set.
+
+    With ragged, a series can miss past dates that every model misses.
+    """
     seen = set()
     live = []
     observed = []
@@ -115,7 +120,9 @@ def align(
         history = pd.DataFrame()
         frame = upcoming
     ordered = frame.sort_values(_AXES, ignore_index=True)
-    check_grid(ordered if past else ordered.assign(actual=np.nan))
+    check_grid(
+        ordered if past else ordered.assign(actual=np.nan), ragged=ragged
+    )
     key = ["origin", "unique_id"]
     if ordered[[*key, "reference"]].drop_duplicates().duplicated(key).any():
         raise ValueError("Inconsistent reference for an origin and series")

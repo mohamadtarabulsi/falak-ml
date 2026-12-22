@@ -36,7 +36,7 @@ See the [end-to-end example](predictor.md) for the training, evaluation, predict
 | [`feature_importance`](../src/falak_ml/forecast/_predictor_reports.py#L225) | Measures held-out loss increases for a frozen candidate or blend. |
 | [`filled`](../src/falak_ml/forecast/_predictor_reports.py#L65) | Returns the values that max_gap placed in the current history. |
 | [`fit`](../src/falak_ml/forecast/predictor.py#L200) | Compares candidates on rolling windows and refits on all history. |
-| [`fit_quantiles`](../src/falak_ml/forecast/_predictor_quantiles.py#L22) | Selects a distribution without changing any fitted point models. |
+| [`fit_quantiles`](../src/falak_ml/forecast/_predictor_quantiles.py#L24) | Selects a distribution without changing any fitted point models. |
 | [`fit_single`](../src/falak_ml/forecast/predictor.py#L324) | Fits a chosen model without comparing candidates. |
 | [`fit_summary`](../src/falak_ml/forecast/_predictor_reports.py#L147) | Returns model details, original fit times, weights and scores. |
 | [`from_history`](../src/falak_ml/forecast/predictor.py#L123) | Builds an unfitted predictor with past inputs inferred once. |
