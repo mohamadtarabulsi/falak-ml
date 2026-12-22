@@ -15,6 +15,8 @@ from falak_ml.forecast._past_words import listed
 
 _FORECASTS = "the forecasts"
 _ACTUALS = "the actuals"
+# Share of the labels that two columns have in common if both name items.
+_ALIKE = 0.5
 
 
 def _has(frame: pd.DataFrame, name: str | abc.Sequence[str]) -> bool:
@@ -37,6 +39,30 @@ def _sides(frame, other, chosen):
         if key not in second or key != "actual" and _has(frame, name)
     }
     return first, second
+
+
+def _named(table, reference) -> _past_columns.Columns:
+    """Finds a column with an unknown name by the items of the other table.
+
+    Args:
+        table: A table and its columns.
+        reference: The other table and its columns.
+
+    Returns:
+        The columns of the table, with an item if just one column fits.
+    """
+    (frame, found), (other, truth) = table, reference
+    if found.items or len(truth.items) != 1:
+        return found
+    theirs = set(_past_columns.labels(other, truth.items))
+    fits = []
+    for name in frame.columns.difference(found.used(), sort=False):
+        labels = set(_past_columns.labels(frame, (name,)))
+        both = len(labels & theirs)
+        if both >= _ALIKE * max(len(labels), len(theirs)):
+            fits.append(name)
+    items = tuple(fits) if len(fits) == 1 else ()
+    return dataclasses.replace(found, items=items)
 
 
 def _whole(table, frame, extra: list[str], notes) -> pd.DataFrame:
@@ -93,9 +119,14 @@ def read(
         The forecasts, the outcomes and the columns of the forecasts.
     """
     first, second = _sides(frame, other, chosen)
-    found = _past_columns.find(frame, first, ("date", "forecast"))
-    truth = _past_columns.find(other, second, ("date", "actual"))
-    every = found
+    found = _past_columns.find(
+        frame, first, ("date", "forecast"), (_FORECASTS, second)
+    )
+    truth = _past_columns.find(
+        other, second, ("date", "actual"), (_ACTUALS, first)
+    )
+    every = _named((frame, found), (other, truth))
+    truth = _named((other, truth), (frame, found))
     items, others = _past_columns.shared(every.items, truth.items)
     found = dataclasses.replace(found, items=items)
     split = [name for name in truth.items if name not in others]

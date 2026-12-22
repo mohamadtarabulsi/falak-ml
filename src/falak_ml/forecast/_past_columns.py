@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _cleaning_work
+from falak_ml.forecast import _column_roles
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _past_words
 
@@ -76,6 +77,10 @@ class Columns:
     names: dict[str, str | abc.Sequence[str]]
     items: tuple[str, ...]
     level: float | None = None
+
+    def used(self) -> list[str]:
+        """Lists every column that has a part."""
+        return _given({**self.names, "item": self.items})
 
 
 def told(found: Columns, table: str) -> str:
@@ -212,6 +217,7 @@ def find(
     frame: pd.DataFrame,
     chosen: abc.Mapping[str, str | abc.Sequence[str]],
     needed: abc.Sequence[str],
+    pair: tuple[str, abc.Mapping[str, object]] | None = None,
 ) -> Columns:
     """Matches column names to the parts of a forecast.
 
@@ -219,6 +225,8 @@ def find(
         frame: Table as it was read.
         chosen: Columns named by the user, which are never overruled.
         needed: Parts that must be found.
+        pair: What this table is called and the columns that the user named in
+            the other one, if there are two.
 
     Returns:
         One column for each part found.
@@ -240,7 +248,8 @@ def find(
     names = {part: rest[0] for part, rest in found.items() if rest}
     names = {**names, **bounds, **single}
     names.pop("item", None)
-    _require(frame, names, needed)
+    names = {**names, **_dated(frame, names, taken)}
+    _require(frame, names, needed, pair)
     return Columns(names, tuple(items), level)
 
 
@@ -253,14 +262,35 @@ def _bounds(plain, taken, single) -> tuple[dict[str, str], float | None]:
     )
 
 
-def _require(frame: pd.DataFrame, names, needed) -> None:
+def _dated(frame: pd.DataFrame, names, taken: set[str]) -> dict[str, str]:
+    """Finds the only column with dates if no name says which one it is."""
+    if "date" in names:
+        return {}
+    dates = [
+        name
+        for name in frame.columns
+        # pylint: disable-next=protected-access
+        if name not in taken and _column_roles._is_date(frame[name])
+    ]
+    return {"date": dates[0]} if len(dates) == 1 else {}
+
+
+def _require(frame: pd.DataFrame, names, needed, pair) -> None:
     """Stops if a needed column was neither named nor found."""
+    table, others = pair or ("the table", {})
     for part in needed:
-        if part not in names:
-            raise ValueError(
-                f"Can't tell which column holds the {part}. Name it with "
-                f"{part}=. The table has {_listed(frame)}"
+        if part in names:
+            continue
+        advice = f"Name it with {part}="
+        if part in others:
+            advice = (
+                f"Rename it to {others[part]!r}, since {part}= holds for both "
+                "tables"
             )
+        raise ValueError(
+            f"Can't tell which column holds the {part} in {table}. {advice}. "
+            f"It has {_listed(frame)}"
+        )
 
 
 def shared(
@@ -275,9 +305,13 @@ def shared(
     names = {_plain(name): name for name in second}
     both = [name for name in first if _plain(name) in names]
     if not both and first:
+        ours, theirs = (
+            _past_words.listed(side) or "nothing" for side in (first, second)
+        )
         raise ValueError(
-            "Can't pair the items of the two tables. Name the column that "
-            f"both share with item=. Found {list(first)} and {list(second)}"
+            "Can't pair the items of the two tables. Give their column the "
+            f"same name in both, or name it with item=. Found {ours} in the "
+            f"forecasts and {theirs} in the actuals"
         )
     return tuple(both), tuple(names[_plain(name)] for name in both)
 

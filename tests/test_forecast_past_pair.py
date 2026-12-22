@@ -47,3 +47,33 @@ def test_forecasts_of_one_store_are_named():
     check = check_forecasts(_stores(sales, ["North"]), sales)
     text = "The forecasts are only for Store North. The actuals have no Store"
     assert any(text in note for note in check.notes)
+
+
+@pytest.mark.parametrize("named", [{}, {"date": "KW"}, {"date": "Woche"}])
+def test_dates_under_unknown_names_are_found(named):
+    weeks = pd.date_range("2025-01-06", periods=20, freq="W-MON")
+    plan = pd.DataFrame({"KW": weeks, "Prognose": 100.0})
+    real = pd.DataFrame({"Woche": weeks, "Absatz": 103.0})
+    check = check_forecasts(plan, real, **named)
+    assert check.rows["error"].eq(-3).all() and len(check.rows) == 20
+    real["Lieferung"] = weeks + pd.Timedelta(3, "D")
+    if named != {"date": "Woche"}:
+        with pytest.raises(ValueError, match="holds the date in the actuals"):
+            check_forecasts(plan, real, **named)
+    if named == {"date": "KW"}:
+        with pytest.raises(ValueError, match="Rename it to 'KW', since date="):
+            check_forecasts(plan, real, **named)
+
+
+def test_items_under_unknown_names_are_paired_by_their_labels():
+    sales = _sales()
+    plan = sales.rename(columns={"Sales": "Forecast"})
+    german = sales.rename(columns={"SKU": "Artikel"})
+    check = check_forecasts(plan, german)
+    assert check.table.loc[0, "mae"] == 0 and len(check.by_item) == 2
+    plan = plan.rename(columns={"SKU": "Ware"})
+    check = check_forecasts(plan, german, item="Artikel")
+    assert check.table.loc[0, "mae"] == 0 and len(check.by_item) == 2
+    german["Artikel"] = german["Artikel"].map({"A": "Tee", "B": "Kaffee"})
+    with pytest.raises(ValueError, match="Give their column the same name"):
+        check_forecasts(plan, german, item="Ware")
