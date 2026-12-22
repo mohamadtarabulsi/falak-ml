@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Lists the tables and results in the allowed folders."""
 
+import collections
 from collections import abc
 import datetime
 import itertools
@@ -12,30 +13,31 @@ from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
 from falak_ml.assistant import access
 
-_DEPTH = 3
-# A folder with more entries than this is not searched to the end.
+# A search ends after this many tables and folders in one allowed folder.
 _MOST_SEEN = 20_000
 _MOST_SHOWN = 60
 
 
+def _wanted(entry: os.DirEntry) -> bool:
+    """Tells folders and tables from hidden files, links and all the rest."""
+    # Only Windows has junctions, and only newer versions of Python see them.
+    junction = getattr(entry, "is_junction", bool)
+    if entry.name.startswith(".") or entry.is_symlink() or junction():
+        return False
+    return entry.is_dir() or access.suffix(entry.name) in access.READABLE
+
+
 def _walk(folder: os.PathLike) -> abc.Iterator[os.DirEntry]:
-    """Yields the visible files and folders, near ones first."""
-    level = [folder]
-    for _ in range(_DEPTH):
-        below = []
-        for place in level:
-            try:
-                with os.scandir(place) as entries:
-                    found = sorted(entries, key=lambda entry: entry.name)
-            except OSError:  # The user may not open this folder.
-                continue
-            for entry in found:
-                if entry.name.startswith(".") or entry.is_symlink():
-                    continue
-                if entry.is_dir():
-                    below.append(entry.path)
-                yield entry
-        level = below
+    """Yields the visible tables and folders, near ones first."""
+    places = collections.deque([folder])
+    while places:
+        try:
+            with os.scandir(places.popleft()) as entries:
+                found = sorted(filter(_wanted, entries), key=lambda e: e.name)
+        except OSError:  # The user may not open this folder.
+            continue
+        places.extend(entry.path for entry in found if entry.is_dir())
+        yield from found
 
 
 def _row(entry: os.DirEntry) -> dict | None:
@@ -57,11 +59,9 @@ def _row(entry: os.DirEntry) -> dict | None:
     }
 
 
-def files(folders: list[str]) -> dict:
-    """Lists the tables and results in these folders, newest first."""
-    entries = itertools.chain.from_iterable(map(_walk, folders))
-    found = list(itertools.islice(entries, _MOST_SEEN + 1))
-    rows = [row for row in map(_row, found) if row]
+def _rows(entries: abc.Iterable[os.DirEntry]) -> list[dict]:
+    """Describes the tables and results, newest first."""
+    rows = [row for row in map(_row, entries) if row]
     # Tables inside a result are its files, not data of the user.
     results = {row["path"] for row in rows if row["kind"] == "result"}
     rows = [
@@ -71,10 +71,19 @@ def files(folders: list[str]) -> dict:
         if row["kind"] == "result"
         or os.path.dirname(row["path"]) not in results
     ]
+    rows.sort(key=lambda row: row["changed"], reverse=True)
+    # Most JSON files are settings of other programs, so they come last.
+    return sorted(rows, key=lambda row: access.suffix(row["path"]) == ".json")
+
+
+def files(folders: list[str]) -> dict:
+    """Lists the tables and results in these folders."""
+    most = _MOST_SEEN + 1
+    seen = [[*itertools.islice(_walk(place), most)] for place in folders]
+    # A folder can lie in another one.
+    found = {entry.path: entry for entries in seen for entry in entries}
     names = ["path", "kind", "bytes", "changed"]
-    table = pd.DataFrame(rows, columns=names).sort_values(
-        "changed", ascending=False
-    )
+    table = pd.DataFrame(_rows(found.values()), columns=names)
     answer = {
         "from_file": {
             "folders": [
@@ -85,9 +94,9 @@ def files(folders: list[str]) -> dict:
             ),
         }
     }
-    if len(found) > _MOST_SEEN:
+    if any(len(entries) == most for entries in seen):
         answer["next"] = (
-            f"The search stopped after {_MOST_SEEN:,} entries. Ask the user "
-            "for the path of a table that is not here."
+            f"The search of a folder stopped after {_MOST_SEEN:,} tables and "
+            "folders. Ask the user for the path of a table that is not here."
         )
     return answer
