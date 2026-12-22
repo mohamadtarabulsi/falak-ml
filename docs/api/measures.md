@@ -37,7 +37,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`detection_scores`](../../src/falak_ml/forecast/detection_metrics.py#L64) | Scores each detector and the combined vote against external labels. |
 | [`Detector`](../../src/falak_ml/forecast/detection.py#L54) | Specifies a score and the rule for flagging unusual observations. |
 | [`detrend`](../../src/falak_ml/forecast/diagnostics.py#L105) | Removes the fitted trend by subtraction or multiplicative division. |
-| [`direction_model`](../../src/falak_ml/forecast/direction.py#L106) | Builds direct classifiers for down, flat and up moves. |
+| [`direction_model`](../../src/falak_ml/forecast/direction.py#L109) | Builds direct classifiers for down, flat and up moves. |
 | [`distribution_diagnostics`](../../src/falak_ml/forecast/calibration_metrics.py#L51) | Measures central interval calibration, width and distance to the bounds. |
 | [`ett_benchmark`](../../src/falak_ml/forecast/ett.py#L91) | Loads the Informer calendar splits of an ETT-small dataset. |
 | [`ETTBenchmark`](../../src/falak_ml/forecast/ett.py#L16) | Contains non-overlapping, unscaled electricity transformer records. |
@@ -102,7 +102,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`tolerance_curve`](../../src/falak_ml/forecast/tolerance.py#L69) | Reports the fraction of predictions within each error tolerance. |
 | [`TrialLog`](../../src/falak_ml/forecast/trial_log.py#L44) | An append-only file that counts what you tried on your data. |
 | [`TrustReport`](../../src/falak_ml/forecast/trust.py#L38) | Results of the checks that a forecast should survive before use. |
-| [`validated_classifier`](../../src/falak_ml/forecast/classifier_validation.py#L26) | Reserves the last eligible forecast origins for inner validation. |
+| [`validated_classifier`](../../src/falak_ml/forecast/classifier_validation.py#L27) | Reserves the last eligible forecast origins for inner validation. |
 | [`weighted_scores`](../../src/falak_ml/forecast/weighted.py#L129) | Compares models on paired forecasts from possibly staggered series. |
 | [`what_if`](../../src/falak_ml/forecast/what_if.py#L236) | Compares the forecast for a plan with forecasts for changed plans. |
 | [`WhatIf`](../../src/falak_ml/forecast/what_if.py#L30) | Forecasts for changed inputs next to the forecast for the plan. |

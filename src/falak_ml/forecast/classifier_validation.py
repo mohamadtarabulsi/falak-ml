@@ -12,6 +12,7 @@ from sklearn import ensemble
 from sklearn.utils import validation as checks
 
 from falak_ml.forecast import _validation
+from falak_ml.forecast import learner_input
 
 
 @dataclasses.dataclass(frozen=True)
@@ -99,9 +100,7 @@ def _catboost(model) -> bool:
 def supported(model: object) -> bool:
     """Recognizes cloneable classifiers with class probabilities."""
     return callable(getattr(model, "predict_proba", None)) and (
-        _catboost(model)
-        or isinstance(model, base.BaseEstimator)
-        and base.is_classifier(model)
+        _catboost(model) or learner_input.classifier(model)
     )
 
 

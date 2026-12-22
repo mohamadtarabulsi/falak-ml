@@ -147,7 +147,7 @@ def test_run_does_not_see_unreleased_observations():
 
 
 @pytest.mark.parametrize(
-    "answer", [(2,), (np.nan,), ("1",), (0, 1), ((0,),), (True,)]
+    "answer", [(2,), (np.nan,), ("1",), (0, 1), ((0, 1),), (True,)]
 )
 def test_reject_invalid_predicted_classes(answer):
     history, future = _panels([1, 2, 1, 4, 3], horizon=1)

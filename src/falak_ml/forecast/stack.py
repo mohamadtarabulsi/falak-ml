@@ -21,6 +21,7 @@ from falak_ml.forecast import _sized
 from falak_ml.forecast import _validation
 from falak_ml.forecast import automatic
 from falak_ml.forecast import distribution
+from falak_ml.forecast import learner_input
 from falak_ml.forecast import ranking
 from falak_ml.forecast import runner
 from falak_ml.forecast import stack_quantiles
@@ -290,9 +291,7 @@ def stack(
         estimator = pipeline.make_pipeline(
             preprocessing.StandardScaler(), linear_model.Ridge(solver="svd")
         )
-    if not isinstance(estimator, base.BaseEstimator) or not base.is_regressor(
-        estimator
-    ):
+    if not learner_input.regressor(estimator):
         raise ValueError("Expected a scikit-learn regressor")
     panel = _blends_grid.align(
         tuple(item.future for item in runs),

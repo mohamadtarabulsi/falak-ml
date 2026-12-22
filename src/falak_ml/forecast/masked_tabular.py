@@ -12,11 +12,12 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn import base, ensemble
+from sklearn import ensemble
 
 from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast import learner_input
 from falak_ml.forecast._validation import positive
 from falak_ml.forecast.regression import _aligned_inputs, _checked
 
@@ -184,8 +185,6 @@ def masked_tabular(
         estimator = ensemble.RandomForestRegressor(
             n_estimators=100, min_samples_leaf=2, random_state=int(seed)
         )
-    if not isinstance(estimator, base.BaseEstimator) or not base.is_regressor(
-        estimator
-    ):
+    if not learner_input.regressor(estimator):
         raise TypeError("Expected a scikit-learn regressor.")
     return _MaskedTabular(estimator, checked, int(seed), calendar, latest)

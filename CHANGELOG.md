@@ -123,6 +123,10 @@
   series by its own past size before the regression and multiply the correction
   back. Large series no longer decide the correction of small ones, and models
   saved earlier forecast as before.
+- `CatBoostRegressor`, `CatBoostClassifier` and other models that scikit-learn
+  can clone now work in every recipe that takes an estimator, including
+  `regression`, `stack`, `masked_tabular`, `direction_model` and `hurdle_model`.
+  The guide on global models shows how to use LightGBM, XGBoost or CatBoost.
 
 ## 0.7.0
 

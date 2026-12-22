@@ -108,6 +108,41 @@ the mean absolute error from 2.47 to 1.97. Tree models often do as well without
 these columns, so compare both on your data with `forecast.run`. In Polars,
 `date_features=["weekday"], date_encoding="one_hot"` adds the same columns.
 
+## Use LightGBM, XGBoost or CatBoost
+
+Any regressor that scikit-learn can clone can replace the default ridge.
+That includes `LGBMRegressor`, `XGBRegressor` and `CatBoostRegressor`.
+Install the library first, for example with `python -m pip install lightgbm`.
+
+```python
+from lightgbm import LGBMRegressor
+
+trees = LGBMRegressor(n_estimators=200, n_jobs=1, verbose=-1)
+recipe = forecast.regression(
+    trees, strategy="direct", lags=(4, 2, 1), windows=(), ewm=(),
+    calendar=False, scale=False,
+)
+learned = forecast.fit_regression(
+    "examples/daily.csv", recipe, horizon=2
+)
+print(learned.predict())
+```
+
+```text
+  unique_id         ds     origin  horizon  reference  prediction
+0      east 2025-04-07 2025-04-07        1       83.0   74.333228
+1      east 2025-04-08 2025-04-07        2       83.0   79.455758
+2      west 2025-04-07 2025-04-07        1      123.0  112.338904
+3      west 2025-04-08 2025-04-07        2      123.0  112.540843
+```
+
+With these options the trees see nothing but the listed lags and your own
+columns, as in the global LightGBM, XGBoost and CatBoost models of Darts.
+Leave them out to add rolling means, calendar features and target scaling.
+Trees need more rows than ridge does. Compare both on later dates. To choose
+the number of trees from held-out dates, see
+[boosting with validation](boosting.md).
+
 ## Fit only the leads you need
 
 For a shop that restocks tomorrow and three days from now, use `[1, 3]`.

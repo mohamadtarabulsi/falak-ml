@@ -54,9 +54,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`harmonic`](../../src/falak_ml/forecast/harmonic.py#L227) | Build a local multiple-seasonality exponential smoothing model. |
 | [`holt_winters`](../../src/falak_ml/forecast/winter.py#L114) | Build a per-series Holt-Winters point model. |
 | [`holt_winters_samples`](../../src/falak_ml/forecast/winter.py#L162) | Simulate Holt-Winters trajectories from the last observed state. |
-| [`hurdle_model`](../../src/falak_ml/forecast/hurdle.py#L47) | Forecasts expected demand from separate occurrence and size regressions. |
-| [`hurdle_quantiles`](../../src/falak_ml/forecast/hurdle.py#L70) | Inverts each lead's fitted count distribution including its zero mass. |
-| [`hurdle_samples`](../../src/falak_ml/forecast/hurdle.py#L95) | Simulates integer demand with feedback into occurrence and size. |
+| [`hurdle_model`](../../src/falak_ml/forecast/hurdle.py#L44) | Forecasts expected demand from separate occurrence and size regressions. |
+| [`hurdle_quantiles`](../../src/falak_ml/forecast/hurdle.py#L67) | Inverts each lead's fitted count distribution including its zero mass. |
+| [`hurdle_samples`](../../src/falak_ml/forecast/hurdle.py#L92) | Simulates integer demand with feedback into occurrence and size. |
 | [`intermittent`](../../src/falak_ml/forecast/intermittent.py#L132) | Builds a per-period expected demand model for sparse, nonnegative sales. |
 | [`joint_neural`](../../src/falak_ml/forecast/joint_neural.py#L313) | Builds a joint model for two or more aligned series. |
 | [`joint_neural_samples`](../../src/falak_ml/forecast/joint_neural.py#L366) | Wraps a recipe or frozen model for probabilistic evaluation. |
@@ -70,7 +70,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`load_classification`](../../src/falak_ml/forecast/fitted_classification.py#L125) | Restores a classifier written by FittedClassification.save. |
 | [`load_joint_neural`](../../src/falak_ml/forecast/joint_neural.py#L388) | Restores a predictor on CPU from FittedJointNeural.save. |
 | [`load_neural`](../../src/falak_ml/forecast/neural.py#L323) | Loads a local neural checkpoint written by FittedNeural.save. |
-| [`masked_tabular`](../../src/falak_ml/forecast/masked_tabular.py#L146) | Creates a pooled direct model with randomized lead masking for run(). |
+| [`masked_tabular`](../../src/falak_ml/forecast/masked_tabular.py#L147) | Creates a pooled direct model with randomized lead masking for run(). |
 | [`mfles`](../../src/falak_ml/forecast/mfles.py#L220) | Creates a fixed MFLES specification for predict, backtest or run. |
 | [`mix_samples`](../../src/falak_ml/forecast/joint.py#L118) | Draws a mixture of whole paths, preserving each model's dependence. |
 | [`mixed_run`](../../src/falak_ml/forecast/mixed.py#L167) | Fits and scores native calendars over matching forecast spans. |

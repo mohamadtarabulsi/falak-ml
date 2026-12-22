@@ -12,6 +12,7 @@ from sklearn import ensemble
 
 from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast import learner_input
 from falak_ml.forecast.regression import _training
 
 
@@ -28,6 +29,8 @@ def _classify(
     model = base.clone(estimator)
     model.fit(design.reshape(-1, design.shape[-1]), labels)
     signs = np.asarray(model.predict(current))
+    if signs.shape == (len(current), 1):  # CatBoost returns a column.
+        signs = signs[:, 0]
     if (
         signs.shape != (len(current),)
         or signs.dtype.kind not in "iuf"
@@ -148,8 +151,6 @@ def direction_model(
         estimator = ensemble.ExtraTreesClassifier(
             n_estimators=32, random_state=0, n_jobs=1
         )
-    if not isinstance(estimator, base.BaseEstimator) or not base.is_classifier(
-        estimator
-    ):
+    if not learner_input.classifier(estimator):
         raise ValueError("Expected a scikit-learn classifier instance.")
     return _Direction(estimator, spec, calendar)
