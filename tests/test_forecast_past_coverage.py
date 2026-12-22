@@ -142,3 +142,24 @@ def test_days_on_which_a_shop_is_closed_stay_out_of_the_guess():
     result = check_forecasts(plan, orders, combine="sum")
     assert result.rows["last"].eq(3).all()
     assert len(result.rows) == len(plan)
+
+
+@pytest.mark.parametrize("way", ["last", "first"])
+def test_the_last_value_is_that_of_the_last_date(way):
+    dates = pd.date_range("2025-01-01", "2025-08-31 12:00", freq="12h")
+    stock = pd.DataFrame({"Date": dates, "Stock": np.arange(len(dates)) + 9.0})
+    months = pd.date_range("2025-04-01", periods=5, freq="MS")
+    plan = pd.DataFrame({"Month": months, "Forecast": 100.0})
+    end = stock[dates.is_month_end & (dates.hour == 12)]["Stock"]
+    begin = stock[dates.is_month_start & (dates.hour == 0)]["Stock"]
+    truth = (end if way == "last" else begin)[-5:].tolist()
+    for table in (stock, stock[::-1], stock.sample(frac=1, random_state=0)):
+        result = check_forecasts(plan, table, combine=way)
+        assert result.rows["actual"].tolist() == truth
+
+
+def test_the_last_stock_of_one_product_is_not_that_of_all():
+    stock = _days().rename(columns={"Sales": "Stock"})
+    plan = _months(_days()).groupby("Month")["Forecast"].sum().reset_index()
+    with pytest.raises(ValueError, match='split by SKU.*"last" would keep'):
+        check_forecasts(plan, stock, combine="last")

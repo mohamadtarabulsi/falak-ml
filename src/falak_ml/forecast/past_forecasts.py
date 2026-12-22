@@ -223,8 +223,7 @@ def _two_tables(frame, other, chosen, notes, combine):
     written = _past_columns.written((frame, found), (other, truth))
     table = _past_rows.read_forecasts(frame, found, notes, written)
     known = _past_rows.read_actuals(other, truth, notes, written)
-    if combine is None:
-        _past_combine.check_split(known, split)
+    _past_combine.check_split(known, split, combine)
     return table, known, found.level
 
 

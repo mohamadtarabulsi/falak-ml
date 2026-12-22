@@ -24,19 +24,27 @@ def _calendar(rows: pd.DataFrame) -> str | None:
         return None
 
 
-def check_split(known: pd.DataFrame, names: list[str]) -> None:
+def check_split(
+    known: pd.DataFrame, names: list[str], combine: str | None
+) -> None:
     """Stops if a forecast is for the total of several outcomes.
 
     Args:
         known: Outcomes with item, ds and actual.
         names: Item columns that only the outcomes have.
+        combine: How several outcomes become one, if that is known.
     """
     known = known.dropna(subset=["ds", "actual"])
-    if names and known.duplicated(["item", "ds"]).any():
-        split = " and ".join(names)
+    if not names or not known.duplicated(["item", "ds"]).any():
+        return
+    split = " and ".join(names)
+    text = f"The actuals are split by {split}, and the forecasts are not. "
+    if combine is None:
+        raise ValueError(f'{text}Pass combine="sum" to add the actuals up')
+    if combine in ("last", "first"):
         raise ValueError(
-            f"The actuals are split by {split}, and the forecasts are not. "
-            'Pass combine="sum" to add the actuals up'
+            f'{text}combine="{combine}" would keep only one of them. Add up '
+            "the actuals of each date first"
         )
 
 
@@ -113,6 +121,7 @@ def _partial(rows: pd.DataFrame, calendar) -> str:
 
 def _combined(forecasts, known, freq: str, way: str, notes) -> pd.DataFrame:
     """Reduces the outcomes of each period to one."""
+    known = known.sort_values("ds", kind="stable")
     if _frequencies.spacing(freq) >= _DAY:
         known = known.assign(ds=known["ds"].dt.normalize())
     rows = forecasts[["item", "ds"]].dropna()
