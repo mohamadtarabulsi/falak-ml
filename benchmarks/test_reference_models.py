@@ -242,6 +242,8 @@ def test_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
     assert error.value.name == "internal"
 
 
+# The target of this made-up data is a line through its schedule.
+@pytest.mark.filterwarnings("ignore:'schedule' almost repeats the target")
 def test_both_engines_forecast_across_delayed_publication() -> None:
     """Check forecasts are invariant to unreleased labels in a full run."""
     pytest.importorskip("darts")
