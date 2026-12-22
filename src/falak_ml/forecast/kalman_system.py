@@ -60,6 +60,7 @@ def _update(mean, covariance, values, design, noise):
     error = values - design @ mean
     cross = covariance @ design.T
     innovation = _symmetric(design @ cross + noise)
+    _arrays.in_range(error, innovation)
     factor = np.linalg.cholesky(innovation)
     gain = linalg.cho_solve((factor, True), cross.T).T
     whitened = linalg.solve_triangular(factor, error, lower=True)
@@ -203,6 +204,7 @@ class KalmanSystem:
                         )
                         score += density
                     means[step], covariances[step] = mean, covariance
+                _arrays.in_range(means, covariances, score)
         except (np.linalg.LinAlgError, FloatingPointError) as error:
             raise ValueError("Numerically unstable Kalman update") from error
         return KalmanTrace(self, means, covariances, float(score))
@@ -251,6 +253,7 @@ class KalmanTrace:
                         design @ covariance @ design.T
                         + self.system.observation_cov
                     )
+                _arrays.in_range(means, covariances)
         except FloatingPointError as error:
             raise ValueError("Kalman forecast exceeds float64 range") from error
         return means, covariances
@@ -293,6 +296,7 @@ class KalmanTrace:
                         state @ design.T
                         + rng.standard_normal((count, len(design))) @ noise.T
                     )
+                _arrays.in_range(result)
         except FloatingPointError as error:
             raise ValueError("Kalman paths exceed float64 range") from error
         return result

@@ -9,6 +9,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy import special
 
+from falak_ml import _arrays
 from falak_ml.forecast import _filtering_kalman
 from falak_ml.forecast import _n4sid
 from falak_ml.forecast import _regression_features as features
@@ -99,7 +100,9 @@ class N4SIDFit:
             for t, shift in enumerate(shifts):
                 means[t] += self.observation @ state
                 state = self.transition @ state + shift
-            return means, np.stack([cov for cov, _ in self._moments(horizon)])
+            covariances = np.stack([cov for cov, _ in self._moments(horizon)])
+            _arrays.in_range(means, covariances)
+        return means, covariances
 
     def covariance(self, horizon: int) -> np.ndarray:
         """Returns joint covariance with axes time, series, time, series."""
@@ -114,6 +117,7 @@ class N4SIDFit:
                     joint[future, :, t] = block
                     joint[t, :, future] = block.T
                     cross = self.transition @ cross
+            _arrays.in_range(joint)
         return joint
 
     def sample(
@@ -147,6 +151,7 @@ class N4SIDFit:
                     offsets[t] + state @ self.observation.T + noise[:, size:]
                 )
                 state = shift + state @ self.transition.T + noise[:, :size]
+            _arrays.in_range(paths)
         return paths
 
 

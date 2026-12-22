@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: SUL-1.0
 """Rules of Windows, macOS and shared disks, imitated on any system."""
 
+import contextlib
 import csv
+import dataclasses
 import errno
 import io
 import os
@@ -20,6 +22,7 @@ from falak_ml import forecast
 from falak_ml import _native
 from falak_ml import _output
 from falak_ml import tables
+from falak_ml.forecast import KalmanSystem
 from falak_ml.forecast import _encoder_archive
 from falak_ml.forecast import _ray_rounds
 from falak_ml.forecast import _remote
@@ -261,6 +264,98 @@ def test_default_forecast_models_skip_the_broken_library():
     assert not [name for name in chosen if name.startswith("lightgbm")]
     with pytest.raises(ImportError, match="installed but can't start"):
         tabular_models(2, families=["lightgbm"])
+
+
+@pytest.fixture(name="silent_products")
+def _silent_products(monkeypatch):
+    """Reports no overflow, as in matrix products on Apple silicon."""
+    with np.errstate(all="ignore"):
+        monkeypatch.setattr(
+            np, "errstate", lambda **_: contextlib.nullcontext()
+        )
+        yield
+
+
+def _kalman(transition=1.0, observation=1.0, variance=1.0):
+    """A system with one state and one series."""
+    return KalmanSystem(
+        transition=[[transition]],
+        observation=[[observation]],
+        process_cov=[[1.0]],
+        observation_cov=[[variance]],
+        initial_mean=[1.0],
+        initial_cov=[[1.0]],
+    )
+
+
+@pytest.mark.usefixtures("silent_products")
+@pytest.mark.parametrize(
+    "run, message",
+    [
+        (lambda: _kalman(1e250).filter([1, 2, 3]), "unstable"),
+        (lambda: _kalman(1.0, 1e-150, 1e-300).filter([1e200]), "unstable"),
+        (lambda: _kalman(1e250).filter([1]).predict(2), "range"),
+        (lambda: _kalman(1e250).filter([1]).sample(2), "range"),
+    ],
+)
+def test_kalman_results_never_overflow_unnoticed(run, message):
+    with pytest.raises(ValueError, match=message):
+        run()
+
+
+def test_subspace_results_never_overflow_unnoticed(request):
+    noise = np.random.default_rng(5).normal(size=200)
+    values = signal.lfilter([1], [1, -0.8], noise)
+    fit = forecast.fit_n4sid(values, order=1)
+    fit = dataclasses.replace(fit, transition=fit.transition * 1e200)
+    request.getfixturevalue("silent_products")
+    for run in (fit.predict, fit.covariance, fit.sample):
+        with pytest.raises(ValueError, match="unstable"):
+            run(6)
+
+
+@pytest.mark.usefixtures("silent_products")
+@pytest.mark.parametrize("method", ["ols", "wls_var"])
+def test_reconciled_samples_never_overflow_unnoticed(method):
+    dates = pd.date_range("2025-01-01", periods=3)
+    grid = pd.MultiIndex.from_product(
+        [dates, ["a", "b", "total"], [0, 1]],
+        names=["origin", "unique_id", "sample"],
+    )
+    rows = grid.to_frame(index=False).assign(
+        horizon=1, model="m", prediction=-1e308, reference=0.0
+    )
+    rows["ds"] = rows["origin"] + pd.Timedelta(1, "D")
+    rows["available_at"] = rows["ds"]
+    rows["actual"] = rows["unique_id"].map({"a": 1.0, "b": 2.0, "total": 3.0})
+    with pytest.raises(ValueError, match="numeric scale"):
+        forecast.reconcile_samples(rows, {"total": ["a", "b"]}, method=method)
+
+
+@pytest.mark.usefixtures("silent_products")
+@pytest.mark.parametrize(
+    "model, scale, message",
+    [
+        (forecast.vecm(lags=0), 1e200, "numerical"),
+        (
+            forecast.four_theta(normalize=False, seasonality=None),
+            1e307,
+            "range",
+        ),
+    ],
+)
+def test_forecasts_never_overflow_unnoticed(model, scale, message):
+    steps = np.random.default_rng(9).normal(size=(2, 40)).cumsum(axis=1)
+    dates = pd.date_range("2025-01-01", periods=42)
+    history = pd.concat(
+        pd.DataFrame({"unique_id": name, "ds": dates[:40], "y": scale * values})
+        for name, values in zip("ab", steps)
+    )
+    future = pd.concat(
+        pd.DataFrame({"unique_id": name, "ds": dates[40:]}) for name in "ab"
+    )
+    with pytest.raises(ValueError, match=message):
+        model(history, future, freq="D")
 
 
 class _Search:

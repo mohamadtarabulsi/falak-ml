@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 from scipy import special
 
+from falak_ml import _arrays
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
@@ -67,6 +68,7 @@ def _estimate(short, levels, changes, rank):
     coefficients = np.linalg.solve(factor, basis.T @ changes)
     residuals = changes - projected @ coefficients
     covariance = residuals.T @ residuals / len(residuals)
+    _arrays.in_range(covariance)
     correction = beta @ coefficients[:rank]
     return correction, coefficients[rank:], np.linalg.cholesky(covariance)
 

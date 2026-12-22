@@ -10,6 +10,7 @@ import numbers
 import numpy as np
 from scipy import optimize, signal
 
+from falak_ml import _arrays
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast.seasonality import check_seasonality
@@ -177,7 +178,9 @@ def _predict(
             )
             start = 0 if fitted else len(values)
             season = effects[(start + np.arange(len(base))) % len(effects)]
-            return scale * (base * season if ratios else base + season)
+            result = scale * (base * season if ratios else base + season)
+            _arrays.in_range(result)
+            return result
     except FloatingPointError as error:
         raise ValueError("FourTheta forecast exceeds numeric range") from error
 

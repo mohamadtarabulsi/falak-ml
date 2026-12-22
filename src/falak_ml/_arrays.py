@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Validates numeric inputs shared by training and monitoring."""
+"""Validates arrays shared by training, forecasting and monitoring."""
 
 import numpy as np
 from numpy import typing as npt
@@ -42,3 +42,19 @@ def numeric(
     ):
         raise ValueError(f"Conversion would round {name} to an integer")
     return result
+
+
+def in_range(*results: npt.ArrayLike) -> None:
+    """Checks results of matrix products inside a np.errstate block.
+
+    NumPy's own wheels for Apple silicon can't report an overflow in a matrix
+    product, so np.errstate(over="raise") alone would let infinity or NaN pass.
+
+    Args:
+        *results: Real arrays or numbers that depend on matrix products.
+
+    Raises:
+        FloatingPointError: A value is infinite or NaN.
+    """
+    if not all(np.isfinite(result).all() for result in results):
+        raise FloatingPointError("overflow encountered in a matrix product")

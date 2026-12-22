@@ -3,6 +3,8 @@
 
 import numpy as np
 
+from falak_ml import _arrays
+
 LEARNED = ("wls_var", "mint_cov", "mint_shrink", "mint")
 METHODS = ("ols", "wls", "wls_struct", *LEARNED)
 
@@ -138,6 +140,9 @@ def project(
 
     Returns:
         Coherent forecasts in the same axis order as points.
+
+    Raises:
+        FloatingPointError: The projection exceeds the float64 range.
     """
     if method == "wls_struct":
         variances = np.ones_like(variances)
@@ -146,7 +151,9 @@ def project(
     gain = np.linalg.solve(product @ matrix.T, product)
     discrepancy = points @ matrix.T
     if method not in LEARNED:
-        return points - discrepancy @ gain
+        result = points - discrepancy @ gain
+        _arrays.in_range(result)
+        return result
 
     order = np.argsort(releases, kind="stable")
     counts = np.searchsorted(releases[order], origins, side="left")
@@ -158,4 +165,5 @@ def project(
                 moments.add(errors[order[position]])
             gain = _gain(matrix, moments.covariance(method))
         result[index] = points[index] - discrepancy[index] @ gain
+    _arrays.in_range(result)
     return result

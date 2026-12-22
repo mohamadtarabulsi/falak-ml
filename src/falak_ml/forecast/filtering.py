@@ -180,7 +180,12 @@ def gaussian_process_filter(
         model = gaussian_process.GaussianProcessRegressor(
             kernel=kernel, alpha=noise, normalize_y=normalize_y, optimizer=None
         )
-        model.fit(times[observed], column[observed])
+        try:
+            model.fit(times[observed], column[observed])
+        except np.linalg.LinAlgError as error:
+            raise ValueError(
+                "Unstable covariance. Check the kernel or raise noise"
+            ) from error
         if count:
             mean[:, i], covariance = model.predict(times, return_cov=True)
             std[:, i] = np.sqrt(covariance.diagonal().clip(0))

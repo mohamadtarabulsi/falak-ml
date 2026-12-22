@@ -138,7 +138,8 @@ def test_gp_rejects_an_unobserved_component():
 
 @pytest.mark.parametrize(
     ("level", "samples", "error"),
-    [(-1.0, 1, "Unstable"), (np.nan, None, "Nonfinite")],
+    # Some systems notice NaN only after the solve.
+    [(-1.0, 1, "Unstable"), (np.nan, None, "Unstable|Nonfinite")],
 )
 def test_gp_rejects_invalid_posterior(level, samples, error):
     # A large noise term can hide a bad signal kernel in the training solve.
@@ -146,6 +147,13 @@ def test_gp_rejects_invalid_posterior(level, samples, error):
     with pytest.raises(ValueError, match=error):
         filtering.gaussian_process_filter(
             [3], kernel=kernel, noise=2.0, samples=samples
+        )
+
+
+def test_gp_needs_noise_for_almost_equal_times():
+    with pytest.raises(ValueError, match="raise noise"):
+        filtering.gaussian_process_filter(
+            [1, 2], coordinates=[0, 1e-12], noise=1e-300
         )
 
 
