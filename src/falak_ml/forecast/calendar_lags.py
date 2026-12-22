@@ -112,6 +112,15 @@ def seasonal_period(freq: str) -> int:
     return period if not remainder else 1
 
 
+def season(freq: str) -> int:
+    """Returns the steps in one cycle, or 1 for frequencies without one."""
+    try:
+        return seasonal_period(freq)
+    except ValueError:
+        # The panel supports more offset types than the period dictionary.
+        return 1
+
+
 def _near(middle: int, delta: int) -> range:
     return range(middle - delta, middle + delta + 1)
 
