@@ -11,6 +11,7 @@ from torch import nn
 from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_embedding
 from falak_ml.forecast import _neural_likelihood as likelihood
+from falak_ml.forecast import _neural_windows as windows
 
 
 def inputs_for(
@@ -48,6 +49,49 @@ def inputs_for(
     )
     inputs = torch.cat((past, known[:, :count]), dim=2)
     return inputs.float(), known[:, count:].float(), center, scale
+
+
+def hold_level(
+    recipe,
+    layout: tuple[int, int],
+    targets: torch.Tensor,
+    known: torch.Tensor,
+    scale: torch.Tensor,
+) -> torch.Tensor:
+    """Sets the scale to zero on dates that repeat the level of the context.
+
+    A context that never moved does not tell how large a move is, so a point
+    forecast stays there. The network decides on dates when a known input
+    leaves its only value in the context, as on the day a store opens again.
+    A context of one date cannot show a move, so its scale stays.
+    """
+    context = targets.shape[1]
+    if recipe.likelihood is not None or context == 1:
+        return scale
+    level = (targets == targets[:, -1:]).all(dim=1, keepdim=True)
+    side = known[:, :, : known.shape[2] - sum(layout) - 7 * recipe.calendar]
+    if side.shape[2]:
+        last = side[:, context - 1 : context]
+        still = (side[:, :context] == last).all(dim=1, keepdim=True)
+        moves = side[:, context : context + recipe.roll] != last
+        news = (still & moves).any(dim=2, keepdim=targets.ndim == 3)
+        level = level & ~news
+    return torch.where(level, 0.0, scale)
+
+
+def forecast_inputs(
+    recipe, network: nn.Module, targets: torch.Tensor, known: torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Normalizes one block and scales each of its point forecasts."""
+    past, future, center, scale = inputs_for(
+        targets,
+        known,
+        recipe.likelihood in windows.ORIGINAL,
+        network.layout,
+        isinstance(network, (likelihood.DeepAR, likelihood.WaveNet)),
+    )
+    scale = hold_level(recipe, network.layout, targets, known, scale)
+    return past, future, center, scale
 
 
 def loss_for(

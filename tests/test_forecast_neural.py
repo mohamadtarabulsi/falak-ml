@@ -51,6 +51,40 @@ def test_training_and_checkpoint(architecture: str, tmp_path: pathlib.Path):
         forecast.backtest(data, {"model": loaded}, horizon=1, windows=2)
 
 
+@pytest.mark.parametrize("architecture", ["gru", "nlinear", "tft"])
+@pytest.mark.parametrize("level", [0.0, 0.1, 1000.0])
+def test_a_history_that_never_moved_stays_level(architecture, level):
+    """Repeats the level of one series without changing the other."""
+    pytest.importorskip("torch")
+    data = _frame(20)
+    model = forecast.neural(architecture, context=10, block_size=3, epochs=2)
+    fitted = model.fit(data)
+    before = fitted.predict(data, horizon=5).set_index("unique_id").prediction
+    data.loc[data.unique_id == "warehouse", "y"] = level
+    after = fitted.predict(data, horizon=5).set_index("unique_id").prediction
+    assert (after["warehouse"] == level).all()
+    np.testing.assert_allclose(after["store"], before["store"], rtol=1e-6)
+
+
+def test_a_closed_store_can_open_again():
+    """The network decides from the date on which its known flag changes."""
+    pytest.importorskip("torch")
+    data = _frame(40).assign(known_at="2023-01-01")
+    day = data.groupby("unique_id").cumcount()
+    data["open"] = (day % 20 < 10).astype(float)
+    data["promo"] = (day % 3 == 0).astype(float)
+    data["y"] *= data.open
+    history, future = data[day < 40 - 5], data[day >= 40 - 5]
+    model = forecast.neural("gru", context=5, block_size=5, epochs=2)
+    fitted = model.fit(history, known=["open", "promo"])
+    future = future.drop(columns="y")
+    future["open"] = (day[future.index] >= 38).astype(float)
+    rows = fitted.predict(history, horizon=5, future=future)
+    for _, group in rows.groupby("unique_id"):
+        assert (group.prediction.iloc[:3] == 0).all()
+        assert (group.prediction.iloc[3:] != 0).all()
+
+
 @pytest.mark.parametrize("name", sorted(catalog.NEURAL_MODELS))
 def test_late_labels_and_known_features(name):
     """Bridge unpublished targets while respecting the real forecast origin."""

@@ -147,7 +147,9 @@ for name, settings in [("nlinear", {}), ("dlinear", {"kernel_size": 4})]:
 ```
 
 For each input window Falak centers each target at its last observation,
-scales it by its own spread and restores its units for forecasts.
+scales it by its own spread and restores its units for forecasts. A point
+model keeps a target without any spread in the window
+[at its level](neural.md#how-the-forecasts-work).
 Scheduled features such as promotions contribute directly at their own
 lead. Static features have a separate projection across all leads.
 `const_init=True` starts each projection with equal input weights.

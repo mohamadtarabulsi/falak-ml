@@ -19,6 +19,7 @@ from falak_ml.forecast import _neural_factory
 from falak_ml.forecast import _neural_resume
 from falak_ml.forecast import _neural_steps
 from falak_ml.forecast import _neural_windows as windows
+from falak_ml.forecast._neural_objective import hold_level
 
 
 def network(recipe, size, channels, layout=(0, 0)):
@@ -195,7 +196,8 @@ def _rollout(
             if df is not None:
                 shocks = shocks * elliptical.radial(df, generator)[..., None]
             mean = mean.cpu() + shocks
-        block = (center + scale * mean.cpu().double())[:, : recipe.roll]
+        scale = hold_level(recipe, model.layout, past, local[None], scale)
+        block = center + scale * mean.cpu().double()[:, : recipe.roll]
         if not torch.isfinite(block).all():
             raise ValueError(
                 "Nonfinite joint neural forecast. Lower learning_rate."

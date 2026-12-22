@@ -117,6 +117,17 @@ last observation in units of the context's standard deviation. Count
 models use the context mean plus one as their scale. Longer horizons feed
 completed blocks back as history. The last block may be partial.
 
+If a context has two or more values and all are equal, a point forecast
+stays there, because no past change shows how large a new one is. The network
+still forecasts the dates on which a known input leaves the only value it
+had in the context, such as the days after a closed store opens.
+
+A `likelihood` for real values still spreads the forecast there, because a quiet
+series can start to move again. It measures the spread in units of the level,
+or of one for levels below one, and learns it from contexts like this one. If
+the training data has few of them, the ranges can be as wide as the level
+itself. A longer `context` makes such contexts rarer.
+
 Choose an architecture with `forecast.neural(name, ...)` or use the same
 name in `forecast.model` and the command line's `--model` option.
 

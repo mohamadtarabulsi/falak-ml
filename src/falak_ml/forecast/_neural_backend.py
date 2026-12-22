@@ -20,7 +20,7 @@ from falak_ml.forecast import _neural_embedding
 from falak_ml.forecast import _neural_likelihood as likelihood
 from falak_ml.forecast import _neural_dropout
 from falak_ml.forecast import _neural_extensions
-from falak_ml.forecast._neural_objective import inputs_for as _inputs
+from falak_ml.forecast._neural_objective import forecast_inputs as _inputs
 from falak_ml.forecast._neural_objective import loss_for as _loss
 from falak_ml.forecast import _neural_collective
 from falak_ml.forecast import _neural_devices
@@ -247,11 +247,7 @@ def _rollout(
         offset = start + context
         stop = offset + recipe.block_size
         past, future, center, scale = _inputs(
-            result[:, start:offset],
-            known[:, start:stop],
-            original_units,
-            network.layout,
-            isinstance(network, (likelihood.DeepAR, likelihood.WaveNet)),
+            recipe, network, result[:, start:offset], known[:, start:stop]
         )
         past, future = past.to(device), future.to(device)
         past, future = _neural_embedding.embed(network, past, future)

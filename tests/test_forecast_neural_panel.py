@@ -69,13 +69,14 @@ def test_no_padding_or_future_observations_in_windows(monkeypatch):
     # pylint: disable=import-outside-toplevel,protected-access
     """Only complete windows contribute and the decoder lacks future returns."""
     from falak_ml.forecast import _neural_backend as backend
+    from falak_ml.forecast import _neural_objective
 
     original = backend._loss
     batches = []
 
     def record(context, network, targets, known, loss):
         batches.append(targets.numpy())
-        history, future, *_ = backend._inputs(
+        history, future, *_ = _neural_objective.inputs_for(
             targets[:, :context], known, False, network.layout, False
         )
         assert history[:, :, 3].eq(1).all()
@@ -83,7 +84,7 @@ def test_no_padding_or_future_observations_in_windows(monkeypatch):
         assert history[:, :, 4].gt(0).all()
         assert future[:, :, -2:].sum(dim=2).eq(1).all()
         # Autoregressive inputs use the previous observation at each step.
-        _, ahead, *_ = backend._inputs(
+        _, ahead, *_ = _neural_objective.inputs_for(
             targets[:, :context], known, False, network.layout, True
         )
         assert ahead[:, 0, 2].eq(1).all()

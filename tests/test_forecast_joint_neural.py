@@ -53,6 +53,21 @@ def test_cross_series_transfer(name):
     assert np.mean(np.abs(target.actual)) > 0.6
 
 
+@pytest.mark.parametrize("name", ["gru", "nlinear"])
+def test_a_level_target_stays_level(name):
+    """Moves of the other target leave a forecast without history of moves."""
+    data = _data()
+    flat = (data.unique_id == "target") & (data.ds > "2020-01-25")
+    data.loc[flat, "y"] = 40.0
+    recipe = joint_neural(
+        name, context=8, block_size=2, epochs=1, likelihood=None
+    )
+    rows = recipe.fit(data).predict(data, horizon=5)
+    rows = rows.set_index("unique_id").prediction
+    assert (rows["target"] == 40).all()
+    assert rows["source"].nunique() > 1
+
+
 @pytest.mark.parametrize(
     "architecture", ["gru", "tcn", "lstm", "rnn", "mlp", "dlinear", "nlinear"]
 )

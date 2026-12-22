@@ -23,9 +23,6 @@ class _Graph(nn.Module):
         self.network = copy.deepcopy(network).cpu()
         self.recipe = fitted.recipe
         self.horizon = horizon
-        self.autoregressive = isinstance(
-            self.network, (likelihood.DeepAR, likelihood.WaveNet)
-        )
 
     def _mask(self, targets, covariates):
         """Hides unreleased observations from every recursive block."""
@@ -60,11 +57,10 @@ class _Graph(nn.Module):
         for start in range(0, self.horizon, self.recipe.roll):
             stop = start + size + block
             past, future, center, scale = _inputs(
+                self.recipe,
+                self.network,
                 targets[:, -size:],
                 covariates[:, start:stop],
-                False,
-                self.network.layout,
-                self.autoregressive,
             )
             past, future = _neural_embedding.embed(self.network, past, future)
             if isinstance(self.network, likelihood.Likelihood):
