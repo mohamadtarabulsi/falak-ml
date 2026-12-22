@@ -142,7 +142,13 @@ def _end_on_signal(runs: _runs.Runs) -> None:
         signal.signal(number, signal.SIG_DFL)
         signal.raise_signal(number)
 
-    for number in (signal.SIGINT, signal.SIGTERM):
+    numbers = [signal.SIGINT, signal.SIGTERM]
+    # Sent when a terminal window is closed. Windows does not have it, and
+    # nohup turns it off to keep a server running.
+    closed = getattr(signal, "SIGHUP", None)
+    if closed and signal.getsignal(closed) != signal.SIG_IGN:
+        numbers.append(closed)
+    for number in numbers:
         signal.signal(number, end)
 
 

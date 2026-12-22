@@ -28,7 +28,7 @@ from tests import assistant_client
 
 # Windows has no such signals, so its tests leave them out.
 _KILL = getattr(signal, "SIGKILL", None)
-_ENDS = ["closed", signal.SIGTERM, _KILL] if _KILL else ["closed"]
+_ENDS = ["closed", *([signal.SIGTERM, signal.SIGHUP, _KILL] if _KILL else [])]
 
 
 @pytest.fixture(name="shop")
@@ -64,7 +64,10 @@ def _gone(process):
 
 @pytest.mark.parametrize("end", _ENDS)
 def test_nothing_is_left_when_the_server_ends(shop, end):
-    """Claude closes the pipe first and then sends signals."""
+    """Claude closes the pipe first and then sends signals.
+
+    SIGHUP comes when somebody closes the window of the terminal.
+    """
     scratch = shop.parent / "scratch"
     scratch.mkdir()
     options = assistant_client.command("--folder", shop, TMPDIR=str(scratch))
@@ -108,6 +111,25 @@ def test_nothing_is_left_when_the_server_ends(shop, end):
     if end != _KILL:
         # Windows can't delete the folder of a process that still works.
         assert not list(scratch.iterdir())
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="Windows lacks it")
+def test_nohup_keeps_the_server_after_the_window_is_closed(shop):
+    options = assistant_client.command("--folder", shop, "--http", _free_port())
+    code = "import os, signal, sys; signal.signal(1, signal.SIG_IGN); "
+    code += "os.execv(sys.executable, sys.argv[1:])"
+    with subprocess.Popen(
+        [sys.executable, "-c", code, sys.executable, *options.args],
+        env=options.env,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as server:
+        while "FALAK_ML_TOKEN" not in server.stderr.readline():
+            assert server.poll() is None
+        server.send_signal(signal.SIGHUP)
+        with pytest.raises(subprocess.TimeoutExpired):
+            server.wait(1)
+        server.terminate()
 
 
 def test_two_programs_can_use_the_same_folder_at_once(shop):
