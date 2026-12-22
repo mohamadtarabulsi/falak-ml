@@ -35,6 +35,9 @@
 - Three error messages now name the next step: text columns point to
   categorical, metric="mape" or "rmse" in boosted cross-validation points to
   series_metric, and models without names get an example of the mapping.
+- An unknown name in forecast.model now gives one short line with the closest
+  Falak call. Names from Darts, StatsForecast, MLForecast, NeuralForecast and
+  AutoGluon lead to the right one.
 
 ## 0.7.0
 

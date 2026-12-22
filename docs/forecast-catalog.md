@@ -44,6 +44,22 @@ including [custom regressors](regression.md), are listed in the
 Each historical origin gets a fresh fit. Choose multiple candidates
 on the command line by repeating `--model`.
 
+If you know a model from Darts, StatsForecast, MLForecast or AutoGluon, type
+its name there. The error shows the Falak call that comes closest.
+
+```python
+try:
+    forecast.model("ExponentialSmoothing")
+except ValueError as error:
+    print(error)
+```
+
+```text
+Unknown model 'ExponentialSmoothing'. Try forecast.model("ets", code="AAA", period=12). forecast.model_names() lists all names.
+```
+
+Put your own cycle in `period`: 12 for months in a year, 7 for days in a week.
+
 | Names | Method |
 | --- | --- |
 | `seasonal` | Repeat the last `period` observations per series. The default is 7. |

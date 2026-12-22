@@ -11,6 +11,7 @@ from sklearn import preprocessing
 from sklearn import svm
 
 from falak_ml.forecast._types import Forecaster
+from falak_ml.forecast import _model_hints
 from falak_ml.forecast import baselines
 from falak_ml.forecast import classical
 from falak_ml.forecast import state_space
@@ -157,9 +158,14 @@ def model(name: str, **kwargs: Any) -> Forecaster:
         ValueError: Unknown model or incompatible configuration.
         TypeError: Unsupported options or invalid argument types.
     """
-    if not isinstance(name, str) or name not in model_names():
-        choices = ", ".join(model_names())
-        raise ValueError(f"Unknown model {name!r}. Choose from {choices}.")
+    names = model_names()
+    if not isinstance(name, str) or name not in names:
+        call = isinstance(name, str) and _model_hints.suggest(name, names)
+        hint = f"Try {call}. " if call else ""
+        raise ValueError(
+            f"Unknown model {name!r}. {hint}"
+            "forecast.model_names() lists all names."
+        )
     if name in _NATIVE:
         return _NATIVE[name](**kwargs)
     if name in SPARSE_MODELS:
