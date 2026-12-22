@@ -132,6 +132,12 @@ def supports_weight(learner: Any) -> bool:
     )
 
 
+def _spares_inputs(learner: Any) -> bool:
+    """Returns whether a library is known to leave its training rows alone."""
+    package = type(learner).__module__.partition(".")[0]
+    return package in {"lightgbm", "xgboost", "catboost"}
+
+
 def _fit_weights(
     learner: Any, weights: _Array, *, required: bool = True
 ) -> dict[str, _Array]:
@@ -198,6 +204,7 @@ class Batch:
         if fit_kwargs:
             fit = functools.partial(fit, **fit_kwargs)
         # Some estimators center inputs in place if copy_X=False.
+        preserve = preserve and not _spares_inputs(learner)
         design = self.design.copy() if preserve else self.design
         targets = self.targets.copy() if preserve else self.targets
         if self.weights is None:

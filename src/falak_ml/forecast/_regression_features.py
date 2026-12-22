@@ -229,6 +229,22 @@ def _rolling_deviation(values: Array, width: int, deviations: Array) -> Array:
     return deviations
 
 
+def _lag_view(values: Array, lags: tuple[int, ...], width: int) -> Array | None:
+    """Returns evenly spaced lags as a view, which needs no memory.
+
+    The table repeats each target once per lag, so a copy for 30 lags takes
+    30 times the space of the history. Other lags return None.
+    """
+    steps = {after - before for before, after in zip(lags, lags[1:])} or {1}
+    if len(steps) > 1 or 0 in steps:
+        return None
+    (step,) = steps
+    windows = np.lib.stride_tricks.sliding_window_view(values, width, axis=1)
+    start = width - lags[0]
+    stop = start - step * len(lags)
+    return windows[..., start : None if stop < 0 else stop : -step]
+
+
 @dataclasses.dataclass(frozen=True)
 class Features:
     """Defines historical features, with one row per series and origin."""
@@ -247,6 +263,10 @@ class Features:
 
     def history(self, values: Array) -> Array:
         """Computes rolling features once for all historical origins."""
+        if self.lags and not (self.windows or self.ewm or self.transforms):
+            view = _lag_view(values, self.lags, self.width)
+            if view is not None:
+                return view
         frame = pd.DataFrame(values.T)
         start = self.width - 1
         trailing = []
