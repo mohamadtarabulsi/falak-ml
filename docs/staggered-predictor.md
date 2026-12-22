@@ -64,6 +64,12 @@ print(ranges.leaderboard[["issue_at", "model", "pinball"]])
 print(ranges.predict_quantiles())
 ```
 
+With automatic windows, a shop needs more rows than the forecast has steps to
+be part of a test. A newer shop gets a separate forecast and a warning. The
+pretrained model of a preset such as `best` forecasts it, or the model you name
+in `prefer`. Without one the forecast repeats its last value. In the leaderboard
+its error is empty, because nothing was tested.
+
 When new sales arrive, pass all rows to `predict_quantiles` to forecast
 again with the models that won. The shops may then end on other dates than
 before. `save` and `StaggeredQuantiles.load` keep the result in one file.

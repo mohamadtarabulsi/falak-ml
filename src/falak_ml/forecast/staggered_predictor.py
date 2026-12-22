@@ -203,6 +203,10 @@ class StaggeredPredictor:
     ) -> staggered_quantiles.StaggeredQuantiles:
         """Finds a model of ranges for each distinct final date.
 
+        Automatic windows need more rows than the forecast has steps. Series
+        with fewer get the model in prefer, a pretrained one from the preset
+        or their last value, without a test and with a warning.
+
         Args:
             data: Rows of series that may end on different dates, with future
                 known inputs as needed.
@@ -215,15 +219,17 @@ class StaggeredPredictor:
             don't change.
         """
         config = self._template._config
-        return staggered_quantiles.StaggeredQuantiles(
-            {
-                ids: self._template.fit_quantiles(rows, models, **options)
-                for ids, rows in staggered_quantiles.panels(
-                    data, config, pool=self._pool
+        searches = {}
+        for ids, rows in staggered_quantiles.panels(
+            data, config, pool=self._pool
+        ):
+            searches.update(
+                staggered_quantiles.compare(
+                    self._template, ids, rows, models, options
                 )
-            },
-            config,
-            self._pool,
+            )
+        return staggered_quantiles.StaggeredQuantiles(
+            searches, config, self._pool
         )
 
     @property

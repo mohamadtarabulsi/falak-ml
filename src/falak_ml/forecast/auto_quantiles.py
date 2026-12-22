@@ -20,6 +20,7 @@ from falak_ml.forecast import _quantile_compact, _quantile_evidence
 from falak_ml.forecast import _quantile_holdout
 from falak_ml.forecast import _quantile_series as series
 from falak_ml.forecast import _objective as objectives, _preferred
+from falak_ml.forecast import _untested_quantiles
 from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.stack import Stack
@@ -282,9 +283,15 @@ def compete(
     objective: objectives.Objective | None = None,
     rules: Any = None,
     **schedule: Any,
-) -> AutoQuantiles:
-    """Runs both distribution entry points with the requested ranking rule."""
+) -> Any:
+    """Runs both distribution entry points with the requested ranking rule.
+
+    Returns:
+        An AutoQuantiles, or an Untested forecast if the windows are SKIP.
+    """
     source = series.read(data, rules)
+    if schedule["windows"] is _untested_quantiles.SKIP:
+        return _untested_quantiles.fit(source, models, preset, schedule)
     levels, options, policy = plans.resolve(
         source.frame, schedule, calibration_windows if point_models else 0
     )

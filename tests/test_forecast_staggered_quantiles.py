@@ -190,3 +190,86 @@ def test_series_without_values_are_named():
     data.loc[data["unique_id"].eq("b"), "y"] = np.nan
     with pytest.raises(ValueError, match="No values for b"):
         _fit(data)
+
+
+def _young(data, *sizes):
+    """Adds shops that opened a few days before the last value of shop a."""
+    parts = [data]
+    for number, size in enumerate(sizes):
+        dates = pd.date_range(end="2025-03-01", periods=size)
+        parts.append(
+            pd.DataFrame(
+                {
+                    "unique_id": f"new {number}",
+                    "ds": dates,
+                    "y": 10.0 + np.arange(size) % 2,
+                }
+            )
+        )
+    return pd.concat(parts, ignore_index=True)
+
+
+def _automatic(data, **options):
+    plan = forecast.StaggeredPredictor(forecast.Predictor(3, freq="D"))
+    return plan.fit_quantiles(data, _models(), quantiles=_LEVELS, **options)
+
+
+def test_series_too_short_for_a_test_do_not_stop_the_others():
+    data = _data()
+    alone = _automatic(data).predict_quantiles()
+    with pytest.warns(UserWarning, match="new 0, new 1: too few rows"):
+        result = _automatic(_young(data, 2, 3))
+    rows = result.predict_quantiles()
+    assert _starts(rows) == _first(_young(data, 2, 3))
+    old = rows["unique_id"].isin(data["unique_id"])
+    pd.testing.assert_frame_equal(rows[old].reset_index(drop=True), alone)
+    middle = rows.loc[~old & rows["quantile"].eq(0.5)]
+    last = {"new 0": 11.0, "new 1": 10.0}
+    assert middle["prediction"].eq(middle["unique_id"].map(last)).all()
+    board = result.leaderboard.set_index("model")
+    assert np.isnan(board.loc["last_value", "pinball"])
+    assert board.loc["last_value", "n"] == 0
+
+
+def test_short_series_use_the_preferred_model():
+    data = _young(_data(), 3)
+    with pytest.warns(UserWarning, match="usual forecasts them"):
+        result = _automatic(data, prefer="usual")
+    assert "last_value" not in set(result.leaderboard["model"])
+    with pytest.raises(ValueError, match="Unknown .*model 'other'"):
+        result.predict_quantiles(model="other")
+
+
+def test_short_series_can_be_forecast_again_later(tmp_path):
+    data = _young(_data(), 3)
+    with pytest.warns(UserWarning, match="new 0"):
+        result = _automatic(data)
+    result.save(tmp_path / "ranges")
+    restored = forecast.StaggeredQuantiles.load(
+        tmp_path / "ranges", trusted=True
+    )
+    newer = pd.DataFrame(
+        {
+            "unique_id": "new 0",
+            "ds": pd.date_range("2025-03-02", periods=2),
+            "y": 30.0,
+        }
+    )
+    rows = pd.concat([data, newer], ignore_index=True)
+    again = restored.predict_quantiles(rows)
+    assert _starts(again) == _first(rows)
+    middle = again.loc[again["quantile"].eq(0.5)].set_index("unique_id")
+    assert middle.loc["new 0", "prediction"].eq(30.0).all()
+
+
+def test_chosen_windows_still_refuse_short_series():
+    with pytest.raises(ValueError):
+        _fit(_young(_data(), 3))
+
+
+def test_automatic_windows_name_the_short_series():
+    data = _young(_data().query("unique_id in ['a', 'b']"), 3)
+    with pytest.raises(ValueError, match="new 0 has 3 rows.*min_history"):
+        forecast.Predictor(3, freq="D").fit_quantiles(
+            data, _models(), quantiles=_LEVELS
+        )

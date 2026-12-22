@@ -53,7 +53,11 @@ def available(prefix, horizon, spacing, reserve=0):
             remaining -= reserve * spacing
             if remaining >= 0:
                 return min(limit, 1 + remaining // spacing)
-    raise ValueError("Insufficient released history for automatic windows")
+    raise ValueError(
+        "Insufficient released history for automatic windows. "
+        f"{series.size().idxmin()} has {minimum} rows, and a forecast has "
+        f"{horizon} steps. Set min_history to keep short series out of tests"
+    )
 
 
 def default_windows(windows, preset):

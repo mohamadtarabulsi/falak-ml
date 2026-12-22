@@ -3,10 +3,12 @@
 
 from collections import abc
 import dataclasses
+import warnings
 
 import pandas as pd
 
 from falak_ml.forecast import _saved
+from falak_ml.forecast import _untested_quantiles as untested
 from falak_ml.forecast.auto_quantiles import AutoQuantiles
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import _series_ids, _timestamps
@@ -82,16 +84,59 @@ def panels(
         yield targets, part if config.known else part.loc[~ahead]
 
 
+def _short(targets, rows, horizon):
+    """Finds the series without a row before a forecast of past dates."""
+    sizes = rows.loc[rows["y"].notna()].groupby("unique_id").size()
+    return [name for name in targets if sizes[name] <= horizon]
+
+
+def _apart(searches):
+    """Collects the series that were too short for a test."""
+    return {
+        name
+        for ids, search in searches.items()
+        if isinstance(search, untested.Untested)
+        for name in ids
+    }
+
+
+def compare(predictor, targets, rows, models, options) -> abc.Iterator[tuple]:
+    """Tests the models on past dates of the series that are long enough.
+
+    Yields:
+        Series names and their search. Series with too few rows for one past
+        forecast come separately, with a model that was not tested.
+    """
+    short = []
+    if options.get("windows", "auto") == "auto":
+        # pylint: disable-next=protected-access
+        short = _short(targets, rows, predictor._config.horizon)
+    mask = rows["unique_id"].isin(short)
+    long = tuple(name for name in targets if name not in short)
+    if long:
+        yield long, predictor.fit_quantiles(rows[~mask], models, **options)
+    if short:
+        options = dict(options, windows=untested.SKIP)
+        result = predictor.fit_quantiles(rows[mask], models, **options)
+        names = ", ".join(map(str, short[:3]))
+        warnings.warn(
+            f"{names}: too few rows to test a model "
+            f"on past dates. {result.model} forecasts them without a test",
+            stacklevel=4,
+        )
+        yield tuple(short), result
+
+
 @dataclasses.dataclass(frozen=True, eq=False)
 class StaggeredQuantiles(_saved.Saved):
     """Ranges of a StaggeredPredictor, one search for each last date.
 
     Attributes:
         searches: The finished search of each group of series that end on the
-            same date.
+            same date. Series that are too short for a test are apart.
     """
 
-    searches: dict[tuple[str, ...], AutoQuantiles]
+    searches: dict[tuple[str, ...], AutoQuantiles | untested.Untested]
     _config: object = dataclasses.field(repr=False)
     _pool: bool = dataclasses.field(repr=False)
 
@@ -134,6 +179,7 @@ class StaggeredQuantiles(_saved.Saved):
     def _again(self, data, model):
         """Trains the chosen models on newer rows."""
         known = {name for ids in self.searches for name in ids}
+        short = _apart(self.searches)
         for targets, rows in panels(data, self._config, pool=self._pool):
             new = sorted(set(targets) - known)
             if new:
@@ -141,7 +187,9 @@ class StaggeredQuantiles(_saved.Saved):
                 raise ValueError(
                     f"No search has seen {names}. Call fit_quantiles again"
                 )
+            mask = rows["unique_id"].isin(short)
             for ids, search in self.searches.items():
                 common = set(ids).intersection(targets)
                 if common:
-                    yield common, search.predict_quantiles(rows, model=model)
+                    part = rows[mask if common <= short else ~mask]
+                    yield common, search.predict_quantiles(part, model=model)

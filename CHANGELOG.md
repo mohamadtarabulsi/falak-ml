@@ -1,5 +1,12 @@
 # Release notes
 
+## Unreleased
+
+- `StaggeredPredictor.fit_quantiles` no longer stops when one series has too few
+  rows for a test. That series gets [a forecast without a
+  test](docs/staggered-predictor.md) and a warning. The error of
+  `Predictor.fit_quantiles` now names the short series and `min_history`.
+
 ## 0.7.0
 
 ### New
