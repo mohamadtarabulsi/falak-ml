@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _neural_categories as compact
+from falak_ml.forecast import _neural_history
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _input_scales as input_scales
@@ -201,8 +202,8 @@ def neural(
     origin = fields.cutoff
     fields = compact.encoding(fields, recipe.static_embeddings)
     _cutoff(history, fields, origin)
-    if recipe.validation_windows and latest["ds"].nunique() > 1:
-        raise ValueError("Internal validation requires common end dates")
+    if recipe.validation_windows:
+        _neural_history.check_ends(history)
 
     def train_network():
         grid = _training_grid(history, fields, recipe.calendar, sample_weight)

@@ -84,3 +84,15 @@ def trainable(
     frame = frame[~frame["unique_id"].isin(short.index)].copy()
     levels = _ragged.vocabulary(frame, [key for key, _ in schema.vocabulary])
     return frame, dataclasses.replace(schema, vocabulary=levels)
+
+
+def check_ends(frame: pd.DataFrame) -> None:
+    """Requires one last date, so that no fold sees another's future."""
+    ends = frame.groupby("unique_id")["ds"].max()
+    if ends.nunique() > 1:
+        raise ValueError(
+            f"Validation needs common end dates. {ends.idxmin()} ends at "
+            f"{ends.min()} and {ends.idxmax()} at {ends.max()}. Fit on the "
+            f"rows up to {ends.min()} of every series, or leave out those "
+            "that end early. Then predict from the full history"
+        )

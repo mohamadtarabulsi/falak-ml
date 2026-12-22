@@ -26,9 +26,13 @@ def _split(train, holdout, recipe, schema):
         raise ValueError(
             "validation_data must contain the same IDs as training"
         )
-    if first.nunique() != 1 or not (groups["ds"].min() == first).all():
+    _neural_history.check_ends(train)
+    starts = groups["ds"].min()
+    if not (starts == first).all():
+        key = starts.index[starts != first][0]
         raise ValueError(
-            "validation_data must immediately follow a common training end"
+            "validation_data must immediately follow a common training end. "
+            f"{key} starts at {starts[key]} instead of {first[key]}"
         )
     size = (
         recipe.output_chunk_shift

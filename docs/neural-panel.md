@@ -90,10 +90,11 @@ For regular panels, see [mixed inputs at rolling origins](joint-neural.md#compar
 Supply the fitted model's feature groups to `run`, `backtest`, `predict`
 or `probabilistic`.
 
-For internal validation with `validation_windows > 0`, truncate the
-training series to a common end first. This keeps the validation boundary
-aligned across series so later labels cannot enter another series'
-training windows. Use the full available history for prediction.
+For internal validation with `validation_windows > 0`, cut the training
+series at the earliest last date of any series first, or leave out series
+that ended long ago. This keeps the validation boundary aligned across
+series so later labels cannot enter another series' training windows. Use
+the full available history for prediction.
 
 ## Learn compact representations for many stores
 

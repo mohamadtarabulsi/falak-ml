@@ -125,3 +125,30 @@ def test_no_series_with_a_training_window():
     )
     with pytest.raises(ValueError, match=message):
         _recipe(output_chunk_shift=1).fit(data)
+
+
+def test_validation_with_different_ends_says_how_to_continue():
+    """The advice in the message works as written."""
+    data = _long(_panel())
+    data = data[(data["unique_id"] == "a") | (data["ds"] < "2024-01-18")]
+    recipe = _recipe(validation_windows=1)
+    with pytest.raises(ValueError) as error:
+        recipe.fit(data)
+    message = str(error.value)
+    assert "b ends at 2024-01-17" in message
+    assert "a at 2024-01-20" in message
+    assert "rows up to 2024-01-17" in message
+    assert "leave out those that end early" in message
+    model = recipe.fit(data[data["ds"] <= "2024-01-17"])
+    result = model.predict(data, horizon=2)
+    assert result["ds"].min() == pd.Timestamp("2024-01-21")
+    with pytest.raises(ValueError, match="b ends at 2024-01-17"):
+        forecast.predict_staggered(data, recipe, horizon=2)
+
+
+def test_separate_validation_rows_start_the_next_day():
+    """The message names the series and both dates."""
+    data = _long(_panel())
+    tables = [data[data["ds"] < "2024-01-18"], data[data["ds"] > "2024-01-18"]]
+    with pytest.raises(ValueError, match="a starts at 2024-01-19.* 2024-01-18"):
+        _recipe(validation_windows=1).fit(tables[0], validation_data=tables[1])

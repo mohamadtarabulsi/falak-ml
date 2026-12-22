@@ -176,12 +176,12 @@ def training(
             source, freq, known, static, categorical, past
         )
         origin = frame["origin"].max()
-        if recipe.validation_windows and ends["max"].nunique() > 1:
-            raise ValueError("Internal validation requires common end dates")
     frame = _neural_history.released(frame, origin)
     frame, schema = _neural_history.trainable(
         frame, schema, ends.index, recipe, recipe.validation_windows
     )
+    if recipe.validation_windows:
+        _neural_history.check_ends(frame)
     signature = freq
     if not plain:
         schema = fitted_fields or schema
