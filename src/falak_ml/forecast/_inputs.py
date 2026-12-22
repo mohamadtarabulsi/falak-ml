@@ -22,6 +22,7 @@ from falak_ml.forecast.dtw import itakura_window
 from falak_ml.forecast.encoders import FittedEncoder, SequentialEncoder
 from falak_ml.forecast.events import holiday_features, event_features
 from falak_ml.forecast.exogenous import transform_exog
+from falak_ml.forecast.feature_check import check_features
 from falak_ml.forecast.filtering import FilterResult, fit_kalman_noise
 from falak_ml.forecast.filtering import gaussian_process_filter
 from falak_ml.forecast.filtering import kalman_filter
@@ -73,6 +74,7 @@ __all__ = [
     "aggregate",
     "auto_seasonal",
     "calendar_lags",
+    "check_features",
     "check_seasonality",
     "clean_data",
     "component_math",

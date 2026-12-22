@@ -11,7 +11,8 @@ from falak_ml.forecast._inputs import SequentialEncoder, SeriesEncoder
 from falak_ml.forecast._inputs import StaticEncoder, StepIndex
 from falak_ml.forecast._inputs import TimeFeatures, WindowTransform
 from falak_ml.forecast._inputs import aggregate, auto_seasonal
-from falak_ml.forecast._inputs import calendar_lags, check_seasonality
+from falak_ml.forecast._inputs import calendar_lags, check_features
+from falak_ml.forecast._inputs import check_seasonality
 from falak_ml.forecast._inputs import component_math, covariate_regression
 from falak_ml.forecast._inputs import date_scores, difference_orders, dtw
 from falak_ml.forecast._inputs import dtw_distance, event_features

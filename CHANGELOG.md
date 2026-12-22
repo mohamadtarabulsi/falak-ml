@@ -134,6 +134,9 @@
   calendar, such as 12 for months and 24 for hours, instead of always 7.
 - `scale_inputs` also works in `run`, `backtest`, `regression_backtest`,
   `fit_regression`, `fit_delayed`, staggered and quantile models.
+- [Test your own features for later data](docs/input-leaks.md) with
+  `forecast.check_features`. It changes the future, computes the features again
+  and lists each one that moved.
 
 ## 0.6.0
 

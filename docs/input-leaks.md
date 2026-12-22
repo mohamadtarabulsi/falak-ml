@@ -80,5 +80,58 @@ combined targets, and needs 20 rows per series. It can miss a leak spread over s
 curved relationship or a value revised after the date you recorded. An empty
 result is a good sign and not a proof.
 
+## Check features you build yourself
+
+`check_features` takes the function that builds your features. It replaces
+every value after a cutoff date, runs the function again and lists features
+whose earlier rows moved, because those rows have used later data.
+
+```python
+import numpy as np
+import pandas as pd
+
+from falak_ml import forecast
+
+rng = np.random.default_rng(3)
+sales = pd.DataFrame({
+    "ds": pd.date_range("2025-01-01", periods=120),
+    "y": rng.poisson(20, size=120),
+})
+
+
+def build(frame):
+    y = frame["y"]
+    return pd.DataFrame({
+        "last_week": y.shift(7),
+        "week_mean": y.rolling(7).mean(),
+        "smooth": y.rolling(7, center=True).mean(),
+        "share": y.shift(1) / y.max(),
+    })
+
+
+print(forecast.check_features(build, sales).to_string(index=False))
+```
+
+```text
+  feature  periods_ahead  rows unique_id         ds
+    share            113   113    series 2025-01-02
+   smooth              3    20    series 2025-02-15
+week_mean              0     5    series 2025-02-17
+```
+
+`last_week` passes. `share` divides by the largest value of the whole table,
+so it looks up to 113 days ahead. `smooth` is centered and uses the next 3
+days. `week_mean` contains the sales of its own date, shown as 0. To fix the
+last two, shift the sales first: `y.shift(1).rolling(7).mean()`.
+
+`unique_id` and `ds` name one affected row, and `rows` counts those that were
+seen. Return the features with the same index as the data, or with their `ds`
+and `unique_id` columns. List inputs that are known in advance, such as planned
+prices, in `known=["price"]`, since features may use their later values.
+
+The check tries five cutoffs and runs your function 12 times, so use a small
+table. It can miss a leak that shows on other dates only. A column that was
+already wrong in your data also passes, which is what `check_inputs` is for.
+
 For labeled rows without a forecast calendar, use the
 [feature scan](leakage.md).
