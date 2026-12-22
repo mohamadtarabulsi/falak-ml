@@ -10,6 +10,7 @@ from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _predictor_plan as plan
 from falak_ml.forecast import _predictor_stages as layers
+from falak_ml.forecast import _preferred
 
 
 def promotions(ranking, families, variants):
@@ -36,6 +37,16 @@ def _with_blend(rows, counts):
     return pd.concat([rows, blend], ignore_index=True)
 
 
+def _votes(rows, size, objective, preset):
+    """Fits the blend, keeping the leading model of a preset if in doubt."""
+    counts = layers.select(rows, size, objective, None)[1]
+    favorite = _preferred.settle(None, set(rows["model"]), preset)
+    blending = _preferred.Blending(
+        layers.select, fitting.combine, objective, size
+    )
+    return _preferred.votes(rows, counts, favorite, blending)
+
+
 def deploy(
     config,
     history,
@@ -46,6 +57,7 @@ def deploy(
     calibration_windows,
     validation_refit,
     ensemble_size,
+    preset,
     on_error,
     time_limit,
     budget,
@@ -115,12 +127,8 @@ def deploy(
             f"No portfolio member completed fitting. Failures {failures}"
         )
 
-    rows, counts, records = layers.select(
-        pd.concat(validation, ignore_index=True),
-        ensemble_size,
-        config.objective,
-        None,
-    )
+    rows = pd.concat(validation, ignore_index=True)
+    counts, choice = _votes(rows, ensemble_size, config.objective, preset)
     evidence = _with_blend(rows, counts)
     held = None
     if calibration:
@@ -140,5 +148,5 @@ def deploy(
         held,
         timings=timings,
         failures=failures,
-        stages=records,
+        choice=choice,
     )

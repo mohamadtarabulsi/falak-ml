@@ -12,6 +12,7 @@ from falak_ml.forecast import _objective
 from falak_ml.forecast import _predictor_fit
 from falak_ml.forecast import _predictor_stages
 from falak_ml.forecast import _preferred
+from falak_ml.forecast import _pretrained_presets
 
 _LEVELS = (0.1, 0.5, 0.9)
 
@@ -134,6 +135,31 @@ def test_luck_rarely_replaces_the_preferred_model():
         switches += kept != {"steady": 1}
     assert switches <= 4
     assert abs(np.mean(gains)) < 0.1
+
+
+@pytest.mark.parametrize("windows, kept", [(2, True), (3, False)])
+def test_portfolio_keeps_the_published_model(
+    monkeypatch, tmp_path, windows, kept
+):
+    """Naive has no error here, but two dates are too few to say so."""
+    monkeypatch.setattr(
+        _pretrained_presets, "model", lambda *_, **__: _constant(12.0)
+    )
+    result = forecast.tune_portfolio(
+        _rows(),
+        forecast.Predictor(1),
+        preset="pretrained_fast",
+        ensemble_windows=windows,
+        validation_refit=True,
+    )
+    tuned = result.predictor
+    assert result.family_order == ("naive", "seasonal", "chronos")
+    assert tuned.predict()["prediction"].eq(12.0).all() == kept
+    assert tuned.choice.preferred == "chronos" and tuned.choice.dates == windows
+    path = tmp_path / "portfolio.falak"
+    result.save(path)
+    again = forecast.PortfolioResult.load(path, trusted=True).predictor
+    assert again.choice == tuned.choice and again.weights == tuned.weights
 
 
 def test_your_own_weights(tmp_path):

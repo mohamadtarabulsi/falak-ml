@@ -139,6 +139,8 @@
   and lists each one that moved.
 - `leaderboard(brief=True)` shows which models are tied with the best one and
   how far off the total is.
+- `tune_portfolio` keeps the published model of a pretrained preset unless the
+  blend is clearly better, like `Predictor.fit`.
 
 ## 0.6.0
 

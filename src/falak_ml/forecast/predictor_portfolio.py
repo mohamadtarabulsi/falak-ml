@@ -133,6 +133,8 @@ def tune_portfolio(
             Defaults to Ridge and Extra Trees using NumPy sampling.
         preset: Use a Predictor preset in place of families. Evaluate each
             eligible recipe once, then tune pooled regressors round-robin.
+            A pretrained preset keeps its published model unless the blend
+            beats it with 90% confidence.
         exclude: Names to omit from the preset before allocating trials.
         trials: Total trial budget. Allow at least one per eligible family.
             Presets without pooled regressors finish after one pass.
@@ -287,6 +289,7 @@ def tune_portfolio(
         calibration_windows,
         blend_refit,
         ensemble_size,
+        preset,
         on_error,
         time_limit,
         budget,

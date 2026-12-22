@@ -104,6 +104,11 @@ The default validation schedule for `best_quality` and `best` refits every round
 square root of the number of origins, calculated separately for the search
 and the blend. Set `validation_refit=True` to retrain at every origin.
 
+A pretrained preset keeps its published model unless the blend beats it with
+90% confidence on at least three `ensemble_windows`, as in
+[`Predictor.fit`](predictor.md#read-why-a-mix-was-chosen-or-set-your-own).
+`print(result.predictor.choice)` gives the reason.
+
 ## Choose validation windows from released history
 
 Set `windows="auto"` to reserve the blend and calibration dates first.
