@@ -12,6 +12,9 @@ from falak_ml import forecast
 from falak_ml.forecast import _prophet_draws
 from falak_ml.forecast import classical
 
+# Prophet 1.6 calls pandas with an argument that pandas 3.1 deprecates.
+pytestmark = pytest.mark.filterwarnings("ignore:The inplace keyword")
+
 
 def _data():
     """Make two series with the same regressors on a shuffled date grid."""

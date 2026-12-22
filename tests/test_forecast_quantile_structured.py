@@ -122,6 +122,8 @@ def test_prophet_calendar_round_trip():
     assert signature == ("sample", tuple(range(12)))
 
 
+# Prophet 1.6 calls pandas with an argument that pandas 3.1 deprecates.
+@pytest.mark.filterwarnings("ignore:The inplace keyword")
 def test_prophet_prediction_round_trip(tmp_path, monkeypatch):
     """Exercise calendar fits with unequal starts if Prophet is installed."""
     pytest.importorskip("prophet")

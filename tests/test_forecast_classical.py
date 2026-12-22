@@ -57,6 +57,8 @@ def test_original_bats(family):
         np.testing.assert_allclose(actual.prediction, expected, atol=1e-8)
 
 
+# Prophet 1.6 calls pandas with an argument that pandas 3.1 deprecates.
+@pytest.mark.filterwarnings("ignore:The inplace keyword")
 def test_original_prophet():
     """Use a known driver, holidays and a custom period in both fits."""
     provider = pytest.importorskip("prophet")
@@ -84,6 +86,8 @@ def test_original_prophet():
         np.testing.assert_allclose(actual.prediction, expected.yhat, atol=1e-8)
 
 
+# Prophet 1.6 calls pandas with an argument that pandas 3.1 deprecates.
+@pytest.mark.filterwarnings("ignore:The inplace keyword")
 def test_logistic_capacity():
     """Ensure future capacities go to the logistic trend, not a regressor."""
     pytest.importorskip("prophet")

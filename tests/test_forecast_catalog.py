@@ -78,6 +78,8 @@ def test_discovery_is_lazy(monkeypatch: pytest.MonkeyPatch) -> None:
         )
     ),
 )
+# Prophet 1.6 calls pandas with an argument that pandas 3.1 deprecates.
+@pytest.mark.filterwarnings("ignore:The inplace keyword")
 def test_forecast(name: str) -> None:
     """Fit each CPU candidate and check dates, ID alignment and scale.
 

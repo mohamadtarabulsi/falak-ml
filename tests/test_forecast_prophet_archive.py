@@ -10,6 +10,9 @@ import pytest
 from falak_ml import forecast
 from falak_ml.forecast import _local_recipes as recipes
 
+# Prophet 1.6 calls pandas with an argument that pandas 3.1 deprecates.
+pytestmark = pytest.mark.filterwarnings("ignore:The inplace keyword")
+
 
 def _calendar():
     return pd.DataFrame(
