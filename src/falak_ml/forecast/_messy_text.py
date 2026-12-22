@@ -260,6 +260,13 @@ def day_first(values: pd.Series) -> bool:
     return day < month
 
 
+def near(stamps: pd.Series) -> pd.Series:
+    """Leaves out years such as 1067, which only pandas 3 can hold."""
+    zone = stamps.dt.tz
+    first, last = pd.Timestamp("1678", tz=zone), pd.Timestamp("2262", tz=zone)
+    return stamps.where(stamps.between(first, last, inclusive="left"))
+
+
 def _formats(text: pd.Series) -> list[pd.Series]:
     """Reads every entry with each format that fits the most of them."""
     sample = text.iloc[:50]
@@ -269,7 +276,7 @@ def _formats(text: pd.Series) -> list[pd.Series]:
         fits[day + time] = stamps.count()
     most = max(1, *fits.values())
     return [
-        pd.to_datetime(text, format=form, errors="coerce")
+        near(pd.to_datetime(text, format=form, errors="coerce"))
         for form, count in fits.items()
         if count == most
     ]

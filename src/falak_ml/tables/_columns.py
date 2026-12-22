@@ -160,6 +160,7 @@ def read_dates(values: pd.Series, day_first: bool | None = None) -> pd.Series:
             dayfirst=day_first,
             utc=True,
         )
+        dates = _messy_text.near(dates)
     if dates.dt.tz is not None:
         dates = dates.dt.tz_convert("UTC").dt.tz_localize(None)
     return dates

@@ -15,6 +15,7 @@ from falak_ml import forecast
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _ragged
+from falak_ml.tables import _columns
 
 _DAYS = pd.date_range("2024-01-01", periods=4, unit="ns")
 
@@ -81,3 +82,9 @@ def test_dates_get_one_type_wherever_they_come_from():
         dates, note = _messy_text.dates(days.astype(kind))
         assert (dates.dtype, note) == (days.dtype, None)
         assert dates.equals(days)
+
+
+def test_years_that_only_pandas_3_can_hold_are_no_dates():
+    """Postal codes such as 01067 would become dates in the year 1067."""
+    codes = pd.Series(["01067", "01069", "0205-03-01", "2025-03-01"])
+    assert _columns.read_dates(codes).isna().tolist() == [True] * 3 + [False]

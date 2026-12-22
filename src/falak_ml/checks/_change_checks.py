@@ -12,6 +12,7 @@ import pandas as pd
 from falak_ml.checks import _case
 from falak_ml.checks import _outputs
 from falak_ml.checks import _registry
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast._past_words import amount, listed, plural
 
 _ALONE = 10
@@ -330,7 +331,7 @@ def _dated(values: pd.Series) -> bool:
         return True
     given = values.dropna()
     dates = pd.to_datetime(given, errors="coerce", format="mixed", utc=True)
-    return len(given) > 0 and dates.notna().mean() > 0.5
+    return len(given) > 0 and _messy_text.near(dates).notna().mean() > 0.5
 
 
 def _seconds(ask: abc.Callable, frame: pd.DataFrame, times: int) -> float:

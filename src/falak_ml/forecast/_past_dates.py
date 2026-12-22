@@ -73,6 +73,7 @@ def _joined(frame: pd.DataFrame, units: dict[str, str]) -> pd.Series:
     if "quarter" in parts:
         parts["month"] = 3 * parts.pop("quarter") - 2
     stamps = pd.to_datetime({"day": 1, **parts}, errors="coerce")
+    stamps = _messy_text.near(stamps)
     if stamps.isna().any():
         row = stamps.index[stamps.isna()][0]
         held = listed(frame.loc[row, list(units.values())])
