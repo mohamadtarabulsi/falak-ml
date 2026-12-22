@@ -12,6 +12,7 @@ venv/
 htmlcov/
 build/
 dist/
+/site/
 .DS_Store
 
 # Keep local datasets, saved models and reports out of commits.

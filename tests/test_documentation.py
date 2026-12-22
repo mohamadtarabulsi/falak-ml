@@ -82,3 +82,25 @@ def test_installation_extras() -> None:
         ):
             missing = set(match[1].split(",")).difference(extras)
             assert not missing, f"{page.name} lists unknown extras {missing}"
+    guide = (_ROOT / "docs" / "install.md").read_text(encoding="utf-8")
+    table = guide.partition("## Choose extras")[2]
+    for extra in set(extras).difference(("audit", "test", "train")):
+        assert f"`{extra}`" in table, f"install.md doesn't mention {extra}"
+
+
+def test_install_guide_is_what_runs_on_windows_and_macos() -> None:
+    """The commands a beginner copies are the ones the weekly run tries."""
+    guide = (_ROOT / "docs" / "install.md").read_text(encoding="utf-8")
+    workflow = _ROOT / ".github" / "workflows" / "platforms.yml"
+    steps = workflow.read_text(encoding="utf-8")
+    for command in (
+        'uv tool install --python 3.14 "falak-ml[forecast,excel]"',
+        "uv tool update-shell",
+        'falak-ml auto daily.csv --horizon "1 week"',
+    ):
+        assert command in guide
+        command = command.replace("falak-ml[", ".[")
+        assert f"run: {command}\n" in steps
+    example = _ROOT / "examples" / "first_forecast.py"
+    code = guide.partition("```python\n")[2].partition("```")[0]
+    assert example.read_text(encoding="utf-8").endswith(f'"""\n\n{code}')

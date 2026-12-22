@@ -6,14 +6,12 @@ compares models on past dates, mixes the best and explains the result.
 
 ## Install it
 
-You need [Python 3.11 or later](https://www.python.org/downloads/). Type this
-in a terminal:
+New to Python? [Follow the steps for Windows, macOS or Linux](install.md). If you
+already use Python 3.11 to 3.14, type this in a terminal:
 
 ```sh
-python -m pip install 'falak-ml[forecast]'
+python -m pip install "falak-ml[forecast,excel]"
 ```
-
-For Excel files, install `'falak-ml[forecast,excel]'`.
 
 ## Get a table
 

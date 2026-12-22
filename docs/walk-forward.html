@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Move a slider to see which rows a walk-forward split trains on, tests on and leaves out when outcomes arrive late.">
+  <title>Walk-forward splits - Falak ML</title>
+  <link rel="icon" href="logo.svg">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --ink: light-dark(#10312e, #e4efeb);
+      --muted: light-dark(#526663, #a9bdb7);
+      --green: light-dark(#006d58, #5fd0ae);
+      --page: light-dark(#fff, #0b0c0e);
+      --mint: #74dfbd;
+      --amber: #ffc77b;
+      --blue: #a5c0ff;
+      --mono: ui-monospace, "Cascadia Code", "Liberation Mono", monospace;
+      font: 100%/1.55 system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--page);
+    }
+    * {box-sizing: border-box}
+    body, p, h1, h2 {margin: 0}
+    a {color: var(--green); text-underline-offset: .2em}
+    button {font: inherit; color: inherit; border: none; background: transparent; cursor: pointer; padding: 0}
+    :focus-visible {outline: 3px solid #348eea; outline-offset: 4px}
+    .wrap {width: min(44rem, 91%); margin-inline: auto; padding-block: 1.5rem 3rem}
+    .brand {display: inline-flex; align-items: center; gap: .6rem; font-weight: 700; color: inherit; text-decoration: none}
+    .brand img {width: 2rem}
+    h1 {font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.15; letter-spacing: -.02em; margin: 2rem 0 .75rem}
+    .intro, .next {color: var(--muted)}
+    .next {margin-top: 1.5rem}
+    .panel {
+      background: #112f2d;
+      color: #f7fffb;
+      margin-top: 1.75rem;
+      padding: clamp(1.1rem, 3vw, 2rem);
+      border-radius: 1rem;
+    }
+    .panel h2 {font-size: 1.15rem; font-weight: 600}
+    .legend {display: flex; flex-wrap: wrap; align-items: center; margin: .9rem 0 1.2rem; gap: .5rem 1.15rem; font-size: .8rem; color: #d2e3df}
+    .legend span {display: inline-flex; align-items: center; gap: .4rem}
+    .legend i {width: .68rem; height: .68rem; border-radius: 2px}
+    .train {background: var(--mint)}
+    .test {background: var(--blue)}
+    .purge {background: repeating-linear-gradient(135deg, var(--amber) 0 4px, #bd8341 4px 6px)}
+    .fold, .axis {
+      display: grid;
+      grid-template-columns: 4.25rem 1fr;
+      align-items: center;
+      width: 100%;
+      text-align: left;
+      font: .8rem/1 var(--mono);
+    }
+    .fold {color: #bfd6cf; min-height: 2.4rem}
+    .fold:hover, .fold[aria-pressed="true"] {color: white; font-weight: bold}
+    .fold[aria-pressed="true"] .days {outline: 1px solid #f1fcf6; outline-offset: 3px}
+    .days, .weeks {display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px}
+    .week {display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px}
+    .week i {height: 1.35rem; border-radius: 1px}
+    .later {background: #294946}
+    .axis {color: #acc6be; font-size: .7rem; margin-top: .5rem}
+    .weeks {text-align: center}
+    .control {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid #395552;
+      margin: 1.25rem 0 .6rem;
+      padding-top: 1rem;
+      gap: 1rem;
+      font-size: .88rem;
+    }
+    .control label {white-space: nowrap}
+    input {width: 100%; min-width: 3.5rem; margin: 0; accent-color: var(--mint); cursor: pointer}
+    output {min-width: 4.3rem; text-align: right; font: bold .9rem var(--mono); color: var(--amber)}
+    #detail {font-size: .9rem; color: #daebe6; min-height: 3.1em}
+    @media (max-width: 39rem) {
+      .fold, .axis {grid-template-columns: 3.55rem 1fr; font-size: .73rem}
+      .fold {min-height: 2.7rem}
+      .days, .weeks {gap: 3px}
+      .week {gap: 0}
+      .week i {border-radius: 0}
+      #detail {min-height: 4.65em}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="./"><img src="logo.svg" alt="">Falak ML documentation</a>
+    </header>
+    <main>
+      <h1>See which rows a split leaves out</h1>
+      <p class="intro">Train on past observations and test on later ones. When outcomes arrive late, the last rows before each test can't be used for training. Move the slider to see how many you lose.</p>
+      <section class="panel" aria-labelledby="split-title">
+        <h2 id="split-title">Walk-forward splits</h2>
+        <div class="legend">
+          <span><i class="train"></i>Train</span>
+          <span><i class="purge"></i>Purged</span>
+          <span><i class="test"></i>Test</span>
+          <span><i class="later"></i>Later</span>
+        </div>
+        <div id="folds" role="group" aria-label="Select a fold to inspect"></div>
+        <div class="axis" aria-hidden="true">
+          Week <span class="weeks"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></span>
+        </div>
+        <div class="control">
+          <label for="delay">Outcome delay</label>
+          <input type="range" id="delay" min="1" max="14" value="1">
+          <output id="duration" for="delay">1 day</output>
+        </div>
+        <p id="detail" aria-live="polite">Choose a fold or adjust the delay. Training excludes outcomes that arrive on or after the first test day.</p>
+        <noscript>Enable JavaScript for the interactive diagram.</noscript>
+      </section>
+      <p class="next"><a href="validation/">Run a walk-forward evaluation</a> or read <a href="algorithms/">how the checks work</a>.</p>
+    </main>
+  </div>
+  <script>
+    const delay = document.getElementById("delay")
+    const duration = document.getElementById("duration")
+    const detail = document.getElementById("detail")
+    const folds = document.getElementById("folds")
+    let selected = 0
+
+    function draw() {
+      const lag = Number(delay.value)
+      duration.textContent = lag === 1 ? "1 day" : lag + " days"
+      delay.setAttribute("aria-valuetext", duration.textContent)
+      Array.from(folds.children).forEach((button, index) => {
+        const start = 29 + 7 * index
+        const end = start + 6
+        // The outcome must be known strictly before the test begins.
+        const lastKnown = start - lag - 1
+        const active = index === selected
+        button.setAttribute("aria-pressed", String(active))
+        button.setAttribute("aria-label",
+          "Fold " + (index + 1) + ", " + lastKnown + " training days, " +
+          lag + " purged, test on days " + start + " to " + end)
+        button.querySelectorAll("i").forEach((cell, offset) => {
+          const day = offset + 1
+          cell.className = day <= lastKnown ? "train" : day < start ? "purge" :
+            day <= end ? "test" : "later"
+        })
+        if (active) {
+          detail.textContent = "Train on days 1–" + lastKnown + " and test on days " +
+            start + "–" + end + ". Day " + (lastKnown + 1) +
+            " is excluded because its outcome arrives on day " + start + "."
+        }
+      })
+    }
+
+    for (let index = 0; index < 4; index++) {
+      const button = document.createElement("button")
+      button.className = "fold"
+      button.textContent = "Fold " + (index + 1)
+      const days = document.createElement("span")
+      days.className = "days"
+      for (let week = 0; week < 8; week++) {
+        const cells = document.createElement("span")
+        cells.className = "week"
+        for (let day = 0; day < 7; day++) cells.append(document.createElement("i"))
+        days.append(cells)
+      }
+      button.append(days)
+      button.addEventListener("click", () => {
+        selected = index
+        draw()
+      })
+      folds.append(button)
+    }
+    delay.addEventListener("input", draw)
+    draw()
+  </script>
+</body>
+</html>

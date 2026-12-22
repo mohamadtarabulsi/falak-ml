@@ -9,9 +9,10 @@ include CHANGELOG.md uv.lock pylintrc
 recursive-include tests *.py
 include CONTRIBUTING.md LICENSES/Apache-2.0.txt
 recursive-include tools *.py
-include docs/index.html
+include zensical.toml docs/walk-forward.html docs/logo.svg docs/site.css
 include examples/train_optional.py examples/nested_search.py
-include docs/.nojekyll docs/sales-forecast.png
+include docs/sales-forecast.png
 include examples/forecast.ipynb examples/leakage.ipynb
-include examples/plot_forecast.py
+include examples/plot_forecast.py examples/first_forecast.py
+include .github/workflows/platforms.yml
 recursive-include benchmarks/results *.csv

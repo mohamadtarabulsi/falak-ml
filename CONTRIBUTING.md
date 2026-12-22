@@ -30,6 +30,11 @@ run `python tools/forecast_reference.py` and include the updated indexes.
 Document each registered name in the [model catalog](docs/forecast-catalog.md).
 Run `python tools/forecast_reference.py --check` to check the indexes.
 
+Give each new guide an entry in `nav` in [zensical.toml](zensical.toml), the
+menu of the documentation website. A test fails until it has one. To build the
+website and check its links, run
+`uv run --locked --only-group docs python tools/docs_site.py`.
+
 Falak ML uses the [Sustainable Use License](LICENSE). By sending a change,
 you confirm that you wrote it or may share it, and you allow Falak, Inc. to use,
 change and license it under any terms, including paid ones.

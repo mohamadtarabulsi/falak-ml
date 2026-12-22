@@ -1,0 +1,20 @@
+/* The green of the logo. It stays readable on the tint of the selected page,
+   where the default blue does not. */
+[data-md-color-scheme="default"][data-md-color-primary] {
+  --md-typeset-a-color: #006d58;
+  --md-accent-fg-color: #006d58;
+  --md-accent-fg-color--transparent: #006d581a;
+}
+
+[data-md-color-scheme="slate"][data-md-color-primary] {
+  --md-typeset-a-color: #5fd0ae;
+  --md-accent-fg-color: #5fd0ae;
+  --md-accent-fg-color--transparent: #5fd0ae1a;
+  --md-accent-bg-color: #0b0c0e;
+}
+
+/* Phones have no pointer to reveal the copy button with. */
+.md-code__button {
+  color: var(--md-default-fg-color--light);
+  background-color: var(--md-code-bg-color);
+}

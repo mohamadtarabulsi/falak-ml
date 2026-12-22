@@ -154,6 +154,8 @@
   48 steps ahead.
 - A quantile model with a `training_budget` can be loaded from a file saved
   with `data_only=True`.
+- The guides build into a searchable website with
+  `python tools/docs_site.py`.
 
 ## 0.6.0
 
@@ -391,7 +393,7 @@ on Beijing air pollution. Both benchmarks assume a one-interval reporting lag.
 
 ### Verify the release
 
-Explore time splits in `docs/index.html`. See `docs/series.md` for the
+Explore time splits in `docs/walk-forward.html`. See `docs/series.md` for the
 samples, evaluation protocol and limitations. The release includes
 a wheel, a source distribution, checksums and signed build provenance.
 
