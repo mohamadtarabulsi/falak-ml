@@ -76,6 +76,9 @@ def test_a_day_without_a_row_keeps_the_input(settings):
     assert result.settings.known == ["Promo=yes"]
     _follows(result, data)
     _follows(advanced(data[~hole], settings), data)
+    # A table may also say since when each value was known.
+    dated = data[~hole].assign(known_at=pd.Timestamp("2026-01-01"))
+    _follows(advanced(dated, settings), data)
 
 
 @pytest.mark.parametrize("planned", [False, True])

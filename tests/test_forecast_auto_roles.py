@@ -181,6 +181,11 @@ def test_store_numbers_stay_labels(kind, first):
     assert roles.find(frame).series == ["Store"]
 
 
+def test_numbers_too_large_for_integers_stay():
+    values = pd.Series([1e19, None])
+    assert _messy_text.whole(values) is values
+
+
 def test_durations_are_no_target():
     """Excel cells such as 8:30 hold a duration, which text files write out."""
     frame = _table(Open=pd.to_timedelta(range(40), unit="min"))
@@ -558,6 +563,8 @@ def test_a_note_beside_the_table_is_no_title():
     frame.insert(2, "Unnamed: 2", [None, "Average", 1150, *[None] * 39])
     found = roles.find(frame, target="Sales")
     assert found.date == "Month"
+    frame = _with_rows(frame, [None, None, "Holidays"], at=3)
+    assert "Month is blank in row 4 below" in _error(frame, target="Sales")
 
 
 @pytest.mark.parametrize(

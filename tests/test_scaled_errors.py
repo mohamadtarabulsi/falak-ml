@@ -4,9 +4,11 @@
 import math
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from falak_ml import scaled_errors
+from falak_ml.forecast import _scaled_errors
 
 _METRICS = (scaled_errors.mase, scaled_errors.rmsse)
 
@@ -80,3 +82,39 @@ def test_invalid_vectors(actual, predicted, history, name):
 def test_rejects_unrepresentable_ratio(metric):
     with pytest.raises(ValueError, match="range"):
         metric([1e200], [0], history=[1e-200, 0])
+
+
+def test_missing_steps_leave_the_ranges_of_other_steps_alone():
+    rng = np.random.default_rng(0)
+    dates = pd.date_range("2026-01-05", periods=56)
+    rows = pd.DataFrame(
+        {
+            "model": "m",
+            "unique_id": "a",
+            "ds": dates,
+            "origin": np.repeat(dates[::7], 7),
+            "horizon": np.tile(np.arange(1, 8), 8),
+            "prediction": 0.0,
+            "actual": rng.normal(size=56),
+        }
+    )
+    history = pd.DataFrame(
+        {"unique_id": "a", "ds": dates, "y": rng.normal(size=56)}
+    )
+    targets = rows[:7].assign(ds=dates[:7] + pd.Timedelta(56, "D"))
+    requests = [(0.1, True), (0.9, False)]
+
+    def offsets(steps, wanted):
+        source = rows[rows["horizon"].isin(steps)].reset_index(drop=True)
+        ahead = targets[targets["horizon"].isin(wanted)].reset_index(drop=True)
+        return _scaled_errors.offsets(source, ahead, history, requests)[0]
+
+    seen = [1, 2, 4, 6]
+    expected = offsets(seen, seen)
+    every = offsets(seen, range(1, 8))
+    assert np.isfinite(every).all()
+    np.testing.assert_allclose(every[np.array(seen) - 1], expected)
+    # Steps 3, 5 and 7 have no past error, yet their ranges have a usual width.
+    width = np.ptp(every, axis=1)
+    assert (width < 2 * width[np.array(seen) - 1].max()).all()
+    assert (width > 0.5 * width[np.array(seen) - 1].min()).all()
