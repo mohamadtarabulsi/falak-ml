@@ -28,7 +28,8 @@ from falak_ml.tables import media_settings
 class _State:
     """Everything a fitted predictor needs, replaced as a whole.
 
-    The judges are models by the test block that they have not seen.
+    The judges are models by the test block that they have not seen. A clear
+    gain over guessing is larger than chance alone would explain.
     """
 
     answers: _answers.Answers
@@ -37,6 +38,7 @@ class _State:
     judges: dict[int, _training.Part]
     weights: dict[str, float]
     board: pd.DataFrame
+    clear: bool
     held: pd.DataFrame
     failures: dict[str, str]
     unread: pd.DataFrame
@@ -220,6 +222,7 @@ class TablePredictor(_saved.Saved):
             judges,
             weights,
             board,
+            _reports.clear(answers, actual, scored[best], scored["average"]),
             held,
             results.failures,
             media.unread,
@@ -377,6 +380,7 @@ class TablePredictor(_saved.Saved):
             state.answers,
             state.columns,
             state.board,
+            state.clear,
             state.failures,
             len(state.held),
         )

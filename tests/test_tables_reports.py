@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Checks what the report of a table says about its score."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from falak_ml import tables
+from falak_ml.tables import _answers
+from falak_ml.tables import _lineup
+from falak_ml.tables import _reports
+
+
+def _verdict(strength, seed, classes, count=200):
+    """Trains on an input that explains a part of the answer, or nothing."""
+    rng = np.random.default_rng(seed)
+    frame = pd.DataFrame(rng.normal(size=(count, 3)), columns=list("abc"))
+    signal = strength * frame["a"]
+    if classes:
+        chance = 1 / (1 + np.exp(-2 * signal))
+        frame["y"] = np.where(rng.random(count) < chance, "yes", "no")
+    else:
+        frame["y"] = signal + rng.normal(size=count)
+    model = tables.TablePredictor("y")
+    linear = _lineup.models(classes, "fast")["linear"]
+    lines = model.fit(frame, {"it": linear}, n_jobs=1).report().splitlines()
+    better = model.leaderboard()["model"].iat[0] == "it"
+    advised = lines[2].startswith("Don't use it.")
+    assert advised == (" beats always" not in lines[1])
+    assert better == ("does not beat" not in lines[1])
+    return " beats always" in lines[1], better
+
+
+def test_noise_does_not_beat_a_guess():
+    """In some tables of noise a model is a little better by chance."""
+    found = [
+        _verdict(0, seed, classes)
+        for classes in (True, False)
+        for seed in range(30)
+    ]
+    beats, better = np.sum(found, axis=0)
+    assert better >= 5 and beats <= 1
+
+
+@pytest.mark.parametrize("classes", [True, False])
+def test_a_weak_signal_in_many_rows_beats_a_guess(classes):
+    """The input explains less than a tenth of the answer."""
+    found = [_verdict(0.2, seed, classes, 1500)[0] for seed in range(5)]
+    assert all(found)
+
+
+@pytest.mark.parametrize("metric", _answers.METRICS["binary"])
+def test_every_score_of_classes_can_be_clear(metric):
+    values = pd.Series(np.resize([0, 0, 0, 1], 200))
+    answers = _answers.Answers.prepare(values, "binary", metric)
+    actual = values.to_numpy()
+    usual = np.tile([0.45, 0.55], (200, 1))
+    good = np.where(actual[:, None] == [0, 1], 0.8, 0.2)
+    assert _reports.clear(answers, actual, good, usual)
+    assert not _reports.clear(answers, actual, usual, usual)
+    # A single row of the other class says little and must not stop the run.
+    actual = np.arange(200) // 199
+    assert _reports.clear(answers, actual, good, usual) in (True, False)

@@ -36,10 +36,13 @@ def _wrong(actual: np.ndarray, found: np.ndarray) -> float:
 
 
 def _unbalanced(actual: np.ndarray, found: np.ndarray) -> float:
-    return 1 - metrics.balanced_accuracy_score(actual, found)
+    # Classes without a row, as on the latest dates, are left out.
+    return 1 - float(pd.Series(found == actual).groupby(actual).mean().mean())
 
 
 def _auc_loss(actual: np.ndarray, chances: np.ndarray) -> float:
+    if len(np.unique(actual)) < 2:
+        return float("nan")
     return 1 - float(metrics.roc_auc_score(actual, chances[:, 1]))
 
 

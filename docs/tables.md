@@ -32,7 +32,7 @@ print(predictor.report())
 
 ```text
 Predicts which of 2 classes left is: no, yes.
-The best choice, ensemble, beats always guessing the class shares: log loss 0.5325 against 0.6903.
+The best choice, linear, beats always guessing the class shares: log loss 0.498 against 0.6903.
 Scores come from 400 rows no model was trained on.
 ```
 
@@ -48,12 +48,12 @@ print(predictor.importance(customers).round(3).to_string(index=False))
 ```text
 ['yes', 'no']
   no  yes
-0.06 0.94
-0.96 0.04
+0.01 0.99
+0.94 0.06
  input  importance  lowest  highest
- calls       0.185   0.133    0.228
-months       0.158   0.135    0.177
-region       0.023   0.013    0.033
+ calls       0.217   0.189    0.249
+months       0.196   0.162    0.217
+region       0.010   0.010    0.011
 ```
 
 Shuffling `calls` raises the log loss most, so it matters most. `region` has no
@@ -78,7 +78,8 @@ small as noise.
    weights. `predictor.leaderboard()` shows every score and weight.
 
 If nothing beats always guessing the average, the report says not to use the
-model.
+model. It says the same if the gain is so small that it can be chance: smaller
+than its standard error over the rows.
 
 ## Choose how long to train
 

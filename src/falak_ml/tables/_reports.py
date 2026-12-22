@@ -16,6 +16,8 @@ _NAMES = {
     "rmse": "RMSE",
     "mae": "mean absolute error",
 }
+# Parts of the rows that are left out in turn to see how much a gain varies.
+_PARTS = 20
 
 
 def board(
@@ -36,6 +38,41 @@ def board(
     ]
     table = pd.DataFrame(rows).sort_values("loss", kind="stable")
     return table.drop(columns="loss").reset_index(drop=True)
+
+
+def clear(
+    answers: _answers.Answers,
+    actual: np.ndarray,
+    predicted: np.ndarray,
+    usual: np.ndarray,
+) -> bool:
+    """Tells whether a model beats a guess by more than chance does.
+
+    The gain must be larger than its standard error, which is estimated by
+    leaving out a twentieth of the rows at a time (the jackknife). In tables
+    of pure noise, about one model in a hundred gets that far.
+
+    Args:
+        answers: The task and its score.
+        actual: Encoded answers of rows that no model has seen.
+        predicted: Predictions of the model for them.
+        usual: Predictions that ignore the inputs.
+    """
+
+    def gain(rows: np.ndarray) -> float:
+        better = answers.loss(actual[rows], predicted[rows])
+        return answers.loss(actual[rows], usual[rows]) - better
+
+    order = np.random.default_rng(0).permutation(len(actual))
+    if answers.classes:
+        # Each part should hold its share of a rare class.
+        order = order[np.argsort(actual[order], kind="stable")]
+    parts = np.empty(len(actual), dtype=int)
+    parts[order] = np.arange(len(actual)) % _PARTS
+    count = len(np.unique(parts))
+    gains = [gain(parts != part) for part in range(count)]
+    error = math.sqrt((count - 1) * np.var(gains))
+    return bool(gain(parts >= 0) > error)
 
 
 def change(answers: _answers.Answers, without: float, error: float) -> str:
@@ -80,7 +117,9 @@ def _task(target: str, answers: _answers.Answers) -> str:
     return f"Predicts which of {count} classes {target} is: {names}{more}."
 
 
-def _comparison(answers: _answers.Answers, table: pd.DataFrame) -> list[str]:
+def _comparison(
+    answers: _answers.Answers, table: pd.DataFrame, sure: bool
+) -> list[str]:
     """Compares the chosen model with a guess that ignores the inputs."""
     metric, name = answers.metric, _NAMES[answers.metric]
     scores = table.set_index("model")[metric]
@@ -88,21 +127,24 @@ def _comparison(answers: _answers.Answers, table: pd.DataFrame) -> list[str]:
     guess = "always guessing the class shares"
     if not answers.classes:
         guess = "always guessing the average"
-    better = table["model"].iat[0] != "average"
-    usual = scores["average"]
-    verdict = "beats" if better else "does not beat"
-    lines = [
-        f"The best choice, {best}, {verdict} {guess}: {name} "
-        f"{scores[best]:.4g} against {usual:.4g}."
+    verdict, advice = "beats", []
+    if table["model"].iat[0] == "average":
+        verdict = "does not beat"
+        advice = ["Don't use it. The inputs don't explain the answer."]
+    elif not sure:
+        verdict = "is about as good as"
+        advice = ["Don't use it. So small a gain can be chance."]
+    usual, found = (f"{scores[model]:.4g}" for model in ("average", best))
+    return [
+        f"The best choice, {best}, {verdict} {guess}: {name} {found} against "
+        f"{usual}.",
+        *advice,
     ]
-    if not better:
-        lines.append("Don't use it. The inputs don't explain the answer.")
-    return lines
 
 
-def explain(target, answers, columns, table, failures, count) -> str:
+def explain(target, answers, columns, table, sure, failures, count) -> str:
     """Describes the task, the result and every automatic change."""
-    lines = [_task(target, answers), *_comparison(answers, table)]
+    lines = [_task(target, answers), *_comparison(answers, table, sure)]
     lines.append(f"Scores come from {count:,} rows no model was trained on.")
     noted = [item for item in columns if item.note]
     if noted:
