@@ -33,6 +33,9 @@ def _reduce(values: np.ndarray, reducer: str | abc.Callable) -> np.ndarray:
                 rows = values[retry]
                 scale = np.max(np.abs(rows), axis=1)
                 result[retry] = function(rows / scale[:, None], axis=1) * scale
+        if reducer == "mean":
+            # Keeps the average of equal values free of roundoff.
+            result = np.clip(result, values.min(axis=1), values.max(axis=1))
     else:
         result = np.empty(len(values), dtype=float)
         for index, row in enumerate(values):

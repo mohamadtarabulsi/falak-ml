@@ -68,7 +68,11 @@ def npts(
         values[:, :length] = panel.targets
         for end in range(length, values.shape[1]):
             indices, weights = _distribution(end, *settings)
-            values[:, end] = values[:, indices] @ weights
+            past = values[:, indices]
+            # Keeps the average of equal values free of roundoff.
+            values[:, end] = np.clip(
+                past @ weights, past.min(axis=1), past.max(axis=1)
+            )
         panel.keys["prediction"] = values[:, length:].ravel()
         return panel.keys.sort_index()
 

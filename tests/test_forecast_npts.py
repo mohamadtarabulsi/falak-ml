@@ -32,6 +32,35 @@ def test_exact():
     )
 
 
+@pytest.mark.parametrize(
+    ("name", "options", "step"),
+    [
+        ("aggregate_baseline", {}, 0),
+        ("npts", {"decay": 0.1}, 0),
+        ("npts", {"period": 7}, 1),
+        ("kernel_npts", {}, 0),
+        ("kernel_npts", {"kernel": "uniform"}, 1),
+    ],
+)
+def test_averages_of_equal_prices_are_exact(name, options, step):
+    """Roundoff would count as a move from a price that never changed."""
+    levels = np.arange(40) + 0.99
+    dates = pd.date_range("2024-01-01", periods=37)
+    rows = pd.DataFrame(
+        {
+            "unique_id": np.repeat(np.arange(40), 37),
+            "ds": np.tile(dates, 40),
+            "y": np.repeat(levels, 37),
+        }
+    )
+    # Models that match weekdays also keep one price for each weekday.
+    rows["y"] += step * rows["ds"].dt.dayofweek
+    future = rows["ds"] >= dates[28]
+    model = forecast.model(name, **options)
+    result = model(rows[~future], rows[future].drop(columns="y"), freq="D")
+    np.testing.assert_array_equal(result["prediction"], rows["y"][future])
+
+
 def test_paths():
     """Sampled paths reuse their own history, preserving the phase."""
     history, future = _windows()

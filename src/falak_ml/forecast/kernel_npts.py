@@ -183,7 +183,12 @@ def _forecast(
             means = np.empty((size, length + panel.horizon))
             means[:, :length] = panel.targets
             for step, row, indices, weights in steps:
-                means[row, length + step] = weights @ means[row, indices]
+                past = means[row, indices]
+                # Keeps the average of equal values free of roundoff.
+                used = past[weights > 0]
+                means[row, length + step] = np.clip(
+                    weights @ past, used.min(), used.max()
+                )
             panel.keys["prediction"] = means[:, length:].ravel()
             return panel.keys.sort_index()
         rng = np.random.default_rng(sampling.seed)
