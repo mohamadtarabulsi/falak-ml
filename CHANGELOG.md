@@ -10,6 +10,9 @@
   did for the download, because Google's license covers local copies. The
   TimesFM 3 and TiRex guides say who may use the weights and which model to take
   for commercial work.
+- The Toto 1, PatchTST-FM, density ratio and transfer interval modules now
+  credit Datadog, IBM and MLForecast in the file, in THIRD_PARTY_NOTICES.md and,
+  for the first three, in the guide.
 
 ## 0.7.0
 

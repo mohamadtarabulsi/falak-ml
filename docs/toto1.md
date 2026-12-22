@@ -63,8 +63,10 @@ The first call downloads only configuration and safetensors from the
 [Apache-2.0 checkpoint at the pinned revision](https://huggingface.co/Datadog/Toto-Open-Base-1.0/tree/0411ceb27bdf7fc3e4892e99edc8ad08192dc3c5).
 Supply a local directory as a `pathlib.Path` for offline inference or a full
 commit hash as `revision` to select another compatible revision. Falak
-implements the Base 1.0 forward pass in PyTorch. It reads the checkpoint's
-fused projection weights directly and never executes downloaded Python.
+adapts the Base 1.0 forward pass from
+[Datadog's code](../THIRD_PARTY_NOTICES.md#datadog-toto-1). It reads the
+checkpoint's fused projection weights directly and never executes downloaded
+Python.
 
 We checked the point forecasts against
 [Datadog's reference implementation](https://github.com/DataDog/toto)

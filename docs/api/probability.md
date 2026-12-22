@@ -28,7 +28,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`conformalized_quantiles`](../../src/falak_ml/forecast/cqr.py#L140) | Applies split conformalized quantile regression to forecast bands. |
 | [`direction_probabilities`](../../src/falak_ml/forecast/distribution.py#L82) | Computes down, flat and up frequencies for each set of samples. |
 | [`distribution_scores`](../../src/falak_ml/forecast/distribution.py#L152) | Scores historical forecasts, counting each origin and lead once. |
-| [`estimate_density_ratio`](../../src/falak_ml/forecast/density_ratio.py#L57) | Estimates target-to-source density ratios from covariates alone. |
+| [`estimate_density_ratio`](../../src/falak_ml/forecast/density_ratio.py#L62) | Estimates target-to-source density ratios from covariates alone. |
 | [`ets_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L71) | Simulates conditional paths from the same fitted state as ets. |
 | [`exceedance_probabilities`](../../src/falak_ml/forecast/exceedance.py#L70) | Estimates strict exceedance probabilities and flags alarms. |
 | [`exceedance_scores`](../../src/falak_ml/forecast/exceedance.py#L135) | Scores threshold decisions against paired published observations. |

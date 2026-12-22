@@ -1,4 +1,9 @@
-# SPDX-License-Identifier: SUL-1.0
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
+# Adapted from Nixtla MLForecast 1.1.0, Apache License 2.0.
+# Source: mlforecast/conformal_prediction.py (estimate_density_ratio and
+# _build_clf).
+# Modified to check one row per series, scale features inside each fold,
+# correct the odds for the panel sizes and report every fold and estimate.
 """Estimate a covariate density ratio using held-out series."""
 
 import numbers

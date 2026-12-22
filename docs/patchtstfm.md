@@ -50,7 +50,8 @@ safetensors from
 under Apache 2.0. Pass a `pathlib.Path` to a directory with both files for
 offline use. Reuse a predictor across origins to keep its weights in memory.
 
-Falak implements the R1 inference equations in PyTorch. It reads the weights
+Falak adapts the R1 forward pass from
+[IBM's code](../THIRD_PARTY_NOTICES.md#ibm-granite-tsfm). It reads the weights
 directly and never loads code from a model repository. The offline tests
 compare a small network against outputs from IBM's
 [Granite TSFM 0.3.12](https://pypi.org/project/granite-tsfm/0.3.12/).

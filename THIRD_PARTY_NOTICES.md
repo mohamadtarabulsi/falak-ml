@@ -52,9 +52,19 @@ Falak uses Polars expressions, separate released scores for each series
 and exact finite-sample ranks for the two tails.
 
 `src/falak_ml/forecast/_transfer_intervals.py` adapts
-[`_robust_scale_ratio` in conformal_prediction.py](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/conformal_prediction.py#L815-L839).
+[`_compute_series_scales`](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/conformal_prediction.py#L124-L196)
+and [`_robust_scale_ratio`](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/conformal_prediction.py#L815-L839).
 Falak uses a relative numerical tolerance, compares average errors when
-both spreads cannot be estimated and rejects a one-sided zero sample.
+both spreads cannot be estimated and rejects a one-sided zero sample. If the
+scale of a series is zero, it uses the average absolute change. It rejects a
+constant series instead of applying a minimum scale.
+
+`src/falak_ml/forecast/density_ratio.py` adapts
+[`_build_clf` and `estimate_density_ratio`](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/conformal_prediction.py#L630-L738).
+Falak takes one checked row per series, scales the features inside each fold,
+uses fewer and smaller boosted trees, corrects the odds for the sizes of the
+two panels, caps only the source weights and returns the fold, probability
+and ratio of every series.
 
 `src/falak_ml/forecast/_tuning_loss.py` adapts `mlforecast_objective` in
 [mlforecast/optimization.py](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/optimization.py).
@@ -409,3 +419,39 @@ Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 Gluon Time Series
 Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 ```
+
+## Datadog Toto 1
+
+Copyright 2025 Datadog, Inc.
+
+`src/falak_ml/forecast/toto1.py` adapts the network of toto-ts 0.2.0: the
+[position encoding](https://github.com/DataDog/toto/blob/v0.2.0/toto/model/rope.py#L19-L98),
+[causal patch scaling](https://github.com/DataDog/toto/blob/v0.2.0/toto/model/scaler.py#L90-L456),
+[attention](https://github.com/DataDog/toto/blob/v0.2.0/toto/model/attention.py#L44-L212),
+[transformer](https://github.com/DataDog/toto/blob/v0.2.0/toto/model/transformer.py#L38-L351),
+[patch embedding and output layer](https://github.com/DataDog/toto/blob/v0.2.0/toto/model/backbone.py#L158-L250)
+and [mixture of Student's t distributions](https://github.com/DataDog/toto/blob/v0.2.0/toto/model/distribution.py#L43-L70).
+Falak computes the same steps with plain functions on the tensors of the
+checkpoint. It accepts complete histories only, recomputes the attention for
+every patch without a token cache and draws samples with NumPy.
+
+The original notice follows.
+
+```
+Datadog Toto
+Copyright [2005-Present] Datadog, Inc.
+This product includes software developed at Datadog (https://www.datadoghq.com/).
+```
+
+## IBM Granite TSFM
+
+Copyright contributors to the TSFM project
+
+`src/falak_ml/forecast/patchtstfm.py` adapts the PatchTST-FM network of
+Granite TSFM 0.3.12: the
+[model](https://github.com/ibm-granite/granite-tsfm/blob/v0.3.12/tsfm_public/models/patchtst_fm/modeling_patchtst_fm.py#L101-L428),
+its [padding rules and mean forecast](https://github.com/ibm-granite/granite-tsfm/blob/v0.3.12/tsfm_public/models/patchtst_fm/modeling_patchtst_fm.py#L494-L993),
+the [transformer block](https://github.com/ibm-granite/granite-tsfm/blob/v0.3.12/tsfm_public/models/patchtst_fm/basic.py#L261-L310)
+and the [normalization](https://github.com/ibm-granite/granite-tsfm/blob/v0.3.12/tsfm_public/models/patchtst_fm/normalization.py#L5-L51).
+Falak computes the same steps with plain functions on the tensors of the
+checkpoint, for complete histories and the layout of the R1 checkpoint only.

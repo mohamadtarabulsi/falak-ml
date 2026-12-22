@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Adapted from Nixtla MLForecast 1.1.0, Apache License 2.0 (_error_ratio).
-# Source: mlforecast/conformal_prediction.py (_robust_scale_ratio).
-# Modified for relative precision, tied errors and degenerate samples.
+# Adapted from Nixtla MLForecast 1.1.0, Apache License 2.0.
+# Source: mlforecast/conformal_prediction.py (_compute_series_scales and
+# _robust_scale_ratio, here _scale and _error_ratio).
+# Modified for relative precision, tied errors and degenerate samples, with an
+# error instead of a minimum scale for constant series.
 """Calibrate a fixed set of forecast recipes on a new panel."""
 
 from collections import abc

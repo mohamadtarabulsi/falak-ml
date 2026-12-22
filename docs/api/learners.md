@@ -87,8 +87,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`neuralforecast_quantiles`](../../src/falak_ml/forecast/neuralforecast_models.py#L245) | Trains a NeuralForecast architecture on the pinball loss. |
 | [`npts`](../../src/falak_ml/forecast/npts.py#L45) | Builds a nonparametric forecaster with an exact conditional mean. |
 | [`npts_samples`](../../src/falak_ml/forecast/npts.py#L101) | Builds a sampler with the same seasonal weighting as npts. |
-| [`patchtstfm_model`](../../src/falak_ml/forecast/patchtstfm.py#L236) | Returns the mean of IBM's trained distribution with constant tails. |
-| [`patchtstfm_quantiles`](../../src/falak_ml/forecast/patchtstfm.py#L249) | Returns native quantiles from PatchTST-FM's trained distribution. |
+| [`patchtstfm_model`](../../src/falak_ml/forecast/patchtstfm.py#L242) | Returns the mean of IBM's trained distribution with constant tails. |
+| [`patchtstfm_quantiles`](../../src/falak_ml/forecast/patchtstfm.py#L255) | Returns native quantiles from PatchTST-FM's trained distribution. |
 | [`poisson_model`](../../src/falak_ml/forecast/count_regression.py#L174) | Fits a pooled conditional mean for nonnegative integer targets. |
 | [`poisson_quantiles`](../../src/falak_ml/forecast/count_regression.py#L196) | Inverts the Poisson CDF at each lead's fitted conditional mean. |
 | [`poisson_samples`](../../src/falak_ml/forecast/count_regression.py#L222) | Simulates recursive paths with independent Poisson innovations. |
@@ -126,8 +126,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`tirex2_quantiles`](../../src/falak_ml/forecast/tirex.py#L232) | Builds a TiRex 2 forecaster with optional known future covariates. |
 | [`tirex_model`](../../src/falak_ml/forecast/tirex.py#L209) | Uses tirex_quantiles settings to return just the median. |
 | [`tirex_quantiles`](../../src/falak_ml/forecast/tirex.py#L163) | Builds an independent TiRex forecast callable for target-only histories. |
-| [`toto1_model`](../../src/falak_ml/forecast/toto1.py#L215) | Forecasts via recursive mixture means from the original Toto Base. |
-| [`toto1_quantiles`](../../src/falak_ml/forecast/toto1.py#L235) | Estimates marginal quantiles by sampling autoregressive Toto paths. |
+| [`toto1_model`](../../src/falak_ml/forecast/toto1.py#L222) | Forecasts via recursive mixture means from the original Toto Base. |
+| [`toto1_quantiles`](../../src/falak_ml/forecast/toto1.py#L242) | Estimates marginal quantiles by sampling autoregressive Toto paths. |
 | [`toto_model`](../../src/falak_ml/forecast/toto.py#L278) | Builds a median forecaster for run() with toto_quantiles options. |
 | [`toto_quantiles`](../../src/falak_ml/forecast/toto.py#L203) | Builds a Toto 2.0 quantile forecaster for series that end together. |
 | [`TrainingOptions`](../../src/falak_ml/forecast/neural_training.py#L208) | Overrides PyTorch training components for one fit or fine-tuning run. |

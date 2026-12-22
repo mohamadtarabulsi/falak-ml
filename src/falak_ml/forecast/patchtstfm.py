@@ -1,4 +1,10 @@
-# SPDX-License-Identifier: SUL-1.0
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
+# Adapted from IBM Granite TSFM 0.3.12, Copyright contributors to the TSFM
+# project. tsfm_public/models/patchtst_fm/modeling_patchtst_fm.py
+# (PatchTSTFMModel and PatchTSTFMForPrediction), basic.py (TransformerBlock)
+# and normalization.py (RevIN).
+# Changes: plain functions on the checkpoint's tensors, for complete histories
+# and the layout of the R1 checkpoint only.
 """Runs IBM Granite PatchTST-FM R1 checkpoints with PyTorch operations."""
 
 from collections import abc
