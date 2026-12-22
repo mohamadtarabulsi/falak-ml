@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast._cleaning_work import day
 from falak_ml.forecast.calendar_lags import seasonal_period
 
 _DAY = pd.Timedelta(1, "D")
@@ -172,7 +173,14 @@ def places(ds: pd.Series, freq: str | int) -> pd.Series:
     place = dates.get_indexer(ds)
     if (place < 0).any():
         odd = ds[place < 0].iloc[0]
-        raise ValueError(f"{odd} is not on the calendar {freq}")
+        why, more = "", "correct that date"
+        if freq == "B":
+            why = f", as it is a {odd.day_name()}"
+            more = "set freq to D for every day of the week"
+        raise ValueError(
+            f"{day(odd)} is not on the calendar {freq}{why}. Use auto to "
+            f"choose the settings again, or {more}"
+        )
     return pd.Series(place, ds.index)
 
 

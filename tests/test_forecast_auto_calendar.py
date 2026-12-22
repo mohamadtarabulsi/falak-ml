@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from falak_ml.forecast import _auto_plan
-from falak_ml.forecast import auto
+from falak_ml.forecast import advanced, auto
 
 _DAY = pd.Timedelta(1, "D")
 _QUICK = {
@@ -100,3 +100,19 @@ def test_dates_of_no_calendar_say_which_setting_helps():
         message = f"usually {days} days apart, .* Set freq to D for daily dates"
         with pytest.raises(ValueError, match=message):
             _read(_values(dates))
+
+
+def test_a_sale_on_a_saturday_is_named():
+    table = _values(pd.bdate_range("2026-01-05", periods=80))
+    settings = auto(
+        table, 5, quality="fast", pretrained=False, change=_QUICK
+    ).settings
+    assert settings.freq == "B"
+    special = _values(pd.DatetimeIndex(["2026-04-25"]))
+    message = (
+        "2026-04-25 is not on the calendar B, as it is a Saturday. Use auto to "
+        "choose the settings again, or set freq to D for every day of the week"
+    )
+    with pytest.raises(ValueError) as error:
+        advanced(pd.concat([table, special]), settings)
+    assert str(error.value) == message
