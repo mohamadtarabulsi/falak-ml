@@ -189,9 +189,11 @@ def check_groups(frame: pl.DataFrame, fields: Columns) -> pl.DataFrame:
         if not (
             values.dtype.is_integer()
             or values.dtype.base_type()
-            in (engine.String, engine.Categorical, engine.Enum)
+            in (engine.String, engine.Categorical, engine.Enum, engine.Boolean)
         ):
-            raise ValueError("Group labels must be strings or integers")
+            raise ValueError(
+                "Group labels must be strings, integers or true/false"
+            )
         labels = values.cast(engine.String)
         blank = labels.str.strip_chars() == ""
         if (observed & (labels.is_null() | blank)).any():

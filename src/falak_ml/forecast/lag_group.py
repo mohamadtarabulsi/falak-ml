@@ -185,8 +185,8 @@ def grouped_lag_features(
         lag_transforms: Positive lags mapped to Falak lag expressions. With
             raw pooling, window sizes count timestamps and the threshold for
             an initial estimate counts individual observations.
-        groupby: Static string or integer columns defining groups. Defaults
-            to pooling all series.
+        groupby: Static string, integer or true/false columns defining
+            groups. Defaults to pooling all series.
         time_agg: Reduce each timestamp to mean, sum, min, max or count
             before taking lags. Required for Lag and exponential smoothing.
             The default keeps each member as an individual observation.

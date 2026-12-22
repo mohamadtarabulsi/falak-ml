@@ -209,11 +209,11 @@ def check_names(
 
 
 def _check_labels(values: pd.Series) -> None:
-    """Requires a complete column of text or of integers."""
+    """Requires a complete column of text, integers or true and false."""
     kind = pd.api.types.infer_dtype(values.astype(object))
-    if values.isna().any() or kind not in {"string", "integer"}:
+    if values.isna().any() or kind not in {"string", "integer", "boolean"}:
         raise ValueError(
-            f"{values.name} needs complete string or integer labels"
+            f"{values.name} needs complete string, integer or true/false labels"
         )
     if kind == "string" and any(not key.strip() for key in values.unique()):
         raise ValueError(f"{values.name} needs nonempty labels")

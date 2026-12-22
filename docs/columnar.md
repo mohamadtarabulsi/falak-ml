@@ -92,8 +92,8 @@ forecast origin. `Offset` adds periods to the key. A zero denominator in
 a ratio produces a null feature. See [lag transforms](lags.md)
 for more combinations.
 
-Group columns must contain constant, nonempty string or integer labels
-per series on observed rows. Omit `groupby` to pool the entire panel.
+Group columns must contain constant, nonempty string, integer or true/false
+labels per series on observed rows. Omit `groupby` to pool the entire panel.
 At each timestamp, `time_agg` computes the sum, mean, min, max or count
 before applying the shared transform. Every member waits for the last
 release in its group, even for a count.
