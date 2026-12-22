@@ -224,6 +224,23 @@ def _usual(config, minimum, limit, period):
     return models | _locals(config, minimum, period, "fast")
 
 
+def _lineup(config, minimum, multi, preset):
+    """Builds the candidates that this many released rows allow."""
+    stacked = bool(config.past or config.known_by_horizon)
+    limit = multi - config.horizon if stacked else minimum - 1
+    period = season(config.freq)
+    if preset is None and limit >= 1:
+        return _usual(config, minimum, limit, period)
+
+    choices = _locals(config, minimum, period, preset or "fast")
+    if limit >= 1:
+        direct_limit = multi - config.horizon
+        choices.update(
+            _pooled(config, preset, limit, direct_limit, period, stacked)
+        )
+    return choices
+
+
 def recipes(config, history, windows, step, cutoffs, preset, *, later=()):
     """Selects candidates without inspecting validation scores or targets."""
     if preset is not None and (
@@ -253,22 +270,31 @@ def recipes(config, history, windows, step, cutoffs, preset, *, later=()):
             size, capacity = _limits(config, data, count, None, None)
             minimum = min(minimum, size)
             multi = min(multi, capacity)
-    stacked = bool(config.past or config.known_by_horizon)
-    limit = multi - config.horizon if stacked else minimum - 1
-    period = season(config.freq)
-    if preset is None and limit >= 1:
-        return _usual(config, minimum, limit, period)
-
-    choices = _locals(config, minimum, period, preset or "fast")
-    if limit < 1:
-        if not choices or preset == "neural":
-            raise NoAvailableModels("Insufficient released history for preset")
-        return choices
-
-    choices.update(
-        _pooled(config, preset, limit, multi - config.horizon, period, stacked)
-    )
+    choices = _lineup(config, minimum, multi, preset)
+    if not choices or preset == "neural" and "gru" not in choices:
+        raise NoAvailableModels("Insufficient released history for preset")
     return choices
+
+
+def absent(config, preset, models):
+    """Lists the models of a preset that a longer history would add.
+
+    The seasonal baseline is left out, since it needs a whole cycle.
+    """
+    ample = config.horizon + 4
+    choices = _lineup(config, ample, ample, _BASES.get(preset, preset))
+    if _BASES.get(preset) == "fast":
+        choices.pop("ridge")
+    return [name for name in choices if name not in {*models, "seasonal"}]
+
+
+def enough(config, preset):
+    """Counts the released rows that let every model of a preset compete."""
+    base = _BASES.get(preset, preset)
+    rows = 1
+    while absent(config, preset, _lineup(config, rows, rows, base)):
+        rows += 1
+    return rows
 
 
 def names(preset):

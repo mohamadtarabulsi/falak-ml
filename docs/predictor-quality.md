@@ -105,7 +105,9 @@ max_history=10_000)` as your own candidate.
 ## Validation schedule
 
 `best_quality` uses [automatic windows](predictor-validation.md) by default.
-The other presets use three. You can override either choice with
+The other presets use three, or fewer if a
+[short series](short-items.md#compare-models-when-some-series-are-short)
+would rule out some of their models. You can override either choice with
 `windows=`, explicit cutoffs or a tuning suffix. For `best_quality`,
 `validation_refit="auto"` is also the default. Five validation dates yield
 an interval of two, so the pooled models train at dates one, three and

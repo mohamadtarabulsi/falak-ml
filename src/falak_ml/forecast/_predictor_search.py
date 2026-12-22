@@ -67,6 +67,7 @@ class Requirements:
     search: FamilySearch
     strategies: tuple[str, ...]
     preset = None
+    models = ()
 
     def limit(self, config, prefix, count, spacing):
         """Drops early automatic windows only when no recipe would fit."""

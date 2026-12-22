@@ -10,6 +10,7 @@ import pandas as pd
 
 from falak_ml.forecast import _predictor_plan as plan
 from falak_ml.forecast import _predictor_presets
+from falak_ml.forecast import _short_lineups
 from falak_ml.forecast import _validation
 
 Windows = int | Literal["auto"] | None
@@ -118,31 +119,8 @@ def resolve(
     return history, None, None, pd.DatetimeIndex(eligible)
 
 
-def schedule(
-    config,
-    data,
-    tuning_data,
-    windows,
-    step,
-    cutoffs,
-    calibration,
-    requirements=None,
-):
+def _groups(config, data, tuning_data, windows, step, cutoffs, calibration):
     """Builds chronological groups separated by publication boundaries."""
-    if requirements is not None and cutoffs is None and tuning_data is None:
-        windows = default_windows(windows, requirements.preset)
-    if not isinstance(windows, tuple):
-        split = resolve(
-            config,
-            data,
-            tuning_data,
-            windows,
-            step,
-            cutoffs,
-            calibration,
-            requirements,
-        )
-        return (*split, None)
     if tuning_data is not None or cutoffs is not None:
         raise ValueError("Staged windows replace tuning_data and cutoffs")
     if len(windows) < 2:
@@ -168,3 +146,29 @@ def schedule(
         blocked = prefix.loc[prefix["available_at"] >= group[0], "ds"].min()
         dates = dates[dates < blocked]
     return history, None, None, pd.DatetimeIndex(sorted(origins)), groups
+
+
+def schedule(
+    config,
+    data,
+    tuning_data,
+    windows,
+    step,
+    cutoffs,
+    calibration,
+    requirements=None,
+):
+    """Resolves the requested split and warns if it rules out models."""
+    if requirements is not None and cutoffs is None and tuning_data is None:
+        windows = default_windows(windows, requirements.preset)
+    options = config, data, tuning_data, windows, step, cutoffs, calibration
+    groups = None
+    if isinstance(windows, tuple):
+        history, windows, step, cutoffs, groups = _groups(*options)
+    else:
+        history, windows, step, cutoffs = resolve(*options, requirements)
+    if requirements is not None and requirements.models is None:
+        windows = _short_lineups.settle(
+            config, history, windows, step, cutoffs, calibration, requirements
+        )
+    return history, windows, step, cutoffs, groups

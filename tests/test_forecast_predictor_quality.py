@@ -91,7 +91,10 @@ def test_tuning_suffix_takes_precedence(panel):
 
 
 def test_short_series_constrain_local_models_and_leads(panel):
-    fitted = forecast.Predictor(2).fit(panel.iloc[:8], preset="best_quality")
+    with pytest.warns(UserWarning, match="Left out: auto_ets, dynamic_theta"):
+        fitted = forecast.Predictor(2).fit(
+            panel.iloc[:8], preset="best_quality"
+        )
     assert set(fitted.model_names) == {
         "naive",
         "ridge",

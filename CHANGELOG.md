@@ -170,6 +170,9 @@
   were left out.
 - The error for a short history now names a number of windows or a `min_history`
   that works, calibration windows included.
+- One short series no longer leaves a preset with the last value only. Without
+  `windows`, `fit` uses one or two past dates if that keeps more models, and a
+  warning says so.
 
 ## 0.7.0
 

@@ -79,6 +79,14 @@ assert ridge["method"].tolist() == ["fitted", "fitted", "baseline"]
 print(predictor.short_series)
 ```
 
+A series can also have enough rows for a last value and too few for the
+other models of a preset. If you leave out `windows`, `fit` then takes one or
+two windows where three would rule out models. A warning names the series, the
+number of windows and a `min_history` that allows all three. If you set
+`windows` or `cutoffs` yourself, the warning lists the models left out.
+`candidates` keeps to three windows and lists them too, so that you can pass
+its models to `fit`.
+
 A fitted model forecasts a short series that covers its lags. A
 [network](neural.md) needs `context` rows. Otherwise a
 baseline repeats the last complete cycle, or the last value if there is none.

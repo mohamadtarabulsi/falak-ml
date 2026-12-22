@@ -169,9 +169,9 @@ class Predictor(
     ) -> dict[str, fitting.Recipe]:
         """Builds fresh recipes for the requested history without fitting.
 
-        Arguments match fit. Use the same window and calibration settings
-        to preview the exact lineup. Edit the returned mapping and pass it
-        as models to fit to customize a preset.
+        Arguments match fit. Pass both the same windows and calibration
+        settings to preview the exact lineup. Edit the returned mapping
+        and pass it as models to fit to customize a preset.
         """
         config = self._config
         data, tuning_data, _ = _series_split.split(config, data, tuning_data)
@@ -183,7 +183,7 @@ class Predictor(
             step,
             cutoffs,
             calibration_windows,
-            minimum.Requirements(None, preset, exclude, "raise"),
+            minimum.Requirements(None, preset, exclude, "raise", True),
         )
         _, candidates = plan.prepare(
             config,
@@ -242,11 +242,11 @@ class Predictor(
                 refit. Data checks still raise. Defaults to "raise".
             tuning_data: Adjacent labeled suffix for rolling validation.
                 Refit includes this suffix. Replaces windows and cutoffs.
-            windows: Number of validation origins. Defaults to three.
-                A tuple fits successive blends then reserves its last count
-                for evaluation. Requires all candidates and no search budget.
-                "auto", the default for best_quality and best, picks up to
-                five.
+            windows: Number of validation origins. Defaults to three, or
+                fewer for a short series. A tuple fits successive blends then
+                reserves its last count for evaluation. Requires all
+                candidates and no search budget. "auto", the default for
+                best_quality and best, picks up to five.
             cutoffs: First forecast dates for all IDs or a table of unique_id
                 and origin pairs. Replaces windows and step. Each horizon must
                 end before the reserved calibration period.

@@ -47,13 +47,14 @@ def test_presets_roundtrip(preset, choices, tmp_path):
     pd.testing.assert_frame_equal(fit.predict(), restored.predict())
 
 
-@pytest.mark.parametrize(
-    ("length", "expected"),
-    [(7, {"naive"}), (12, {"ridge", "extra_trees", "naive"})],
-)
-def test_defaults_support_short_history(length, expected):
-    fit = forecast.Predictor(3).fit(_history(length), windows=2)
-    assert set(fit.model_names) == expected | {"ensemble"}
+def test_defaults_support_short_history():
+    fit = forecast.Predictor(3).fit(_history(12), windows=2)
+    assert set(fit.model_names) == {"ridge", "extra_trees", "naive", "ensemble"}
+    assert len(fit.predict()) == 3
+    left = "Left out: ridge, extra_trees. Use windows=1$"
+    with pytest.warns(UserWarning, match=left):
+        fit = forecast.Predictor(3).fit(_history(7), windows=2)
+    assert set(fit.model_names) == {"naive", "ensemble"}
     assert len(fit.predict()) == 3
 
 
