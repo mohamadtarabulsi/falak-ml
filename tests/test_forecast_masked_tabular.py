@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Checks sampled direct training and full-horizon predictions."""
 
+import pickle
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -76,21 +78,33 @@ def test_direct_inputs_cover_known_lags_only():
     design, labels, inputs = _Probe.calls[-1]
     np.testing.assert_array_equal(labels, history.y.iloc[1:])
     for row, label in zip(design, labels, strict=True):
-        lead = int(row[-1])
+        lead = int(row[-2])
         target = int(label - 100)
         assert 1 <= lead <= min(target, len(future))
         expected = [
             label - lag if lead <= lag <= target else np.nan for lag in lags
         ]
-        np.testing.assert_array_equal(row[:-1], expected)
+        np.testing.assert_array_equal(row[:-2], expected)
+        assert row[-1] == label - lead
     np.testing.assert_array_equal(
         inputs,
         [
-            [107, 106, 104, np.nan, 1],
-            [np.nan, 107, 105, np.nan, 2],
-            [np.nan, np.nan, 106, np.nan, 3],
+            [107, 106, 104, np.nan, 1, 107],
+            [np.nan, 107, 105, np.nan, 2, 107],
+            [np.nan, np.nan, 106, np.nan, 3, 107],
         ],
     )
+
+
+def test_files_from_before_the_latest_value_forecast_the_same():
+    """Old files hold no such setting and were trained without the column."""
+    history, future = _frames()
+    old = masked_tabular(_Probe(1), lags=(4,), calendar=False, latest=False)
+    del old.__dict__["latest"]
+    restored = pickle.loads(pickle.dumps(old))
+    assert restored(history, future, freq="D").prediction.tolist() == [1, 2, 3]
+    design, _, inputs = _Probe.calls[-1]
+    assert design.shape[1] == inputs.shape[1] == 2
 
 
 def test_early_targets_redraw_and_short_histories():
@@ -175,6 +189,7 @@ def test_runner_feature_roles_are_aligned():
         expected = [
             label - 1 if lead == 1 else np.nan,
             lead,
+            label - lead,
             item * 1000 + target - lead,
             10 * item,
             item == 1,
@@ -182,7 +197,8 @@ def test_runner_feature_roles_are_aligned():
             target + 40,
         ]
         np.testing.assert_array_equal(row, expected)
-    np.testing.assert_array_equal(inputs[:, 2], [1029] * 3 + [2029] * 3)
+    np.testing.assert_array_equal(inputs[:, 2], [129] * 3 + [229] * 3)
+    np.testing.assert_array_equal(inputs[:, 3], [1029] * 3 + [2029] * 3)
     np.testing.assert_array_equal(inputs[:, -1], [70, 71, 72] * 2)
     np.testing.assert_array_equal(inputs[::3, 0], [129, 229])
 
@@ -208,7 +224,8 @@ def test_late_releases_use_bridge_as_context():
     result = _run(data, masked_tabular(_Probe(1), lags=(1,), calendar=False))
     _, _, inputs = _Probe.calls[-1]
     np.testing.assert_array_equal(inputs[:, 1], [1, 2, 3, 4, 5] * 2)
-    np.testing.assert_array_equal(inputs[:, 2], [1027] * 5 + [2027] * 5)
+    np.testing.assert_array_equal(inputs[:, 2], [127] * 5 + [227] * 5)
+    np.testing.assert_array_equal(inputs[:, 3], [1027] * 5 + [2027] * 5)
     np.testing.assert_array_equal(result.future.prediction, [3, 4, 5] * 2)
 
 
@@ -224,6 +241,7 @@ def test_late_releases_use_bridge_as_context():
         (dict(seed=2**32), ValueError),
         (dict(seed=1.5), ValueError),
         (dict(calendar="no"), TypeError),
+        (dict(latest=1), TypeError),
         (dict(estimator=linear_model.LogisticRegression()), TypeError),
     ],
 )
