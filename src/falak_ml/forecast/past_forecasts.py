@@ -13,6 +13,7 @@ from falak_ml.forecast import _past_columns
 from falak_ml.forecast import _past_combine
 from falak_ml.forecast import _past_report
 from falak_ml.forecast import _past_rows
+from falak_ml.forecast import _past_twice
 from falak_ml.forecast import _past_words
 from falak_ml.forecast import _trust_checks
 from falak_ml.forecast.data import DataSource
@@ -223,6 +224,10 @@ def _two_tables(frame, other, chosen, notes, combine):
     written = _past_columns.written((frame, found), (other, truth))
     table = _past_rows.read_forecasts(frame, found, notes, written)
     known = _past_rows.read_actuals(other, truth, notes, written)
+    loose = {key: name for key, name in second.items() if key != "item"}
+    parts = _past_columns.find(other, loose, ()).items
+    parts = [name for name in parts if name not in others]
+    known = _past_twice.without_parts(known, other[parts], notes)
     _past_combine.check_split(known, split, combine)
     return table, known, found
 

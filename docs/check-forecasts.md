@@ -87,6 +87,8 @@ further than the forecasts, for example by product.
   example if one store reported late.
 - A week or month between the first and the last sale of an item counts as zero
   if the file has no row for it, since most files list only what was sold.
+- Rows of a total beside its parts, such as Total under the products, are used
+  alone and not added to the parts.
 - Names such as Week starting and Week ending say which seven days belong to a
   week. Without such a word, weeks named by a Friday, Saturday or Sunday end on
   that day, and the others start on theirs. A note shows the days of one week.
