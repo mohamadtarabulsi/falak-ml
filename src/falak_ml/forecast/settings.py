@@ -100,7 +100,8 @@ class Settings:
     )
     max_gap: int = _said("Most missing periods in a row to fill in training")
     cut_gaps: bool = _said(
-        "Whether to use only the rows after a longer gap, or else stop"
+        "Whether to use only the rows after a longer gap, or else stop, and "
+        "those since a new weekday has values"
     )
     keep_ended: bool = _said(
         "Whether to learn from series that stopped, or else leave them out"

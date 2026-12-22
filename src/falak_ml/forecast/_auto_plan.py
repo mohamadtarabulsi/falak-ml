@@ -12,6 +12,7 @@ from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_history
 from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_inputs
+from falak_ml.forecast import _auto_openings
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles
 from falak_ml.forecast import _predictor_presets
@@ -181,6 +182,7 @@ def history(plan: Plan, data: pd.DataFrame, published: bool) -> pd.DataFrame:
     longest = plan.fixed.get("max_gap", limit)
     if plan.put("cut_gaps", True, "a long pause says little about later"):
         data, _ = _auto_history.cut(data, freq, longest)
+        data = _auto_openings.cut(data, freq, plan.values["horizon"])[0]
     shape = _auto_history.measure(data, freq)
     ended = shape.behind > longest
     # Keep the limit and not the gaps of today, as later tables have others.

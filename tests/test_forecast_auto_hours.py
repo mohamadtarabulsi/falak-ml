@@ -187,3 +187,13 @@ def test_hours_that_are_missing_by_chance_are_not_closed():
         kept = rows[rng.random(len(rows)) > share]
         found = opening.closed(kept, "h")
         assert found.any(axis=1).sum() <= 4
+
+
+def test_hours_that_only_some_days_are_closed_are_not_called_other_hours():
+    off = np.zeros((7, 24), dtype=bool)
+    off[5, 14:] = True
+    assert _auto_dates.when(off.ravel()) == "at some hours on Saturdays"
+    off[:, :9] = True
+    assert _auto_dates.when(off.ravel()) == (
+        "from 00:00 to 08:00 and at other hours on Saturdays"
+    )

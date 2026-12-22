@@ -10,6 +10,7 @@ from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_history
 from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_inputs
+from falak_ml.forecast import _auto_openings
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles as roles
 from falak_ml.forecast import _predictor_presets as presets
@@ -46,6 +47,7 @@ class Prepared:
         clean: Record of the repairs.
         names: Column names of the source.
         notes: Rows and dates that were set aside.
+        doubts: One sentence per group of series with a rough forecast.
     """
 
     history: pd.DataFrame
@@ -54,6 +56,7 @@ class Prepared:
     clean: cleaning.CleanData
     names: _auto_table.Names
     notes: list[str]
+    doubts: list[str]
 
 
 def clean(
@@ -104,6 +107,13 @@ def _check_length(
         )
 
 
+def _needed(settings: Settings) -> int:
+    """Returns the periods that the tests need, with something to learn from."""
+    tests = settings.windows + settings.calibration_windows + 1
+    horizon = _auto_horizon.count(settings.horizon, settings.freq)
+    return max(settings.min_history, tests * horizon)
+
+
 def prepare(data: DataSource, settings: Settings) -> Prepared:
     """Applies every setting that comes before training.
 
@@ -125,9 +135,13 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
         stock=settings.stock,
         fix=settings.fix,
     )
-    table, notes = result.data, []
+    table, notes, doubts = result.data, [], []
     if settings.cut_gaps:
         table, notes = _auto_history.cut(table, settings.freq, settings.max_gap)
+        table, opened, doubts = _auto_openings.cut(
+            table, settings.freq, settings.horizon, _needed(settings)
+        )
+        notes = [*opened, *notes]
     table, ended = _auto_history.stopped(
         table, settings.freq, settings.max_gap, settings.keep_ended
     )
@@ -146,7 +160,7 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
     # Notes on single series can be many, so they come last.
     notes = [*ahead.notes, *notes, *ended]
     history, future = _auto_inputs.prepare(table, settings, last, ahead)
-    return Prepared(history, future, ahead, result, names, notes)
+    return Prepared(history, future, ahead, result, names, notes, doubts)
 
 
 def counted(settings: Settings, prepared: Prepared) -> Settings:

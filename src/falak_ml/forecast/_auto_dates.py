@@ -76,11 +76,11 @@ def _clock(off: np.ndarray) -> list[str]:
     ]
 
 
-def _when(off: np.ndarray, asked: np.ndarray) -> list[str]:
-    """Writes at which of the days asked for a series is closed.
+def when(off: np.ndarray, asked: np.ndarray = np.arange(7)) -> str:
+    """Writes which times of the week are marked, such as on Sundays.
 
     Args:
-        off: Whether each period of the week is closed, from Monday on.
+        off: Whether each period of the week is marked, from Monday on.
         asked: Weekdays to write about, where 0 is Monday.
     """
     days = off.reshape(7, -1)[asked]
@@ -88,15 +88,16 @@ def _when(off: np.ndarray, asked: np.ndarray) -> list[str]:
     names = [_WEEKDAYS[day] for day in asked[whole]]
     words = [f"on {plain.listed(names, 7)}"] if names else []
     if whole.all():
-        return words
+        return words[0]
     # Hours that are closed every day come first.
     always = days[~whole].all(axis=0)
     words += _clock(always)
     more = (days[~whole] & ~always).any(axis=1)
     if more.any():
         names = [_WEEKDAYS[day] for day in asked[~whole][more]]
-        words.append(f"at other hours on {plain.listed(names, 7)}")
-    return words
+        which = "other" if always.any() else "some"
+        words.append(f"at {which} hours on {plain.listed(names, 7)}")
+    return plain.listed(words, 7)
 
 
 def skipped(shut: pd.DataFrame, asked: np.ndarray = np.arange(7)) -> list[str]:
@@ -116,8 +117,10 @@ def skipped(shut: pd.DataFrame, asked: np.ndarray = np.arange(7)) -> list[str]:
         who = f"{plain.listed(ids)} usually {verb}"
         if len(ids) == len(shut):
             who = "There is usually"
-        when = plain.listed(_when(np.frombuffer(pattern, bool), asked), 7)
-        notes.append(f"{who} no value {when}, so these {unit}s get no forecast")
+        marked = when(np.frombuffer(pattern, bool), asked)
+        notes.append(
+            f"{who} no value {marked}, so these {unit}s get no forecast"
+        )
     if notes:
         notes[-1] += (
             ". Set skip_closed to false to include them. They then get about "

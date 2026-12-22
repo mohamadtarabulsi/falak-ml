@@ -49,7 +49,7 @@ Nothing is decided for you here. Still open:
   categorical: Text columns that never change in a series
   flags: Text columns turned into one 0 or 1 column for each listed word. With an empty word, a blank counts as no
   max_gap: Most missing periods in a row to fill in training
-  cut_gaps: Whether to use only the rows after a longer gap, or else stop
+  cut_gaps: Whether to use only the rows after a longer gap, or else stop, and those since a new weekday has values
   keep_ended: Whether to learn from series that stopped, or else leave them out
   skip_closed: Whether to leave out weekdays and hours at which a series usually has no value
   min_history: Rows that a series needs to join training

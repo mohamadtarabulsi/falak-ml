@@ -248,7 +248,7 @@ def _doubts(result) -> list[str]:
         bad = result.trust.table
         bad = bad[bad["status"] == checks.FAIL]
         lines += [f"{row.check}? No. {row.finding}" for row in bad.itertuples()]
-    lines += [*_gaps(result), *_lean(result)]
+    lines += [*result.prepared.doubts, *_gaps(result), *_lean(result)]
     if not result.settings.calibration_windows:
         lines.append("The history is too short for a range around the forecast")
     # A long list of values must not hide the lines on the whole forecast.
