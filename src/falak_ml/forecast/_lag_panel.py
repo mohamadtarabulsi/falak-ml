@@ -180,10 +180,11 @@ def request(
         or time_agg not in ("mean", "sum", "min", "max", "count")
     ):
         raise ValueError("time_agg must be mean, sum, min, max or count")
-    plan = lag_plan.prepare(transforms, ())
+    pooled = pooled and time_agg is None
+    plan = lag_plan.prepare(transforms, (), pooled=pooled)
     if not plan.outputs:
         raise ValueError("Expected a nonempty lag_transforms mapping")
-    if pooled and time_agg is None:
+    if pooled:
         if plan.points or any(spec.alpha is not None for spec in plan.windows):
             raise ValueError(
                 "Use time_agg for pooled Lag or exponential smoothing"

@@ -42,7 +42,8 @@ the same settings as `groups` to
   Quantiles and sample standard deviations use all four observations.
   Window length counts timestamps, while `min_samples` counts observations.
   Its default equals the window length, so two products on day one
-  suffice for a first two-day rolling mean on day two.
+  suffice for a first two-day rolling mean on day two. To wait for both
+  days of both products, set `min_samples=4`.
 
 Use a gap-free calendar. Series can start on different dates. Each date
 then pools the members that have started. All series must end on the same

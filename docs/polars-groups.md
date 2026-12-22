@@ -69,9 +69,10 @@ date for all leads.
 
 Set `time_agg=None` to pool raw observations. The window length counts
 dates and `min_samples` counts readings. In the example, the seven-reading
-default can be met after four days with two stores. Keep
-`min_samples` at or below the window length. The feature is unavailable
-at an issue date if any reading in its window is still unpublished.
+default can be met after four days with two stores. Set
+`min_samples=14` to wait for a full week of both stores. The feature is
+unavailable at an issue date if any reading in its window is still
+unpublished.
 
 Rolling and expanding windows, including seasonal variants, support raw
 pooling. Use an explicit daily reduction for point lags, exponentially

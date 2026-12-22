@@ -140,10 +140,10 @@ class _WindowPlan(lag_plan.Plan):
 
 
 def prepare(
-    requests: lt.Requests | None, lags: tuple[int, ...]
+    requests: lt.Requests | None, lags: tuple[int, ...], pooled: bool = False
 ) -> tuple[lag_plan.Plan, tuple[Request, ...]]:
     """Reject aliases of intermediate results before computing any values."""
-    plan = lag_plan.prepare(requests, lags, factory=_WindowPlan)
+    plan = lag_plan.prepare(requests, lags, factory=_WindowPlan, pooled=pooled)
     reserved = set(plan.operations)
     for group in plan.windows.values():
         reserved.update(group)

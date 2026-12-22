@@ -41,6 +41,13 @@ def _pool(values: np.ndarray, spec: lag_plan.Window) -> np.ndarray:
     )
 
 
+def _first(spec: lag_plan.Window, members: int, size: int) -> int:
+    """Finds the first window that holds enough readings of all members."""
+    if spec.width is not None and spec.minimum > spec.width * members:
+        return size
+    return ((spec.minimum - 1) // members) * spec.period
+
+
 def _raw(
     values: np.ndarray,
     release: np.ndarray | None,
@@ -49,7 +56,7 @@ def _raw(
 ) -> dict[str, np.ndarray]:
     """Give each member the same weight, even for deviations and quantiles."""
     groups, members, size = values.shape
-    first = ((spec.minimum - 1) // members) * spec.period
+    first = _first(spec, members, size)
     result = {}
     scores = latest = None
     for name, age in sorted(requests.items(), key=lambda pair: pair[1]):

@@ -159,3 +159,28 @@ def test_no_implied_order_within_dates():
             time_agg=None,
             group_lag_transforms={1: [lt.ExponentiallyWeightedMean(0.5)]},
         )
+
+
+def test_thresholds_match_the_pandas_table():
+    """A regional pair needs three readings, more than its two dates."""
+    requests = {1: [lt.RollingMean(2, min_samples=3), lt.RollingStd(1)]}
+    regional = forecast.LagGroup(requests, groupby=["region"])
+    data = _data().filter(pl.col("unique_id") + pl.col("ds") > 1)
+    table = forecast.preprocess_polars(
+        data,
+        freq=1,
+        horizon=1,
+        strategy="recursive",
+        lags=(1,),
+        group_lag_transforms=[regional],
+    ).to_frame()
+    expected = forecast.lag_features(
+        data.to_pandas(), lags=(1,), groups=[regional], freq=1
+    )
+    expected = expected[expected["ds"] < 18].dropna()
+    names = expected.columns[2:].tolist()
+    assert len(table) == len(expected) > 60
+    np.testing.assert_allclose(
+        table.sort("unique_id", "ds").select(names).to_numpy(),
+        expected[names],
+    )

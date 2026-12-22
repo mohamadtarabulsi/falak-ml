@@ -177,7 +177,7 @@ def _pool(
     shared: lt.Requests,
     groupby: abc.Sequence[str] | None,
     time_agg: str | None,
-    partitions=(),
+    partitions: abc.Sequence[str] = (),
 ) -> Pool:
     """Compile one set of grouped features."""
     local = groupby is None
@@ -206,17 +206,14 @@ def _pool(
     if len(set(groupby)) != len(groupby):
         raise ValueError("groupby keys must be distinct")
     empty = columnar_spec.Features((), (), (), (), 1, None)
-    lags = polars_lags.Lags(empty, *polars_windows.prepare(shared, ()))
+    pooled = not local and time_agg is None
+    lags = polars_lags.Lags(empty, *polars_windows.prepare(shared, (), pooled))
     if partitions and lags.custom:
         raise ValueError("PolarsWindow cannot be used with partition_by")
-    if (
-        not local
-        and time_agg is None
-        and (
-            lags.custom
-            or lags.transforms.points
-            or any(w.alpha is not None for w in lags.transforms.windows)
-        )
+    if pooled and (
+        lags.custom
+        or lags.transforms.points
+        or any(w.alpha is not None for w in lags.transforms.windows)
     ):
         raise ValueError(
             "Lag, weighted means and PolarsWindow require time_agg"

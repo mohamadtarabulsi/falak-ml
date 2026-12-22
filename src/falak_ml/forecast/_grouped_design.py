@@ -50,8 +50,10 @@ class LagGroup:
     groupby: abc.Sequence[str] | None = None
     time_agg: str | None = None
 
-    def __post_init__(self):
-        if not lag_plan.prepare(self.lag_transforms, ()).outputs:
+    def __post_init__(self) -> None:
+        pooled = self.groupby is not None and self.time_agg is None
+        plan = lag_plan.prepare(self.lag_transforms, (), pooled=pooled)
+        if not plan.outputs:
             raise ValueError("Expected lag_transforms")
         _columns(self.partition_by)
         if self.groupby is not None:

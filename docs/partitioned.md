@@ -85,8 +85,9 @@ print(pooled.tail(3))
   need that reduction. Exponential smoothing updates only on matches.
 - A local rolling window needs one match by default. Pooled windows
   default to their width in observations, or matching timestamps after
-  aggregation. Set `min_samples` up to the window width to change that
-  threshold. Sample standard deviation requires at least two values.
+  aggregation. Set `min_samples` to change that threshold. It can exceed
+  the window width only when several series are pooled without `time_agg`.
+  Sample standard deviation requires at least two values.
 - Series can start on different dates but must end on the same one.
 - All partition keys must be present, with their latest publication in
   `known_at`. An unpublished key could change membership, so it blocks a

@@ -8,8 +8,11 @@ import pandas as pd
 import pytest
 from sklearn.linear_model import Ridge
 
+from falak_ml.forecast import LagGroup
 from falak_ml.forecast import lag_transforms as lt
 from falak_ml.forecast.lag_group import grouped_lag_features
+from falak_ml.forecast.lags import lag_features
+from falak_ml.forecast.partitioned import partitioned_lag_features
 
 
 def _data() -> pd.DataFrame:
@@ -187,3 +190,69 @@ def test_invalid_parameters():
         grouped_lag_features(
             data, time_agg="sum", lag_transforms={1: [lt.ExpandingMean()]}
         )
+
+
+def _reading(window, minimum, statistic):
+    """Evaluates one statistic once enough single readings are known."""
+    return statistic(window) if len(window) >= minimum else np.nan
+
+
+@pytest.mark.parametrize("late", [False, True])
+@pytest.mark.parametrize("first", [0, 3])
+def test_thresholds_can_count_more_readings_than_dates(first, late):
+    """Three products give up to three readings on each date."""
+    data = _data().assign(offer=1, known_at="2021-12-01")
+    data = data[(data["unique_id"] != "b") | (data["ds"].dt.day > first)]
+    data["available_at"] = data["ds"] + pd.Timedelta(1, unit="h")
+    if late:
+        picked = data["y"] == 12
+        data.loc[picked, "available_at"] += pd.Timedelta(2, unit="D")
+    requests = {
+        1: [
+            lt.RollingMean(2, min_samples=5),
+            lt.RollingMean(2, min_samples=6),
+            lt.RollingMax(2, min_samples=7),
+            lt.RollingStd(1),
+            lt.SeasonalRollingQuantile(0.5, 2, 2, min_samples=5),
+        ]
+    }
+    table = grouped_lag_features(data, lag_transforms=requests)
+    same = partitioned_lag_features(
+        data, partition_by=["offer"], groupby=(), lag_transforms=requests
+    )
+    for row in table.itertuples():
+        age = (row.ds - data["ds"]).dt.days
+        hidden = data["available_at"] >= row.ds
+        expected = []
+        for ages, minimum, statistic in (
+            ([1, 2], 5, pd.Series.mean),
+            ([1, 2], 6, pd.Series.mean),
+            ([1, 2], 7, pd.Series.max),
+            ([1], 2, pd.Series.std),
+            ([1, 3], 5, pd.Series.median),
+        ):
+            window = age.isin(ages)
+            value = _reading(data.loc[window, "y"], minimum, statistic)
+            expected.append(np.nan if hidden[window].any() else value)
+        np.testing.assert_allclose(row[3:], expected)
+    np.testing.assert_allclose(
+        same.iloc[:, 2:], table[table["ds"] < "2022-01-09"].iloc[:, 2:]
+    )
+
+
+def test_other_windows_hold_one_value_per_date():
+    many = {1: [lt.RollingMean(2, min_samples=3)]}
+    single = {1: [lt.RollingStd(1)]}
+    data = _data().assign(offer=1, known_at="2021-12-01")
+    for requests, text in ((many, "cannot exceed"), (single, "needs two")):
+        with pytest.raises(ValueError, match=text):
+            lag_features(data, lag_transforms=requests)
+        with pytest.raises(ValueError, match=text):
+            grouped_lag_features(data, lag_transforms=requests, time_agg="sum")
+        with pytest.raises(ValueError, match=text):
+            partitioned_lag_features(
+                data, partition_by=["offer"], lag_transforms=requests
+            )
+        with pytest.raises(ValueError, match=text):
+            LagGroup(requests, groupby=(), time_agg="mean")
+        assert LagGroup(requests, groupby=()).time_agg is None
