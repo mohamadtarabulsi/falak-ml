@@ -41,4 +41,4 @@ Parametric likelihoods and the distribution-specific architectures
 `deepar`, `ar_gru`, `ar_rnn`, `simple_feedforward` and `wavenet` reject this
 option because their output parameters require different transformations.
 
-The layer adapts [Darts RINorm](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/models/components/layer_norm_variants.py#L62-L136).
+The layer adapts [Darts RINorm](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/models/components/layer_norm_variants.py#L62-L137).

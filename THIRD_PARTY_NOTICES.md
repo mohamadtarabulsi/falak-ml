@@ -10,10 +10,11 @@ says otherwise. Each modified file identifies its source and changes.
 Copyright 2021 Nixtla
 
 `src/falak_ml/forecast/_seasonal_search.py` adapts
-[`AutoMLForecast._seasonality_based_config`](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/auto.py#L308-L445).
+[`AutoMLForecast._seasonality_based_config`](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/auto.py#L308-L449).
 Falak bounds seasonal and horizon lags, rolling windows and target
-transformations by the history available in each training fold. It uses
-Falak estimators and can replay settings outside the tuning study.
+transformations by the history available in each training fold. It offers
+lag 1 where MLForecast offers no lags, uses Falak estimators and can replay
+settings outside the tuning study.
 
 `src/falak_ml/forecast/polars_replay.py` adapts the recursive replay in
 [MLForecast._compute_recursive_fitted_values_on_demand](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/forecast.py).
@@ -55,7 +56,7 @@ and exact finite-sample ranks for the two tails.
 [`_compute_series_scales`](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/conformal_prediction.py#L124-L196)
 and [`_robust_scale_ratio`](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/conformal_prediction.py#L815-L839).
 Falak uses a relative numerical tolerance, compares average errors when
-both spreads cannot be estimated and rejects a one-sided zero sample. If the
+either spread cannot be estimated and rejects a one-sided zero sample. If the
 scale of a series is zero, it uses the average absolute change. It rejects a
 constant series instead of applying a minimum scale.
 
@@ -105,8 +106,8 @@ normalizes values before squaring and raises an error for a zero scale.
 
 `src/falak_ml/forecast/four_theta.py` and
 `src/falak_ml/forecast/theta_selection.py` adapt the Darts 0.48.1
-[FourTheta fit](https://github.com/unit8co/darts/blob/0.48.1/darts/models/forecasting/theta.py#L302-L410)
-and [model selection](https://github.com/unit8co/darts/blob/0.48.1/darts/models/forecasting/theta.py#L456-L525).
+[FourTheta fit](https://github.com/unit8co/darts/blob/0.48.1/darts/models/forecasting/theta.py#L320-L414)
+and [model selection](https://github.com/unit8co/darts/blob/0.48.1/darts/models/forecasting/theta.py#L455-L522).
 Falak blends positive components in log space, checks the release calendar
 and offers RMSE alongside rolling validation.
 
@@ -133,7 +134,7 @@ publication time and reports each date's contributing count and latest release.
 
 `src/falak_ml/forecast/attention_plots.py` adapts
 [`TFTExplainer.plot_attention`](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/explainability/tft_explainer.py#L426-L459)
-and [`TFTExplainer._plot_cov_selection`](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/explainability/tft_explainer.py#L667-L691).
+and [`TFTExplainer._plot_cov_selection`](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/explainability/tft_explainer.py#L666-L689).
 Falak validates recorded weights, selects forecast blocks, channels and
 quantile conditions, labels patch ranges and retains the combined weight
 of remaining variables.
@@ -163,12 +164,12 @@ Falak computes a width for each fitted vocabulary and caps it at 100.
   quantifies serial dependence and normality by lead.
 
 - `src/falak_ml/forecast/marginal_sampling.py` adapts
-  [`sample_from_quantiles`](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/utils/utils.py#L626-L697).
+  [`sample_from_quantiles`](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/utils/utils.py#L626-L694).
   Falak validates forecast keys, samples in bounded batches with a local
   generator and handles opposite-signed endpoints near floating-point limits.
 
 - `src/falak_ml/forecast/_neural_revin.py` adapts
-  [`RINorm`](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/models/components/layer_norm_variants.py#L62-L136).
+  [`RINorm`](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/models/components/layer_norm_variants.py#L62-L137).
   Falak keeps normalization statistics local to each call, uses a positive
   scale and reverses normalization directly across the forecast horizon.
   The source includes the MIT license reproduced below with the following
@@ -241,14 +242,16 @@ splits and slices release dates and fixed attributes with the observations.
 `src/falak_ml/forecast/neural_store.py` adapts
 `ShiftedTorchTrainingDataset._get_end_of_output_idx` from Darts 0.48.1
 [training_dataset.py](https://github.com/unit8co/darts/blob/0.48.1/darts/utils/data/torch_datasets/training_dataset.py).
-Falak indexes windows newest first and uses cumulative counts across series
-to avoid repeating observations from shorter histories.
+Falak uses cumulative counts across series to avoid repeating observations
+from shorter histories and reads only the rows of the requested window.
 
 `src/falak_ml/forecast/_component_resample.py` adapts
 [TimeSeries.resample](https://github.com/unit8co/darts/blob/0.48.1/darts/timeseries.py)
 and its [supported methods](https://github.com/unit8co/darts/blob/0.48.1/darts/utils/utils.py)
 from Darts 0.48.1. Falak tracks publication dates for lookups, interpolation
-and reductions, checks the output size and rejects empty bins.
+and reductions, checks the output size and rejects empty bins. It offers
+linear, nearest, previous and next interpolation, without the other kinds
+that Darts takes from SciPy.
 
 ### pytorch-tsmixer
 
@@ -349,7 +352,7 @@ Falak calibrates from released out-of-sample errors by model and item,
 accounts for skipped periods and reports the calibration source.
 
 `src/falak_ml/forecast/masked_tabular.py` adapts AutoGluon 1.6.4's
-[DirectTabularModel._mask_df](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/models/autogluon_tabular/mlforecast.py#L528-L538).
+[DirectTabularModel._mask_df](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/models/autogluon_tabular/mlforecast.py#L528-L539).
 Falak uses a configurable seed, handles short histories, checks lead and
 publication times, builds lag arrays and predicts all leads directly.
 
@@ -358,8 +361,8 @@ publication times, builds lag arrays and predicts all leads directly.
 [quality presets](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/configs/predictor_presets.py),
 [model families](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/configs/hyperparameter_presets.py)
 and [automatic refit schedule](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/predictor.py).
-Falak uses released history, native estimators and distinct validation dates
-without downloading weights or requiring neural dependencies.
+Falak uses released history and distinct validation dates, and picks its own
+local, pretrained and neural candidates.
 
 `src/falak_ml/forecast/_pooled_quantiles.py` adapts the joint feature
 matrix and feature names from AutoGluon 1.6.1's
@@ -391,8 +394,10 @@ short histories.
 `src/falak_ml/forecast/training_budget.py` adapts the item and row
 sampling in AutoGluon's
 [`_generate_train_val_dfs`](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/models/autogluon_tabular/mlforecast.py#L218-L258).
-Falak seeds both draws, budgets each estimator before allocating the dense
-training matrix and preserves positive weight for each forecast lead.
+Falak draws rows from the whole history, where AutoGluon first keeps only the
+latest rows of each series. It seeds both draws, budgets each estimator before
+allocating the dense training matrix and preserves positive weight for each
+forecast lead.
 
 `src/falak_ml/forecast/calendar_lags.py` adapts AutoGluon's
 [frequency aliases](https://github.com/autogluon/autogluon/blob/41b497e335aa86d649402a378b2777b97bac5e25/timeseries/src/autogluon/timeseries/utils/datetime/base.py),

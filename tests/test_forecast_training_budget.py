@@ -186,6 +186,27 @@ def test_invalid_limits(invalid):
         forecast.TrainingBudget(seed=invalid)
 
 
+def test_draw_covers_the_whole_history():
+    """Each quarter of a long history gives about a quarter of the rows."""
+    size = 4000
+    panel = pd.DataFrame(
+        {
+            "unique_id": "s",
+            "ds": pd.date_range("2015-01-01", periods=size),
+            "y": np.arange(size, dtype=float),
+        }
+    )
+    budget = forecast.TrainingBudget(max_num_samples=400, seed=5)
+    prepared = forecast.preprocess_regression(
+        panel, _model("recursive"), horizon=1, training_budget=budget
+    )
+    quarters = prepared.to_frame()["target"] // (size / 4)
+    counts = quarters.value_counts().sort_index()
+    assert counts.sum() == 400
+    # About four standard deviations of a count with mean 100.
+    np.testing.assert_allclose(counts, 100, atol=35)
+
+
 def test_inactive_budget_preserves_all_rows_and_design():
     data = _panel()
     model = _model("stacked")

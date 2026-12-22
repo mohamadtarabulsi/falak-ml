@@ -75,7 +75,7 @@ print(ranking.loc[ranking["rank"] == 1])
 
 For short histories, `windows="fitted"` ranks candidates on all released
 training observations. This follows the fitted-error search in
-[Darts FourTheta 0.48.1](https://github.com/unit8co/darts/blob/0.48.1/darts/models/forecasting/theta.py#L455-L525).
+[Darts FourTheta 0.48.1](https://github.com/unit8co/darts/blob/0.48.1/darts/models/forecasting/theta.py#L455-L522).
 It skips inner holdouts and has no `step` parameter. The in-sample score
 uses the whole history to estimate the trend, seasonal pattern and
 smoothing parameters. It can be optimistic. Use an outer backtest to

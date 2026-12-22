@@ -16,6 +16,9 @@
 - Corrected the license, the copyright year or the statement of changes in 19
   files with adapted code. The release check now fails if a header has such a
   mistake.
+- Corrected line links and descriptions of changes in THIRD_PARTY_NOTICES.md.
+  The guides now say which kinds of interpolation resample offers and that a
+  training budget draws rows from the whole history.
 
 ## 0.7.0
 

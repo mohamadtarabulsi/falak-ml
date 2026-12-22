@@ -95,5 +95,5 @@ distinguish dates when two masks are identical. For example, with lags 1,
   To fit separate models, pass the same recipe to `run_independent`.
 
 The masking rule adapts
-[AutoGluon's direct tabular sampler](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/models/autogluon_tabular/mlforecast.py#L528-L538).
+[AutoGluon's direct tabular sampler](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/models/autogluon_tabular/mlforecast.py#L528-L539).
 Falak adds short-history draws, explicit leads and publication checks.
