@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Local power transformations and global target preprocessing."""
 
+from collections import abc
+import contextlib
 import dataclasses
 from typing import Any
 
@@ -15,6 +17,15 @@ from falak_ml import _arrays
 # QuantileTransformer learns from at most 10,000 rows by default and cuts off
 # the few values beyond them, which leaves the unit intact.
 _MOST_CUT = 0.01
+
+
+@contextlib.contextmanager
+def naming(series: object) -> abc.Iterator[None]:
+    """Adds the series to an error raised while transforming its targets."""
+    try:
+        yield
+    except ValueError as error:
+        raise ValueError(f"{error}. Affected series: {series!r}") from error
 
 
 @dataclasses.dataclass(frozen=True)
@@ -50,7 +61,9 @@ def check(levels: np.ndarray, values: np.ndarray, unit: Any) -> None:
 def box_cox(values: np.ndarray) -> tuple[np.ndarray, Power]:
     """Fits a bounded power by maximizing the Gaussian profile likelihood."""
     if np.any(values <= 0):
-        raise ValueError("Box-Cox requires positive targets")
+        raise ValueError(
+            f"Box-Cox requires positive targets, found {values.min():g}"
+        )
     if np.ptp(values) == 0:
         return np.zeros_like(values), Power(1.0, values[0])
     # A geometric mean of one cancels the log-Jacobian term. The negative

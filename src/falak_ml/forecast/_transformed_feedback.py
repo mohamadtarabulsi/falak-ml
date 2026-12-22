@@ -16,18 +16,28 @@ from falak_ml.forecast import transforms
 
 
 def levels(
-    state: transforms._State, values: np.ndarray, transformer: Any
+    state: transforms._State,
+    values: np.ndarray,
+    transformer: Any,
+    name: object = None,
 ) -> np.ndarray:
     """Applies the fixed transformation before any differencing."""
+    if name is not None:
+        with _target_power.naming(name):
+            return levels(state, values, transformer)
     if transformer is not None:
         values = _target_power.column(transformer.transform, values)
     if state.power is not None:
         if np.any(values <= 0):
-            raise ValueError("Box-Cox requires positive targets")
+            raise ValueError(
+                f"Box-Cox requires positive targets, found {values.min():g}"
+            )
         return special.boxcox(values / state.power.unit, state.power.exponent)
     if state.log1p:
         if np.any(values <= -1):
-            raise ValueError("log1p requires targets above -1")
+            raise ValueError(
+                f"log1p requires targets above -1, found {values.min():g}"
+            )
         return np.log1p(values)
     return _target_steps.forward(state.stages, 0, values)
 
@@ -116,7 +126,7 @@ class Feedback:
                 name = names[row]
                 state = self._states[name]
                 values = levels(
-                    state, adjusted[row : row + 1], self._transformer
+                    state, adjusted[row : row + 1], self._transformer, name
                 )
                 updated[name], target = advance(state, values)
                 encoded[row] = target[0]

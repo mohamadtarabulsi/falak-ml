@@ -43,7 +43,10 @@ def learn(
 ) -> tuple[np.ndarray, list[np.ndarray], Stages]:
     """Fits consecutive blocks and keeps the last inputs to each difference."""
     if len(values) <= sum(lags):
-        raise ValueError("Too little history for differences")
+        raise ValueError(
+            f"Too little history for differences: {len(values)} observations, "
+            f"need at least {sum(lags) + 1}"
+        )
     anchors = []
     stages = []
     for index in range(len(lags) + 1):

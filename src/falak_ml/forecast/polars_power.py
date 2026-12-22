@@ -15,6 +15,12 @@ if TYPE_CHECKING:
     import polars as pl
 
 
+def refused(rule: str, rows: pl.DataFrame) -> ValueError:
+    """Names the first series that breaks the rule of a transform."""
+    name, value = rows.select("unique_id", "y").row(0)
+    return ValueError(f"{rule}, found {value:g}. Affected series: {name!r}")
+
+
 def estimate(frame: pl.DataFrame) -> pl.DataFrame:
     """Estimate one exponent and geometric mean per ID in sorted order."""
     rows = []
@@ -22,9 +28,10 @@ def estimate(frame: pl.DataFrame) -> pl.DataFrame:
         values = series["y"].drop_nulls().to_numpy()
         if values.size == 0:
             raise ValueError("Need released targets for Box-Cox")
-        with np.errstate(all="ignore"):
+        name = series["unique_id"][0]
+        with np.errstate(all="ignore"), _target_power.naming(name):
             _, power = _target_power.box_cox(values)
-        rows.append((series["unique_id"][0], power.exponent, power.unit))
+        rows.append((name, power.exponent, power.unit))
     return _library("polars").DataFrame(
         rows, schema=["unique_id", "exponent", "unit"], orient="row"
     )
@@ -56,6 +63,9 @@ def forward(values: np.ndarray, stats: pl.DataFrame) -> np.ndarray:
 def transform(frame: pl.DataFrame, stats: pl.DataFrame) -> pl.DataFrame:
     """Align fitted powers by ID and preserve nulls for unpublished targets."""
     engine = _library("polars")
+    low = frame.filter(engine.col("y") <= 0)
+    if low.height:
+        raise refused("Box-Cox requires positive targets", low)
     aligned = frame.select("unique_id").join(
         stats, on="unique_id", maintain_order="left", validate="m:1"
     )

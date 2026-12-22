@@ -151,7 +151,7 @@ class TransformedRegression:
                 state = self._states[key]
                 targets = part["y"].to_numpy()
                 last[key] = float(targets[-1])
-                values = feedback.levels(state, targets, self._transformer)
+                values = feedback.levels(state, targets, self._transformer, key)
                 anchors = []
                 for index, previous in enumerate(state.anchors, 1):
                     lag = len(previous)
@@ -260,8 +260,8 @@ class TransformedRegression:
                 state = self._states[key]
                 targets = frame["y"].to_numpy()[positions]
                 last[key] = targets[-1]
-                levels = feedback.levels(state, targets, self._transformer)
-                states[key], values[positions] = feedback.advance(state, levels)
+                level = feedback.levels(state, targets, self._transformer, key)
+                states[key], values[positions] = feedback.advance(state, level)
         self._inner._advance(frame.assign(y=values))
         self._states = states
         self._last = last

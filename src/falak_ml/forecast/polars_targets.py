@@ -111,9 +111,11 @@ def _normalize(frame: pl.DataFrame, stats: pl.DataFrame) -> pl.DataFrame:
 
 
 def _log(frame: pl.DataFrame) -> pl.DataFrame:
-    if (frame["y"] <= -1).any():
-        raise ValueError("log1p requires targets above -1")
-    return frame.with_columns(y=_library("polars").col("y").log1p())
+    y = _library("polars").col("y")
+    low = frame.filter(y <= -1)
+    if low.height:
+        raise polars_power.refused("log1p requires targets above -1", low)
+    return frame.with_columns(y=y.log1p())
 
 
 def _trace(frame: pl.DataFrame, lag: int, index: int) -> pl.DataFrame:
@@ -130,9 +132,14 @@ def _difference(
 ) -> tuple[pl.DataFrame, np.ndarray]:
     """Retain both input release constraints even when one row is trimmed."""
     engine = _library("polars")
-    count = frame["unique_id"].n_unique()
-    if not count or lag >= frame.group_by("unique_id").len()["len"].min():
-        raise ValueError("Too little history for differences")
+    sizes = frame.group_by("unique_id").len("size").sort("size", "unique_id")
+    count = sizes.height
+    if not count or lag >= sizes["size"][0]:
+        name, size = sizes.row(0) if count else (None, 0)
+        raise ValueError(
+            f"Too little history for differences: {size} observations left "
+            f"for lag {lag}. Affected series: {name!r}"
+        )
     step = engine.col("step")
     tail = frame.filter(step >= origin - lag)["y"]
     if tail.null_count():
@@ -324,7 +331,7 @@ def _check_flags(log1p: Any, boxcox: Any, scale: Any) -> None:
 def _lags(differences: Any) -> tuple[int, ...]:
     """Read one lag or a flat sequence of lags."""
     if isinstance(differences, (str, bytes)):
-        raise ValueError("Expected fixed positive differences")
+        raise ValueError("differences takes positive lags or 'auto'")
     if not isinstance(differences, (abc.Sequence, np.ndarray)):
         differences = (differences,)
     if isinstance(differences, np.ndarray) and differences.ndim != 1:

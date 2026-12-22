@@ -111,7 +111,8 @@ class _Transform(ForecasterBase):
         targets = history["y"].to_numpy(dtype=float)
         rows = history.groupby("unique_id", sort=False).indices
         for name in history["unique_id"].unique():
-            values, states[name] = self._learn(targets[rows[name]])
+            with _target_power.naming(name):
+                values, states[name] = self._learn(targets[rows[name]])
             kept.append((rows[name][-len(values) :], values))
         if align:
             size = min(len(values) for _, values in kept)
@@ -128,7 +129,9 @@ class _Transform(ForecasterBase):
             values, power = _target_power.box_cox(values)
         if self.log1p:
             if np.any(values <= -1):
-                raise ValueError("log1p requires targets above -1")
+                raise ValueError(
+                    f"log1p requires targets above -1, found {values.min():g}"
+                )
             values = np.log1p(values)
         lags = self.lags
         if self.selector is not None:

@@ -128,7 +128,11 @@ def blocks(
     lengths = pd.Series(np.diff(edges))
     width = model.spec.width
     if lengths.min() < width:
-        raise ValueError(f"Each ID needs at least {width} observations")
+        shortest = frame["unique_id"].iloc[starts[lengths.argmin()]]
+        raise ValueError(
+            f"Each ID needs at least {width} observations, after any "
+            f"differencing. {shortest!r} has {lengths.min()}"
+        )
     columns = _Columns.extract(frame, schema, starts, sample_weight)
     for length, group in lengths.groupby(lengths, sort=False).indices.items():
         rows = starts[group, None] + np.arange(length)
