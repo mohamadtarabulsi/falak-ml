@@ -82,7 +82,11 @@ print(board[["model", "mae", "loss"]])
 
 The blend votes, the leaderboard and later scores all use the mean of your
 function, reported as `loss`. Lead weights and direction penalties apply on
-top. Saving such a predictor also saves your function, so
+top. Your function sees every step of a window, also steps with a lead
+weight of zero, so it can add up errors over the days. Those steps are left
+out of the mean afterwards. The cost may be undefined there, for example
+after dividing by a target of zero, but the function must not raise an
+error. Saving such a predictor also saves your function, so
 [load it](persistence.md#save-any-model) with `trusted=True`.
 
 ## Compare series of different sizes
@@ -96,7 +100,7 @@ on a common scale or measure a different cost.
 | `"rmsse"` | The same ratio with squared errors, then a square root | Large misses matter more |
 | `"mape"` | Absolute error as a percentage of the target | No target is zero |
 | `"rmsle"` | Squared difference of `log(1 + y)`, then a square root | Targets are nonnegative and grow by factors |
-| `"wcd"` | Absolute difference between running totals in each window | Stock carries over from day to day |
+| `"wcd"` | Absolute difference between running totals in each window, counting steps of weight zero | Stock carries over from day to day |
 
 ```python
 stores = pd.concat([

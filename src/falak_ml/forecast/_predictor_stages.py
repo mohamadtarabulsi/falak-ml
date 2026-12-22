@@ -47,7 +47,10 @@ def _flatten(base, prior, blends):
 
 def _votes(rows, size, objective, blends):
     """Consider all base candidates and the frozen outputs of earlier stages."""
-    tables = frames(_lead_weights.supported(rows, objective.horizon_weight))
+    if not objective.by_row:
+        # A running total needs earlier leads, even those without weight.
+        rows = _lead_weights.supported(rows, objective.horizon_weight)
+    tables = frames(rows)
     base = next(iter(tables.values()))
     columns = [frame["prediction"] for frame in tables.values()]
     for blend in blends:

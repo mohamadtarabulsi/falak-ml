@@ -29,7 +29,7 @@ def test_replay_costs(panel):
     before = predictor.validation_predictions()
 
     def stock_cost(rows):
-        assert set(rows.horizon) == {2, 3}
+        assert set(rows.horizon) == {1, 2, 3}
         error = rows.actual - rows.prediction
         rows["prediction"] = 0
         return np.where(error > 0, error * 5, -error)

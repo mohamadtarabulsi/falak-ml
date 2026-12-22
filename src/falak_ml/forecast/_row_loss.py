@@ -26,22 +26,31 @@ NAMES = ("mape", *SCALED, "rmsle", "wcd")
 
 
 def mean(rows: pd.DataFrame, horizon_weight, name: str, loss: Loss) -> float:
-    """Applies the configured lead weights to one candidate's losses."""
-    active = _lead_weights.supported(rows, horizon_weight)
-    weights = _lead_weights.row_weights(active, horizon_weight)
-    values = loss(active.copy())
-    shape, expected = np.shape(values), (len(active),)
+    """Applies the configured lead weights to one candidate's losses.
+
+    The loss sees every lead, because a running total needs the errors of
+    earlier leads even if they have no weight of their own.
+    """
+    weights = _lead_weights.row_weights(rows, horizon_weight)
+    values = loss(rows.copy())
+    shape, expected = np.shape(values), (len(rows),)
     if shape != expected:
         found = f"shape {shape}" if shape else values
         raise ValueError(
             f"Return one number per row: {name} gave {found} instead of"
             f" shape {expected}"
         )
-    if isinstance(values, pd.Series) and not values.index.equals(active.index):
+    if not isinstance(values, pd.Series):
+        values = np.asanyarray(values)
+    elif not values.index.equals(rows.index):
         raise ValueError(f"Expected matching index from {name}")
+    if weights is not None:
+        # A loss may be undefined on a lead that does not count.
+        counted = weights > 0
+        values, weights = values[counted], weights[counted]
     if np.asarray(values).dtype.kind == "b":
         values = np.asanyarray(values).astype(float)
-    values = _arrays.numeric(values, expected, name)
+    values = _arrays.numeric(values, (len(values),), name)
     scale = max(np.abs(values).max(), 1.0)
     return float(_lead_weights.mean(values / scale, weights) * scale)
 
@@ -149,6 +158,9 @@ class RowObjective(_objective.PredictorObjective):
     def score(self, rows: pd.DataFrame) -> float:
         """Computes the metric for one model's forecast rows."""
         loss = _LOSSES.get(self.column, self.metric)
+        if self.metric in NAMES and self.metric != "wcd":
+            # Some targets leave these undefined, so read only what counts.
+            rows = _lead_weights.supported(rows, self.horizon_weight)
         if self.metric in SCALED:
             rows, scale = self._scaled(rows)
             power = 2 if self.metric == "rmsse" else 1

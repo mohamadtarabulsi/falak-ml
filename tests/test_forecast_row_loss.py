@@ -211,3 +211,130 @@ def test_names_the_shape_a_function_should_return(result, found):
         forecast.predictor_leaderboard(
             predictor, extra_metrics={"cost": result}
         )
+
+
+def _stock_error(rows):
+    """Tracks the running total of errors within each forecast window."""
+    error = rows["prediction"] - rows["actual"]
+    return error.groupby([rows["unique_id"], rows["origin"]]).cumsum().abs()
+
+
+def _drifting(*errors):
+    """Builds a model that misses a level of ten by the given amounts."""
+
+    def model(history, future, *, freq):
+        del history, freq
+        lead = future.groupby("unique_id").cumcount().to_numpy()
+        return future.assign(prediction=10.0 + np.array(errors)[lead])
+
+    return model
+
+
+_LEVEL = pd.DataFrame({"ds": _DATES[:20], "y": 10.0})
+_DRIFTS = {"short": _drifting(-2, -2, 0), "even": _drifting(0, 0, 1)}
+
+
+@pytest.mark.parametrize("metric", ["wcd", _stock_error])
+def test_running_totals_see_leads_without_weight(metric):
+    """Counts the stock missing on day three from errors on earlier days."""
+    column = metric if metric == "wcd" else "loss"
+    for start in (0, 1e-12):
+        predictor = forecast.Predictor(
+            3, metric=metric, horizon_weight=(start, start, 1)
+        ).fit(_LEVEL[:-3], _DRIFTS, windows=2)
+        board = predictor.leaderboard().set_index("model")[column]
+        assert board[["short", "even"]].tolist() == pytest.approx([4, 1])
+        # One vote for "short" and four for "even" cancel on day three.
+        assert predictor.weights == {"short": 0.2, "even": 0.8}
+        assert board["ensemble"] == pytest.approx(0, abs=1e-9)
+        later = predictor.evaluate(_LEVEL[-3:]).set_index("model")[column]
+        assert later[["short", "even"]].tolist() == pytest.approx([4, 1])
+
+
+def test_extra_metrics_see_leads_without_weight():
+    predictor = forecast.Predictor(
+        3, metric="mae", horizon_weight=(0, 0, 1)
+    ).fit(_LEVEL[:-3], _DRIFTS, windows=2)
+    board = forecast.predictor_leaderboard(
+        predictor, _LEVEL[-3:], extra_metrics={"stock": _stock_error}
+    ).set_index("model")
+    for column in ("validation_stock", "test_stock"):
+        assert board.loc[["short", "even"], column].tolist() == [4, 1]
+    # A built-in error by row still leaves these leads out.
+    assert board.validation_mae[["short", "even"]].tolist() == [0, 1]
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_undefined_losses_only_matter_on_leads_that_count(empty):
+    """Divides by a target of zero on the last day of every window."""
+    data = _LEVEL[:18].assign(y=[5.0, 10.0, 0.0] * 6)
+
+    def percent(rows):
+        ratio = (rows["prediction"] / rows["actual"] - 1).abs()
+        if not empty:
+            return ratio
+        return ratio.astype("Float64").where(rows["actual"] != 0)
+
+    board = (
+        forecast.Predictor(3, metric=percent, horizon_weight=(1, 1, 0))
+        .fit(data, {"last": forecast.seasonal(1)}, windows=2)
+        .leaderboard()
+    )
+    # The forecast is always zero, which is 100% below both targets.
+    assert board["loss"].tolist() == [1, 1]
+    with pytest.raises(ValueError, match="finite loss|numeric loss"):
+        forecast.Predictor(3, metric=percent).fit(
+            data, {"last": forecast.seasonal(1)}, windows=2
+        )
+
+
+def test_built_in_metrics_leave_out_leads_without_weight():
+    """Ignores a zero target and a huge error on the last day."""
+    zeros = _LEVEL[:18].assign(y=[5.0, 10.0, 0.0] * 6)
+    weights = (1, 1, 0)
+    board = (
+        forecast.Predictor(3, metric="mape", horizon_weight=weights)
+        .fit(zeros, {"last": forecast.seasonal(1)}, windows=2)
+        .leaderboard()
+    )
+    assert board["mape"].tolist() == [100, 100]
+    worst = forecast.Ranking(0, 0, 0, 0, worst_horizon=1)
+    models = {"early": _drifting(0, 1, 0), "late": _drifting(0, 0, 1000)}
+    predictor = forecast.Predictor(3, metric=worst, horizon_weight=weights)
+    votes = predictor.fit(_LEVEL, models, windows=2).weights
+    assert votes == {"early": 0, "late": 1}
+
+
+def test_distribution_reports_keep_running_totals():
+    """Gives the running total at one lead, not the error of that day."""
+
+    def bands(model):
+        def spread(history, future, *, freq):
+            rows = model(history, future, freq=freq)
+            return pd.concat(
+                rows.assign(quantile=level, prediction=rows.prediction + shift)
+                for level, shift in ((0.1, -1), (0.5, 0), (0.9, 1))
+            )
+
+        return spread
+
+    models = {name: bands(model) for name, model in _DRIFTS.items()}
+    result = forecast.Predictor(
+        3, metric="wcd", horizon_weight=(0, 1, 1)
+    ).fit_quantiles(
+        _LEVEL[:-3], models, windows=2, rank_by="point", ensemble=False
+    )
+    expected = {"short": (4 + 4) / 2, "even": (0 + 1) / 2}
+    for board in (
+        result.leaderboard,
+        result.validation_scores(),
+        result.evaluate(_LEVEL[-3:]),
+    ):
+        assert dict(zip(board.model, board.wcd)) == expected
+    for board in (
+        result.validation_scores(by=("horizon",)),
+        result.evaluate(_LEVEL[-3:], by=("unique_id", "horizon")),
+    ):
+        scores = board.set_index(["model", "horizon"]).wcd
+        assert scores["short"].to_dict() == {2: 4, 3: 4}
+        assert scores["even"].to_dict() == {2: 0, 3: 1}

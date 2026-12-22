@@ -84,7 +84,8 @@ after the final forecast.
 Omit `fresh` to inspect the original validation metrics alone. With fresh
 data, the leaderboard sorts by the fitted objective on the test period.
 The original lead weights apply to both periods. A lead with weight zero
-does not contribute to the counts or averages.
+does not contribute to the counts or averages. Functions in `extra_metrics`
+still receive it, so they can add up errors over a window.
 
 Use `sort_by="mae"` to order by smallest absolute error in the target units
 or `sort_by="direction_accuracy"` for the largest fraction of correctly

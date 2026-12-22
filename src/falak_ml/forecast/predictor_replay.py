@@ -261,8 +261,9 @@ def predictor_leaderboard(
             custom metric name.
         extra_info: Include estimator, strategy, blend weights and fit times.
         extra_metrics: New names mapped to functions taking one model's
-            forecast rows and returning one finite score per row. Rows with
-            zero lead weight are omitted. Each result is a weighted mean.
+            forecast rows and returning one finite score per row. The rows
+            include leads with zero weight, for functions that add up errors
+            over a window. Each result is a weighted mean without them.
         ascending: Override sort_by order. Defaults to smallest first except
             for direction_accuracy.
 

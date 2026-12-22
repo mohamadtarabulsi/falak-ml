@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Scores stored probabilistic forecasts against later observed targets."""
 
+import dataclasses
+
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
@@ -53,13 +55,31 @@ def observed(issued, data, freq, as_of):
     return result
 
 
-def select(rows, policy, objective):
-    """Pairs distribution scores with the optional ranked median forecasts."""
+def _windows(rows, group, objective):
+    """Returns the windows of a group, in which only its own leads count."""
+    policy = objective.horizon_weight or (1.0,) * int(rows["horizon"].max())
+    leads = set(group["horizon"])
+    weights = tuple(
+        weight if lead in leads else 0.0
+        for lead, weight in enumerate(policy, start=1)
+    )
+    rows = rows.loc[rows["unique_id"].isin(set(group["unique_id"]))]
+    return rows, dataclasses.replace(objective, horizon_weight=weights)
+
+
+def select(rows, policy, objective, source=None):
+    """Pairs distribution scores with the optional ranked median forecasts.
+
+    A running total needs all leads. Pass the complete rows as source when
+    rows holds only some of them.
+    """
     scores = _quantile_selection.rank_models(
         rows, policy["horizon_weight"], policy["average"]
     )
     if objective is None:
         return scores
+    if source is not None and objective.by_row:
+        rows, objective = _windows(source, rows, objective)
     medians = rows.loc[rows["quantile"] == 0.5].drop(columns="quantile")
     if medians.empty:
         raise ValueError("Point ranking requires quantile 0.5")
@@ -96,7 +116,7 @@ def rank(rows, policy, by, objective=None):
     )
     scores = []
     for _, group in groups:
-        table = select(group, policy, objective)
+        table = select(group, policy, objective, rows)
         for label in reversed(labels):
             table.insert(0, label, group[label].iat[0])
         scores.append(table)

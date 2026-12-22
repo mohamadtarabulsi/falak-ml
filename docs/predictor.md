@@ -276,8 +276,11 @@ assert len(priority.predict()) == 7
 
 Each entry applies to one step from the forecast origin. Use nonnegative
 weights with at least one positive entry. Zero excludes a step from
-ranking and evaluation. The worst-step error in the balanced score still
-uses the maximum over all included steps. Saved predictors retain these
+ranking and evaluation. Its error still counts toward the running totals of
+later steps in `metric="wcd"` and in
+[your own function](predictor-objectives.md#rank-models-by-your-own-cost).
+The worst-step error in the balanced score still uses the maximum over all
+included steps. Saved predictors retain these
 priorities. You can pass the same weights to `auto_forecast`, `tune`,
 `rank` and `scores`.
 
