@@ -209,6 +209,9 @@
 - When days are added up to weeks or longer periods, the last period of a series
   that ends a few days before the others is left out. Its part total looked like
   a bad week and could halve the forecast.
+- With a short history, automatic forecasts test a promotion or another input
+  known ahead on three short past periods in place of one long one. They no
+  longer drop it because the best model needs more examples to notice it.
 
 ## 0.7.0
 

@@ -215,3 +215,34 @@ def test_products_that_sell_now_and_then_keep_nearly_all_rows():
     )
     rows = rows.reset_index(drop=True)
     assert len(openings.cut(rows, "D", 7)[0]) > 0.97 * len(rows)
+
+
+def _promoted(seed, weeks=10, periods=360):
+    """A month of plans after sales of three shops with new Sundays."""
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range("2025-01-01", periods=periods)
+    ahead = dates[-31]
+    tables = []
+    for size, name in enumerate("ABC", 1):
+        promo = np.repeat(rng.random(periods // 3) < 0.15, 3)
+        sales = 100 * size * _WEEK[dates.day_of_week] * (1 + 0.5 * promo)
+        table = pd.DataFrame({"Date": dates, "Store": name, "Promo": promo})
+        table["Sales"] = sales * rng.normal(1, 0.05, periods)
+        tables.append(table)
+    rows = pd.concat(tables).astype({"Promo": int})
+    since = ahead - pd.Timedelta(7 * weeks, "D")
+    rows = rows[(rows["Date"].dt.day_of_week < 6) | (rows["Date"] >= since)]
+    late = rows["Date"] >= ahead
+    return rows.assign(Sales=rows["Sales"].mask(late)), rows[late]
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_promotions_count_after_a_change(seed):
+    """Few weeks are left, so a month ahead has a single test date."""
+    rows, truth = _promoted(seed)
+    result = auto(rows, "31 days", quality="fast", pretrained=False)
+    assert result.settings.windows == 1
+    assert result.settings.known == ["Promo"]
+    both = result.forecast.merge(truth, on=["Date", "Store"])
+    both = both[both["Promo"].eq(1)]
+    assert abs(both["forecast"].sum() / both["Sales"].sum() - 1) < 0.25

@@ -34,8 +34,26 @@ def _early(
     return history[place <= place.max() - held]
 
 
-def _loss(history: pd.DataFrame, settings: Settings) -> float:
-    """Returns the lowest past error of the models that learn from inputs."""
+def _tests(settings: Settings) -> dict[str, int]:
+    """Divides one or two long tests into three short ones.
+
+    One long test starts early, when a short history has shown little of what
+    an input does. An input that is known ahead helps short and long forecasts
+    alike. One that ends with the target helps short ones more, so it keeps
+    the full horizon.
+    """
+    windows, horizon = settings.windows, settings.horizon
+    if not settings.past and windows < _WINDOWS <= windows * horizon:
+        windows, horizon = _WINDOWS, windows * horizon // _WINDOWS
+    return {"windows": windows, "horizon": horizon}
+
+
+def _loss(history: pd.DataFrame, settings: Settings) -> tuple[float, float]:
+    """Returns the lowest and the mean past error of models with inputs.
+
+    Trees need about 20 rows with a promotion to notice it, and linear models
+    a few. So the mean decides if the best model saw no difference.
+    """
     predictor = engine.declare(settings)
     windows = min(settings.windows, _WINDOWS)
     choices = predictor.candidates(
@@ -45,7 +63,8 @@ def _loss(history: pd.DataFrame, settings: Settings) -> float:
     predictor.fit(
         history, choices, ensemble_size=1, on_error="skip", windows=windows
     )
-    return float(predictor.leaderboard()[settings.metric].min())
+    board = predictor.leaderboard().set_index("model")[settings.metric]
+    return float(board.min()), float(board[board.index.isin(choices)].mean())
 
 
 def leaks(prepared: engine.Prepared, settings: Settings) -> dict[str, str]:
@@ -107,12 +126,13 @@ def helpful(
     history = _early(prepared, settings.freq, held)
     # A series needs that much less for the tests that are left.
     least = max(0, settings.min_history - held)
+    change = {"min_history": least, **_tests(settings)}
     losses = [
-        _loss(history, dataclasses.replace(option, min_history=least))
+        _loss(history, dataclasses.replace(option, **change))
         for option in options
     ]
-    best = int(np.argmin(losses))
+    best = losses.index(min(losses))
     kept = {*options[best].known, *options[best].past}
-    why = _why(losses[best], losses[-1])
+    why = _why(losses[best][0], losses[-1][0])
     dropped = {*settings.known, *settings.past} - kept
     return options[best], dict.fromkeys(sorted(dropped), why)
