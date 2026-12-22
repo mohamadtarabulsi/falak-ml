@@ -228,6 +228,7 @@ predictions from all members to update group features together.
 ## Calendar and publication rules
 
 - Supply a regular `ds` calendar, finite numeric `y` and optional `unique_id`.
+  Numbers can be integers, floats, Decimals or text.
   Series can start on different dates. Each needs an unbroken history
   through the same final date and enough history for every forecast
   origin and requested feature. IDs become strings.

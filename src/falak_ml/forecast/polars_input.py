@@ -102,11 +102,23 @@ def _times(values: pl.Series, freq: int | str) -> pl.Series:
     return result
 
 
+def _exact(texts: pl.Series, floats: pl.Series) -> bool:
+    """Compare the digits of large integers and of zeros with their floats."""
+    check = (floats.abs() >= 2**53) | (
+        (floats == 0) & texts.str.contains("[1-9]")
+    )
+    pairs = zip(texts.filter(check), floats.filter(check), strict=True)
+    return all(decimal.Decimal(raw) == number for raw, number in pairs)
+
+
 def _numbers(values: pl.Series) -> pl.Series:
     """Accept finite binary64 values, rejecting integer loss or underflow."""
     engine = _library("polars")
     message = f"{values.name} requires finite numeric values"
     values = polars_source.flags(values)
+    if values.dtype.is_decimal():
+        # Text keeps every digit for the checks below.
+        values = values.cast(engine.String)
     if not (
         values.dtype.is_integer()
         or values.dtype.is_float()
@@ -119,19 +131,13 @@ def _numbers(values: pl.Series) -> pl.Series:
         or not floats.is_finite().all()
     ):
         raise ValueError(message)
-    if values.dtype.is_integer() and not floats.cast(
-        values.dtype, strict=False
-    ).equals(values):
-        raise ValueError(f"{values.name} loses precision as float64")
+    exact = True
     if values.dtype == engine.String:
-        check = (floats.abs() >= 2**53) | (
-            (floats == 0) & values.str.contains("[1-9]")
-        )
-        for raw, number in zip(
-            values.filter(check), floats.filter(check), strict=True
-        ):
-            if decimal.Decimal(raw) != number:
-                raise ValueError(f"{values.name} loses precision as float64")
+        exact = _exact(values, floats)
+    elif values.dtype.is_integer():
+        exact = floats.cast(values.dtype, strict=False).equals(values)
+    if not exact:
+        raise ValueError(f"{values.name} loses precision as float64")
     return floats
 
 

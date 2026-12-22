@@ -264,6 +264,25 @@ def test_invalid_numbers(value, message):
         fit_polars(data, horizon=1)
 
 
+def test_decimal_columns():
+    """Decimals from a database train like the same numbers in a file."""
+    data = _series().with_columns(
+        (pl.col("y", "promotion") / 8 + 0.1).round(3).cast(pl.Decimal(12, 3))
+    )
+    options = {"horizon": 2, "past": ("promotion",)}
+    text = data.with_columns(pl.col("y", "promotion").cast(pl.String))
+    floats = data.with_columns(pl.col("y", "promotion").cast(pl.Float64))
+    result = fit_polars(data, **options).predict()
+    assert result.equals(fit_polars(text, **options).predict())
+    np.testing.assert_allclose(
+        result["prediction"],
+        fit_polars(floats, **options).predict()["prediction"],
+    )
+    large = pl.Series([2**53 + 1], dtype=pl.Decimal(38, 0))
+    with pytest.raises(ValueError, match="precision"):
+        fit_polars(data.with_columns(y=large.first()), horizon=1)
+
+
 def test_bad_options_and_coverage():
     """Require complete plans, estimable leads and valid configurations."""
     data = _series()
