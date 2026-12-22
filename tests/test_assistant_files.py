@@ -11,7 +11,6 @@ from urllib import request
 import zipfile
 
 import numpy as np
-import openpyxl
 import pandas as pd
 import pytest
 
@@ -54,6 +53,7 @@ def test_too_many_cells_are_refused(ending, tmp_path, monkeypatch):
 
 
 def test_one_entry_far_from_the_table_is_named(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
     book = openpyxl.Workbook()
     for row in [["Day", "Sold"], *([day, 1] for day in range(2000))]:
         book.active.append(row)
