@@ -204,6 +204,7 @@ def one_table(frame, chosen, notes):
     """Reads forecasts and outcomes that stand side by side."""
     found = _past_columns.find(frame, chosen, ("date", "actual", "forecast"))
     notes.append(_past_columns.told(found, "the table"))
+    frame = _past_dates.tidy(frame, found.names["date"], notes)
     written = _past_dates.written((frame, found.names))
     table = _past_rows.read_forecasts(frame, found, notes, written)
     table = _past_faults.blank_codes(table, notes)

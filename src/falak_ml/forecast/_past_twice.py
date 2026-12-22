@@ -9,8 +9,8 @@ import pandas as pd
 from falak_ml.forecast import _past_columns
 from falak_ml.forecast._past_words import amount
 from falak_ml.forecast._past_words import plural
+from falak_ml.forecast._past_words import TOTAL
 
-_TOTAL = "(?:grand )?totals?|all|sum|overall|gesamt"
 # Share of the dates on which a label has to be the total of the others.
 _MOST = 0.9
 # Dates that show it if the label has another name.
@@ -42,7 +42,7 @@ def _total(rows: pd.DataFrame, keys: list[str], name: str) -> str | None:
     values = _labels(rows, keys, name)
     values = values[values["others"] > 0]
     for label, share in values.groupby(name)["most"].mean().items():
-        if share >= _MOST and re.fullmatch(_TOTAL, str(label).strip().lower()):
+        if share >= _MOST and re.fullmatch(TOTAL, str(label).strip().lower()):
             return label
     # Two equal labels can't show which one is the total.
     equal = values[values["others"] > 1].groupby(name)["equal"]

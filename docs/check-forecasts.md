@@ -64,8 +64,9 @@ falak-ml check-forecasts plans.csv --date Week --forecast Plan --actual Sold
 ```
 
 Columns are found by their usual names, such as Date, SKU, Forecast and
-Actual. The notes at the end of the report say which column was read as what.
-Name a column yourself when a note is wrong.
+Actual. A Year and a Month in two columns are read together. The notes at the
+end of the report say which column was read as what. Name a column yourself when
+a note is wrong.
 
 | Option | What it sets |
 | --- | --- |

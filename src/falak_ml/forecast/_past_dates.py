@@ -9,7 +9,11 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _calendar_guess
+from falak_ml.forecast import _column_roles
 from falak_ml.forecast import _messy_text
+from falak_ml.forecast._past_words import listed
+from falak_ml.forecast._past_words import plural
+from falak_ml.forecast._past_words import TOTAL
 
 # Two short numbers and a year, as in 5/4/2025. Points mean the day is first.
 _SHORT_DATE = r"\s*(\d{1,2})[/-](\d{1,2})[/-](?:\d{4}|\d{2})(?:\s.*)?"
@@ -17,6 +21,7 @@ _MONTH = r"(?:19|20)\d\d(?:0[1-9]|1[0-2])"
 _WEEK = r"(?:(?:19|20)\d\d)?(?:0?[1-9]|[1-4]\d|5[0-3])"
 _SWAPPED = "Day and month could be swapped, so check this"
 _PARTS = ("date", "made", "available")
+_UNITS = ("year", "quarter", "month", "day")
 
 
 def _filled(values: pd.Series) -> pd.Series:
@@ -32,6 +37,78 @@ def _texts(frame: pd.DataFrame, names: abc.Mapping) -> list[pd.Series]:
     """Lists the columns of dates that are text."""
     found = [frame[names[part]] for part in _PARTS if part in names]
     return [_filled(column) for column in found if _is_text(column)]
+
+
+def _split(frame: pd.DataFrame, name: str) -> dict[str, str]:
+    """Finds the columns that give the date together, such as Year and Month.
+
+    Returns:
+        The column of each unit, or nothing if one column has the whole date.
+    """
+    plain = {str(column).strip().lower(): column for column in frame}
+    units = {unit: plain[unit] for unit in _UNITS if unit in plain}
+    if "month" in units:
+        units.pop("quarter", None)
+    # pylint: disable-next=protected-access
+    whole = _column_roles._is_date(frame[name])
+    if whole or "year" not in units or name not in units.values():
+        return {}
+    return units if len(units) > 1 else {}
+
+
+def _number(values: pd.Series) -> pd.Series:
+    """Reads 3, 03, Q3, Mar and March as 3."""
+    text = values.astype(str).str.strip()
+    named = pd.to_datetime(text.str[:3], format="%b", errors="coerce")
+    digits = text.str.extract(r"(\d+)")[0].astype(float)
+    return digits.fillna(named.dt.month)
+
+
+def _joined(frame: pd.DataFrame, units: dict[str, str]) -> pd.Series:
+    """Reads the date from the columns of its units."""
+    filled = ~frame[list(units.values())].isna().any(axis=1)
+    parts = {
+        unit: _number(frame.loc[filled, name]) for unit, name in units.items()
+    }
+    if "quarter" in parts:
+        parts["month"] = 3 * parts.pop("quarter") - 2
+    stamps = pd.to_datetime({"day": 1, **parts}, errors="coerce")
+    if stamps.isna().any():
+        row = stamps.index[stamps.isna()][0]
+        held = listed(frame.loc[row, list(units.values())])
+        raise ValueError(
+            f"{listed(units.values())} hold {held} in row {row + 1} below the "
+            "header, which is no date. Put dates such as 2025-01-31 in one "
+            "column"
+        )
+    return stamps.reindex(frame.index)
+
+
+def tidy(frame: pd.DataFrame, name: str, notes: list[str]) -> pd.DataFrame:
+    """Leaves out totals and joins a year and a month in two columns.
+
+    Args:
+        frame: Table as it was read.
+        name: Its column with dates.
+        notes: Receives a sentence about each change.
+
+    Returns:
+        The table with a whole date in the column. Rows keep their labels.
+    """
+    units = _split(frame, name)
+    names = list(units.values()) or [name]
+    text = frame[names].astype(str).apply(lambda column: column.str.strip())
+    total = text.apply(lambda column: column.str.fullmatch(TOTAL, case=False))
+    total = total.any(axis=1)
+    if total.any():
+        rows = plural(int(total.sum()), "row")
+        notes.append(f"Left out {rows} with a total in place of a date")
+        frame = frame[~total]
+    if units:
+        frame = frame.assign(**{name: _joined(frame, units)})
+        note = f"Read {listed(names)} together as the date"
+        notes += [note] if note not in notes else []
+    return frame
 
 
 def written(*tables: tuple[pd.DataFrame, abc.Mapping]) -> pd.Series:

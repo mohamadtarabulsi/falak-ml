@@ -128,3 +128,46 @@ def test_points_between_thousands_beside_dates_with_points(tmp_path):
     days.to_csv(tmp_path / "kg.csv", sep=";", index=False)
     check = check_forecasts(plan, tmp_path / "kg.csv")
     assert check.rows["actual"].max() < 2
+
+
+@pytest.mark.parametrize("form", ["%m", "%b", "%B", None])
+def test_year_and_month_in_two_columns(form):
+    dates = pd.date_range("2023-01-01", periods=24, freq="MS")
+    month = dates.month if form is None else dates.strftime(form)
+    table = pd.DataFrame({"Year": dates.year, "Month": month})
+    table = table.assign(Forecast=105.0, Actual=100.0 + np.arange(24))
+    plan = table.drop(columns="Actual").iloc[::-1]
+    for tables in ([table], [plan, table.drop(columns="Forecast")]):
+        check = check_forecasts(*tables)
+        rows = check.rows.sort_values("ds")
+        assert rows["ds"].tolist() == dates.tolist()
+        assert rows["actual"].tolist() == table["Actual"].tolist()
+        assert "Read Year and Month together as the date" in check.notes
+
+
+def test_parts_of_the_date_beside_the_date_or_in_three_columns():
+    dates = pd.date_range("2024-01-01", periods=60)
+    table = pd.DataFrame({"Day": dates.day, "Month": dates.month})
+    table = table.assign(Year=dates.year, Forecast=5.0, Actual=4.0)
+    for frame in (table, table.assign(Date=dates)):
+        assert check_forecasts(frame).rows["ds"].tolist() == dates.tolist()
+    quarters = table[:4].assign(Quarter=["Q1", "Q2", "Q3", "Q4"])
+    check = check_forecasts(quarters.drop(columns=["Month", "Day"]))
+    assert check.rows["ds"].dt.month.tolist() == [1, 4, 7, 10]
+    table = table.astype({"Month": object})
+    table.loc[3, "Month"] = "?"
+    with pytest.raises(ValueError, match=r"hold 2024, \? and 4 in row 4"):
+        check_forecasts(table)
+
+
+def test_total_below_the_dates_is_left_out():
+    dates = pd.date_range("2025-01-05", periods=30, freq="W-SUN")
+    table = pd.DataFrame({"Week": dates.strftime("%Y-%m-%d")})
+    table = table.assign(Forecast=52.0, Actual=50.0)
+    table.loc[30] = ["Total", 1560.0, 1500.0]
+    plan, real = table[["Week", "Forecast"]], table[["Week", "Actual"]]
+    for tables in ([table], [plan, real]):
+        check = check_forecasts(*tables)
+        assert check.table.loc[0, ["forecasts", "mae"]].tolist() == [30, 2]
+        note = "Left out 1 row with a total in place of a date"
+        assert note in check.notes

@@ -157,6 +157,8 @@ def read(
     truth = dataclasses.replace(truth, items=others)
     notes.append(_past_columns.told(found, _FORECASTS))
     notes.append(_past_columns.told(truth, _ACTUALS))
+    frame = _past_dates.tidy(frame, found.names["date"], notes)
+    other = _past_dates.tidy(other, truth.names["date"], notes)
     dated = _past_dates.settle(frame, found.names, other, truth.names, notes)
     other = _past_dates.settle(other, truth.names, frame, found.names, notes)
     written = _past_dates.written((dated, found.names), (other, truth.names))

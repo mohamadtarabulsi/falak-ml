@@ -3,6 +3,9 @@
 
 from collections import abc
 
+# Labels of a row that holds the sum of others.
+TOTAL = "(?:grand )?totals?|all|sum|overall|gesamt"
+
 
 def amount(value: float) -> str:
     """Rounds to three digits, or to whole units from a thousand on."""

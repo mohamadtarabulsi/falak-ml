@@ -217,7 +217,7 @@ def find(
     names = {part: rest[0] for part, rest in found.items() if rest}
     names = {**names, **bounds, **single}
     names.pop("item", None)
-    names = {**names, **_dated(frame, names, taken)}
+    names = {**names, **_dated(frame, found["date"], taken)}
     _require(frame, names, needed, pair)
     return Columns(names, tuple(items), level)
 
@@ -231,16 +231,20 @@ def _bounds(plain, taken, single) -> tuple[dict[str, str], float | None]:
     )
 
 
-def _dated(frame: pd.DataFrame, names, taken: set[str]) -> dict[str, str]:
-    """Finds the only column with dates if no name says which one it is."""
-    if "date" in names:
-        return {}
-    dates = [
-        name
-        for name in frame.columns
-        # pylint: disable-next=protected-access
-        if name not in taken and _column_roles._is_date(frame[name])
-    ]
+def _dated(frame: pd.DataFrame, named, taken: set[str]) -> dict[str, str]:
+    """Finds the column with the dates by its name, or else by what it holds.
+
+    Args:
+        frame: Table as it was read.
+        named: Columns with the name of a date. A Month from 1 to 12 beside a
+            Date is none.
+        taken: Columns that have a part.
+    """
+    names = named or [name for name in frame if name not in taken]
+    # pylint: disable-next=protected-access
+    dates = [name for name in names if _column_roles._is_date(frame[name])]
+    if named:
+        return {"date": (dates or named)[0]}
     return {"date": dates[0]} if len(dates) == 1 else {}
 
 
