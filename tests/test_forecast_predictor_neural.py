@@ -81,6 +81,50 @@ def test_transfer_keeps_reserved_ids_after_refit_and_save(tmp_path):
         restored.transfer(source)
 
 
+@pytest.mark.parametrize("weight", (None, "weight"))
+def test_max_gap_trains_the_network_on_carried_values(tmp_path, weight):
+    """The network equals one fitted on a table that was filled by hand."""
+    data = pd.concat(
+        [_series("east"), _series("west", 7).iloc[3:]], ignore_index=True
+    ).assign(weight=1.0)
+    missing = [20, 21, 80]
+    predictor = forecast.Predictor(2, max_gap=2, sample_weight=weight).fit(
+        data.drop(index=missing), {"n": _network()}, windows=2
+    )
+    by_hand = data.copy()
+    by_hand.loc[missing, "y"] = np.nan
+    by_hand.loc[missing, "weight"] = 0.0
+    by_hand["y"] = by_hand["y"].ffill()
+    recipe = _network()
+    direct = recipe.fit(by_hand, sample_weight=weight)
+    history = by_hand[["unique_id", "ds", "y"]]
+    np.testing.assert_allclose(
+        predictor.predict().prediction,
+        direct.predict(history, horizon=2).prediction,
+    )
+    path = tmp_path / "gaps"
+    predictor.save(path)
+    loaded = forecast.Predictor.load(path)
+    pd.testing.assert_frame_equal(loaded.predict(), predictor.predict())
+    # The second new day of the west series is a gap as well.
+    days = pd.date_range(data["ds"].max(), periods=3)[1:]
+    new = pd.DataFrame(
+        {
+            "unique_id": ["east", "east", "west"],
+            "ds": [*days, days[0]],
+            "y": [20.0, 21.0, 27.0],
+            "weight": 1.0,
+        }
+    )
+    loaded.update(new)
+    carried = pd.DataFrame({"unique_id": "west", "ds": days[1:], "y": 27.0})
+    history = pd.concat([history, new.drop(columns="weight"), carried])
+    np.testing.assert_allclose(
+        loaded.predict().prediction,
+        direct.predict(history, horizon=2).prediction,
+    )
+
+
 def test_unordered_known_features_are_restorable(tmp_path):
     rows = pd.concat(
         [_series().iloc[4:], _series("east", 7)], ignore_index=True

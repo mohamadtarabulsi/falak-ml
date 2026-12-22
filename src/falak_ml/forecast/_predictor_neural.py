@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _neural_windows
 from falak_ml.forecast import _sample_weights
+from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.neural import FittedNeural
@@ -58,7 +59,7 @@ class NeuralMember:
         frame = fields.history(self.history)
         if not frame[_KEYS].equals(self.history[_KEYS].reset_index(drop=True)):
             raise ValueError("Expected sorted, normalized neural history")
-        extra = set(self.history) - set(frame)
+        extra = set(self.history) - set(frame) - {_short_gaps.FILLED}
         if len(extra) > 1:
             raise ValueError("Unexpected columns in neural history")
         if extra:
