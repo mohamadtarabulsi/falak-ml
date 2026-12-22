@@ -108,8 +108,11 @@ With several GPUs, `hub_model(..., devices="all")`
   the average error by at most 0.1%. Other processors keep 32 bits.
 - Chronos-T5 estimates quantiles from `num_samples=100` trajectories with
   `seed=0`. Keep the seed, batch size, hardware and package versions fixed
-  when comparing runs. Other families estimate quantiles directly and
-  reject levels outside the range in the table.
+  when comparing runs. It follows at most 320 trajectories at once, so three
+  series at a time by default, but always at least one whole series. That takes
+  about 1.7 GB with the tiny model and more with larger ones. Lower
+  `num_samples` if memory still runs out. Other families estimate quantiles
+  directly and reject levels outside the range in the table.
 - Check the model card for training sources before benchmarking on a public
   dataset. The release rules govern inputs at each origin. They cannot
   exclude overlap with a checkpoint's original training data.

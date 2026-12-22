@@ -22,6 +22,9 @@ from falak_ml.forecast import _validation
 # fork_rng changes process-wide state. Serialize calls across these factories.
 _RNG_LOCK = threading.Lock()
 
+# Sample paths of Chronos-T5 per batch, about 1.5 GB with the tiny model.
+_PATHS = 320
+
 
 def _check_fit_cutoff(
     checkpoint: str | pathlib.Path,
@@ -169,6 +172,8 @@ def _infer(
     else:
         if family == "ChronosPipeline":
             options["num_samples"] = num_samples
+            # Every path keeps its own copy of the encoded history.
+            batch_size = min(batch_size, max(1, _PATHS // num_samples))
         batches = [
             targets[start : start + batch_size]
             for start in range(0, len(targets), batch_size)
@@ -211,6 +216,9 @@ def chronos_quantiles(
         num_samples: Number of sample paths for original Chronos-T5.
         seed: Seed for sampling, restored to the same value on each call.
         batch_size: Provider batch size. Covariates count towards this limit.
+            Chronos-T5 also stops at 320 sample paths per batch to limit
+            memory, which is three series with 100 samples. One series
+            always runs with all its paths.
         fast: Use 16-bit weights where the processor supports them, and skip
             the second, mirrored pass of Chronos-3. In 17 public tasks each
             step changed the average error by at most 0.1%.

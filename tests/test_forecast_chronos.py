@@ -5,6 +5,7 @@ import json
 import pathlib
 from unittest import mock
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -178,3 +179,45 @@ def test_no_pickle_or_adapters(tmp_path: pathlib.Path) -> None:
     (tmp_path / "adapter_config.json").touch()
     with pytest.raises(ValueError, match="plain"):
         _chronos_source.inspect_checkpoint(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "samples, limit, sizes",
+    [
+        (100, 32, [3, 3, 2]),
+        (7, 32, [8]),
+        (7, 5, [5, 3]),
+        (1000, 32, [1] * 8),
+    ],
+)
+def test_sample_paths_per_batch(samples: int, limit: int, sizes: list) -> None:
+    """Chronos-T5 follows at most 320 sample paths at once, in input order."""
+    pytest.importorskip("chronos")
+    seen = []
+
+    def draw(batch, *, prediction_length, quantile_levels, num_samples):
+        assert num_samples == samples
+        seen.append(len(batch))
+        shape = (len(batch), prediction_length, len(quantile_levels))
+        return batch[:, -1:, None].expand(shape), None
+
+    provider = mock.Mock(model_prediction_length=8, model_context_length=24)
+    provider.predict_quantiles = draw
+    history, future = (
+        pd.concat(
+            [rows.assign(unique_id=f"s{index}") for index in range(8)],
+            ignore_index=True,
+        )
+        for rows in _panel()
+    )
+    history["y"] = np.arange(len(history))
+    model = chronos.chronos_model(num_samples=samples, batch_size=limit)
+    with mock.patch.object(
+        _chronos_source, "load", return_value=("ChronosPipeline", provider)
+    ):
+        result = model(history, future, freq="D")
+    assert seen == sizes
+    last = history.groupby("unique_id")["y"].last()
+    np.testing.assert_allclose(
+        result["prediction"], result["unique_id"].map(last)
+    )
