@@ -173,11 +173,48 @@ def test_agrees_with_all_orders_including_grouped_columns(estimator, method):
     background = rows[:70]
     game = _shap_values.Game(estimator, background, players, 1, 0)
     assert game.method == method
-    for row in rows[-3:]:
-        expected = _exhaustive(estimator, background, row, players)
-        np.testing.assert_allclose(
-            game.contributions(row), expected, atol=1e-12
-        )
+    expected = [
+        _exhaustive(estimator, background, row, players) for row in rows[-3:]
+    ]
+    np.testing.assert_allclose(
+        game.contributions(rows[-3:]), expected, atol=1e-12
+    )
+
+
+def test_one_walk_explains_many_rows(monkeypatch):
+    """Rows share each pass over the trees and keep their own shares."""
+    rng = np.random.default_rng(12)
+    rows = rng.normal(size=(500, 6))
+    target = rows[:, 0] * rows[:, 1] + np.sin(3 * rows[:, 2])
+    estimator = ensemble.RandomForestRegressor(32, random_state=0)
+    estimator.fit(rows, target)
+    game = _shap_values.Game(estimator, rows[:9], np.arange(6), 1, 0)
+    single = np.concatenate([game.contributions(row[None]) for row in rows])
+    walks = []
+    walk = game.paths._walk  # pylint: disable=protected-access
+
+    def count(part):
+        walks.append(len(part))
+        return walk(part)
+
+    monkeypatch.setattr(game.paths, "_walk", count)
+    together = game.contributions(rows)
+    assert walks == [257, 243]
+    np.testing.assert_allclose(together, single, atol=1e-13)
+    np.testing.assert_allclose(
+        game.base + together.sum(axis=1), estimator.predict(rows)
+    )
+
+
+def test_forest_rows_are_rounded_like_scikit_learn():
+    """A value just above a limit takes the left side after rounding."""
+    rows = np.array([[0.0], [1.0], [2.0], [3.0]])
+    estimator = ensemble.RandomForestRegressor(1, bootstrap=False)
+    estimator.fit(rows, np.array([0.0, 0.0, 8.0, 8.0]))
+    close = np.array([[1.5 + 1e-12]])
+    assert estimator.predict(close) == [0.0]
+    game = _shap_values.Game(estimator, rows, np.arange(1), 1, 0)
+    np.testing.assert_allclose(game.contributions(close), [[-4.0]])
 
 
 def test_restored_forest_and_seeded_background(tmp_path):
@@ -220,7 +257,7 @@ def test_additive_forest_and_generic_fallback(monkeypatch):
     )
     learner = _tree_tables.Forest(nodes, 10.0, 1, False)
     background = np.array([[-1.0], [1.0]])
-    row = np.array([2.0])
+    rows = np.array([[2.0]])
 
     def unsupported(_):
         raise ValueError("Unsupported tree options")
@@ -230,7 +267,7 @@ def test_additive_forest_and_generic_fallback(monkeypatch):
         game = _shap_values.Game(learner, background, np.array([0]), 1, 0)
         assert game.method == method
         assert game.base == 13.5
-        np.testing.assert_allclose(game.contributions(row), [3.5])
+        np.testing.assert_allclose(game.contributions(rows), [[3.5]])
         monkeypatch.setattr(_tree_tables, "convert", unsupported)
 
 

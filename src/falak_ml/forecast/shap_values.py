@@ -121,7 +121,7 @@ def _explain(
     rows = design.to_numpy(dtype=float)
     with np.errstate(over="ignore", invalid="ignore"):
         base = game.base * scale + center
-        effects = np.stack([game.contributions(row) for row in rows])
+        effects = game.contributions(rows)
         effects *= scale[:, None]
         total = base + effects.sum(axis=1)
     if not np.isfinite(effects).all() or not np.allclose(

@@ -7,33 +7,29 @@ import math
 from typing import Any
 
 import numpy as np
+from scipy import special
 
 from falak_ml.forecast import _tree_tables
 from falak_ml.forecast.persistence import _linear
 from falak_ml.forecast.regression import _checked
 
-
-def _credit(
-    contributions: np.ndarray,
-    value: float,
-    required: frozenset[int],
-    excluded: frozenset[int],
-) -> None:
-    """Credits one leaf for a set of background rows with the same path."""
-    # A coalition reaches this leaf iff it contains every required player
-    # and no excluded player. In a random order, all required players must
-    # precede all excluded ones. The last required player opens the path
-    # and the first excluded player closes it. All other players are inert.
-    count = len(required) + len(excluded)
-    credit = value / math.comb(count, len(required))
-    for player in required:
-        contributions[player] += credit / len(required)
-    for player in excluded:
-        contributions[player] -= credit / len(excluded)
+# How many bits are set in each byte.
+_BITS = np.unpackbits(np.arange(256, dtype=np.uint8)[:, None], axis=1).sum(
+    axis=1
+)
 
 
 class _Paths:
-    """Traverses each group of identical background decisions only once."""
+    """Walks every row down all trees with its reference rows side by side.
+
+    At a split, reference rows that take the same side as the row to explain
+    stay with it. The others leave a choice. Either the coalition has the
+    input, and the walk follows the row, or it lacks the input, and the walk
+    follows the reference rows. The leaf at the end counts for coalitions
+    with every needed input and no barred one. In a random order, all the
+    needed inputs have to come before all the barred ones. The last needed
+    input opens the path and the first barred one closes it.
+    """
 
     def __init__(
         self,
@@ -41,62 +37,98 @@ class _Paths:
         background: np.ndarray,
         players: np.ndarray,
     ):
-        self.forest = forest
+        self.average = forest.average
+        self.roots = forest.roots
         self.players = players
+        self.size = int(players.max()) + 1
         self.count = len(background)
-        if forest.average:
-            # Match scikit-learn's cast of input features before comparison.
-            background = background.astype(np.float32).astype(float)
-        self.background = background
-        self.votes: dict[int, int] = {}
+        self.columns = forest.nodes[:, 0].astype(int)
+        self.limits = forest.nodes[:, 1]
+        self.jumps = forest.nodes[:, 2].astype(int)
+        # One bit per reference row, set if it goes left at the node.
+        rows = self._cast(background).T
+        self.lefts = np.zeros((len(self.columns), (self.count + 7) // 8), "u1")
+        for column in np.unique(self.columns[self.columns >= 0]):
+            nodes = np.flatnonzero(self.columns == column)
+            self.lefts[nodes] = np.packbits(
+                rows[column] <= self.limits[nodes, None], axis=1
+            )
 
-    def _left(self, node: int, column: int, threshold: float) -> int:
-        """Stores the reference rows taking a left branch as a bit set."""
-        if node not in self.votes:
-            left = self.background[:, column] <= threshold
-            packed = np.packbits(left, bitorder="little")
-            self.votes[node] = int.from_bytes(packed.tobytes(), "little")
-        return self.votes[node]
+    def _cast(self, rows: np.ndarray) -> np.ndarray:
+        """Matches scikit-learn's cast of input features before comparison."""
+        return rows.astype(np.float32).astype(float) if self.average else rows
 
-    def evaluate(self, row: np.ndarray) -> np.ndarray:
-        """Integrates leaf contributions over all background rows."""
-        if self.forest.average:
-            row = row.astype(np.float32).astype(float)
-        totals = np.zeros(int(self.players.max()) + 1)
-        full = (1 << self.count) - 1
-        stack = [
-            (int(root), full, frozenset(), frozenset())
-            for root in self.forest.roots
-        ]
-        while stack:
-            node, rows, required, excluded = stack.pop()
-            column, value, jump = self.forest.nodes[node]
-            if column < 0:
-                _credit(totals, rows.bit_count() * value, required, excluded)
-                continue
+    def _credit(self, sample, node, group, roles) -> np.ndarray:
+        """Splits the value of finished walks among the inputs they tested."""
+        walk, player = np.nonzero(roles)
+        needed = roles[walk, player] > 0
+        opened = np.bincount(walk[needed], minlength=len(node))
+        closed = np.bincount(walk[~needed], minlength=len(node))
+        credit = self.limits[node] * _BITS[group].sum(axis=1)
+        credit /= special.comb(opened + closed, opened)
+        sharing = np.where(needed, opened[walk], -closed[walk])
+        shares = credit[walk] / sharing
+        return np.bincount(sample[walk] * self.size + player, shares)
 
-            col = int(column)
-            player = int(self.players[col])
-            chosen, other = node + 1, node + int(jump)
-            votes = self._left(node, col, value)
-            if row[col] > value:
-                chosen, other = other, chosen
-                votes = ~votes
-            if player in required:
-                stack.append((chosen, rows, required, excluded))
-                continue
-            same, different = rows & votes, rows & ~votes
-            if same:
-                stack.append((chosen, same, required, excluded))
-            if different:
-                stack.append((other, different, required, excluded | {player}))
-                if player not in excluded:
-                    stack.append(
-                        (chosen, different, required | {player}, excluded)
-                    )
+    def _split(self, rows, sample, node, group, roles) -> tuple:
+        """Moves unfinished walks one level down, following both choices."""
+        column = self.columns[node]
+        player = self.players[column]
+        role = roles[np.arange(len(node)), player]
+        right = rows[sample, column] > self.limits[node]
+        own = node + np.where(right, self.jumps[node], 1)
+        other = node + np.where(right, 1, self.jumps[node])
+        joins = self.lefts[node] ^ np.where(right, 255, 0).astype("u1")[:, None]
+        joins[role > 0] = 255
+        same, rest = group & joins, group & ~joins
+        stay = np.flatnonzero(same.any(axis=1))
+        leave = np.flatnonzero(rest.any(axis=1))
+        take = leave[role[leave] == 0]
+        origin = np.concatenate((stay, leave, take))
+        roles = roles[origin]
+        lines = np.arange(len(stay), len(origin))
+        roles[lines, player[origin[lines]]] = np.repeat(
+            [-1, 1], (len(leave), len(take))
+        )
+        return (
+            sample[origin],
+            np.concatenate((own[stay], other[leave], own[take])),
+            np.concatenate((same[stay], rest[leave], rest[take])),
+            roles,
+        )
 
-        trees = len(self.forest.roots) if self.forest.average else 1
-        return totals / (trees * self.count)
+    def _walk(self, rows: np.ndarray) -> np.ndarray:
+        """Explains a block of rows, one level of all trees at a time."""
+        totals = np.zeros(len(rows) * self.size)
+        size = len(rows) * len(self.roots)
+        everyone = np.packbits(np.ones(self.count, dtype=bool))
+        # The last part marks inputs as needed (1), barred (-1) or untested.
+        walks = (
+            np.repeat(np.arange(len(rows)), len(self.roots)),
+            np.tile(self.roots, len(rows)),
+            np.tile(everyone, (size, 1)),
+            np.zeros((size, self.size), dtype=np.int8),
+        )
+        while len(walks[0]):
+            leaf = self.columns[walks[1]] < 0
+            if leaf.any():
+                gains = self._credit(*(part[leaf] for part in walks))
+                totals[: len(gains)] += gains
+                walks = tuple(part[~leaf] for part in walks)
+            walks = self._split(rows, *walks)
+        return totals.reshape(len(rows), self.size)
+
+    def evaluate(self, rows: np.ndarray) -> np.ndarray:
+        """Averages leaf contributions over all background rows."""
+        rows = self._cast(rows)
+        block = 8192 // len(self.roots) + 1
+        totals = np.concatenate(
+            [
+                self._walk(rows[start : start + block])
+                for start in range(0, len(rows), block)
+            ]
+        )
+        return totals / (self.count * (len(self.roots) if self.average else 1))
 
 
 class Game:
@@ -175,16 +207,20 @@ class Game:
             totals[order] += np.diff(self._means(row, masks))
         return totals / self.permutations
 
-    def contributions(self, row: np.ndarray) -> np.ndarray:
-        """Returns contributions in estimator units, one per player."""
+    def contributions(self, rows: np.ndarray) -> np.ndarray:
+        """Returns contributions in estimator units, one column per player."""
+        if self.paths is not None:
+            return self.paths.evaluate(rows)
+        return np.stack([self._single(row) for row in rows])
+
+    def _single(self, row: np.ndarray) -> np.ndarray:
+        """Explains one row with coefficients or changed predictions."""
         if self.linear is not None:
             mean = self.linear.mean
             scale = self.linear.deviation
             reference = ((self.background - mean) / scale).mean(axis=0)
             delta = ((row - mean) / scale - reference) * self.linear.coef
             return np.bincount(self.players, weights=delta)
-        if self.paths is not None:
-            return self.paths.evaluate(row)
         if self.method == "exact":
             return self._exact(row)
         return self._sample(row)

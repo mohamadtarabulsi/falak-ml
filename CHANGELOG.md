@@ -109,6 +109,8 @@
 - The built-in classifier of `run_classification` no longer gives a chance of
   zero to a state that then happens. On a made-up process its log loss falls
   from 4.54 to 0.94, where 0.9 is about the best possible.
+- `shap_values` and `historical_shap_values` explain tree models about four
+  times faster with the same numbers.
 
 ## 0.6.0
 
