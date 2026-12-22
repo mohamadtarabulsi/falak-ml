@@ -235,18 +235,19 @@ def optimize(
     rng = np.random.default_rng(schedule.seed)
     size = schedule.batch_size
 
-    def converged() -> bool:
-        return validation is not None and validation.observe(
-            _validate(head, data, held_out, size), parameters
-        )
+    def converged(step: int) -> bool:
+        if validation is None or not validation.due(step, schedule.steps):
+            return False
+        loss = _validate(head, data, held_out, size)
+        return validation.observe(loss, parameters, step)
 
-    converged()
+    converged(0)
     losses = []
-    for _ in range(schedule.steps):
+    for step in range(1, schedule.steps + 1):
         group = _pick(rng, groups)
         batch = data.batch(group.length, *group.draw(rng, size, data.joint))
         losses.append(_update(head, optimizer, batch, parameters))
-        if converged():
+        if converged(step):
             break
     if validation is not None:
         validation.restore(parameters)

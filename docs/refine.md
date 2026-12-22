@@ -256,18 +256,19 @@ available at its own origin. If labels arrive late, each window includes the
 delay as well as the requested horizon. A continuation requires fresh
 validation dates after the previous fit's history.
 
-The trainer scores the original weights and every update on all reserved
-windows using the same objective as training. It stops after three updates
-without a cumulative improvement greater than 0.001 since patience last
-reset. Omit `patience` and `min_delta` to run every update. Either way,
-the export restores the lowest validation loss, including the original
-weights if no update improved them. Selection needs a CPU copy of the
-trainable parameters and extra forward passes.
+The trainer scores the original weights and then about ten times during the
+fit, using the same objective as training. With `patience` it scores at least
+once every `patience` updates. It stops after three updates without a
+cumulative improvement greater than 0.001 since patience last reset. Omit
+`patience` and `min_delta` to run every update. Either way, the export
+restores the lowest validation loss, including the original weights if no
+update improved them. Selection needs a CPU copy of the trainable parameters
+and extra forward passes.
 
 In `falak_fit.json`, `losses` records the updates actually performed and
 `steps` is the requested limit. The `validation` object lists forecast
-origins, first and last label dates, losses starting at step zero and the
-exported `best_step`. Without validation, the trainer uses all eligible
+origins, first and last label dates, the scored `steps` starting at zero, one
+loss for each and the exported `best_step`. Without validation, the trainer uses all eligible
 history and saves the final weights.
 
 ## Save, reload and continue

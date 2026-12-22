@@ -86,6 +86,7 @@ def test_select_held_out(
     assert len(record["losses"]) == 1
     assert len(selected["losses"]) == 2
     assert np.isfinite(selected["losses"]).all()
+    assert selected["steps"] == [0, 1]
     assert selected["best_step"] == np.argmin(selected["losses"])
     short = train(
         data,
@@ -169,4 +170,44 @@ def test_mask_and_nonfinite():
     )
     assert check.cuts == (11, 16)
     with pytest.raises(ValueError, match="Non-finite validation loss"):
-        check.observe(float("nan"), [])
+        check.observe(float("nan"), [], 0)
+
+
+def _selection(patience=None):
+    policy = _checkpoint_validation.settings(1, patience, 0)
+    return _checkpoint_validation.Selection(policy, (5,), [], [], [])
+
+
+@pytest.mark.parametrize(
+    "patience, total, expected",
+    [
+        (None, 4, [1, 2, 3, 4]),
+        (None, 25, [3, 6, 9, 12, 15, 18, 21, 24, 25]),
+        (None, 300, list(range(30, 301, 30))),
+        (8, 30, sorted([8, *range(3, 31, 3)])),
+        (4, 100, list(range(4, 101, 4))),
+    ],
+)
+def test_interval(patience, total, expected) -> None:
+    """Spreads ten checks over a fit and adds one where patience ends."""
+    check = _selection(patience)
+    steps = range(1, total + 1)
+    assert [step for step in steps if check.due(step, total)] == expected
+
+
+def test_patience_counts_updates() -> None:
+    """Stops 15 updates after the last gain and restores the best weights."""
+    torch = pytest.importorskip("torch")
+    weight = torch.zeros(1)
+    check = _selection(patience=15)
+    losses = {0: 3.0, 10: 2.0, 20: 2.5}
+    for step in range(100):
+        weight.fill_(step)
+        due = step == 0 or check.due(step, 100)
+        if due and check.observe(losses.get(step, 2.0), [weight], step):
+            break
+    check.restore([weight])
+    assert weight.item() == check.best_step == 10
+    record = check.record()
+    assert record["steps"] == [0, 10, 20, 25]
+    assert record["losses"] == [3.0, 2.0, 2.5, 2.0]

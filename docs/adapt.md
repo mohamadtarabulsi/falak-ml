@@ -211,13 +211,14 @@ of earlier history, counting reporting delays in each length. Later
 validation windows can use earlier observations as context. A previous
 Falak fit must end before the first held-out label.
 
-Falak scores the base model at step zero and scores each update using
-the model's loss across the held-out panel. Here, three updates without
+Falak scores the base model at step zero and then about ten times during
+the fit, using the model's loss across the held-out panel. With `patience` it
+scores at least once every `patience` updates. Here, three updates without
 an improvement greater than 0.0001 stop training. Omit `patience` to
-score every step. Falak restores the lowest loss even if its improvement
+run every step. Falak restores the lowest loss even if its improvement
 was smaller than `min_delta`. The original weights can win. The exported
 model skips a final refit on the reserved data. The manifest records
-`origins`, `label_starts`, `label_ends`, `losses` and `best_step` under
+`origins`, `label_starts`, `label_ends`, `steps`, `losses` and `best_step` under
 `validation`. The default `validation_windows=0` keeps all eligible data
 for optimization.
 

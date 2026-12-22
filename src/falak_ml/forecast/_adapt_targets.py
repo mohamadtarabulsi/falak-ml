@@ -318,8 +318,8 @@ def fit(
     )
 
     @torch.no_grad()
-    def evaluate() -> bool:
-        if selection is None:
+    def evaluate(step: int) -> bool:
+        if selection is None or not selection.due(step, settings.steps):
             return False
         network.eval()
         channels = 1 + len(inputs[0].get("past_covariates", {}))
@@ -343,11 +343,11 @@ def fit(
                 )
                 total += len(rows) * measure(*batch).item()
         network.train()
-        return selection.observe(total / count, parameters)
+        return selection.observe(total / count, parameters, step)
 
-    evaluate()
+    evaluate(0)
     losses = []
-    for _ in range(settings.steps):
+    for step in range(1, settings.steps + 1):
         history, labels, channels = _batch(
             torch,
             rng,
@@ -368,7 +368,7 @@ def fit(
         )
         optimizer.step()
         losses.append(loss.item())
-        if evaluate():
+        if evaluate(step):
             break
     if selection is not None:
         selection.restore(parameters)

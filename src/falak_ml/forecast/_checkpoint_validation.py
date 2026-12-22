@@ -37,18 +37,28 @@ class Selection:
     origins: list[str]
     label_starts: list[str]
     label_ends: list[str]
+    steps: list[int] = dataclasses.field(default_factory=list)
     losses: list[float] = dataclasses.field(default_factory=list)
     best_step: int = 0
     _reference: float = math.inf
-    _stale: int = 0
+    _improved: int = 0
     _weights: list[Any] = dataclasses.field(default_factory=list)
 
-    def observe(self, loss: float, parameters: list[Any]) -> bool:
+    def due(self, step: int, total: int) -> bool:
+        """Checks about ten times per fit, and whenever patience runs out."""
+        every = math.ceil(total / 10)
+        if self.policy.patience is not None:
+            every = min(every, self.policy.patience)
+            if step - self._improved == self.policy.patience:
+                return True
+        return step == total or step % every == 0
+
+    def observe(self, loss: float, parameters: list[Any], step: int) -> bool:
         """Copies improvements to CPU and returns whether to stop fitting."""
         if not math.isfinite(loss):
             raise ValueError("Non-finite validation loss during fine-tuning.")
-        if not self.losses or loss < self.losses[self.best_step]:
-            self.best_step = len(self.losses)
+        if not self.losses or loss < min(self.losses):
+            self.best_step = step
             if not self._weights:
                 self._weights = [
                     value.detach().to("cpu", copy=True) for value in parameters
@@ -56,14 +66,13 @@ class Selection:
             else:
                 for dest, value in zip(self._weights, parameters):
                     dest.copy_(value.detach())
+        self.steps.append(step)
         self.losses.append(loss)
         if self._reference - loss > self.policy.min_delta:
-            self._reference, self._stale = loss, 0
-        else:
-            self._stale += 1
+            self._reference, self._improved = loss, step
         return (
             self.policy.patience is not None
-            and self._stale >= self.policy.patience
+            and step - self._improved >= self.policy.patience
         )
 
     def restore(self, parameters: list[Any]) -> None:
@@ -78,6 +87,7 @@ class Selection:
             "origins": self.origins,
             "label_starts": self.label_starts,
             "label_ends": self.label_ends,
+            "steps": self.steps,
             "losses": self.losses,
             "best_step": self.best_step,
         }
