@@ -227,6 +227,12 @@
 - `fitted_values` takes `horizon` and `levels` in pandas too, for [one lead or
   a range from the training
   errors](docs/preprocessing.md#inspect-fitted-predictions).
+- State-space models such as ARIMA and VARMAX continue a search that stopped
+  too early instead of failing. Which computer hit the limit depended on
+  rounding.
+- Fixed: on Apple computers, results too large for a number raise an error
+  again instead of giving infinite forecasts.
+- On Windows, `falak-ml serve` no longer leaves programs or folders behind.
 
 ## 0.6.0
 

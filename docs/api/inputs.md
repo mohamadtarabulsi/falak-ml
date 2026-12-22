@@ -30,7 +30,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FilterResult`](../../src/falak_ml/forecast/filtering.py#L19) | Estimates at the dates and in the component order supplied. |
 | [`fit_component_pipeline`](../../src/falak_ml/forecast/component_pipeline.py#L185) | Fits ordered transforms and differencing lags on released paths. |
 | [`fit_component_transform`](../../src/falak_ml/forecast/component_transform.py#L230) | Fits a reversible transformation using only pre-origin releases. |
-| [`fit_kalman_noise`](../../src/falak_ml/forecast/filtering.py#L237) | Fits process and diagonal measurement covariances by Gaussian EM. |
+| [`fit_kalman_noise`](../../src/falak_ml/forecast/filtering.py#L242) | Fits process and diagonal measurement covariances by Gaussian EM. |
 | [`fit_series_encoder`](../../src/falak_ml/forecast/series_encoders.py#L162) | Fit each series with its own position origin and scaling statistics. |
 | [`fit_static_encoder`](../../src/falak_ml/forecast/static.py#L231) | Fits numeric scaling and one-hot encoding on training IDs only. |
 | [`FittedEncoder`](../../src/falak_ml/forecast/encoders.py#L121) | Reusable generated features with a fixed time origin and scale. |
@@ -44,7 +44,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`inspect_gaps`](../../src/falak_ml/forecast/gaps.py#L22) | Lists missing targets on a shared calendar in ID and date order. |
 | [`itakura_window`](../../src/falak_ml/forecast/dtw.py#L57) | Builds an Itakura parallelogram for normalized time positions. |
 | [`join_published`](../../src/falak_ml/forecast/published.py#L92) | Adds figures as they were known when each forecast was made. |
-| [`kalman_filter`](../../src/falak_ml/forecast/filtering.py#L200) | Projects a forward filter or a backward smoother into signal space. |
+| [`kalman_filter`](../../src/falak_ml/forecast/filtering.py#L205) | Projects a forward filter or a backward smoother into signal space. |
 | [`lag_features`](../../src/falak_ml/forecast/lags.py#L243) | Build one-step features from strictly earlier published observations. |
 | [`lag_regression`](../../src/falak_ml/forecast/pooled_lags.py#L14) | Build a pooled regression model with the transforms from lag_features. |
 | [`list_datasets`](../../src/falak_ml/forecast/datasets.py#L26) | Lists the bundled catalog without reading a cache or using the network. |
