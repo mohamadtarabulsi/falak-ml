@@ -5,6 +5,7 @@ import gzip
 from http import client
 import io
 import os
+import pathlib
 import re
 import socket
 import sys
@@ -19,6 +20,7 @@ from falak_ml.assistant import _download
 from falak_ml.assistant import _files
 from falak_ml.assistant import _results
 from falak_ml.assistant import _sizes
+from falak_ml.assistant import access
 
 _LINKS = pytest.mark.skipif(
     os.name == "nt", reason="links need rights on Windows"
@@ -87,6 +89,26 @@ def test_a_locked_or_damaged_file_is_explained(tmp_path):
     for path in (book, packed):
         with pytest.raises(ValueError, match="damaged or has a password"):
             _files.read(str(path))
+
+
+def test_a_file_that_may_not_be_opened_is_explained(tmp_path, monkeypatch):
+    """Excel locks an open workbook on Windows, and rights can be missing."""
+
+    def refuse(*_, **__):
+        raise PermissionError(13, "Permission denied")
+
+    path = tmp_path / "sales.csv"
+    path.write_text("a\n1\n")
+    allowed = access.Access([tmp_path])
+    with monkeypatch.context() as patch:
+        patch.setattr(_files.sources, "read_data", refuse)
+        with pytest.raises(ValueError, match="sales.csv can't be opened.*lose"):
+            _files.read(allowed.table("sales.csv"))
+    # A folder that this user may not enter gives the error earlier.
+    monkeypatch.setattr(pathlib.Path, "stat", refuse)
+    with pytest.raises(ValueError, match="locked/x.csv can't be opened") as no:
+        allowed.table("locked/x.csv")
+    assert "outside" not in str(no.value)
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="only Linux has the limit")

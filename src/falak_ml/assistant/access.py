@@ -37,6 +37,14 @@ def suffix(name: str | os.PathLike) -> str:
     return path.suffix.lower()
 
 
+def closed(name: str | os.PathLike) -> ValueError:
+    """Explains that the system does not let Falak open a file."""
+    return ValueError(
+        f"{name} can't be opened. Ask the user to close it in other programs, "
+        "or to check who may read it and its folder"
+    )
+
+
 def _exists(path: pathlib.Path) -> bool:
     """Tells whether a path leads to something.
 
@@ -215,6 +223,8 @@ class Access:
         """
         try:
             real = self._near(name).resolve()
+        except PermissionError as error:
+            raise closed(name) from error
         except (OSError, RuntimeError) as error:  # Links in a circle.
             raise self._refusal(name) from error
         if not self._holds(real):

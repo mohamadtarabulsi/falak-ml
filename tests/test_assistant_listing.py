@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """The list of tables is complete, or says what it leaves out."""
 
+import contextlib
 import os
 
 import pytest
@@ -98,3 +99,30 @@ def test_a_link_that_leads_in_a_circle_is_not_followed(tmp_path):
     _write(tmp_path / "a", "s.csv")
     (tmp_path / "a" / "again").symlink_to(tmp_path)
     assert _listed(tmp_path) == [(os.path.join("a", "s.csv"), "table")]
+
+
+def test_one_closed_file_does_not_spoil_the_list(tmp_path, monkeypatch):
+    _write(tmp_path / "half", "x.csv")
+    _write(tmp_path, "sales.csv")
+    scan = os.scandir
+
+    class Closed:
+        """An entry of a folder that can be listed but not entered."""
+
+        def __init__(self, entry):
+            self._entry = entry
+
+        def __getattr__(self, name):
+            return getattr(self._entry, name)
+
+        def stat(self):
+            raise PermissionError(13, "Permission denied")
+
+    @contextlib.contextmanager
+    def scandir(place):
+        with scan(place) as entries:
+            half = os.path.basename(place) == "half"
+            yield [Closed(entry) if half else entry for entry in entries]
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    assert _listed(tmp_path) == [("sales.csv", "table")]

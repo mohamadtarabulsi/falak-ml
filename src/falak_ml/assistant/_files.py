@@ -36,7 +36,11 @@ def unmoved(path: str) -> str:
 def _local(source: str) -> abc.Iterator[pathlib.Path]:
     """Yields the file itself, or a temporary copy of a web address."""
     if not source.startswith("https://"):
-        yield pathlib.Path(unmoved(source))
+        path = pathlib.Path(unmoved(source))
+        try:
+            yield path
+        except PermissionError as error:
+            raise access.closed(path.name) from error
         return
     with tempfile.TemporaryDirectory() as folder:
         yield _download.fetch(source, pathlib.Path(folder), _sizes.MOST_BYTES)

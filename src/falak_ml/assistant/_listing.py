@@ -43,20 +43,19 @@ def _walk(folder: os.PathLike) -> abc.Iterator[os.DirEntry]:
 
 
 def _row(entry: os.DirEntry) -> dict | None:
-    """Describes a table or a folder with results."""
-    if entry.is_dir():
-        if not access.is_result(entry.path):
-            return None
-        kind, size = "result", None
-    elif access.suffix(entry.name) in access.READABLE:
-        kind, size = "table", entry.stat().st_size
-    else:
+    """Describes a table or a result, and skips any other folder."""
+    is_table = not entry.is_dir()
+    if not is_table and not access.is_result(entry.path):
         return None
-    changed = datetime.datetime.fromtimestamp(entry.stat().st_mtime)
+    try:
+        facts = entry.stat()
+        changed = datetime.datetime.fromtimestamp(facts.st_mtime)
+    except OSError:  # The user may see its name only.
+        return None
     return {
         "path": entry.path,
-        "kind": kind,
-        "bytes": size,
+        "kind": "table" if is_table else "result",
+        "bytes": facts.st_size if is_table else None,
         "changed": changed.isoformat(" ", "minutes"),
     }
 
