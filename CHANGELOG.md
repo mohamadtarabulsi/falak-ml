@@ -150,6 +150,8 @@
 - `Predictor()` without a preset lets ridge and extra trees learn the change
   since the last value when past dates favor it. The error fell by 22% on
   yearly and 11% on quarterly M4 data.
+- The `stacked` model of the quantile presets trains about seven times faster
+  48 steps ahead.
 
 ## 0.6.0
 

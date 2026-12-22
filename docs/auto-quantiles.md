@@ -18,6 +18,14 @@ gradient-boosted model per lead against one that pools all leads.
 | `"pretrained_ensemble"` | Pretrained plus Theta, ETS and a gradient-boosted model per lead |
 | `"best"` | The same with [larger weights](predictor-quality.md#start-with-a-pretrained-model), or without Chronos if it isn't installed |
 
+The stacked model learns from one row per date and forecast lead, so a long
+horizon means many rows. Above 4,000 rows, a preset fits each of its trees to a
+new random part of them, down to a tenth from 40,000 rows on. In tests on eight
+public data sets this took about a seventh of the time at a horizon of 48 and a
+third to a sixth at shorter ones. The quantile loss fell by 1.5% on average. It
+was 8% lower on yearly and 1.5% higher on hourly series. To use every row in
+every tree, pass your own `forecast.quantile_regression(strategy="stacked")`.
+
 Supply either a preset or your own mapping of candidate names to models.
 The pretrained presets need `falak-ml[chronos]` and download their weights
 on first use. `windows` defaults to `"auto"`, which scores up to

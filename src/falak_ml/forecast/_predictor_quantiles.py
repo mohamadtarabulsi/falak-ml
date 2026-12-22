@@ -114,7 +114,12 @@ class Quantiles:
                 preset,
                 point_models=point_models,
                 calibration_windows=calibration_windows,
-                options=dict(freq=config.freq, known=config.known),
+                options=dict(
+                    freq=config.freq,
+                    known=config.known,
+                    horizon=range(config.horizon),
+                ),
+                data=history,
             )
             models = {
                 name: candidates.Training(
