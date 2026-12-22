@@ -101,20 +101,6 @@ def _horizon(sales, stock, args) -> int:
     return max(1, math.ceil((lead + args.review_every) / gap - 1e-9))
 
 
-def _clean(forecast, args):
-    """Repairs the sales. Equal rows of a list of single sales all count."""
-    fix = "auto"
-    if args.combine == "sum":
-        fix = ("codes", "typos", "units", "unfinished")
-    return forecast.clean_data(
-        args.file,
-        combine=args.combine,
-        empty=args.empty,
-        stock=args.stock_column,
-        fix=fix,
-    )
-
-
 def execute(args: argparse.Namespace) -> None:
     """Forecasts demand, plans the orders and saves both."""
     folder = args.output or args.file.with_name(f"{args.file.stem}-order-plan")
@@ -124,7 +110,12 @@ def execute(args: argparse.Namespace) -> None:
         if path is not None and not path.exists():
             raise ValueError(f"No file is named {path}")
     forecast = importlib.import_module("falak_ml.forecast")
-    clean = _clean(forecast, args)
+    clean = forecast.clean_data(
+        args.file,
+        combine=args.combine,
+        empty=args.empty,
+        stock=args.stock_column,
+    )
     sales = clean.data
     if args.stock_column:
         sales = sales.drop(columns=args.stock_column)

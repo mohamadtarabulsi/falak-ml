@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _calendar_guess as calendar
+from falak_ml.forecast import _cleaning_steps
 from falak_ml.forecast import _messy_text as text
 from falak_ml.forecast._cleaning_work import integers
 from falak_ml.forecast._column_roles import many
@@ -121,6 +122,11 @@ def periods(table: pd.DataFrame, freq: str | int | None) -> str | int | None:
 
 def repeated(table: pd.DataFrame, freq: str | int | None) -> bool:
     """Tells whether different rows share a period within a series."""
+    if (
+        not _cleaning_steps.told_apart(table)
+        and table.duplicated(["unique_id", "ds"]).any()
+    ):
+        return True
     rows = table.drop_duplicates()
     if freq is not None and not integers(rows["ds"]):
         ds = text.dates(rows["ds"])[0]

@@ -68,7 +68,7 @@ def test_files_become_orders(files, capsys):
     assert saved.predict()["ds"].nunique() == 5
 
 
-def test_single_sales_are_added_up(files, capsys):
+def test_single_sales_are_added_up(files):
     rng = np.random.default_rng(1)
     days = pd.Timestamp("2025-01-01") + pd.to_timedelta(
         np.r_[np.arange(150), rng.integers(0, 150, 3000)], "D"
@@ -83,9 +83,8 @@ def test_single_sales_are_added_up(files, capsys):
     orders = pd.read_csv(files / "single-order-plan" / "orders.csv")
     # Five days with 21 sales each, and a margin.
     assert 105 < orders["quantity"].item() < 165
-    capsys.readouterr()
-    _run(files / "single.csv", *settings, "--output", files / "wrong")
-    assert "3,000 rows of the sales file" in capsys.readouterr().out
+    with pytest.raises(ValueError, match='Pass combine="sum"'):
+        _run(files / "single.csv", *settings, "--output", files / "wrong")
 
 
 def test_numbered_days_work_as_dates(files):

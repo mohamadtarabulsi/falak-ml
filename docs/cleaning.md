@@ -92,9 +92,11 @@ sales. `clean_data` leaves those alone.
 
 ## Turn orders into daily or weekly totals
 
-Two different rows for the same series and date stop with an error, because
-only you know whether to add them up. Use `combine="sum"` for sales and
-orders, or `"mean"`, `"last"`, `"first"`, `"min"` or `"max"`.
+Several rows for the same series and date stop with an error, because only you
+know whether to add them up. Use `combine="sum"` for sales and orders, or
+`"mean"`, `"last"`, `"first"`, `"min"` or `"max"`. In such a list, equal rows
+count as separate sales. They are removed as copies only if another column, such
+as an order ID, is different in nearly every row.
 
 ```python
 orders = pd.DataFrame(

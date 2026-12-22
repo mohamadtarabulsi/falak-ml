@@ -92,6 +92,15 @@ def _merged(table: pd.DataFrame, freq: str | int) -> dict[str, str]:
     return skipped
 
 
+def _repairs(table: pd.DataFrame) -> tuple[list[str], str]:
+    """Returns the repairs that are safe for a table, and why."""
+    fix = list(cleaning.usual(table))
+    reason = "repairs only what is nearly certain"
+    if "duplicates" not in fix:
+        reason += ". Equal rows count as separate sales"
+    return fix, reason
+
+
 def rows(
     plan: Plan, frame: pd.DataFrame
 ) -> tuple[cleaning.CleanData, dict[str, str]]:
@@ -103,9 +112,6 @@ def rows(
     for name in ("date", "target", "series"):
         plan.put(name, getattr(roles, name), roles.reasons[name])
     keys = {name: plan.values[name] for name in ("date", "target", "series")}
-    fix = plan.put(
-        "fix", list(cleaning.AUTO), "repairs only what is nearly certain"
-    )
     table = _auto_table.shape(frame, **keys)[0]
     freq = _auto_table.periods(table, plan.fixed.get("freq"))
     combine, reason = None, "every date appears once in each series"
@@ -121,6 +127,7 @@ def rows(
             else "periods without rows count as missing"
         ),
     )
+    fix = plan.put("fix", *_repairs(table))
     options = {**keys, "freq": freq, "empty": empty, "fix": fix}
     result = engine.clean(frame, **options, combine=combine)[0]
     plan.put("freq", result.freq, "the usual distance between dates")

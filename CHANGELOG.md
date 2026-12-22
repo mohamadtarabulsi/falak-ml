@@ -39,6 +39,8 @@
 - [Tell an empty shelf from a day without demand](docs/out-of-stock.md) with
   `clean_data(stock="on_hand")`. A sold-out day no longer teaches the models
   that nobody wanted the item.
+- `clean_data` no longer removes equal rows from a list of single sales, where
+  two customers can buy the same thing on the same day.
 - A saved `Predictor` with `max_gap` opens again if one series was blank on
   every validation date.
 - The linear model of `TablePredictor` no longer bends the effect of counts and

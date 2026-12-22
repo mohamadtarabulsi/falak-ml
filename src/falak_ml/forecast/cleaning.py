@@ -72,9 +72,16 @@ class CleanData:
         return "\n".join(lines)
 
 
-def _chosen(fix) -> tuple[str, ...]:
+def usual(rows: pd.DataFrame) -> tuple[str, ...]:
+    """Lists the repairs of auto for a table with unique_id, ds and y."""
+    if not steps.told_apart(rows):
+        return tuple(name for name in AUTO if name != "duplicates")
+    return AUTO
+
+
+def _chosen(fix, auto: tuple[str, ...]) -> tuple[str, ...]:
     """Expands auto and all, and checks the names of the repairs."""
-    presets = {"auto": AUTO, "all": ALL, "none": ()}
+    presets = {"auto": auto, "all": ALL, "none": ()}
     if isinstance(fix, str):
         fix = presets.get(fix, (fix,))
     chosen = []
@@ -121,7 +128,9 @@ def clean_data(
         fix: Repairs to apply. "auto" covers duplicates, codes, typos, units
             and unfinished. "all" adds zeros, stuck and stockouts. Pass a list
             of names for your own choice, such as ("auto", "zeros"), or "none"
-            for a report without repairs.
+            for a report without repairs. In a list of single sales, "auto"
+            keeps equal rows, unless a column such as an order ID shows that
+            one is a copy.
         as_of: Moment at which the data was taken, by default the current
             time. A period that ends later is unfinished.
 
@@ -132,8 +141,9 @@ def clean_data(
         ValueError: For missing columns, text that is neither a number nor a
             date, and several different rows for one date without combine.
     """
-    chosen = _chosen(fix)
     work = _cleaning_work.read(data, columns)
+    source = work.frame.drop(columns=_cleaning_work.ROW)
+    chosen = _chosen(fix, usual(source))
     steps.mark_stock(work, stock)
     steps.drop_duplicates(work, "duplicates" in chosen)
     work.freq = steps.combine(work, freq, combine, empty)

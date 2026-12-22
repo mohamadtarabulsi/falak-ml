@@ -13,6 +13,8 @@ from falak_ml.forecast._cleaning_work import Work
 
 _COMBINE = ("sum", "mean", "last", "first", "min", "max")
 _MOST = 0.02
+# Share of rows that may repeat a label that is meant for one row each.
+_ALIKE = 0.05
 # What to write when a repair is applied, and when it is not.
 _WORDS = {
     "codes": (
@@ -39,6 +41,24 @@ _WORDS = {
         "{value:g} repeats from {start} on far longer than usual",
     ),
 }
+
+
+def told_apart(rows: pd.DataFrame) -> bool:
+    """Tells whether an equal row is a copy rather than another sale.
+
+    It is one if a column such as an order ID separates the other rows, or if
+    each series has one amount per date. In a list where every row says 1, two
+    equal rows are two sales.
+    """
+    single = rows.drop_duplicates()
+    rest = single.drop(columns=KEYS)
+    if any(rest[name].duplicated().mean() <= _ALIKE for name in rest):
+        return True
+    if single.duplicated(KEYS).mean() > _ALIKE:
+        return False
+    common = single["y"].value_counts(normalize=True)
+    events = common.max() >= 1 - _ALIKE and common.index[0] != 0
+    return not events or len(rows) - len(single) <= _ALIKE * len(rows)
 
 
 def drop_duplicates(work: Work, fix: bool) -> None:
@@ -78,7 +98,7 @@ def combine(work: Work, freq, method: str | None, empty) -> str | int:
         key, date = frame.loc[clash, KEYS].iloc[0]
         count = int((frame[KEYS] == [key, date]).all(axis=1).sum())
         raise ValueError(
-            f"{key} has {count} different rows for {day(date)}. Pass "
+            f"{key} has {count} rows for {day(date)}. Pass "
             'combine="sum" to add them up, as for sales, or combine="mean", '
             '"last", "first", "min" or "max"'
         )

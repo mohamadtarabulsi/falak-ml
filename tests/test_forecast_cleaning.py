@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.forecast import _auto_plan
 
 _START = "2025-01-01"
 
@@ -285,7 +286,7 @@ def test_trains_like_the_original():
     [
         ({"when": ["2025-01-01"], "y": [1]}, {}, "Missing columns"),
         ({"ds": ["soon", "later"], "y": [1, 2]}, {}, "Cannot read dates"),
-        ({"ds": ["2025-01-01"] * 2, "y": [1, 2]}, {}, "2 different rows"),
+        ({"ds": ["2025-01-01"] * 2, "y": [1, 2]}, {}, "2 rows for"),
         ({"ds": ["2025-01-01"], "y": [1]}, {}, "no series has two"),
         ({"ds": ["2025-01-01"], "y": ["a lot"]}, {}, "holds text"),
         ({"ds": ["2025-01-01"], "y": [1]}, {"fix": "magic"}, "fix accepts"),
@@ -307,3 +308,66 @@ def test_clear_errors(data, options, message):
     """Says what is wrong and what to pass."""
     with pytest.raises(ValueError, match=message):
         forecast.clean_data(pd.DataFrame(data), **options)
+
+
+def _receipts():
+    """Single sales of one shop, where most lines look alike."""
+    rng = np.random.default_rng(5)
+    days = np.repeat(pd.date_range("2025-01-01", periods=60), 20)
+    units = rng.integers(1, 4, len(days))
+    return pd.DataFrame({"unique_id": "tea", "ds": days, "y": units})
+
+
+def test_equal_sales_all_count_when_they_are_added_up():
+    sales = _receipts()
+    clean = forecast.clean_data(sales, combine="sum")
+    assert clean.data["y"].sum() == sales["y"].sum()
+    assert "the same as an earlier one" in str(clean)
+    # Your own list of repairs is followed to the letter.
+    strict = forecast.clean_data(sales, combine="sum", fix=["duplicates"])
+    assert strict.data["y"].sum() == sales.drop_duplicates()["y"].sum()
+
+
+def test_copies_are_found_by_order_number_or_date():
+    sales = _receipts().assign(order=range(1200))
+    twice = pd.concat([sales, sales[:90]])
+    clean = forecast.clean_data(twice, combine="sum")
+    assert clean.data["y"].sum() == sales["y"].sum()
+    assert len(clean.changes) == 90
+
+    daily = _receipts().groupby(["unique_id", "ds"], as_index=False).sum()
+    twice = pd.concat([daily, daily[:9]])
+    clean = forecast.clean_data(twice, combine="sum", freq="W")
+    once = forecast.clean_data(daily, combine="sum", freq="W")
+    pd.testing.assert_frame_equal(clean.data, once.data)
+
+
+def test_a_list_that_only_says_one_needs_a_way_to_add_up():
+    sales = _receipts().assign(y=1)
+    with pytest.raises(ValueError, match="combine"):
+        forecast.clean_data(sales)
+    clean = forecast.clean_data(sales, combine="sum")
+    assert clean.data["y"].eq(20).all()
+
+
+def test_copies_of_quiet_days_are_no_sales():
+    quiet = pd.DataFrame(
+        {
+            "unique_id": "tea",
+            "ds": pd.date_range("2025-01-01", periods=300),
+            "y": [0] * 290 + [3] * 10,
+        }
+    )
+    clean = forecast.clean_data(pd.concat([quiet, quiet]))
+    assert clean.data["y"].sum() == 30
+
+
+@pytest.mark.parametrize("units", [None, 1])
+def test_automatic_mode_keeps_equal_sales(units):
+    sales = _receipts().rename(columns={"ds": "Day", "y": "Units"})
+    sales["Units"] = units or sales["Units"]
+    plan = _auto_plan.Plan()
+    clean, _ = _auto_plan.rows(plan, sales)
+    assert clean.data["y"].sum() == sales["Units"].sum()
+    assert "duplicates" not in plan.values["fix"]
+    assert "separate sales" in plan.reasons["fix"]
