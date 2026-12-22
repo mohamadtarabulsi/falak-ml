@@ -98,6 +98,13 @@ def _add_weights(digest, network: nn.Module) -> None:
         digest.update(value.detach().cpu().contiguous().numpy())
 
 
+def _stopping(settings: dict) -> set[str]:
+    """Names settings that decide when to stop but not what is learned."""
+    if settings.get("lr_schedule") == "plateau":
+        return {"patience"}
+    return {"patience", "min_delta"}
+
+
 def _difference(name: str, before: dict, now: dict) -> str:
     """Shows both values of a setting."""
     old, new = before.get(name, "default"), now.get(name, "default")
@@ -145,7 +152,7 @@ def _data_changes(before: dict, now: dict) -> list[str]:
 
 @dataclasses.dataclass(frozen=True)
 class Identity:
-    """What a training run depends on besides its budget and its device.
+    """What a training run depends on besides its length and its device.
 
     Attributes:
         signature: One digest of everything, as earlier versions stored it.
@@ -156,7 +163,11 @@ class Identity:
     record: dict
 
     def changes(self, metadata: dict) -> list[str]:
-        """Names every part that differs from a stored training state."""
+        """Names every part that differs from a stored training state.
+
+        The stopping rule may change, since a resumed run applies the new one
+        to all earlier scores.
+        """
         before, now = metadata.get("run"), self.record
         if before is None:
             if metadata["signature"] == self.signature:
@@ -165,7 +176,7 @@ class Identity:
         old, new = before["settings"], now["settings"]
         found = [
             _difference(name, old, new)
-            for name in sorted(old.keys() | new.keys())
+            for name in sorted((old.keys() | new.keys()) - _stopping(new))
             if old.get(name) != new.get(name)
         ]
         found += _data_changes(before, now)

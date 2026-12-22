@@ -234,3 +234,29 @@ def test_damaged_checkpoint_is_not_blamed_on_the_inputs(tmp_path):
     _recipe(epochs=1).fit(_panel()).save(path)
     with pytest.raises(ValueError, match="not a complete training checkpoint"):
         _recipe().fit(_panel(), checkpoint=path, resume=True)
+
+
+@pytest.mark.parametrize(
+    ("stopping", "epochs"),
+    [({"patience": 3, "min_delta": 1e6}, 4), ({}, 6)],
+)
+def test_more_patience_continues_a_stopped_fit(stopping, epochs, tmp_path):
+    """The result is that of one fit which had the later rule at once."""
+    pytest.importorskip("torch")
+    path = tmp_path / "last.npz"
+    first = _recipe(epochs=6, patience=1, min_delta=1e6)
+    assert first.fit(_panel(), checkpoint=path).training.epochs_run == 2
+    longer = _recipe(epochs=6, **stopping)
+    resumed = longer.fit(_panel(), checkpoint=path, resume=True)
+    assert resumed.training.epochs_run == epochs
+    _same(resumed, longer.fit(_panel()))
+
+
+def test_a_plateau_depends_on_min_delta(tmp_path):
+    """There it decides about the learning rate, so it can't change."""
+    pytest.importorskip("torch")
+    path = tmp_path / "last.npz"
+    options = {"lr_schedule": "plateau", "lr_period": 1}
+    _recipe(epochs=2, min_delta=0.1, **options).fit(_panel(), checkpoint=path)
+    with pytest.raises(ValueError, match=r"Changed: min_delta \(0.1 before"):
+        _recipe(**options).fit(_panel(), checkpoint=path, resume=True)

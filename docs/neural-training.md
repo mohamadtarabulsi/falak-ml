@@ -181,7 +181,11 @@ optimizer, shuffle and model state alongside the best weights. A trained
 forecaster uses the selected weights for inference. To resume, repeat
 the original fit with the same data, releases, features, recipe and
 checkpoint path. Set `resume=True`. You can change callbacks, increase
-the epoch budget or change device. The patience counter carries over.
+the epoch budget, change `patience` or change device. A fit that stopped
+early continues if you raise `patience` or leave it out. Falak recounts the
+earlier scores under the new rule, so a larger `patience` gives the same
+result as if you had chosen it from the start. Without a plateau schedule
+`min_delta` can change as well.
 If anything else differs, Falak refuses and names it, for example
 `Changed: learning_rate (0.003 before, 0.02 now)` or `the data (604 rows to
 2024-05-30 before, 608 rows to 2024-05-31 now)`.

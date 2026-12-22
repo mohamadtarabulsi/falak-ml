@@ -89,9 +89,9 @@ fitted.save("sales-inference.npz")
 Use a new training path for each run. Falak replaces the file after every
 completed epoch with the latest weights, optimizer state, shuffle state, scores
 and best weights. Resuming uses the same data, releases, frequency and
-recipe. You can change the device or raise the total epoch budget. Here
-the second call runs ten more epochs. Resuming preserves the patience
-counter. For repeatable results use the same hardware and PyTorch version.
+recipe. You can change the device, raise the total epoch budget or change
+`patience`. Here the second call runs ten more epochs. Resuming preserves
+the patience counter. For repeatable results use the same hardware and PyTorch version.
 
 Use `forecast.load_neural("sales-inference.npz")` to deploy the selected
 weights. This smaller file omits optimizer state and training diagnostics,
