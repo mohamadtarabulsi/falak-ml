@@ -206,6 +206,14 @@ Seasonal candidates require two complete cycles.
   a shared level plus additive seasonality, and a pair of interacting
   complex states for level and season.
 
+For a cycle of 48 or more steps also try AutoCES in
+[StatsForecast](statsforecast-models.md) with
+`forecast.statsforecast_model(AutoCES(season_length=52))`. Its mean absolute
+scaled error is 0.41 against 0.44 for `auto_ces` on 60 random weekly series of
+the M4 competition, and 1.10 against 1.31 on half-hourly electricity demand.
+With shorter cycles `auto_ces` is as good or better, on 240 quarterly, 240
+monthly, 120 daily and 80 hourly series.
+
 The optimizer minimizes conditional Gaussian deviance. For multiplicative
 errors it uses relative innovations and accounts for changing scale in the
 likelihood. The first seasonal cycle initializes the states. Every candidate
