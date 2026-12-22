@@ -1,8 +1,10 @@
 # Inspect training errors in Polars
 
 Set `fitted=True` to keep the predictions each estimator makes on its own
-training rows. Compare residuals by series or horizon, then use the rolling
-backtest for a separate estimate of future accuracy.
+training rows. Use them to compare residuals by series or horizon. They are
+not forecasts: the estimator has already learned from the actual values that
+it is compared with, so its errors are usually smaller. The rolling backtest
+gives the errors on days that no model has seen.
 
 ```python
 import polars as pl
@@ -24,7 +26,8 @@ residuals = training.with_columns(
     residual=pl.col("actual") - pl.col("prediction")
 )
 print(residuals.head())
-print(run.leaderboard)
+print(residuals["residual"].abs().mean())  # 0.73, training error
+print(run.leaderboard["mae"].min())  # 1.89, backtest error
 ```
 
 For a single fit use `forecast.fit_polars(..., fitted=True).fitted_values()`.

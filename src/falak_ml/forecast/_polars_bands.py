@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
 # Adapted from Nixtla utilsforecast 0.2.17, Apache License 2.0.
 # Source: utilsforecast/processing.py (add_insample_levels).
-# Modified to isolate leads and fits, scale errors and return long Polars rows.
+# Modified to isolate leads and fits, scale errors and return long rows.
 """Inspect per-series training residuals without pooling forecast leads."""
 
 from __future__ import annotations
@@ -11,10 +11,12 @@ import statistics
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pandas as pd
 
 from falak_ml.forecast import (
     _validation,
     polars_horizon,
+    polars_options,
 )
 from falak_ml.forecast.data import _library
 
@@ -24,6 +26,8 @@ if TYPE_CHECKING:
     from falak_ml.forecast import polars_state
 
 _KEYS = ["model", "unique_id", "horizon"]
+
+Levels = abc.Sequence[float] | None
 
 
 def coverages(levels: abc.Sequence[float]) -> tuple[float, ...]:
@@ -71,6 +75,47 @@ def selected_rows(rows: pl.DataFrame, leads: abc.Sequence[int]) -> pl.DataFrame:
     return rows.filter(lead.is_in(leads))
 
 
+def _cuts(levels: abc.Sequence[float]) -> list[float]:
+    """Return the normal quantile at the upper end of each central band."""
+    # The lower-tail probability retains precision near full coverage.
+    normal = statistics.NormalDist()
+    return [-normal.inv_cdf((1 - level) / 2) for level in levels]
+
+
+def in_pandas(
+    rows: pd.DataFrame, horizon: polars_horizon.Horizon, levels: Levels
+) -> pd.DataFrame:
+    """Select leads and add the bands of gaussian to a pandas table."""
+    if horizon is not None:
+        available = sorted(rows["horizon"].unique().tolist())
+        if polars_options.normalize_leads(horizon)[-1] > available[-1]:
+            raise ValueError("Requested horizon exceeds the fitted values")
+        leads = polars_horizon.retained_leads(available, horizon)
+        rows = rows[rows["horizon"].isin(leads)]
+    rows = rows.reset_index(drop=True)
+    if levels is None:
+        return rows
+    levels = coverages(levels)
+    keys = [rows["unique_id"], rows["horizon"]]
+    residual = rows["actual"] - rows["prediction"]
+    magnitude = residual.abs().groupby(keys).transform("max")
+    normalized = residual / magnitude.where(magnitude > 0, 1.0)
+    deviation = normalized.groupby(keys).transform("std") * magnitude
+    count = residual.groupby(keys).transform("size")
+    result = rows.assign(residual_scale=deviation, n_residuals=count)
+    result = result.loc[result.index.repeat(len(levels))]
+    result = result.reset_index(drop=True)
+    width = result["residual_scale"] * np.tile(_cuts(levels), len(rows))
+    result = result.assign(
+        level=np.tile(levels, len(rows)),
+        lower=result["prediction"] - width,
+        upper=result["prediction"] + width,
+    )
+    if np.isinf(result[["lower", "upper", "residual_scale"]]).any(axis=None):
+        raise ValueError("Fitted intervals exceed float64 range")
+    return result
+
+
 def gaussian(
     rows: pl.DataFrame,
     levels: abc.Sequence[float] | None,
@@ -90,14 +135,7 @@ def gaussian(
     fitted = normalized.with_columns(
         residual_scale=deviation, n_residuals=engine.len().over(keys)
     ).drop("_scaled")
-    # The lower-tail probability retains precision near full coverage.
-    normal = statistics.NormalDist()
-    cuts = engine.DataFrame(
-        {
-            "level": levels,
-            "_z": [-normal.inv_cdf((1 - level) / 2) for level in levels],
-        }
-    )
+    cuts = engine.DataFrame({"level": levels, "_z": _cuts(levels)})
     width = engine.col("residual_scale") * engine.col("_z")
     point = engine.col("prediction")
     result = (

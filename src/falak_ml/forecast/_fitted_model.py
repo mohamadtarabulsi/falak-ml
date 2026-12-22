@@ -10,15 +10,15 @@ import pandas as pd
 
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _input_scales as input_scales
+from falak_ml.forecast import _polars_bands
 from falak_ml.forecast import _prediction_hooks as hooks
-from falak_ml.forecast import _ragged
-from falak_ml.forecast import _retained
-from falak_ml.forecast import _row_errors
-from falak_ml.forecast import _validation
+from falak_ml.forecast import _ragged, _retained, _row_errors, _validation
 from falak_ml.forecast import pooled_features
 from falak_ml.forecast import transfer as _transfer
+from falak_ml.forecast._polars_bands import Levels
 from falak_ml.forecast.panel import _calendar
 from falak_ml.forecast.data import DataSource
+from falak_ml.forecast.polars_horizon import Horizon
 from falak_ml.forecast.regression import (
     _predict,
     _Regression,
@@ -44,7 +44,6 @@ class FittedRegression:
     _reserved: frozenset[str] = dataclasses.field(
         default_factory=frozenset, repr=False
     )
-
     _fitted: pd.DataFrame | None = dataclasses.field(default=None, repr=False)
 
     @property
@@ -57,17 +56,23 @@ class FittedRegression:
         """Returns the columns in the order used by the regressor."""
         return design.feature_names(self._model, self._schema)
 
-    def fitted_values(self) -> pd.DataFrame:
+    def fitted_values(
+        self, *, horizon: Horizon = None, levels: Levels = None
+    ) -> pd.DataFrame:
         """Returns in-sample predictions on the original target scale.
 
-        Set fitted=True when fitting to retain these rows. For recursive
-        models the training targets are one step ahead. Use a backtest
-        to estimate out-of-sample accuracy.
+        Set fitted=True to keep these rows, one step ahead for recursive
+        models. They show the training error. Use a backtest for accuracy.
+
+        Args:
+            horizon: Last lead to return, or a list of leads.
+            levels: Coverage of Gaussian bands by series and lead, such as
+                [0.9]. Each level gets its own row.
         """
         if self._fitted is None:
             raise ValueError("Use fitted=True to retain fitted values")
         rows = self._fitted["unique_id"].isin(self._ids)
-        return self._fitted.loc[rows].reset_index(drop=True).copy()
+        return _polars_bands.in_pandas(self._fitted[rows], horizon, levels)
 
     @property
     def origin(self) -> pd.Timestamp:

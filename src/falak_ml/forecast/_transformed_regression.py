@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _polars_bands
 from falak_ml.forecast import _prediction_hooks as hooks
 from falak_ml.forecast import _target_power
 from falak_ml.forecast import _target_steps
@@ -16,7 +17,9 @@ from falak_ml.forecast import _transformed_feedback as feedback
 from falak_ml.forecast import _validation
 from falak_ml.forecast import transforms
 from falak_ml.forecast._fitted_model import FittedRegression
+from falak_ml.forecast._polars_bands import Levels
 from falak_ml.forecast.data import DataSource
+from falak_ml.forecast.polars_horizon import Horizon
 from falak_ml.forecast.transforms import _restore
 
 _KEYS = ["unique_id", "ds"]
@@ -84,9 +87,8 @@ class TransformedRegression:
     def _restrict(self, rows: pd.DataFrame) -> pd.DataFrame:
         """Keeps requested leads after restoring intermediate levels."""
         if self._selected:
-            mask = rows["horizon"].isin(self._selected)
-            return rows.loc[mask].reset_index(drop=True)
-        return rows
+            rows = rows[rows["horizon"].isin(self._selected)]
+        return rows.reset_index(drop=True)
 
     def make_future_dataframe(self, horizon: int | None = None) -> pd.DataFrame:
         """Returns IDs and dates needed by predict."""
@@ -169,9 +171,12 @@ class TransformedRegression:
             self, _inner=inner, _states=states, _last=last
         )
 
-    def fitted_values(self) -> pd.DataFrame:
-        """Returns the fitted diagnostic paths in observed target units."""
-        return self._restrict(self._inner.fitted_values())
+    def fitted_values(
+        self, *, horizon: Horizon = None, levels: Levels = None
+    ) -> pd.DataFrame:
+        """Returns FittedRegression.fitted_values in observed target units."""
+        rows = self._restrict(self._inner.fitted_values())
+        return _polars_bands.in_pandas(rows, horizon, levels)
 
     def predict(
         self,
