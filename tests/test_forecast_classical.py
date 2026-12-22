@@ -115,6 +115,15 @@ def test_invalid_prophet_settings(options):
 
 
 @pytest.mark.parametrize(
+    "cycles", ["weekly", {"name": "w", "period": 7}, [{"name": "w"}]]
+)
+def test_seasonality_message(cycles):
+    """Say what to pass instead of a name or an incomplete cycle."""
+    with pytest.raises(ValueError, match="list of dict.*weekly_seasonality"):
+        forecast.prophet(seasonalities=cycles)
+
+
+@pytest.mark.parametrize(
     "options",
     [
         {"periods": [2.5]},
@@ -145,8 +154,14 @@ def test_short_history(model):
 def test_unsupported_features():
     """Check features before asking a provider to fit."""
     history, future = _data(known=True)
-    with pytest.raises(ValueError, match="cap"):
+    with pytest.raises(ValueError, match="cap column .* known="):
         forecast.prophet(growth="logistic")(history, future, freq="D")
+    for name in ("cap", "floor"):
+        limits = {name: 9.0}
+        with pytest.raises(ValueError, match='growth="logistic" or rename'):
+            forecast.prophet()(
+                history.assign(**limits), future.assign(**limits), freq="D"
+            )
     with pytest.raises(ValueError, match="string"):
         forecast.prophet()(
             history.rename(columns={"campaign": 3}),

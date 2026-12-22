@@ -22,7 +22,11 @@ def copied_seasons(
             for item in seasonalities
         )
     ):
-        raise ValueError("Expected named seasonalities.")
+        raise ValueError(
+            "seasonalities must be a list of dictionaries with name, period "
+            "in days and fourier_order. For the usual weekly pattern pass "
+            "weekly_seasonality=True."
+        )
     return copy.deepcopy(tuple(seasonalities))
 
 
@@ -48,6 +52,14 @@ def gates(
 
 def check_growth(settings: abc.Mapping, columns: list[str]) -> None:
     """Asks for a cap with logistic growth and for no limits without it."""
-    logistic = settings.get("growth") == "logistic"
-    if logistic != ("cap" in columns) or ("floor" in columns and not logistic):
-        raise ValueError("Use cap and optional floor for logistic growth.")
+    if settings.get("growth") == "logistic":
+        if "cap" not in columns:
+            raise ValueError(
+                "Logistic growth needs a cap column with the upper limit in "
+                'past and future rows. Add it and pass known=("cap",).'
+            )
+    elif "cap" in columns or "floor" in columns:
+        raise ValueError(
+            "The columns cap and floor limit logistic growth. Pass "
+            'growth="logistic" or rename them.'
+        )

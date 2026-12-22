@@ -104,6 +104,8 @@
   the whole comparison, so you can compare them with Prophet on a table with
   prices or promotions. forecast.adjust_covariates(forecast.tbats(...)) adds the
   inputs.
+- Two Prophet errors now say what to do: how to write a custom cycle, and which
+  column logistic growth needs.
 
 ## 0.7.0
 
