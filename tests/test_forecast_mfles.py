@@ -131,9 +131,14 @@ def test_older_saved_search_keeps_its_candidates():
     assert abs(new(*data, freq="D").prediction - expected).max() > 0.1
 
 
-def test_level_updates_include_the_last_observation():
-    """Four updates toward level 2 from 0 with alpha=1/2 yield 1.875."""
-    model = mfles(rounds=1, trend_rate=0, level_rate=1, alpha=0.5)
+@pytest.mark.parametrize("wait", [0, 3])
+def test_level_updates_include_the_last_observation(wait):
+    """Four updates toward level 2 from 0 with alpha=1/2 yield 1.875.
+
+    Passes that leave the level alone don't use up the round that moves it.
+    """
+    options = {"rounds": 1, "trend_rate": 0, "level_rate": 1, "alpha": 0.5}
+    model = mfles(level_after=wait, **options)
     result = model(*_sample([0] * 8 + [2] * 4), freq="D")
     np.testing.assert_allclose(result.prediction, 1.875)
 

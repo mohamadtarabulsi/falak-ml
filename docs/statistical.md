@@ -139,11 +139,11 @@ Pass only covariates known in advance, such as a published holiday schedule.
 `auto_arima` fits a list of common models to the released history of each
 series and keeps the one with the lowest corrected Akaike information
 criterion (AICc). The list has a random walk and a mean, AR(1), AR(2),
-ARMA(1,1), ARIMA(0,1,1), ARIMA(0,1,2), ARIMA(1,1,1) and ARIMA(2,1,2). Specifying
-`period` adds seasonal differences alone and together with a moving level or
-an AR(1), and seasonal AR(1) and ARMA(1,1). A model that needs more than half
-of the history for its lags is left out. Use `forecast.tune` for custom
-order grids and a final holdout.
+ARMA(1,1), ARIMA(0,1,1), ARIMA(0,1,2), ARIMA(1,1,1) and ARIMA(2,1,2).
+Specifying `period` adds seasonal differences alone and together with a moving
+level or an AR(1), and seasonal AR(1) and ARMA(1,1). A model that needs more
+than half of the history for its lags is left out. Use `forecast.tune` for
+custom order grids and a final holdout.
 
 AutoARIMA in [StatsForecast](statsforecast-models.md) is about as accurate and
 takes longer. On randomly picked series of the M4 competition the mean absolute
@@ -177,8 +177,8 @@ predictions = model(history, inputs, freq="D")
 
 Without `forecast_releases`, direct calls assume each target was published
 on its observation date. Direct calls with regressors and `validation`
-require `forecast_known_at`. Supply only future values known at the outer origin.
-If the first future dates bridge a publication gap, set
+require `forecast_known_at`. Supply only future values known at the outer
+origin. If the first future dates bridge a publication gap, set
 `future.attrs["forecast_origin"]` to the first date you will score.
 Otherwise the first future date is the forecast origin.
 
