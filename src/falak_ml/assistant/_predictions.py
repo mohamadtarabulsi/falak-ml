@@ -128,8 +128,8 @@ def _chances(
 
 def _answer(
     predictor: tables.TablePredictor, rows: pd.DataFrame, known: pd.Series
-) -> tuple[pd.DataFrame, tuple[str, str]]:
-    """Adds the prediction with its range or the chances to new rows.
+) -> tuple[dict, tuple[str, str]]:
+    """Predicts new rows, with a range or with chances.
 
     Args:
         predictor: Trained models.
@@ -138,7 +138,7 @@ def _answer(
             prices, no prediction is either.
 
     Returns:
-        The rows, and what to say about the file and about using it.
+        New columns, and what to say about the file and about using it.
     """
     # Answers show 80 letters of a name, which must include what is added.
     name = _words.plain(known.name, 60)
@@ -159,7 +159,7 @@ def _answer(
         }
     while set(rows).intersection(added):
         added = {f"new {label}": values for label, values in added.items()}
-    return rows.assign(**added), words
+    return added, words
 
 
 def _write(folder: pathlib.Path, predictor, texts: str, frames: dict) -> None:
@@ -278,10 +278,11 @@ def predict(
     }
     words, doubts = None, []
     if len(waiting):
-        frames["predictions.csv"], words = _answer(
-            predictor, waiting, known[target]
-        )
-        doubts = _open_rows.doubts(known, waiting, columns)
+        rows, more = _open_rows.alike(known, waiting, columns)
+        notes += more
+        added, words = _answer(predictor, rows, known[target])
+        frames["predictions.csv"] = waiting.assign(**added)
+        doubts = _open_rows.doubts(known, rows, columns)
     report = _report(predictor, doubts, [*notes, *forms])
     done = _files.save(
         folder, lambda path: _write(path, predictor, report, frames), said

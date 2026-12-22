@@ -6,6 +6,8 @@ import pandas as pd
 import pytest
 
 from falak_ml import tables
+from falak_ml.assistant import _open_rows
+from falak_ml.tables import _columns
 from tests import prediction_work
 
 
@@ -153,6 +155,69 @@ def test_a_company_called_total_is_a_customer(tmp_path):
     assert len(
         prediction_work.saved(found)
     ) == 40 and not prediction_work.notes(found)
+
+
+@pytest.mark.parametrize("signed", ["file", "new rows"])
+def test_percent_signs_in_one_table_only(tmp_path, signed):
+    """A CSV file holds 15%, where the file from Excel holds 0.15."""
+    rng = np.random.default_rng(5)
+    percent = rng.integers(0, 40, 130)
+    price = 90000 - 2000 * percent + rng.normal(0, 4000, 130)
+    forms = percent / 100, [f"{share}%" for share in percent]
+    known, new = forms if signed == "new rows" else forms[::-1]
+    found = prediction_work.predict(
+        tmp_path,
+        pd.DataFrame({"Off": known, "Price": price})[:100],
+        "Price",
+        pd.DataFrame({"Off": new})[100:],
+    )
+    assert prediction_work.notes(found) == (
+        "- Off has percent signs in one table only. 0.15 in the other counts "
+        "as 15%"
+    )
+    assert not prediction_work.checks(found)
+    filled = prediction_work.saved(found)
+    assert filled["Off"].tolist() == list(new)[100:]
+    assert (filled["predicted Price"] - price[100:]).abs().mean() < 5000
+
+
+def test_new_values_that_the_models_never_saw_are_named(tmp_path):
+    known, new = _split(_deliveries())
+    towns = np.random.default_rng(1).choice(["Ulm", "Bonn"], 200)
+    known, new = known.assign(Town=towns[:160]), new.assign(Town=towns[160:])
+    found = prediction_work.predict(
+        tmp_path, known, "Late", new.assign(Town=new["Town"].str.lower())
+    )
+    assert not prediction_work.checks(found)
+    # Meters instead of kilometers, other towns and words for numbers.
+    new["Distance"] *= 1000
+    new["Town"] = "Köln"
+    new["Days"] = "soon"
+    found = prediction_work.predict(tmp_path, known, "Late", new)
+    first, last = known["Distance"].min(), known["Distance"].max()
+    low, high = new["Distance"].min(), new["Distance"].max()
+    assert prediction_work.checks(found).splitlines() == [
+        f"- Distance is {low:,.0f} to {high:,.0f} in the rows to predict, but "
+        f"{first:.0f} to {last:.0f} in the rows with an answer. The models "
+        "never saw such numbers. Check the unit. If Distance only numbers the "
+        "rows, run again with it in ignore",
+        "- Days holds values such as soon in 40 of 40 rows to predict, which "
+        "can't be read as a number. The models can't use them. Correct the "
+        "spelling if it is wrong",
+        "- Town holds values such as Köln in 40 of 40 rows to predict, which "
+        "no row with an answer has. The models can't use them. Correct the "
+        "spelling if it is wrong",
+    ]
+
+
+@pytest.mark.parametrize(
+    "distance, named", [([501], False), ([5000], True), ([501, 502], True)]
+)
+def test_one_row_may_lie_a_little_outside(distance, named):
+    known = pd.DataFrame({"Distance": range(100, 500)})
+    columns = [_columns.Column("Distance", "number")]
+    new = pd.DataFrame({"Distance": distance})
+    assert bool(_open_rows.doubts(known, new, columns)) == named
 
 
 def test_answers_in_the_rows_to_predict_are_kept(tmp_path):
