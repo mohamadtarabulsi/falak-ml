@@ -8,6 +8,7 @@ from typing import Self
 import numpy as np
 
 _AXES = ("time", "component", "sample")
+CONSTANT = "Shape measures require nonconstant values"
 
 
 def _axis(name):
@@ -49,6 +50,17 @@ def _interpolate(block, q):
         delta * distance,
     )
     return low + step if weight <= 0.5 else high - step
+
+
+def degrees(ddof, size):
+    """Checks the adjustment to the divisor of a variance."""
+    if (
+        isinstance(ddof, (bool, np.timedelta64))
+        or not isinstance(ddof, numbers.Integral)
+        or not 0 <= int(ddof) < size
+    ):
+        raise ValueError("Expected integer ddof from 0 to axis size - 1")
+    return int(ddof)
 
 
 class DrawMixin:
@@ -121,15 +133,10 @@ class DrawMixin:
     def _dispersion(self, ddof, variance, axis):
         """Computes variance after centering relative to the first entry."""
         block = np.moveaxis(self._values, _axis(axis), 2)
-        if (
-            isinstance(ddof, (bool, np.timedelta64))
-            or not isinstance(ddof, numbers.Integral)
-            or not 0 <= int(ddof) < block.shape[2]
-        ):
-            raise ValueError("Expected integer ddof from 0 to axis size - 1")
+        ddof = degrees(ddof, block.shape[2])
         scaled, exponent = _scaled(block)
         centered = scaled - scaled[..., :1]
-        spread = centered.var(axis=2, ddof=int(ddof))
+        spread = centered.var(axis=2, ddof=ddof)
         with np.errstate(over="ignore"):
             if variance:
                 return self._reduced(np.ldexp(spread, 2 * exponent), axis)
@@ -150,8 +157,11 @@ class DrawMixin:
         centered = relative - relative.mean(axis=2, keepdims=True)
         spread = np.sqrt((centered**2).mean(axis=2, keepdims=True))
         if (spread == 0).any():
-            raise ValueError("Shape measures require nonconstant values")
-        moment = ((centered / spread) ** order).mean(axis=2)
+            raise ValueError(CONSTANT)
+        ratio = centered / spread
+        # Repeated products are many times faster than a general power.
+        power = ratio * ratio * (ratio if order == 3 else ratio * ratio)
+        moment = power.mean(axis=2)
         return self._reduced(moment - (3 if order == 4 else 0), axis)
 
     def skew(self, *, axis: str = "sample") -> Self:

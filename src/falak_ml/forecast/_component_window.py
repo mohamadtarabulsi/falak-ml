@@ -7,7 +7,7 @@ import numbers
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast._component_stats import DrawMixin
+from falak_ml.forecast._component_stats import CONSTANT, degrees, DrawMixin
 from falak_ml.forecast._validation import positive
 
 _METHODS = frozenset(
@@ -24,6 +24,9 @@ _METHODS = frozenset(
         "kurtosis",
     }
 )
+
+# Rows from which sorted windows beat a fresh search in every window.
+_LONG = 100
 
 
 class _WindowValues(DrawMixin):
@@ -70,6 +73,118 @@ def _summarize(data, first, width, method, options):
     return output
 
 
+def _merge(left, right):
+    """Joins centered power sums of the rows before and after a cut.
+
+    Means are stored as offsets from the last row of each set, so a high
+    level doesn't cost precision. Empty sets have a count of zero.
+    """
+    n_left, last_left, offset_left, *left = left
+    n_right, last_right, offset_right, *right = right
+    count = n_left + n_right
+    a, b = n_left / count, n_right / count
+    delta = (last_right - last_left) + (offset_right - offset_left)
+    cross = delta * delta * a * n_right
+    merged = [count, last_right, offset_right - delta * a]
+    merged.append(left[0] + right[0] + cross)
+    if len(left) > 1:
+        shift = a * right[0] - b * left[0]
+        merged.append(
+            left[1] + right[1] + delta * (cross * (a - b) + 3 * shift)
+        )
+        square = a * a * right[0] + b * b * left[0]
+        tail = cross * (a * a - a * b + b * b) + 6 * square
+        shift = a * right[1] - b * left[1]
+        merged.append(left[2] + right[2] + delta * (delta * tail + 4 * shift))
+    return merged
+
+
+def _rows_back(sums, rows):
+    """Moves summaries down, leaving empty sets above the first one."""
+    if rows == 0:
+        return sums
+    return [
+        np.concatenate([np.zeros_like(part[:rows]), part[:-rows]])
+        for part in sums
+    ]
+
+
+def _power_sums(data, width, shape):
+    """Builds windows of any width from windows of 1, 2, 4... rows.
+
+    Sets are only ever joined, never subtracted, so a large value that has
+    left the window doesn't leave a rounding error behind.
+    """
+    empty = np.zeros_like(data)
+    block = [np.ones((len(data), 1)), data] + [empty] * (4 if shape else 2)
+    result, covered = None, 0
+    for bit in range(width.bit_length()):
+        size = 1 << bit
+        if width & size:
+            older = _rows_back(block, covered)
+            result = older if result is None else _merge(older, result)
+            covered += size
+        if width >> (bit + 1):
+            block = _merge(_rows_back(block, size), block)
+    return result[0], *result[3:]
+
+
+def _tiny_steps(data):
+    """Finds steps too small, next to the values, to raise to a power."""
+    with np.errstate(over="ignore"):
+        step = np.abs(np.diff(data, axis=0))
+    step = np.where(step > 0, step, np.inf)
+    smallest = np.min(step, axis=0, initial=np.inf)
+    return (smallest < 1e-70 * np.abs(data).max(axis=0)).any()
+
+
+def _dispersed(data, first, width, method, ddof):
+    """Returns var, std, skew or kurtosis with one pass per doubling."""
+    ddof = degrees(ddof, first)
+    _, exponent = np.frexp(np.abs(data).max(axis=0))
+    shape = method in ("skew", "kurtosis")
+    sums = _power_sums(np.ldexp(data, -exponent), width, shape)
+    count, second, *higher = (part[first - 1 :] for part in sums)
+    if not shape:
+        spread = second / (count - ddof)
+        with np.errstate(over="ignore"):
+            if method == "var":
+                return np.ldexp(spread, 2 * exponent)
+            return np.ldexp(np.sqrt(spread), exponent)
+    if (second == 0).any():
+        raise ValueError(CONSTANT)
+    spread = second / count
+    if method == "skew":
+        return higher[0] / count / (spread * np.sqrt(spread))
+    return higher[1] / count / (spread * spread) - 3
+
+
+def _ordered(data, first, width, q):
+    """Keeps long windows sorted instead of searching each one again."""
+    frame = pd.DataFrame(data.reshape(len(data), -1))
+    windows = frame.rolling(width, min_periods=first)
+    values = (windows.median() if q is None else windows.quantile(q)).to_numpy()
+    return values[first - 1 :].reshape(-1, *data.shape[1:])
+
+
+def _long_windows(data, first, width, method, options):
+    """Uses work that hardly grows with the window, or returns nothing."""
+    if method in ("std", "var", "skew", "kurtosis") and not _tiny_steps(data):
+        paths = data.reshape(len(data), -1)
+        # Batches keep the intermediate sums small beside the data.
+        parts = np.array_split(paths, data.size // 1_000_000 + 1, axis=1)
+        values = [
+            _dispersed(part, first, width, method, options.get("ddof", 0))
+            for part in parts
+            if part.size
+        ]
+        return np.hstack(values).reshape(-1, *data.shape[1:])
+    if method in ("median", "quantile") and width > _LONG:
+        values = _ordered(data, first, width, options.get("q"))
+        return values if np.isfinite(values).all() else None
+    return None
+
+
 def _latest(releases, first, width):
     """Preserves nanosecond releases, including delays inside each window."""
     if releases is None:
@@ -99,10 +214,11 @@ def trailing(data, releases, window, method, *, min_periods, q, ddof):
         return _custom(data, first, width, method), _latest(
             releases, first, width
         )
-    reduce_window = getattr(DrawMixin, method)
-    return _summarize(data, first, width, reduce_window, options), _latest(
-        releases, first, width
-    )
+    values = _long_windows(data, first, width, method, options)
+    if values is None:
+        reduce_window = getattr(DrawMixin, method)
+        values = _summarize(data, first, width, reduce_window, options)
+    return values, _latest(releases, first, width)
 
 
 def expanding(data, releases, method, *, min_periods, q, ddof):

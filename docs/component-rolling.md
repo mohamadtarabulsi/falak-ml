@@ -39,8 +39,9 @@ Use `mean` (default), `sum`, `min`, `max`, `median`, `quantile` with
 `q`, `var` or `std` with optional `ddof`, `skew`, or `kurtosis`.
 The [definitions](component-reductions.md) match the full-axis summaries.
 A constant window has undefined skew and kurtosis and raises a value error.
-Work grows with the number of observations times the window width. Falak
-processes consecutive full windows in batches to limit temporary storage.
+The time for `std`, `var`, `skew`, `kurtosis`, `median` and `quantile`
+hardly grows with the width. The first four never subtract rows that left
+the window, so one huge value doesn't spoil the windows after it.
 
 ## Check which observations are usable
 
@@ -86,8 +87,8 @@ np.testing.assert_allclose(ranges.to_array()[:, 0, 1], [6, 2])
 Both `rolling` and `expanding` accept a custom function. It receives an
 independent, read-only vector in time order for one component and draw.
 Return one finite real number. Functions should depend only on that
-vector. Expanding means, sums, minima and maxima take linear time.
-Other expanding calculations may scan every prefix in full.
+vector. A custom function in `expanding` scans every prefix in full. The
+named methods don't.
 
 For `ewm`, specify one of `alpha`, `span`, `com` or `halflife` in
 observation units. The default weighted mean normalizes by the sum of

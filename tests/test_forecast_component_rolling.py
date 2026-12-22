@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: SUL-1.0
 """Trailing windows retain scenario identity and publication dates."""
 
+from fractions import Fraction
+
 import numpy as np
 import pandas as pd
 import pytest
 from scipy import stats
 
-from falak_ml.forecast import Components
+from falak_ml.forecast import _component_window, Components
 
 
 def _paths():
@@ -111,6 +113,89 @@ def test_no_contamination_from_prior_windows_or_extreme_values():
     assert paths.rolling(2, "std").to_array()[-1, 0, 0] == 2
     with pytest.raises(ValueError, match="finite"):
         paths.rolling(2, "sum")
+
+
+def _exact(rows, method):
+    """Evaluates one window with fractions and rounds the answer once."""
+    rows = [Fraction(float(value)) for value in rows]
+    center = sum(rows) / len(rows)
+    second, third, fourth = (
+        sum((value - center) ** power for value in rows) / len(rows)
+        for power in (2, 3, 4)
+    )
+    if method == "var":
+        return float(second)
+    if method == "kurtosis":
+        return float(fourth / second**2 - 3)
+    return float(third**2 / second**3) ** 0.5 * (1 if third > 0 else -1)
+
+
+@pytest.mark.parametrize("method", ["var", "skew", "kurtosis"])
+@pytest.mark.parametrize("window, minimum", [(7, 7), (12, 3), (60, 2)])
+def test_exact_dispersion_after_outliers_and_level_shifts(
+    method, window, minimum
+):
+    noise = np.random.default_rng(11).normal(size=60)
+    data = np.column_stack(
+        [
+            noise + 1e9,
+            np.where(np.arange(60) == 20, 1e9, noise),
+            np.where(np.arange(60) > 30, noise + 1e8, noise),
+            noise * 1e-150,
+        ]
+    )
+    paths = Components(
+        data,
+        dates=pd.date_range("2025", periods=60),
+        components=list("abcd"),
+    )
+    result = paths.rolling(window, method, min_periods=minimum).to_array()
+    expected = [
+        [
+            _exact(column[max(0, stop - window) : stop], method)
+            for column in data.T
+        ]
+        for stop in range(minimum, 61)
+    ]
+    atol = 0 if method == "var" else 1e-10
+    np.testing.assert_allclose(result[..., 0], expected, rtol=1e-9, atol=atol)
+
+
+def test_dispersion_next_to_a_value_whose_scale_hides_the_rest():
+    values = np.array([1e200, 1.0, 2.0, 4.0, 7.0, 1.0])
+    paths = Components(values, dates=pd.date_range("2025", periods=6))
+    for method, function in (("std", np.std), ("skew", stats.skew)):
+        result = paths.rolling(5, method).to_array().ravel()
+        np.testing.assert_allclose(result[1], function(values[1:]))
+
+
+def test_long_windows_do_not_rescan_every_row(monkeypatch):
+    """Quadratic work is the slow path that only extreme values need."""
+    monkeypatch.setattr(_component_window, "_summarize", None)
+    values = np.random.default_rng(8).normal(size=(400, 2, 3)).cumsum(axis=0)
+    paths = Components(
+        values, dates=pd.date_range("2025", periods=400), components=["a", "b"]
+    )
+    for method, function in (
+        ("std", np.std),
+        ("skew", stats.skew),
+        ("kurtosis", stats.kurtosis),
+        ("median", np.median),
+    ):
+        result = paths.expanding(method, min_periods=5).to_array()
+        expected = [function(values[:i], axis=0) for i in range(5, 401)]
+        np.testing.assert_allclose(result, expected, rtol=1e-9, atol=1e-12)
+    result = paths.rolling(101, "quantile", q=0.9).to_array()
+    expected = [
+        np.quantile(values[i : i + 101], 0.9, axis=0) for i in range(300)
+    ]
+    np.testing.assert_allclose(result, expected, rtol=1e-14)
+
+
+def test_long_medians_beyond_the_float_range():
+    high = np.finfo(float).max
+    paths = Components([high] * 150, dates=pd.date_range("2025", periods=150))
+    assert (paths.rolling(120, "median").to_array() == high).all()
 
 
 @pytest.mark.parametrize(
