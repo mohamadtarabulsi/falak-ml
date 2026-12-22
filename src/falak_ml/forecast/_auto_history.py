@@ -82,6 +82,12 @@ def cut(
     return data[kept].reset_index(drop=True), notes
 
 
+def going(data: pd.DataFrame, freq: str | int, longest: int) -> pd.Index:
+    """Names the series that are recent enough for a forecast."""
+    shape = measure(data, freq)
+    return shape.table.index[shape.behind <= longest]
+
+
 def stopped(
     data: pd.DataFrame, freq: str | int, longest: int, keep: bool
 ) -> tuple[pd.DataFrame, list[str]]:

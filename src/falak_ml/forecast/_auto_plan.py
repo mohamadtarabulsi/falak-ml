@@ -255,10 +255,10 @@ def inputs(
     """Sorts the extra columns and returns the reasons for unused ones."""
     data = data.drop(columns=list(skipped))
     last = data.loc[data["y"].notna(), "ds"].max()
-    dates = _auto_inputs.ahead(
-        last, plan.values["freq"], plan.values["horizon"]
-    )
-    found = _auto_inputs.sort(data, last, dates)
+    freq = plan.values["freq"]
+    dates = _auto_inputs.ahead(last, freq, plan.values["horizon"])
+    going = _auto_history.going(data, freq, plan.values["max_gap"])
+    found = _auto_inputs.sort(data, last, dates, going)
     reasons = {
         "known": "filled in for every future date",
         "past": "not filled in for future dates, so only the past counts. Add "

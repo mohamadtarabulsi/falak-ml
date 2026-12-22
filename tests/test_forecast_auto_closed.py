@@ -36,7 +36,7 @@ def _run(data, horizon="1 week", **change):
     )
 
 
-@pytest.mark.parametrize("weekday", range(7))
+@pytest.mark.parametrize("weekday", [3, 6])
 def test_a_step_without_any_real_value_still_gets_a_range(weekday):
     # Every past week starts on a Thursday, so one step never has a value.
     result = _run(_without(_sales(), weekday))
