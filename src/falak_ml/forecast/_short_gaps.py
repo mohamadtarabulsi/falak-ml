@@ -6,6 +6,7 @@ import pandas as pd
 
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _calendar_errors
+from falak_ml.forecast import _predictor_presets
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource, read_data
@@ -118,8 +119,53 @@ class _Layout:
         raise ValueError(message)
 
 
+def _seasonal(layout: _Layout, targets: np.ndarray, season: int) -> np.ndarray:
+    """Points each gap at the season before it, where that was closer so far.
+
+    Before the gap, the value one season earlier has to miss by less than the
+    last value did. Otherwise, and if that value is missing too, as on a
+    closed weekday, the latest observed target stays.
+
+    Args:
+        layout: Slots with the latest observed target up to each one.
+        targets: Observed target of each slot, or NaN.
+        season: Periods in a season.
+
+    Returns:
+        The slot to repeat in each slot.
+    """
+    groups = pd.Series(targets).groupby(layout.codes)
+    now, season_ago = groups.diff().abs(), groups.diff(season).abs()
+    better = (now - season_ago).fillna(0).groupby(layout.codes).cumsum() > 0
+    slots, donors = np.arange(len(targets)), layout.donors
+    seasons = -(-(slots - donors) // season)
+    # A series that gains from its season is longer than one.
+    earlier = np.maximum(slots - seasons * season, 0)
+    chosen = better.to_numpy()[donors] & ~layout.missing[earlier]
+    return np.where(chosen, earlier, donors)
+
+
+def _waits(
+    releases: pd.Series, layout: _Layout, places: tuple[np.ndarray, ...], config
+) -> pd.Series:
+    """Releases a replacement once every row behind it is known.
+
+    Args:
+        releases: Release time of each source row.
+        layout: Slots of the completed rows.
+        places: Source rows behind each slot, the latest value first. It
+            decides which value is repeated.
+        config: Predictor settings with the calendar.
+    """
+    stamps = [releases.take(place).reset_index(drop=True) for place in places]
+    ends = _calendar(layout.dates[0], len(layout.dates) + 1, config.freq)
+    natural = pd.Series(ends[1:][layout.places] - _TICK)
+    later = pd.concat([*stamps, natural], axis=1).max(axis=1)
+    return stamps[0].where(~layout.missing, later)
+
+
 def complete(data: DataSource, config) -> pd.DataFrame:
-    """Repeats the latest target over gaps of at most config.max_gap periods.
+    """Repeats earlier targets over gaps of at most config.max_gap periods.
 
     Rows marked in the FILLED column count as missing again. Completing a
     stored history or its extension therefore gives the same replacements.
@@ -151,20 +197,19 @@ def complete(data: DataSource, config) -> pd.DataFrame:
         )
     layout = _Layout(frame, config.freq, config.max_gap)
     missing, rows = layout.missing, layout.rows
-    chosen = rows[layout.donors]
+    latest = rows[layout.donors]
+    values = frame["y"].to_numpy()
+    targets = np.where(missing, np.nan, values[latest])
+    season = _predictor_presets.season(config.freq)
+    chosen = rows[_seasonal(layout, targets, season)]
     own = np.where(rows < 0, chosen, rows)
     result = source.take(chosen).reset_index(drop=True)
     result["ds"] = layout.dates[layout.places]
-    result["y"] = frame["y"].to_numpy()[chosen]
+    result["y"] = values[chosen]
     if "available_at" in source:
-        ends = _calendar(layout.dates[0], len(layout.dates) + 1, config.freq)
-        natural = pd.Series(ends[1:][layout.places] - _TICK)
-        releases = _released(source, observed)
-        stamps = releases.take(chosen).reset_index(drop=True)
-        later = pd.concat(
-            [stamps, natural, releases.take(own).reset_index(drop=True)], axis=1
-        ).max(axis=1)
-        result["available_at"] = stamps.where(~missing, later)
+        result["available_at"] = _waits(
+            _released(source, observed), layout, (latest, chosen, own), config
+        )
     if config.known:
         absent = rows < 0
         if absent.any():

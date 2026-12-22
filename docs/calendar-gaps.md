@@ -72,10 +72,12 @@ print(predictor.filled[["unique_id", "ds", "y"]].to_string(index=False))
 print(predictor.predict().head())
 ```
 
-Each missing target repeats the last observed value, so a direction score
-still compares an outcome with a real observation. The four replacements
-here train the models and never count in validation, blending or
-calibration. With a `sample_weight` column they get zero weight. `update`
+Each missing target repeats an earlier value. That is the one from the season
+before, such as the same weekday of last week, if it was the better guess in the
+series so far. Otherwise, or if that value is missing too, it is the last
+observed one. A direction score therefore still compares an outcome with a real
+observation. The four replacements here train the models and never count in
+validation, blending or calibration. With a `sample_weight` column they get zero weight. `update`
 applies the same limit across the boundary with the stored history. Known
 inputs need a row for every date, with `y` left blank. [Chronos](chronos.md)
 reads missing targets itself, so it sees the gap in place of the repeated

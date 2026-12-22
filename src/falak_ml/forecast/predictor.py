@@ -79,9 +79,9 @@ class Predictor(
             direction: Rank by direction first with a point error metric.
             horizon_weight: Nonnegative importance by lead, starting at 1.
             direction_penalty: Cost per wrong direction in metric units.
-            max_gap: Longest run of missing targets to replace with the last
-                observed value. Replacements are never scored. The default
-                requires complete history.
+            max_gap: Longest run of missing targets to replace with earlier
+                values. Replacements are never scored. The default requires
+                complete history.
             min_history: Rows a series needs to join training and validation.
                 Shorter ones still get forecasts. See short_series.
             keep_ended: Train on series that stopped before the last date,

@@ -315,10 +315,13 @@ completes the history before it fits a model.
 ```text
 for each series and date from its first target to the shared end:
     if the target is missing:
-        donor ← latest observed target of the same series
-        reject if donor is more than max_gap periods old
+        last ← latest observed target of the same series
+        reject if last is more than max_gap periods old
+        seasonal ← same phase of the season that ends with last
+        donor ← seasonal if observed and closer than last value up to here
+        donor ← last otherwise
         target ← donor's target
-        release ← later of donor's release and the end of this period
+        release ← latest of both releases and the end of this period
         filled ← true
 score a forecast only where filled is false
 ```
