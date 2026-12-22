@@ -105,3 +105,31 @@ def stopped(
     if not keep:
         data = data[~data["unique_id"].isin(ended.index)]
     return data.reset_index(drop=True), notes
+
+
+def lost(source: pd.DataFrame, data: pd.DataFrame, freq: str | int) -> str:
+    """Says which pause made cut leave out most rows, and how to keep them.
+
+    Args:
+        source: Rows before cut.
+        data: Rows after it.
+        freq: Calendar of the rows.
+
+    Returns:
+        Sentences that follow a problem, or no text if no rows were left out.
+    """
+    source = source.dropna(subset="y")
+    start = data.dropna(subset="y").groupby("unique_id")["ds"].min()
+    before = source[source["ds"] < source["unique_id"].map(start)]
+    if before.empty:
+        return ""
+    key = before["unique_id"].value_counts().index[0]
+    end = before.loc[before["unique_id"] == key, "ds"].max()
+    place = calendar.places(pd.Series([end, start[key]]), freq)
+    pause = place[1] - place[0] - 1
+    whose = f" of {key}" if source["unique_id"].nunique() > 1 else ""
+    return (
+        f". The rows{whose} before {day(start[key])} were left out, as the "
+        f"{pause} periods before that date have no value. Correct the date if "
+        f"it is wrong, or set max_gap to {pause} to keep the older rows"
+    )

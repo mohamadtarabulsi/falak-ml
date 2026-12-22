@@ -229,8 +229,15 @@ def past_dates(usual: int, series: int, horizon: int, season: int) -> Dates:
     return Dates(base, room, windows, ranges)
 
 
-def tests(plan: Plan, data: pd.DataFrame) -> None:
+def tests(
+    plan: Plan, data: pd.DataFrame, source: pd.DataFrame | None = None
+) -> None:
     """Chooses how many past dates to test on.
+
+    Args:
+        plan: Choices so far.
+        data: History to learn from.
+        source: Rows before long pauses were cut, to explain a short history.
 
     Raises:
         ValueError: If the history is too short to test a single forecast.
@@ -242,16 +249,19 @@ def tests(plan: Plan, data: pd.DataFrame) -> None:
     length = table["end"].max() - table["start"] + 1
     usual = int(length.quantile(0.25))
     dates = past_dates(usual, len(table), horizon, season)
-    if usual <= _TRAINING:
-        raise ValueError(
-            f"{usual} periods of history are too few to test a forecast. "
-            f"At least {_TRAINING + 1} are needed, even for a horizon of 1"
-        )
     if usual < dates.base + horizon:
-        raise ValueError(
+        problem = (
             f"{usual} periods of history are too few to test a forecast of "
             f"{horizon}. Pass a horizon of at most {usual // 3}"
         )
+        if usual <= _TRAINING:
+            problem = (
+                f"{usual} periods of history are too few to test a forecast. "
+                f"At least {_TRAINING + 1} are needed, even for a horizon of 1"
+            )
+        if source is not None:
+            problem += _auto_history.lost(source, data, freq)
+        raise ValueError(problem)
     room = f"the history has room for {dates.room} separate tests"
     windows = plan.put("windows", dates.windows, room)
     ranges = plan.put("calibration_windows", dates.ranges, room)

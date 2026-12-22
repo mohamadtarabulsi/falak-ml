@@ -198,7 +198,7 @@ def _choose(
         f"you asked for {horizon}",
     )
     history = _auto_plan.history(plan, clean.data, pretrained)
-    _auto_plan.tests(plan, history)
+    _auto_plan.tests(plan, history, clean.data)
     skipped = _auto_plan.inputs(plan, clean.data, history, skipped)
     slower = _auto_plan.models(plan, history, quality, pretrained)
     settings = plan.settings()

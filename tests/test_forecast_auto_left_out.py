@@ -137,3 +137,33 @@ def test_left_out_rows_are_said_in_the_report_and_when_repeated():
     again = advanced(table, first.settings, progress=False)
     assert note in str(again)
     pd.testing.assert_frame_equal(again.forecast, first.forecast)
+
+
+def test_a_history_after_a_pause_says_how_to_keep_the_older_rows():
+    table = _shops(days=300)
+    airport = table["Store"] == "Airport"
+    closed = table["Date"].between("2025-09-26", "2025-10-17") & airport
+    table = table[~closed]
+    alone = table[table["Store"] == "Airport"].drop(columns="Store")
+    end = (
+        " before 2025-10-18 were left out, as the 22 periods before that date "
+        "have no value. Correct the date if it is wrong, or set max_gap to 22 "
+        "to keep the older rows"
+    )
+    with pytest.raises(ValueError) as error:
+        auto(alone, 7, progress=False)
+    assert str(error.value).startswith("10 periods of history are too few")
+    assert str(error.value).endswith(f"at most 3. The rows{end}")
+    center = table["Store"].eq("Center") & (table["Date"] < "2025-10-18")
+    with pytest.raises(ValueError) as error:
+        auto(table[~center], 7, progress=False)
+    assert str(error.value).endswith(f"The rows of Airport{end}")
+    kept = auto(
+        alone, 7, change={**_QUICK, "max_gap": 22}, progress=False
+    ).settings
+    assert kept.max_gap == 22
+
+
+def test_a_short_history_without_a_pause_only_names_its_length():
+    with pytest.raises(ValueError, match="horizon of at most 3$"):
+        auto(_shops(days=10), 7, progress=False)
