@@ -101,7 +101,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`cv.walkforward.WalkForwardSplitter.split`](../../src/falak_ml/cv/walkforward.py#L261) | Walks forward until the last observed decision time. |
 | [`cv.walkforward.tuning_slice`](../../src/falak_ml/cv/walkforward.py#L296) | Selects early tuning rows and guarantees a later, disjoint holdout. |
 | [`leakage.Finding`](../../src/falak_ml/leakage.py#L19) | One diagnostic on the selected historical rows. |
-| [`leakage.scan`](../../src/falak_ml/leakage.py#L98) | Checks selected features against known outcomes without fitting a model. |
+| [`leakage.scan`](../../src/falak_ml/leakage.py#L111) | Checks selected features against known outcomes without fitting a model. |
 | [`lockbox.LockboxViolation`](../../src/falak_ml/lockbox/__init__.py#L14) | The research request would compromise the reserved sample. |
 | [`lockbox.LockboxAlreadyOpened`](../../src/falak_ml/lockbox/__init__.py#L18) | A prior evaluation has spent all or part of the window. |
 | [`lockbox.LockboxConfig`](../../src/falak_ml/lockbox/__init__.py#L23) | Explicit calendar and research requirements. |
@@ -301,25 +301,27 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`tables.media_settings.MediaSettings`](../../src/falak_ml/tables/media_settings.py#L164) | How to read the photo, document and text columns of a table. |
 | [`tables.media_settings.find`](../../src/falak_ml/tables/media_settings.py#L214) | Returns the model behind a name, or nothing for your own function. |
 | [`tables.media_settings.media_models`](../../src/falak_ml/tables/media_settings.py#L244) | Lists the models that MediaSettings can use by name. |
-| [`tables.table_models.InContext`](../../src/falak_ml/tables/table_models.py#L47) | Keeps training rows as examples instead of adjusting any weights. |
-| [`tables.table_models.InContext.fit`](../../src/falak_ml/tables/table_models.py#L53) | Stores the examples that every prediction reads. |
-| [`tables.table_models.InContext.predict`](../../src/falak_ml/tables/table_models.py#L63) | Returns the expected number or the likeliest class. |
-| [`tables.table_models.InContext.predict_proba`](../../src/falak_ml/tables/table_models.py#L70) | Returns a chance per class. |
-| [`tables.table_models.KumoTabular`](../../src/falak_ml/tables/table_models.py#L85) | NVIDIA Kumo Tabular, released under the OpenMDW 1.1 license. |
-| [`tables.table_models.TabSil`](../../src/falak_ml/tables/table_models.py#L158) | TabSil 1.5, released under the Apache 2.0 license. |
-| [`tables.table_models.TabSil.fit`](../../src/falak_ml/tables/table_models.py#L181) | Reads the examples once, so that predictions are quick. |
-| [`tables.table_models.installed`](../../src/falak_ml/tables/table_models.py#L206) | Returns the pretrained models that suit this computer. |
-| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L53) | Compares models on held-out rows and predicts with the best mix. |
-| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L118) | Trains each model on several splits and chooses their mix. |
-| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L254) | Returns the likeliest class or the expected number per row. |
-| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L264) | Returns the chance of each class, one column per class. |
-| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L274) | Returns the expected number with a lower and an upper bound. |
-| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L295) | Ranks models by their score on held-out rows. |
-| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L303) | Lists how each input was read and what was changed. |
-| [`tables.table_predictor.TablePredictor.unread_files`](../../src/falak_ml/tables/table_predictor.py#L313) | Lists training files that couldn't be read, with the reason. |
-| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L317) | Returns the training rows as predicted by models not fit on them. |
-| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L321) | Ranks inputs by how much shuffling each one hurts the score. |
-| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L376) | Explains the result in plain sentences. |
+| [`tables.table_models.sample`](../../src/falak_ml/tables/table_models.py#L61) | Picks at most the given number of rows, in equal class shares. |
+| [`tables.table_models.InContext`](../../src/falak_ml/tables/table_models.py#L73) | Keeps training rows as examples instead of adjusting any weights. |
+| [`tables.table_models.InContext.fit`](../../src/falak_ml/tables/table_models.py#L84) | Reads the examples once, so that predictions are quick. |
+| [`tables.table_models.InContext.forget`](../../src/falak_ml/tables/table_models.py#L99) | Frees what was computed from the examples until it is needed. |
+| [`tables.table_models.InContext.predict`](../../src/falak_ml/tables/table_models.py#L109) | Returns the expected number or the likeliest class. |
+| [`tables.table_models.InContext.predict_proba`](../../src/falak_ml/tables/table_models.py#L116) | Returns a chance per class. |
+| [`tables.table_models.KumoTabular`](../../src/falak_ml/tables/table_models.py#L145) | NVIDIA Kumo Tabular, released under the OpenMDW 1.1 license. |
+| [`tables.table_models.TabSil`](../../src/falak_ml/tables/table_models.py#L223) | TabSil 1.5, released under the Apache 2.0 license. |
+| [`tables.table_models.TabICL`](../../src/falak_ml/tables/table_models.py#L263) | TabICL v2, released under the BSD 3-clause license. |
+| [`tables.table_models.installed`](../../src/falak_ml/tables/table_models.py#L318) | Returns the pretrained models that suit this computer, best first. |
+| [`tables.table_predictor.TablePredictor`](../../src/falak_ml/tables/table_predictor.py#L56) | Compares models on held-out rows and predicts with the best mix. |
+| [`tables.table_predictor.TablePredictor.fit`](../../src/falak_ml/tables/table_predictor.py#L121) | Trains each model on several splits and chooses their mix. |
+| [`tables.table_predictor.TablePredictor.predict`](../../src/falak_ml/tables/table_predictor.py#L263) | Returns the likeliest class or the expected number per row. |
+| [`tables.table_predictor.TablePredictor.predict_chances`](../../src/falak_ml/tables/table_predictor.py#L273) | Returns the chance of each class, one column per class. |
+| [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L283) | Returns the expected number with a lower and an upper bound. |
+| [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L304) | Ranks models by their score on held-out rows. |
+| [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L312) | Lists how each input was read and what was changed. |
+| [`tables.table_predictor.TablePredictor.unread_files`](../../src/falak_ml/tables/table_predictor.py#L322) | Lists training files that couldn't be read, with the reason. |
+| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L326) | Returns the training rows as predicted by models not fit on them. |
+| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L330) | Ranks inputs by how much shuffling each one hurts the score. |
+| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L385) | Explains the result in plain sentences. |
 
 ## Time until something happens
 
@@ -342,17 +344,17 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`survival.cause_predictor.CausePredictor.report`](../../src/falak_ml/survival/cause_predictor.py#L181) | Explains each cause in plain sentences. |
 | [`survival.survival_predictor.SurvivalPredictor`](../../src/falak_ml/survival/survival_predictor.py#L28) | Compares models on held-out rows and predicts with the best mix. |
 | [`survival.survival_predictor.SurvivalPredictor.fit`](../../src/falak_ml/survival/survival_predictor.py#L98) | Trains each model on several splits and chooses their mix. |
-| [`survival.survival_predictor.SurvivalPredictor.checked_times`](../../src/falak_ml/survival/survival_predictor.py#L155) | Sorts times and checks them against the longest time watched. |
-| [`survival.survival_predictor.SurvivalPredictor.predict_chances`](../../src/falak_ml/survival/survival_predictor.py#L169) | Returns the chance that it has happened by each time. |
-| [`survival.survival_predictor.SurvivalPredictor.curve`](../../src/falak_ml/survival/survival_predictor.py#L190) | Returns the chance that it hasn't happened yet over time. |
-| [`survival.survival_predictor.SurvivalPredictor.predict_time`](../../src/falak_ml/survival/survival_predictor.py#L225) | Returns the typical time until it happens, the median. |
-| [`survival.survival_predictor.SurvivalPredictor.remaining`](../../src/falak_ml/survival/survival_predictor.py#L263) | Returns the chance that it happens within the next days or months. |
-| [`survival.survival_predictor.SurvivalPredictor.leaderboard`](../../src/falak_ml/survival/survival_predictor.py#L317) | Ranks models by the integrated Brier score on held-out rows. |
-| [`survival.survival_predictor.SurvivalPredictor.calibration`](../../src/falak_ml/survival/survival_predictor.py#L329) | Compares predicted chances with how often it happened. |
-| [`survival.survival_predictor.SurvivalPredictor.importance`](../../src/falak_ml/survival/survival_predictor.py#L353) | Ranks inputs by how much shuffling each one hurts the score. |
-| [`survival.survival_predictor.SurvivalPredictor.risk_factors`](../../src/falak_ml/survival/survival_predictor.py#L366) | Shows how the chance moves with the most important inputs. |
-| [`survival.survival_predictor.SurvivalPredictor.columns`](../../src/falak_ml/survival/survival_predictor.py#L375) | Lists how each input was read and what was changed. |
-| [`survival.survival_predictor.SurvivalPredictor.report`](../../src/falak_ml/survival/survival_predictor.py#L379) | Explains the result in plain sentences. |
+| [`survival.survival_predictor.SurvivalPredictor.checked_times`](../../src/falak_ml/survival/survival_predictor.py#L156) | Sorts times and checks them against the longest time watched. |
+| [`survival.survival_predictor.SurvivalPredictor.predict_chances`](../../src/falak_ml/survival/survival_predictor.py#L170) | Returns the chance that it has happened by each time. |
+| [`survival.survival_predictor.SurvivalPredictor.curve`](../../src/falak_ml/survival/survival_predictor.py#L191) | Returns the chance that it hasn't happened yet over time. |
+| [`survival.survival_predictor.SurvivalPredictor.predict_time`](../../src/falak_ml/survival/survival_predictor.py#L226) | Returns the typical time until it happens, the median. |
+| [`survival.survival_predictor.SurvivalPredictor.remaining`](../../src/falak_ml/survival/survival_predictor.py#L264) | Returns the chance that it happens within the next days or months. |
+| [`survival.survival_predictor.SurvivalPredictor.leaderboard`](../../src/falak_ml/survival/survival_predictor.py#L318) | Ranks models by the integrated Brier score on held-out rows. |
+| [`survival.survival_predictor.SurvivalPredictor.calibration`](../../src/falak_ml/survival/survival_predictor.py#L330) | Compares predicted chances with how often it happened. |
+| [`survival.survival_predictor.SurvivalPredictor.importance`](../../src/falak_ml/survival/survival_predictor.py#L354) | Ranks inputs by how much shuffling each one hurts the score. |
+| [`survival.survival_predictor.SurvivalPredictor.risk_factors`](../../src/falak_ml/survival/survival_predictor.py#L367) | Shows how the chance moves with the most important inputs. |
+| [`survival.survival_predictor.SurvivalPredictor.columns`](../../src/falak_ml/survival/survival_predictor.py#L376) | Lists how each input was read and what was changed. |
+| [`survival.survival_predictor.SurvivalPredictor.report`](../../src/falak_ml/survival/survival_predictor.py#L380) | Explains the result in plain sentences. |
 
 ## Recommendations
 

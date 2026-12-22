@@ -56,8 +56,6 @@ source:
   sha256: <checksum>
 ```
 
-This needs a release after 0.6.0, since the test uses `falak-ml auto`.
-
 ## Where it can be published
 
 The [license](../LICENSE) lets others pass the software on only free of charge

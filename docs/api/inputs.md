@@ -39,13 +39,13 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`gap_summary`](../../src/falak_ml/forecast/segments.py#L28) | Measures missing targets per series on the shared historical calendar. |
 | [`GapPanel`](../../src/falak_ml/forecast/gaps.py#L54) | Shares a filled training grid and retains only real evaluation labels. |
 | [`gaussian_process_filter`](../../src/falak_ml/forecast/filtering.py#L137) | Smooths each component independently using its full observed history. |
-| [`grouped_lag_features`](../../src/falak_ml/forecast/lag_group.py#L150) | Calculate global or group-level lag features on a regular panel. |
+| [`grouped_lag_features`](../../src/falak_ml/forecast/lag_group.py#L170) | Calculate global or group-level lag features on a regular panel. |
 | [`holiday_features`](../../src/falak_ml/forecast/events.py#L202) | Builds public holiday indicators from the optional holidays package. |
 | [`inspect_gaps`](../../src/falak_ml/forecast/gaps.py#L22) | Lists missing targets on a shared calendar in ID and date order. |
 | [`itakura_window`](../../src/falak_ml/forecast/dtw.py#L57) | Builds an Itakura parallelogram for normalized time positions. |
 | [`join_published`](../../src/falak_ml/forecast/published.py#L92) | Adds figures as they were known when each forecast was made. |
 | [`kalman_filter`](../../src/falak_ml/forecast/filtering.py#L205) | Projects a forward filter or a backward smoother into signal space. |
-| [`lag_features`](../../src/falak_ml/forecast/lags.py#L244) | Build one-step features from strictly earlier published observations. |
+| [`lag_features`](../../src/falak_ml/forecast/lags.py#L311) | Build one-step features from strictly earlier published observations. |
 | [`lag_regression`](../../src/falak_ml/forecast/pooled_lags.py#L14) | Build a pooled regression model with the transforms from lag_features. |
 | [`list_datasets`](../../src/falak_ml/forecast/datasets.py#L26) | Lists the bundled catalog without reading a cache or using the network. |
 | [`load_dataset`](../../src/falak_ml/forecast/datasets.py#L194) | Loads one verified dataset and preserves its full observation calendar. |
@@ -71,7 +71,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`SeriesEncoder`](../../src/falak_ml/forecast/series_encoders.py#L61) | One immutable fitted calendar encoder per normalized series ID. |
 | [`split_gaps`](../../src/falak_ml/forecast/segments.py#L163) | Separates outages and interpolates bounded gaps within each segment. |
 | [`StaticEncoder`](../../src/falak_ml/forecast/static.py#L68) | Reusable transformation fitted by fit_static_encoder. |
-| [`StepIndex`](../../src/falak_ml/forecast/step_index.py#L42) | Maps integer steps to a synthetic clock, including publication times. |
+| [`StepIndex`](../../src/falak_ml/forecast/step_index.py#L50) | Maps integer steps to a synthetic clock, including publication times. |
 | [`time_features`](../../src/falak_ml/forecast/time_features.py#L225) | Build calendar features for all history and future rows. |
 | [`TimeFeatures`](../../src/falak_ml/forecast/time_features.py#L23) | Prepared inputs for forecast.run or forecast.backtest. |
 | [`to_arrow`](../../src/falak_ml/forecast/data.py#L122) | Exports a result table to Arrow without the pandas row index. |
@@ -198,8 +198,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StaticEncoder.load`](../../src/falak_ml/forecast/static.py#L213) | Rebuilds a fitted encoder from a previously saved JSON archive. |
 | [`StaticEncoder.save`](../../src/falak_ml/forecast/static.py#L202) | Saves settings and one training attribute row per ID in JSON. |
 | [`StaticEncoder.transform`](../../src/falak_ml/forecast/static.py#L119) | Appends fixed numeric features to history or an unlabeled panel. |
-| [`StepIndex.decode`](../../src/falak_ml/forecast/step_index.py#L162) | Reverses encode, including new forecast dates on the same grid. |
-| [`StepIndex.encode`](../../src/falak_ml/forecast/step_index.py#L145) | Returns a copy with integer labels replaced by exact timestamps. |
-| [`StepIndex.freq`](../../src/falak_ml/forecast/step_index.py#L70) | Returns the frequency string to use with the encoded data. |
-| [`StepIndex.stamp`](../../src/falak_ml/forecast/step_index.py#L88) | Encodes an observation or forecast origin on the step grid. |
+| [`StepIndex.decode`](../../src/falak_ml/forecast/step_index.py#L175) | Reverses encode, including new forecast dates on the same grid. |
+| [`StepIndex.encode`](../../src/falak_ml/forecast/step_index.py#L158) | Returns a copy with integer labels replaced by exact timestamps. |
+| [`StepIndex.freq`](../../src/falak_ml/forecast/step_index.py#L78) | Returns the frequency string to use with the encoded data. |
+| [`StepIndex.stamp`](../../src/falak_ml/forecast/step_index.py#L96) | Encodes an observation or forecast origin on the step grid. |
 | [`TradingCalendar.sessions`](../../src/falak_ml/forecast/_frequencies.py#L136) | Returns every session in order. |

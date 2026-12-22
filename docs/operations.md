@@ -92,7 +92,7 @@ workflow identity on every file before trusting the checksum list.
 
 ```sh
 repo=mohamadtarabulsi/falak-ml
-gh release download v0.6.0 --repo "$repo"
+gh release download v0.7.0 --repo "$repo"
 for file in $(awk '{print $2}' SHA256SUMS) SHA256SUMS; do
   gh attestation verify "$file" --repo "$repo" --bundle provenance.jsonl \
     --signer-workflow "$repo/.github/workflows/release.yml" || exit 1

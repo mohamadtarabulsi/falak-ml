@@ -36,7 +36,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`forest_quantiles`](../../src/falak_ml/forecast/forest_distribution.py#L278) | Estimates conditional quantiles from all labels sharing terminal leaves. |
 | [`forest_samples`](../../src/falak_ml/forecast/forest_distribution.py#L312) | Simulates paths from a one-step quantile regression forest. |
 | [`gaussian_quantiles`](../../src/falak_ml/forecast/gaussian_quantiles.py#L127) | Add validation-based Gaussian quantiles to point forecasts. |
-| [`intermittent_quantiles`](../../src/falak_ml/forecast/intermittent_intervals.py#L123) | Builds a quantile model for use with probabilistic(). |
+| [`intermittent_quantiles`](../../src/falak_ml/forecast/intermittent_intervals.py#L121) | Builds a quantile model for use with probabilistic(). |
 | [`intermittent_samples`](../../src/falak_ml/forecast/intermittent_paths.py#L96) | Creates integer demand paths for probabilistic forecasting. |
 | [`interval_diagnostics`](../../src/falak_ml/forecast/asymmetric.py#L163) | Evaluates coverage and tail-specific costs on released outcomes. |
 | [`inventory_plan`](../../src/falak_ml/forecast/inventory.py#L67) | Plans independent, nonnegative order quantities for each target date. |
@@ -87,7 +87,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`AutoQuantiles.predictions`](../../src/falak_ml/forecast/_quantile_evidence.py#L43) | Pairs each requested forecast with its subsequently observed outcome. |
 | [`AutoQuantiles.refresh`](../../src/falak_ml/forecast/auto_quantiles.py#L117) | Reruns successful recipes without the original budget or callback. |
 | [`AutoQuantiles.save`](../../src/falak_ml/forecast/auto_quantiles.py#L90) | Writes native recipes, validation evidence and live predictions. |
-| [`AutoQuantiles.timed`](../../src/falak_ml/forecast/_integer_steps.py#L139) | Converts the public tables and every later method call. |
+| [`AutoQuantiles.timed`](../../src/falak_ml/forecast/_integer_steps.py#L146) | Converts the public tables and every later method call. |
 | [`AutoQuantiles.validation_predictions`](../../src/falak_ml/forecast/_quantile_evidence.py#L28) | Returns released rolling forecasts, including out-of-fold blends. |
 | [`AutoQuantiles.validation_scores`](../../src/falak_ml/forecast/_quantile_evidence.py#L36) | Rescores released validation rows by series, horizon or both. |
 | [`FittedBooster.distribution`](../../src/falak_ml/forecast/boosted_distribution.py#L341) | Returns updated conditional parameters for a marginal booster. |

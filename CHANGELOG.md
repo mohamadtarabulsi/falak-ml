@@ -1,6 +1,8 @@
 # Release notes
 
-## Unreleased
+## 0.7.0
+
+### New
 
 - [Forecast a spreadsheet with one command](docs/auto.md): `falak-ml auto
   sales.csv --horizon "4 weeks"`, or `forecast.auto` in Python. It finds the
@@ -71,37 +73,28 @@
 - [Log manual changes to forecasts](docs/adjustments.md) with
   `forecast.AdjustmentLog`, and see by person, reason, size and direction whether
   they helped.
-- `load(path, sha256=...)` stops if a saved file is not the one you expect.
-  `forecast.file_sha256` prints the value.
-- [Tell an empty shelf from a day without demand](docs/out-of-stock.md) with
-  `clean_data(stock="on_hand")`. A sold-out day no longer teaches the models
-  that nobody wanted the item. Automatic mode finds the stock column by itself.
-- Text files with semicolons, tabs or bars between the fields, and files that
-  Excel saved in another encoding, are read without any setting.
-- Dates such as `2026-01-31 11:57 UTC` are read everywhere.
-- Automatic mode adds up columns such as `Paid`, `Spent` or `Total` when a date
-  has several rows. It used to average them. It no longer takes invoice and
-  order numbers for amounts.
-- Automatic mode forecasts how many rows a period has if a list holds no
-  amounts, such as visits or support tickets. Pass `target="rows"` to ask for it.
-- `clean_data` no longer removes equal rows from a list of single sales, where
-  two customers can buy the same thing on the same day.
-- A saved `Predictor` with `max_gap` opens again if one series was blank on
-  every validation date.
-- `falak-ml` without a command shows where to start, `falak-ml --version` and
-  `falak_ml.__version__` name the installed version.
-- The rules that every forecast must keep are now tested on random tables: later
-  data never changes a forecast, ranges never cross, cleaning leaves your table
-  alone, and a saved model repeats its forecast.
-- The linear model of `TablePredictor` no longer bends the effect of counts and
-  other numbers with a common lowest value.
-- `TablePredictor` and `check_model` read a column to predict that is written as
-  `$1,250`. Before, only the inputs could be.
 - Use [photos, documents and long texts](docs/photos-and-documents.md) as columns
   of a table. `TablePredictor` recognizes file names, reads them with a pretrained
   model you can choose from `tables.media_models()`, keeps copies of a file on
   one side of each test and drops columns that don't help. `falak-ml table`
   trains and predicts from files. Fit predictors saved with 0.6.0 again.
+- [Test your own features for later data](docs/input-leaks.md) with
+  `forecast.check_features`. It changes the future, computes the features again
+  and lists each one that moved.
+- `falak-ml serve` lets Claude, the ChatGPT desktop app, Codex and other
+  programs that speak the Model Context Protocol look at a table, judge whether
+  it can be forecast, forecast it, predict a column, check past forecasts and
+  explain a saved result. It works on this computer, only in the folders you
+  allow, never replaces a file and sends nothing. There is an extension for
+  Claude Desktop and a plugin for Claude Code.
+- Keep [every version of a corrected figure](docs/published-data.md). Past
+  forecasts use the version that was public on their day, for sales and for
+  inputs such as weather forecasts.
+
+### More accurate
+
+- The linear model of `TablePredictor` no longer bends the effect of counts and
+  other numbers with a common lowest value.
 - Ranges of recursive quantile regressions no longer stop at the outer fitted
   quantiles, so an 80% range keeps its width at later steps. On a process with
   a known answer it now holds 79% instead of 74%. Series that were never
@@ -109,41 +102,15 @@
 - The built-in classifier of `run_classification` no longer gives a chance of
   zero to a state that then happens. On a made-up process its log loss falls
   from 4.54 to 0.94, where 0.9 is about the best possible.
-- `shap_values` and `historical_shap_values` explain tree models about four
-  times faster with the same numbers.
-- `regression_backtest` with `refit=False` or `refit=k` forecasts all dates
-  between two fits together: 1,800 hourly dates take 0.4 instead of 18.7
-  seconds.
 - `boosted_joint`, `boosted_quantiles` and `boosted_samples` learn each series
   at its own scale. The error of their quantiles falls by 60% on 60 hourly
   series and by 5% to 18% on 80 daily ones. `scale=False` keeps the old
   behavior, and saved files load as before.
-- Tables, time-to-event and `check_model` read `25/04/2025` and `1.234,50`
-  correctly. The whole column decides whether the day or the month comes first
-  and which sign marks decimals, and new rows are read in the same way.
 - `crps` of sample forecasts and `energy` scores use the fair formula, so a
   model is no longer punished for drawing few samples. Scores are slightly
   lower than in 0.6.0.
-- The shipped linear models `balanced` and `weekly` warn when the data is
-  faster than daily, where they do badly.
-- `toto_quantiles` accepts series that start on different dates.
-- `Predictor.fit_quantiles` works with gaps (`max_gap`), new series
-  (`min_history`), series that stopped (`keep_ended`) and whole-number steps
-  (`freq=1`).
 - `run`, `tune` and their default models take the usual season from the
   calendar, such as 12 for months and 24 for hours, instead of always 7.
-- `scale_inputs` also works in `run`, `backtest`, `regression_backtest`,
-  `fit_regression`, `fit_delayed`, staggered and quantile models.
-- [Test your own features for later data](docs/input-leaks.md) with
-  `forecast.check_features`. It changes the future, computes the features again
-  and lists each one that moved.
-- `leaderboard(brief=True)` shows which models are tied with the best one and
-  how far off the total is.
-- `tune_portfolio` keeps the published model of a pretrained preset unless the
-  blend is clearly better, like `Predictor.fit`.
-- `auto_ets` and `auto_ets_samples` compare ten structures instead of 30, which
-  is 3 to 5 times faster and more accurate on most data. `forms="all"` brings
-  back the full search. Saved models keep it.
 - `Predictor()` without a preset knows the season of the calendar. Its error
   fell by 73% on hourly and 10% on monthly M4 data. The blend also contains the
   value one season earlier.
@@ -156,43 +123,62 @@
 - Fixed: `quantile_regression(strategy="recursive")` and `regression_backtest`
   ignored the `training_budget` of a model and learned from every row, as did
   quantile models with `sample_weight`.
-- A quantile model with a `training_budget` can be loaded from a file saved
-  with `data_only=True`.
-- The guides build into a searchable website with
-  `python tools/docs_site.py`.
-- `recipe/` builds a conda package.
-- Falak ML is tested on Windows and macOS, and supports Python 3.13 and 3.14.
-  Files can be saved on USB sticks and network folders, CSV files with tabs or
-  UTF-16 open, and a LightGBM or XGBoost that cannot start is skipped with the
-  fix instead of stopping the run.
-- The public API has types for editors and type checkers, and [the install
-  guide](docs/install.md) starts from a computer without Python.
-- Polars 2 and Optuna 5 are supported.
-- A check of a finished scikit-learn model reads text files with semicolons or
-  tabs, like the rest of Falak.
-- `falak-ml serve` lets Claude, the ChatGPT desktop app, Codex and other
-  programs that speak the Model Context Protocol look at a table, judge whether
-  it can be forecast, forecast it, predict a column, check past forecasts and
-  explain a saved result. It works on this computer, only in the folders you
-  allow, never replaces a file and sends nothing. There is an extension for
-  Claude Desktop and a plugin for Claude Code.
-- `check_forecasts` adds up daily actuals for weekly or monthly forecasts and
-  actuals that are split further than the forecasts, with `combine`.
-- Automatic mode reads numbers and dates from ordinary Excel files, leaves out
-  blank rows and weekdays on which a store is closed (`skip_closed` in the
-  settings), names the row of a total, says how to turn a table with one column
-  per month around, and never writes over an existing result.
-- `progress` of automatic mode also takes a function, `MediaSettings(only_in=)`
-  limits the folders that photos and documents are read from, and
-  `TablePredictor.importance` works for tables with a time column.
-- Importing or using Falak ML with NumPy 2.5 no longer gives a warning about
-  times without a unit.
-- Tables read points between thousands (`1.250 €` beside `850 €`), in the
-  columns and in the rows to predict.
-- Automatic mode reads numbered machines and stores, blank store names, and
-  headers below several rows of titles. Settings that were saved earlier still
-  work after a store opens or takes a long break, and a setting of the wrong
-  kind is explained before any work starts.
+- `auto_ets`, `auto_theta` and their versions with ranges take `max_history`,
+  the most periods to learn from. The presets read the latest 2,500, or three
+  seasonal cycles: on nine long public datasets automatic ETS trains eight
+  times faster and is as accurate on average, and Theta is more accurate.
+- The presets for ranges learn from short histories:
+  `fit_quantiles(preset="best")` shortens its lags to what 30 months leave for
+  a forecast of 12, and leaves out models without a row to learn from. Before,
+  it stopped with an error.
+- `StaggeredPredictor.fit_quantiles` compares models of ranges for series that
+  end on different dates. Each series is forecast from its own last value.
+- `Predictor(sample_weight=...)` trains the Poisson, hurdle and negative
+  binomial models with weights. An error names each candidate that takes none.
+- `fit_quantiles` applies `sample_weight` and `known_by_horizon` to count
+  models, including `preset="counts"`.
+- Count models in `Predictor` accept series that start on different dates.
+- `Predictor(known_by_horizon=...)` works with the direct and stacked Poisson,
+  hurdle and negative binomial models.
+- `differences="auto"` picks one first or one seasonal difference by which
+  carries forward best. The scaled error fell from 1.00 to 0.94 over 21 test
+  cases, and from 1.06 to 0.98 over six groups of other real series.
+- Box-Cox powers are chosen between 0 and 2, and forecasts below the range of
+  the power become zero instead of an error.
+- `run.blend()` on Polars panels shares weights between series until each has
+  shown its own. Pass `by=["unique_id", "horizon"]` for the separate weights
+  that were the default before.
+- Intervals of a Polars blend also learn from the scaled errors of the other
+  series, so they exist after three windows and are narrower. Pass
+  `by=["unique_id", "horizon"]` to use only each series' own errors.
+- A store that reports a few days late no longer pulls its forecast down. Short
+  gaps take the value of the same weekday before if that fits better, the last
+  days of a late list of orders count as missing, and the report names the
+  stores.
+- Whole numbers can be predicted also when the highest one occurs once. New
+  rows with `TRUE` or `ulm` are recognized as `True` and `Ulm`. Columns that
+  hold lists are left out.
+- Blank values in the history of a pretrained forecast get the last value or
+  the one a season earlier, whichever is nearer in time. The error on hourly
+  and daily data with gaps falls by about 10%.
+- Toto 1 and Toto 2 read the latest 4,096 steps, the length they were trained
+  for. Longer histories used to make forecasts worse.
+- Toto 2 forecasts histories shorter than one patch of 32 values, and reads the
+  first partial patch without padding.
+- Tuning Chronos-3 with `validation_windows` now scores the forecast that you
+  will use, with its repeated and mirrored readings, instead of the network's
+  loss.
+
+### Faster, in less memory
+
+- `shap_values` and `historical_shap_values` explain tree models about four
+  times faster with the same numbers.
+- `regression_backtest` with `refit=False` or `refit=k` forecasts all dates
+  between two fits together: 1,800 hourly dates take 0.4 instead of 18.7
+  seconds.
+- `auto_ets` and `auto_ets_samples` compare ten structures instead of 30, which
+  is 3 to 5 times faster and more accurate on most data. `forms="all"` brings
+  back the full search. Saved models keep it.
 - Predictors on thousands of series check their data and predict many times
   faster: 10,000 daily series predict in 3 seconds instead of 103. Large
   predictors save in half a second instead of 37 and open in 5 instead of 14.
@@ -210,143 +196,53 @@
   `hub_model(devices="all")` splits the series over them, and
   `neural(mixed_precision=True)` trains wide networks in 16 bits. Tested with
   several processes on processors, not yet on GPUs.
-- Fixed: presets picked larger pretrained models on a computer with a GPU but
-  ran them on the processor.
 - New guide: [Train faster and in less memory](docs/speed-and-memory.md).
   `benchmarks/speed_memory.py` measures time and memory of Falak ML, MLForecast
   and Darts.
-- A plan for known features that has missing, repeated, extra, shifted, late or
-  unreadable rows now stops with [the series and dates to
-  repair](docs/future.md#read-the-message-for-a-wrong-plan), in pandas and
-  Polars.
-- Fixed `after_predict` in direct and stacked Polars models with `differences`:
-  an edited lead no longer moves the later leads.
-- When a [prediction callback](docs/preprocessing.md#adjust-a-prediction)
-  returns something unusable, the message now says what came back, such as
-  `None`, missing rows or a lost column.
-- `fitted_values` takes `horizon` and `levels` in pandas too, for [one lead or
-  a range from the training
-  errors](docs/preprocessing.md#inspect-fitted-predictions).
-- State-space models such as ARIMA and VARMAX continue a search that stopped
-  too early instead of failing. Which computer hit the limit depended on
-  rounding.
-- Fixed: on Apple computers, results too large for a number raise an error
-  again instead of giving infinite forecasts.
-- On Windows, `falak-ml serve` no longer leaves programs or folders behind.
-- `falak-ml serve` returns the answer of a finished run on a Mac.
-- Recommendations with equal scores are the same on every computer.
-- `auto_ets`, `auto_theta` and their versions with ranges take `max_history`,
-  the most periods to learn from. The presets read the latest 2,500, or three
-  seasonal cycles: on nine long public datasets automatic ETS trains eight
-  times faster and is as accurate on average, and Theta is more accurate.
-- The presets for ranges learn from short histories:
-  `fit_quantiles(preset="best")` shortens its lags to what 30 months leave for
-  a forecast of 12, and leaves out models without a row to learn from. Before,
-  it stopped with an error.
-- `StaggeredPredictor.fit_quantiles` compares models of ranges for series that
-  end on different dates. Each series is forecast from its own last value.
-- A table with two rows for one date now says which series and date, and how to
-  keep one row.
-- Keep [every version of a corrected figure](docs/published-data.md). Past
-  forecasts use the version that was public on their day, for sales and for
-  inputs such as weather forecasts.
-- Figures that arrive after the forecast starts are named, with the functions
-  that can wait for them.
-- Falak warns when publication times leave fewer than one in ten past dates to
-  learn from, and says why.
-- `Predictor(sample_weight=...)` trains the Poisson, hurdle and negative
-  binomial models with weights. An error names each candidate that takes none.
-- `fit_quantiles` applies `sample_weight` and `known_by_horizon` to count
-  models, including `preset="counts"`.
-- Count models in `Predictor` accept series that start on different dates.
-- `known_by_horizon` errors name the lead, column, empty cell or recursive model
-  at fault, and say why a lead has no training rows.
-- `Predictor(known_by_horizon=...)` works with the direct and stacked Poisson,
-  hurdle and negative binomial models.
-- [Leak warnings](docs/input-leaks.md) now cover your own functions of the date,
-  and also appear in `run` and `backtest`.
-- A [Predictor](docs/predictor.md) keeps the coefficients of a model with [date
-  features](docs/encoders.md) or target transforms after `update`, as it does
-  for other models. Call `refit_full` to train again. Forecasts after `update`
-  can differ from before, and so can the first ones when series start on
-  different dates.
-- The message about [missing columns](docs/forecasting.md) shows the columns the
-  table has and how to name them.
-- Correct what the [encoder](docs/encoders.md) and [target
-  step](docs/target-steps.md) guides say about saving. Models with your own
-  functions can be saved and need `trusted=True` when opened.
-- [`clean_data`](docs/cleaning.md) reads midnights in a local time zone as
-  calendar days, also across a clock change.
-- [`Predictor.update`](docs/predictor.md) names the first date it needs and the
-  one it got, and points to `predict_panel` for a complete table.
-- A [target transformer](docs/target-steps.md) without a correct inverse is
-  refused on every route, also when all series share it. Before, a shared one
-  returned forecasts in the wrong unit.
-- Messages about [columns that are not numbers](docs/regression.md) show the
-  first wrong cell or count the blank ones. The guide fills blanks and encodes
-  labels on each split.
-- [Planned inputs](docs/input.md) may hold True and False. They count as 1 and
-  0, also in static inputs, past inputs and training weights.
 - Scaling a panel with `fit_component_transform` is about 35 times faster when
   its series are released on the same days.
 - `Components.map` runs NumPy functions such as `np.log` on all values at once.
-- Arithmetic on `Components` reads the frequency from the dates when only one
-  side has release times.
-- Use `-`, `abs`, `**`, `round` and `==` on `Components`.
-- Printing `Components` shows its dates, names and what it carries.
-- Slice `Components` with brackets: `c[3:9]`, `c["2025-01-01":"2025-03-31"]`,
-  `c[["north", "south"]]`. A date without a time means midnight.
-- `Components.align` takes any number of series.
-- `Components.rename` and `Components.drop` keep release times and fixed
-  attributes.
-- Errors from `Components` name the series, the date and the fix.
 - Rolling and expanding `std`, `var`, `skew`, `kurtosis`, `median` and
   `quantile` no longer slow down with the length of the window.
-- A [table of Darts `TimeSeries` operations](docs/migration.md) and their names
-  in Falak.
-- `target_transforms` of `fit_polars` takes a plain lag such as `7` for a
-  difference.
-- `differences="auto"` picks one first or one seasonal difference by which
-  carries forward best. The scaled error fell from 1.00 to 0.94 over 21 test
-  cases, and from 1.06 to 0.98 over six groups of other real series.
 - Target transforms fit about twice as fast on panels of thousands of series.
-- Box-Cox powers are chosen between 0 and 2, and forecasts below the range of
-  the power become zero instead of an error.
-- Errors from target transforms name the series, the value and the rows needed.
-- `run.blend()` on Polars panels shares weights between series until each has
-  shown its own. Pass `by=["unique_id", "horizon"]` for the separate weights
-  that were the default before.
-- Errors about label columns of a Polars panel name the column, series and date.
-  Columns of true and false count as labels.
 - Blending many series is about ten times faster with the same weights when they
   are ranked by MAE, RMSE or sMAPE without lead weights.
-- Intervals of a Polars blend also learn from the scaled errors of the other
-  series, so they exist after three windows and are narrower. Pass
-  `by=["unique_id", "horizon"]` to use only each series' own errors.
-- A saved Polars model gives exactly the same forecasts after it is opened, also
-  with rolling features and `scale=True`.
-- A Polars feature with a reserved or repeated name is named in the error, with
-  the reason.
-- `recalibrate` and `transfer` name the series and date that stop them.
-- If a plan was published too late to train on, the error says how long before
-  each date it must be published.
-- If a series starts too late for a Polars forecast, the error names it, the
-  feature it lacks and the date.
-- Tables read with pandas' `dtype_backend="pyarrow"` work in the forecast
-  functions, `auto` and `can_predict`.
-- Fixed `DelayedPredictor.update` with a CSV file.
-- Errors about release times name the series and date, and errors about `known`
-  quote the name that can't be used. A date in another format is quoted with a
-  pointer to `clean_data`.
-- A [plan for known features](docs/future.md) may be longer than the forecast.
-  Rows after the last forecast date of a series are ignored.
+- Forecasts stay fast while other programs use the processor (39 to 9 seconds
+  in one test).
+- Recipes for the same pretrained model share one copy of its weights, so a
+  point and a quantile recipe need the memory of one.
+- Toto 1 forecasts many series in one batch instead of one after another.
+- Long Toto 1 forecasts keep what they computed for earlier steps, with the
+  same numbers.
+- Chronos-T5 draws its sample paths in small groups, so many series no longer
+  fill the memory.
+- Chronos and Toto recipes for the same weights share one copy in memory.
+- Fits with `fitted=True` and differences or scales are 2 to 9 times faster in
+  pandas and up to 3 times in Polars, with the same numbers.
+- `from falak_ml import forecast` takes 0.06 s instead of 2.2 s. Pandas, SciPy,
+  scikit-learn and the parts of the package load when a script first uses them.
+
+### Automatic mode
+
+- Automatic mode adds up columns such as `Paid`, `Spent` or `Total` when a date
+  has several rows. It used to average them. It no longer takes invoice and
+  order numbers for amounts.
+- Automatic mode forecasts how many rows a period has if a list holds no
+  amounts, such as visits or support tickets. Pass `target="rows"` to ask for it.
+- Automatic mode reads numbers and dates from ordinary Excel files, leaves out
+  blank rows and weekdays on which a store is closed (`skip_closed` in the
+  settings), names the row of a total, says how to turn a table with one column
+  per month around, and never writes over an existing result.
+- `progress` of automatic mode also takes a function, `MediaSettings(only_in=)`
+  limits the folders that photos and documents are read from, and
+  `TablePredictor.importance` works for tables with a time column.
+- Automatic mode reads numbered machines and stores, blank store names, and
+  headers below several rows of titles. Settings that were saved earlier still
+  work after a store opens or takes a long break, and a setting of the wrong
+  kind is explained before any work starts.
 - A horizon such as `1 month`, `1 quarter` or `1 year` ends on the right day,
   counted from the last date of the table, also when saved settings are used
   again. `30 rows` and `30 periods` work, too.
-- A store that reports a few days late no longer pulls its forecast down. Short
-  gaps take the value of the same weekday before if that fits better, the last
-  days of a late list of orders count as missing, and the report names the
-  stores.
 - Closed hours are left out like closed weekdays. If a shop began to open on
   another weekday, only the rows since then are used. Shops that open on a few
   weekdays only get a forecast.
@@ -363,17 +259,86 @@
 - Saved settings can be repeated for another horizon. The past dates to test on
   are then chosen again. Missing columns are named, and settings such as
   `freq="weekly"` or `horizon="4 weeks"` work.
-- `Predictor` scores whole-number steps with `mase` and `rmsse`.
+- A blank promotion counts as none also when rows are added up or `empty=0`.
+- Words that differ only in capitals or spaces count as one in the inputs of a
+  forecast. A word in the plan that the past never had is named.
+- Weekdays that open every year, such as Sundays before Christmas, no longer
+  shorten the history. If a shop began to open on such days more than 12 weeks
+  ago, their forecasts can still be too high.
+
+### Files and tables
+
+- `TablePredictor(preset="best")` reads up to 10,000 rows without a graphics
+  card (1,000 before) and adds the pretrained TabICL v2. With a time limit,
+  each pretrained model reads as many rows as fit.
+- `time_limit` of `TablePredictor` and `SurvivalPredictor` now covers all of
+  training. Boosted trees stop in time and take larger steps if there is time
+  for only a few, and models that would run late are left out with a reason in
+  `report()`.
+- LightGBM, CatBoost and XGBoost choose their number of trees on held-out rows
+  and are scored with the number that suits the other folds. They replace
+  scikit-learn's boosted trees where installed.
+- Columns with more than 250 different names, such as job titles, are also
+  compared by their spelling.
+- With more than 10 classes, LightGBM tries random splits and CatBoost comes
+  last, so many-class tables get further in the same time.
+- [Results on 24 public tables](docs/tables-benchmark.md) beside AutoGluon, and
+  `benchmarks/tables_vs_autogluon.py` to repeat them.
+- [Tell an empty shelf from a day without demand](docs/out-of-stock.md) with
+  `clean_data(stock="on_hand")`. A sold-out day no longer teaches the models
+  that nobody wanted the item. Automatic mode finds the stock column by itself.
+- Text files with semicolons, tabs or bars between the fields, and files that
+  Excel saved in another encoding, are read without any setting.
+- Dates such as `2026-01-31 11:57 UTC` are read everywhere.
+- `clean_data` no longer removes equal rows from a list of single sales, where
+  two customers can buy the same thing on the same day.
+- `TablePredictor` and `check_model` read a column to predict that is written as
+  `$1,250`. Before, only the inputs could be.
+- Tables, time-to-event and `check_model` read `25/04/2025` and `1.234,50`
+  correctly. The whole column decides whether the day or the month comes first
+  and which sign marks decimals, and new rows are read in the same way.
+- The public API has types for editors and type checkers, and [the install
+  guide](docs/install.md) starts from a computer without Python.
+- Tables read points between thousands (`1.250 €` beside `850 €`), in the
+  columns and in the rows to predict.
+- A table with two rows for one date now says which series and date, and how to
+  keep one row.
+- [`clean_data`](docs/cleaning.md) reads midnights in a local time zone as
+  calendar days, also across a clock change.
+- Tables read with pandas' `dtype_backend="pyarrow"` work in the forecast
+  functions, `auto` and `can_predict`.
 - Tables with a time column are tested on later rows also when the dates are
   text such as `01/05/2024`.
 - Inputs such as `118.3 m2`, `80kg`, `CHF 1'250` and `₹1,250` are read as
   numbers, `10.000` as ten thousand if its column has a decimal comma, and
   words such as `unknown` among numbers as blank.
 - A report says that a model beats a guess only if the gain is more than chance.
-- Whole numbers can be predicted also when the highest one occurs once. New
-  rows with `TRUE` or `ulm` are recognized as `True` and `Ulm`. Columns that
-  hold lists are left out.
 - Training on later rows works when the latest answers are all equal.
+- Predicted columns come with the chance of each answer, such as `chance of
+  Yes`, and with doubts such as blank inputs, new values, two currencies or
+  repeated rows. Blank rows and totals are left out. No amount is negative if
+  no known one is. Answers such as `45 min` are read.
+- New rows may write numbers in another style than the known table, such as
+  `37,6` beside `37.6`, or 15% beside 0.15.
+
+### Checks of forecasts and models
+
+- The rules that every forecast must keep are now tested on random tables: later
+  data never changes a forecast, ranges never cross, cleaning leaves your table
+  alone, and a saved model repeats its forecast.
+- The shipped linear models `balanced` and `weekly` warn when the data is
+  faster than daily, where they do badly.
+- `leaderboard(brief=True)` shows which models are tied with the best one and
+  how far off the total is.
+- A check of a finished scikit-learn model reads text files with semicolons or
+  tabs, like the rest of Falak.
+- `check_forecasts` adds up daily actuals for weekly or monthly forecasts and
+  actuals that are split further than the forecasts, with `combine`.
+- Falak warns when publication times leave fewer than one in ten past dates to
+  learn from, and says why.
+- [Leak warnings](docs/input-leaks.md) now cover your own functions of the date,
+  and also appear in `run` and `backtest`.
+- `Predictor` scores whole-number steps with `mase` and `rmsse`.
 - A week or month without a sale counts as zero. Days, weeks and months that the
   real values cover only in part are left out. A forecast for a week or month
   is never compared with a single day.
@@ -390,12 +355,13 @@
 - Forecasters who worked on different days are ranked on the targets that they
   share. Forecasts by store against totals are refused, and forecasts labelled
   Total are compared with the sum.
+
+### Assistant
+
+- On Windows, `falak-ml serve` no longer leaves programs or folders behind.
+- `falak-ml serve` returns the answer of a finished run on a Mac.
 - The assistant reads both tables from sheets of one workbook
   (`actuals_sheet`).
-- Predicted columns come with the chance of each answer, such as `chance of
-  Yes`, and with doubts such as blank inputs, new values, two currencies or
-  repeated rows. Blank rows and totals are left out. No amount is negative if
-  no known one is. Answers such as `45 min` are read.
 - All tables in all subfolders are listed, whatever else lies there. Excel's
   lock files are not.
 - Messages name sheets, columns, files and options that are near, and what to
@@ -403,15 +369,80 @@
 - Files over 50 MB in tables from an assistant, hidden files, pipes and ports
   that nobody can use are refused.
 - `falak-ml serve` leaves no temporary files behind when its window is closed.
-- Forecasts stay fast while other programs use the processor (39 to 9 seconds
-  in one test).
+
+### Standard forecaster and searches
+
+- `check_inputs` no longer reports honest old values of smooth series, such as
+  meter readings, as leaks.
+- The leak check finds a weekly or monthly total that is dated before its week
+  or month was over.
+- The leak check finds a copy of the target that has some blank days, and
+  accepts plans that were sometimes not kept.
+- `check_inputs` lists inputs with too few rows to look for averages as `not
+  checked`, the trust report names them, and the guide gives the rows needed.
+- `leakage.scan` finds the next outcome when it is in other units.
+- The validation guide shows how to reserve a final test period, and the
+  refusal names the dates.
+- `Predictor.fit` accepts candidates from `lag_regression` again on computers
+  with several processors.
+- `PredictorStore` says how to open a file with Python objects, and saving into
+  a missing folder names the folder.
+- `save` warns before it writes Python objects because a model is above the
+  size limit.
+- Tree models opened from a file predict about as fast as before saving: 0.06 s
+  instead of 0.74 s for 2,000 series.
+- The saving guide shows the faster way to open a predictor in a daily job.
+- The last value model and averages of equal values are exact to the last
+  digit, so direction scores are right.
+- A metric function that returns another shape gets a message with the shape it
+  returned.
+- Running-total metrics count errors on days without weight.
+- The guide shows how to treat small moves as unchanged in your own metric.
+- NPTS and aggregate baselines keep the average of equal prices exact.
+- `refresh_predictor` keeps short and ended series.
+- `refresh_predictor` and `refit_predictor` keep the preferred model.
+- `transfer`, `evaluate_panel` and `adapt_predictor` work with `mase` and
+  `rmsse` for new series.
+- Every predictor saved after a series joined or left can be opened.
+- `refit_full` and `refit_predictor` train on series that have reached
+  `min_history`.
+- `update` names the series and date that stop it and says what to do. The
+  guide covers late, new and corrected data.
+- The guides say which models train again at each forecast and how to go on
+  training with new rows.
+- `on_error="skip"` skips a candidate that fails with any error.
+- An error about wrong model output says what the model returned.
+- `on_error="skip"` also skips candidates that return missing or infinite
+  values, a wrong number of rows, or have a failing transform.
+- A model without a weight that fails in calibration or its final fit no longer
+  stops the run.
+- If every candidate fails, the error lists all of them with their reasons.
+- Model errors name the model and the validation window.
+- A plain scikit-learn regressor can be passed as a candidate.
+- The guide says that a forecasting function must not keep what it learned.
+- `predictor_leaderboard` works on fresh data after `fit_single`.
+- The guides say that the ensemble's validation score is too good and show two
+  honest ways to score it.
+- `predictor_leaderboard` shows the seconds each model takes to forecast new
+  data.
+- Chronos-3 presets name the package version they need.
+- `tune_polars` and `auto_polars` accept `on_error="skip"`.
+- `tune` points to `tune_predictor` when series start on different dates.
+- The tuning guide gives the time that one fit per trial saves, and its risk.
+- The tuning guide shows how a search can try differences of the target.
+
+### Pretrained models
+
+- `toto_quantiles` accepts series that start on different dates.
+- `tune_portfolio` keeps the published model of a pretrained preset unless the
+  blend is clearly better, like `Predictor.fit`.
+- Fixed: presets picked larger pretrained models on a computer with a GPU but
+  ran them on the processor.
 - PatchTST-FM no longer says "incompatible weights" when the memory of a device
   runs out. The original error reaches you.
 - Quantiles of the original TiRex can no longer cross.
 - `hub_model("NX-AI/TiRex-2")` loads TiRex 2 by its model ID, and a request
   beyond its longest horizon names the limit.
-- Recipes for the same pretrained model share one copy of its weights, so a
-  point and a quantile recipe need the memory of one.
 - TimesFM 3, TiRex, T0 and PatchTST-FM forecast series with different first
   dates in one call. Each series gives the same forecast as on its own.
 - TimesFM 3, TiRex, T0 and PatchTST-FM read values and inputs in any unit. Very
@@ -420,16 +451,6 @@
 - T0, TiRex 2 and TimesFM 3 read inputs that are known only for the past, such
   as measured traffic. A model that can't read an input now says which one it
   ignores.
-- Blank values in the history of a pretrained forecast get the last value or
-  the one a season earlier, whichever is nearer in time. The error on hourly
-  and daily data with gaps falls by about 10%.
-- Toto 1 forecasts many series in one batch instead of one after another.
-- Long Toto 1 forecasts keep what they computed for earlier steps, with the
-  same numbers.
-- Toto 1 and Toto 2 read the latest 4,096 steps, the length they were trained
-  for. Longer histories used to make forecasts worse.
-- Toto 2 forecasts histories shorter than one patch of 32 values, and reads the
-  first partial patch without padding.
 - Toto models named by ID forecast series of different lengths in one call.
 - Known features and cross-learning work when tuning any Chronos-3 or Chronos-2
   model named by its ID, not only `amazon/chronos-3`.
@@ -439,14 +460,18 @@
   checkpoint.
 - `model_capabilities` reports that models with external weights work in
   `Predictor` and can be saved.
-- Chronos-T5 draws its sample paths in small groups, so many series no longer
-  fill the memory.
 - Every Chronos fit stores its training loss per step in `falak_fit.json`.
 - The Chronos guides show how to save, reload, serve and tune a model.
-- Chronos and Toto recipes for the same weights share one copy in memory.
 - Chronos and Toto read any unit and fill gaps like the other pretrained
   models.
 - Chronos-2 and Chronos-3 read inputs that are known only for the past.
+- Toto 1 no longer says "could not evaluate" when the memory of a device runs
+  out. The original error reaches you.
+- The Chronos guide shows on which data `cross_learning` helped and where it
+  hurt, and that a forecast then depends on the other series of its batch.
+
+### Neural networks
+
 - A training run that is killed while it saves leaves no temporary files
   behind, and recovery files get normal permissions.
 - A missing or read-only checkpoint folder stops a fit before the first update
@@ -469,19 +494,218 @@
 - Neural fits with a custom optimizer, scheduler or loss can save a checkpoint
   and resume.
 - The neural guide says which parts of training use 16 bits.
-- Toto 1 no longer says "could not evaluate" when the memory of a device runs
-  out. The original error reaches you.
 - Resuming neural training with dropout on several devices gives the same model
   as one uninterrupted fit.
-- Tuning Chronos-3 with `validation_windows` now scores the forecast that you
-  will use, with its repeated and mirrored readings, instead of the network's
-  loss.
-- The Chronos guide shows on which data `cross_learning` helped and where it
-  hurt, and that a forecast then depends on the other series of its batch.
-- Fits with `fitted=True` and differences or scales are 2 to 9 times faster in
-  pandas and up to 3 times in Polars, with the same numbers.
-- `from falak_ml import forecast` takes 0.06 s instead of 2.2 s. Pandas, SciPy,
-  scikit-learn and the parts of the package load when a script first uses them.
+- `model_capabilities` names the fine-tuning function of all nine pretrained
+  families.
+- `finetuned_model` and `finetuned_quantiles` open the output of
+  `finetune_chronos` too. A trainer that gets a model of another family names
+  the right function.
+- Every fine-tuning function accepts series with gaps and different first
+  dates, and trains only on observed values.
+- Fine-tuning scores held-out windows about ten times per fit instead of after
+  every step.
+- The fine-tuning functions for Toto, T0, TiRex, TimesFM and PatchTST-FM take
+  `time_limit` in seconds.
+- `scope` of the same functions takes name patterns of the layers to freeze or
+  to train.
+- `finetuned_chronos_model` no longer reads past-only inputs that its fit did
+  not learn from, and names them in a warning.
+- Neural point forecasts of a series whose context never moved now stay at its
+  level, unless a known input takes a new value.
+- Neural models scale known, past and static columns with statistics stored
+  from training, so units and offsets no longer change forecasts.
+- Neural forecasts longer than one block use the context average of past-only
+  columns instead of zeros.
+- Neural models forecast with the average of their weights over the latest
+  updates instead of the weights of the very last one. Errors fall most on
+  hourly data. Saved models and training checkpoints of earlier versions
+  forecast the same as before.
+- Fine-tuning T0, TiRex and TimesFM counts errors in units of each window's
+  spread, so the series with the largest values no longer decides the fit.
+- `Predictor(max_gap=...)` works with neural models.
+- Messages about gaps say that `prepare_gaps` starts all series at the latest
+  first date.
+- A target published after the forecast starts ends neural training before its
+  date for every panel, not only for series that start together.
+- One short series no longer stops a neural fit. It is left out of training,
+  named in a warning, and still forecast once it has `context` rows.
+- When series end on different dates, the refusal of `validation_windows` names
+  them and says where to cut.
+- A forgotten plan, a row published too late and a static column that changes
+  are reported with the column, the series and the date.
+- `predict` lists the series that are shorter than a network's `context` and
+  says what to do.
+- Long weekly, monthly and business-day panels are read much faster: 427,000
+  weekly rows take 0.1 s instead of 7 s to check.
+- A conditional TSMixer is more accurate when the horizon ends inside a block,
+  because it reads the plan or the dates of the whole block.
+- `predict(..., bridge=True)` also returns the dates between the end of each
+  series and the shared forecast start.
+- The neural guides say that `fit` uses plans published after a window's first
+  date, and how to leave them out.
+- The guide to training weights shows how to give every series the same
+  influence.
+- The neural guide says how much memory one very long series takes and how to
+  cut it.
+- With `Predictor(min_history=...)`, a network forecasts short series as soon
+  as they fill its context.
+- `finetune_t0` starts at `learning_rate=1e-5` instead of `1e-4`, which raised
+  the error on hourly data by 17% to 41%.
+- The fine-tuning guide shows how much a fit of TiRex 2, T0 and Toto 2 changed
+  the error on four samples, and what low-rank updates need.
+- The pretrained presets read each series alone if there are inputs. Shared
+  readings raised the error of made-up stores with promotions.
+
+### Components, transforms and Polars
+
+- Fixed `after_predict` in direct and stacked Polars models with `differences`:
+  an edited lead no longer moves the later leads.
+- `fitted_values` takes `horizon` and `levels` in pandas too, for [one lead or
+  a range from the training
+  errors](docs/preprocessing.md#inspect-fitted-predictions).
+- A [target transformer](docs/target-steps.md) without a correct inverse is
+  refused on every route, also when all series share it. Before, a shared one
+  returned forecasts in the wrong unit.
+- Arithmetic on `Components` reads the frequency from the dates when only one
+  side has release times.
+- Use `-`, `abs`, `**`, `round` and `==` on `Components`.
+- Printing `Components` shows its dates, names and what it carries.
+- Slice `Components` with brackets: `c[3:9]`, `c["2025-01-01":"2025-03-31"]`,
+  `c[["north", "south"]]`. A date without a time means midnight.
+- `Components.align` takes any number of series.
+- `Components.rename` and `Components.drop` keep release times and fixed
+  attributes.
+- Errors from `Components` name the series, the date and the fix.
+- A [table of Darts `TimeSeries` operations](docs/migration.md) and their names
+  in Falak.
+- `target_transforms` of `fit_polars` takes a plain lag such as `7` for a
+  difference.
+- Errors from target transforms name the series, the value and the rows needed.
+- Errors about label columns of a Polars panel name the column, series and date.
+  Columns of true and false count as labels.
+- A saved Polars model gives exactly the same forecasts after it is opened, also
+  with rolling features and `scale=True`.
+- A Polars feature with a reserved or repeated name is named in the error, with
+  the reason.
+- `recalibrate` and `transfer` name the series and date that stop them.
+- If a plan was published too late to train on, the error says how long before
+  each date it must be published.
+- If a series starts too late for a Polars forecast, the error names it, the
+  feature it lacks and the date.
+
+### Computers and packages
+
+- The guides build into a searchable website with
+  `python tools/docs_site.py`.
+- `recipe/` builds a conda package.
+- Falak ML is tested on Windows and macOS, and supports Python 3.13 and 3.14.
+  Files can be saved on USB sticks and network folders, CSV files with tabs or
+  UTF-16 open, and a LightGBM or XGBoost that cannot start is skipped with the
+  fix instead of stopping the run.
+- Polars 2 and Optuna 5 are supported.
+- Importing or using Falak ML with NumPy 2.5 no longer gives a warning about
+  times without a unit.
+- State-space models such as ARIMA and VARMAX continue a search that stopped
+  too early instead of failing. Which computer hit the limit depended on
+  rounding.
+- Fixed: on Apple computers, results too large for a number raise an error
+  again instead of giving infinite forecasts.
+- Recommendations with equal scores are the same on every computer.
+- The oldest supported versions are now SciPy 1.13.1, joblib 1.5 and pandas
+  2.2.1. Forecasts work with NumPy 1 again.
+
+### Lag tables, Polars and Ray
+
+- A plan for known features that has missing, repeated, extra, shifted, late or
+  unreadable rows now stops with [the series and dates to
+  repair](docs/future.md#read-the-message-for-a-wrong-plan), in pandas and
+  Polars.
+- `fit_ray_ridge`, `fit_ray_lightgbm`, `fit_ray_xgboost`,
+  `preprocess_ray_ridge`, `predict_ray_ridge` and `predict_ray_regression`
+  accept a Ray Dataset, also when its blocks split a series.
+- The LightGBM and XGBoost fits on Ray go on after a training process is lost,
+  up to three times, with the same result.
+- Errors about a rejected group or partition column name the column.
+- `lag_features` accepts series that start or end on different dates.
+  `grouped_lag_features` and `partitioned_lag_features` accept different
+  starts.
+- `lag_features`, `grouped_lag_features` and `partitioned_lag_features` accept
+  whole-number dates with an integer `freq`.
+- `lag_features(groups=[forecast.LagGroup(...)])` returns own, regional,
+  whole-panel and matching lags in one table.
+- `min_samples` can exceed the window width for pooled lags without `time_agg`,
+  in pandas and Polars.
+- `fit_grouped_regression` and `grouped_backtest` accept series that start on
+  different dates. A backtest window skips a series that had not started.
+- Forecasts of `fit_grouped_regression` read only the dates its longest window
+  reaches, so long histories no longer slow them down.
+- `groupby` accepts a true/false column in pandas and Polars lag groups.
+- Direct and recursive Polars fits copy each training table once instead of
+  twice.
+- Polars lag and window features take about a third less time, and close to
+  half less on panels with many series.
+- Recursive Polars forecasts no longer rebuild the retained panel at every
+  step. On 20,000 series, 14 steps take about 1/50 of the processor time.
+- The Polars path accepts Decimal columns.
+- Recursive Polars forecasts continue expanding, exponential, quantile and
+  partial windows from the previous step.
+- Polars fits release each training table before the estimator starts.
+- Arrow files load with Polars 1.21 again.
+
+### Other fixes
+
+- `load(path, sha256=...)` stops if a saved file is not the one you expect.
+  `forecast.file_sha256` prints the value.
+- A saved `Predictor` with `max_gap` opens again if one series was blank on
+  every validation date.
+- `falak-ml` without a command shows where to start, `falak-ml --version` and
+  `falak_ml.__version__` name the installed version.
+- `Predictor.fit_quantiles` works with gaps (`max_gap`), new series
+  (`min_history`), series that stopped (`keep_ended`) and whole-number steps
+  (`freq=1`).
+- `scale_inputs` also works in `run`, `backtest`, `regression_backtest`,
+  `fit_regression`, `fit_delayed`, staggered and quantile models.
+- A quantile model with a `training_budget` can be loaded from a file saved
+  with `data_only=True`.
+- When a [prediction callback](docs/preprocessing.md#adjust-a-prediction)
+  returns something unusable, the message now says what came back, such as
+  `None`, missing rows or a lost column.
+- Figures that arrive after the forecast starts are named, with the functions
+  that can wait for them.
+- `known_by_horizon` errors name the lead, column, empty cell or recursive model
+  at fault, and say why a lead has no training rows.
+- A [Predictor](docs/predictor.md) keeps the coefficients of a model with [date
+  features](docs/encoders.md) or target transforms after `update`, as it does
+  for other models. Call `refit_full` to train again. Forecasts after `update`
+  can differ from before, and so can the first ones when series start on
+  different dates.
+- The message about [missing columns](docs/forecasting.md) shows the columns the
+  table has and how to name them.
+- Correct what the [encoder](docs/encoders.md) and [target
+  step](docs/target-steps.md) guides say about saving. Models with your own
+  functions can be saved and need `trusted=True` when opened.
+- [`Predictor.update`](docs/predictor.md) names the first date it needs and the
+  one it got, and points to `predict_panel` for a complete table.
+- Messages about [columns that are not numbers](docs/regression.md) show the
+  first wrong cell or count the blank ones. The guide fills blanks and encodes
+  labels on each split.
+- [Planned inputs](docs/input.md) may hold True and False. They count as 1 and
+  0, also in static inputs, past inputs and training weights.
+- Fixed `DelayedPredictor.update` with a CSV file.
+- Errors about release times name the series and date, and errors about `known`
+  quote the name that can't be used. A date in another format is quoted with a
+  pointer to `clean_data`.
+- A [plan for known features](docs/future.md) may be longer than the forecast.
+  Rows after the last forecast date of a series are ignored.
+- `resume=True` in `fit_ray_xgboost` accepts the same rows in another order.
+  Finish a running checkpoint made from unsorted frames before upgrading.
+- Shared fits name the series and date when a history does not end before
+  `as_of`, and say how to join a series that is split over frames.
+- `fit_ray_lightgbm` and `fit_ray_xgboost` say how many CPUs they need when the
+  cluster has too few free.
+- Panels with integer columns that hold many zeros are read faster.
+- Reopened forest and boosting models predict about three times faster.
 
 ## 0.6.0
 

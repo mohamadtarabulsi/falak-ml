@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "falak-ml"
-version = "0.6.0"
+version = "0.7.0"
 description = "Train, compare and update time series forecasts. Detect leakage, score direction and calibrate uncertainty with release-aware backtests."
 keywords = [
     "forecasting",
