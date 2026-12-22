@@ -23,6 +23,10 @@ from falak_ml.forecast.regression import _Regression, regression
 # Build the same design and bounded context as the local regression.
 # pylint: disable=protected-access
 Local = target_ops.Local
+DUPLICATES = (
+    "Duplicate series IDs across partitions. Keep all rows of a series in "
+    "one frame. On Ray, forecast.partition_ray_series brings them together"
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -59,7 +63,11 @@ class Recipe:
             sample_weight=self.sample_weight,
         )
         if prepared._origin != self.origin:
-            raise ValueError("All histories must end one period before as_of")
+            raise ValueError(
+                f"All histories must end one period before as_of={self.origin}"
+                f". The period after the last row of {prepared._ids[0]} is "
+                f"{prepared._origin}"
+            )
         return prepared
 
 
@@ -150,7 +158,7 @@ def _restore(
     """Aligns every context array to the same order independent of shuffling."""
     ids = tuple(key for state in states for key in state.ids)
     if len(set(ids)) != len(ids):
-        raise ValueError("Duplicate series IDs across partitions")
+        raise ValueError(DUPLICATES)
     order = np.argsort(ids)
     combined = design.Context(
         **{

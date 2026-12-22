@@ -66,7 +66,7 @@ def checked(result: pooled.Partial | str | None, engine: str) -> pooled.Partial:
         raise ValueError(result)
     ids = [key for item in result.states for key in item.ids]
     if len(set(ids)) != len(ids):
-        raise ValueError("Duplicate series IDs across partitions")
+        raise ValueError(pooled.DUPLICATES)
     ridge.validate(result.summaries)
     return result
 

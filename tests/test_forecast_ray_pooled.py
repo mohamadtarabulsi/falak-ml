@@ -184,13 +184,14 @@ def test_bad_shards(cluster):
     ref = cluster.put(_frame(1))
     fit = ray_pooled.fit_ray_ridge
     origin = "2026-04-01"
-    with pytest.raises(ValueError, match="Duplicate series"):
+    with pytest.raises(ValueError, match="Duplicate.*partition_ray_series"):
         fit([ref, ref], as_of=origin)
     with pytest.raises(ValueError, match="available_at"):
         fit([ref, _frame(2).drop(columns="available_at")], as_of=origin)
     with pytest.raises(ValueError, match="Shard 1.*DataFrame"):
         fit([ref, cluster.put(3)], as_of=origin)
-    with pytest.raises(ValueError, match="as_of"):
+    expected = "as_of=2026-04-03.*last row of 01 is 2026-04-01"
+    with pytest.raises(ValueError, match=expected):
         fit([ref], as_of="2026-04-03")
     with pytest.raises(TypeError, match="iterable"):
         fit(_frame(1), as_of=origin)

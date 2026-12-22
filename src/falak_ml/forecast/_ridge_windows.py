@@ -188,7 +188,7 @@ def merge(
     if left.explicit != right.explicit:
         return "Expected available_at in all shards or none"
     if left.ids & right.ids:
-        return "Duplicate series IDs across partitions"
+        return pooled.DUPLICATES
     if left.independent:
         # Only the earliest issue date and longest bridge constrain a
         # frozen fit. Each worker reconstructs its own window schedule.
