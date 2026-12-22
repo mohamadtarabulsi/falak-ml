@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 
 from falak_ml.forecast import _checkpoint_validation
+from falak_ml.forecast import _checkpoint_windows
 from falak_ml.forecast import _chronos_lora
 from falak_ml.forecast import _chronos_scores
 from falak_ml.forecast import _regression_features
@@ -35,27 +36,62 @@ def seeded(torch: Any, seed: int) -> abc.Iterator[None]:
             np.random.set_state(numpy_state)
 
 
-def training_choices(
-    eligible: np.ndarray | None,
+def training_cuts(
+    targets: np.ndarray, horizon: int, eligible: np.ndarray | None, joint: bool
+) -> np.ndarray:
+    """Marks cuts with a forecast length of history and an observed label.
+
+    The networks mask missing targets, so a window may contain gaps. A
+    joint window needs one series that qualifies.
+    """
+    seen = np.isfinite(targets)
+    totals = np.pad(seen.cumsum(axis=1), ((0, 0), (1, 0)))
+    usable = totals[:, horizon:] > totals[:, :-horizon]
+    first = seen.argmax(axis=1)[:, None]
+    usable &= np.arange(usable.shape[1]) >= first + horizon
+    if joint:
+        usable = usable.any(axis=0, keepdims=True)
+    return usable if eligible is None else usable & eligible
+
+
+def training_group(
+    usable: np.ndarray,
     selection: _checkpoint_validation.Selection | None,
     horizon: int,
-) -> tuple[np.ndarray, ...] | None:
+    ids: list[str],
+) -> _checkpoint_windows.Group:
     """Reserves disjoint labels and rejects panels with no legal examples."""
+    reason = f"less than {2 * horizon} periods of usable history"
     if selection is not None:
+        reason += " before the held-out dates"
         if selection.cuts[0] < 2 * horizon:
             raise ValueError("Too little history before validation.")
-        eligible = selection.training_mask(eligible, horizon)
-    choices = None
-    if eligible is not None:
-        allowed = eligible[:, horizon:]
-        if not allowed.any(axis=1).all():
-            raise ValueError(
-                "No eligible training windows with a full forecast length "
-                "of context. Check available_at and known_at."
-            )
-        if not allowed.all():
-            choices = np.nonzero(allowed)
-    return choices
+        usable = usable[:, : selection.cuts[0] - horizon + 1]
+    rows = np.flatnonzero(usable.any(axis=1))
+    if len(rows) == 0:
+        raise ValueError(
+            "No eligible training windows with a full forecast length "
+            "of context. Check available_at and known_at."
+        )
+    if len(usable) > 1:
+        _checkpoint_windows.report_unused(ids, rows, reason)
+    return _checkpoint_windows.Group(horizon, rows, usable[rows])
+
+
+def provider_inputs(
+    inputs: list[dict[str, Any]], rows: np.ndarray
+) -> list[dict[str, Any]]:
+    """Starts each training series at its first observed target."""
+    result = []
+    for row in rows:
+        example = dict(inputs[row])
+        first = int(np.isfinite(example["target"]).argmax())
+        example["target"] = example["target"][first:]
+        if "past_covariates" in example:
+            past = example["past_covariates"]
+            example["past_covariates"] = {k: v[first:] for k, v in past.items()}
+        result.append(example)
+    return result
 
 
 def examples(
@@ -103,30 +139,22 @@ def _batch(
     horizon: int,
     size: int,
     cross_learning: bool,
-    choices: tuple[np.ndarray, ...] | None,
-    end: int | None = None,
+    group: _checkpoint_windows.Group,
 ) -> tuple[Any, Any, int]:
     """Packs complete windows, keeping targets next to their known features."""
-    periods = end if end is not None else len(inputs[0]["target"])
     channels = 1 + len(inputs[0].get("past_covariates", {}))
     # Keep at least one whole group, even if it exceeds the row budget.
     size = max(1, size // channels)
     if cross_learning:
         # Use one cut per complete panel. If series had different cuts,
         # one series' context could include another series' label dates.
-        groups = size // len(inputs)
-        rows = np.tile(np.arange(len(inputs)), groups)
-        if choices is None:
-            origins = rng.integers(horizon, periods - horizon + 1, size=groups)
-        else:
-            origins = rng.choice(choices[1], size=groups) + horizon
-        cuts = np.repeat(origins, len(inputs))
-    elif choices is None:
-        rows = rng.integers(len(inputs), size=size)
-        cuts = rng.integers(horizon, periods - horizon + 1, size=size)
+        panels = size // len(inputs)
+        rows = np.tile(np.arange(len(inputs)), panels)
+        _, starts = group.draw(rng, panels, True)
+        starts = np.repeat(starts, len(inputs))
     else:
-        index = rng.integers(len(choices[0]), size=size)
-        rows, cuts = choices[0][index], choices[1][index] + horizon
+        rows, starts = group.draw(rng, size, False)
+    cuts = starts + horizon
     return _pack(torch, inputs, context_length, horizon, rows, cuts, channels)
 
 
@@ -152,6 +180,10 @@ def _pack(
             context = series[max(0, cut - width) : cut]
             history[index, -len(context) :] = context
             labels[index] = series[cut : cut + horizon]
+        if np.isnan(history[i * channels]).all():
+            # A shared window may precede a series. Without a scale from its
+            # own history, that series must not contribute to the loss.
+            labels[i * channels] = np.nan
     return torch.from_numpy(history), torch.from_numpy(labels), channels
 
 
@@ -224,7 +256,8 @@ def provider_fit(
         inputs,
         prediction_length=horizon,
         context_length=min(
-            base.model_context_length, len(inputs[0]["target"]) - horizon
+            base.model_context_length,
+            max(len(row["target"]) for row in inputs) - horizon,
         ),
         num_steps=settings.steps,
         batch_size=settings.batch_size,
@@ -251,9 +284,10 @@ def fit(
     horizon: int,
     settings: Any,
     folder: pathlib.Path,
-    choices: tuple[np.ndarray, ...] | None,
+    usable: np.ndarray,
+    group: _checkpoint_windows.Group,
     selection: _checkpoint_validation.Selection | None,
-    daily: bool,
+    freq: str,
 ) -> tuple[Any, list[float]]:
     """Trains a fresh pipeline and saves just its config and safe weights."""
     is_t5 = family == "ChronosPipeline"
@@ -280,7 +314,7 @@ def fit(
         ).loss
 
     measure = _chronos_scores.held_out(
-        torch, base, family, settings.cross_learning, daily, score
+        torch, base, family, settings.cross_learning, freq, score
     )
 
     @torch.no_grad()
@@ -290,10 +324,14 @@ def fit(
         network.eval()
         channels = 1 + len(inputs[0].get("past_covariates", {}))
         size = max(1, settings.batch_size // channels)
-        total = 0.0
+        total, count = 0.0, 0
         for cut in selection.cuts:
-            for start in range(0, len(inputs), size):
-                rows = np.arange(start, min(start + size, len(inputs)))
+            scored = np.arange(len(inputs))
+            if not settings.cross_learning:
+                scored = scored[usable[:, cut]]
+            count += len(scored)
+            for start in range(0, len(scored), size):
+                rows = scored[start : start + size]
                 batch = _pack(
                     torch,
                     inputs,
@@ -305,8 +343,7 @@ def fit(
                 )
                 total += len(rows) * measure(*batch).item()
         network.train()
-        mean = total / (len(inputs) * len(selection.cuts))
-        return selection.observe(mean, parameters)
+        return selection.observe(total / count, parameters)
 
     evaluate()
     losses = []
@@ -319,8 +356,7 @@ def fit(
             horizon,
             settings.batch_size,
             settings.cross_learning,
-            choices,
-            selection.cuts[0] if selection is not None else None,
+            group,
         )
         optimizer.zero_grad(set_to_none=True)
         loss = score(history, labels, channels)

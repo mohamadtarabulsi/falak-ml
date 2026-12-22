@@ -142,6 +142,17 @@ def _toto2_loss(
     return _pinball(raw.movedim(0, -1), labels, levels)
 
 
+def _drop_undefined(output: Any) -> None:
+    """Turns NaN gradients of an output layer into zero.
+
+    TimesFM 3 takes the square root of a variance over the first steps of a
+    context. One step or equal values have no variance, and there the slope
+    of the root is infinite. The provider multiplies it by zero.
+    """
+    if output.requires_grad:
+        output.register_hook(lambda slope: slope.masked_fill(slope.isnan(), 0))
+
+
 def _timesfm3_loss(provider: Any, x: Any, y: Any) -> Any:
     """Scores raw output channels using the provider's patched decoder."""
     model = provider.model
@@ -284,6 +295,9 @@ def load(
         model = provider.model
         model.requires_grad_(full)
         model.output_head.requires_grad_(True)
+        model.output_head.register_forward_hook(
+            lambda *call: _drop_undefined(call[-1])
+        )
         loss = functools.partial(_timesfm3_loss, provider)
         return Head(torch, model.state_dict(keep_vars=True), loss, module=model)
     if family == "timesfm":

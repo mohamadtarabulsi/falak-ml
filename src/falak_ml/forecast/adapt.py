@@ -14,14 +14,14 @@ import pandas as pd
 
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _adapt_targets
+from falak_ml.forecast import _checkpoint_data
 from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import _checkpoint_windows
 from falak_ml.forecast import _chronos_source
 from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _validation
 from falak_ml.forecast import chronos
-from falak_ml.forecast import panel
-from falak_ml.forecast.chronos import _check_fit_cutoff, _daily
+from falak_ml.forecast.chronos import _check_fit_cutoff
 from falak_ml.forecast.data import DataSource
 
 
@@ -106,9 +106,9 @@ def _train(
     window: _regression_features.Panel,
     settings: _Settings,
     folder: pathlib.Path,
-    eligible: np.ndarray | None,
+    usable: np.ndarray,
     selection: _checkpoint_validation.Selection | None,
-    daily: bool,
+    freq: str,
 ) -> tuple[pathlib.Path, list[float]]:
     """Fits weights in a private staging area, without optimizer saves.
 
@@ -116,8 +116,9 @@ def _train(
         The folder of the weights and the training loss of every step.
     """
     inputs = _adapt_targets.examples(window, settings)
-    choices = _adapt_targets.training_choices(
-        eligible, selection, window.horizon
+    ids = sorted(window.keys["unique_id"].unique())
+    group = _adapt_targets.training_group(
+        usable, selection, window.horizon, ids
     )
     provider, torch = _chronos_source.dependencies()
     if settings.device == "cuda" and not torch.cuda.is_available():
@@ -143,15 +144,22 @@ def _train(
             )
         # The provider samples its own origins. Use a restricted sampler
         # and the same network loss if some origins are inadmissible.
+        every = _adapt_targets.training_cuts(
+            window.targets, window.horizon, None, settings.cross_learning
+        )
         if (
             family == "Chronos2Pipeline"
             and not settings.cross_learning
-            and choices is None
+            and np.array_equal(usable, every)
             and selection is None
             and settings.lora_rank is None
         ):
             fitted, losses = _adapt_targets.provider_fit(
-                base, inputs, window.horizon, settings, folder
+                base,
+                _adapt_targets.provider_inputs(inputs, group.rows),
+                window.horizon,
+                settings,
+                folder,
             )
         else:
             fitted, losses = _adapt_targets.fit(
@@ -162,9 +170,10 @@ def _train(
                 window.horizon,
                 settings,
                 folder,
-                choices,
+                usable,
+                group,
                 selection,
-                daily,
+                freq,
             )
         if not all(
             torch.isfinite(parameter).all().item()
@@ -186,7 +195,7 @@ def _save(
     """Publishes only a validated model and a record of the training cutoff."""
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Choose a new checkpoint directory: {output}")
-    window = _regression_features.make_panel(history, future, freq, False)
+    window = _checkpoint_data.align(history, future, freq)
     previous = _check_fit_cutoff(settings.checkpoint, history, future)
     origin = future.attrs.get("forecast_origin", future["ds"].min())
     eligible = _checkpoint_windows.eligible(
@@ -195,8 +204,11 @@ def _save(
         known=settings.covariates and bool(window.known.shape[-1]),
         joint=settings.cross_learning,
     )
+    usable = _adapt_targets.training_cuts(
+        window.targets, window.horizon, eligible, settings.cross_learning
+    )
     selection = _checkpoint_validation.reserve(
-        settings.policy, history, future, eligible, previous
+        settings.policy, history, future, eligible, previous, lengths=usable
     )
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as folder:
@@ -204,9 +216,9 @@ def _save(
             window,
             settings,
             pathlib.Path(folder),
-            eligible,
+            usable,
             selection,
-            _daily(freq),
+            freq,
         )
         manifest = dict(
             dataclasses.asdict(settings),
@@ -260,7 +272,8 @@ def finetune_chronos(
     """Fine-tunes Chronos at one origin and saves a reusable checkpoint.
 
     Args:
-        data: Regular panel accepted by prepare, including release metadata.
+        data: Panel or CSV path, including release metadata. Series may
+            start on different dates and miss targets.
         output: New directory for the checkpoint and training manifest.
         horizon: Number of scored periods starting at origin.
         origin: First scored timestamp. Defaults to the next panel date.
@@ -284,7 +297,9 @@ def finetune_chronos(
     Returns:
         Path for chronos_model or chronos_quantiles at this or later origins.
     """
-    plan = panel.prepare(data, freq=freq, known=known)
+    plan = _checkpoint_data.prepare(
+        data, freq=freq, known=known, joint=cross_learning
+    )
     settings = _settings(
         checkpoint,
         revision,

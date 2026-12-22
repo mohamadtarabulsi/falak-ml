@@ -8,7 +8,7 @@ Toto 1, Toto 2 and TiRex 2 can also learn from all series together.
 ## Compare a fit against unseen weeks
 
 From a checkout, run `python -m pip install -e ".[patchtstfm]"`. Use a
-regular daily CSV with `unique_id`, `ds`, `y` and optionally `available_at`.
+daily CSV with `unique_id`, `ds`, `y` and optionally `available_at`.
 Allow enough history before the final four weeks to fit the model and compute
 the weekly baseline. The first call downloads the pinned IBM weights.
 
@@ -181,6 +181,37 @@ the same series IDs for every forecast and use `joint=True` again when
 continuing the fit. Compare independent and joint fits on later dates to
 check whether related histories help.
 
+## Train with missing targets and different first dates
+
+Series can start on different dates. A missing target can be a blank `y` or
+an absent row. Training only uses windows with an observed target at every
+step. A series with a short history gets a shorter context than the others.
+A series with gaps gets the longest context that fits between two of them.
+Few windows are that long, so training repeats them. A lower `context_length`
+trains on more windows.
+A series without any complete window before `origin` is left out with a
+warning. Training stops with an error if no series has one.
+
+```python
+from falak_ml.forecast import Predictor, finetune_t0, finetuned_model
+
+fit = finetune_t0("daily.csv", "fits/gaps", horizon=7)
+predictor = Predictor(horizon=7, max_gap=3)
+predictor.fit_single("daily.csv", finetuned_model(fit))
+print(predictor.predict())
+```
+
+The forecast itself needs a value at every step. Here `max_gap=3` repeats the
+last observed value over gaps of up to three days. See
+[missing observations](calendar-gaps.md) for the other choices. Chronos can
+also learn from windows with gaps, so prefer
+[`finetune_chronos`](adapt.md) if most windows have one.
+
+With `joint=True` a window needs observed targets from all series, so a
+series without any target stops the fit. With `validation_windows`, at least
+half of the series need a complete window at each held-out date. A series
+with a gap shortly before that date is scored on the days after the gap.
+
 ## Include scheduled features in a TiRex 2 or Toto 2 fit
 
 Use `known` to train with numeric inputs such as published prices and
@@ -209,8 +240,8 @@ require the input targets to have been released before that date. When
 training with scheduled features, the features through the last prediction
 must also have been known before that date. A reporting gap moves the origin
 forward by the gap, just as it does for scoring. With `joint=True` every
-series must pass at the same origin. Training stops with an error if a
-series has no usable windows.
+series must pass at the same origin. Training stops with an error if the
+publication times leave a series without a usable window.
 
 ## Select weights on earlier forecast windows
 

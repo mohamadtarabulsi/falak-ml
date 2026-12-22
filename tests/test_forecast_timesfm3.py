@@ -3,6 +3,7 @@
 
 import dataclasses
 import json
+import math
 import pathlib
 from unittest import mock
 
@@ -322,3 +323,29 @@ def test_refine_loss(checkpoint: pathlib.Path) -> None:
         parameter.requires_grad_(False)
     with pytest.raises(ValueError, match="gradients"):
         head.loss(*batch)
+
+
+@pytest.mark.parametrize("first", [[], [5.0] * 8, [5.0] * 16])
+def test_gradient_without_spread(checkpoint: pathlib.Path, first) -> None:
+    """Follows the loss when the first patch has one step or equal values."""
+    torch = pytest.importorskip("torch")
+    head = _refine_heads.load("timesfm3", checkpoint, "cpu")
+    rng = np.random.default_rng(3)
+    # Quarters have no rounding errors that would pass for a spread.
+    values = np.concatenate((first, rng.integers(8, 32, size=12) / 4))
+    x, y = torch.tensor(values, dtype=torch.float32)[None].split(
+        [len(values) - 3, 3], 1
+    )
+    head.loss(x, y).backward()
+    slopes = [p.grad.clone() for p in head.parameters]
+    size = math.sqrt(sum(slope.square().sum().item() for slope in slopes))
+    assert size > 0
+
+    def loss(step: float) -> float:
+        with torch.no_grad():
+            for weight, slope in zip(head.parameters, slopes):
+                weight += step * slope / size
+            return head.loss(x, y).item()
+
+    change = loss(0.01) - loss(-0.02)
+    np.testing.assert_allclose(change / 0.02, size, rtol=0.02)

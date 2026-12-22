@@ -7,6 +7,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _observed
 from falak_ml.forecast import _refine_records
 from falak_ml.forecast import _refine_tirex
@@ -91,6 +92,10 @@ def load(
     ) -> pd.DataFrame:
         _refine_records.check_reuse(metadata, future, freq)
         _refine_records.check_cutoff(metadata, history, future)
+        if family == "timesfm":  # It reads one length at a time.
+            return _checkpoint_forecast.by_length(
+                forecast, history, future, freq
+            )
         return forecast(history, future, freq=freq)
 
     return predict

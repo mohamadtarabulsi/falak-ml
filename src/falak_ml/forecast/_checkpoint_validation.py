@@ -43,17 +43,6 @@ class Selection:
     _stale: int = 0
     _weights: list[Any] = dataclasses.field(default_factory=list)
 
-    def training_mask(
-        self, eligible: np.ndarray | None, horizon: int
-    ) -> np.ndarray | None:
-        """Keeps the final training label strictly before the first split."""
-        if eligible is None:
-            return None
-        mask = eligible[:, : self.cuts[0] - horizon + 1]
-        if not mask.any(axis=1).all():
-            raise ValueError("No eligible training windows before validation.")
-        return mask
-
     def observe(self, loss: float, parameters: list[Any]) -> bool:
         """Copies improvements to CPU and returns whether to stop fitting."""
         if not math.isfinite(loss):
@@ -100,19 +89,31 @@ def reserve(
     future: pd.DataFrame,
     eligible: np.ndarray | None,
     previous: dict[str, Any] | None = None,
+    *,
+    lengths: np.ndarray | None = None,
+    minimum: int = 1,
 ) -> Selection | None:
-    """Reserves the latest disjoint cuts that are legal across all series."""
+    """Reserves the latest disjoint cuts that are legal across all series.
+
+    With the context lengths of _checkpoint_windows.contexts, at least half
+    of the series also need an observed label and the minimum context at
+    each cut.
+    """
     if not policy.validation_windows:
         return None
     dates = pd.DatetimeIndex(history["ds"].unique()).sort_values()
     requested = pd.DatetimeIndex(future["ds"].unique()).sort_values()
     gap = requested.get_loc(future.attrs.get("forecast_origin", requested[0]))
     horizon = len(requested)
-    allowed = eligible.all(axis=0) if eligible is not None else None
+    allowed = np.ones(max(0, len(dates) - horizon + 1), dtype=bool)
+    if eligible is not None:
+        allowed &= eligible.all(axis=0)
+    if lengths is not None:
+        allowed &= (lengths >= minimum).mean(axis=0) >= 0.5
     cuts = []
     cut = len(dates) - horizon
     while cut > horizon and len(cuts) < policy.validation_windows:
-        if allowed is not None and not allowed[cut]:
+        if not allowed[cut]:
             cut -= 1
             continue
         cuts.append(cut)

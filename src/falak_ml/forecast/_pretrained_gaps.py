@@ -61,15 +61,35 @@ def repeat(values: Array, filled: Mask, season: int) -> Array:
     return result
 
 
-def fill(history: pd.DataFrame, targets: Array, freq: str) -> Array:
-    """Replaces the repeated last values that Predictor put into gaps."""
+def marked(history: pd.DataFrame) -> Mask | None:
+    """Locates the values that Predictor put into gaps, by series and time."""
     marks = history.attrs.get("forecast_filled")
     if marks is None:
-        return targets
-    try:
-        season = seasonal_period(freq)
-    except ValueError:  # The frequency has no known cycle.
-        return targets
+        return None
     rows = history[["unique_id", "ds"]].assign(filled=marks)
     grid = rows.pivot(index="unique_id", columns="ds", values="filled")
-    return repeat(targets, grid.eq(True).to_numpy(), season)
+    return grid.eq(True).to_numpy()
+
+
+def _replace(values: Array, filled: Mask, freq: str) -> Array:
+    """Improves repeated last values where the frequency has a known cycle."""
+    try:
+        season = seasonal_period(freq)
+    except ValueError:
+        return values
+    return repeat(values, filled, season)
+
+
+def fill(history: pd.DataFrame, targets: Array, freq: str) -> Array:
+    """Replaces the repeated last values that Predictor put into gaps."""
+    filled = marked(history)
+    return targets if filled is None else _replace(targets, filled, freq)
+
+
+def close(values: Array, freq: str) -> Array:
+    """Fills every NaN after the start of a series as a forecast would."""
+    seen = np.isfinite(values)
+    filled = ~seen & np.logical_or.accumulate(seen, axis=1)
+    latest = np.arange(values.shape[1]) - _ages(filled)
+    repeated = np.take_along_axis(values, latest, axis=1)
+    return _replace(repeated, filled, freq)

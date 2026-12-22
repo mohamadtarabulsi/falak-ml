@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Samples released historical windows and updates forecasting checkpoints."""
 
+from collections import abc
 import dataclasses
 import math
 import numbers
@@ -9,6 +10,7 @@ from typing import Any
 import numpy as np
 
 from falak_ml.forecast import _checkpoint_validation
+from falak_ml.forecast import _checkpoint_windows
 from falak_ml.forecast import _refine_heads
 from falak_ml.forecast import _refine_lora
 from falak_ml.forecast import _regression_features
@@ -56,82 +58,173 @@ class Schedule:
             raise ValueError("Expected device 'cpu' or 'cuda'.")
 
 
-def _context(
-    head: _refine_heads.Head,
+def _groups(
+    lengths: np.ndarray,
     window: _regression_features.Panel,
     schedule: Schedule,
-    eligible: np.ndarray | None,
-    validation: _checkpoint_validation.Selection | None,
-) -> tuple[int, int, tuple[np.ndarray, ...] | None]:
-    """Returns the input length, training periods and usable windows."""
-    periods = window.targets.shape[1]
-    if validation is not None:
-        periods = validation.cuts[0]
-        eligible = validation.training_mask(eligible, window.horizon)
-    length = min(schedule.context_length, periods - window.horizon)
-    choices = None
-    if eligible is not None:
-        # Every series needs at least one valid window at this length.
-        last = periods - window.horizon - eligible[:, ::-1].argmax(axis=1)
-        length = min(length, int(last.min()))
-        choices = np.nonzero(eligible[:, length:])
-    if length < head.minimum:
+    minimum: int,
+    holdout: int | None,
+) -> list[_checkpoint_windows.Group]:
+    """Finds windows for each series and names the series without any.
+
+    The last training label comes before the first held-out label.
+    """
+    horizon = window.horizon
+    if holdout is not None:
+        lengths = lengths[:, : holdout - horizon + 1]
+    groups = _checkpoint_windows.groups(
+        lengths, schedule.context_length, minimum
+    )
+    if not groups:
+        longest = min(int(lengths.max(initial=0)), schedule.context_length)
         raise ValueError(
-            f"Need {head.minimum} context steps plus the forecast horizon."
+            f"Need {minimum} context steps plus the forecast horizon of "
+            f"{horizon} with an observed target at each step. The longest "
+            f"context is {longest} steps. Add history or fill short gaps "
+            "with prepare_gaps."
         )
-    return length, periods, choices
+    used = np.concatenate([group.rows for group in groups])
+    if not schedule.joint:
+        reason = f"fewer than {minimum + horizon} targets in a row"
+        if holdout is not None:
+            reason += " before the held-out dates"
+        ids = sorted(window.keys["unique_id"].unique())
+        _checkpoint_windows.report_unused(ids, used, reason)
+    return groups
 
 
-def _views(
-    torch: Any, window: _regression_features.Panel, width: int, joint: bool
-) -> Any:
-    """Returns every training window as a view of one float32 tensor."""
-    # Keep target and covariate channels in the same view. A single
-    # gather selects the same series and dates for every input channel.
+@dataclasses.dataclass(frozen=True)
+class _Data:
+    """Released targets and covariates as one float32 tensor."""
+
+    values: Any
+    horizon: int
+    joint: bool
+    device: str
+
+    def batch(self, length: int, rows: np.ndarray, starts: Any) -> tuple:
+        """Returns the contexts, labels and any covariates of some windows."""
+        windows = self.values.unfold(1, length + self.horizon, 1)
+        if self.joint:
+            windows = windows.transpose(0, 1).unsqueeze(0)
+        batch = windows[rows, starts].to(self.device)
+        target = batch[..., 0, :]
+        known = (batch[..., 1:, :],) if batch.shape[-2] > 1 else ()
+        return target[..., :length], target[..., length:], *known
+
+
+def _tensor(torch: Any, window: _regression_features.Panel) -> Any:
+    """Keeps the target and covariate channels in the same tensor."""
+    limit = np.finfo(np.float32).max
+    if np.any(np.abs(window.targets) > limit):
+        raise ValueError("The targets exceed the float32 range.")
     channels = window.targets[..., None]
     if window.known.shape[2]:
         values = window.known[:, : window.targets.shape[1]]
-        if np.any(np.abs(values) > np.finfo(np.float32).max):
+        if np.any(np.abs(values) > limit):
             raise ValueError("The known features exceed the float32 range.")
         channels = np.concatenate((channels, values), axis=-1)
-    tensor = torch.from_numpy(channels.astype(np.float32, order="C"))
-    batches = tensor.unfold(1, width, 1)
-    return batches.transpose(0, 1).unsqueeze(0) if joint else batches
+    return torch.from_numpy(channels.astype(np.float32, order="C"))
 
 
-def _sample(
-    rng: np.random.Generator,
-    schedule: Schedule,
-    choices: tuple[np.ndarray, ...] | None,
-    series: int,
-    windows: int,
-) -> tuple[Any, np.ndarray]:
-    """Draws the series and the first dates of one batch."""
-    size = schedule.batch_size
-    if choices is not None:
-        index = rng.integers(len(choices[0]), size=size)
-        return choices[0][index], choices[1][index]
-    rows = 0 if schedule.joint else rng.integers(series, size=size)
-    return rows, rng.integers(windows, size=size)
+def _pick(
+    rng: np.random.Generator, groups: list[_checkpoint_windows.Group]
+) -> _checkpoint_windows.Group:
+    """Gives every series the same chance, whatever its context length."""
+    if len(groups) == 1:
+        return groups[0]
+    sizes = np.array([len(group.rows) for group in groups])
+    return groups[rng.choice(len(groups), p=sizes / sizes.sum())]
+
+
+def _held_out(
+    groups: list[_checkpoint_windows.Group],
+    lengths: np.ndarray,
+    cuts: abc.Sequence[int],
+    limit: int,
+    minimum: int,
+) -> list[tuple[int, np.ndarray, int]]:
+    """Lists the context length, series and first date of each holdout.
+
+    Every series with the minimum context is scored. It reads the length it
+    trains on, or what follows its last gap if that is shorter.
+    """
+    limits = np.full(len(lengths), limit)
+    for group in groups:
+        limits[group.rows] = group.length
+    plan = []
+    for cut in cuts:
+        runs = np.minimum(lengths[:, cut], limits)
+        for length in np.unique(runs[runs >= minimum]).tolist():
+            rows = np.flatnonzero(runs == length)
+            plan.append((length, rows, cut - length))
+    return plan
+
+
+def _validate(
+    head: _refine_heads.Head,
+    data: _Data,
+    held_out: list[tuple[int, np.ndarray, int]],
+    size: int,
+) -> float:
+    """Averages the loss over all held-out windows."""
+    total, count = 0.0, 0
+    with head.torch.no_grad():
+        for length, rows, start in held_out:
+            for first in range(0, len(rows), size):
+                part = rows[first : first + size]
+                loss = head.loss(*data.batch(length, part, start))
+                total += len(part) * loss.item()
+            count += len(rows)
+    return total / count
+
+
+def _update(
+    head: _refine_heads.Head, optimizer: Any, batch: tuple, parameters: list
+) -> float:
+    """Takes one step and returns the loss before it."""
+    optimizer.zero_grad(set_to_none=True)
+    loss = head.loss(*batch)
+    if not head.torch.isfinite(loss):
+        raise ValueError("Non-finite loss during fine-tuning.")
+    loss.backward()
+    head.torch.nn.utils.clip_grad_norm_(
+        parameters, max_norm=1.0, error_if_nonfinite=True
+    )
+    optimizer.step()
+    return loss.detach().item()
 
 
 def optimize(
     head: _refine_heads.Head,
     window: _regression_features.Panel,
     schedule: Schedule,
-    eligible: np.ndarray | None,
+    lengths: np.ndarray,
     validation: _checkpoint_validation.Selection | None = None,
 ) -> tuple[list[float], int]:
-    """Returns losses on released windows and the trainable parameter count."""
-    torch = head.torch
-    rng = np.random.default_rng(schedule.seed)
-    if np.any(np.abs(window.targets) > np.finfo(np.float32).max):
-        raise ValueError("The targets exceed the float32 range.")
-    length, periods, choices = _context(
-        head, window, schedule, eligible, validation
+    """Updates the weights of a head on released windows.
+
+    Args:
+        head: Weights and loss of one checkpoint.
+        window: Released history, with NaN where no target was observed.
+        schedule: Batches and updates.
+        lengths: Usable context before each cut, see
+            _checkpoint_windows.contexts.
+        validation: Held-out cuts, or None to train on all windows.
+
+    Returns:
+        The loss of each update and the trainable parameter count.
+    """
+    torch, horizon = head.torch, window.horizon
+    data = _Data(
+        _tensor(torch, window), horizon, schedule.joint, schedule.device
     )
-    width = length + window.horizon
-    batches = _views(torch, window, width, schedule.joint)
+    cuts = () if validation is None else validation.cuts
+    holdout = cuts[0] if cuts else None
+    groups = _groups(lengths, window, schedule, head.minimum, holdout)
+    held_out = _held_out(
+        groups, lengths, cuts, schedule.context_length, head.minimum
+    )
     merge = None
     if schedule.lora_rank is not None:
         head, merge = _refine_lora.attach(
@@ -139,42 +232,21 @@ def optimize(
         )
     parameters = head.parameters
     optimizer = torch.optim.Adam(parameters, lr=schedule.learning_rate)
+    rng = np.random.default_rng(schedule.seed)
+    size = schedule.batch_size
 
-    def loss(batch: Any) -> Any:
-        extra = (batch[..., 1:, :],) if window.known.shape[2] else ()
-        target = batch[..., 0, :]
-        return head.loss(target[..., :length], target[..., length:], *extra)
+    def converged() -> bool:
+        return validation is not None and validation.observe(
+            _validate(head, data, held_out, size), parameters
+        )
 
-    @torch.no_grad()
-    def evaluate() -> bool:
-        if validation is None:
-            return False
-        total = 0.0
-        for cut in validation.cuts:
-            held_out = batches[:, cut - length]
-            for group in held_out.split(schedule.batch_size):
-                total += len(group) * loss(group.to(schedule.device)).item()
-        mean = total / (len(validation.cuts) * len(batches))
-        return validation.observe(mean, parameters)
-
-    evaluate()
+    converged()
     losses = []
     for _ in range(schedule.steps):
-        rows, starts = _sample(
-            rng, schedule, choices, len(window.targets), periods - width + 1
-        )
-        batch = batches[rows, starts].to(schedule.device)
-        optimizer.zero_grad(set_to_none=True)
-        value = loss(batch)
-        if not torch.isfinite(value):
-            raise ValueError("Non-finite loss during fine-tuning.")
-        value.backward()
-        torch.nn.utils.clip_grad_norm_(
-            parameters, max_norm=1.0, error_if_nonfinite=True
-        )
-        optimizer.step()
-        losses.append(value.detach().item())
-        if evaluate():
+        group = _pick(rng, groups)
+        batch = data.batch(group.length, *group.draw(rng, size, data.joint))
+        losses.append(_update(head, optimizer, batch, parameters))
+        if converged():
             break
     if validation is not None:
         validation.restore(parameters)

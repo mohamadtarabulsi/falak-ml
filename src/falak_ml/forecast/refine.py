@@ -14,7 +14,7 @@ from typing import Any
 
 import pandas as pd
 
-from falak_ml.forecast._types import Forecaster
+from falak_ml.forecast import _checkpoint_data
 from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import _checkpoint_windows
@@ -24,8 +24,7 @@ from falak_ml.forecast import _refine_heads
 from falak_ml.forecast import _refine_records
 from falak_ml.forecast import _refine_tirex
 from falak_ml.forecast import _refine_training
-from falak_ml.forecast import _regression_features
-from falak_ml.forecast import panel
+from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.patchtstfm import REVISIONS as _PATCH
 from falak_ml.forecast.t0 import REVISIONS as _T0
@@ -208,7 +207,7 @@ def _finetune(
         revision,
         pinned,
     )
-    plan = panel.prepare(data, freq=freq, known=known)
+    plan = _checkpoint_data.prepare(data, freq=freq, known=known, joint=joint)
     if plan.known and family not in ("toto", "tirex2"):
         raise ValueError(
             "Only TiRex 2 and Toto 2 support known features in this trainer."
@@ -217,9 +216,12 @@ def _finetune(
     history, future = plan.window(
         origin, horizon, max_history=max_history, include_releases=True
     )
-    window = _regression_features.make_panel(history, future, plan.freq, False)
+    window = _checkpoint_data.align(history, future, plan.freq)
     eligible = _checkpoint_windows.eligible(
         history, future, known=bool(plan.known), joint=joint
+    )
+    lengths = _checkpoint_windows.contexts(
+        window.targets, window.horizon, eligible, joint
     )
     checkpoint, source, previous = _continued(checkpoint)
     if previous is not None:
@@ -228,9 +230,12 @@ def _finetune(
         if previous.get("joint", False) != joint:
             raise ValueError("Continue with the previous joint setting.")
         _refine_records.check_cutoff(previous, history, future)
-    validation = _checkpoint_validation.reserve(
-        policy, history, future, eligible, previous
+    reserve = functools.partial(
+        _checkpoint_validation.reserve,
+        *(policy, history, future, eligible, previous),
+        lengths=lengths,
     )
+    reserve()  # Refuses impossible settings before loading any weights.
     _refine_heads.dependencies(family, remote=isinstance(source, str))
     full = scope == "full"
     if family == "tirex":
@@ -241,8 +246,9 @@ def _finetune(
     else:
         folder = _checkpoint_forecast.directory(source, revision)
         head = _refine_heads.load(family, folder, device, full=full)
+    validation = reserve(minimum=head.minimum)
     losses, trainable = _refine_training.optimize(
-        head, window, schedule, eligible, validation
+        head, window, schedule, lengths, validation
     )
     cutoff = future.attrs.get("forecast_origin", future.ds.min())
     metadata = dict(

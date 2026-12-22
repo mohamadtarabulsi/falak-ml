@@ -160,9 +160,13 @@ def test_mask_and_nonfinite():
     eligible[1, 12] = False
     check = _checkpoint_validation.reserve(policy, history, future, eligible)
     assert check.cuts == (11, 17)
-    assert check.training_mask(eligible, 5).shape == (2, 7)
-    eligible[1, :7] = False
-    with pytest.raises(ValueError, match="No eligible training"):
-        check.training_mask(eligible, 5)
+    # At least half of the series need targets around a held-out cut.
+    lengths = np.ones((2, 19), dtype=int)
+    lengths[:, 17] = 0
+    lengths[1, 16] = 0
+    check = _checkpoint_validation.reserve(
+        policy, history, future, eligible, lengths=lengths
+    )
+    assert check.cuts == (11, 16)
     with pytest.raises(ValueError, match="Non-finite validation loss"):
         check.observe(float("nan"), [])

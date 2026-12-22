@@ -204,9 +204,9 @@ print(record["validation"]["best_step"], record["validation"]["losses"])
 ```
 
 Both training functions support validation for Chronos-2, Chronos-3, Bolt
-and T5, including low-rank fits. Falak selects disjoint windows usable by
-every series and checks publication dates at each origin. Training uses
-only history before the first window. Leave at least two forecast lengths
+and T5, including low-rank fits. Falak selects disjoint windows that at
+least half of the series can use, and whose labels were published in time
+for every series. Training uses only history before the first window. Leave at least two forecast lengths
 of earlier history, counting reporting delays in each length. Later
 validation windows can use earlier observations as context. A previous
 Falak fit must end before the first held-out label.
@@ -267,6 +267,16 @@ of all four architectures. A separate two-step check used the
 Rank four trained 98,304 parameters while freezing 27,934,624. The
 largest change from merging and reloading was below `0.000008` across
 18 forecast quantiles for two short series.
+
+## Train with missing targets and different first dates
+
+Both functions accept series that start on different dates, blank targets
+and absent rows. Chronos reads a gap in the history as missing, and a missing
+label adds nothing to the loss. The values that `Predictor(max_gap=...)`
+repeats over a gap count as missing too. A series needs at least two forecast
+lengths of history and is otherwise left out with a warning. With `known`,
+keep a row with a blank `y` for each missing target, because feature values
+are never filled.
 
 ## Train Chronos-3 with a known schedule
 
@@ -350,17 +360,17 @@ Training checks publication times at each historical forecast origin.
 A window is usable only when the input targets and all known features
 through its forecast end were published strictly before that origin.
 The reporting gap shifts the origin forward by the same number of steps
-as in the outer forecast. Every series needs at least one usable window.
+as in the outer forecast. The publication times must leave every series at
+least one usable window.
 Both `run` and `finetune_chronos` pass the publication times automatically.
 For direct calls to `finetuned_chronos_model`, obtain inputs using
 `panel.window(origin, horizon, include_releases=True)`.
 
-For T5, Bolt, Chronos-3 and all low-rank or validation fits, each batch
-samples usable series and origin pairs uniformly with replacement.
-Cross-learning samples
-common origins uniformly with replacement instead. Each origin has at
-least one forecast length of prior data and all the labels for the next
-forecast. The model's context length caps the input. AdamW updates the
+For T5, Bolt, Chronos-3 and all low-rank or validation fits, each example
+draws a series and then one of its usable origins, both uniformly with
+replacement. Cross-learning draws common origins instead. Each origin has at
+least one forecast length of history before it and at least one observed
+label after it. The model's context length caps the input. AdamW updates the
 trainable parameters in float32 with a constant learning rate, weight
 decay of 0.01 and gradient norm clipping at 1.
 

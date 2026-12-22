@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import _checkpoint_data
 from falak_ml.forecast import adapt
 from falak_ml.forecast import chronos
 from tests import test_forecast_chronos_networks as cases
@@ -85,13 +86,16 @@ def test_selection(
         _TORCH.testing.assert_close(weights[key], tensor, rtol=0, atol=0)
 
 
+@pytest.mark.parametrize("gaps", [(), (3, 15, 16)])
 @pytest.mark.parametrize("shared", [False, True])
 def test_chronos_three_scores_its_forecast(
-    tmp_path: pathlib.Path, shared: bool
+    tmp_path: pathlib.Path, shared: bool, gaps: tuple[int, ...]
 ) -> None:
     """The held-out loss describes the forecast, not the bare network."""
     source = _source(tmp_path / "base", "3")
     history, future = cases.example_panel()
+    step = history.groupby("unique_id").cumcount()
+    history["y"] = (step + 30 * np.sin(step * np.pi / 6)).mask(step.isin(gaps))
     data = pd.concat([history, future.assign(y=-1.0)])
     data["known_at"] = data["ds"].min()
     fitted = adapt.finetune_chronos(
@@ -111,7 +115,9 @@ def test_chronos_three_scores_its_forecast(
     grid = json.loads((source / "config.json").read_text("utf-8"))
     levels = np.array(grid["chronos_config"]["quantiles"])
     held = history.groupby("unique_id").tail(3)
-    context = history.drop(held.index)
+    known = ("price",) if shared else ()
+    plan = _checkpoint_data.prepare(data, freq="MS", known=known)
+    context, ahead = plan.window(held["ds"].min(), 3)
     predict = chronos.chronos_quantiles(
         source,
         quantiles=levels.tolist(),
@@ -119,10 +125,10 @@ def test_chronos_three_scores_its_forecast(
         cross_learning=shared,
         batch_size=4,
     )
-    rows = predict(context, held.drop(columns="y"), freq="MS")
+    rows = predict(context, ahead, freq="MS")
     forecast = rows["prediction"].to_numpy().reshape(2, 3, len(levels))
-    past = context["y"].to_numpy().reshape(2, -1)[:, -24:]
-    center, spread = past.mean(1), past.std(1)
+    past = history.drop(held.index)["y"].to_numpy().reshape(2, -1)[:, -24:]
+    center, spread = np.nanmean(past, 1), np.nanstd(past, 1)
     actual = np.arcsinh(
         (held["y"].to_numpy().reshape(2, 3).T - center) / spread
     )
