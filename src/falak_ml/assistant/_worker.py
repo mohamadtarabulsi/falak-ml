@@ -43,6 +43,8 @@ _EXTRAS = {
     "lightgbm": "tables",
     "catboost": "tables",
 }
+# Errors name the extra that installs what they need.
+_EXTRA = re.compile(r"falak-ml\[([\w-]+)\]")
 # Such an error can come from a sheet that does not hold the table.
 _ON_ROWS = re.compile(r"\b(columns?|rows?)\b")
 
@@ -155,13 +157,20 @@ def _run(request: dict, channel: _Channel) -> dict:
 def _install(error: ImportError) -> str:
     """Says how to add the package that an option needs."""
     package = (error.name or "").partition(".")[0]
-    extra = _EXTRAS.get(package, "forecast")
     what = f"The package {package} is missing" if package else str(error)
+    named = _EXTRA.search(str(error))
+    extra = named[1] if named else _EXTRAS.get(package)
+    where = "It must be added where Falak ML runs"
+    if extra:
+        whole = f'"falak-ml[assistant,{extra}]"'
+        where += (
+            f", with uv tool install --python 3.14 {whole} or python -m pip "
+            f"install {whole}"
+        )
+    what = what.rstrip(".")
     return (
-        f"{what}. It must be added where Falak ML runs, with uv tool install "
-        f'--python 3.14 "falak-ml[assistant,{extra}]" or python -m pip install '
-        f'"falak-ml[assistant,{extra}]". The extension for Claude Desktop '
-        "can't take more packages"
+        f"{what}. {where}. The extension for Claude Desktop can't "
+        "take more packages"
     )
 
 

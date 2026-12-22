@@ -304,6 +304,29 @@ def test_errors_say_what_the_user_can_do(error, message):
     assert re.search(message, _worker._explained(error))
 
 
+@pytest.mark.parametrize(
+    "error, extra",
+    [
+        ('Install "falak-ml[chronos]" to use Chronos.', "chronos"),
+        ("Install falak-ml[table-models].", "table-models"),
+        ("Install falak-ml[prophet] to use this model.", "prophet"),
+    ],
+)
+def test_the_command_installs_what_the_error_asks_for(error, extra):
+    # pylint: disable-next=protected-access
+    text = _worker._explained(ImportError(error))
+    assert set(re.findall(r'"falak-ml\[assistant,(.*?)\]"', text)) == {extra}
+    assert ".." not in text
+
+
+def test_no_command_is_made_up_for_another_package():
+    error = ImportError("Install PyTorch for neural models. See pytorch.org.")
+    # pylint: disable-next=protected-access
+    text = _worker._explained(error)
+    assert text.startswith("Install PyTorch for neural models. See pytorch.org")
+    assert "falak-ml[" not in text and "where Falak ML runs" in text
+
+
 @pytest.mark.skipif(os.name == "nt", reason="uses POSIX process groups")
 def test_a_worker_ends_when_its_server_is_gone(tmp_path):
     command = [sys.executable, "-m", "falak_ml.assistant._worker"]
