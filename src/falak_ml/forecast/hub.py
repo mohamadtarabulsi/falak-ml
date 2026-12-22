@@ -40,6 +40,7 @@ _FAMILIES = {
     "toto": (toto.toto_model, toto.toto_quantiles, toto.REVISIONS),
     "toto1": (toto1.toto1_model, toto1.toto1_quantiles, toto1.REVISIONS),
 }
+NAMES = frozenset(_FAMILIES)
 
 
 def _gpus() -> int:

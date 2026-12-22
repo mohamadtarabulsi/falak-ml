@@ -2,6 +2,8 @@
 """Checks preflight metadata against point, fit and persistence APIs."""
 
 import dataclasses
+import functools
+import hashlib
 
 import numpy as np
 import pandas as pd
@@ -10,6 +12,9 @@ from sklearn import neighbors
 from sklearn import tree
 
 from falak_ml import forecast
+from falak_ml.forecast import _local_recipes
+from falak_ml.forecast import checkpoints
+from falak_ml.forecast import hub
 
 
 def _data(count):
@@ -194,8 +199,6 @@ def test_checkpoints():
     assert info.finetune == "finetune_chronos"
     assert not forecast.model_capabilities("chronos").known
     assert forecast.model_capabilities("toto").extra == "toto"
-    with pytest.raises(ValueError, match="predictor"):
-        info.validate(predictor=True)
 
 
 def test_option_checks():
@@ -286,15 +289,53 @@ def test_shifted_neural_windows():
         info.validate(predictor=True)
 
 
-def test_packaged_and_external_weights():
-    """External weights need an explicit local binding for managed use."""
-    forecast.model_capabilities("pretrained").validate(
-        predictor=True, persistence=True
-    )
-    for name in ("chronos", "toto1", "patchtstfm", "timesfm3", "tirex2"):
-        info = forecast.model_capabilities(name)
-        assert info.local_checkpoint == "checkpoint_model"
-        assert not info.persistence
+def test_packaged_weights():
+    """The packaged model needs no reference to other files."""
+    info = forecast.model_capabilities("pretrained")
+    info.validate(predictor=True, persistence=True)
+    assert info.local_checkpoint is None and info.published_checkpoint is None
+
+
+@pytest.mark.parametrize("name", sorted(checkpoints.NAMES))
+def test_external_weights(name, tmp_path, monkeypatch):
+    """Every family is stored and reloaded once a recipe names its weights."""
+    info = forecast.model_capabilities(name)
+    info.validate(predictor=True, persistence=True)
+    assert info.local_checkpoint == "checkpoint_model"
+    assert any("checkpoint_model to save" in note for note in info.notes)
+    factories = checkpoints._FACTORIES  # pylint: disable=protected-access
+
+    @functools.wraps(factories[name])
+    def factory(*_, **__):
+        return forecast.model("naive")
+
+    monkeypatch.setitem(factories, name, factory)
+    options = {"acknowledge_license": True} if info.restricted else {}
+    for filename in ("config.json", "model.safetensors", "model.ckpt"):
+        (tmp_path / filename).write_bytes(b"{}")
+    if name == "tirex":
+        options["sha256"] = hashlib.sha256(b"{}").hexdigest()
+    model = forecast.checkpoint_model(name, tmp_path, **options)
+    predictor = forecast.Predictor(2).fit(_data(20), {name: model}, windows=2)
+    predictor.save(tmp_path / "saved", data_only=True)
+    restored = forecast.Predictor.load(tmp_path / "saved", checkpoints=[model])
+    pd.testing.assert_frame_equal(restored.predict(), predictor.predict())
+
+
+@pytest.mark.parametrize("name", sorted(checkpoints.NAMES))
+def test_published_weights(name):
+    """Only families that hub_model accepts name it."""
+    info = forecast.model_capabilities(name)
+    if name not in hub.NAMES:
+        assert info.published_checkpoint is None
+        with pytest.raises(ValueError, match="model family"):
+            forecast.hub_model(name, "any/model")
+        return
+    assert info.published_checkpoint == "hub_model"
+    revisions = hub._FAMILIES[name][2]  # pylint: disable=protected-access
+    model = forecast.hub_model(name, next(iter(revisions)))
+    recipe = _local_recipes.encode(model)
+    assert _local_recipes.encode(_local_recipes.decode(recipe)) == recipe
 
 
 @pytest.mark.parametrize("strategy", ["direct", "recursive", "stacked"])

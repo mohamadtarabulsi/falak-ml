@@ -10,6 +10,7 @@ from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _sklearn_archive
 from falak_ml.forecast import catalog
+from falak_ml.forecast import hub
 from falak_ml.forecast import persistence
 
 _STATE_SPACE = {"sarimax", "varmax", "state_space_arima", "state_space_varima"}
@@ -74,14 +75,23 @@ def _local(name: str, recipe: Any) -> dict:
 def _checkpoint(name: str, options: dict) -> dict:
     """Reports joint and exogenous support without opening a checkpoint."""
     required = options.get("covariates", False)
-    notes = ["Context and forecast limits depend on checkpoint configuration."]
+    published = "hub_model" if name in hub.NAMES else None
+    factories = " or ".join(filter(None, (published, "checkpoint_model")))
+    notes = [
+        "Context and forecast limits depend on checkpoint configuration.",
+        f"Name the weights with {factories} to save a Predictor. The archive "
+        "leaves them out.",
+    ]
     if name == "chronos":
         notes.append("Covariates and cross-learning require Chronos-2 or 3.")
     if name == "toto":
         notes.append("Requires Python 3.12 or newer.")
     return dict(
         family="checkpoint",
+        predictor=True,
+        persistence=True,
         local_checkpoint="checkpoint_model",
+        published_checkpoint=published,
         extra=name,
         known=required or name in {"t0", "timesfm3", "tirex2"},
         requires_known=required,

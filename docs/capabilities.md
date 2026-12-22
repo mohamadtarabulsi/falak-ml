@@ -107,11 +107,29 @@ only in `bridge`. For a shifted neural model, both must fit in one output
 block. The minimum training history also includes the shift and every
 validation block. Shifted models currently run through the neural API.
 
-For packaged weights, `model_capabilities("pretrained")` reports predictor
-and archive support directly. For external weights, `local_checkpoint`
-names the [explicit binding function](checkpoints.md) required before
-a predictor can save and reload the recipe. Discovery never opens a
-checkpoint or downloads weights.
+## Use weights from outside the package
+
+The `pretrained` model ships with the package. Chronos, PatchTST-FM, T0,
+TimesFM, TimesFM 3, TiRex, TiRex-2, Toto and Toto 1 read external weights.
+All of them work in a [Predictor](predictor.md). A plain recipe such as
+`forecast.model("chronos")` does not say which weights it read, so an archive
+cannot store it. Name the weights in the recipe instead:
+
+| Field | Function | What the archive keeps |
+| --- | --- | --- |
+| `published_checkpoint` | [`hub_model`](checkpoints.md#use-a-published-model) for a model ID. `None` for TimesFM, TimesFM 3 and TiRex. | The ID, commit and options |
+| `local_checkpoint` | [`checkpoint_model`](checkpoints.md#save-a-predictor-that-uses-local-model-weights) for a folder on your disk, including weights you tuned. Pass the same recipe to `Predictor.load`. | The SHA-256 digests of the files and the options |
+
+`persistence` is true for all nine, given one of these recipes. The archive
+never contains the weights. The lookup never opens a checkpoint or downloads
+anything.
+
+```python
+info = forecast.model_capabilities("chronos")
+info.validate(predictor=True, persistence=True)
+assert info.published_checkpoint == "hub_model"
+assert info.local_checkpoint == "checkpoint_model"
+```
 
 Forests estimate direct and stacked quantiles with `forest_quantiles`.
 Use `forest_samples` for recursive paths. Local ARIMA and NPTS provide

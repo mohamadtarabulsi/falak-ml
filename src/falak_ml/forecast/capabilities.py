@@ -44,6 +44,7 @@ class ModelCapabilities:
         restricted: Requires explicit license acknowledgement before use.
         notes: Additional model-specific constraints.
         local_checkpoint: Factory for a portable binding to local weights.
+        published_checkpoint: Factory that names published weights by their ID.
         max_horizon: Upper bound on forecast length, when known.
     """
 
@@ -72,6 +73,7 @@ class ModelCapabilities:
     restricted: bool = False
     notes: tuple[str, ...] = ()
     local_checkpoint: str | None = None
+    published_checkpoint: str | None = None
     max_horizon: int | None = None
     _minimum: int | _local_minimum.Requirement | None = dataclasses.field(
         default=None, repr=False
