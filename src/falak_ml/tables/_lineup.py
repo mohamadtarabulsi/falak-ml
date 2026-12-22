@@ -43,7 +43,7 @@ def _dense() -> compose.ColumnTransformer:
     return _split_types(numbers, categories)
 
 
-def _ordinal() -> compose.ColumnTransformer:
+def ordinal() -> compose.ColumnTransformer:
     """Gives trees one number per category and a value outside each gap."""
     numbers = impute.SimpleImputer(
         strategy="constant", fill_value=-1e9, keep_empty_features=True
@@ -85,7 +85,7 @@ def _forest(classes: bool, extra: bool = False) -> base.BaseEstimator:
             else ensemble.RandomForestRegressor
         )
         model = kind(min_samples_leaf=2, max_features=0.6, **options)
-    return pipeline.make_pipeline(_ordinal(), model)
+    return pipeline.make_pipeline(ordinal(), model)
 
 
 def _boosted(classes: bool) -> base.BaseEstimator:

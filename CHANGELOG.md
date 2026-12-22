@@ -15,6 +15,14 @@
 - Write a forecast, its history and its accuracy into an
   [Excel workbook with charts](docs/excel-report.md) with
   `forecast.write_excel`.
+- [Predict when something happens](docs/survival.md), such as a cancellation or
+  a failure, with `survival.SurvivalPredictor` or `falak-ml time-to-event`. It
+  learns from rows in which it hasn't happened yet, compares Cox, Weibull,
+  log-normal, random forest and boosted models with one curve for everyone and
+  warns about columns filled in afterwards. `CausePredictor` handles several
+  causes.
+- The linear model of `TablePredictor` no longer bends the effect of counts and
+  other numbers with a common lowest value.
 
 ## 0.6.0
 

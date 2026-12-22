@@ -259,6 +259,7 @@ Use your browser's Find command to search by topic or filename.
 - [Predict a column of an ordinary table](tables.md) · `tables.md`
 - [Predict beyond a fixed lead time](neural-shift.md) · `neural-shift.md`
 - [Predict selected dates with Dask](distributed-direct.md) · `distributed-direct.md`
+- [Predict when something happens](survival.md) · `survival.md`
 - [Predict whether a series will rise, fall or stay flat](direction-model.md) · `direction-model.md`
 - [Predicting the direction of weekly U.S. gasoline supply](forecast-misses.md) · `forecast-misses.md`
 - [Prediction intervals for new series](transfer-intervals.md) · `transfer-intervals.md`

@@ -375,6 +375,28 @@ for each fold: score choose(rows of the other folds) on this fold
 use the mix only if that score beats every single model
 ```
 
+## How does a row still running count?
+
+[`SurvivalPredictor`](../src/falak_ml/survival/_periods.py) lets any classifier
+learn when something happens. Time is cut where equally many events fall. A row
+gives one line per period in which it was watched, so a customer who is still
+there counts as "not yet" for as long as is known and for nothing after that.
+
+```text
+cut time into at most 30 periods with about equally many events
+for each row and each period in which it was watched:
+    answer ← whether the event happened in this period
+    weight ← share of the period that was watched, or 1 if it happened
+keep every line with the event and a weighted sample of the others
+train the classifier on (inputs, period) → answer
+chance that it hasn't happened by t ← product of (1 − chance) up to t
+```
+
+The errors of the resulting chances are averaged with larger weights for rows
+still watched, to make up for those that weren't
+([Graf and others](https://pubmed.ncbi.nlm.nih.gov/10474158/)).
+See the [tests](../tests/test_survival_numbers.py).
+
 ## How do sampled shares keep summing to one?
 
 A Dirichlet forecast moves the latest shares and learns one precision for

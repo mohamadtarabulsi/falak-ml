@@ -29,6 +29,7 @@ from a checkout, install extras from the same checkout, for example
 | Evaluate a model I already have | [Score existing predictions](evaluation.md) | [Inspect errors against released outcomes](explorer.md) |
 | Train a classifier on my own labels | [Train from CSV](quickstart.md#train-from-csv) | [Validate a custom model](validation.md) |
 | Predict a column when rows have no dates | [Train on a table](tables.md) | [Choose how long to train](tables.md#choose-how-long-to-train) |
+| Know when a customer will leave or a machine will fail | [Predict the time until it happens](survival.md) | [Rows still running](survival.md#predict) |
 | Choose a model automatically | [Select a forecast](automatic.md) | [Compare a portfolio](predictor-portfolio.md) |
 | Move an existing workflow to Falak | [Migration guide](migration.md) | [Check compatibility](gaps.md) |
 
@@ -40,7 +41,7 @@ from a checkout, install extras from the same checkout, for example
 
 ## Train and compare
 
-- **Models** · [Check model requirements](capabilities.md) · [Local time series](statistical.md) · [Direction](direction-model.md) · [Pooled regression](global.md) · [Custom estimators](regression.md) · [Categorical targets](classification.md)
+- **Models** · [Check model requirements](capabilities.md) · [Local time series](statistical.md) · [Direction](direction-model.md) · [Pooled regression](global.md) · [Custom estimators](regression.md) · [Categorical targets](classification.md) · [Time until something happens](survival.md)
 - **Deep learning** · [Neural networks](neural.md) · [Training across series](neural-panel.md) · [Pretrained checkpoints](forecast-catalog.md#pretrained-models) · [Fine-tuning](refine.md) · [Chronos training](adapt.md)
 - **Selection** · [Quality presets](predictor-quality.md) · [Search](tuning.md) · [Stacking](stack.md) · [Holdouts](predictor-stages.md)
 - **Scoring** · [Value and direction](ranking.md) · [Forecast metrics](metrics.md) · [Custom scores](custom-scores.md) · [Class probabilities](classification-calibration.md)

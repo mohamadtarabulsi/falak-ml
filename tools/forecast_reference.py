@@ -68,6 +68,7 @@ _SECTIONS = {
     "Statistical diagnostics and error measures": "stats scaled_errors",
     "Monitoring, reporting and model cards": "monitoring reporting modelcard",
     "Tables without dates": "tables",
+    "Time until something happens": "survival",
 }
 
 

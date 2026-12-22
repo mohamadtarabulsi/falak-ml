@@ -19,7 +19,7 @@ _MOSTLY = 0.95
 _MARKS = r"[,\s$€£%]"
 _PLAIN = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
 _PADDED = r"0\d+"
-_BLANK = ("", "na", "n/a", "nan", "none", "null", "-", "?")
+BLANK = ("", "na", "n/a", "nan", "none", "null", "-", "?")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -38,7 +38,7 @@ def _filled(values: pd.Series) -> pd.Series:
         whole = values.dropna().mod(1).eq(0).all()
         values = values.astype("Int64") if whole else values
     trimmed = values.astype("string").str.strip()
-    trimmed = trimmed.mask(trimmed.str.lower().isin(_BLANK))
+    trimmed = trimmed.mask(trimmed.str.lower().isin(BLANK))
     return trimmed.str.replace(r"^(-?\d+)\.0+$", r"\1", regex=True)
 
 
@@ -68,7 +68,7 @@ def _numbers(values: pd.Series) -> pd.Series:
     return pd.to_numeric(plain, errors="coerce").astype(float)
 
 
-def _dates(values: pd.Series) -> pd.Series:
+def read_dates(values: pd.Series) -> pd.Series:
     """Reads dates without a time zone, leaving other text missing."""
     if pd.api.types.is_datetime64_any_dtype(values):
         dates = pd.Series(values)
@@ -105,7 +105,7 @@ def _words(name: str, values: pd.Series) -> Column:
     filled = _filled(values)
     if not _padded(filled) and _parsed(filled, _numbers):
         return Column(name, "number", "was stored as text")
-    if _parsed(filled, _dates):
+    if _parsed(filled, read_dates):
         return Column(name, "date", "was stored as text")
     given = filled.dropna()
     distinct = given.nunique()
@@ -151,7 +151,7 @@ def inspect(
 
 def _calendar(name: str, values: pd.Series) -> dict[str, np.ndarray]:
     """Splits a date into the parts that usually matter."""
-    dates = _dates(values)
+    dates = read_dates(values)
     parts = {
         "days": (dates - pd.Timestamp(2000, 1, 1)) / pd.Timedelta(days=1),
         "month": dates.dt.month,
