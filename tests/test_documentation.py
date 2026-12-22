@@ -88,6 +88,21 @@ def test_installation_extras() -> None:
         assert f"`{extra}`" in table, f"install.md doesn't mention {extra}"
 
 
+def test_guides_install_this_version() -> None:
+    """A guide that pins another version fails here at the next release."""
+    with (_ROOT / "pyproject.toml").open("rb") as metadata:
+        version = tomllib.load(metadata)["project"]["version"]
+    pages = [_ROOT / "README.md", *(_ROOT / "docs").rglob("*.md")]
+    pin = r"(?:falak-ml(?:\[[\w,-]+\])?==|gh release download v)([\w.]+)"
+    pinned = [
+        (page.name, found)
+        for page in pages
+        for found in re.findall(pin, page.read_text(encoding="utf-8"))
+    ]
+    assert len(pinned) >= 3
+    assert [x for x in pinned if x[1] != version] == []
+
+
 def test_install_guide_is_what_runs_on_windows_and_macos() -> None:
     """The commands a beginner copies are the ones the weekly run tries."""
     guide = (_ROOT / "docs" / "install.md").read_text(encoding="utf-8")
