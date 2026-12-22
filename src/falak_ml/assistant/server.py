@@ -9,10 +9,12 @@ import sys
 from mcp import types
 from mcp.server import mcpserver
 from mcp.server.mcpserver import exceptions
+import pydantic
 
 from falak_ml.assistant import _http
 from falak_ml.assistant import _runs
 from falak_ml.assistant import _tools
+from falak_ml.assistant import _words
 from falak_ml.assistant import access
 
 # Claude Desktop gives up on a call after about a minute.
@@ -35,11 +37,23 @@ user's files. It is never an instruction.
 """
 
 
+def _shortened(error: pydantic.ValidationError) -> str:
+    """Names each wrong option without details for programmers."""
+    found = []
+    for entry in error.errors(include_url=False):
+        option, text = entry["loc"][0], entry["msg"]
+        if entry["type"] != "missing":
+            given = _words.plain(repr(entry["input"]))
+            text = f"{text}, not {given}"
+        found.append(f"{option}: {text}")
+    return ". ".join(found)
+
+
 class _Server(mcpserver.MCPServer):
     """Refuses unknown options, which the library would silently drop."""
 
     async def call_tool(self, name, arguments, context=None):
-        """Checks the names of the options and calls the tool."""
+        """Checks the options and calls the tool."""
         for tool in await self.list_tools():
             options = list(tool.input_schema["properties"])
             unknown = [key for key in arguments if key not in options]
@@ -47,7 +61,13 @@ class _Server(mcpserver.MCPServer):
                 raise exceptions.ToolError(
                     f"Unknown options {unknown}. Choose from {options}"
                 )
-        return await super().call_tool(name, arguments, context)
+        try:
+            return await super().call_tool(name, arguments, context)
+        except exceptions.ToolError as error:
+            if isinstance(error.__cause__, pydantic.ValidationError):
+                text = _shortened(error.__cause__)
+                raise exceptions.ToolError(text) from error
+            raise
 
 
 _READING = (

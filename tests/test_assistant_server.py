@@ -240,6 +240,11 @@ def test_wrong_options_are_explained(shop):
                     "check_forecast",
                     {"forecasts": "sales.csv", "columns": {"day": "Date"}},
                 ),
+                ("predict_column", {"file": "sales.csv", "ahead": 2}),
+                (
+                    "predict_column",
+                    {"file": "s.csv", "target": ["Sold"], "quality": "good"},
+                ),
             )
         ]
         assert all(answer.is_error for answer in answers)
@@ -252,6 +257,10 @@ def test_wrong_options_are_explained(shop):
     assert "Unknown settings ['a']" in texts[3]
     assert "which column holds the forecast" in texts[4]
     assert "Input should be 'date'" in texts[5]
+    assert "Unknown options ['ahead']" in texts[6]
+    assert "target: Input should be a valid string, not ['Sold']" in texts[7]
+    assert "quality: Input should be 'fast'" in texts[7]
+    assert not any("pydantic" in text or "type=" in text for text in texts)
 
 
 def _slow(client, folder):
