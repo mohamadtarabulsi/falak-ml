@@ -99,6 +99,8 @@ def test_never_scores_a_replacement(calibration_windows):
     assert dropped == 4 * 3
 
 
+# The last values arrive early, so few past dates count.
+@pytest.mark.filterwarnings("ignore:A model learns from fewer")
 def test_replacements_wait_for_a_late_donor():
     data = _gapped()
     released = data["ds"] + pd.Timedelta(30, "h")

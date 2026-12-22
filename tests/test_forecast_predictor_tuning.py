@@ -91,6 +91,8 @@ def test_excludes_calibration_targets_from_search():
     assert not actual.predictor.predict().equals(expected.predictor.predict())
 
 
+# The last values arrive early, so few past dates count.
+@pytest.mark.filterwarnings("ignore:A model learns from fewer")
 def test_delayed_refit_matches_hand_schedule():
     """Each fitted mean is frozen until the next scheduled refit."""
     pytest.importorskip("optuna")

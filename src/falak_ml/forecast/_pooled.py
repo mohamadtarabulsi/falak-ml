@@ -11,6 +11,7 @@ from sklearn import base, config_context, pipeline, preprocessing
 from sklearn.utils.validation import has_fit_parameter
 
 from falak_ml.forecast import _candidate_errors as errors
+from falak_ml.forecast import _example_share
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import training_budget
@@ -246,8 +247,7 @@ def batch(
                     (lead, index, keep, slice(total, total + count))
                 )
                 total += count
-        if total == previous:
-            raise ValueError(f"No training examples for lead {lead}")
+        _example_share.check(groups, lead, total - previous)
 
     if budget is not None:
         segments, total = training_budget.sample(

@@ -9,6 +9,9 @@ from falak_ml import forecast
 
 dummy = pytest.importorskip("sklearn.dummy")
 
+# The last two values arrive early, so the final fit has a single example.
+pytestmark = pytest.mark.filterwarnings("ignore:A model learns from fewer")
+
 
 def _history():
     frame = pd.DataFrame(

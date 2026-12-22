@@ -194,3 +194,10 @@ is seven days old.
 
 To forecast the coming week with `run` or `predict`, add its days with an
 empty `y` and the weather forecasts you have today.
+
+Many tables only hold the measured weather of past days. No forecast could
+have used a value that was measured afterwards, so Falak finds almost no day
+to learn from and says so. Give the past rows an early `known_at`, such as the
+first date of the table, to learn from them anyway. This is fine for the next
+forecast. Don't trust a backtest on such a table. It reads measured weather
+and looks too good.
