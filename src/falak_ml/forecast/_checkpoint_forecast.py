@@ -124,6 +124,15 @@ def joined(
     return result.set_axis(future.index)
 
 
+def batches(starts: np.ndarray, size: int) -> list[np.ndarray]:
+    """Groups the positions of series that start at similar steps.
+
+    A batch is as long as its longest series, so this saves padding.
+    """
+    order = np.argsort(starts, kind="stable")
+    return np.split(order, range(size, len(order), size))
+
+
 def predictors(
     loader: abc.Callable[[], Any],
     infer: abc.Callable[

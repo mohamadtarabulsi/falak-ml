@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import _toto1_network
+from falak_ml.forecast import Predictor
 from falak_ml.forecast import toto1
 
 
@@ -121,6 +123,80 @@ def test_sampled_quantiles(checkpoint: pathlib.Path, joint: bool) -> None:
     if not joint:
         separate = model(history.iloc[:13], future.iloc[:6], freq="D")
         pd.testing.assert_frame_equal(output.iloc[:18], separate)
+
+
+def test_seeded_draws_keep_their_numbers(checkpoint: pathlib.Path) -> None:
+    """Quantiles saved when each series still ran alone stay reproducible."""
+    model = toto1.toto1_quantiles(checkpoint, num_samples=19, seed=5)
+    output = model(*_panel(), freq="D").prediction.to_numpy().reshape(12, 3)
+    expected = [
+        [1.02204165, 3.11374593, 5.20070581],
+        [0.77347093, 2.96152568, 4.40627451],
+        [2.66758447, 4.13309669, 5.62118645],
+        [2.21335406, 4.07047272, 5.09754543],
+    ]
+    np.testing.assert_allclose(output[[0, 5, 6, 11]], expected, rtol=1e-5)
+
+
+def _staggered(count: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Builds daily series of 1 to `count` values that end together."""
+    dates = pd.date_range("2025", periods=count + 6)
+    values = np.random.default_rng(3).normal(50.0, 5.0, (count, count))
+    order = np.random.default_rng(4).permutation(count)
+    history = pd.concat(
+        pd.DataFrame(
+            {
+                "unique_id": f"s{index:02d}",
+                "ds": dates[start:count],
+                "y": values[index, start:],
+            }
+        )
+        for index, start in enumerate(order)
+    )
+    keys = pd.MultiIndex.from_product(
+        [history["unique_id"].unique(), dates[count:]],
+        names=["unique_id", "ds"],
+    )
+    return history.reset_index(drop=True), keys.to_frame(index=False)
+
+
+@pytest.mark.parametrize("samples", [None, 19])
+def test_a_batch_equals_separate_series(checkpoint, samples) -> None:
+    """A series ignores its neighbors and the padding before its start."""
+    history, future = _staggered(18)
+    if samples is None:
+        model = toto1.toto1_model(checkpoint)
+    else:
+        model = toto1.toto1_quantiles(checkpoint, num_samples=samples)
+    parts = [
+        model(rows, future[future["unique_id"] == name], freq="D")
+        for name, rows in history.groupby("unique_id")
+    ]
+    with mock.patch.object(
+        _toto1_network.Network,
+        "predict",
+        autospec=True,
+        side_effect=_toto1_network.Network.predict,
+    ) as predict:
+        together = model(history, future, freq="D")
+    alone = pd.concat(parts, ignore_index=samples is not None)
+    pd.testing.assert_frame_equal(together, alone, rtol=1e-6)
+    if samples is None:
+        # Two batches of up to 16 series with two patches each.
+        assert predict.call_count == 4
+
+
+def test_different_first_dates(checkpoint: pathlib.Path) -> None:
+    """A predictor accepts them. Joint attention needs one calendar."""
+    history, future = _staggered(18)
+    long = history.groupby("unique_id")["ds"].transform("size") >= 8
+    predictor = Predictor(4).fit(
+        history[long], {"toto": toto1.toto1_model(checkpoint)}, windows=1
+    )
+    assert len(predictor.predict()) == 4 * 11
+    joint = toto1.toto1_model(checkpoint, joint=True)
+    with pytest.raises(ValueError, match="start on the same date"):
+        joint(history, future, freq="D")
 
 
 def test_invalid_inputs(checkpoint: pathlib.Path) -> None:

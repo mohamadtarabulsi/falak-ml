@@ -21,9 +21,12 @@ print(scores.leaderboard)
 ```
 
 The model uses target history alone. Leave `known` empty. Each series runs
-independently by default. For related series measured on the same grid with
-the same release schedule, use `joint=True` to let attention combine their
-histories. Adding or removing a series can then change the other forecasts.
+independently by default. The network reads 16 of them at a time, and each
+gets the same forecast as alone. In a [Predictor](predictor.md) the series
+can start on different dates. For related series measured on the same grid
+with the same first date and release schedule, use `joint=True` to let
+attention combine their histories. Adding or removing a series can then
+change the other forecasts.
 
 ## Get a median and an 80% interval
 
