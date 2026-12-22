@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from collections import abc
+import dataclasses
 import math
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -83,31 +85,76 @@ def save(fitted: CalibratedPolars, path: str | Path) -> None:
     polars_archive.write(Path(path), block, payload)
 
 
-def _evidence(
-    settings: dict, models: tuple[PolarsFitted, ...], *, blend: bool = False
-) -> pl.DataFrame:
-    """Check horizon offsets, origin schedule and publication times."""
-    engine = _library("polars")
+@dataclasses.dataclass(frozen=True)
+class _Cohort:
+    """The models, series, leads and origins that evidence may refer to."""
+
+    models: abc.Collection[str]
+    ids: set[str]
+    leads: abc.Collection[int]
+    cutoff: int
+    earliest: int
+    width: int
+    step: int
+    freq: str
+    stride: int
+
+    def _elapsed(self, start: int, end: int) -> int | None:
+        return _polars_calendar.elapsed(start, end, self.freq, self.stride)
+
+    def _scheduled(self, issue: int, age: int | None) -> bool:
+        """Require an origin whose last target precedes the cutoff."""
+        return (
+            issue >= self.earliest
+            and age is not None
+            and age >= self.width
+            and not (age - self.width) % self.step
+        )
+
+    def accepts(self, key: tuple, times: tuple, error: object) -> bool:
+        """Check the identity, dates and size of one absolute error."""
+        name, series, lead = key
+        issue, target, release = times
+        if not all(_integer(n) for n in (lead, *times)):
+            return False
+        age = self._elapsed(issue, self.cutoff)
+        return (
+            name in self.models
+            and series in self.ids
+            and lead in self.leads
+            and self._scheduled(issue, age)
+            and self._elapsed(issue, target) == lead - 1
+            and target <= release < self.cutoff
+            and isinstance(error, float)
+            and 0 <= error < math.inf
+        )
+
+
+def _earliest(cutoff: int, span: int, freq: str, stride: int) -> int:
+    """Date the first origin a number of periods before the cutoff."""
+    calendar = _polars_calendar.parse(freq)
+    if calendar is None:
+        return cutoff - stride * span
+    return calendar.shift(cutoff, -span)
+
+
+def _cohort(
+    schedule: tuple[int, int, int],
+    models: tuple[PolarsFitted, ...],
+    blend: bool,
+) -> _Cohort:
+    """Place the saved windows on the calendar of the fitted models."""
+    cutoff, windows, step = schedule
     first = models[0]
-    cutoff, windows, step = (settings[k] for k in ("cutoff", "windows", "step"))
-    raw = settings["errors"]
-    names = (
-        (*_NAMES, "signed_error") if settings["version"] == _SIGNED else _NAMES
+    width, freq, leads = (
+        first._plan.horizon,
+        first._plan.freq,
+        first._plan.leads,
     )
-    _fields(raw, " ".join(names))
-    if not all(_integer(n) for n in (cutoff, windows, step)):
-        raise ValueError("Expected integer calibration schedule")
-    width = first._plan.horizon
     origin = first._state.instant
-    stride = origin - first._state.history["ds"].cast(engine.Int64).max()
-    freq = first._plan.freq
-    span = width + step * (windows - 1)
-    schedule = _polars_calendar.parse(freq)
-    earliest = (
-        cutoff - stride * span
-        if schedule is None
-        else schedule.shift(cutoff, -span)
-    )
+    history = first._state.history["ds"].cast(_library("polars").Int64)
+    stride = origin - history.max()
+    earliest = _earliest(cutoff, width + step * (windows - 1), freq, stride)
     if (
         windows < 1
         or step < (1 if blend else width)
@@ -116,43 +163,58 @@ def _evidence(
         or earliest <= -(2**63)
     ):
         raise ValueError("Invalid calibration schedule")
-    if len({len(_sequence(raw[name])) for name in names}) != 1:
-        raise ValueError("Unequal calibration column lengths")
-    ids = {
-        key for model in models for key in model._state.features["unique_id"]
-    }
-    allowed_models = ("blend",) if blend else first.estimators
-    leads = first._plan.leads
-    allowed = leads if isinstance(leads, range) else set(leads)
+    ids = set().union(*(model._state.features["unique_id"] for model in models))
+    return _Cohort(
+        ("blend",) if blend else first.estimators,
+        ids,
+        leads if isinstance(leads, range) else set(leads),
+        cutoff,
+        earliest,
+        width,
+        step,
+        freq,
+        stride,
+    )
+
+
+def _check_rows(raw: dict, cohort: _Cohort, window: int | None) -> None:
+    """Accept each issue once and no more issues than the window retains."""
     seen = set()
     counts = {}
-    window = settings["window"]
-    for name, series, lead, issue, target, release, error in zip(
-        *(raw[key] for key in _NAMES)
+    for *key, issue, target, release, error in zip(
+        *(raw[name] for name in _NAMES)
     ):
-        key = (name, series, lead)
-        if not all(_integer(n) for n in (lead, issue, target, release)):
-            raise ValueError("Invalid calibration evidence")
-        age = _polars_calendar.elapsed(issue, cutoff, freq, stride)
-        if (
-            name not in allowed_models
-            or series not in ids
-            or lead not in allowed
-            or issue < earliest
-            or age is None
-            or age < width
-            or (age - width) % step
-            or _polars_calendar.elapsed(issue, target, freq, stride) != lead - 1
-            or not target <= release < cutoff
-            or not isinstance(error, float)
-            or not math.isfinite(error)
-            or error < 0
-        ):
+        key = tuple(key)
+        if not cohort.accepts(key, (issue, target, release), error):
             raise ValueError("Invalid calibration evidence")
         counts[key] = counts.get(key, 0) + 1
         if (key, issue) in seen or (window and counts[key] > window):
             raise ValueError("Duplicate or excess calibration evidence")
         seen.add((key, issue))
+
+
+def _check_signs(raw: dict) -> None:
+    for signed, absolute in zip(raw["signed_error"], raw["absolute_error"]):
+        if not isinstance(signed, float) or abs(signed) != absolute:
+            raise ValueError("Invalid signed calibration evidence")
+
+
+def _evidence(
+    settings: dict, models: tuple[PolarsFitted, ...], *, blend: bool = False
+) -> pl.DataFrame:
+    """Check horizon offsets, origin schedule and publication times."""
+    engine = _library("polars")
+    schedule = tuple(settings[k] for k in ("cutoff", "windows", "step"))
+    raw = settings["errors"]
+    signed = settings["version"] == _SIGNED
+    names = (*_NAMES, "signed_error") if signed else _NAMES
+    _fields(raw, " ".join(names))
+    if not all(_integer(n) for n in schedule):
+        raise ValueError("Expected integer calibration schedule")
+    cohort = _cohort(schedule, models, blend)
+    if len({len(_sequence(raw[name])) for name in names}) != 1:
+        raise ValueError("Unequal calibration column lengths")
+    _check_rows(raw, cohort, settings["window"])
     schema = {
         "model": engine.String,
         "unique_id": engine.String,
@@ -160,14 +222,13 @@ def _evidence(
         **dict.fromkeys(_TIMES, engine.Int64),
         "absolute_error": engine.Float64,
     }
-    if "signed_error" in names:
-        for signed, absolute in zip(raw["signed_error"], raw["absolute_error"]):
-            if not isinstance(signed, float) or abs(signed) != absolute:
-                raise ValueError("Invalid signed calibration evidence")
+    if signed:
+        _check_signs(raw)
         schema["signed_error"] = engine.Float64
+    times = models[0]._state.grid.schema["origin"]
     return engine.DataFrame(
         {k: raw[k] for k in names}, schema=schema
-    ).with_columns(engine.col(*_TIMES).cast(first._state.grid.schema["origin"]))
+    ).with_columns(engine.col(*_TIMES).cast(times))
 
 
 def _restore(block: bytes, payload: bytes) -> CalibratedPolars:

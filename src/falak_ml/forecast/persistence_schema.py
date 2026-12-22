@@ -13,6 +13,7 @@ from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _input_scales_io as input_scales_io
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _sklearn_archive
+from falak_ml.forecast import columnar_spec
 from falak_ml.forecast import pooled_features
 from falak_ml.forecast._archive_layout import Layout
 from falak_ml.forecast.fitted import FittedRegression, _training_leads
@@ -32,6 +33,29 @@ _OPTIONAL = {"compact", "scaled_inputs"}
 _MAX_LEAD = 1_000_000
 
 
+def _statistics(config: columnar_spec.Features) -> dict:
+    """Separates named statistics, unless they are the default, and levels."""
+    names = tuple(key for key in config.fixed if not key.startswith("q"))
+    levels = [float(k[1:]) for k in config.fixed if k.startswith("q")]
+    defaults = names == ("mean", "std") and config.prefix in ((), ("mean",))
+    return dict(
+        statistics=None if defaults else names, quantiles=levels or None
+    )
+
+
+def _lag_description(config: columnar_spec.Features) -> dict:
+    """Stores the public options behind one set of pooled lag features."""
+    return dict(
+        lags=config.lags,
+        rolling=[w.length for w in config.windows if w.period == 1],
+        seasonal=[(w.period, w.length) for w in config.windows if w.period > 1],
+        expanding=bool(config.prefix),
+        ewm=config.ewm,
+        **_statistics(config),
+        offset=config.offset,
+    )
+
+
 def _description(model: _Regression) -> dict:
     """Stores arguments to validated constructors, never Python callables."""
     common = dict(
@@ -42,32 +66,18 @@ def _description(model: _Regression) -> dict:
     if model.training_budget is not None:
         common["training_budget"] = dataclasses.asdict(model.training_budget)
     spec = model.spec
-    if not isinstance(spec, pooled_features.Features):
-        if spec.transforms:
-            raise ValueError("Cannot save custom callable transforms")
+    if isinstance(spec, pooled_features.Features):
         return dict(
-            common,
-            kind="regression",
-            lags=spec.lags,
-            windows=spec.windows,
-            ewm=spec.ewm,
+            common, kind="lag_regression", **_lag_description(spec.config)
         )
-
-    config = spec.config
-    stats = tuple(key for key in config.fixed if not key.startswith("q"))
-    levels = [float(k[1:]) for k in config.fixed if k.startswith("q")]
-    defaults = stats == ("mean", "std") and config.prefix in ((), ("mean",))
+    if spec.transforms:
+        raise ValueError("Cannot save custom callable transforms")
     return dict(
         common,
-        kind="lag_regression",
-        lags=config.lags,
-        rolling=[w.length for w in config.windows if w.period == 1],
-        seasonal=[(w.period, w.length) for w in config.windows if w.period > 1],
-        expanding=bool(config.prefix),
-        ewm=config.ewm,
-        statistics=None if defaults else stats,
-        quantiles=levels or None,
-        offset=config.offset,
+        kind="regression",
+        lags=spec.lags,
+        windows=spec.windows,
+        ewm=spec.ewm,
     )
 
 

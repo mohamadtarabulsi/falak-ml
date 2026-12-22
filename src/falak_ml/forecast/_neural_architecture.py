@@ -48,65 +48,77 @@ def _widths(values):
     return _validation.positive(values, "layer_widths")
 
 
-def block_counts(
-    architecture, context, stacks, blocks, degree, harmonics, widths, rates
-):
-    """Checks residual block counts, Fourier limits and trend basis degree."""
-    if architecture == "tsmixer":
-        if any(v is not None for v in (stacks, degree, harmonics, widths)):
-            raise ValueError(
-                "TSMixer accepts num_blocks only among N-BEATS settings"
-            )
-        return None, _depth(blocks, "num_blocks"), None, None, None
-    if architecture == "nhits":
-        if any(v is not None for v in (stacks, blocks, degree, harmonics)):
-            raise ValueError("N-HiTS uses schedules instead of N-BEATS options")
-        widths = _widths(widths)
-        count = _neural_multirate.count_blocks(*rates[:2])
-        if isinstance(widths, tuple) and len(widths) != count:
-            raise ValueError("layer_widths requires one width per N-HiTS block")
-        return None, None, None, None, widths
-    if architecture not in ("nbeats", "nbeats_interpretable"):
-        if any(
-            v is not None for v in (stacks, blocks, degree, harmonics, widths)
+def _unset(values, message):
+    """Rejects options that another architecture owns."""
+    if any(value is not None for value in values):
+        raise ValueError(message)
+
+
+def _basis(context, stacks, degree, harmonics):
+    """Checks the two fixed stacks of interpretable N-BEATS."""
+    if stacks not in (None, 2):
+        raise ValueError("Interpretable N-BEATS uses two stacks")
+    if degree is not None:
+        if (
+            isinstance(degree, bool)
+            or not isinstance(degree, numbers.Integral)
+            or not 0 <= degree <= 16
         ):
             raise ValueError(
-                "N-BEATS options require nbeats or nbeats_interpretable"
+                "trend_polynomial_degree must be an integer from 0 to 16"
             )
-        return (None,) * 5
+        degree = int(degree)
+    harmonics = _validation.optional(harmonics, "num_harmonics")
+    if harmonics is not None and harmonics > context // 2:
+        raise ValueError("num_harmonics cannot exceed half the context")
+    return degree, harmonics
+
+
+def _beats_counts(
+    architecture, context, stacks, blocks, degree, harmonics, widths
+):
+    """Checks both N-BEATS variants, which size their stacks differently."""
     widths = _widths(widths)
     count = len(widths) if isinstance(widths, tuple) else None
-    if stacks is not None:
-        stacks = _validation.positive(stacks, "num_stacks")
-    if blocks is not None:
-        blocks = _validation.positive(blocks, "num_blocks")
+    stacks = _validation.optional(stacks, "num_stacks")
+    blocks = _validation.optional(blocks, "num_blocks")
     if architecture == "nbeats":
-        if degree is not None or harmonics is not None:
-            raise ValueError("Basis controls require nbeats_interpretable")
+        _unset(
+            (degree, harmonics), "Basis controls require nbeats_interpretable"
+        )
         size = stacks or count or 3
     else:
-        if stacks not in (None, 2):
-            raise ValueError("Interpretable N-BEATS uses two stacks")
+        degree, harmonics = _basis(context, stacks, degree, harmonics)
         size = 2
-        if degree is not None:
-            if (
-                isinstance(degree, bool)
-                or not isinstance(degree, numbers.Integral)
-                or not 0 <= degree <= 16
-            ):
-                raise ValueError(
-                    "trend_polynomial_degree must be an integer from 0 to 16"
-                )
-            degree = int(degree)
-        if harmonics is not None:
-            harmonics = _validation.positive(harmonics, "num_harmonics")
-            if harmonics > context // 2:
-                raise ValueError("num_harmonics cannot exceed half the context")
     if count and count != size:
         raise ValueError("layer_widths must specify one width per stack")
     if (blocks or 1) * size > 64:
         raise ValueError("N-BEATS supports up to 64 blocks")
     return stacks, blocks, degree, harmonics, widths
+
+
+def block_counts(
+    architecture, context, stacks, blocks, degree, harmonics, widths, rates
+):
+    """Checks residual block counts, Fourier limits and trend basis degree."""
+    options = (stacks, blocks, degree, harmonics, widths)
+    if architecture in ("nbeats", "nbeats_interpretable"):
+        return _beats_counts(architecture, context, *options)
+    if architecture == "tsmixer":
+        _unset(
+            (stacks, degree, harmonics, widths),
+            "TSMixer accepts num_blocks only among N-BEATS settings",
+        )
+        return None, _depth(blocks, "num_blocks"), None, None, None
+    if architecture == "nhits":
+        _unset(options[:-1], "N-HiTS uses schedules instead of N-BEATS options")
+        widths = _widths(widths)
+        count = _neural_multirate.count_blocks(*rates[:2])
+        if isinstance(widths, tuple) and len(widths) != count:
+            raise ValueError("layer_widths requires one width per N-HiTS block")
+        return None, None, None, None, widths
+    _unset(options, "N-BEATS options require nbeats or nbeats_interpretable")
+    return (None,) * 5
 
 
 def depth(architecture, layers):
@@ -162,10 +174,8 @@ def temporal(architecture, context, kernel, base, layers):
                 raise ValueError("kernel_size cannot exceed max(25, context)")
         return kernel, None
     if architecture != "tcn":
-        if kernel is not None or base is not None:
-            raise ValueError(
-                "kernel_size needs dlinear or tcn, dilation_base needs tcn"
-            )
+        message = "kernel_size needs dlinear or tcn, dilation_base needs tcn"
+        _unset((kernel, base), message)
         return None, None
     if kernel is not None:
         kernel = _validation.positive(kernel, "kernel_size")
@@ -204,10 +214,11 @@ def fusion_settings(
     architecture, width, heads, embedding, full, layers
 ) -> tuple[int | None, int | None, bool | None, int | None]:
     """Checks the head count and any TFT-only settings."""
-    if architecture != "tft" and any(
-        value is not None for value in (embedding, full, layers)
-    ):
-        raise ValueError("Temporal fusion settings require architecture='tft'")
+    if architecture != "tft":
+        _unset(
+            (embedding, full, layers),
+            "Temporal fusion settings require architecture='tft'",
+        )
     if heads is not None:
         if architecture not in ("tft", "transformer", "patchtst"):
             raise ValueError(
@@ -218,16 +229,11 @@ def fusion_settings(
             raise ValueError(
                 "num_attention_heads must divide max(4, hidden_size)"
             )
-    if embedding is not None:
-        embedding = _validation.positive(embedding, "hidden_continuous_size")
+    embedding = _validation.optional(embedding, "hidden_continuous_size")
     if full is not None and not isinstance(full, bool):
         raise ValueError("full_attention must be a boolean")
-    if layers is not None:
-        layers = _validation.positive(layers, "lstm_layers")
-        # Constructing a stacked LSTM iterates over every layer on load.
-        if layers > 32:
-            raise ValueError("lstm_layers cannot exceed 32")
-    return heads, embedding, full, layers
+    # Constructing a stacked LSTM iterates over every layer on load.
+    return heads, embedding, full, _depth(layers, "lstm_layers")
 
 
 def patch_size(context: int, length: int | None) -> int:
@@ -236,10 +242,8 @@ def patch_size(context: int, length: int | None) -> int:
 
 
 def _depth(value, name):
-    if value is None:
-        return None
-    value = _validation.positive(value, name)
-    if value > 32:
+    value = _validation.optional(value, name)
+    if value is not None and value > 32:
         raise ValueError(f"{name} cannot exceed 32")
     return value
 
@@ -258,12 +262,12 @@ def transformer(architecture, context, encoders, decoders, width, length, step):
         )
     if decoders is not None and architecture not in ("transformer", "tide"):
         raise ValueError("num_decoder_layers requires transformer or tide")
-    if architecture != "patchtst" and (length is not None or step is not None):
-        raise ValueError("patch_length and patch_stride require patchtst")
+    if architecture != "patchtst":
+        message = "patch_length and patch_stride require patchtst"
+        _unset((length, step), message)
     encoders = _depth(encoders, "num_encoder_layers")
     decoders = _depth(decoders, "num_decoder_layers")
-    if width is not None:
-        width = _validation.positive(width, "dim_feedforward")
+    width = _validation.optional(width, "dim_feedforward")
     if length is not None:
         length = _validation.positive(length, "patch_length")
         if length > context:
@@ -277,22 +281,17 @@ def transformer(architecture, context, encoders, decoders, width, length, step):
 
 def dense(architecture, latent, hidden, features, before):
     """Checks TiDE and TSMixer decoder dimensions and normalization."""
-    if architecture != "tide" and (latent is not None or hidden is not None):
-        raise ValueError(
-            "decoder_output_dim and temporal_decoder_hidden require tide"
-        )
-    if architecture != "tsmixer" and (
-        features is not None or before is not None
-    ):
-        raise ValueError("ff_size and normalize_before require tsmixer")
+    if architecture != "tide":
+        message = "decoder_output_dim and temporal_decoder_hidden require tide"
+        _unset((latent, hidden), message)
+    if architecture != "tsmixer":
+        message = "ff_size and normalize_before require tsmixer"
+        _unset((features, before), message)
     if before is not None and not isinstance(before, bool):
         raise ValueError("normalize_before must be a boolean")
-    if latent is not None:
-        latent = _validation.positive(latent, "decoder_output_dim")
-    if hidden is not None:
-        hidden = _validation.positive(hidden, "temporal_decoder_hidden")
-    if features is not None:
-        features = _validation.positive(features, "ff_size")
+    latent = _validation.optional(latent, "decoder_output_dim")
+    hidden = _validation.optional(hidden, "temporal_decoder_hidden")
+    features = _validation.optional(features, "ff_size")
     return latent, hidden, features, before
 
 
@@ -324,6 +323,13 @@ def named(value, name, choices):
     return value.lower()
 
 
+def _head_widths(widths):
+    """Checks the hidden layers between a recurrent state and its forecast."""
+    if not isinstance(widths, (tuple, list)) or len(widths) > 32:
+        raise ValueError("hidden_fc_sizes requires 0 to 32 widths")
+    return tuple(_validation.positive(n, "hidden_fc_sizes") for n in widths)
+
+
 def recurrent(architecture, layers, rate, widths, activation, mask):
     """Validates interlayer regularization and direct decoder settings."""
     if rate and (architecture not in _RECURRENT or (layers or 1) < 2):
@@ -339,11 +345,7 @@ def recurrent(architecture, layers, rate, widths, activation, mask):
             "activation requires gru, lstm, rnn, transformer or patchtst"
         )
     if widths is not None:
-        if not isinstance(widths, (tuple, list)) or len(widths) > 32:
-            raise ValueError("hidden_fc_sizes requires 0 to 32 widths")
-        widths = tuple(
-            _validation.positive(n, "hidden_fc_sizes") for n in widths
-        )
+        widths = _head_widths(widths)
         if not widths and (activation is not None or mask):
             raise ValueError(
                 "activation and dropout need a nonempty hidden_fc_sizes"

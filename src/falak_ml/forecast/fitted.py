@@ -26,7 +26,7 @@ from falak_ml.forecast._prepared_fit import (
 from falak_ml.forecast._fitted_model import FittedRegression
 from falak_ml.forecast.panel import _calendar
 from falak_ml.forecast.data import DataSource, read_data
-from falak_ml.forecast.regression import _Regression, regression
+from falak_ml.forecast.regression import _Regression
 from falak_ml.forecast.training_budget import TrainingBudget
 from falak_ml.forecast.transforms import _Transform
 
@@ -259,22 +259,13 @@ def preprocess_regression(
         ValueError: For invalid history, options or insufficient observations.
         TypeError: For an invalid model or feature name sequence.
     """
-    if model is None:
-        model = regression()
-    recipe = model if isinstance(model, _Transform) else None
-    if recipe is not None:
-        model = recipe.model
-    if not isinstance(model, _Regression):
-        raise TypeError("Expected a forecast.regression model")
+    model, recipe = _prepared_fit.unwrap(model)
     leads = _training_leads(horizon, model.strategy, output_chunk_shift)
     source = read_data(data)
     selected = ()
-    if recipe is not None and recipe.lags != () and len(leads) != leads[-1]:
+    if recipe is not None and recipe.lags != ():
         # Invert differences along complete paths before selecting dates.
-        if leads[-1] > len(source):
-            raise ValueError("Insufficient history to fit intermediate leads")
-        selected = tuple(leads)
-        leads = range(1, leads[-1] + 1)
+        leads, selected = _prepared_fit.complete_leads(leads, len(source))
     columns = _ragged.names(known)
     schema = _ragged.Schema(
         freq,

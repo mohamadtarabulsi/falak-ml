@@ -28,10 +28,7 @@ def split(steps: abc.Sequence[Any]) -> tuple[tuple[int, ...], Stages]:
         if isinstance(step, (int, np.integer)):
             orders.append(_validation.positive(step, "difference step"))
             blocks.append([])
-        elif all(
-            callable(getattr(step, name, None))
-            for name in ("fit", "transform", "inverse_transform", "get_params")
-        ):
+        elif _target_power.invertible(step):
             blocks[-1].append(step)
         else:
             raise ValueError(

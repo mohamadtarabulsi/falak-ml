@@ -134,6 +134,8 @@ def test_reuse_after_reload(tmp_path):
         {"prior_votes": [1]},
         {"counts": {}},
         {"first_origin": "not a date"},
+        {"first_origin": 20240301},
+        {"first_origin": "2024-03-15+00:00"},
         {"released_through": "2028-01-02"},
         {"windows": 0},
         {"extra": True},

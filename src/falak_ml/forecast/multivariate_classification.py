@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -18,6 +19,14 @@ _Classes = abc.Mapping[str, abc.Sequence[str | int]]
 _Lags = abc.Sequence[int] | _class_lags.LagMap
 _Releases = abc.Mapping[str, str] | None
 _KEYS = {"ds", "unique_id", "available_at", "known_at"}
+_ROLES = (
+    "known",
+    "past",
+    "static",
+    "categorical",
+    "categorical_known",
+    "categorical_past",
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -114,6 +123,35 @@ def _clocks(
     frame["available_at"] = latest
 
 
+def _valid_target(name: Any, frame: pd.DataFrame) -> bool:
+    return (
+        isinstance(name, str)
+        and bool(name)
+        and name.isprintable()
+        and name.strip() == name
+        and name in frame
+        and name not in _KEYS
+    )
+
+
+def _separate(names: abc.Iterable, frame: pd.DataFrame, reserved: set) -> bool:
+    """Find every name among the columns that have no other role."""
+    return all(
+        isinstance(name, str) and name in frame and name not in reserved
+        for name in names
+    )
+
+
+def _features(options: dict) -> list:
+    """List the columns that the options turn into model inputs or weights."""
+    names = [
+        name for role in _ROLES for name in _ragged.names(options.get(role, ()))
+    ]
+    if options.get("sample_weight") is not None:
+        names.append(options["sample_weight"])
+    return names
+
+
 def _validate(
     frame: pd.DataFrame, classes: _Classes, releases: _Releases, options: dict
 ) -> tuple[str, ...]:
@@ -121,15 +159,7 @@ def _validate(
     if (
         not isinstance(classes, abc.Mapping)
         or len(classes) < 2
-        or not all(
-            isinstance(name, str)
-            and name
-            and name.isprintable()
-            and name.strip() == name
-            and name in frame
-            and name not in _KEYS
-            for name in classes
-        )
+        or not all(_valid_target(name, frame) for name in classes)
         or "ds" not in frame
         or "y" in frame
         and "y" not in classes
@@ -140,31 +170,11 @@ def _validate(
         if (
             not isinstance(releases, abc.Mapping)
             or set(releases) != set(classes)
-            or not all(
-                isinstance(name, str) and name in frame and name not in reserved
-                for name in releases.values()
-            )
+            or not _separate(releases.values(), frame, reserved)
         ):
             raise ValueError("Map each target to a release column in releases")
         reserved.update(releases.values())
-    features = [
-        name
-        for role in (
-            "known",
-            "past",
-            "static",
-            "categorical",
-            "categorical_known",
-            "categorical_past",
-        )
-        for name in _ragged.names(options.get(role, ()))
-    ]
-    if options.get("sample_weight") is not None:
-        features.append(options["sample_weight"])
-    if not all(
-        isinstance(name, str) and name in frame and name not in reserved
-        for name in features
-    ):
+    if not _separate(_features(options), frame, reserved):
         raise ValueError(
             "Supply feature columns distinct from all targets and clocks"
         )

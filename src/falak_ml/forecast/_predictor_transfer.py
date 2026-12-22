@@ -115,15 +115,14 @@ def refit(
     }
 
 
-def _tested(fit: fitting.Fit, active: set) -> set:
-    """Returns the series that the validation should cover."""
-    reserved = fit.first._reserved
-    original = set(fit.validation["unique_id"])
-    if fit.validation.empty:
-        if fit.calibration is not None:
-            original = set(fit.calibration["unique_id"])
-        elif not reserved:
-            original = active
+def _original(
+    fit: fitting.Fit, active: set[str], reserved: frozenset[str]
+) -> set[str]:
+    """Finds the series whose forecasts selected or calibrated the models."""
+    evidence = fit.calibration if fit.validation.empty else fit.validation
+    if evidence is None:
+        return set() if reserved else active
+    original = set(evidence["unique_id"])
     if fit.ended is not None and not reserved:
         original -= set(fit.ended["unique_id"])
     if not reserved and _short_gaps.FILLED in fit.history:
@@ -133,21 +132,45 @@ def _tested(fit: fitting.Fit, active: set) -> set:
     return original
 
 
-def check(fit: fitting.Fit, freq: str, horizon: int) -> None:
-    """Validates the separation between source evidence and live data."""
-    reserved = fit.first._reserved
-    active = set(fit.history["unique_id"])
-    original = _tested(fit, active)
-    source = fit.calibration_history
+def _check_settings(fit: fitting.Fit, reserved: frozenset[str]) -> None:
     if not isinstance(fit.use_source_calibration, bool) or (
-        fit.use_source_calibration and source is None
+        fit.use_source_calibration and fit.calibration_history is None
     ):
         raise ValueError("Invalid transfer calibration setting")
     if any(member._reserved != reserved for member in fit.members.values()):
         raise ValueError("Inconsistent transfer history across members")
+
+
+def _check_source(fit: fitting.Fit, original: set[str], freq: str) -> None:
+    """Matches the retained source history with its calibration errors."""
+    source = fit.calibration_history
+    if (fit.calibration is None) != (source is None):
+        raise ValueError("Inconsistent transfer calibration history")
+    if source is None:
+        return
+    if (
+        list(source.columns) != list(_targets(fit.history).columns)
+        or set(source["unique_id"]) != original
+        or source["ds"].min() != fit.calibration["ds"].min()
+        or source["ds"].max() != fit.calibration["ds"].max()
+    ):
+        raise ValueError("Unexpected transfer calibration history")
+    _ragged.Schema(freq, (), (), (), ()).history(source)
+
+
+def check(fit: fitting.Fit, freq: str, horizon: int) -> None:
+    """Validates the separation between source evidence and live data."""
+    reserved = fit.first._reserved
+    active = set(fit.history["unique_id"])
+    original = _original(fit, active, reserved)
+    _check_settings(fit, reserved)
     if not reserved:
         grown = fit.short is not None and original <= active
-        if source is not None or active != original and not grown:
+        if (
+            fit.calibration_history is not None
+            or active != original
+            and not grown
+        ):
             raise ValueError("Unexpected transfer history")
         return
     if not reserved.isdisjoint(active):
@@ -156,17 +179,7 @@ def check(fit: fitting.Fit, freq: str, horizon: int) -> None:
         _check_target(fit, freq, horizon)
     elif not original <= reserved:
         raise ValueError("Inconsistent transfer IDs")
-    if (fit.calibration is None) != (source is None):
-        raise ValueError("Inconsistent transfer calibration history")
-    if source is not None:
-        if (
-            list(source.columns) != list(_targets(fit.history).columns)
-            or set(source["unique_id"]) != original
-            or source["ds"].min() != fit.calibration["ds"].min()
-            or source["ds"].max() != fit.calibration["ds"].max()
-        ):
-            raise ValueError("Unexpected transfer calibration history")
-        _ragged.Schema(freq, (), (), (), ()).history(source)
+    _check_source(fit, original, freq)
 
 
 def _check_target(fit: fitting.Fit, freq: str, horizon: int) -> None:

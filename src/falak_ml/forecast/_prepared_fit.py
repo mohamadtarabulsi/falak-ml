@@ -14,7 +14,12 @@ from falak_ml.forecast import _pooled
 from falak_ml.forecast import _recursive_fitted
 from falak_ml.forecast import _validation
 from falak_ml.forecast import polars_options
-from falak_ml.forecast.regression import _checked, _Regression
+from falak_ml.forecast.regression import (
+    _checked,
+    _Regression,
+    regression,
+)
+from falak_ml.forecast.transforms import _Transform
 
 if TYPE_CHECKING:
     from falak_ml.forecast.fitted import PreparedRegression
@@ -61,6 +66,29 @@ def training_leads(
         return leads
     start = int(output_chunk_shift) + 1
     return range(start, start + _validation.positive(horizon, "horizon"))
+
+
+def unwrap(model: Any) -> tuple[_Regression, _Transform | None]:
+    """Separate a regression from the target transform around it."""
+    recipe = model if isinstance(model, _Transform) else None
+    if recipe is not None:
+        model = recipe.model
+    elif model is None:
+        model = regression()
+    if not isinstance(model, _Regression):
+        raise TypeError("Expected a forecast.regression model")
+    return model, recipe
+
+
+def complete_leads(
+    leads: abc.Sequence[int], size: int
+) -> tuple[abc.Sequence[int], tuple[int, ...]]:
+    """Fill in the path to the last lead and note which dates to return."""
+    if len(leads) == leads[-1]:
+        return leads, ()
+    if leads[-1] > size:
+        raise ValueError("Insufficient history to fit intermediate leads")
+    return range(1, leads[-1] + 1), tuple(leads)
 
 
 @dataclasses.dataclass

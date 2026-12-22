@@ -319,3 +319,23 @@ def alpha(value: float) -> float:
     ):
         raise ValueError("Each ewm alpha must lie in (0, 1].")
     return float(value)
+
+
+def recipe(
+    lags: abc.Sequence[int],
+    windows: abc.Sequence[int],
+    ewm: abc.Sequence[float],
+    transforms: abc.Mapping[int, Transform] | None,
+) -> Features:
+    """Collects the requested target features and rejects an empty set."""
+    spec = Features(
+        tuple(map(length, lags)),
+        tuple(map(length, windows)),
+        tuple(map(alpha, ewm)),
+        tuple((length(w), fn) for w, fn in (transforms or {}).items()),
+    )
+    if not any((spec.lags, spec.windows, spec.ewm, spec.transforms)):
+        raise ValueError("Choose at least one target history feature.")
+    if not all(callable(fn) for _, fn in spec.transforms):
+        raise TypeError("Each transform must be callable.")
+    return spec

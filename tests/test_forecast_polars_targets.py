@@ -3,7 +3,7 @@
 
 import numpy as np
 import pytest
-from sklearn import base, linear_model
+from sklearn import base, linear_model, preprocessing
 
 from falak_ml.forecast.polars_run import fit_polars, polars_run
 
@@ -246,6 +246,16 @@ def test_unknown_anchor():
         {"differences": "bogus"},
         {"differences": 23},
         {"differences": [4, 4], "max_history": 8},
+        {"differences": np.ones((1, 1), dtype=int)},
+        {"log1p": True, "boxcox": True},
+        {"freeze_scale": True},
+        {"freeze_scale": 1, "scale": True},
+        {"global_transformer": object()},
+        {
+            "global_transformer": preprocessing.StandardScaler(),
+            "scale": True,
+        },
+        {"target_transforms": ["log1p"], "log1p": True},
     ],
 )
 def test_invalid_transforms(options):

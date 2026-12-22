@@ -56,6 +56,65 @@ class Schedule:
             raise ValueError("Expected device 'cpu' or 'cuda'.")
 
 
+def _context(
+    head: _refine_heads.Head,
+    window: _regression_features.Panel,
+    schedule: Schedule,
+    eligible: np.ndarray | None,
+    validation: _checkpoint_validation.Selection | None,
+) -> tuple[int, int, tuple[np.ndarray, ...] | None]:
+    """Returns the input length, training periods and usable windows."""
+    periods = window.targets.shape[1]
+    if validation is not None:
+        periods = validation.cuts[0]
+        eligible = validation.training_mask(eligible, window.horizon)
+    length = min(schedule.context_length, periods - window.horizon)
+    choices = None
+    if eligible is not None:
+        # Every series needs at least one valid window at this length.
+        last = periods - window.horizon - eligible[:, ::-1].argmax(axis=1)
+        length = min(length, int(last.min()))
+        choices = np.nonzero(eligible[:, length:])
+    if length < head.minimum:
+        raise ValueError(
+            f"Need {head.minimum} context steps plus the forecast horizon."
+        )
+    return length, periods, choices
+
+
+def _views(
+    torch: Any, window: _regression_features.Panel, width: int, joint: bool
+) -> Any:
+    """Returns every training window as a view of one float32 tensor."""
+    # Keep target and covariate channels in the same view. A single
+    # gather selects the same series and dates for every input channel.
+    channels = window.targets[..., None]
+    if window.known.shape[2]:
+        values = window.known[:, : window.targets.shape[1]]
+        if np.any(np.abs(values) > np.finfo(np.float32).max):
+            raise ValueError("The known features exceed the float32 range.")
+        channels = np.concatenate((channels, values), axis=-1)
+    tensor = torch.from_numpy(channels.astype(np.float32, order="C"))
+    batches = tensor.unfold(1, width, 1)
+    return batches.transpose(0, 1).unsqueeze(0) if joint else batches
+
+
+def _sample(
+    rng: np.random.Generator,
+    schedule: Schedule,
+    choices: tuple[np.ndarray, ...] | None,
+    series: int,
+    windows: int,
+) -> tuple[Any, np.ndarray]:
+    """Draws the series and the first dates of one batch."""
+    size = schedule.batch_size
+    if choices is not None:
+        index = rng.integers(len(choices[0]), size=size)
+        return choices[0][index], choices[1][index]
+    rows = 0 if schedule.joint else rng.integers(series, size=size)
+    return rows, rng.integers(windows, size=size)
+
+
 def optimize(
     head: _refine_heads.Head,
     window: _regression_features.Panel,
@@ -68,35 +127,11 @@ def optimize(
     rng = np.random.default_rng(schedule.seed)
     if np.any(np.abs(window.targets) > np.finfo(np.float32).max):
         raise ValueError("The targets exceed the float32 range.")
-    series, periods = window.targets.shape
-    train_periods = periods
-    if validation is not None:
-        train_periods = validation.cuts[0]
-        eligible = validation.training_mask(eligible, window.horizon)
-    length = min(schedule.context_length, train_periods - window.horizon)
-    choices = None
-    if eligible is not None:
-        # Every series needs at least one valid window at this length.
-        last = train_periods - window.horizon - eligible[:, ::-1].argmax(axis=1)
-        length = min(length, int(last.min()))
-        choices = np.nonzero(eligible[:, length:])
-    if length < head.minimum:
-        raise ValueError(
-            f"Need {head.minimum} context steps plus the forecast horizon."
-        )
+    length, periods, choices = _context(
+        head, window, schedule, eligible, validation
+    )
     width = length + window.horizon
-    # Keep target and covariate channels in the same view. A single
-    # gather selects the same series and dates for every input channel.
-    channels = window.targets[..., None]
-    if window.known.shape[2]:
-        values = window.known[:, :periods]
-        if np.any(np.abs(values) > np.finfo(np.float32).max):
-            raise ValueError("The known features exceed the float32 range.")
-        channels = np.concatenate((channels, values), axis=-1)
-    tensor = torch.from_numpy(channels.astype(np.float32, order="C"))
-    batches = tensor.unfold(1, width, 1)
-    if schedule.joint:
-        batches = batches.transpose(0, 1).unsqueeze(0)
+    batches = _views(torch, window, width, schedule.joint)
     merge = None
     if schedule.lora_rank is not None:
         head, merge = _refine_lora.attach(
@@ -125,18 +160,9 @@ def optimize(
     evaluate()
     losses = []
     for _ in range(schedule.steps):
-        if choices is not None:
-            index = rng.integers(len(choices[0]), size=schedule.batch_size)
-            rows, starts = choices[0][index], choices[1][index]
-        else:
-            rows = (
-                0
-                if schedule.joint
-                else rng.integers(series, size=schedule.batch_size)
-            )
-            starts = rng.integers(
-                train_periods - width + 1, size=schedule.batch_size
-            )
+        rows, starts = _sample(
+            rng, schedule, choices, len(window.targets), periods - width + 1
+        )
         batch = batches[rows, starts].to(schedule.device)
         optimizer.zero_grad(set_to_none=True)
         value = loss(batch)

@@ -62,6 +62,33 @@ def _latest(
     return versions[["unique_id", "published_at"]].join(states)
 
 
+def _check_match(match: str, lags: tuple[int, ...]) -> None:
+    """Allows earlier periods only when each row uses the newest one."""
+    if match not in ("latest", "date") or (match == "date" and lags != (0,)):
+        raise ValueError('Use match="latest", or match="date" without lags')
+    if (
+        not lags
+        or len(set(lags)) < len(lags)
+        or not all(isinstance(lag, int) and lag >= 0 for lag in lags)
+    ):
+        raise ValueError("Expected distinct nonnegative lags")
+
+
+def _decisions(data: pd.DataFrame, horizon: int) -> pd.DataFrame:
+    """Dates the earliest forecast of each row, keeping its position."""
+    rows = pd.DataFrame({"ds": _timestamps(data["ds"])})
+    rows["unique_id"] = data.get("unique_id", pd.Series("", rows.index))
+    rows["unique_id"] = rows["unique_id"].astype(str)
+    rows = rows.reset_index(drop=True)
+    if rows.duplicated().any():
+        raise ValueError("Expected one row per series and date")
+    rows["decision"] = (
+        rows.sort_values("ds").groupby("unique_id")["ds"].shift(horizon - 1)
+    )
+    rows = rows.dropna(subset="decision").sort_values("decision")
+    return rows.reset_index()
+
+
 def join_published(
     data: pd.DataFrame,
     published: pd.DataFrame,
@@ -101,31 +128,15 @@ def join_published(
     """
     horizon = _validation.positive(horizon, "horizon")
     lags = tuple(lags)
-    if match not in ("latest", "date") or (match == "date" and lags != (0,)):
-        raise ValueError('Use match="latest", or match="date" without lags')
-    if (
-        not lags
-        or len(set(lags)) < len(lags)
-        or not all(isinstance(lag, int) and lag >= 0 for lag in lags)
-    ):
-        raise ValueError("Expected distinct nonnegative lags")
+    _check_match(match, lags)
     shared = "unique_id" not in published
     versions, names = _versions(published, shared)
     if not shared and "unique_id" not in data:
         raise ValueError("Published figures by unique_id need it in data too")
 
-    rows = pd.DataFrame({"ds": _timestamps(data["ds"])})
-    rows["unique_id"] = data.get("unique_id", pd.Series("", rows.index))
-    rows["unique_id"] = rows["unique_id"].astype(str)
-    rows = rows.reset_index(drop=True)
-    if rows.duplicated().any():
-        raise ValueError("Expected one row per series and date")
-    rows["decision"] = (
-        rows.sort_values("ds").groupby("unique_id")["ds"].shift(horizon - 1)
-    )
+    rows = _decisions(data, horizon)
     if shared:
         rows["unique_id"] = ""
-    rows = rows.dropna(subset="decision").sort_values("decision")
     result = data.copy()
     latest = []
     keys = ["unique_id"] + ["ds"] * (match == "date")
@@ -136,15 +147,18 @@ def join_published(
         else:
             states = states[[*_KEYS, name]]
         # A figure released at the decision itself is too late.
-        joined = pd.merge_asof(
-            rows.reset_index(),
-            states,
-            left_on="decision",
-            right_on="published_at",
-            by=keys,
-            allow_exact_matches=False,
-        ).set_index("index")
-        joined = joined.reindex(pd.RangeIndex(len(data)))
+        joined = (
+            pd.merge_asof(
+                rows,
+                states,
+                left_on="decision",
+                right_on="published_at",
+                by=keys,
+                allow_exact_matches=False,
+            )
+            .set_index("index")
+            .reindex(pd.RangeIndex(len(data)))
+        )
         for column in states.columns.difference(_KEYS, sort=False):
             if column in result:
                 raise ValueError(f"{column} is already in data")

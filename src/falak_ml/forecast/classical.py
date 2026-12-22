@@ -47,6 +47,29 @@ def _feature_name(name):
     return isinstance(name, str) and name.strip() and name not in _RESERVED
 
 
+def _check_term(name, settings):
+    """Checks the name and options of one regressor."""
+    if (
+        not _feature_name(name)
+        or not isinstance(settings, abc.Mapping)
+        or not set(settings) <= {"standardize", "prior_scale", "mode"}
+    ):
+        raise ValueError(f"Invalid Prophet regressor settings for {name!r}.")
+    standardize = settings.get("standardize", "auto")
+    if not isinstance(standardize, bool) and standardize != "auto":
+        raise ValueError("standardize must be a boolean or 'auto'.")
+    if settings.get("mode") not in (None, "additive", "multiplicative"):
+        raise ValueError("Unknown regressor mode.")
+    scale = settings.get("prior_scale")
+    if scale is not None and (
+        not isinstance(scale, numbers.Real)
+        or isinstance(scale, bool)
+        or not np.isfinite(scale)
+        or scale <= 0
+    ):
+        raise ValueError("Expected a finite, positive prior_scale.")
+
+
 def _terms(regressors, seasons):
     """Check names and options before passing user settings to the provider."""
     if regressors is None:
@@ -55,27 +78,7 @@ def _terms(regressors, seasons):
         raise ValueError("Expected a mapping of Prophet regressor settings.")
     terms = {}
     for name, settings in regressors.items():
-        if (
-            not _feature_name(name)
-            or not isinstance(settings, abc.Mapping)
-            or not set(settings) <= {"standardize", "prior_scale", "mode"}
-        ):
-            raise ValueError(
-                f"Invalid Prophet regressor settings for {name!r}."
-            )
-        standardize = settings.get("standardize", "auto")
-        if not isinstance(standardize, bool) and standardize != "auto":
-            raise ValueError("standardize must be a boolean or 'auto'.")
-        if settings.get("mode") not in (None, "additive", "multiplicative"):
-            raise ValueError("Unknown regressor mode.")
-        scale = settings.get("prior_scale")
-        if scale is not None and (
-            not isinstance(scale, numbers.Real)
-            or isinstance(scale, bool)
-            or not np.isfinite(scale)
-            or scale <= 0
-        ):
-            raise ValueError("Expected a finite, positive prior_scale.")
+        _check_term(name, settings)
         terms[name] = dict(settings)
     for season in seasons:
         condition = season.get("condition_name")
@@ -199,15 +202,8 @@ def prophet_samples(
     )
 
 
-def _prophet_pipeline(
-    country, seasonalities, regressors, seed, options, sampling
-):
-    """Validate shared options and prepare identical point and sample fits."""
-    seed = _validation.positive(seed, "seed")
-    if country is not None and (
-        not isinstance(country, str) or not country.strip()
-    ):
-        raise ValueError("country must be a nonempty holiday country code.")
+def _seasons(seasonalities):
+    """Copies the user's seasons after checking their required fields."""
     if (
         not isinstance(seasonalities, abc.Sequence)
         or isinstance(seasonalities, str)
@@ -218,8 +214,11 @@ def _prophet_pipeline(
         )
     ):
         raise ValueError("Expected named seasonalities.")
-    seasons = copy.deepcopy(tuple(seasonalities))
-    terms = _terms(regressors, seasons)
+    return copy.deepcopy(tuple(seasonalities))
+
+
+def _provider_settings(options, sampling):
+    """Copies the Prophet options and allows no hidden sampling."""
     settings = copy.deepcopy(options)
     for name in ("uncertainty_samples", "mcmc_samples"):
         if settings.get(name, 0) != 0:
@@ -227,36 +226,61 @@ def _prophet_pipeline(
         settings[name] = 0
     if sampling is not None:
         settings["uncertainty_samples"] = sampling.count
+    return settings
+
+
+def _known_columns(history, future, freq):
+    """Builds the panel and names its known columns."""
+    panel = features.make_panel(history, future, freq, calendar=False)
+    if history["ds"].dt.tz is not None:
+        raise ValueError("Prophet requires timezone-naive dates.")
+    if panel.targets.shape[1] < 2:
+        raise ValueError("Prophet needs at least two observations.")
+    columns = [name for name in future if name not in ("unique_id", "ds")]
+    if any(not isinstance(name, str) for name in columns):
+        raise ValueError("Prophet requires string regressor names.")
+    return panel, columns
+
+
+def _conditions(panel, columns, seasons, terms):
+    """Finds the columns that switch seasons on and checks their values."""
+    conditions = {
+        season["condition_name"]
+        for season in seasons
+        if season.get("condition_name") is not None
+    }
+    if missing := (conditions | terms.keys()).difference(columns):
+        raise ValueError(f"Missing known Prophet columns {sorted(missing)}.")
+    for name in conditions:
+        if not np.isin(panel.known[:, :, columns.index(name)], (0, 1)).all():
+            raise ValueError(f"Expected binary condition column {name!r}.")
+    return conditions
+
+
+def _check_growth(settings, columns):
+    logistic = settings.get("growth") == "logistic"
+    if logistic != ("cap" in columns) or ("floor" in columns and not logistic):
+        raise ValueError("Use cap and optional floor for logistic growth.")
+
+
+def _prophet_pipeline(
+    country, seasonalities, regressors, seed, options, sampling
+):
+    """Validate shared options and prepare identical point and sample fits."""
+    seed = _validation.positive(seed, "seed")
+    if country is not None and (
+        not isinstance(country, str) or not country.strip()
+    ):
+        raise ValueError("country must be a nonempty holiday country code.")
+    seasons = _seasons(seasonalities)
+    terms = _terms(regressors, seasons)
+    settings = _provider_settings(options, sampling)
 
     def forecast(history, future, *, freq, _report=False):
         """Fit on released observations and predict the full future grid."""
-        panel = features.make_panel(history, future, freq, calendar=False)
-        if history["ds"].dt.tz is not None:
-            raise ValueError("Prophet requires timezone-naive dates.")
-        if panel.targets.shape[1] < 2:
-            raise ValueError("Prophet needs at least two observations.")
-        columns = [name for name in future if name not in ("unique_id", "ds")]
-        if any(not isinstance(name, str) for name in columns):
-            raise ValueError("Prophet requires string regressor names.")
-        conditions = {
-            season["condition_name"]
-            for season in seasons
-            if season.get("condition_name") is not None
-        }
-        if missing := (conditions | terms.keys()).difference(columns):
-            raise ValueError(
-                f"Missing known Prophet columns {sorted(missing)}."
-            )
-        for name in conditions:
-            if not np.isin(
-                panel.known[:, :, columns.index(name)], (0, 1)
-            ).all():
-                raise ValueError(f"Expected binary condition column {name!r}.")
-        logistic = settings.get("growth") == "logistic"
-        if logistic != ("cap" in columns) or (
-            "floor" in columns and not logistic
-        ):
-            raise ValueError("Use cap and optional floor for logistic growth.")
+        panel, columns = _known_columns(history, future, freq)
+        conditions = _conditions(panel, columns, seasons, terms)
+        _check_growth(settings, columns)
         dates = pd.date_range(
             history["ds"].min(),
             periods=panel.known.shape[1],

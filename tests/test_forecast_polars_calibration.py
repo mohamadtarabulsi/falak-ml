@@ -215,25 +215,37 @@ def test_bad_archives(tmp_path):
     model = forecast.calibrate_polars(_rows(), freq=1, windows=4, horizon=2)
     model.save(path)
     raw, payload = polars_archive.read(path)
-    for field, value in (
-        ("version", "future"),
-        ("step", 1),
-        ("absolute_error", -0.5),
-        ("unique_id", "other"),
-        ("horizon", 0),
-        ("ds", 0),
-        ("available_at", 56),
-        ("duplicate", None),
+    schedule = "Invalid calibration schedule"
+    evidence = "Invalid calibration evidence"
+    for field, value, reason in (
+        ("version", "future", "version or level"),
+        ("step", 1, schedule),
+        ("step", 2.0, "Expected integer calibration schedule"),
+        ("windows", 0, schedule),
+        ("cutoff", 10**6, schedule),
+        ("absolute_error", -0.5, evidence),
+        ("absolute_error", 1, evidence),
+        ("unique_id", "other", evidence),
+        ("model", "blend", evidence),
+        ("horizon", 0, evidence),
+        ("horizon", True, evidence),
+        ("ds", 0, evidence),
+        ("origin", 0, evidence),
+        ("available_at", 56, evidence),
+        ("duplicate", None, "Duplicate or excess"),
+        ("shorter", None, "Unequal calibration column lengths"),
     ):
         data = json.loads(raw)
         settings = data["calibration"]
         if field == "duplicate":
             for values in settings["errors"].values():
                 values.append(values[0])
+        elif field == "shorter":
+            settings["errors"]["ds"].pop()
         elif field in settings:
             settings[field] = value
         else:
             settings["errors"][field][0] = value
         polars_archive.write(path, json.dumps(data).encode("ascii"), payload)
-        with pytest.raises(ValueError, match="Invalid calibrated Polars"):
+        with pytest.raises(ValueError, match=f"Polars archive: .*{reason}"):
             model.load(path)

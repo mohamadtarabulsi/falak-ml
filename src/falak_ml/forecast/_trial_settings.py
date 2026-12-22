@@ -8,7 +8,6 @@ import decimal
 import enum
 import functools
 import hashlib
-import inspect
 import math
 import numbers
 import pathlib
@@ -20,6 +19,13 @@ import pandas as pd
 from falak_ml import _fingerprint
 
 _DEPTH = 12
+_CALLABLES = (
+    functools.partial,
+    types.MethodType,
+    types.FunctionType,
+    types.BuiltinFunctionType,
+    np.ufunc,
+)
 
 
 def _name(value):
@@ -122,25 +128,21 @@ def _parts(value, seen):
     return {"type": _name(type(value)), "settings": _walk(fields, seen)}
 
 
-def _walk(value, seen):
-    """Converts nested settings to plain values that hash the same way."""
-    if value is None:
-        return None
-    plain = _scalar(value)
-    if plain is not None:
-        return plain
-    if id(value) in seen or len(seen) > _DEPTH:
-        return f"nested {_name(type(value))}"
-    seen = (*seen, id(value))
+def _items(value, seen):
+    """Lists the entries of a container, sorted where it has no order."""
     if isinstance(value, abc.Mapping):
         items = [
             [_walk(key, seen), _walk(item, seen)] for key, item in value.items()
         ]
         return sorted(items, key=repr)
-    if isinstance(value, (set, frozenset)):
-        return sorted((_walk(item, seen) for item in value), key=repr)
-    if isinstance(value, (list, tuple)):
-        return [_walk(item, seen) for item in value]
+    items = [_walk(item, seen) for item in value]
+    return (
+        items if isinstance(value, (list, tuple)) else sorted(items, key=repr)
+    )
+
+
+def _callable(value, seen):
+    """Names something to call, with any arguments it already holds."""
     if isinstance(value, functools.partial):
         return {
             "partial": _walk(value.func, seen),
@@ -151,8 +153,23 @@ def _walk(value, seen):
         return [_name(value), _walk(value.__self__, seen)]
     if isinstance(value, types.FunctionType):
         return _function(value, seen)
-    if inspect.isbuiltin(value) or isinstance(value, np.ufunc):
-        return _name(value)
+    return _name(value)
+
+
+def _walk(value, seen):
+    """Converts nested settings to plain values that hash the same way."""
+    if value is None:
+        return None
+    plain = _scalar(value)
+    if plain is not None:
+        return plain
+    if id(value) in seen or len(seen) > _DEPTH:
+        return f"nested {_name(type(value))}"
+    seen = (*seen, id(value))
+    if isinstance(value, (abc.Mapping, set, frozenset, list, tuple)):
+        return _items(value, seen)
+    if isinstance(value, _CALLABLES):
+        return _callable(value, seen)
     if isinstance(value, (pd.DataFrame, pd.Series, pd.Index)):
         return frame(value)
     if isinstance(value, np.ndarray):

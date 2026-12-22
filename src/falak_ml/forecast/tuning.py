@@ -3,10 +3,8 @@
 
 from collections import abc
 import dataclasses
-import importlib
 from typing import Any
 
-import numpy as np
 import pandas as pd
 from sklearn import model_selection
 
@@ -23,7 +21,6 @@ from falak_ml.forecast import _validation
 from falak_ml.forecast import baselines
 from falak_ml.forecast import direction as classification
 from falak_ml.forecast import panel
-from falak_ml.forecast._auto_search import FamilySearch
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast import runner
 
@@ -121,45 +118,24 @@ def _search(
     persistence=None,
 ) -> tuple[pd.DataFrame, dict[str, abc.Callable], _Parameters]:
     """Feeds one released validation score per trial to a seeded sampler."""
-    families = suggest.names if isinstance(suggest, FamilySearch) else (None,)
-    callbacks = portfolio and isinstance(suggest, abc.Mapping)
-    if callbacks:
-        families = tuple(suggest)
-    if trials < len(families):
-        raise ValueError("Provide at least one trial per model family.")
-    if isinstance(suggest, FamilySearch) and suggest.sampler == "random":
-        studies, incumbents = [], {}
-        rng = np.random.default_rng(seed)
-    else:
-        try:
-            optuna = importlib.import_module("optuna")
-        except ImportError as error:
-            raise ImportError(
-                "Install optuna or falak-ml[platform] to use suggest"
-            ) from error
-        studies, incumbents = _tuning_trials.create(
-            optuna, families, trials, seed, sampler_factory, persistence
-        )
-        rng = None
+    sampler = _tuning_trials.open_sampler(
+        suggest,
+        trials,
+        seed,
+        objective.keys,
+        portfolio=portfolio,
+        sampler_factory=sampler_factory,
+        on_trial=on_trial,
+        persistence=persistence,
+    )
     models = {}
     parameters = {}
     scores = []
-    keys = objective.keys
     budget.start()
     for index in range(1, trials + 1):
-        replay = None
-        if rng is None:
-            slot = (index - 1) % len(families)
-            family = None if callbacks else families[slot]
-            trial, replay = _tuning_trials.ask(
-                optuna, studies, incumbents, slot, family
-            )
-        else:
-            slot, trial = suggest.draw(index - 1, rng)
+        slot, trial, replay = sampler.draw(index - 1)
         name = f"trial-{index}"
-        propose = suggest[families[slot]] if callbacks else suggest
-        models[name] = propose(trial)
-        lineup = {name: models[name]}
+        lineup = {name: sampler.propose(slot, trial)}
         try:
             row = (
                 validate(lineup)
@@ -169,28 +145,18 @@ def _search(
         except errors.EstimatorFailure as error:
             if failures is None or replay is not None:
                 raise
-            del models[name]
             failures[name] = error.details
-            if studies and not replay:
-                _tuning_trials.finish(
-                    studies[slot], trial, None, on_trial, name, families[slot]
-                )
+            sampler.record(slot, trial, name)
             if budget.failed(len(scores), len(failures), trials):
                 break
             continue
         if replay is not None:
-            _tuning_study.confirm(replay, trial, row, keys)
-        elif studies:
-            _tuning_trials.finish(
-                studies[slot],
-                trial,
-                [float(row[key].item()) for key in keys],
-                on_trial,
-                name,
-                families[slot],
-            )
+            _tuning_study.confirm(replay, trial, row, objective.keys)
+        else:
+            sampler.record(slot, trial, name, row)
         if portfolio:
-            row = row.assign(family=families[slot])
+            row = row.assign(family=sampler.families[slot])
+        models.update(lineup)
         parameters[name] = trial.params.copy()
         scores.append(row)
         if budget.finished(row, trials, skipped=len(failures or {})):
@@ -198,9 +164,35 @@ def _search(
     if not scores:
         raise ValueError(f"No model completed validation. Failures {failures}")
     ranking = pd.concat(scores).sort_values(
-        keys, kind="stable", ignore_index=True
+        objective.keys, kind="stable", ignore_index=True
     )
     return ranking, models, parameters
+
+
+def _check_source(suggest: Any, models: Any, trials: int, seed: int) -> None:
+    """Take candidates from either a search or a mapping, never both."""
+    if suggest is None and (trials != 10 or seed != 0):
+        raise ValueError("trials and seed require suggest")
+    if suggest is not None and (models is not None or not callable(suggest)):
+        raise ValueError("Pass a callable suggest instead of models")
+
+
+def _check_loss(loss: Any, objective: _objective.Objective) -> None:
+    if not callable(loss):
+        raise ValueError("loss must be callable")
+    if objective != _objective.Objective():
+        raise ValueError(
+            "loss cannot be combined with metric, direction, "
+            "direction_penalty or horizon_weight"
+        )
+
+
+def _defaults(directional: bool) -> dict[str, abc.Callable]:
+    """Add a classifier when candidates are ranked by direction."""
+    models = baselines.defaults()
+    if directional:
+        models["classifier"] = classification.direction_model()
+    return models
 
 
 def tune(
@@ -293,20 +285,11 @@ def tune(
     step = horizon if step is None else _validation.positive(step, "step")
     trials = _validation.positive(trials, "trials")
     _tuning_trials.validate_seed(seed)
-    if suggest is None and (trials != 10 or seed != 0):
-        raise ValueError("trials and seed require suggest")
-    if suggest is not None and (models is not None or not callable(suggest)):
-        raise ValueError("Pass a callable suggest instead of models")
+    _check_source(suggest, models, trials, seed)
     _tuning_trials.validate(suggest, sampler_factory, on_trial)
     prepared = panel.prepare(data, freq=freq, known=known)
     if loss is not None:
-        if not callable(loss):
-            raise ValueError("loss must be callable")
-        if objective != _objective.Objective():
-            raise ValueError(
-                "loss cannot be combined with metric, direction, "
-                "direction_penalty or horizon_weight"
-            )
+        _check_loss(loss, objective)
         objective = _tuning_loss.FoldLoss(loss, prepared, horizon, max_history)
     budget = _budget.Budget(time_limit, patience, objective.keys)
     offset = horizon + (holdout - 1) * step
@@ -372,9 +355,7 @@ def tune(
         )
     else:
         if models is None:
-            models = baselines.defaults()
-            if objective.track:
-                models["classifier"] = classification.direction_model()
+            models = _defaults(objective.track)
         parameters = models.settings() if isinstance(models, _Grid) else {}
         models = _output.lineup(models)
         ranking = budget.evaluate(models, validate, failures=failures)

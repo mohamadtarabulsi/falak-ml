@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
-from falak_ml.forecast import tuning
+from falak_ml.forecast import _tuning_trials
 
 
 def _delayed_data():
@@ -44,7 +44,7 @@ def test_balanced_search_and_replay(sampler, monkeypatch):
             raise AssertionError(f"Unexpected plugin import {name}")
 
         monkeypatch.setattr(
-            tuning,
+            _tuning_trials,
             "importlib",
             type(
                 "NoPlugins", (), {"import_module": staticmethod(reject_import)}

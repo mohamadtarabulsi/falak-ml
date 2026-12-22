@@ -145,6 +145,14 @@ def test_malformed_record(tmp_path, text):
         experiments.read(path)
 
 
+def _sign(report, path):
+    """Write an edited record with a checksum that matches its contents."""
+    report.pop("sha256")
+    payload = json.dumps(report, sort_keys=True, separators=(",", ":"))
+    report["sha256"] = hashlib.sha256(payload.encode("ascii")).hexdigest()
+    path.write_text(json.dumps(report), encoding="utf-8")
+
+
 def test_replay_checks_beyond_checksum(tmp_path, data):
     """A consistent checksum cannot establish that the results reproduce."""
     _, original = experiments.run(tmp_path, data)
@@ -155,13 +163,58 @@ def test_replay_checks_beyond_checksum(tmp_path, data):
         ("predictions_sha256", "a" * 64, "predictions_sha256"),
     ):
         report = experiments.read(original)
-        del report["sha256"]
         report[field] = value
-        payload = json.dumps(report, sort_keys=True, separators=(",", ":"))
-        report["sha256"] = hashlib.sha256(payload.encode("ascii")).hexdigest()
-        changed.write_text(json.dumps(report), encoding="utf-8")
+        _sign(report, changed)
         with pytest.raises(ValueError, match=reason):
             experiments.verify(changed, data)
+
+
+@pytest.mark.parametrize(
+    "path, value, reason",
+    [
+        (["format"], 3, "format or configuration"),
+        (["format"], True, "format or configuration"),
+        (["metric"], "Mean absolute error", "format or configuration"),
+        (["config", "extra"], 1, "format or configuration"),
+        (["config", "features"], ["signal", "signal"], "configuration"),
+        (["config", "features"], ["signal", ""], "configuration"),
+        (["config", "features"], [], "configuration"),
+        (["config", "target"], "signal", "configuration"),
+        (["config", "target"], "", "configuration"),
+        (["config", "kind"], "boosted", "configuration"),
+        (["config", "train_days"], 0, "configuration"),
+        (["config", "test_days"], True, "configuration"),
+        (["config", "embargo_days"], -1, "configuration"),
+        (["config", "task"], "ranking", "Malformed"),
+        (["run_id"], 1, "summary"),
+        (["model"], {}, "summary"),
+        (["dataset", "sha256"], "A" * 64, "summary"),
+        (["predictions_sha256"], "0" * 63, "summary"),
+        (["reference_predictions_sha256"], None, "summary"),
+        (["folds"], [], "summary"),
+        (["folds", 0, "indices_sha256"], "", "summary"),
+        (["folds", 0, "purged_rows"], -1, "summary"),
+        (["folds", 0, "train_rows"], 0, "summary"),
+        (["folds", 0, "test_rows"], 8, "summary"),
+        (["folds", 1, "fold"], 0, "summary"),
+        (["dataset", "rows"], 56, "summary"),
+        (["score"], 1.5, "Invalid score"),
+        (["folds", 0, "reference_score"], -0.1, "Invalid reference_score"),
+        (["score"], 0.5, "Inconsistent pooled score"),
+    ],
+)
+def test_inconsistent_fields(tmp_path, data, path, value, reason):
+    """A signed record still has to agree with itself in every field."""
+    _, original = experiments.run(tmp_path, data)
+    report = experiments.read(original)
+    *parents, last = path
+    owner = report
+    for key in parents:
+        owner = owner[key]
+    owner[last] = value
+    _sign(report, tmp_path / "changed.json")
+    with pytest.raises(ValueError, match=reason):
+        experiments.read(tmp_path / "changed.json")
 
 
 def test_duplicate_json_key(tmp_path, data):

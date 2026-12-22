@@ -54,6 +54,23 @@ def box_cox(values: np.ndarray) -> tuple[np.ndarray, Power]:
     return result, power
 
 
+def check_scale(scale: object) -> None:
+    """Accepts a switch or the name of a location and spread rule."""
+    if not isinstance(scale, bool) and (
+        not isinstance(scale, str)
+        or scale not in {"standard", "robust", "minmax"}
+    ):
+        raise ValueError("Unknown scale")
+
+
+def invertible(step: object) -> bool:
+    """Reports whether a step can be cloned, fitted, applied and undone."""
+    return all(
+        callable(getattr(step, name, None))
+        for name in ("fit", "transform", "inverse_transform", "get_params")
+    )
+
+
 def column(transform, values: np.ndarray) -> np.ndarray:
     """Checks a transformer returns one real value per observation."""
     array = values.reshape(-1, 1).copy()

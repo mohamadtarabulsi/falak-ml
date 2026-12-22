@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: SUL-1.0
 """Independent optional Optuna studies with a shared completion hook."""
 
+from collections import abc
+import dataclasses
 import importlib
+from typing import Any
 
 import numpy as np
 
@@ -93,3 +96,87 @@ def finish(study, trial, rank, on_trial, name, family):
         record = study.tell(trial, rank[0])
     if on_trial is not None:
         on_trial(name, family, record)
+
+
+@dataclasses.dataclass(frozen=True)
+class Sampler:
+    """Draws from one study per family, or from a seeded generator."""
+
+    families: tuple
+    suggest: Any
+    callbacks: bool
+    keys: abc.Sequence[str]
+    on_trial: abc.Callable | None
+    optuna: Any = None
+    studies: list = dataclasses.field(default_factory=list)
+    incumbents: dict = dataclasses.field(default_factory=dict)
+    rng: np.random.Generator | None = None
+
+    def draw(self, index):
+        """Return a family, its next trial and any earlier winner to repeat."""
+        if self.rng is not None:
+            slot, trial = self.suggest.draw(index, self.rng)
+            return slot, trial, None
+        slot = index % len(self.families)
+        family = None if self.callbacks else self.families[slot]
+        trial, replay = ask(
+            self.optuna, self.studies, self.incumbents, slot, family
+        )
+        return slot, trial, replay
+
+    def propose(self, slot, trial):
+        """Build a model with the callback of the family, if it has its own."""
+        if self.callbacks:
+            return self.suggest[self.families[slot]](trial)
+        return self.suggest(trial)
+
+    def record(self, slot, trial, name, row=None):
+        """Report the scores of a trial, or None when its model failed."""
+        if self.studies:
+            rank = (
+                None
+                if row is None
+                else [float(row[key].item()) for key in self.keys]
+            )
+            finish(
+                self.studies[slot],
+                trial,
+                rank,
+                self.on_trial,
+                name,
+                self.families[slot],
+            )
+
+
+def open_sampler(
+    suggest,
+    trials,
+    seed,
+    keys,
+    *,
+    portfolio,
+    sampler_factory,
+    on_trial,
+    persistence,
+):
+    """Open the studies of a search, unless it draws random settings."""
+    families = suggest.names if isinstance(suggest, FamilySearch) else (None,)
+    callbacks = portfolio and isinstance(suggest, abc.Mapping)
+    if callbacks:
+        families = tuple(suggest)
+    if trials < len(families):
+        raise ValueError("Provide at least one trial per model family.")
+    common = (families, suggest, callbacks, keys, on_trial)
+    if isinstance(suggest, FamilySearch) and suggest.sampler == "random":
+        return Sampler(*common, rng=np.random.default_rng(seed))
+    try:
+        optuna = importlib.import_module("optuna")
+    except ImportError as error:
+        raise ImportError(
+            "Install optuna or falak-ml[platform] to use suggest"
+        ) from error
+    return Sampler(
+        *common,
+        optuna,
+        *create(optuna, families, trials, seed, sampler_factory, persistence),
+    )

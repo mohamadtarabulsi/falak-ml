@@ -17,6 +17,7 @@ from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _checkpoint_validation
 from falak_ml.forecast import _checkpoint_windows
 from falak_ml.forecast import _refine_heads
+from falak_ml.forecast import _refine_records
 from falak_ml.forecast import _refine_tirex
 from falak_ml.forecast import _refine_training
 from falak_ml.forecast import _regression_features
@@ -94,63 +95,36 @@ def _write(
         staged.rename(destination)
 
 
-def _record(path: pathlib.Path) -> dict[str, Any]:
-    """Requires a supported family and usable dates before loading a fit."""
-    record = json.loads((path / "falak_fit.json").read_text(encoding="utf-8"))
-    if (
-        not isinstance(record, dict)
-        or not isinstance(record.get("family"), str)
-        or record["family"] not in _SOURCES
-        or not isinstance(record.get("freq"), str)
-        or not isinstance(record.get("origin"), str)
-        or not isinstance(record.get("history_end"), str)
-    ):
-        raise ValueError("Invalid fit metadata.")
-    if not isinstance(record.get("joint", False), bool) or (
-        record.get("joint")
-        and (
-            record["family"] not in ("toto", "toto1", "tirex2")
-            or not isinstance(record.get("joint_series"), list)
-            or not record["joint_series"]
-            or not all(isinstance(key, str) for key in record["joint_series"])
+def _check_options(family, joint, sha256, checkpoint, acknowledge_license):
+    """Checks the options that only some model families accept."""
+    if joint and family not in _refine_records.JOINT:
+        raise ValueError(
+            "Only Toto 1, Toto 2 and TiRex 2 support joint training."
         )
-    ):
-        raise ValueError("Invalid joint fit metadata.")
-    known = record.get("known", [])
-    if (
-        not isinstance(known, list)
-        or not all(isinstance(name, str) and name for name in known)
-        or len(known) != len(set(known))
-        or known
-        and record["family"] not in ("toto", "tirex2")
-    ):
-        raise ValueError("Invalid known features in fit metadata.")
-    origin = pd.Timestamp(record["origin"])
-    end = pd.Timestamp(record["history_end"])
-    if origin.tz is not None or end.tz is not None or not origin > end:
-        raise ValueError("Invalid fit metadata.")
-    return record
+    if family != "tirex" and sha256 is not None:
+        raise ValueError("Only original TiRex accepts sha256.")
+    if family in ("timesfm3", "tirex"):
+        name = "TiRex" if family == "tirex" else "TimesFM 3"
+        if not isinstance(checkpoint, pathlib.Path):
+            raise ValueError(f"{name} requires a local checkpoint Path.")
+        if acknowledge_license is not True:
+            raise ValueError(f"{name} requires acknowledge_license=True.")
 
 
-def _check_cutoff(
-    record: dict[str, Any], history: pd.DataFrame, future: pd.DataFrame
-) -> None:
-    """Rejects earlier windows even if the same labels were available."""
+def _continued(checkpoint):
+    """Returns the checkpoint, its weights and the record of a prior fit."""
+    if not isinstance(checkpoint, pathlib.Path):
+        return checkpoint, checkpoint, None
+    source = checkpoint
     if (
-        record.get("joint")
-        and sorted(history.unique_id.unique().tolist())
-        != record["joint_series"]
+        checkpoint.name == "weights"
+        and (checkpoint.parent / "falak_fit.json").is_file()
     ):
-        raise ValueError("Expected the same series as the joint fit.")
-    if record.get("known") and record["known"] != list(
-        future.drop(columns=["unique_id", "ds"])
-    ):
-        raise ValueError("Expected the same known features in training order.")
-    origin = future.attrs.get("forecast_origin", future.ds.min())
-    if not origin >= pd.Timestamp(
-        record["origin"]
-    ) or not history.ds.max() >= pd.Timestamp(record["history_end"]):
-        raise ValueError("Forecast window precedes the checkpoint fit cutoff.")
+        checkpoint = checkpoint.parent
+    if not (checkpoint / "falak_fit.json").is_file():
+        return checkpoint, source, None
+    record = _refine_records.read(checkpoint, _SOURCES)
+    return checkpoint, checkpoint / "weights", record
 
 
 def _finetune(
@@ -232,18 +206,7 @@ def _finetune(
         joint,
         lora_rank,
     )
-    if joint and family not in ("toto", "toto1", "tirex2"):
-        raise ValueError(
-            "Only Toto 1, Toto 2 and TiRex 2 support joint training."
-        )
-    if family != "tirex" and sha256 is not None:
-        raise ValueError("Only original TiRex accepts sha256.")
-    if family in ("timesfm3", "tirex"):
-        name = "TiRex" if family == "tirex" else "TimesFM 3"
-        if not isinstance(checkpoint, pathlib.Path):
-            raise ValueError(f"{name} requires a local checkpoint Path.")
-        if acknowledge_license is not True:
-            raise ValueError(f"{name} requires acknowledge_license=True.")
+    _check_options(family, joint, sha256, checkpoint, acknowledge_license)
     pinned = _SOURCES[family]
     checkpoint, revision = _checkpoint_forecast.source(
         next(iter(pinned)) if checkpoint is None else checkpoint,
@@ -263,22 +226,13 @@ def _finetune(
     eligible = _checkpoint_windows.eligible(
         history, future, known=bool(plan.known), joint=joint
     )
-    previous = None
-    source = checkpoint
-    if isinstance(checkpoint, pathlib.Path):
-        if (
-            checkpoint.name == "weights"
-            and (checkpoint.parent / "falak_fit.json").is_file()
-        ):
-            checkpoint = checkpoint.parent
-        if (checkpoint / "falak_fit.json").is_file():
-            previous = _record(checkpoint)
-            if previous["family"] != family or previous["freq"] != plan.freq:
-                raise ValueError("Different model family or panel frequency.")
-            if previous.get("joint", False) != joint:
-                raise ValueError("Continue with the previous joint setting.")
-            _check_cutoff(previous, history, future)
-            source = checkpoint / "weights"
+    checkpoint, source, previous = _continued(checkpoint)
+    if previous is not None:
+        if previous["family"] != family or previous["freq"] != plan.freq:
+            raise ValueError("Different model family or panel frequency.")
+        if previous.get("joint", False) != joint:
+            raise ValueError("Continue with the previous joint setting.")
+        _refine_records.check_cutoff(previous, history, future)
     validation = _checkpoint_validation.reserve(
         policy, history, future, eligible, previous
     )
@@ -349,7 +303,7 @@ def _predictor(
 ) -> abc.Callable[..., pd.DataFrame]:
     """Restores a native forecaster and guards each reuse at its own origin."""
     path = pathlib.Path(path).resolve()
-    metadata = _record(path)
+    metadata = _refine_records.read(path, _SOURCES)
     family = metadata["family"]
     if family != "toto1" and options is not None:
         options = {"quantiles": options["quantiles"]}
@@ -365,7 +319,7 @@ def _predictor(
     ) -> pd.DataFrame:
         if metadata["freq"] != freq:
             raise ValueError("Forecast frequency differs from the fit.")
-        _check_cutoff(metadata, history, future)
+        _refine_records.check_cutoff(metadata, history, future)
         return forecast(history, future, freq=freq)
 
     return predict

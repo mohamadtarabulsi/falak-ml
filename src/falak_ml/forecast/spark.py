@@ -21,10 +21,8 @@ _BASE = (
 )
 
 
-def _source(
-    data: Any, known: abc.Sequence[str], *, extra: tuple[str, ...] = ()
-) -> tuple[Any, dict[str, str]]:
-    """Projects only the requested columns before Spark shuffles groups."""
+def _batch(data: Any) -> Any:
+    """Returns the pyspark.sql module after checking the input type."""
     try:
         sql = importlib.import_module("pyspark.sql")
         importlib.import_module("pyarrow")
@@ -32,6 +30,13 @@ def _source(
         raise ImportError("Install falak-ml[spark]") from error
     if not isinstance(data, sql.DataFrame) or data.isStreaming:
         raise ValueError("Expected a batch Spark DataFrame")
+    return sql
+
+
+def _names(
+    data: Any, known: abc.Sequence[str], extra: tuple[str, ...]
+) -> list[str]:
+    """Lists the requested columns, which must exist and be distinct."""
     if (
         isinstance(known, str)
         or not isinstance(known, abc.Sequence)
@@ -53,6 +58,29 @@ def _source(
     missing = set(names).difference(data.columns)
     if missing:
         raise ValueError(f"Missing columns: {sorted(missing)}")
+    return names
+
+
+def _column(data: Any, name: str, sql: Any) -> Any:
+    """Selects a column in a type that pandas receives without loss."""
+    kind = data.schema[name].dataType
+    column = data["`" + name.replace("`", "``") + "`"]
+    if isinstance(kind, sql.types.TimestampType):
+        if data.sparkSession.conf.get("spark.sql.session.timeZone") != "UTC":
+            raise ValueError("Set spark.sql.session.timeZone to UTC")
+        return column.cast("timestamp_ntz")
+    if isinstance(kind, sql.types.LongType):
+        # Arrow can round nullable BIGINTs when converting to pandas.
+        return column.cast("string")
+    return column
+
+
+def _source(
+    data: Any, known: abc.Sequence[str], *, extra: tuple[str, ...] = ()
+) -> tuple[Any, dict[str, str]]:
+    """Projects only the requested columns before Spark shuffles groups."""
+    sql = _batch(data)
+    names = _names(data, known, extra)
     if not isinstance(
         data.schema["unique_id"].dataType,
         (sql.types.StringType, sql.types.IntegralType),
@@ -62,21 +90,10 @@ def _source(
     # applyInPandas resolves each column name as a SQL expression. Protect
     # feature names containing dots and backticks until they reach pandas.
     aliases = {name: f"feature_{i}" for i, name in enumerate((*known, *extra))}
-    columns = []
-    for name in names:
-        kind = data.schema[name].dataType
-        column = data["`" + name.replace("`", "``") + "`"]
-        if isinstance(kind, sql.types.TimestampType):
-            if (
-                data.sparkSession.conf.get("spark.sql.session.timeZone")
-                != "UTC"
-            ):
-                raise ValueError("Set spark.sql.session.timeZone to UTC")
-            column = column.cast("timestamp_ntz")
-        elif isinstance(kind, sql.types.LongType):
-            # Arrow can round nullable BIGINTs when converting to pandas.
-            column = column.cast("string")
-        columns.append(column.alias(aliases.get(name, name)))
+    columns = [
+        _column(data, name, sql).alias(aliases.get(name, name))
+        for name in names
+    ]
     return data.select(*columns), {value: key for key, value in aliases.items()}
 
 

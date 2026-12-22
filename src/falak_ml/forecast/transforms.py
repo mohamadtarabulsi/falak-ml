@@ -15,6 +15,9 @@ from falak_ml.forecast import _target_steps
 from falak_ml.forecast import _validation
 from falak_ml.forecast import differencing
 
+# The default maximum number of first and seasonal differences.
+_LIMITS = (2, 1)
+
 
 @dataclasses.dataclass(frozen=True)
 class _State:
@@ -213,6 +216,63 @@ def _restore(result: pd.DataFrame, states: dict[str, _State]) -> pd.DataFrame:
     return frame
 
 
+def _check(
+    model: Any, log1p: Any, scale: Any, boxcox: Any, transformer: Any
+) -> None:
+    """Rejects options that no recipe accepts, whichever lags are chosen."""
+    if not callable(model) or not isinstance(log1p, bool):
+        raise ValueError("Expected a callable model and a boolean log1p")
+    _target_power.check_scale(scale)
+    if not isinstance(boxcox, bool) or (log1p and boxcox):
+        raise ValueError("Choose at most one of log1p and boxcox")
+    if transformer is not None and (
+        log1p or boxcox or not _target_power.invertible(transformer)
+    ):
+        raise ValueError("Use an invertible global_transformer alone")
+
+
+def _stepped(
+    recipe: _Transform,
+    steps: abc.Sequence[Any],
+    differences: Any,
+    season_length: Any,
+    limits: tuple[int, int],
+) -> _Transform:
+    """Uses ordered steps when every built-in transform keeps its default."""
+    if (
+        not isinstance(differences, (tuple, list))
+        or differences
+        or recipe.boxcox
+        or recipe.log1p
+        or recipe.scale
+        or season_length is not None
+        or limits != _LIMITS
+    ):
+        raise ValueError("Use steps instead of built-in local transforms")
+    lags, stages = _target_steps.split(steps)
+    return dataclasses.replace(recipe, lags=lags, stages=stages)
+
+
+def _orders(
+    differences: Any, season_length: Any
+) -> tuple[tuple[int, ...] | None, int | None]:
+    """Returns fixed lags, or None and the period to check at each origin."""
+    if season_length is not None:
+        season_length = _validation.positive(season_length, "season_length")
+    if isinstance(differences, str):
+        if differences != "auto":
+            raise ValueError("Expected differencing lags, 'auto' or 'kpss'")
+        return None, season_length
+    if season_length is not None:
+        raise ValueError("season_length requires automatic differences")
+    if not isinstance(differences, abc.Sequence):
+        differences = (differences,)
+    lags = tuple(
+        _validation.positive(lag, "differences") for lag in differences
+    )
+    return lags, None
+
+
 def transform(
     model: abc.Callable,
     *,
@@ -258,88 +318,17 @@ def transform(
         A reusable forecaster returning predictions in the original units.
         A log-transformed point estimate is inverted without bias correction.
     """
-    if not callable(model) or not isinstance(log1p, bool):
-        raise ValueError("Expected a callable model and a boolean log1p")
-    if not isinstance(scale, bool) and (
-        not isinstance(scale, str)
-        or scale not in {"standard", "robust", "minmax"}
-    ):
-        raise ValueError("Unknown scale")
-    if not isinstance(boxcox, bool) or (log1p and boxcox):
-        raise ValueError("Choose at most one of log1p and boxcox")
-    if global_transformer is not None and (
-        log1p
-        or boxcox
-        or not all(
-            callable(getattr(global_transformer, method, None))
-            for method in (
-                "fit",
-                "transform",
-                "inverse_transform",
-                "get_params",
-            )
-        )
-    ):
-        raise ValueError("Use an invertible global_transformer alone")
+    _check(model, log1p, scale, boxcox, global_transformer)
+    recipe = _Transform(
+        model, None, None, log1p, scale, None, boxcox, global_transformer
+    )
+    limits = (max_diffs, max_seasonal_diffs)
     if steps is not None:
-        if (
-            not isinstance(differences, (tuple, list))
-            or differences
-            or boxcox
-            or log1p
-            or scale
-            or season_length is not None
-            or (max_diffs, max_seasonal_diffs) != (2, 1)
-        ):
-            raise ValueError("Use steps instead of built-in local transforms")
-        lags, stages = _target_steps.split(steps)
-        return _Transform(
-            model,
-            lags,
-            None,
-            False,
-            False,
-            None,
-            False,
-            global_transformer,
-            stages,
-        )
-    selector = differencing.Selector(
-        season_length, max_diffs, max_seasonal_diffs
-    )
+        return _stepped(recipe, steps, differences, season_length, limits)
+    selector = differencing.Selector(season_length, *limits)
     if isinstance(differences, str) and differences == "kpss":
-        return _Transform(
-            model,
-            None,
-            None,
-            log1p,
-            scale,
-            selector,
-            boxcox,
-            global_transformer,
-        )
-    if (max_diffs, max_seasonal_diffs) != (2, 1):
+        return dataclasses.replace(recipe, selector=selector)
+    if limits != _LIMITS:
         raise ValueError("Automatic difference limits require 'kpss'")
-    if season_length is not None:
-        season_length = _validation.positive(season_length, "season_length")
-    lags = None
-    if not isinstance(differences, str):
-        if season_length is not None:
-            raise ValueError("season_length requires automatic differences")
-        if not isinstance(differences, abc.Sequence):
-            differences = (differences,)
-        lags = tuple(
-            _validation.positive(lag, "differences") for lag in differences
-        )
-    elif differences != "auto":
-        raise ValueError("Expected differencing lags, 'auto' or 'kpss'")
-    return _Transform(
-        model,
-        lags,
-        season_length,
-        log1p,
-        scale,
-        None,
-        boxcox,
-        global_transformer,
-    )
+    lags, season = _orders(differences, season_length)
+    return dataclasses.replace(recipe, lags=lags, season=season)

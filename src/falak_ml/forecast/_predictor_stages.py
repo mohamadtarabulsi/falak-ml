@@ -7,6 +7,10 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _balanced, _lead_weights, automatic
+from falak_ml.forecast import persistence_schema as schema
+
+# Saved counts follow the integer rule of the model archives.
+# pylint: disable=protected-access
 
 
 def frames(rows):
@@ -114,15 +118,8 @@ def select(rows, size, objective, stages):
     return evaluation.reset_index(drop=True), blends[-1], records
 
 
-_KEYS = {
-    "windows",
-    "first_origin",
-    "last_origin",
-    "released_through",
-    "counts",
-    "base_votes",
-    "prior_votes",
-}
+_DATES = ("first_origin", "last_origin", "released_through")
+_KEYS = {"windows", *_DATES, "counts", "base_votes", "prior_votes"}
 
 
 def _valid_votes(votes, members):
@@ -131,11 +128,49 @@ def _valid_votes(votes, members):
         isinstance(votes, dict)
         and votes.keys() <= set(members)
         and all(
-            isinstance(value, int) and not isinstance(value, bool) and value > 0
-            for value in votes.values()
+            schema._integer(value) and value > 0 for value in votes.values()
         )
         and sum(votes.values()) <= 2**53
     )
+
+
+def _released(record, boundary):
+    """Read when one stage was released, after the stage before it."""
+    if not all(isinstance(record[key], str) for key in _DATES):
+        raise ValueError("invalid ensemble stage dates")
+    first, last, released = (pd.Timestamp(record[key]) for key in _DATES)
+    windows = record["windows"]
+    if (
+        any(value.tz is not None for value in (first, last, released))
+        or not boundary < first <= last <= released
+        or not schema._integer(windows)
+        or windows <= 0
+        or (windows == 1) != (first == last)
+    ):
+        raise ValueError("invalid ensemble stage order")
+    return released
+
+
+def _valid_prior(votes, count):
+    """Check one vote, possibly zero, for each earlier blend."""
+    return (
+        isinstance(votes, list)
+        and len(votes) == count
+        and all(schema._integer(v) and 0 <= v <= 2**53 for v in votes)
+    )
+
+
+def _check_votes(record, members, blends):
+    """Recompute the base model counts from the votes of one stage."""
+    base, prior = record["base_votes"], record["prior_votes"]
+    if (
+        not _valid_votes(base, members)
+        or not _valid_votes(record["counts"], members)
+        or not _valid_prior(prior, len(blends))
+        or not (base or any(prior))
+        or _flatten(base, prior, blends) != record["counts"]
+    ):
+        raise ValueError("invalid ensemble stage votes")
 
 
 def decode(records, members, counts, validation):
@@ -149,38 +184,9 @@ def decode(records, members, counts, validation):
     for record in records:
         if not isinstance(record, dict) or record.keys() != _KEYS:
             raise ValueError("invalid ensemble stage schema")
-        names = ("first_origin", "last_origin", "released_through")
-        if not all(isinstance(record[key], str) for key in names):
-            raise ValueError("invalid ensemble stage dates")
-        first, last, released = (pd.Timestamp(record[key]) for key in names)
-        windows = record["windows"]
-        if (
-            any(value.tz is not None for value in (first, last, released))
-            or not boundary < first <= last <= released
-            or not isinstance(windows, int)
-            or isinstance(windows, bool)
-            or windows <= 0
-            or (windows == 1) != (first == last)
-        ):
-            raise ValueError("invalid ensemble stage order")
-        base, prior = record["base_votes"], record["prior_votes"]
-        if (
-            not _valid_votes(base, members)
-            or not _valid_votes(record["counts"], members)
-            or not isinstance(prior, list)
-            or len(prior) != len(blends)
-            or any(
-                not isinstance(v, int)
-                or isinstance(v, bool)
-                or not 0 <= v <= 2**53
-                for v in prior
-            )
-            or not (base or any(prior))
-            or _flatten(base, prior, blends) != record["counts"]
-        ):
-            raise ValueError("invalid ensemble stage votes")
+        boundary = _released(record, boundary)
+        _check_votes(record, members, blends)
         blends.append(record["counts"])
-        boundary = released
     if blends[-1] != counts or not boundary < validation["origin"].min():
         raise ValueError("ensemble stages disagree with evaluation")
     return records

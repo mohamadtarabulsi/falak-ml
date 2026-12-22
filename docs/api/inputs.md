@@ -42,7 +42,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`holiday_features`](../../src/falak_ml/forecast/events.py#L201) | Builds public holiday indicators from the optional holidays package. |
 | [`inspect_gaps`](../../src/falak_ml/forecast/gaps.py#L21) | Lists missing targets on a shared calendar in ID and date order. |
 | [`itakura_window`](../../src/falak_ml/forecast/dtw.py#L57) | Builds an Itakura parallelogram for normalized time positions. |
-| [`join_published`](../../src/falak_ml/forecast/published.py#L65) | Adds figures as they were known when each forecast was made. |
+| [`join_published`](../../src/falak_ml/forecast/published.py#L92) | Adds figures as they were known when each forecast was made. |
 | [`kalman_filter`](../../src/falak_ml/forecast/filtering.py#L200) | Projects a forward filter or a backward smoother into signal space. |
 | [`lag_features`](../../src/falak_ml/forecast/lags.py#L243) | Build one-step features from strictly earlier published observations. |
 | [`lag_regression`](../../src/falak_ml/forecast/pooled_lags.py#L14) | Build a pooled regression model with the transforms from lag_features. |
@@ -54,7 +54,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`missing_future`](../../src/falak_ml/forecast/future.py#L153) | Returns missing forecast keys and rows with blank required features. |
 | [`moving_average_filter`](../../src/falak_ml/forecast/filtering.py#L110) | Averages observations in a sliding row window per component. |
 | [`PanelPipeline`](../../src/falak_ml/forecast/pipeline.py#L235) | Composes transformations in order and inverts them in reverse order. |
-| [`PanelStep`](../../src/falak_ml/forecast/_pipeline_ops.py#L66) | One transformation in a PanelPipeline. |
+| [`PanelStep`](../../src/falak_ml/forecast/_pipeline_ops.py#L100) | One transformation in a PanelPipeline. |
 | [`prepare_gaps`](../../src/falak_ml/forecast/gaps.py#L218) | Fills targets from earlier observations of the same series and phase. |
 | [`prepare_history`](../../src/falak_ml/forecast/history.py#L91) | Prepares regular histories without imputing or moving releases earlier. |
 | [`PreparedHistory`](../../src/falak_ml/forecast/history.py#L19) | A checked panel and an account of series selection before fitting. |
@@ -77,7 +77,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`to_polars`](../../src/falak_ml/forecast/data.py#L150) | Converts a forecast table to a Polars DataFrame. |
 | [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L216) | Builds a frequency from the days or bars on which a market trades. |
 | [`TradingCalendar`](../../src/falak_ml/forecast/_frequencies.py#L127) | A frequency string that lists every session of a market. |
-| [`transform`](../../src/falak_ml/forecast/transforms.py#L216) | Fits target transformations on the released history at each origin. |
+| [`transform`](../../src/falak_ml/forecast/transforms.py#L276) | Fits target transformations on the released history at each origin. |
 | [`transform_exog`](../../src/falak_ml/forecast/exogenous.py#L213) | Build lagged covariates and their earliest release times. |
 | [`window_transform`](../../src/falak_ml/forecast/window.py#L228) | Derive one series per selected component and expression. |
 | [`WindowStore`](../../src/falak_ml/forecast/neural_store.py#L25) | Zero-based random reads from an immutable snapshot of dated rows. |
@@ -129,7 +129,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Components.min`](../../src/falak_ml/forecast/_component_stats.py#L113) | Returns the smallest entry along one axis. |
 | [`Components.probability_above`](../../src/falak_ml/forecast/_component_stats.py#L165) | Returns the fraction of draws above a finite threshold. |
 | [`Components.quantile`](../../src/falak_ml/forecast/_component_stats.py#L98) | Returns a linearly interpolated quantile along one axis. |
-| [`Components.resample`](../../src/falak_ml/forecast/_component_resample.py#L182) | Places observations on a new UTC calendar. |
+| [`Components.resample`](../../src/falak_ml/forecast/_component_resample.py#L208) | Places observations on a new UTC calendar. |
 | [`Components.rolling`](../../src/falak_ml/forecast/_component_time.py#L131) | Summarizes each path over trailing observations. |
 | [`Components.save`](../../src/falak_ml/forecast/_component_archive.py#L227) | Writes a single data-only archive in an existing directory. |
 | [`Components.select`](../../src/falak_ml/forecast/_component_ops.py#L119) | Slices an inclusive UTC range and reorders series and draws. |
@@ -183,7 +183,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`MIDAS.transform`](../../src/falak_ml/forecast/midas.py#L103) | Stacks values and publication times in slot-major component order. |
 | [`PanelPipeline.fit`](../../src/falak_ml/forecast/pipeline.py#L251) | Fits a fresh pipeline on a common published training prefix. |
 | [`PanelPipeline.wrap`](../../src/falak_ml/forecast/pipeline.py#L288) | Fits anew per forecast call and returns predictions in input units. |
-| [`PanelStep.build`](../../src/falak_ml/forecast/_pipeline_ops.py#L126) | Constructs an independent, unfitted transformer. |
+| [`PanelStep.build`](../../src/falak_ml/forecast/_pipeline_ops.py#L136) | Constructs an independent, unfitted transformer. |
 | [`SequentialEncoder.fit`](../../src/falak_ml/forecast/encoders.py#L256) | Fit generated features on a panel of published observations. |
 | [`SequentialEncoder.wrap`](../../src/falak_ml/forecast/encoders.py#L327) | Fit at every origin in run or backtest, then call the given model. |
 | [`SeriesEncoder.columns`](../../src/falak_ml/forecast/series_encoders.py#L95) | Shared generated names in feature order. |

@@ -6,6 +6,13 @@ import math
 
 WINDOWS = ("train_days", "test_days", "embargo_days")
 _METRICS = {"binary": "Brier score", "regression": "Mean absolute error"}
+_FOLD_COUNTS = (
+    "fold",
+    "test_rows",
+    "train_rows",
+    "purged_rows",
+    "embargoed_rows",
+)
 
 
 def _integer(value: object) -> bool:
@@ -49,68 +56,95 @@ def _validate_scores(report: dict) -> None:
             raise ValueError(f"Inconsistent pooled {key}")
 
 
-def validate(report: dict) -> None:
-    """Rejects malformed records before a CLI caller selects data columns."""
+def _valid_columns(config: dict, names: object) -> bool:
+    """Require distinct named features and a target that is not among them."""
+    return (
+        isinstance(names, list)
+        and bool(names)
+        and all(isinstance(name, str) and name for name in names)
+        and len(set(names)) == len(names)
+        and isinstance(config["target"], str)
+        and bool(config["target"])
+        and config["target"] not in names
+    )
+
+
+def _valid_windows(config: dict) -> bool:
+    return (
+        all(_integer(config[key]) for key in WINDOWS)
+        and min(config["train_days"], config["test_days"]) > 0
+        and config["embargo_days"] >= 0
+    )
+
+
+def _valid_config(report: dict) -> bool:
+    """Check the record version and the settings that a replay would use."""
     config = report["config"]
     names = config["features"]
-    if (
-        not _integer(report["format"])
-        or report["format"] not in (1, 2)
-        or set(config) != {"features", "target", "task", "kind", *WINDOWS}
-        or not isinstance(names, list)
-        or not names
-        or not all(isinstance(name, str) and name for name in names)
-        or len(set(names)) != len(names)
-        or not isinstance(config["target"], str)
-        or not config["target"]
-        or config["target"] in names
-        or config["kind"] not in ("linear", "mlp", "forest")
-        or _METRICS[config["task"]] != report["metric"]
-        or any(
-            not isinstance(config[key], int) or isinstance(config[key], bool)
-            for key in WINDOWS
+    return (
+        _integer(report["format"])
+        and report["format"] in (1, 2)
+        and set(config) == {"features", "target", "task", "kind", *WINDOWS}
+        and _valid_columns(config, names)
+        and config["kind"] in ("linear", "mlp", "forest")
+        and _METRICS[config["task"]] == report["metric"]
+        and _valid_windows(config)
+    )
+
+
+def _valid_provenance(report: dict) -> bool:
+    """Check the fields that identify a run, its data and its predictions."""
+    return (
+        isinstance(report["run_id"], str)
+        and isinstance(report["created_at"], str)
+        and isinstance(report["model"], list)
+        and isinstance(report["dependencies"], dict)
+        and _digest(report["dataset"]["sha256"])
+        and _digest(report["predictions_sha256"])
+        and (
+            report["format"] != 2
+            or _digest(report["reference_predictions_sha256"])
         )
-        or min(config["train_days"], config["test_days"]) <= 0
-        or config["embargo_days"] < 0
-    ):
+    )
+
+
+def _valid_fold(fold: dict) -> bool:
+    return (
+        _digest(fold["indices_sha256"])
+        and all(_integer(fold[key]) and fold[key] >= 0 for key in _FOLD_COUNTS)
+        and min(fold["test_rows"], fold["train_rows"]) > 0
+    )
+
+
+def _valid_rows(report: dict) -> bool:
+    """Require held-out predictions for some, but not all, of the rows."""
+    return (
+        _integer(report["predictions"])
+        and _integer(report["dataset"]["rows"])
+        and 0 < report["predictions"] < report["dataset"]["rows"]
+    )
+
+
+def _valid_folds(report: dict) -> bool:
+    """Reconcile the ordered folds with the number of scored rows."""
+    folds = report["folds"]
+    return (
+        isinstance(folds, list)
+        and bool(folds)
+        and all(_valid_fold(fold) for fold in folds)
+        and sum(fold["test_rows"] for fold in folds) == report["predictions"]
+        and _valid_rows(report)
+        and all(
+            first["fold"] < second["fold"]
+            for first, second in zip(folds, folds[1:])
+        )
+    )
+
+
+def validate(report: dict) -> None:
+    """Rejects malformed records before a CLI caller selects data columns."""
+    if not _valid_config(report):
         raise ValueError("Invalid experiment format or configuration")
-    if (
-        not isinstance(report["run_id"], str)
-        or not isinstance(report["created_at"], str)
-        or not isinstance(report["model"], list)
-        or not isinstance(report["dependencies"], dict)
-        or not _digest(report["dataset"]["sha256"])
-        or not _digest(report["predictions_sha256"])
-        or (
-            report["format"] == 2
-            and not _digest(report["reference_predictions_sha256"])
-        )
-        or not isinstance(report["folds"], list)
-        or not report["folds"]
-        or any(
-            not _digest(fold["indices_sha256"])
-            or any(
-                not _integer(fold[key]) or fold[key] < 0
-                for key in (
-                    "fold",
-                    "test_rows",
-                    "train_rows",
-                    "purged_rows",
-                    "embargoed_rows",
-                )
-            )
-            or min(fold["test_rows"], fold["train_rows"]) == 0
-            for fold in report["folds"]
-        )
-        or sum(fold["test_rows"] for fold in report["folds"])
-        != report["predictions"]
-        or not _integer(report["predictions"])
-        or not _integer(report["dataset"]["rows"])
-        or not 0 < report["predictions"] < report["dataset"]["rows"]
-        or any(
-            first["fold"] >= second["fold"]
-            for first, second in zip(report["folds"], report["folds"][1:])
-        )
-    ):
+    if not (_valid_provenance(report) and _valid_folds(report)):
         raise ValueError("Invalid experiment summary")
     _validate_scores(report)

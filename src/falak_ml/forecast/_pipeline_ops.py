@@ -63,6 +63,40 @@ _BUILTINS = {
 }
 
 
+def _valid_column(name: Any) -> bool:
+    """Accepts the target or a covariate, never a key or a clock."""
+    return (
+        isinstance(name, str)
+        and bool(name.strip())
+        and (name not in _RESERVED or name == "y")
+        and not name.endswith("_at")
+    )
+
+
+def _check_columns(columns: Any) -> None:
+    if (
+        isinstance(columns, str)
+        or not isinstance(columns, abc.Sequence)
+        or not columns
+        or not all(_valid_column(name) for name in columns)
+        or len(set(columns)) != len(columns)
+    ):
+        raise ValueError("Expected distinct target or covariate columns")
+
+
+def _check_template(template: Any, invertible: bool) -> None:
+    """Finds the methods that the pipeline will call on a transformer."""
+    if isinstance(template, str):
+        if template not in _BUILTINS:
+            raise ValueError(f"Unknown panel transform {template!r}")
+        return
+    methods = ["fit", "transform"]
+    if invertible:
+        methods.append("inverse_transform")
+    if not all(callable(getattr(template, key, None)) for key in methods):
+        raise ValueError(f"Expected a transformer with {methods}")
+
+
 @dataclasses.dataclass(frozen=True)
 class PanelStep:
     """One transformation in a PanelPipeline.
@@ -83,40 +117,16 @@ class PanelStep:
     power: float | None = None
 
     def __post_init__(self) -> None:
-        if (
-            isinstance(self.columns, str)
-            or not isinstance(self.columns, abc.Sequence)
-            or not self.columns
-            or any(
-                not isinstance(name, str)
-                or not name.strip()
-                or (name in _RESERVED and name != "y")
-                or name.endswith("_at")
-                for name in self.columns
-            )
-            or len(set(self.columns)) != len(self.columns)
-        ):
-            raise ValueError("Expected distinct target or covariate columns")
+        _check_columns(self.columns)
         object.__setattr__(self, "columns", tuple(self.columns))
         if "y" in self.columns and len(self.columns) != 1:
             raise ValueError("Use separate steps for y and covariates")
         if not isinstance(self.global_fit, bool):
             raise ValueError("global_fit must be a boolean")
-        template = self.transformer
-        if isinstance(template, str):
-            if template not in _BUILTINS:
-                raise ValueError(f"Unknown panel transform {template!r}")
-        else:
-            methods = ["fit", "transform"]
-            if "y" in self.columns:
-                methods.append("inverse_transform")
-            if not all(
-                callable(getattr(template, key, None)) for key in methods
-            ):
-                raise ValueError(f"Expected a transformer with {methods}")
+        _check_template(self.transformer, "y" in self.columns)
         if self.power is not None and (
-            not isinstance(template, str)
-            or template != "boxcox"
+            not isinstance(self.transformer, str)
+            or self.transformer != "boxcox"
             or isinstance(self.power, bool)
             or not isinstance(self.power, numbers.Real)
             or not np.isfinite(float(self.power))

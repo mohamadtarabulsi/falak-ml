@@ -217,39 +217,56 @@ def decode(info, requested):
     return model, signature
 
 
-def _decode(info, requested):
-    """Restores only native, validated recipes and their distribution labels."""
-    if isinstance(info, dict) and info.get("kind") == "calibrated":
-        return _calibrated(info), ("quantile", tuple(requested))
-    if isinstance(info, dict) and info.get("kind") == "hub":
-        return _hub(info, requested)
-    if isinstance(info, dict) and info.get("kind") == "local_distribution":
-        return _local_distributions.decode(info, requested)
-    if isinstance(info, dict) and info.get("kind") == "counts":
-        return _count_distributions.decode(info, requested)
-    _fields(info, "kind spec levels paths parameters seed")
-    spec = info["spec"]
+def _options(spec):
+    """Reads the regression features and bounds how many a file may ask for."""
     if spec["kind"] != "regression":
         raise ValueError("Expected native regression features")
     _model(spec)
     options = {k: v for k, v in spec.items() if k != "kind"}
     if sum(len(options[k]) for k in ("lags", "windows", "ewm")) > _MAX_FEATURES:
         raise ValueError("Too many features")
+    return options
+
+
+def _forest_paths(info, levels, options):
+    """Restores a recursive forest, which forecasts whole sample paths."""
+    if levels is not None:
+        raise ValueError("Expected sampled paths without levels")
+    options.pop("strategy")
     paths = info["paths"]
-    if paths is not None and _validation.positive(paths, "paths") > _MAX_PATHS:
-        raise ValueError("Too many sample paths")
+    model = forest.forest_samples(
+        samples=paths,
+        seed=info["seed"],
+        estimator=_estimator(_FORESTS[info["kind"]], info["parameters"]),
+        **options,
+    )
+    return model, ("sample", tuple(range(paths)))
+
+
+def _marginal(info, levels, options):
+    """Restores boosted trees or a direct forest for separate levels."""
     kind = info["kind"]
-    levels = _validation.levels(info["levels"])
-    sampled = kind in _FORESTS and options["strategy"] == "recursive"
-    if sampled:
-        if levels is not None:
-            raise ValueError("Expected sampled paths without levels")
-        options.pop("strategy")
+    sampling = [info[key] is not None for key in ("paths", "seed")]
+    if kind == "boosted":
+        if options["strategy"] == "recursive" and not all(sampling):
+            raise ValueError("Missing recursive sample configuration")
+        return _boosted(info, levels, options)
+    if kind in _FORESTS and not any(sampling):
         estimator = _estimator(_FORESTS[kind], info["parameters"])
-        model = forest.forest_samples(
-            samples=paths, seed=info["seed"], estimator=estimator, **options
-        )
-        return model, ("sample", tuple(range(paths)))
+        return forest.forest_quantiles(levels, estimator=estimator, **options)
+    raise ValueError("Unsupported quantile recipe")
+
+
+def _regression_quantiles(info, requested):
+    """Restores a recipe on regression features after bounding its size."""
+    _fields(info, "kind spec levels paths parameters seed")
+    options = _options(info["spec"])
+    paths = _validation.optional(info["paths"], "paths")
+    if paths is not None and paths > _MAX_PATHS:
+        raise ValueError("Too many sample paths")
+    levels = _validation.levels(info["levels"])
+    if info["kind"] in _FORESTS and options["strategy"] == "recursive":
+        return _forest_paths(info, levels, options)
     if (
         levels is None
         or len(levels) > _MAX_LEVELS
@@ -257,15 +274,18 @@ def _decode(info, requested):
         or not set(requested).issubset(levels)
     ):
         raise ValueError("Invalid saved quantile levels")
-    if kind == "boosted":
-        if options["strategy"] == "recursive" and (
-            paths is None or info["seed"] is None
-        ):
-            raise ValueError("Missing recursive sample configuration")
-        model = _boosted(info, levels, options)
-    elif kind in _FORESTS and paths is None and info["seed"] is None:
-        estimator = _estimator(_FORESTS[kind], info["parameters"])
-        model = forest.forest_quantiles(levels, estimator=estimator, **options)
-    else:
-        raise ValueError("Unsupported quantile recipe")
-    return model, ("quantile", tuple(levels))
+    return _marginal(info, levels, options), ("quantile", tuple(levels))
+
+
+def _decode(info, requested):
+    """Restores only native, validated recipes and their distribution labels."""
+    kind = info.get("kind") if isinstance(info, dict) else None
+    if kind == "calibrated":
+        return _calibrated(info), ("quantile", tuple(requested))
+    if kind == "hub":
+        return _hub(info, requested)
+    if kind == "local_distribution":
+        return _local_distributions.decode(info, requested)
+    if kind == "counts":
+        return _count_distributions.decode(info, requested)
+    return _regression_quantiles(info, requested)

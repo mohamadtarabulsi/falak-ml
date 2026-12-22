@@ -93,32 +93,46 @@ def _trials(parameters, failures):
     return errors.report(failures)
 
 
-def _row(row, template, tuned):
-    columns = list(template.columns) if tuned else [*template.columns, "family"]
-    if not isinstance(row, dict) or list(row) != columns:
-        raise ValueError("Invalid portfolio trial columns")
+def _valid_family(row, tuned):
+    """Require a family name except in a search over a single family."""
+    return isinstance(row.get("family", ""), str) and (
+        tuned or bool(row["family"].strip())
+    )
+
+
+def _check_trial(row, tuned):
+    """Check names, counts and the ranges that a search never computes."""
     if (
-        not isinstance(row.get("family", ""), str)
-        or (not tuned and not row["family"].strip())
+        not _valid_family(row, tuned)
         or not isinstance(row["model"], str)
         or not _integer(row["n"])
         or row["n"] < 1
         or not _integer(row["n_intervals"])
         or row["n_intervals"] != 0
-        or row["coverage"] is not None
-        or row["mean_width"] is not None
+        or any(row[key] is not None for key in ("coverage", "mean_width"))
     ):
         raise ValueError("Invalid portfolio trial metadata")
+
+
+def _check_metric(key, value, template):
+    """Check one error, or a setting shared with the deployed predictor."""
+    if not _finite(value) or (key != "bias" and value < 0):
+        raise ValueError("Invalid portfolio metric")
+    if key.startswith("weight_") or key == "direction_penalty":
+        if not math.isclose(value, template[key].iat[0]):
+            raise ValueError("Inconsistent portfolio objective")
+
+
+def _row(row, template, tuned):
+    columns = list(template.columns) if tuned else [*template.columns, "family"]
+    if not isinstance(row, dict) or list(row) != columns:
+        raise ValueError("Invalid portfolio trial columns")
+    _check_trial(row, tuned)
     for key, value in row.items():
         if key in ("family", "model", "coverage", "mean_width"):
             continue
-        if key == "wape" and value is None:
-            continue
-        if not _finite(value) or (key != "bias" and value < 0):
-            raise ValueError("Invalid portfolio metric")
-        if key.startswith("weight_") or key == "direction_penalty":
-            if not math.isclose(value, template[key].iat[0]):
-                raise ValueError("Inconsistent portfolio objective")
+        if key != "wape" or value is not None:
+            _check_metric(key, value, template)
     if "n_misses" in row and (
         not _integer(row["n_misses"])
         or row["n_misses"] > row["n"]
@@ -169,13 +183,8 @@ def _check_winner(predictor, ranking, winner, failures, search):
         ) from exc
 
 
-def _check_families(predictor, ranking, data):
-    winners = data["winners"]
-    if (
-        not isinstance(winners, dict)
-        or tuple(winners) != predictor.model_names[:-1]
-    ):
-        raise ValueError("Inconsistent portfolio winners")
+def _family_settings(data, winners, families):
+    """Read the order of the families and how many trials each may deploy."""
     order = data.get("family_order", list(winners))
     variants = data.get("variants_per_family", 1)
     if (
@@ -184,22 +193,39 @@ def _check_families(predictor, ranking, data):
         or not isinstance(order, list)
         or not all(isinstance(name, str) for name in order)
         or len(order) != len(set(order))
-        or set(order) != set(ranking.family)
+        or set(order) != set(families)
     ):
         raise ValueError("Invalid portfolio winners or family settings")
+    return order, variants
+
+
+def _check_deployment(report, completed, failed, promoted):
+    """Account for every promoted trial among the fitted and failed models."""
+    if report is None:
+        if completed + failed != promoted:
+            raise ValueError("Missing portfolio winners")
+        return
+    _report(dataclasses.asdict(report), completed, failed)
+    if report.requested != promoted or report.stopped_by == "patience":
+        raise ValueError("Invalid portfolio deployment report")
+
+
+def _check_families(predictor, ranking, data):
+    winners = data["winners"]
+    if (
+        not isinstance(winners, dict)
+        or tuple(winners) != predictor.model_names[:-1]
+    ):
+        raise ValueError("Inconsistent portfolio winners")
+    order, variants = _family_settings(data, winners, ranking.family)
     promoted = _portfolio_fit.promotions(ranking, order, variants)
     failed = set(predictor.failed_models().model)
-    report = predictor.search_report
-    attempts = len(winners) + len(failed)
-    if report is not None:
-        _report(dataclasses.asdict(report), len(winners), len(failed))
-        if report.requested != len(promoted) or report.stopped_by == "patience":
-            raise ValueError("Invalid portfolio deployment report")
-    elif attempts != len(promoted):
-        raise ValueError("Missing portfolio winners")
+    _check_deployment(
+        predictor.search_report, len(winners), len(failed), len(promoted)
+    )
     expected = {
         name: promoted[name]
-        for name in list(promoted)[:attempts]
+        for name in list(promoted)[: len(winners) + len(failed)]
         if name not in failed
     }
     if expected != winners or tuple(expected) != tuple(winners):

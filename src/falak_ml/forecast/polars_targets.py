@@ -102,6 +102,32 @@ def _stats(frame: pl.DataFrame, scale: str | bool) -> pl.DataFrame:
     )
 
 
+def _normalize(frame: pl.DataFrame, stats: pl.DataFrame) -> pl.DataFrame:
+    """Center each series and divide it by its own spread."""
+    inputs = frame.select("unique_id", "y").join(
+        stats, on="unique_id", maintain_order="left"
+    )
+    normalized = (inputs["y"] - inputs["center"]) / inputs["spread"]
+    if not normalized.is_finite().all():
+        raise ValueError("Target scaling exceeds numeric range")
+    return frame.with_columns(y=normalized)
+
+
+def _log(frame: pl.DataFrame) -> pl.DataFrame:
+    if (frame["y"] <= -1).any():
+        raise ValueError("log1p requires targets above -1")
+    return frame.with_columns(y=_library("polars").col("y").log1p())
+
+
+def _trace(frame: pl.DataFrame, lag: int, index: int) -> pl.DataFrame:
+    """Keep the value and release subtracted by one difference."""
+    engine = _library("polars")
+    return frame.with_columns(
+        engine.col(name).shift(lag).over("unique_id").alias(f"{alias}_{index}")
+        for name, alias in (("y", "value"), ("release", "release"))
+    )
+
+
 def _difference(
     frame: pl.DataFrame, origin: int, lag: int
 ) -> tuple[pl.DataFrame, np.ndarray]:
@@ -254,37 +280,22 @@ class Targets:
             if stage == "global":
                 frame = self._apply_global(frame)
             elif stage == "log1p":
-                if (frame["y"] <= -1).any():
-                    raise ValueError("log1p requires targets above -1")
-                frame = frame.with_columns(y=y.log1p())
+                frame = _log(frame)
             elif stage == "boxcox":
                 powers = (
                     polars_power.estimate(frame) if frozen is None else frozen
                 )
                 frame = polars_power.transform(frame, powers)
             elif stage == "difference":
-                index = len(anchors)
-                lag = self.differences[index]
+                lag = self.differences[len(anchors)]
                 if diagnostics:
-                    frame = frame.with_columns(
-                        y.shift(lag).over("unique_id").alias(f"value_{index}"),
-                        engine.col("release")
-                        .shift(lag)
-                        .over("unique_id")
-                        .alias(f"release_{index}"),
-                    )
+                    frame = _trace(frame, lag, len(anchors))
                 frame, anchor = _difference(frame, origin, lag)
                 anchors.append(anchor)
             else:
                 if stats is None:
                     stats = _stats(frame, self.scale)
-                inputs = frame.select("unique_id", "y").join(
-                    stats, on="unique_id", maintain_order="left"
-                )
-                normalized = (inputs["y"] - inputs["center"]) / inputs["spread"]
-                if not normalized.is_finite().all():
-                    raise ValueError("Target scaling exceeds numeric range")
-                frame = frame.with_columns(y=normalized)
+                frame = _normalize(frame, stats)
         if stats is None:
             stats = _stats(frame, False)
         if powers is not None and frozen is None:
@@ -292,6 +303,47 @@ class Targets:
         return frame, Inverse(
             stats, tuple(anchors), self.steps, self.global_transformer
         )
+
+
+def _check_flags(log1p: Any, boxcox: Any, scale: Any) -> None:
+    if not isinstance(log1p, bool):
+        raise ValueError("Expected a boolean log1p")
+    if not isinstance(boxcox, bool) or (boxcox and log1p):
+        raise ValueError("Choose at most one of log1p and boxcox")
+    _target_power.check_scale(scale)
+
+
+def _lags(differences: Any) -> tuple[int, ...]:
+    """Read one lag or a flat sequence of lags."""
+    if isinstance(differences, (str, bytes)):
+        raise ValueError("Expected fixed positive differences")
+    if not isinstance(differences, (abc.Sequence, np.ndarray)):
+        differences = (differences,)
+    if isinstance(differences, np.ndarray) and differences.ndim != 1:
+        raise ValueError("Expected a one-dimensional sequence of differences")
+    return tuple(
+        _validation.positive(lag, "differences") for lag in differences
+    )
+
+
+def _check_global(targets: Targets, order: tuple[str, ...]) -> None:
+    """Combine a global transformer with others only in an explicit order."""
+    transformer = targets.global_transformer
+    if transformer is None:
+        return
+    others = dataclasses.replace(targets, global_transformer=None)
+    if (others.active and not order) or not _target_power.invertible(
+        transformer
+    ):
+        raise ValueError("Use an invertible global_transformer alone")
+
+
+def _check_order(targets: Targets, order: tuple[str, ...]) -> None:
+    if order and (
+        not all(isinstance(x, str) for x in order)
+        or sorted(order) != sorted(targets.steps)
+    ):
+        raise ValueError("Invalid target transform order")
 
 
 def validate(
@@ -306,33 +358,12 @@ def validate(
     order: tuple[str, ...] = (),
 ) -> Targets:
     """Accept fixed positive lags and the supported local scaling rules."""
-    if not isinstance(log1p, bool):
-        raise ValueError("Expected a boolean log1p")
-    if not isinstance(boxcox, bool) or (boxcox and log1p):
-        raise ValueError("Choose at most one of log1p and boxcox")
-    if not isinstance(scale, bool) and (
-        not isinstance(scale, str)
-        or scale not in {"standard", "robust", "minmax"}
-    ):
-        raise ValueError("Unknown scale")
-    if isinstance(differences, (str, bytes)):
-        raise ValueError("Expected fixed positive differences")
-    if not isinstance(differences, (abc.Sequence, np.ndarray)):
-        differences = (differences,)
-    if isinstance(differences, np.ndarray) and differences.ndim != 1:
-        raise ValueError("Expected a one-dimensional sequence of differences")
-    lags = tuple(
-        _validation.positive(lag, "differences") for lag in differences
+    _check_flags(log1p, boxcox, scale)
+    targets = Targets(
+        _lags(differences), log1p, scale, boxcox, global_transformer
     )
     if target_transforms is not None:
-        if (
-            lags
-            or log1p
-            or boxcox
-            or scale
-            or global_transformer is not None
-            or order
-        ):
+        if targets.active or order:
             raise ValueError(
                 "Use target_transforms separately from individual transforms"
             )
@@ -345,19 +376,6 @@ def validate(
         raise ValueError(
             "freeze_scale must be boolean and requires scale or boxcox"
         )
-    methods = ("fit", "transform", "inverse_transform", "get_params")
-    if global_transformer is not None and (
-        (not order and (lags or scale or log1p or boxcox))
-        or not all(
-            callable(getattr(global_transformer, method, None))
-            for method in methods
-        )
-    ):
-        raise ValueError("Use an invertible global_transformer alone")
-    targets = Targets(lags, log1p, scale, boxcox, global_transformer)
-    if order and (
-        not all(isinstance(x, str) for x in order)
-        or sorted(order) != sorted(targets.steps)
-    ):
-        raise ValueError("Invalid target transform order")
+    _check_global(targets, order)
+    _check_order(targets, order)
     return dataclasses.replace(targets, order=tuple(order))

@@ -36,6 +36,52 @@ if TYPE_CHECKING:
 _INIT_LOCK = threading.Lock()
 
 
+def _initialize(
+    recipe: _Neural,
+    grid: features.Panel,
+    initial: nn.Module | None,
+    trainable: tuple[str, ...] | None,
+) -> nn.Module:
+    """Builds the seeded network, then copies and freezes earlier weights."""
+    with _INIT_LOCK, torch.random.fork_rng(devices=[]), torch.device("cpu"):
+        torch.random.default_generator.manual_seed(recipe.seed)
+        network = _make(
+            recipe,
+            grid.known.shape[2],
+            getattr(grid, "categories", ()),
+            getattr(grid, "layout", (0, 0)),
+        ).float()
+    if initial is not None:
+        network.load_state_dict(initial.state_dict())
+    if trainable is not None:
+        names = frozenset(trainable)
+        for name, parameter in network.named_parameters():
+            parameter.requires_grad_(name in names)
+    network.layout = getattr(grid, "layout", (0, 0))
+    return network
+
+
+def _probe(session, valid, objective, probe, size: int) -> bool:
+    """Trains with a probe. Returns False if it diverged or asked to stop."""
+    anchor = None
+    while session.running:
+        session.begin()
+        for group in _neural_steps.groups(session, valid):
+            if not _neural_steps.step(session, group, objective, probe):
+                probe.diverged = True
+                return False
+            if anchor is None:
+                anchor = group[:size]
+            # Score a fixed training minibatch with dropout disabled.
+            with torch.inference_mode():
+                session.network.eval()
+                stop = probe.record(objective(anchor).item())
+                session.network.train()
+            if stop:
+                return False
+    return True
+
+
 def train(
     recipe: _Neural,
     grid: features.Panel,
@@ -64,21 +110,7 @@ def train(
     team = _neural_collective.active()
     if team is not None:
         team.check(recipe, device)
-    with _INIT_LOCK, torch.random.fork_rng(devices=[]), torch.device("cpu"):
-        torch.random.default_generator.manual_seed(recipe.seed)
-        network = _make(
-            recipe,
-            grid.known.shape[2],
-            getattr(grid, "categories", ()),
-            getattr(grid, "layout", (0, 0)),
-        ).float()
-    if initial is not None:
-        network.load_state_dict(initial.state_dict())
-    if trainable is not None:
-        names = frozenset(trainable)
-        for name, parameter in network.named_parameters():
-            parameter.requires_grad_(name in names)
-    network.layout = getattr(grid, "layout", (0, 0))
+    network = _initialize(recipe, grid, initial, trainable)
     held_out = None if probe else weighting.validation(grid, validation)
     network.to(device)
     optimizer, scheduler, loss = _neural_extensions.configure(
@@ -110,32 +142,15 @@ def train(
         )
         return weighting.mean(losses, batches.weights, indices)
 
-    anchor = None
+    if probe is not None and not _probe(
+        session, batches.valid, objective, probe, recipe.batch_size
+    ):
+        return None
     while session.running:
         session.begin()
         for group in _neural_steps.groups(session, batches.valid):
-            if not _neural_steps.step(session, group, objective, probe):
-                probe.diverged = True
-                return None
-            if probe is not None:
-                # Score a fixed training minibatch with dropout disabled.
-                if anchor is None:
-                    anchor = group[: recipe.batch_size]
-                with torch.inference_mode():
-                    network.eval()
-                    stop = probe.record(objective(anchor).item())
-                    network.train()
-                if stop:
-                    return None
-        if probe is not None:
-            continue
-        score = None
-        if validation:
-            score = _evaluate(
-                recipe, network.eval(), grid, validation, held_out
-            )
-        elif validate is not None:
-            score = validate(network.eval(), _rollout)
+            _neural_steps.step(session, group, objective, None)
+        score = _score(recipe, network, grid, validation, held_out, validate)
         if team is not None:
             team.check_score(score)
         session.advance(score)
@@ -147,6 +162,15 @@ def train(
     if team is not None:
         team.verify(session.network)
     return result
+
+
+def _score(recipe, network, grid, validation, held_out, validate):
+    """Returns the loss of this epoch, or None without validation."""
+    if validation:
+        return _evaluate(recipe, network.eval(), grid, validation, held_out)
+    if validate is not None:
+        return validate(network.eval(), _rollout)
+    return None
 
 
 @torch.inference_mode()

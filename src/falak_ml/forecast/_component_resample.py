@@ -38,6 +38,40 @@ _SUMMARIES = (
     "var",
 )
 _SUPPORTED = (*_LOOKUP, *_SUMMARIES, "interpolate")
+_UFUNCS = {
+    "min": np.minimum,
+    "max": np.maximum,
+    "sum": np.add,
+    "prod": np.multiply,
+    "all": np.logical_and,
+    "any": np.logical_or,
+}
+# Methods without options, with the start of the message that says so.
+_PLAIN = {
+    "count": "count takes",
+    "first": "first and last take",
+    "last": "first and last take",
+    **{name: f"{name} takes" for name in _UFUNCS},
+}
+_REDUCERS = {
+    "quantile": np.quantile,
+    "std": np.std,
+    "var": np.var,
+    "median": np.median,
+}
+
+
+def _offset(freq):
+    """Reads a positive rule and rejects spellings that pandas will drop."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", FutureWarning)
+            offset = _frequencies.rule(freq)
+    except (TypeError, ValueError, FutureWarning, OverflowError) as error:
+        raise ValueError("Invalid resampling frequency") from error
+    if offset.n <= 0:
+        raise ValueError("Frequency must be positive")
+    return offset
 
 
 def _grid(dates, freq, capacity, options):
@@ -48,14 +82,7 @@ def _grid(dates, freq, capacity, options):
         raise ValueError("Expected a positive pandas frequency")
     if set(options) - {"origin", "offset", "closed", "label"}:
         raise ValueError("Use origin, offset, closed or label to align bins")
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", FutureWarning)
-            offset = _frequencies.rule(freq)
-    except (TypeError, ValueError, FutureWarning, OverflowError) as error:
-        raise ValueError("Invalid resampling frequency") from error
-    if offset.n <= 0:
-        raise ValueError("Frequency must be positive")
+    offset = _offset(freq)
     if isinstance(offset, pd.offsets.Tick):
         span = dates[-1].value - dates[0].value
         if span // offset.nanos + 1 > capacity:
@@ -111,42 +138,28 @@ def _interpolate(data, releases, grid, kwargs):
     return values[indices], releases[indices]
 
 
-def _reduce(values, sizes, method, kwargs):
-    """Reduces each path independently, retaining the original axis order."""
-    if (sizes == 0).any():
-        raise ValueError("Empty time bin. Select a fill method or interpolate")
-    starts = sizes.cumsum() - sizes
+def _plain(values, sizes, starts, method):
+    """Applies a reduction that needs no options, in one pass."""
     if method == "count":
-        if kwargs:
-            raise ValueError("count takes no options")
         return np.broadcast_to(
             sizes[:, None, None], (len(sizes), *values.shape[1:])
         )
     if method in ("first", "last"):
-        if kwargs:
-            raise ValueError("first and last take no options")
         return values[starts if method == "first" else sizes.cumsum() - 1]
-    reducers = {
-        "min": np.minimum,
-        "max": np.maximum,
-        "sum": np.add,
-        "prod": np.multiply,
-        "all": np.logical_and,
-        "any": np.logical_or,
-    }
-    if method in reducers:
-        if kwargs:
-            raise ValueError(f"{method} takes no options")
-        return reducers[method].reduceat(values, starts, axis=0).astype(float)
-    if method in ("mean", "asfreq") and not kwargs:
-        return np.add.reduceat(values, starts, axis=0) / sizes[:, None, None]
-    reducer = {
-        "quantile": np.quantile,
-        "std": np.std,
-        "var": np.var,
-        "median": np.median,
-        "reduce": kwargs.pop("func", None) if method == "reduce" else None,
-    }.get(method)
+    return _UFUNCS[method].reduceat(values, starts, axis=0).astype(float)
+
+
+def _check_ddof(ddof, size):
+    if (
+        isinstance(ddof, bool)
+        or not isinstance(ddof, (int, np.integer))
+        or not 0 <= ddof < size
+    ):
+        raise ValueError("ddof must be smaller than every bin")
+
+
+def _check_reducer(reducer, method, sizes, kwargs):
+    """Keeps options from changing the time axis or emptying a small bin."""
     if not callable(reducer) or "axis" in kwargs or "out" in kwargs:
         raise ValueError("Specify a reducer over the time axis")
     if method == "quantile" and (
@@ -155,13 +168,26 @@ def _reduce(values, sizes, method, kwargs):
     ):
         raise ValueError("Expected a single quantile")
     if method in ("std", "var"):
-        ddof = kwargs.get("ddof", 0)
-        if (
-            isinstance(ddof, bool)
-            or not isinstance(ddof, (int, np.integer))
-            or not 0 <= ddof < sizes.min()
-        ):
-            raise ValueError("ddof must be smaller than every bin")
+        _check_ddof(kwargs.get("ddof", 0), sizes.min())
+
+
+def _reduce(values, sizes, method, kwargs):
+    """Reduces each path independently, retaining the original axis order."""
+    if (sizes == 0).any():
+        raise ValueError("Empty time bin. Select a fill method or interpolate")
+    starts = sizes.cumsum() - sizes
+    if method in _PLAIN:
+        if kwargs:
+            raise ValueError(f"{_PLAIN[method]} no options")
+        return _plain(values, sizes, starts, method)
+    if method in ("mean", "asfreq") and not kwargs:
+        return np.add.reduceat(values, starts, axis=0) / sizes[:, None, None]
+    reducer = (
+        kwargs.pop("func", None)
+        if method == "reduce"
+        else _REDUCERS.get(method)
+    )
+    _check_reducer(reducer, method, sizes, kwargs)
     try:
         reduced = np.stack(
             [

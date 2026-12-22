@@ -371,16 +371,7 @@ def regression(
         raise TypeError("transforms must map lengths to functions.")
     if not isinstance(training_budget, (TrainingBudget, type(None))):
         raise TypeError("training_budget must be a TrainingBudget")
-    spec = features.Features(
-        tuple(map(features.length, lags)),
-        tuple(map(features.length, windows)),
-        tuple(map(features.alpha, ewm)),
-        tuple((features.length(w), fn) for w, fn in (transforms or {}).items()),
-    )
-    if not any((spec.lags, spec.windows, spec.ewm, spec.transforms)):
-        raise ValueError("Choose at least one target history feature.")
-    if not all(callable(fn) for _, fn in spec.transforms):
-        raise TypeError("Each transform must be callable.")
+    spec = features.recipe(lags, windows, ewm, transforms)
     if estimator is None:
         estimator = pipeline.make_pipeline(
             preprocessing.StandardScaler(), linear_model.Ridge()

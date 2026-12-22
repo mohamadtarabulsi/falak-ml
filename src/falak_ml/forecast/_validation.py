@@ -18,6 +18,11 @@ def positive(value: int, name: str) -> int:
     return int(value)
 
 
+def optional(value: int | None, name: str) -> int | None:
+    """Leaves an unset count alone and checks any other value."""
+    return None if value is None else positive(value, name)
+
+
 def levels(quantiles: abc.Sequence[float] | None) -> np.ndarray | None:
     """Validates quantile labels and preserves the caller's ordering."""
     if quantiles is None:
