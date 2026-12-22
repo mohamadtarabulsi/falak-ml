@@ -66,10 +66,21 @@ predictions = first.predict(
 )
 ```
 
-The first callback receives a feature DataFrame in estimator units. The
-second receives a prediction Series in original units. Both are indexed
-by `unique_id`, `ds` and `horizon`. Return the same shape, index and
-feature names with finite numeric values. A stacked fit calls each hook
-once for the full batch. Direct and recursive fits call them once per
-step. In recursive forecasts, the adjusted prediction feeds the next
-step. Callbacks only affect the current prediction.
+Both tables have the index `unique_id`, `ds` and `horizon`.
+
+| | `before_predict` | `after_predict` |
+| --- | --- | --- |
+| Receives | A DataFrame with `feature_names` as columns | A Series |
+| Units | Those of the estimator, after scaling and transforms | Original units of `y` |
+| Recursive | Once per step, for all series | Once per step. The result feeds the next step |
+| Direct | Once per lead, for all series | Once per lead. Other leads stay as they are |
+| Stacked | Once, for all series and leads | Once, for all series and leads |
+
+Return the table with the same rows, order and columns and with finite
+numbers. You can change it in place, because it is a copy, but still have to
+return it. Anything else stops the forecast and says what came back, for
+example `after_predict must preserve index. It returned None.` Callbacks only
+affect the current prediction. Fitted values never include them.
+
+The Polars callbacks get [one table per model and lead](polars-cv.md) with
+the keys as columns.

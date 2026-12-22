@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from falak_ml import _arrays
+from falak_ml.forecast import _callback_checks
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast.regression import _checked
 
@@ -66,23 +66,8 @@ class Hooks:
         rows = slice(None) if step is None else slice(step, None, self.steps)
         index = self.index[rows]
         if self.callbacks.before is not None:
-            frame = self.callbacks.before(
-                pd.DataFrame(
-                    matrix.copy(),
-                    index=index.copy(deep=True),
-                    columns=self.columns,
-                )
-            )
-            if (
-                not isinstance(frame, pd.DataFrame)
-                or not frame.index.identical(index)
-                or tuple(frame.columns) != self.columns
-            ):
-                raise ValueError(
-                    "before_predict must preserve index and columns"
-                )
-            matrix = _arrays.numeric(
-                frame.to_numpy(), matrix.shape, "before_predict"
+            matrix = _callback_checks.before(
+                self.callbacks.before, matrix, index, self.columns
             )
         values = _checked(estimator, matrix)
         if self.callbacks.after is None:
@@ -93,15 +78,8 @@ class Hooks:
         original = values * scale + center
         if not np.isfinite(original).all():
             raise ValueError("Rescaled predictions must be finite")
-        series = self.callbacks.after(
-            pd.Series(original, index=index.copy(deep=True), name="prediction")
-        )
-        if not isinstance(series, pd.Series) or not series.index.identical(
-            index
-        ):
-            raise ValueError("after_predict must preserve index")
-        self.output[rows] = _arrays.numeric(
-            series.to_numpy(), values.shape, "after_predict"
+        self.output[rows] = _callback_checks.after(
+            self.callbacks.after, original, index
         )
         return (self.output[rows] - center) / scale
 

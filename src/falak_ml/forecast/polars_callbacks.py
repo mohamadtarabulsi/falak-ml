@@ -9,7 +9,13 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from falak_ml import _arrays
-from falak_ml.forecast import _polars_steps, _target_power, polars_power
+from falak_ml.forecast import (
+    _callback_checks,
+    _polars_errors,
+    _polars_steps,
+    _target_power,
+    polars_power,
+)
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
@@ -44,9 +50,22 @@ def _apply(
         or result.select(_KEYS).schema != frame.select(_KEYS).schema
         or not result.select(_KEYS).equals(frame.select(_KEYS))
     ):
-        raise ValueError(f"{label} must preserve keys, row order and columns")
+        raise _callback_checks.refused(
+            f"{label} must preserve keys, row order and columns",
+            engine.DataFrame,
+            result,
+            frame.height,
+            frame.columns,
+        )
     for name in names:
-        _arrays.numeric(result[name].to_numpy(), (frame.height,), label)
+        field = label if label == "after_predict" else f"{label} {name}"
+        _polars_errors.column(
+            lambda values, field=field: _arrays.numeric(
+                values.to_numpy(), (frame.height,), field
+            ),
+            result,
+            name,
+        )
     return result.select(names)
 
 

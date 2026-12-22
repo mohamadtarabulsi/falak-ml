@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import special
 
-from falak_ml import _arrays
+from falak_ml.forecast import _callback_checks
 from falak_ml.forecast import _prediction_hooks as hooks
 from falak_ml.forecast import _target_power
 from falak_ml.forecast import _target_steps
@@ -105,19 +105,8 @@ class Feedback:
             )
         if not np.isfinite(original).all():
             raise ValueError("Expected finite restored predictions")
-        result = self._callback(
-            pd.Series(
-                original.copy(),
-                index=series.index.copy(deep=True),
-                name="prediction",
-            )
-        )
-        if not isinstance(result, pd.Series) or not result.index.identical(
-            series.index
-        ):
-            raise ValueError("after_predict must preserve index")
-        adjusted = _arrays.numeric(
-            result.to_numpy(), series.shape, "after_predict"
+        adjusted = _callback_checks.after(
+            self._callback, original, series.index
         ).copy()
         self._outputs.append(adjusted.reshape(raw.shape))
         encoded = series.to_numpy().copy()
