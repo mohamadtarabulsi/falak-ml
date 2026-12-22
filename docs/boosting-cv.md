@@ -124,6 +124,10 @@ share the stopping round across all leads. Use a direct or stacked model
 for multi-step forecasts with `past` features. More windows and direct
 leads require more memory because the learners advance together.
 
+Set other training parameters by their name in the engine, for example
+`params={"num_leaves": 63, "min_data_in_leaf": 20}`. The guide on one
+validation window lists [what Falak sets](boosting.md#set-the-parameters-of-the-engine).
+
 For schedules and observed labels that change over time, pass
 `categorical_known` and `categorical_past` separately from static
 `categorical` columns. Each fold checks levels against its own training rows.

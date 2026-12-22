@@ -54,6 +54,12 @@ across leads. Supply future features to `result.predict(future)` if the
 model uses known covariates. Use `result.fitted` for subsequent panel updates.
 The incremental estimators do not support the portable Polars archive.
 
+Set other training parameters by their name in the engine, for example
+`params={"num_leaves": 63, "min_data_in_leaf": 20}`. They stay with the saved
+model. [These defaults](boosting.md#set-the-parameters-of-the-engine) differ
+from those of the engine. For the same trees as `LightGBMCV` of MLForecast,
+start from `{"max_depth": -1, "min_data_in_leaf": 20, "learning_rate": 0.1}`.
+
 ## Read the selection evidence
 
 - Windows end at the last training date and step back by the maximum lead

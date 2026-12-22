@@ -6,6 +6,7 @@
 
 from collections import abc
 import dataclasses
+from typing import Any
 
 import pandas as pd
 
@@ -232,6 +233,7 @@ def fit_boosted_cv(
     depth: int = 6,
     learning_rate: float = 0.05,
     seed: int = 0,
+    params: abc.Mapping[str, Any] | None = None,
     freq: str = "D",
     known: abc.Sequence[str] = (),
     static: abc.Sequence[str] = (),
@@ -276,6 +278,9 @@ def fit_boosted_cv(
         depth: Maximum tree depth in [1, 12].
         learning_rate: Shrinkage factor in (0, 1].
         seed: Nonnegative integer below 2**31.
+        params: More training parameters by the names of the engine, such as
+            {"num_leaves": 63, "min_data_in_leaf": 20}. They replace the
+            defaults of Falak ML, depth and learning_rate included.
         freq: Shared pandas frequency.
         known: Numeric features with known_at strictly before each issue.
         static: Constant numeric columns per ID.
@@ -313,7 +318,7 @@ def fit_boosted_cv(
         ValueError: For invalid settings, missing releases or unusable folds.
     """
     options = engines.Settings(
-        engine, rounds, patience, depth, learning_rate, seed
+        engine, rounds, patience, depth, learning_rate, seed, params=params
     )
     horizon = _validation.positive(horizon, "horizon")
     windows = _validation.positive(windows, "windows")

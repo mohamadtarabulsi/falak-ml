@@ -67,7 +67,8 @@ Each direct lead gets its own trees and stopping decision. Set
 Without `issue_at`, the default recursive model uses one-step validation, even if you request
 multiple forecast steps. Pass a regression specification with `scale=False`
 so target statistics cannot cross the split. The engine supplies the
-estimator. Its settings include `depth`, `learning_rate` and `seed`.
+estimator. Its settings include `depth`, `learning_rate` and `seed`. For
+other settings see [engine parameters](#set-the-parameters-of-the-engine).
 
 ## Check what influenced the fit
 
@@ -92,6 +93,50 @@ estimator. Its settings include `depth`, `learning_rate` and `seed`.
   together. All historical releases must precede the next forecast date.
   In this mode `result.fitted` supports subsetting IDs and updating history.
   The portable regression archive does not support these third-party boosters.
+
+## Set the parameters of the engine
+
+Pass any other training parameter in `params`, by the name that LightGBM,
+XGBoost or CatBoost gives it. This fit needs at least 20 past rows in every
+leaf and penalizes large leaf values.
+
+```python
+tuned = fit_boosted_regression(
+    sales,
+    model=model,
+    horizon=3,
+    validation_size=28,
+    params={"num_leaves": 15, "min_data_in_leaf": 20, "lambda_l2": 1.0},
+)
+print(tuned.validation[["horizon", "best_iteration", "validation_mae"]])
+```
+
+```text
+   horizon  best_iteration  validation_mae
+0        1             148        0.114072
+1        2             200        0.069749
+2        3             200        0.055412
+```
+
+Falak starts from the defaults of the engine and changes these. A value in
+`params` replaces them.
+
+| Engine | What Falak sets |
+|---|---|
+| LightGBM | `max_depth` and `learning_rate` from the arguments, `min_data_in_leaf` 2, `num_leaves` 31 or fewer if the depth allows fewer, `force_col_wise` and `deterministic` true |
+| XGBoost | `max_depth` and `learning_rate` from the arguments, `tree_method` "hist" |
+| CatBoost | `depth` and `learning_rate` from the arguments |
+
+- A leaf of two rows suits a few short series. With many noisy series, try
+  the 20 rows that LightGBM uses by default. On 40 weekly grocery items this
+  lowered the error by 12% (800 forecasts). On three monthly series it more
+  than doubled the error (180 forecasts). Compare both on later dates.
+- Use the arguments `rounds`, `patience` and `seed` for the number of trees,
+  the stopping rule and the random seed. Falak also sets the objective, the
+  metric, the number of threads and the categorical columns, and `device`
+  chooses a GPU. These names raise an error in `params`.
+- The same `params` work in [rolling validation](boosting-cv.md) and on
+  [Polars panels](polars-boosting.md).
 
 ## Issue forecasts when stores report at different times
 

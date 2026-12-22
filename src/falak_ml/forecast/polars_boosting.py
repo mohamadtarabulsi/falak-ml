@@ -236,6 +236,7 @@ def fit_polars_boosted_cv(
     depth: int = 6,
     learning_rate: float = 0.05,
     seed: int = 0,
+    params: abc.Mapping[str, Any] | None = None,
     metric: _boosting_stages.Metric = "mae",
     series_metric: _boosting_stages.SeriesMetric | None = None,
     direction: bool = False,
@@ -261,6 +262,9 @@ def fit_polars_boosted_cv(
         depth: Maximum tree depth, from one through twelve.
         learning_rate: Positive learning rate at most one.
         seed: Nonnegative random seed below 2**31.
+        params: More training parameters by the names of the engine, such as
+            {"num_leaves": 63, "min_data_in_leaf": 20}. They replace the
+            defaults of Falak ML, depth and learning_rate included.
         metric: MAE, sMAPE, balanced, Ranking or a callable accepting
             (actual, prediction, weight) and returning a finite loss.
         series_metric: Minimize 'rmse', 'mape' or a series-aware callback
@@ -285,19 +289,19 @@ def fit_polars_boosted_cv(
     if engine not in ("lightgbm", "xgboost"):
         raise ValueError("Expected lightgbm or xgboost")
     options = engines.Settings(
-        engine, rounds, patience, depth, learning_rate, seed
+        engine, rounds, patience, depth, learning_rate, seed, params=params
     )
     windows = _validation.positive(windows, "windows")
     arguments = inspect.signature(fit_polars).bind(
         data, {engine: _Stage(options)}, horizon=horizon, **features
     )
     arguments.apply_defaults()
-    params = arguments.arguments
-    retain = params.pop("fitted")
-    keep_last_n = params.pop("keep_last_n")
-    if params.pop("fit_kwargs") is not None:
+    inputs = arguments.arguments
+    retain = inputs.pop("fitted")
+    keep_last_n = inputs.pop("keep_last_n")
+    if inputs.pop("fit_kwargs") is not None:
         raise ValueError("Synchronized boosting does not support fit_kwargs")
-    design = polars_design.prepare(**params)
+    design = polars_design.prepare(**inputs)
     width = design.plan.horizon
     plan = _boosting_stages.policy(
         windows=windows,

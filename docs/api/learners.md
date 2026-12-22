@@ -22,8 +22,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`backtest_classification`](../../src/falak_ml/forecast/classification.py#L268) | Returns only the historical rows of run_classification. |
 | [`backtest_multivariate_classification`](../../src/falak_ml/forecast/multivariate_classification.py#L281) | Refits at each origin and returns backtest_class_paths tables by target. |
 | [`bats`](../../src/falak_ml/forecast/classical.py#L356) | Build a seasonal state space forecaster from the tbats package. |
-| [`BoostedRegression`](../../src/falak_ml/forecast/boosting.py#L29) | Keeps the fitted trees and the validation evidence used to stop them. |
-| [`BoostingCV`](../../src/falak_ml/forecast/boosting_cv.py#L34) | Holds a refit and the evidence used to choose its boosting budget. |
+| [`BoostedRegression`](../../src/falak_ml/forecast/boosting.py#L30) | Keeps the fitted trees and the validation evidence used to stop them. |
+| [`BoostingCV`](../../src/falak_ml/forecast/boosting_cv.py#L35) | Holds a refit and the evidence used to choose its boosting budget. |
 | [`chronos_model`](../../src/falak_ml/forecast/chronos.py#L340) | Builds a median forecaster for run() with chronos_quantiles options. |
 | [`chronos_quantiles`](../../src/falak_ml/forecast/chronos.py#L213) | Builds a zero-shot quantile forecaster with lazy checkpoint loading. |
 | [`classification_scores`](../../src/falak_ml/forecast/classification_metrics.py#L179) | Scores predicted labels and probabilities by model. |
@@ -32,8 +32,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`demand_model`](../../src/falak_ml/forecast/demand.py#L114) | Builds an adaptive forecast for daily nonnegative counts. |
 | [`distributed_model`](../../src/falak_ml/forecast/pooled.py#L334) | Builds a pooled regressor trained across Dask worker processes. |
 | [`ets`](../../src/falak_ml/forecast/smoothing.py#L135) | Fits an error, trend and seasonal innovations model. |
-| [`fit_boosted_cv`](../../src/falak_ml/forecast/boosting_cv.py#L222) | Selects a common round across rolling windows and refits from scratch. |
-| [`fit_boosted_regression`](../../src/falak_ml/forecast/boosting.py#L213) | Fits tree boosters with chronological validation and native categories. |
+| [`fit_boosted_cv`](../../src/falak_ml/forecast/boosting_cv.py#L223) | Selects a common round across rolling windows and refits from scratch. |
+| [`fit_boosted_regression`](../../src/falak_ml/forecast/boosting.py#L214) | Fits tree boosters with chronological validation and native categories. |
 | [`fit_classification`](../../src/falak_ml/forecast/fitted_classification.py#L135) | Fits one pooled probability classifier per scored lead. |
 | [`fit_grouped_regression`](../../src/falak_ml/forecast/grouped_regression.py#L206) | Learn a pooled model with arbitrary combinations of grouping scopes. |
 | [`fit_harmonic`](../../src/falak_ml/forecast/harmonic.py#L197) | Fit one complete, regularly spaced sequence of released observations. |
@@ -142,8 +142,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 
 | Method or property | Purpose |
 | --- | --- |
-| [`BoostedRegression.predict`](../../src/falak_ml/forecast/boosting.py#L43) | Forecasts from the end of the panel at the selected tree count. |
-| [`BoostingCV.predict`](../../src/falak_ml/forecast/boosting_cv.py#L60) | Forecasts the selected horizon, omitting any publication bridge. |
+| [`BoostedRegression.predict`](../../src/falak_ml/forecast/boosting.py#L44) | Forecasts from the end of the panel at the selected tree count. |
+| [`BoostingCV.predict`](../../src/falak_ml/forecast/boosting_cv.py#L61) | Forecasts the selected horizon, omitting any publication bridge. |
 | [`FittedClassification.classes`](../../src/falak_ml/forecast/fitted_classification.py#L58) | The vocabulary, including classes absent during fitting. |
 | [`FittedClassification.horizon`](../../src/falak_ml/forecast/fitted_classification.py#L68) | Number of forecast periods after any reporting gap. |
 | [`FittedClassification.make_future_dataframe`](../../src/falak_ml/forecast/fitted_classification.py#L73) | Returns the forecast keys to join with planned covariates. |

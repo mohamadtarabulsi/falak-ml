@@ -6,6 +6,7 @@
 
 from collections import abc
 import dataclasses
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -221,6 +222,7 @@ def fit_boosted_regression(
     depth: int = 6,
     learning_rate: float = 0.05,
     seed: int = 0,
+    params: abc.Mapping[str, Any] | None = None,
     horizon: int | abc.Sequence[int] = 1,
     freq: str = "D",
     known: abc.Sequence[str] = (),
@@ -257,6 +259,9 @@ def fit_boosted_regression(
         depth: Maximum tree depth, from 1 to 12.
         learning_rate: Boosting step size in (0, 1].
         seed: Nonnegative integer below 2**31.
+        params: More training parameters by the names of the engine, such as
+            {"num_leaves": 63, "min_data_in_leaf": 20}. They replace the
+            defaults of Falak ML, depth and learning_rate included.
         horizon: Prediction length or ordered leads for direct or stacked fits.
         freq: Shared pandas calendar frequency.
         known: Target-date numeric variables with a known_at release time.
@@ -298,6 +303,7 @@ def fit_boosted_regression(
         seed,
         devices=devices,
         device=device,
+        params=params,
     )
     size = _validation.positive(validation_size, "validation_size")
     if model is None:

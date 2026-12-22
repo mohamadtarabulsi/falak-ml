@@ -11,6 +11,7 @@ import numpy as np
 
 from falak_ml import _native
 from falak_ml.forecast import _boosting_engines as engines
+from falak_ml.forecast import _boosting_params
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import boosting
@@ -58,6 +59,7 @@ def _tree(
 ) -> _Tree:
     """Creates a native booster using only the released training rows."""
     library = _native.load(options.engine)
+    extra = options.params or {}
     if options.engine == "catboost":
         # Continuing a one-tree CatBoost fit resets internal state. Train
         # once and evaluate the same ensemble at each prefix, including
@@ -79,7 +81,7 @@ def _tree(
             use_best_model=False,
             allow_writing_files=False,
             verbose=False,
-        )
+        ).set_params(**extra)
         return _Tree(booster.fit(matrix), columns)
     params = {
         "max_depth": int(options.depth),
@@ -87,6 +89,7 @@ def _tree(
         "seed": int(options.seed),
     }
     if options.engine == "lightgbm":
+        _boosting_params.spelled(library, extra)
         params.update(
             objective="regression",
             min_data_in_leaf=2,
@@ -94,6 +97,7 @@ def _tree(
             verbosity=-1,
             **_tree_devices.on_processors("lightgbm", train.features.size),
         )
+        params.update(extra)
         matrix = library.Dataset(
             train.features,
             label=train.target,
@@ -106,6 +110,7 @@ def _tree(
     params.update(
         objective="reg:squarederror", tree_method="hist", nthread=count
     )
+    params.update(extra)
     matrix = library.DMatrix(
         train.features,
         label=train.target,

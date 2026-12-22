@@ -127,6 +127,11 @@
   can clone now work in every recipe that takes an estimator, including
   `regression`, `stack`, `masked_tabular`, `direction_model` and `hurdle_model`.
   The guide on global models shows how to use LightGBM, XGBoost or CatBoost.
+- `fit_boosted_regression`, `fit_boosted_cv` and `fit_polars_boosted_cv` have a
+  new argument `params` for any training parameter of the engine, for example
+  `{"num_leaves": 63, "min_data_in_leaf": 20}`. Names that Falak controls, such
+  as the objective or the number of rounds, raise an error that says what to use
+  instead.
 
 ## 0.7.0
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Routes training and validation matrices to native tree boosting APIs."""
 
+from collections import abc
 import dataclasses
 import numbers
 import types
@@ -11,6 +12,7 @@ import pandas as pd
 
 from falak_ml import _native
 from falak_ml.forecast import _boosting_categories as categories
+from falak_ml.forecast import _boosting_params
 from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import _validation
 
@@ -28,6 +30,7 @@ class Settings:
     codec: categories.Codec = categories.Codec()
     devices: int | str = 1
     device: str | None = None
+    params: abc.Mapping[str, Any] | None = None  # Missing in older pickles.
 
     def __post_init__(self) -> None:
         if self.engine not in ("lightgbm", "xgboost", "catboost"):
@@ -49,6 +52,8 @@ class Settings:
             or not 0 <= self.seed < 2**31
         ):
             raise ValueError("Expected 0 <= seed < 2**31")
+        extra = _boosting_params.checked(self.engine, self.params)
+        object.__setattr__(self, "params", extra)
 
     def placement(self, cells: int) -> dict[str, Any]:
         """Returns the engine's arguments for a table of this many cells."""
@@ -170,7 +175,7 @@ def _catboost(
         allow_writing_files=False,
         verbose=False,
         **place,
-    )
+    ).set_params(**options.params)
     pools = [
         library.Pool(
             rows.features,
@@ -197,6 +202,7 @@ def _lightgbm(
     valid: Rows,
 ) -> tuple[Any, int]:
     """Fits LightGBM and returns its best number of trees."""
+    _boosting_params.spelled(library, options.params)
     data = [
         library.Dataset(
             rows.features,
@@ -217,6 +223,7 @@ def _lightgbm(
             "seed": int(options.seed),
             "verbosity": -1,
             **options.placement(train.features.size),
+            **options.params,
         },
         data[0],
         num_boost_round=int(options.rounds),
@@ -225,7 +232,8 @@ def _lightgbm(
             library.early_stopping(int(options.patience), verbose=False)
         ],
     )
-    return booster, booster.best_iteration
+    # Boosting with dropout never stops early.
+    return booster, booster.best_iteration or booster.current_iteration()
 
 
 def _xgboost(
@@ -247,7 +255,7 @@ def _xgboost(
         eval_metric="mae",
         early_stopping_rounds=int(options.patience),
         **options.placement(train.features.size),
-    )
+    ).set_params(**options.params)
     booster.fit(
         train.features,
         train.target,
