@@ -280,6 +280,7 @@ Use your browser's Find command to search by topic or filename.
 - [Prepare a training panel](predictor-history.md) · `predictor-history.md`
 - [Prepare distributed training rows once](distributed-preprocessing.md) · `distributed-preprocessing.md`
 - [Prophet, BATS and TBATS](classical.md) · `classical.md`
+- [Put in your data and get a finished model](start.md) · `start.md`
 - [Rank Polars forecasts by value and direction](polars-ranking.md) · `polars-ranking.md`
 - [Recalibrate quantiles at each forecast origin](recalibration.md) · `recalibration.md`
 - [Recommend what each customer should see next](recommend.md) · `recommend.md`

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [One command for any table](docs/start.md): `falak-ml yourfile.csv` works out
+  what the table can answer and lets you pick, or press Enter. It then cleans,
+  trains, tests, explains and saves by itself.
 - [Forecasts compared with AutoGluon](docs/forecast-benchmark.md) in 43 public
   tasks, with every result.
 - `StaggeredPredictor.fit_quantiles` no longer stops when one series has too few

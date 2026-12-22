@@ -19,6 +19,7 @@ or the [leakage notebook](https://colab.research.google.com/github/mohamadtarabu
 
 | I want to… | First step | Next step |
 | --- | --- | --- |
+| Put in my data and get a finished model | [Let Falak find out what it can answer](start.md) | [Decide everything yourself](advanced.md) |
 | Forecast a spreadsheet with one command | [Let Falak choose everything](auto.md) | [Decide everything yourself](advanced.md) |
 | Find out whether my data can be forecast | [Judge it before training](can-it-be-predicted.md) | [Fit a predictor](predictor.md) |
 | Ask Claude or ChatGPT for a forecast | [Connect Falak](assistant.md) | [Read the report](auto.md#read-the-report) |
