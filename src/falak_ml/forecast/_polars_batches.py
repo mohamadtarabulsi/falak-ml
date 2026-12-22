@@ -106,9 +106,11 @@ def _arrays(
         for position, values in enumerate(dates, width):
             values.take(steps, out=inputs[position], mode="clip")
         # A series without rows has no row number between its bounds.
-        bounds = chosen.origins.searchsorted(starts)
+        bounds = chosen.origins.searchsorted(starts.astype(np.uint32))
         shown = np.diff(bounds, append=len(steps)) > 0
-        batch = Arrays(inputs.T, y[chosen.origins], [], ids=names.filter(shown))
+        batch = Arrays(
+            inputs.T, y.take(chosen.origins), [], ids=names.filter(shown)
+        )
         # Keep only the arrays that the estimator receives.
         if lead == leads[-1]:
             matrix = pairs = None
@@ -124,7 +126,8 @@ def _table(
     engine = _library("polars")
     plan, panel, weight = design.plan, design.panel, design.sample_weight
     known = plan.fields.known
-    rows = rows.with_columns(panel.dates.gather(rows["step"]))
+    places = rows["step"].cast(engine.get_index_type())
+    rows = rows.with_columns(panel.dates.gather(places))
     if known:
         rows = plan.mask(rows, lead=lead)
         if dict(plan.known_by_horizon).get(lead, known):

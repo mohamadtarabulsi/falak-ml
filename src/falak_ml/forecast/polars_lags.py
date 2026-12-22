@@ -7,6 +7,8 @@ from collections import abc
 import dataclasses
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from falak_ml.forecast import (
     _window_sums,
     columnar_spec,
@@ -52,12 +54,15 @@ def _moderate(frame: pl.DataFrame) -> bool:
 
 def is_regular(frame: pl.DataFrame) -> bool:
     """Whether a history has moderate targets, each published in one step."""
-    engine = _library("polars")
-    on_time = engine.col("release") == engine.col("step") + 1
-    moderate = engine.col("y").abs() < _LARGE
-    # A missing value makes the answer null.
-    regular = (on_time & moderate).all(ignore_nulls=False)
-    return bool(frame.select(regular).item())
+    if frame.is_empty() or frame["y"].null_count():
+        return False
+    if frame["release"].null_count():
+        return False
+    y = frame["y"].to_numpy()
+    if not (y.min() > -_LARGE and y.max() < _LARGE):
+        return False
+    following = frame["step"].to_numpy() + 1
+    return np.array_equal(frame["release"].to_numpy(), following)
 
 
 def earlier(values: pl.Expr, age: int) -> pl.Expr:

@@ -55,7 +55,7 @@ def _inputs(data: Source, freq: str | int) -> tuple[pl.DataFrame, list[str]]:
     if any(frame.null_count().row(0)):
         raise ValueError("Missing covariate, identifier or timestamp")
     frame = frame.with_columns(
-        polars_input.identifiers(frame),
+        polars_input.identifiers(frame)[0],
         *(_times(frame[name], freq) for name in dates),
         *(_numbers(frame[name]) for name in targets),
     )

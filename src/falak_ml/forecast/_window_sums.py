@@ -190,14 +190,19 @@ def complete(
             # Another type of number would copy all rows for the search.
             low, high = rows.searchsorted(np.array((start, stop), rows.dtype))
             slots = slice(*ends.searchsorted((start, stop)))
-            parts = _aggregate(values, requests, start, stop)
+            parts = list(_aggregate(values, requests, start, stop))
+            # Results belong to the last rows of the range, and a complete
+            # row has one in every part.
+            shared = min(map(len, parts))
+            places = rows[low:high].astype(np.intp) - (stop - shared)
             for index, found in enumerate(parts):
                 if not found.size:
                     continue
-                # Results belong to the last rows of the range.
                 above = stop - len(found)
-                target = matrix[index, low:high]
-                found.take(rows[low:high] - above, out=target, mode="clip")
+                if places.size:
+                    found[len(found) - shared :].take(
+                        places, out=matrix[index, low:high], mode="clip"
+                    )
                 known = lengths[slots] >= reaches[index]
                 following[index, slots][known] = found[
                     ends[slots][known] - above

@@ -249,8 +249,11 @@ def _history(
     return check_groups(frame, fields)
 
 
-def identifiers(frame: pl.DataFrame) -> pl.Series:
-    """Validate series identifiers, assigning a default for one series."""
+def identifiers(frame: pl.DataFrame) -> tuple[pl.Series, pl.Series]:
+    """Validate series IDs and mark the first row of each run of one ID.
+
+    A table without IDs is one series.
+    """
     engine = _library("polars")
     if "unique_id" not in frame:
         frame = frame.with_columns(unique_id=engine.lit("series"))
@@ -262,11 +265,10 @@ def identifiers(frame: pl.DataFrame) -> pl.Series:
     ):
         raise ValueError("unique_id requires strings or integers")
     ids = ids.cast(engine.String)
-    # Rows of one series usually follow each other. Check each run once.
-    runs = ids.filter(ids.ne_missing(ids.shift(1)))
-    if (runs.str.strip_chars() == "").any():
+    starts = polars_alignment.run_starts(ids)
+    if (ids.filter(starts).str.strip_chars() == "").any():
         raise ValueError("unique_id requires nonempty identifiers")
-    return ids
+    return ids, starts
 
 
 def read(
@@ -299,7 +301,8 @@ def read(
         )
     if checkpoint and "available_at" not in frame:
         raise ValueError("Checkpoint requires original available_at")
-    frame = frame.with_columns(identifiers(frame), _times(frame["ds"], freq))
+    ids, starts = identifiers(frame)
+    frame = frame.with_columns(ids, _times(frame["ds"], freq))
     if frame["ds"].null_count():
         raise ValueError("Missing ds timestamps")
     frame = frame.with_columns(
@@ -311,7 +314,7 @@ def read(
         if not allow_missing:
             _polars_errors.complete(frame, known)
         frame = _history(frame, fields, freq)
-    return polars_alignment.ordered(frame)
+    return polars_alignment.ordered(frame, starts)
 
 
 @dataclasses.dataclass(frozen=True)

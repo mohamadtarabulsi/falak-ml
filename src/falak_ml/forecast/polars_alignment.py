@@ -23,11 +23,27 @@ def _flagged(frame: pl.DataFrame) -> pl.DataFrame:
     return frame.with_columns(frame["unique_id"].set_sorted())
 
 
-def ordered(frame: pl.DataFrame) -> pl.DataFrame:
-    """Order contiguous blocks by the normalized string ID when possible."""
+def run_starts(ids: pl.Series) -> pl.Series:
+    """Mark each row whose ID differs from the one above."""
+    # An expression reads text twice as fast as two series.
+    key = _library("polars").col("unique_id")
+    changed = key.ne_missing(key.shift(1))
+    return ids.to_frame("unique_id").select(changed).to_series()
+
+
+def ordered(
+    frame: pl.DataFrame, starts: pl.Series | None = None
+) -> pl.DataFrame:
+    """Order contiguous blocks by the normalized string ID when possible.
+
+    Args:
+        frame: Rows with an ID and a date.
+        starts: The result of run_starts, if known.
+    """
     ids = frame["unique_id"]
     dates = frame["ds"]
-    starts = ids.ne_missing(ids.shift(1))
+    if starts is None:
+        starts = run_starts(ids)
     if (~starts & (dates < dates.shift(1))).any():
         return _flagged(frame.sort("unique_id", "ds"))
     positions = starts.arg_true()
@@ -163,15 +179,16 @@ class Pairs:
         # the target of a later step before the origin is as many rows below.
         delta = lead - 1
         chosen = self.steps < self.origin - delta
-        targets = self.origins + delta
-        chosen &= self.ready.take(targets, mode="clip")
-        if chosen.all():
-            return dataclasses.replace(self, origins=targets)
-        if self.rows is None:
-            rows = np.flatnonzero(chosen)
-        else:
-            rows = self.rows[chosen]
-        targets, steps = targets[chosen], self.steps[chosen]
+        if not self.ready.all():
+            targets = self.origins + delta
+            chosen &= self.ready.take(targets, mode="clip")
+        kept = np.flatnonzero(chosen)
+        if len(kept) == len(chosen):
+            return dataclasses.replace(self, origins=self.origins + delta)
+        rows = kept if self.rows is None else self.rows.take(kept)
+        targets = self.origins.take(kept)
+        targets += delta
+        steps = self.steps.take(kept)
         return Pairs(rows, targets, steps, self.ready, self.origin)
 
 
