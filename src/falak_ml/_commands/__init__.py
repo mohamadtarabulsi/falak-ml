@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: SUL-1.0
+"""One module per command of the falak-ml program.
+
+Each module has HELP, add_arguments(parser) and execute(args). It imports
+optional packages only inside execute, so that the program starts without them.
+"""
+
+MODULES = {
+    "auto": "auto",
+    "advanced": "advanced",
+}

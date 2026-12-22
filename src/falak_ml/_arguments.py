@@ -2,7 +2,10 @@
 """Builds the command-line parser for validation workflows."""
 
 import argparse
+import importlib
 import pathlib
+
+from falak_ml import _commands
 
 
 def build_parser(description: str | None) -> argparse.ArgumentParser:
@@ -168,94 +171,12 @@ def build_parser(description: str | None) -> argparse.ArgumentParser:
             allow_abbrev=False,
         )
     )
-    _auto_args(
-        commands.add_parser(
-            "auto",
-            help="Forecast a file with every choice made for you",
-            allow_abbrev=False,
+    for name, module in _commands.MODULES.items():
+        command = importlib.import_module(f"falak_ml._commands.{module}")
+        command.add_arguments(
+            commands.add_parser(name, help=command.HELP, allow_abbrev=False)
         )
-    )
-    _advanced_args(
-        commands.add_parser(
-            "advanced",
-            help="Forecast a file with your own settings file",
-            allow_abbrev=False,
-        )
-    )
     return parser
-
-
-def _run_args(parser: argparse.ArgumentParser) -> None:
-    """Adds what the automatic and the advanced command share."""
-    parser.add_argument(
-        "--output",
-        type=pathlib.Path,
-        help="New folder for the results (default: the file name + -forecast)",
-    )
-    parser.add_argument(
-        "--set",
-        dest="change",
-        metavar="NAME=VALUE",
-        action="append",
-        default=[],
-        help="Replace one setting, such as level=0.9. Repeat for more.",
-    )
-
-
-def _auto_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "data", help="CSV, Excel, Parquet or JSON file, or its web address"
-    )
-    parser.add_argument(
-        "--horizon",
-        required=True,
-        help='How far ahead: a number of periods or a time such as "4 weeks"',
-    )
-    parser.add_argument(
-        "--target",
-        nargs="+",
-        metavar="COLUMN",
-        help="Column to forecast (default: found by name)",
-    )
-    parser.add_argument(
-        "--date",
-        nargs="+",
-        metavar="COLUMN",
-        help="Column with the dates, or the year, month and day columns",
-    )
-    parser.add_argument(
-        "--series",
-        nargs="*",
-        metavar="COLUMN",
-        help="Columns that name a series, such as store and product",
-    )
-    parser.add_argument(
-        "--quality",
-        choices=("fast", "balanced", "best"),
-        default="balanced",
-        help="How long to look for good models (balanced)",
-    )
-    parser.add_argument(
-        "--no-pretrained",
-        dest="pretrained",
-        action="store_const",
-        const=False,
-        help="Never download a model (default: use one if the chronos extra "
-        "is installed)",
-    )
-    _run_args(parser)
-
-
-def _advanced_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "data", help="CSV, Excel, Parquet or JSON file, or its web address"
-    )
-    parser.add_argument(
-        "settings",
-        type=pathlib.Path,
-        help="settings.json written by auto, with your edits",
-    )
-    _run_args(parser)
 
 
 def _panel_args(parser: argparse.ArgumentParser) -> None:

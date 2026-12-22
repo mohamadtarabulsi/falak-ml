@@ -9,8 +9,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml._commands import auto as auto_command
 from falak_ml import _arguments
-from falak_ml.forecast import _auto_command, _pretrained_presets
+from falak_ml.forecast import _pretrained_presets
 from falak_ml.forecast import advanced, auto, Predictor, Settings
 
 # Two quick models keep these runs short.
@@ -239,7 +240,7 @@ def test_command_can_leave_out_pretrained_models(
     folder = tmp_path / "run"
     args = ["auto", str(tmp_path / "sales.csv"), "--horizon", "7", *quick]
     args += ["--output", str(folder), *options]
-    _auto_command.execute(_arguments.build_parser(None).parse_args(args))
+    auto_command.execute(_arguments.build_parser(None).parse_args(args))
     assert Settings.load(folder / "settings.json").keep_ended is kept
 
 

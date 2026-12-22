@@ -25,6 +25,7 @@ except ModuleNotFoundError as error:
     joblib = None
 
 from falak_ml import _arguments
+from falak_ml import _commands
 from falak_ml import _output
 from falak_ml import dataset
 from falak_ml import leakage
@@ -313,10 +314,10 @@ def _forecast(args: argparse.Namespace) -> None:
     print(json.dumps(result, allow_nan=False, sort_keys=True))
 
 
-def _forecast_command(module: str, args: argparse.Namespace) -> None:
-    """Loads optional forecasting dependencies only for their commands."""
+def _run_module(module: str, args: argparse.Namespace) -> None:
+    """Loads optional packages only for the command that needs them."""
     try:
-        importlib.import_module(f"falak_ml.forecast.{module}").execute(args)
+        importlib.import_module(f"falak_ml.{module}").execute(args)
     except ImportError as error:
         if error.name in ("pandas", "sklearn", "joblib"):
             raise ValueError(
@@ -334,12 +335,10 @@ def main() -> None:
     """
     parser = _arguments.build_parser(__doc__)
     args = parser.parse_args()
-    forecasts = {
-        "forecast-panel": "cli",
-        "auto": "_auto_command",
-        "advanced": "_auto_command",
-    }
-    if args.command not in ("scan", *forecasts) and (
+    modules = {"forecast-panel": "forecast.cli"}
+    for name, module in _commands.MODULES.items():
+        modules[name] = f"_commands.{module}"
+    if args.command not in ("scan", *modules) and (
         training is None or joblib is None
     ):
         parser.error(
@@ -356,8 +355,8 @@ def main() -> None:
             "compare": _compare,
             "forecast": _forecast,
         }
-        if args.command in forecasts:
-            _forecast_command(forecasts[args.command], args)
+        if args.command in modules:
+            _run_module(modules[args.command], args)
         else:
             handlers[args.command](args)
     except (ValueError, OSError, ArithmeticError, csv.Error) as error:
