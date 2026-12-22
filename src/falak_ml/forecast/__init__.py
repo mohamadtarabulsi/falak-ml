@@ -129,7 +129,7 @@ from falak_ml.forecast._managed import Predictor, PredictorStore
 from falak_ml.forecast._managed import PredictorTuningResult
 from falak_ml.forecast._managed import PreparedRegression, Ranking, Run
 from falak_ml.forecast._managed import Settings, SignalLimits
-from falak_ml.forecast._managed import StaggeredPredictor
+from falak_ml.forecast._managed import StaggeredPredictor, StaggeredQuantiles
 from falak_ml.forecast._managed import TrainingBudget, TuningResult
 from falak_ml.forecast._managed import adapt_predictor, advanced, auto
 from falak_ml.forecast._managed import auto_forecast

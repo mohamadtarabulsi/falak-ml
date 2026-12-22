@@ -7,6 +7,7 @@
 from collections import abc
 import copy
 import os
+from typing import Any
 
 import pandas as pd
 
@@ -18,9 +19,11 @@ from falak_ml.forecast import _predictor_validation as splits
 from falak_ml.forecast import _ragged, _row_errors, _short_series
 from falak_ml.forecast import _staggered_archive
 from falak_ml.forecast._predictor_local import needs_panel
+from falak_ml.forecast._types import Forecasters
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import _normalize, _series_ids, _timestamps
 from falak_ml.forecast.predictor import Predictor
+from falak_ml.forecast import staggered_quantiles
 
 
 def _panels(data, config, pool):
@@ -190,6 +193,37 @@ class StaggeredPredictor:
             )
         self._groups = groups
         return self
+
+    def fit_quantiles(
+        self,
+        data: DataSource,
+        models: Forecasters | None = None,
+        **options: Any,
+    ) -> staggered_quantiles.StaggeredQuantiles:
+        """Finds a model of ranges for each distinct final date.
+
+        Args:
+            data: Rows of series that may end on different dates, with future
+                known inputs as needed.
+            models: Named recipes, as in Predictor.fit_quantiles.
+            **options: Other arguments of Predictor.fit_quantiles, such as
+                preset, quantiles and windows. They apply to each search.
+
+        Returns:
+            A separate result with its own forecasts. Models fitted earlier
+            don't change.
+        """
+        config = self._template._config
+        return staggered_quantiles.StaggeredQuantiles(
+            {
+                ids: self._template.fit_quantiles(rows, models, **options)
+                for ids, rows in staggered_quantiles.panels(
+                    data, config, pool=self._pool
+                )
+            },
+            config,
+            self._pool,
+        )
 
     @property
     def _fitted(self):

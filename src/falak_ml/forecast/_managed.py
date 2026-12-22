@@ -68,6 +68,7 @@ from falak_ml.forecast.short_items import forecast_with_short_items
 from falak_ml.forecast.staggered import predict_staggered
 from falak_ml.forecast.staggered import backtest_staggered
 from falak_ml.forecast.staggered_predictor import StaggeredPredictor
+from falak_ml.forecast.staggered_quantiles import StaggeredQuantiles
 from falak_ml.forecast.training_budget import TrainingBudget
 from falak_ml.forecast.tuning import grid, tune, TuningResult
 
@@ -100,6 +101,7 @@ __all__ = [
     "Settings",
     "SignalLimits",
     "StaggeredPredictor",
+    "StaggeredQuantiles",
     "TrainingBudget",
     "TuningResult",
     "adapt_predictor",

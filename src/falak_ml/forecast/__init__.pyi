@@ -38,6 +38,7 @@ from falak_ml.forecast._managed import (
     Settings as Settings,
     SignalLimits as SignalLimits,
     StaggeredPredictor as StaggeredPredictor,
+    StaggeredQuantiles as StaggeredQuantiles,
     TrainingBudget as TrainingBudget,
     TuningResult as TuningResult,
     adapt_predictor as adapt_predictor,

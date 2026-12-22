@@ -243,6 +243,8 @@
   `fit_quantiles(preset="best")` shortens its lags to what 30 months leave for
   a forecast of 12, and leaves out models without a row to learn from. Before,
   it stopped with an error.
+- `StaggeredPredictor.fit_quantiles` compares models of ranges for series that
+  end on different dates. Each series is forecast from its own last value.
 
 ## 0.6.0
 

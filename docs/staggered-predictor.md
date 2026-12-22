@@ -48,6 +48,26 @@ The first fit uses both shops through day 60 to forecast east for days
 forecasts west for days 76 and 77. The earlier shop has no observations
 through day 75, so that fit uses only west.
 
+## Compare models of ranges
+
+`fit_quantiles` compares models that forecast a whole range, as
+[automatic quantile selection](auto-quantiles.md) does. Each distinct last
+date gets its own search. `predict_quantiles` then joins the forecasts, so
+that every series starts on the day after its own last value.
+
+```python
+shops = forecast.StaggeredPredictor(forecast.Predictor(2))
+ranges = shops.fit_quantiles(
+    data, preset="local", quantiles=(0.1, 0.5, 0.9), windows=2
+)
+print(ranges.leaderboard[["issue_at", "model", "pinball"]])
+print(ranges.predict_quantiles())
+```
+
+When new sales arrive, pass all rows to `predict_quantiles` to forecast
+again with the models that won. The shops may then end on other dates than
+before. `save` and `StaggeredQuantiles.load` keep the result in one file.
+
 ## Control how histories are pooled
 
 The default `pool=True` includes another series when it has a complete,
