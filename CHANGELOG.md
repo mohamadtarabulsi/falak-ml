@@ -173,6 +173,7 @@
 - One short series no longer leaves a preset with the last value only. Without
   `windows`, `fit` uses one or two past dates if that keeps more models, and a
   warning says so.
+- `feature_importance` reports 0 at once for inputs that no model reads.
 
 ## 0.7.0
 
