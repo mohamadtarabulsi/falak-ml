@@ -62,13 +62,43 @@ def inputs(
 
 
 class Feedback:
-    """Keep a private rolling anchor for each layer of target differences."""
+    """Keep a private rolling anchor for each layer of target differences.
 
-    def __init__(self, inverse: Inverse | None):
+    Only a recursive model continues from an edited value. The leads of
+    direct and stacked models keep the path that the estimators predicted.
+    """
+
+    def __init__(self, inverse: Inverse | None, recursive: bool):
         self.inverse = inverse
+        self.recursive = recursive
         self.anchors: list[np.ndarray] = (
             [] if inverse is None else [a.copy() for a in inverse.anchors]
         )
+
+    def _restore(
+        self, prediction: np.ndarray, index: int
+    ) -> tuple[np.ndarray, list[np.ndarray]]:
+        """Undo the target steps, keeping the level at each difference."""
+        inverse = self.inverse
+        values = prediction
+        levels = []
+        if inverse is not None:
+            anchors = iter(reversed(self.anchors))
+            for stage in reversed(inverse.steps):
+                if stage == "difference":
+                    anchor = next(anchors)
+                    values = values + anchor[:, index % anchor.shape[1]]
+                    levels.append(values)
+                else:
+                    values = _polars_steps.undo(
+                        stage,
+                        values,
+                        inverse.stats,
+                        inverse.global_transformer,
+                    )
+        if not np.isfinite(values).all():
+            raise ValueError("Inverse transform exceeds numeric range")
+        return values, levels
 
     def apply(
         self,
@@ -82,24 +112,7 @@ class Feedback:
         index = lead - 1
         inverse = self.inverse
         with np.errstate(over="ignore", invalid="ignore"):
-            values = prediction
-            levels = []
-            if inverse is not None:
-                anchors = iter(reversed(self.anchors))
-                for stage in reversed(inverse.steps):
-                    if stage == "difference":
-                        anchor = next(anchors)
-                        values = values + anchor[:, index % anchor.shape[1]]
-                        levels.append(values)
-                    else:
-                        values = _polars_steps.undo(
-                            stage,
-                            values,
-                            inverse.stats,
-                            inverse.global_transformer,
-                        )
-            if not np.isfinite(values).all():
-                raise ValueError("Inverse transform exceeds numeric range")
+            values, levels = self._restore(prediction, index)
             frame = rows.select(_KEYS).with_columns(
                 prediction=engine.Series(values)
             )
@@ -107,6 +120,10 @@ class Feedback:
             updated = result["prediction"].to_numpy().astype(float, copy=False)
             if inverse is None:
                 return updated, updated
+            if not self.recursive:
+                for anchor in self.anchors:
+                    anchor[:, index % anchor.shape[1]] = levels.pop()
+                return updated, prediction
             changed = updated != values
             adjusted = updated[changed]
             anchors = iter(self.anchors)

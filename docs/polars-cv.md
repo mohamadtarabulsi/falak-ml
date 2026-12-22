@@ -87,9 +87,10 @@ Each callback receives a Polars DataFrame for one model and one lead,
 including any intermediate steps. Return the same columns and row order.
 Keep `unique_id`, `ds`, `origin`, `horizon` and `model` unchanged and use
 finite numeric values. The first callback sees estimator features. The
-second sees `prediction` in original target units. Its edits feed later
-recursive lags and difference anchors. With `log1p=True`, keep edited
-predictions above −1. Avoid reading actuals or later releases from
+second sees `prediction` in original target units. A recursive model
+continues from the edited values, in its lags and in any differences. With
+`log1p=True`, keep them above −1. In direct and stacked models an edit
+changes its own date only. Avoid reading actuals or later releases from
 outside the callback. A simulated promotion policy changes the inputs,
 while recorded outcomes still reflect the historical promotion policy.
 

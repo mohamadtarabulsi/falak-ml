@@ -112,3 +112,53 @@ def test_renamed_columns_are_rejected():
         fit.predict(
             before_predict=lambda frame: frame.rename(columns={"lag1": "x"})
         )
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+@pytest.mark.parametrize("strategy", ["direct", "stacked"])
+def test_direct_edits_stay_on_their_date(engine, strategy):
+    """A closed first day changes no other day, also with differences."""
+    days = np.arange(60)
+    data = pd.DataFrame(
+        {
+            "unique_id": np.repeat(["a", "b"], 60),
+            "ds": list(pd.date_range("2024-01-01", periods=60)) * 2,
+            "y": np.r_[20 + days + days % 7, 90 - days % 5],
+        }
+    )
+    model = linear_model.LinearRegression()
+    changes = {"differences": (1, 7), "log1p": True, "scale": True}
+    if engine == "pandas":
+        recipe = forecast.transform(
+            forecast.regression(model, strategy=strategy, lags=(1,)), **changes
+        )
+        fitted = forecast.fit_regression(data, recipe, horizon=9)
+    else:
+        pl = pytest.importorskip("polars")
+        fitted = forecast.fit_polars(
+            pl.from_pandas(data),
+            {"linear": model},
+            strategy=strategy,
+            horizon=9,
+            **changes,
+        )
+    keys = ["unique_id", "ds"]
+
+    def close(rows):
+        if engine == "pandas":
+            return rows.where(rows.index.get_level_values("horizon") > 1, 0)
+        lead = pl.col("horizon")
+        return rows.with_columns(
+            prediction=pl.when(lead > 1).then("prediction").otherwise(0)
+        )
+
+    plain, closed = fitted.predict(), fitted.predict(after_predict=close)
+    if engine == "polars":
+        plain, closed = plain.to_pandas(), closed.to_pandas()
+    plain, closed = plain.sort_values(keys), closed.sort_values(keys)
+    first = plain["horizon"] == 1
+    assert (closed.loc[closed["horizon"] == 1, "prediction"] == 0).all()
+    np.testing.assert_allclose(
+        closed.loc[closed["horizon"] > 1, "prediction"],
+        plain.loc[~first, "prediction"],
+    )

@@ -211,10 +211,10 @@ class PolarsFitted:
             before_predict: Function from a keyed Polars feature table to a
                 table with the same columns and keys in the same order.
             after_predict: Function on a keyed prediction table in original
-                units. Updated predictions feed subsequent recursive lags
-                and difference anchors. Both hooks run per model and lead,
-                including intermediate leads, with keys unique_id, ds,
-                origin, horizon and model. Hooks apply only to this call.
+                units. A recursive model continues from the updated values.
+                Direct and stacked models keep their other leads. Both hooks
+                run per model and lead, including intermediate leads, with
+                keys unique_id, ds, origin, horizon and model, in this call.
 
         Returns:
             A Polars table with series, target date, origin, horizon, model
@@ -228,9 +228,8 @@ class PolarsFitted:
         predictions = []
         strategy = plan.strategy
         for name, fitted in self.estimators.items():
-            path = polars_callbacks.Feedback(
-                state.inverse if after_predict is not None else None
-            )
+            inverse = state.inverse if after_predict is not None else None
+            path = polars_callbacks.Feedback(inverse, strategy == "recursive")
             history = state.normalized
             if history is None:
                 history = state.history
