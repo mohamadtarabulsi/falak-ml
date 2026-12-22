@@ -328,11 +328,12 @@ def train(
         return _loss(recipe, model, targets[indices], known[indices], weights)
 
     while session.running and _neural_steps.epoch(session, eligible, objective):
-        score = (
-            _score(recipe, model, splits, targets, known, held_out)
-            if splits
-            else None
-        )
+        with session.average.applied():
+            score = (
+                _score(recipe, model, splits, targets, known, held_out)
+                if splits
+                else None
+            )
         session.advance(score)
     if not all(torch.isfinite(p).all() for p in model.parameters()):
         raise session.diverged()

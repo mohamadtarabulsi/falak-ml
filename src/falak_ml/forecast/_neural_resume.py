@@ -17,6 +17,7 @@ import pandas as pd
 import torch
 from torch import nn
 
+from falak_ml.forecast import _neural_average
 from falak_ml.forecast import _neural_dropout
 from falak_ml.forecast import _neural_extensions
 from falak_ml.forecast import _neural_files as files
@@ -81,6 +82,9 @@ class Session:
     # Supplies dropout masks per epoch where devices share the window order.
     masks: abc.Callable[[int], torch.Generator] | None = None
 
+    def __post_init__(self) -> None:
+        self.average = _neural_average.Average(self.network)
+
     @property
     def optimizer(self) -> torch.optim.Optimizer:
         """Returns the optimizer of this fit."""
@@ -110,7 +114,7 @@ class Session:
         self._rate = rate
         self._update_rates = []
         if self.deadline is not None and not self.scores:
-            self._complete = self._weights()
+            self._complete = self.average.weights()
         self._total_loss = 0.0
         self._count = 0
         self._batches = 0
@@ -174,7 +178,7 @@ class Session:
         """Records an epoch, keeping the lowest MAE even for small gains."""
         if score is not None:
             if not self.scores or score < min(self.scores):
-                self.best = self._weights()
+                self.best = self.average.weights()
             self._track(score)
         self.epochs += 1
         loss = self._total_loss / self._count
@@ -197,15 +201,9 @@ class Session:
                 self._stale,
                 tuple(self._update_rates),
             )
-            tensors = dict(self.network.named_parameters())
-            self.stopped = training.notify(self.callbacks, event, tensors)
-
-    def _weights(self) -> dict:
-        """Copies the current weights to the main memory."""
-        return {
-            key: value.cpu().clone()
-            for key, value in self.network.state_dict().items()
-        }
+            self.stopped = training.notify(
+                self.callbacks, event, self.average.parameters()
+            )
 
     def late(self) -> bool:
         """Checks the time limit, but lets the first epoch of a fit finish."""
@@ -215,8 +213,8 @@ class Session:
         """Returns to the last complete epoch when the time is up."""
         self._late = True
         self.rates.pop()
-        if self._complete:
-            self.network.load_state_dict(self._complete)
+        if not self.scores:
+            self.best = self._complete
 
     def _stopped_by(self) -> str | None:
         """Names the rule that ended training before its last epoch."""
@@ -231,8 +229,7 @@ class Session:
 
     def finish(self, device: str) -> tuple[nn.Module, windows.Training]:
         """Restores selected weights for portable, frozen inference."""
-        if self.best:
-            self.network.load_state_dict(self.best)
+        self.network.load_state_dict(self.best or self.average.weights())
         diagnostics = windows.Training(
             device,
             self.epochs,
@@ -273,7 +270,7 @@ class Session:
             arrays["last." + key] = value.cpu().numpy()
             if self.best:
                 arrays["best." + key] = self.best[key].numpy()
-        return arrays | moments
+        return arrays | moments | self.average.arrays()
 
     def _restore(self, archive, metadata: dict) -> None:
         """Takes over the state at the end of the last complete epoch."""
@@ -294,6 +291,7 @@ class Session:
             if self.scores:
                 self.best[key] = states.tensor(archive, "best." + key, value)
         self.network.load_state_dict(state)
+        self.average.restore(archive, states.tensor)
         if self.components.stateful:
             self.rates = _history(metadata["rates"], self.epochs)
             states.load_custom(

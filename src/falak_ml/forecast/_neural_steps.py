@@ -93,6 +93,7 @@ def step(
         for settings in session.optimizer.param_groups:
             settings["lr"] = probe.rate
     session.optimizer.step()
+    session.average.update()
     session.updated()
     return True
 

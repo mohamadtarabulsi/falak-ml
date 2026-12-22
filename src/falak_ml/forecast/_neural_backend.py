@@ -154,7 +154,7 @@ def train(
     while session.running and _neural_steps.epoch(
         session, batches.valid, objective
     ):
-        score = _score(recipe, network, grid, validation, held_out, validate)
+        score = _score(session, grid, validation, held_out, validate)
         if team is not None:
             score = team.check_score(score)
         session.advance(score)
@@ -166,13 +166,13 @@ def train(
     return result
 
 
-def _score(recipe, network, grid, validation, held_out, validate):
+def _score(session, grid, validation, held_out, validate):
     """Returns the loss of this epoch, or None without validation."""
-    if validation:
-        return _evaluate(recipe, network.eval(), grid, validation, held_out)
-    if validate is not None:
-        return validate(network.eval(), _rollout)
-    return None
+    recipe, network = session.recipe, session.network.eval()
+    with session.average.applied():
+        if validation:
+            return _evaluate(recipe, network, grid, validation, held_out)
+        return validate and validate(network, _rollout)
 
 
 @torch.inference_mode()

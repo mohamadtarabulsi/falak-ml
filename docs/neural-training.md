@@ -207,8 +207,10 @@ the loss are at fault, and a lower rate would not help.
 - `learning_rate` is the step size at the start of the epoch, and
   `learning_rates` lists that of each update of the weights.
 - `event.weights()` returns copies of the current weights as NumPy arrays by
-  parameter name. Call it inside the callback. Later the weights have changed,
-  and the event reports an error instead of values from another epoch.
+  parameter name. They are the [averages](neural.md) that forecasts use, so
+  those of the best epoch equal the saved model's. Call it inside the
+  callback. Later the weights have changed, and the event reports an error
+  instead of values from another epoch.
 
 The next example logs the largest weight of each epoch.
 
@@ -270,7 +272,9 @@ learning_rate (0.003 before, 0.02 now)` or `the data (604 rows to 2024-05-30
 before, 608 rows to 2024-05-31 now)`.
 
 Older checkpoints lack training losses, so their prior entries appear as
-`None`. Use the same PyTorch version and CPU for reproducible comparisons.
+`None`. If a checkpoint also lacks [averaged weights](neural.md), the fit
+ends with the weights of its last update. Use the same PyTorch version and
+CPU for reproducible comparisons.
 
 Falak writes each file under a neighboring name that ends in `.partial` and
 renames it once it is complete. If the process is killed during a write, the

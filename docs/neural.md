@@ -78,6 +78,14 @@ With `validation_windows=0`, the default, training uses all released history
 and returns the last epoch. Use a separate backtest for an estimate of
 accuracy on unseen data.
 
+The forecasts use the average of the weights over the latest updates. Each
+update sees only a few windows, so the weights of the last update alone
+depend on which windows came last. The average covers about the last tenth
+of the training, and no more than the last few hundred updates. Validation
+scores this average too, so the reported MAE belongs to the network that
+you get. It takes no extra training. A
+[custom optimizer](neural-training-options.md) is averaged in the same way.
+
 ## Resume an interrupted fit
 
 See [schedules and callbacks](neural-training.md) to reduce the learning
@@ -97,11 +105,11 @@ fitted.save("sales-inference.npz")
 ```
 
 Use a new training path for each run. Falak replaces the file after every
-completed epoch with the latest weights, optimizer state, shuffle state, scores
-and best weights. Resuming uses the same data, releases, frequency and
-recipe. You can change the device, raise the total epoch budget or change
-`patience`. Here the second call runs ten more epochs. Resuming preserves
-the patience counter. A script that must survive interruptions can
+completed epoch with the latest weights, their average, optimizer state,
+shuffle state, scores and best weights. Resuming uses the same data, releases,
+frequency and recipe. You can change the device, raise the total epoch budget
+or change `patience`. Here the second call runs ten more epochs. Resuming
+preserves the patience counter. A script that must survive interruptions can
 [start or continue with the same call](neural-training.md#run-the-same-script-again-after-an-interruption).
 For repeatable results use the same hardware and PyTorch version.
 
