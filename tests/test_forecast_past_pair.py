@@ -129,3 +129,32 @@ def test_range_of_the_trend_is_not_that_of_the_forecast():
     check = check_forecasts(table)
     assert check.table.loc[0, "held"] == 1
     assert "'yhat_lower' as lower" in check.notes[0]
+
+
+@pytest.mark.parametrize("label", ["Total", "ALL"])
+def test_forecasts_labelled_as_total_are_for_all_items(label):
+    sales = _sales()
+    plan = sales.groupby("Date", as_index=False)["Sales"].sum()
+    plan = plan.rename(columns={"Sales": "Forecast"}).assign(SKU=label)
+    check = check_forecasts(plan, sales, combine="sum")
+    assert check.table.loc[0, ["forecasts", "mae"]].tolist() == [60, 0]
+    note = f"Compared the forecasts for {label} with all SKU together"
+    assert note in check.notes
+    with pytest.raises(ValueError, match="actuals are split by SKU"):
+        check_forecasts(plan, sales)
+
+
+def test_equal_sales_of_two_stores_are_not_copies():
+    sales = _sales().query("SKU == 'A'").drop(columns="SKU")
+    stores = [sales.assign(Filiale=name) for name in ("Nord", "Ost")]
+    plan = sales.assign(Forecast=2.0 * sales["Sales"]).drop(columns="Sales")
+    with pytest.raises(ValueError, match="actuals are split by Filiale"):
+        check_forecasts(plan, pd.concat(stores))
+    check = check_forecasts(plan, pd.concat(stores), combine="sum")
+    assert check.table.loc[0, "mae"] == 0
+    # A second line with a remark is the same sale.
+    again = sales.tail(1).assign(Remark="checked")
+    check = check_forecasts(
+        plan.assign(Forecast=plan["Forecast"] / 2), pd.concat([sales, again])
+    )
+    assert check.table.loc[0, "mae"] == 0

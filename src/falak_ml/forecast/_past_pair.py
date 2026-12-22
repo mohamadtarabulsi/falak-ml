@@ -14,10 +14,12 @@ from falak_ml.forecast import _past_rows
 from falak_ml.forecast import _past_subject
 from falak_ml.forecast import _past_twice
 from falak_ml.forecast._past_words import listed
+from falak_ml.forecast._past_words import TOTAL
 
 _FORECASTS = "the forecasts"
 _ACTUALS = "the actuals"
-# Share of the labels that two columns have in common if both name items.
+# Share of the labels that two columns have in common if both name items, and
+# of the outcomes that are there twice if a column tells them apart.
 _ALIKE = 0.5
 
 
@@ -88,6 +90,70 @@ def _shared(
     return tuple(both), tuple(names[_past_subject.plain(name)] for name in both)
 
 
+def _is_total(frame: pd.DataFrame, items: tuple[str, ...], other) -> bool:
+    """Tells whether forecasts are labelled as the total of all outcomes.
+
+    Args:
+        frame: Table with the forecasts.
+        items: Its item columns.
+        other: Labels of the outcomes.
+    """
+    if not items:
+        return False
+    names = _past_columns.labels(frame, items)
+    total = names.str.fullmatch(TOTAL, case=False).all()
+    return bool(total) and not names.isin(other).any()
+
+
+def _pairs(first, second, notes: list[str]):
+    """Pairs the item columns of both tables.
+
+    Args:
+        first: Table with the forecasts and its columns.
+        second: Table with the outcomes and its columns.
+        notes: Receives a sentence if the forecasts are for all items.
+
+    Returns:
+        The columns of both tables with the items that they share, and the
+        item columns that only the forecasts or only the outcomes have.
+    """
+    (frame, found), (other, truth) = first, second
+    every, truth = _named(first, second), _named(second, first)
+    items, others = _shared(every.items, truth.items)
+    extra = [name for name in every.items if name not in items]
+    if _is_total(frame, items, _past_columns.labels(other, others)):
+        label = _past_columns.labels(frame, items).iloc[0]
+        notes.append(
+            f"Compared the forecasts for {label} with all {listed(others)} "
+            "together"
+        )
+        items, others = (), ()
+    split = [name for name in truth.items if name not in others]
+    found = dataclasses.replace(found, items=items)
+    truth = dataclasses.replace(truth, items=others)
+    return found, truth, extra, split
+
+
+def _apart(known: pd.DataFrame, other: pd.DataFrame, used) -> list[str]:
+    """Names a column that tells apart equal outcomes of one date.
+
+    Args:
+        known: Outcomes with item, ds and actual.
+        other: The table that they come from.
+        used: Columns with a known part.
+    """
+    keys = ["item", "ds"]
+    rows = known.dropna(subset=["ds", "actual"])
+    if rows.duplicated([*keys, "actual"], keep=False).mean() < _ALIKE:
+        return []
+    labels = other.loc[rows.index].select_dtypes(["object", "category"])
+    return [
+        name
+        for name in labels.columns.difference(used, sort=False)
+        if not rows[keys].assign(name=labels[name]).duplicated().any()
+    ][:1]
+
+
 def _whole(table, frame, extra: list[str], notes) -> pd.DataFrame:
     """Checks forecasts with item columns that the outcomes don't have.
 
@@ -149,12 +215,7 @@ def read(
     truth = _past_columns.find(
         other, second, ("date", "actual"), (_ACTUALS, known)
     )
-    every = _named((frame, found), (other, truth))
-    truth = _named((other, truth), (frame, found))
-    items, others = _shared(every.items, truth.items)
-    found = dataclasses.replace(found, items=items)
-    split = [name for name in truth.items if name not in others]
-    truth = dataclasses.replace(truth, items=others)
+    found, truth, extra, split = _pairs((frame, found), (other, truth), notes)
     notes.append(_past_columns.told(found, _FORECASTS))
     notes.append(_past_columns.told(truth, _ACTUALS))
     frame = _past_dates.tidy(frame, found.names["date"], notes)
@@ -163,15 +224,16 @@ def read(
     other = _past_dates.settle(other, truth.names, frame, found.names, notes)
     written = _past_dates.written((dated, found.names), (other, truth.names))
     table = _past_rows.read_forecasts(dated, found, notes, written)
-    extra = [name for name in every.items if name not in items]
     table = _whole(table, frame, extra, notes)
     known = _past_rows.read_actuals(other, truth, notes, written)
     known = _past_faults.blank_codes(known, notes)
     loose = {key: name for key, name in second.items() if key != "item"}
     parts = _past_columns.find(other, loose, ()).items
-    parts = [name for name in parts if name not in others]
+    parts = [name for name in parts if name not in truth.items]
     known = _past_twice.without_parts(known, other[parts], notes, "actuals")
-    _past_combine.check_split(known, split, combine)
     if combine is not None:
         known = _past_twice.once(known, other, notes)
+    else:
+        split = split or _apart(known, other, truth.used())
+    _past_combine.check_split(known, split, combine)
     return table, known, found
