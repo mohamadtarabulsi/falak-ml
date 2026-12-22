@@ -16,7 +16,6 @@ from falak_ml.forecast import (
     _row_errors,
     polars_alignment,
     polars_dates,
-    polars_grid,
     polars_group,
     polars_input,
     polars_lags,
@@ -148,15 +147,14 @@ class Plan:
         return self.targets.prepare(history, origin, stats)
 
     def features(
-        self, history: pl.DataFrame, origin: int, instant: pl.Expr
-    ) -> pl.DataFrame:
+        self, history: pl.DataFrame, origin: int
+    ) -> polars_alignment.FeatureTable:
         """Construct causal features including a final prediction slot."""
         engine = _library("polars")
-        if not self.fields.extra and not self.targets.active:
-            dense = polars_grid.point_lags(history, origin, instant, self.lags)
-            if dense is not None:
-                return dense
-        frame = polars_alignment.with_slot(history, origin, instant)
+        used = ["step", "release", "y", *self.fields.extra, *self.fields.groups]
+        frame = polars_alignment.with_slot(
+            history.select("unique_id", *used), origin
+        )
         lags = self.lags.features(frame, origin + 1)
         expressions = []
         for key in self.fields.extra:
@@ -165,13 +163,15 @@ class Plan:
                 ready = engine.col("release") <= engine.col("step") + 1
                 source = engine.when(ready).then(source)
             expressions.append(polars_lags.earlier(source, 1).alias(key))
-        features = frame.select(*_KEYS, "step", *expressions).hstack(lags)
-        values = engine.exclude(*_KEYS, "step")
-        if features.width > 3 and not all(
+        features = frame.select("unique_id", "step", *expressions).hstack(lags)
+        values = engine.exclude("unique_id", "step")
+        if features.width > 2 and not all(
             features.select(values.is_finite().all()).row(0)
         ):
             raise ValueError("Expected finite lag features")
-        return features
+        return polars_alignment.FeatureTable(
+            features, polars_alignment.series_names(history)
+        )
 
 
 def series_ids(ids: abc.Sequence[str | int] | pl.Series) -> list[str]:
@@ -322,21 +322,11 @@ class State:
         return grid
 
 
-def issued(
-    features: pl.DataFrame, origin: int, names: pl.Series
-) -> pl.DataFrame:
-    """Ensure every series has usable inputs at a prediction step."""
-    rows = features.filter(features["step"] == origin).drop("step", "ds")
-    if rows.drop_nulls().height != len(names):
-        raise polars_alignment.short(features, origin, names)
-    return rows
-
-
 def state(
     plan: Plan,
     panel: polars_input.Panel,
     origin: int,
-    features: pl.DataFrame | None = None,
+    features: polars_alignment.FeatureTable | None = None,
     transformed: tuple[pl.DataFrame, polars_targets.Inverse] | None = None,
     *,
     stats: pl.DataFrame | None = None,
@@ -346,8 +336,8 @@ def state(
     step = engine.col("step")
     width = plan.width
     start = 0 if width is None else max(0, origin - width)
-    history = panel.frame.filter((step < origin) & (step >= start)).select(
-        *plan.history, "step", "release"
+    history = panel.frame.select(*plan.history, "step", "release").filter(
+        (step < origin) & (step >= start)
     )
     normalized = inverse = None
     if plan.targets.active:
@@ -357,10 +347,9 @@ def state(
         normalized = normalized.select(history.columns)
     if features is None:
         source = history if normalized is None else normalized
-        features = plan.features(source, origin, panel.instant(origin))
-    ids = panel.frame["unique_id"]
-    names = ids.filter((ids != ids.shift(1)).fill_null(True))
-    rows = issued(features, origin, names)
+        features = plan.features(source, origin)
+    names = polars_alignment.series_names(panel.frame)
+    rows = features.issued(origin, names, panel.dates[origin])
     dates = panel.dates.slice(origin, plan.horizon).to_frame()
     grid = (
         rows.select("unique_id")

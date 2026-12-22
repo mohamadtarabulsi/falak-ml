@@ -280,7 +280,10 @@ class Batch:
         arrays = (self.design, self.targets, self.weights)
         # Some estimators center inputs in place if copy_X=False.
         if preserve and not _spares_inputs(learner):
-            arrays = [None if item is None else item.copy() for item in arrays]
+            arrays = [
+                None if item is None else item.copy(order="K")
+                for item in arrays
+            ]
         _level_steady_inputs(learner, self, arrays[0])
         return learn(learner, *arrays, fit_kwargs)
 

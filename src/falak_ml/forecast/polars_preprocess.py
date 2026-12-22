@@ -124,7 +124,7 @@ class PreparedPolars:
             or model._state.features is not self._state.features
         ):
             raise ValueError("Expected a model fitted on this preparation")
-        history = polars_design._history(
+        history = polars_retained.history(
             plan, self._design.panel, self._state.origin
         )
         count = _validation.positive(steps, "steps")
@@ -266,6 +266,7 @@ def preprocess_polars(
         date_timezone=date_timezone,
         known_by_horizon=known_by_horizon,
         sample_weight=sample_weight,
+        reuse=False,
     )
     design = design.resolve(design.panel.count)
     state, batches = design.inputs(design.panel.count)

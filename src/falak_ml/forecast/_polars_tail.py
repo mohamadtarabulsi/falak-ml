@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from falak_ml.forecast import _window_sums, lag_plan, polars_grid, polars_state
+from falak_ml.forecast import _window_sums, lag_plan, polars_grid
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
@@ -295,10 +295,8 @@ def feedback(
     if width is not None and step >= width:
         history = history.filter(engine.col("step") > step - width)
     history = history.vstack(predicted.select(history.columns))
-    # The synthetic slot uses only step for window membership.
-    slot = engine.lit(None, dtype=history.schema["ds"])
-    features = plan.features(history, step + 1, slot)
+    history = history.sort("unique_id", "step")
+    features = plan.features(history, step + 1)
     if partial:
-        eligible = features.filter(engine.col("step") == step + 1)
-        return history, eligible.drop("step", "ds").drop_nulls()
-    return history, polars_state.issued(features, step + 1, rows["unique_id"])
+        return history, features.at(step + 1).drop_nulls()
+    return history, features.issued(step + 1, rows["unique_id"])

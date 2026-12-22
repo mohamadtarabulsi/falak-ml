@@ -16,24 +16,33 @@ from falak_ml.forecast.data import _library
 if TYPE_CHECKING:
     import polars as pl
 
-    from falak_ml.forecast import polars_input, polars_state, polars_targets
+    from falak_ml.forecast import (
+        _polars_batches,
+        polars_input,
+        polars_state,
+        polars_targets,
+    )
 
 _PATH = ("model", "unique_id", "origin")
 _NAMED = 5
 
 
 def watch(
-    batches: abc.Iterable[tuple[int, pl.DataFrame]],
+    batches: _polars_batches.Rows,
     state: polars_state.State,
     panel: polars_input.Panel,
-) -> abc.Iterator[tuple[int, pl.DataFrame]]:
+) -> _polars_batches.Rows:
     """Pass batches on. After the final fit, name the series without rows."""
     ids = state.features.select("unique_id")
     # Folds of a validation start with little history. They stay silent.
     absent = ids if state.origin == panel.count else ids.clear()
     for lead, rows in batches:
         if absent.height:
-            absent = absent.join(rows, on="unique_id", how="anti")
+            shown = getattr(rows, "ids", None)
+            if shown is None:
+                shown = rows["unique_id"]
+            absent = absent.join(shown.to_frame(), on="unique_id", how="anti")
+            del shown
         # Keep no reference, so that training can free the table.
         batch = [rows]
         del rows
