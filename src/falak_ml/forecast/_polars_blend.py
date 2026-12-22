@@ -10,6 +10,7 @@ import numpy as np
 
 from falak_ml.forecast import (
     _objective,
+    _polars_blend_batch,
     _polars_blend_cal,
     _polars_blend_share,
     _polars_categories_blend,
@@ -119,29 +120,48 @@ class _Policy:
             False,
         )
 
-    def walk(self, history, indices, cutoff):
-        """Advance strictly through releases, reusing unchanged estimates."""
-        rows = history.rows[indices]
-        valid = rows["y"].is_not_null().to_numpy()
+    def clock(self, history):
+        """Read when each row was issued and released and whether it counts."""
+        rows = history.rows
+        scored = rows["y"].is_not_null().to_numpy()
         if self.objective.horizon_weight is not None:
             positive = np.asarray(self.objective.horizon_weight) > 0
-            valid = valid & positive[rows["horizon"].to_numpy() - 1]
-        observed = indices[valid]
-        arrivals = rows["available_at"].to_physical().to_numpy()[valid]
-        order = np.argsort(arrivals, kind="stable")
-        released = arrivals[order]
-        observed = observed[order]
-        origins, offsets = np.unique(
-            rows["origin"].to_physical().to_numpy(), return_index=True
+            scored = scored & positive[rows["horizon"].to_numpy() - 1]
+        return (
+            rows["origin"].to_physical().to_numpy(),
+            rows["available_at"].to_physical().to_numpy(),
+            scored,
         )
-        state = None
+
+    def steps(self, clock, indices, cutoff):
+        """Advance strictly through releases of one group.
+
+        Yields the origin, its rows, the number of released outcomes and
+        their rows, or None in place of the rows if nothing new arrived.
+        """
+        issued, arrivals, scored = clock
+        observed = indices[scored[indices]]
+        observed = observed[np.argsort(arrivals[observed], kind="stable")]
+        released = arrivals[observed]
+        origins, offsets = np.unique(issued[indices], return_index=True)
+        before = None
         for origin, block in zip(
             [*origins, cutoff], [*np.split(indices, offsets[1:]), None]
         ):
             count = int(np.searchsorted(released, origin, side="left"))
-            if state is None or count != state[0]:
-                state = count, *self.select(history, observed[:count])
-            yield int(origin), block, *state
+            fresh = None if count == before else observed[:count]
+            before = count
+            yield int(origin), block, count, fresh
+
+    def walk(self, history, indices, cutoff):
+        """Choose weights at every step, reusing unchanged estimates."""
+        state = None
+        for origin, block, count, fresh in self.steps(
+            self.clock(history), indices, cutoff
+        ):
+            if fresh is not None:
+                state = self.select(history, fresh)
+            yield origin, block, count, *state
 
 
 def _weights(records, by, rows):
@@ -180,7 +200,7 @@ def fit(
     history = _polars_ensemble.align(backtest, names)
     live = _polars_ensemble.align(future, names)
     cutoff = live.rows["origin"].to_physical()[0]
-    forecasts = np.empty(len(history.rows))
+    counted = np.empty(history.points.shape, dtype=int)
     records = []
     final = {}
     for key, origin, block, count, counts, cold in learn(
@@ -189,9 +209,7 @@ def fit(
         if block is None:
             final[key] = counts
         else:
-            forecasts[block] = _polars_ensemble.active_average(
-                history.points[block], counts
-            )
+            counted[block] = counts
         for name, weight in zip(names, counts / counts.sum()):
             records.append(
                 dict(
@@ -208,7 +226,9 @@ def fit(
         estimates[block] = _polars_ensemble.active_average(
             live.points[block], final[key]
         )
-    past = history.forecast(forecasts)
+    past = history.forecast(
+        _polars_blend_batch.averages(history.points, counted)
+    )
     ahead = live.forecast(estimates)
     candidates = backtest.select(past.columns)
     if "level" in backtest.columns:
