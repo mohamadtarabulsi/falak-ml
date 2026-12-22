@@ -51,6 +51,14 @@ if the device is unavailable. `devices="all"` trains on
 device runs the network and optimizer. Context normalization and fitted-model
 inference run on CPU.
 
+Wide networks can train faster in 16 bits with `mixed_precision=True`. Only
+the training step changes: the layers compute in bfloat16, while the weights,
+the optimizer, the validation score and the forecasts stay in 32 bits. Saved
+models and checkpoints keep their format. On a test processor this helped
+Transformers with 256 units and slowed down those with 64, so time both
+settings. A CUDA GPU needs bfloat16 support, and `joint_neural` trains in 32
+bits only.
+
 Each validation window spans `block_size` periods. Falak trains only on
 the common history released strictly before the first validation origin.
 At each later origin, it updates the input context with newly released
