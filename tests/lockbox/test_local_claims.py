@@ -4,6 +4,7 @@
 from concurrent import futures
 import datetime
 import pathlib
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -127,6 +128,39 @@ lockbox.evaluate_once(spec, claim=claim, evaluate=lambda *_: os._exit(23))
     )
     assert result.returncode == 23
     assert not local.LocalClaims(path)(_FIRST, _LAST)
+
+
+def test_a_store_is_the_same_as_text_or_path(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A store named as text or from its own folder keeps its claims.
+
+    Args:
+        tmp_path: Fresh directory for a persistent store.
+        monkeypatch: Changes the current folder.
+    """
+    path = tmp_path / "claims.sqlite"
+    monkeypatch.chdir(tmp_path)
+    relative = local.LocalClaims("claims.sqlite")
+    monkeypatch.chdir(tmp_path.parent)
+    assert relative(_FIRST, _LAST)
+    assert not local.LocalClaims(str(path))(_FIRST, _LAST)
+    assert not local.LocalClaims(path)(_FIRST, _LAST)
+
+
+def test_a_missing_folder_is_named(tmp_path: pathlib.Path) -> None:
+    """A mistyped folder gives no new store and spends no dates.
+
+    Args:
+        tmp_path: Fresh directory without the folder.
+    """
+    folder = tmp_path / "typo"
+    claim = local.LocalClaims(folder / "claims.sqlite")
+    with pytest.raises(sqlite3.Error, match="No folder .*typo for the claim"):
+        claim(_FIRST, _LAST)
+    assert not folder.exists()
+    folder.mkdir()
+    assert claim(_FIRST, _LAST)
 
 
 def test_malformed_claims_cannot_spend_dates(tmp_path: pathlib.Path) -> None:

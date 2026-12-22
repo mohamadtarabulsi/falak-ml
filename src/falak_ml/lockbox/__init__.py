@@ -183,5 +183,10 @@ def evaluate_once(
         LockboxAlreadyOpened: The claim did not return True.
     """
     if claim(spec.reserved_start, spec.data_end) is not True:
-        raise LockboxAlreadyOpened("Reserved dates were not granted")
+        # Only the claim callback knows the reason.
+        raise LockboxAlreadyOpened(
+            f"The dates {spec.reserved_start} to {spec.data_end} were not "
+            "granted. An earlier evaluation may have used some of them. "
+            "Reserve later dates"
+        )
     return evaluate(spec.reserved_start, spec.data_end)

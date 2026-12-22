@@ -10,13 +10,15 @@ import sqlite3
 class LocalClaims:
     """Serializes overlapping inclusive date claims across local processes."""
 
-    def __init__(self, path: pathlib.Path) -> None:
+    def __init__(self, path: str | pathlib.Path) -> None:
         """Binds a claim store to a persistent file on a local filesystem.
 
         Args:
             path: Shared file for all runs against the same underlying data.
+                Use an absolute path. A relative one names another store as
+                soon as a run starts in another folder.
         """
-        self._path = path.resolve()
+        self._path = pathlib.Path(path).resolve()
 
     def __call__(self, start: datetime.date, end: datetime.date) -> bool:
         """Commits a nonoverlapping range before granting access.
@@ -42,6 +44,12 @@ class LocalClaims:
             raise ValueError("Expected dates")
         if start > end:
             raise ValueError("Reversed date range")
+        if not self._path.parent.is_dir():
+            # A mistyped folder must not become a new, empty store.
+            raise sqlite3.OperationalError(
+                f"No folder {self._path.parent} for the claim store. Correct "
+                "the path or create the folder. No dates were claimed"
+            )
         bounds = start.toordinal(), end.toordinal()
         with contextlib.closing(sqlite3.connect(self._path)) as connection:
             with connection:

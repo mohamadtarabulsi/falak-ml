@@ -114,8 +114,9 @@ def test_claim_precedes_evaluation_and_receives_same_bounds() -> None:
 def test_unsuccessful_claim_never_reads() -> None:
     """Missing or ambiguous confirmation must keep the window closed."""
     evaluate = mock.Mock()
+    refusal = "dates 2024-03-04 to 2024-03-31 were not granted"
     for reply in (False, None, 1, "yes"):
-        with pytest.raises(lockbox.LockboxAlreadyOpened):
+        with pytest.raises(lockbox.LockboxAlreadyOpened, match=refusal):
             lockbox.evaluate_once(
                 _SPEC, claim=mock.Mock(return_value=reply), evaluate=evaluate
             )

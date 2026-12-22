@@ -58,6 +58,47 @@ Use timezone-aware timestamps and check feature availability separately.
 To record split decisions, create an empty list named `records` and pass
 `evaluation_log=records.append` to the `WalkForwardSplitter` constructor.
 
+## Reserve a final test period
+
+Choose a period for one final test before you compare models. Every look at
+its outcomes makes the next result too good. This example reserves the last
+month of 2025 and leaves out two days before it.
+
+```python
+import datetime
+import pathlib
+from falak_ml import lockbox
+from falak_ml.lockbox import local
+
+first = datetime.date(2025, 1, 1)
+days = [first + datetime.timedelta(days=i) for i in range(365)]
+spec = lockbox.resolve_research_window(
+    window_start=days[0], window_end=days[-1], sessions=days,
+    config=lockbox.LockboxConfig(months=1, embargo_sessions=2))
+print("Develop with outcomes known by", spec.research_end)
+
+def evaluate(start, end):
+    return f"Tested on {start} to {end}"  # Read and score these rows here.
+
+claims = local.LocalClaims(pathlib.Path.home() / "sales-2025.sqlite")
+for attempt in range(2):
+    try:
+        print(lockbox.evaluate_once(spec, claim=claims, evaluate=evaluate))
+    except lockbox.LockboxAlreadyOpened as error:
+        print(error)
+```
+
+```text
+Develop with outcomes known by 2025-11-30
+Tested on 2025-12-03 to 2025-12-31
+The dates 2025-12-03 to 2025-12-31 were not granted. An earlier evaluation may have used some of them. Reserve later dates
+```
+
+The claim is saved before `evaluate` runs, so a second look is refused in
+later runs too, and also after a crash. Run the example again to see it.
+Give the store an absolute path that all runs share. A relative path names
+another store in each folder, and a new store allows a new look.
+
 ## Methods and references
 
 See the [algorithm notes](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/algorithms.md) for pseudocode and worked
@@ -74,7 +115,7 @@ examples of purging, embargoes and one-time holdout evaluation.
 | [`calibration`](https://github.com/mohamadtarabulsi/falak-ml/tree/main/src/falak_ml/calibration) | Isotonic regression, [beta calibration](https://proceedings.mlr.press/v54/kull17a.html) by Kull, Silva Filho and Flach, shrinkage and blends. Compare paired Brier losses with a fixed-sample [Wilcoxon test](https://doi.org/10.2307/3001968) or a separate sequential z-test. |
 | [`coverage`](https://github.com/mohamadtarabulsi/falak-ml/tree/main/src/falak_ml/coverage) | Measure elapsed sessions using actual opens and closes. Check the seven quantiles and central band after thinning overlapping horizons and reducing counts for dependence. Reports binomial tests with a Bonferroni correction. |
 | [`canary`](https://github.com/mohamadtarabulsi/falak-ml/tree/main/src/falak_ml/canary) | Refit with shuffled labels or blocks and flag unusually good discrimination or loss. An optional paired comparison checks quantile loss. |
-| [`lockbox`](https://github.com/mohamadtarabulsi/falak-ml/tree/main/src/falak_ml/lockbox) | Reserve a final window with a session embargo. Claim it atomically before evaluation using a callback or the local SQLite implementation. |
+| [`lockbox`](https://github.com/mohamadtarabulsi/falak-ml/tree/main/src/falak_ml/lockbox) | Reserve a final window with a session embargo. Claim it atomically before evaluation using a callback or the local SQLite implementation. See the [example](#reserve-a-final-test-period). |
 | [`modelcard`](https://github.com/mohamadtarabulsi/falak-ml/tree/main/src/falak_ml/modelcard) | Render stored facts as Markdown or HTML. The structure draws on the historical [SR 11-7 model risk guidance](https://www.federalreserve.gov/boarddocs/srletters/2011/sr1107.pdf). It provides no compliance assessment. |
 
 ## Designing an evaluation
