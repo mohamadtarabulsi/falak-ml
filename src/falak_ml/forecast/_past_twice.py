@@ -211,9 +211,13 @@ def outcomes(table: pd.DataFrame, notes: list[str]) -> pd.DataFrame:
     kept = [*_KEYS, "actual"]
     kept += [name for name in ("available", "price") if name in table]
     known = table[kept].dropna(subset=["ds", "actual"])
-    if known.empty:
-        raise ValueError("No row has both a date and an actual value")
     apart = "forecast" not in table
+    if known.empty:
+        advice = "" if apart else ", or pass a second table with it"
+        raise ValueError(
+            "No row has both a date and an actual value. Fill in what "
+            f"happened{advice}"
+        )
     again = known.duplicated([*_KEYS, "actual"])
     known = known[~again]
     if not apart and known.duplicated(_KEYS).any():

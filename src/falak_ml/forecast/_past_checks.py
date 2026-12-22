@@ -15,6 +15,8 @@ _CONFIDENCE = 0.95
 # Smaller shares of the actual total are not worth acting on.
 _SMALL = 0.05
 _SMALL_BIAS = 0.02
+# A share that is written as 0.0%.
+_NOTHING = 0.0005
 _WORSE = 0.1
 _FEWEST = 8
 
@@ -122,6 +124,19 @@ def bias_share(rows: pd.DataFrame) -> float:
     return summed / total if total > 0 else np.nan
 
 
+def _told(rows: pd.DataFrame, lean: float, share: float, unit: str) -> str:
+    """Says by how much the forecasts are too high or too low."""
+    if rows["error"].eq(0).all():
+        return "No forecast is off"
+    if abs(share) < _NOTHING:
+        return "Errors up and errors down cancel out"
+    side = "high" if lean > 0 else "low"
+    finding = f"They are too {side} by {amount(abs(lean))}{unit} on average"
+    if np.isfinite(share):
+        finding += f", {abs(share):.1%} of the actual total"
+    return finding
+
+
 def balance(rows: pd.DataFrame, unit: str) -> Line:
     """Checks whether forecasts are too high or too low on average.
 
@@ -133,14 +148,11 @@ def balance(rows: pd.DataFrame, unit: str) -> Line:
     check = "Neither too high nor too low on average"
     share = bias_share(rows)
     lean = (rows["error"] * rows["weight"]).mean()
-    side = "high" if lean > 0 else "low"
-    finding = f"They are too {side} by {amount(abs(lean))}{unit} on average"
-    if np.isfinite(share):
-        finding += f", {abs(share):.1%} of the actual total"
+    finding = _told(rows, lean, share, unit)
     status = steady(rows, rows["error"] * rows["weight"])["status"]
     small = np.isfinite(share) and abs(share) < _SMALL_BIAS
     if status in ("above", "below") and not small:
-        change = "Lower" if side == "high" else "Raise"
+        change = "Lower" if lean > 0 else "Raise"
         return Line(
             check,
             FAIL,

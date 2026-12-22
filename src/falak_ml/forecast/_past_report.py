@@ -74,10 +74,10 @@ def _opening(past: _past_rows.Past, rows: pd.DataFrame) -> str:
     first, last = rows["ds"].min(), rows["ds"].max()
     count = plural(len(rows), "forecast")
     items = plural(rows["item"].nunique(), "item")
-    text = (
-        f"Compared {count} of {items} with what happened from "
-        f"{first:%Y-%m-%d} to {last:%Y-%m-%d}"
-    )
+    span = f"from {first:%Y-%m-%d} to {last:%Y-%m-%d}"
+    if first == last:
+        span = f"on {first:%Y-%m-%d}"
+    text = f"Compared {count} of {items} with what happened {span}"
     if not past.dated:
         return f"{text}."
     near, far = rows["ahead"].min(), rows["ahead"].max()

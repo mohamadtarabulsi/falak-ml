@@ -92,3 +92,28 @@ def test_forecasters_of_different_days_are_ranked_on_the_same_weeks():
     again = log.assign(Made=log["Made"] - pd.Timedelta(14, "D"))
     with pytest.raises(ValueError, match="no target in common"):
         check_forecasts(pd.concat([log, again[again["Model"] == "System"]]))
+
+
+@pytest.mark.parametrize(
+    "errors, words",
+    [
+        ([0], "No forecast is off."),
+        ([1, -1], "Errors up and errors down cancel out."),
+        ([1, -2], "They are too low by 0.5 on average, 0.5% of the actual"),
+    ],
+)
+def test_exact_and_balanced_forecasts_lean_to_no_side(errors, words):
+    dates = pd.date_range("2024-01-07", periods=40, freq="W-SUN")
+    table = pd.DataFrame({"Week": dates, "Actual": 100.0})
+    table["Forecast"] = table["Actual"] + np.resize(errors, 40)
+    line = _finding(check_forecasts(table), _LEAN)
+    assert line["status"] == "pass" and line["finding"].startswith(words)
+
+
+def test_words_for_one_forecast_and_for_none():
+    table = pd.DataFrame({"Date": ["2025-07-01"], "Forecast": [103.0]})
+    check = check_forecasts(table.assign(Actual=100.0))
+    text = "1 forecast of 1 item with what happened on 2025-07-01."
+    assert text in check.report()
+    with pytest.raises(ValueError, match="Fill in what happened, or pass a"):
+        check_forecasts(table.assign(Actual=np.nan))
