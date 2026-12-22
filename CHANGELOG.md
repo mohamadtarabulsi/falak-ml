@@ -43,6 +43,9 @@
   two customers can buy the same thing on the same day.
 - A saved `Predictor` with `max_gap` opens again if one series was blank on
   every validation date.
+- The rules that every forecast must keep are now tested on random tables: later
+  data never changes a forecast, ranges never cross, cleaning leaves your table
+  alone, and a saved model repeats its forecast.
 - The linear model of `TablePredictor` no longer bends the effect of counts and
   other numbers with a common lowest value.
 
