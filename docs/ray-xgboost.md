@@ -76,9 +76,11 @@ no batch completed, run the initial fit again.
 
 Falak repeats preprocessing and checks the ordered input summaries,
 forecast settings, worker count and XGBoost version. Keep the same data,
-shard order and software versions. Workers skip completed leads and use
-the last saved trees as the starting predictions for the remaining rounds.
-The example resumes a finished run, so no further trees are trained.
+shard order and software versions. The rows inside a shard may change
+places, so you can read a Ray Dataset again. Workers skip completed
+leads and use the last saved trees as the starting predictions for the
+remaining rounds. The example resumes a finished run, so no further
+trees are trained.
 
 - Use a fresh file per job in a trusted directory on a filesystem that
   supports hard links and atomic replacement. Use one writer per file.

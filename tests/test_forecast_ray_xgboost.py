@@ -284,7 +284,8 @@ def test_resume_after_actor_loss(cluster, tmp_path, monkeypatch):
     pd.testing.assert_frame_equal(
         restored.predict(), expected.predict(), check_exact=True
     )
-    finished = ray_xgboost.fit_ray_xgboost(shards, **options)
+    shuffled = [shard.sample(frac=1, random_state=0) for shard in shards]
+    finished = ray_xgboost.fit_ray_xgboost(shuffled, **options)
     pd.testing.assert_frame_equal(
         finished.predict(), expected.predict(), check_exact=True
     )

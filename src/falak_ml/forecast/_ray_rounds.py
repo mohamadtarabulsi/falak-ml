@@ -17,6 +17,7 @@ from falak_ml.forecast import _distributed_xgboost as xgb
 from falak_ml.forecast import _global_design as design
 from falak_ml.forecast import _tree_tables as trees
 from falak_ml.forecast import _validation
+from falak_ml.forecast.panel import _series_ids
 
 # All sizes and shapes are checked before constructing a numeric tree.
 _HEADER = struct.Struct("<4s32sI")
@@ -35,12 +36,16 @@ def _add(digest, array):
 def fingerprint(frame, state, arrays):
     """Hashes eligible rows, weights and bounded inference state on workers."""
     digest = hashlib.sha256(repr(state.ids).encode())
-    for name in ("ds", "available_at", "known_at", "past_at"):
-        if name in frame:
-            digest.update(name.encode())
-            digest.update(
-                pd.util.hash_pandas_object(frame[name], index=False).to_numpy()
-            )
+    names = ["ds", "available_at", "known_at", "past_at"]
+    names = [name for name in names if name in frame]
+    # A shard rebuilt from a Ray Dataset can hold its rows in another order.
+    dates = frame[names].assign(unique_id=_series_ids(frame))
+    dates = dates.sort_values(["unique_id", "ds"])
+    for name in names:
+        digest.update(name.encode())
+        digest.update(
+            pd.util.hash_pandas_object(dates[name], index=False).to_numpy()
+        )
     for field in dataclasses.fields(state.context):
         _add(digest, getattr(state.context, field.name))
     _add(digest, state.reference)
