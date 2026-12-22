@@ -14,6 +14,7 @@ from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _forest_steps
 from falak_ml.forecast import _global_design
 from falak_ml.forecast import _input_scales as input_scales
+from falak_ml.forecast import _model_output
 from falak_ml.forecast import _observed, _pooled
 from falak_ml.forecast import _ragged, _types
 from falak_ml.forecast import _regression_features as features
@@ -47,13 +48,9 @@ def _stacked_prediction(
 def _checked(model: Any, design: _Array) -> _Array:
     """Checks for invalid predictions before feeding back into history."""
     values = errors.call("predict", _forest_steps.predict, model, design)
-    predictions = np.asarray(values)
-    if (
-        predictions.shape != (len(design),)
-        or predictions.dtype.kind not in "iuf"
-        or not np.isfinite(predictions).all()
-    ):
-        raise ValueError("Regressor must predict one finite value per ID.")
+    rule = "Regressor must predict one finite value per ID, but"
+    rule = f"{rule} {type(model).__name__}"
+    predictions = _model_output.numbers(rule, values, len(design))
     return predictions.astype(float, copy=False)
 
 

@@ -72,6 +72,9 @@ print(mixed.leaderboard()[["model", "mae"]])
 print(mixed.predict(model="mine"))
 ```
 
+If the returned table does not fit, the error says what came back, such as
+"5 rows instead of 6" or the first series and date without a value.
+
 The function runs again for each validation window and each prediction. A
 predictor that contains one is [saved with its code](persistence.md#save-any-model)
 and loads with `trusted=True`.

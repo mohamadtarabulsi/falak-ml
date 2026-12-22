@@ -10,6 +10,7 @@ from numpy import typing as npt
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _model_output
 from falak_ml.forecast import _regression_releases
 
 Array = npt.NDArray[np.float64]
@@ -186,16 +187,13 @@ def aligned_panel(
 
 def _transform(windows: Array, transform: Transform) -> Array:
     """Calls a custom feature once per origin with a copy of past values."""
-    result = np.empty(windows.shape[:2])
+    size, count, width = windows.shape
+    result = np.empty((size, count))
+    rule = "A transform must return one finite value per ID, but"
+    rule = f"{rule} the one for {width} values"
     for index, window in enumerate(windows.transpose(1, 0, 2)):
-        feature = np.asarray(transform(window.copy()))
-        if (
-            feature.shape != (len(window),)
-            or feature.dtype.kind not in "iufb"
-            or not np.isfinite(feature).all()
-        ):
-            raise ValueError("A transform must return one finite value per ID.")
-        result[:, index] = feature
+        feature = transform(window.copy())
+        result[:, index] = _model_output.numbers(rule, feature, size, "iufb")
     return result
 
 

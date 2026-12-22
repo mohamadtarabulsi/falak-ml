@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast._types import Forecasters
 from falak_ml import _arrays
+from falak_ml.forecast import _model_output
 from falak_ml.forecast import _validation
 from falak_ml.forecast import baselines
 from falak_ml.forecast import panel
@@ -48,14 +49,14 @@ def aligned(
         or result.duplicated(keys).any()
         or not pd.api.types.is_datetime64_dtype(result["ds"])
     ):
-        raise ValueError("Expected one prediction per (unique_id, ds)")
+        found = _model_output.table(grid, result, keys)
+        raise ValueError(
+            f"Expected one prediction per (unique_id, ds), got {found}"
+        )
     values = result.set_index(keys)["prediction"]
-    if pd.api.types.infer_dtype(values) not in (
-        "floating",
-        "integer",
-        "mixed-integer-float",
-    ):
-        raise ValueError("Expected numeric predictions")
+    kind = pd.api.types.infer_dtype(values)
+    if kind not in ("floating", "integer", "mixed-integer-float"):
+        raise ValueError(f"Expected numeric predictions, got {kind} values")
     if pd.api.types.is_integer_dtype(values.dtype) and not values.isna().any():
         _arrays.numeric(values.to_numpy(), (len(values),), "predictions")
     elif values.dtype == object:
@@ -66,9 +67,12 @@ def aligned(
                 raise ValueError("Integer precision loss in predictions")
     ordered = values.reindex(pd.MultiIndex.from_frame(grid))
     predictions = ordered.to_numpy(dtype=float, na_value=np.nan)
-    if not np.isfinite(predictions).all():
+    usable = np.isfinite(predictions)
+    if not usable.all():
         raise ValueError(
-            "Missing or nonfinite predictions on the forecast grid"
+            "Missing or nonfinite predictions on the forecast grid: "
+            f"{_model_output.gaps(predictions)}, "
+            f"first {_model_output.place(grid, ~usable)}"
         )
     return predictions
 
