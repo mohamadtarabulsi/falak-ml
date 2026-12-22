@@ -83,7 +83,7 @@ def _priced(frame, lead, rng):
     frame = pd.concat([frame, ahead.to_frame(index=False)], ignore_index=True)
     return frame.assign(
         price=rng.normal(size=len(frame)),
-        known_at=frame["ds"] - pd.Timedelta(days=lead),
+        known_at=frame["ds"] - pd.Timedelta(lead, "D"),
     )
 
 
@@ -168,7 +168,7 @@ def test_backtest_ignores_inputs_announced_after_the_origin(data, lead, seed):
 @_FEW
 @hypothesis.given(frame=_panels(delay=True), seed=st.integers(0, 99))
 def test_next_forecast_ignores_labels_that_are_still_pending(frame, seed):
-    origin = frame["ds"].max() + pd.Timedelta(days=1)
+    origin = frame["ds"].max() + pd.Timedelta(1, "D")
     pending = frame["available_at"] >= origin
     first = forecast.predict(frame, _models(), horizon=2)
     second = forecast.predict(

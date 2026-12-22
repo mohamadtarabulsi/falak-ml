@@ -75,8 +75,8 @@ def test_existing_publications_are_never_advanced():
     data = _panel()
     data["available_at"] = data.ds
     data["known_at"] = data.ds
-    data.attrs["forecast_releases"] = tuple(data.ds + pd.Timedelta(days=1))
-    data.attrs["forecast_known_at"] = tuple(data.ds + pd.Timedelta(days=2))
+    data.attrs["forecast_releases"] = tuple(data.ds + pd.Timedelta(1, "D"))
+    data.attrs["forecast_known_at"] = tuple(data.ds + pd.Timedelta(2, "D"))
     with pytest.raises(ValueError, match="released before"):
         _fit(data)
     fitted = _fit(data, origin=pd.Timestamp("2025-01-08"))
@@ -113,7 +113,7 @@ def test_round_trip_preserves_regression_backtests_and_forecasts(tmp_path):
     restored = forecast.SeriesEncoder.load(path)
     assert restored == fitted
     future = data.groupby("unique_id").tail(1).drop(columns="y")
-    future["ds"] += pd.Timedelta(days=1)
+    future["ds"] += pd.Timedelta(1, "D")
 
     def predict(encoder):
         frame = pd.concat(

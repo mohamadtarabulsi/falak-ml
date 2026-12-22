@@ -19,7 +19,7 @@ cases = pd.DataFrame(
         "y": np.round(12 + 55 * (1 - np.exp(-day / 32)) + day % 7),
     }
 )
-cases["available_at"] = cases.ds + pd.Timedelta(days=2)
+cases["available_at"] = cases.ds + pd.Timedelta(2, "D")
 models = {
     "average": forecast.aggregate_baseline(window=8, block=3),
     "trend": rolling_drift(window=8, block=3),

@@ -168,7 +168,7 @@ def test_chained_refresh_and_transfer(client, tmp_path):
 @pytest.mark.parametrize("refit", [False, True])
 def test_folds_restore_labels_and_skip_late_releases(client, refit):
     data = _data()
-    data["available_at"] = data["ds"] + pd.Timedelta(days=2)
+    data["available_at"] = data["ds"] + pd.Timedelta(2, "D")
     options = {
         "models": {"tree": _config(client)},
         "horizon": 2,

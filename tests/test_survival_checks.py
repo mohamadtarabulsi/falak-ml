@@ -122,7 +122,7 @@ def test_dates_are_counted_up_to_the_end_of_the_new_file():
         )
         lasts = 280 * np.exp(-0.25 * rows["hours"]) * rng.weibull(1.5, count)
         end = start + pd.to_timedelta(lasts.round(), unit="D")
-        last = pd.Timestamp(first) + pd.Timedelta(days=300)
+        last = pd.Timestamp(first) + pd.Timedelta(300, "D")
         inputs = rows[["hours", "site"]]
         return inputs.assign(start=start, end=end.where(end <= last)), last
 

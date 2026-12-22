@@ -204,7 +204,7 @@ def test_default_forest_is_repeatable_and_holdout_targets_are_hidden():
 
 def test_late_releases_use_bridge_as_context():
     data = _sales()
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
     result = _run(data, masked_tabular(_Probe(1), lags=(1,), calendar=False))
     _, _, inputs = _Probe.calls[-1]
     np.testing.assert_array_equal(inputs[:, 1], [1, 2, 3, 4, 5] * 2)
@@ -220,7 +220,7 @@ def test_late_releases_use_bridge_as_context():
         (dict(lags=(2**63,)), ValueError),
         (dict(seed=-1), ValueError),
         (dict(seed=True), ValueError),
-        (dict(seed=np.timedelta64(1)), ValueError),
+        (dict(seed=np.timedelta64(1, "ns")), ValueError),
         (dict(seed=2**32), ValueError),
         (dict(seed=1.5), ValueError),
         (dict(calendar="no"), TypeError),

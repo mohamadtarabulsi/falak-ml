@@ -56,7 +56,7 @@ def test_auto_mfles_checks_inner_release_dates(known):
     data = _daily(11)
     if known:
         data["promo"] = np.cos(np.arange(len(data)))
-        data["known_at"] = data.ds.min() - pd.Timedelta(days=1)
+        data["known_at"] = data.ds.min() - pd.Timedelta(1, "D")
         data.loc[5, "known_at"] = data.ds[5]
     else:
         data.loc[3, "available_at"] = data.ds[4]

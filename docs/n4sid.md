@@ -63,8 +63,8 @@ rides = days.rename(columns={"dteday": "ds"}).melt(
     var_name="unique_id",
     value_name="y",
 )
-rides["known_at"] = rides.ds - pd.Timedelta(days=10)
-rides["available_at"] = rides.ds + pd.Timedelta(days=2)
+rides["known_at"] = rides.ds - pd.Timedelta(10, "D")
+rides["available_at"] = rides.ds + pd.Timedelta(2, "D")
 
 draws = forecast.probabilistic(
     rides,

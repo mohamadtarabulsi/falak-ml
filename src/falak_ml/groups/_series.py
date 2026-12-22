@@ -6,7 +6,7 @@ from collections import abc
 import numpy as np
 import pandas as pd
 
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 _YEAR = 365.25
 DAYS = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
 MONTHS = (

@@ -25,7 +25,7 @@ def _daily(count=50):
 
 def _delayed():
     data = _daily()
-    return data.assign(available_at=data.ds + pd.Timedelta(days=1))
+    return data.assign(available_at=data.ds + pd.Timedelta(1, "D"))
 
 
 def test_holdout_changes_do_not_move_search_space():
@@ -91,7 +91,7 @@ def test_known_input_releases_limit_training():
     """Keeps the last two eligible observations even with missing origins."""
     data = _daily(40)
     data["discount"] = data.ds.dt.weekday
-    data["known_at"] = data.ds - pd.Timedelta(days=7)
+    data["known_at"] = data.ds - pd.Timedelta(7, "D")
     data.loc[31:33, "known_at"] = data.ds
     result = forecast.tune(
         data,

@@ -19,7 +19,7 @@ _SURE = 3.0
 # Products and rounds that are enough for the calendar effects.
 _SAMPLE = 500
 _ROUNDS = 6
-_YEAR = pd.Timedelta(days=364)
+_YEAR = pd.Timedelta(364, "D")
 # Share of the window a launch must have been on sale to learn from it.
 SEEN = 0.25
 

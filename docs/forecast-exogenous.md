@@ -20,7 +20,7 @@ dates = pd.date_range("2025-01-01", periods=60)
 traffic = pd.DataFrame({
     "ds": dates,
     "visits": 500 + np.arange(60) + 80 * (dates.dayofweek < 5),
-    "known_at": dates + pd.Timedelta(hours=18),
+    "known_at": dates + pd.Timedelta(18, "h"),
 })
 orders = pd.DataFrame({
     "unique_id": "series",

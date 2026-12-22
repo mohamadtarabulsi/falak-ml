@@ -33,7 +33,7 @@ sales = pd.DataFrame({
     "ds": dates,
     "y": units,
     "promo": promo,
-    "known_at": dates - pd.Timedelta(days=14),
+    "known_at": dates - pd.Timedelta(14, "D"),
 })
 sales.loc[180:, "y"] = np.nan
 

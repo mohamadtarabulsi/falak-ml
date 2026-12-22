@@ -56,7 +56,7 @@ up to the forecast origin, so the function never sees later values.
 ```python
 def same_day_last_week(history, future, *, freq):
     past = history.rename(columns={"y": "prediction"})
-    past["ds"] += pd.Timedelta(days=7)
+    past["ds"] += pd.Timedelta(7, "D")
     keys = ["unique_id", "ds"]
     return future[keys].merge(past[keys + ["prediction"]], on=keys)
 

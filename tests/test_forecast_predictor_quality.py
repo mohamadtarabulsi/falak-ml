@@ -86,7 +86,7 @@ def test_tuning_suffix_takes_precedence(panel):
     )
     assert set(fitted.validation_predictions().origin) == {
         start,
-        start + pd.Timedelta(days=2),
+        start + pd.Timedelta(2, "D"),
     }
 
 

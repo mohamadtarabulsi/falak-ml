@@ -60,7 +60,7 @@ def _plot(axis, name, data, level):
         )
     if len(data) == 1:
         axis.set_xlim(
-            dates[0] - pd.Timedelta("1d"), dates[0] + pd.Timedelta("1d")
+            dates[0] - pd.Timedelta(1, "D"), dates[0] + pd.Timedelta(1, "D")
         )
     return axis.axvline(dates[0], color=_ACCENT, lw=1.2)
 

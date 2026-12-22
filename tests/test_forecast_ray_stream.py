@@ -26,8 +26,8 @@ def test_independent_live(cluster):
         horizon=3,
     )
     second = first.assign(unique_id="02")
-    second[["ds", "available_at"]] += pd.Timedelta(days=90)
-    second.loc[second.index[-1], "available_at"] += pd.Timedelta(days=1)
+    second[["ds", "available_at"]] += pd.Timedelta(90, "D")
+    second.loc[second.index[-1], "available_at"] += pd.Timedelta(1, "D")
     expected = pd.concat(
         [
             trained.transfer(first).predict().iloc[:2],

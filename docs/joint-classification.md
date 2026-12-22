@@ -25,7 +25,7 @@ labels = rng.choice(list(states), 120)
 data = pd.DataFrame([states[name] for name in labels])
 data["ds"] = pd.date_range("2025-01-01", periods=len(labels))
 data["switch_time"] = data.ds
-data["meter_time"] = data.ds + pd.Timedelta(days=1)
+data["meter_time"] = data.ds + pd.Timedelta(1, "D")
 
 options = dict(
     horizon=3,

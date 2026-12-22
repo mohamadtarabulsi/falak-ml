@@ -141,8 +141,8 @@ def test_delayed():
     data, _, _ = _walk()
     model = ec.vecm_samples(rank=2, num_samples=7, seed=4)
     direct = model(*_panels(data), freq="D")
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
-    data["known_at"] = data.ds - pd.Timedelta(days=6)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
+    data["known_at"] = data.ds - pd.Timedelta(6, "D")
 
     def run():
         return forecast.probabilistic(

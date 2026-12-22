@@ -20,7 +20,7 @@ from falak_ml import forecast
 
 _DIGEST = "88247f57ae77f26c56db50ee9c212860f70a2394ac1f75758a8cad56691b9be9"
 _FREQ = "W-FRI"
-_WEEK = pd.Timedelta(weeks=1)
+_WEEK = pd.Timedelta(1, "W")
 _LAGS = (1, 2, 3, 4, 51, 52, 53)
 _ENDINGS = pd.date_range("2018-01-05", "2020-12-25", freq=_FREQ)
 
@@ -37,7 +37,7 @@ def _data(path: pathlib.Path) -> pd.DataFrame:
             "unique_id": "gasoline",
             "ds": ending - _WEEK,
             "y": raw["Gasoline"],
-            "available_at": ending + pd.Timedelta(days=5, hours=16),
+            "available_at": ending + pd.Timedelta(136, "h"),
         }
     )
     return data.loc[ending <= _ENDINGS[-1]].sort_values("ds")
@@ -149,7 +149,7 @@ def _check(data: pd.DataFrame, frame: pd.DataFrame, lag: int) -> pd.DataFrame:
     np.testing.assert_array_equal(frame["train_end"], starts - lag * _WEEK)
     np.testing.assert_array_equal(
         frame["available_at"],
-        starts + lag * _WEEK - pd.Timedelta(days=1, hours=8),
+        starts + lag * _WEEK - pd.Timedelta(32, "h"),
     )
     np.testing.assert_array_equal(frame["n_train"], 520)
     np.testing.assert_array_equal(frame["bridge"], lag - 1)

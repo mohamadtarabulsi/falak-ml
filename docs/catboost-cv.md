@@ -26,7 +26,7 @@ events = np.where(dates.dayofweek >= 5, "weekend", "weekday")
 schedule = pd.DataFrame({"ds": dates, "event": events, "known_at": dates[0]})
 sales = schedule.iloc[:90].assign(
     y=10 + np.arange(90) % 3 + 8 * (events[:90] == "weekend"),
-    available_at=dates[:90] + pd.Timedelta(days=1),
+    available_at=dates[:90] + pd.Timedelta(1, "D"),
 )
 run = fit_boosted_cv(
     sales,

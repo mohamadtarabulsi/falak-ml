@@ -133,7 +133,7 @@ def test_recent_errors_skip_unreleased_prefixes_by_series_and_lead():
 def test_reporting_delay_creates_usable_origins_but_late_rows_do_not():
     counts = {"a": list(range(33)), "b": list(range(33, 66))}
     history, future = _frames(counts, 2)
-    releases = history.ds + pd.Timedelta("1D")
+    releases = history.ds + pd.Timedelta(1, "D")
     history.attrs["forecast_releases"] = tuple(releases)
     future.attrs["forecast_origin"] = future.ds.max()
     model = demand.demand_model()

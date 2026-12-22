@@ -397,7 +397,7 @@ orders = pd.DataFrame(
         "unique_id": "store",
         "ds": dates,
         "promo": promo,
-        "known_at": dates - pd.Timedelta(days=10),
+        "known_at": dates - pd.Timedelta(10, "D"),
         "y": 50 + 20 * promo + np.sin(np.arange(len(dates))),
     }
 )

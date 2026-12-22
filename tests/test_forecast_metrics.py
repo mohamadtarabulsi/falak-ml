@@ -160,7 +160,7 @@ def test_joint_quantile_risk_depends_on_path_identity():
 
 def test_path_release_and_signed_denominators():
     frame = _samples()
-    late = frame.available_at.max() + pd.Timedelta(days=10)
+    late = frame.available_at.max() + pd.Timedelta(10, "D")
     negative = frame.assign(actual=-1, available_at=[late, *frame.ds[1:2]] * 2)
     result = quantile_risk(negative)
     assert result.available_at.eq(late).all()

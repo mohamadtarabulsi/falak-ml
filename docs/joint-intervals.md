@@ -29,7 +29,7 @@ rides = days.rename(columns={"dteday": "ds"}).melt(
     id_vars=["ds"], value_vars=["casual", "registered"],
     var_name="unique_id", value_name="y",
 )
-rides["available_at"] = rides.ds + pd.Timedelta(days=2)
+rides["available_at"] = rides.ds + pd.Timedelta(2, "D")
 weekly = forecast.statsforecast_quantiles(
     SeasonalNaive(season_length=7), quantiles=(0.1, 0.9)
 )

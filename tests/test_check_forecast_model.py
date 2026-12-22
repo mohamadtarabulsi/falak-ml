@@ -174,7 +174,7 @@ def test_groups_name_the_item_that_goes_wrong(history):
 
 
 def test_latest_finds_a_model_that_fades(history):
-    start = history["ds"].max() - pd.Timedelta(days=42)
+    start = history["ds"].max() - pd.Timedelta(42, "D")
 
     def fading(past, future):
         found = weekly(past, future)

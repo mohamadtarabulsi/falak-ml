@@ -29,8 +29,8 @@ data = pd.DataFrame(
         "y": 30 + 15 * promo + 5 * np.sin(2 * np.pi * day / 7) + noise,
         "promo": promo,
         "traffic": 100 + day + 20 * promo,
-        "known_at": dates - pd.Timedelta(days=7),
-        "available_at": dates + pd.Timedelta(days=1),
+        "known_at": dates - pd.Timedelta(7, "D"),
+        "available_at": dates + pd.Timedelta(1, "D"),
     }
 )
 models = {

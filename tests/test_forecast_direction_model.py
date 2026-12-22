@@ -219,7 +219,9 @@ def test_reject_lead_without_a_released_training_row():
     history, future = _panels([2, 9, 4, 3, 8, 1, 5])
     history["price"] = np.arange(7)
     future["price"] = [7, 8]
-    history.attrs["forecast_known_at"] = tuple(history.ds - pd.Timedelta("1D"))
+    history.attrs["forecast_known_at"] = tuple(
+        history.ds - pd.Timedelta(1, "D")
+    )
     model = direction_model(lags=(1,), windows=())
     with pytest.raises(ValueError, match="released.*lead 2"):
         model(history, future, freq="D")

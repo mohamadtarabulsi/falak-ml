@@ -115,9 +115,10 @@ def _features(
     frame = _extend(panel, horizon)
     dates = pd.DatetimeIndex(frame["ds"].unique())
     local = _local(dates, timezone)
+    moved = {shift: local - np.timedelta64(shift, "D") for shift in shifts}
     years = set()
-    for shift in shifts:
-        years.update(map(int, np.unique(_years(local - shift))))
+    for days in moved.values():
+        years.update(map(int, np.unique(_years(days))))
     releases = _releases(years, known_at)
     events = calendar(years)
     if not isinstance(events, abc.Mapping) or not events:
@@ -136,11 +137,11 @@ def _features(
                 raise ValueError(
                     f"Duplicate or reserved event column {label!r}"
                 )
-            columns[label] = np.isin(local - shift, days).astype(float)
+            columns[label] = np.isin(moved[shift], days).astype(float)
     # An inactive feature is informative too. Require a complete schedule
     # for the calendar year of every candidate event date, including zeros.
     latest = np.maximum.reduce(
-        [releases.loc[_years(local - shift)].to_numpy() for shift in shifts]
+        [releases.loc[_years(days)].to_numpy() for days in moved.values()]
     )
     release = frame["ds"].map(pd.Series(latest, index=dates))
     if panel.known:

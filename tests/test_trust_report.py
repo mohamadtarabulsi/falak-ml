@@ -83,7 +83,7 @@ def test_the_figures_match_the_stored_forecasts(fitted):
     ).query("model == 'ensemble'")
     actual = _sales().set_index(["unique_id", "ds"])["y"]
     week_ago = pd.MultiIndex.from_arrays(
-        [rows["unique_id"], rows["ds"] - pd.Timedelta(days=7)]
+        [rows["unique_id"], rows["ds"] - pd.Timedelta(7, "D")]
     )
     error = (rows["actual"] - rows["prediction"]).abs()
     for check, guess in (
@@ -137,7 +137,7 @@ def test_an_input_with_the_answer_fails():
     frame = _sales()
     frame["note"] = frame["y"] * 2
     predictor = forecast.Predictor(7, known=["note"])
-    frame["known_at"] = frame["ds"] - pd.Timedelta(days=30)
+    frame["known_at"] = frame["ds"] - pd.Timedelta(30, "D")
     with pytest.warns(forecast.LeakageWarning):
         predictor.fit(frame, _MODELS)
     line = _lines(predictor.trust_report(retrain=False)).iloc[0]

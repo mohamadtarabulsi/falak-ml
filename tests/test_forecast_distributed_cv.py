@@ -41,7 +41,7 @@ def _data():
         [["a", "b", "c"], dates], names=["unique_id", "ds"]
     ).to_frame(index=False)
     frame["promo"] = np.random.default_rng(158).integers(0, 2, len(frame))
-    frame["known_at"] = dates[0] - pd.Timedelta(days=1)
+    frame["known_at"] = dates[0] - pd.Timedelta(1, "D")
     frame["y"] = 20.0 * frame["promo"] + frame["ds"].dt.day
     return frame.sample(frac=1, random_state=3)
 
@@ -84,7 +84,7 @@ def test_schedule_advances_lags_and_retains_trees(client, refit):
     model = None
     for index, (date, rows) in enumerate(observed.groupby("origin")):
         if model is None or (refit and index % refit == 0):
-            start = date - pd.Timedelta(days=20)
+            start = date - pd.Timedelta(20, "D")
             history = data[(data["ds"] >= start) & (data["ds"] < date)]
             model = distributed.fit_distributed(
                 history, config, known=["promo"]
@@ -105,7 +105,7 @@ def test_variable_delay_matches_local_folds(client):
     data = _data()
     data["available_at"] = data["ds"]
     late = (data["unique_id"] == "a") & (data["ds"].dt.day == 28)
-    data.loc[late, "available_at"] += pd.Timedelta(days=2)
+    data.loc[late, "available_at"] += pd.Timedelta(2, "D")
     options = dict(
         horizon=2, windows=3, step=1, known=["promo"], refit=2, level=0.5
     )
@@ -131,12 +131,12 @@ def test_variable_delay_matches_local_folds(client):
 
 def test_delayed_refits_match_regular_backtest(client):
     data = _data()
-    data["available_at"] = data["ds"] + pd.Timedelta(days=2)
+    data["available_at"] = data["ds"] + pd.Timedelta(2, "D")
     # For older targets the covariate arrived after its target date but
     # before its simulated delayed forecast origin.
-    earlier = data["ds"] < data["ds"].max() - pd.Timedelta(days=8)
+    earlier = data["ds"] < data["ds"].max() - pd.Timedelta(8, "D")
     data.loc[earlier, "known_at"] = data.loc[earlier, "ds"] + pd.Timedelta(
-        days=1
+        1, "D"
     )
     models = {"mean": _config(client, constant=True)}
     options = dict(horizon=2, windows=2, step=1, known=["promo"])
@@ -160,7 +160,7 @@ def test_delayed_refits_match_regular_backtest(client):
 
 def test_hooks_see_all_series_and_feed_back_through_bridge(client):
     data = _data()
-    data["available_at"] = data["ds"] + pd.Timedelta(days=1)
+    data["available_at"] = data["ds"] + pd.Timedelta(1, "D")
     calls = []
     outputs = []
 

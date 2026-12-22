@@ -36,9 +36,9 @@ data = pd.DataFrame({
     "unique_id": "depot",
     "ds": dates,
     "y": 3.0 * staff + np.arange(len(dates)) % 5,
-    "available_at": dates + pd.Timedelta(days=1),
+    "available_at": dates + pd.Timedelta(1, "D"),
     "staff": staff,
-    "known_at": dates - pd.Timedelta(days=10),
+    "known_at": dates - pd.Timedelta(10, "D"),
 })
 config = dict(known=["staff"], windows=2, horizon=3, freq="D")
 point = backtest(data, {"schedule": boosted_joint(rounds=20)}, **config)

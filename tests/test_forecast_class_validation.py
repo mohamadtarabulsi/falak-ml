@@ -96,7 +96,7 @@ def test_delayed_teacher_forcing_and_pooling():
 def test_rolling_holdout_unchanged():
     """Direct and chain forecasts must ignore data released after issue."""
     data = _data()
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
     recipe = forecast.validated_classifier(_histogram(), validation=16)
     options = dict(windows=2, step=1, horizon=3, **_OPTIONS)
     direct = forecast.backtest_classification(

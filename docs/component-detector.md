@@ -17,7 +17,7 @@ dates = pd.date_range("2026-01-01", periods=90)
 a = pd.DataFrame(
     dict(
         ds=dates,
-        available_at=dates + pd.Timedelta("1h"),
+        available_at=dates + pd.Timedelta(1, "h"),
         unique_id="A",
         temperature=20.0,
         pressure=100.0,

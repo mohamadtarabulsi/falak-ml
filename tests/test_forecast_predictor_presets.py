@@ -78,7 +78,7 @@ def test_defaults_look_back_one_season_after_two_full_ones(length, expected):
     for name in ("ridge", "extra_trees"):
         assert lineup[name].spec.lags == expected
     future = data[["unique_id", "ds"]].tail(3)
-    future["ds"] += pd.Timedelta(hours=3)
+    future["ds"] += pd.Timedelta(3, "h")
     repeated = lineup["seasonal"](data, future, freq="h")["prediction"]
     assert repeated.to_list() == data["y"].iloc[-24:-21].to_list()
 

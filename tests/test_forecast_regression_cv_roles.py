@@ -176,7 +176,7 @@ def test_transformed_recursive_feedback_and_plain_model():
 @pytest.mark.parametrize("interval", [True, False])
 def test_static_changes_between_disjoint_windows_raise(interval):
     data = _panel()
-    data.loc[data.ds >= data.ds.max() - pd.Timedelta(days=11), "size"] = 4
+    data.loc[data.ds >= data.ds.max() - pd.Timedelta(11, "D"), "size"] = 4
     with pytest.raises(ValueError, match="between folds"):
         forecast.regression_backtest(
             data,
@@ -217,7 +217,7 @@ def test_shifted_stacked_forecasts_with_frozen_transforms():
 
 def test_delayed_known_columns_follow_scored_leads_only():
     data = _panel(delay=2)
-    origin = data.ds.max() - pd.Timedelta(days=1)
+    origin = data.ds.max() - pd.Timedelta(1, "D")
     data.loc[data.ds > origin, "known_at"] = origin
     result = forecast.regression_backtest(
         data, {"m": _model()}, windows=1, **_options()

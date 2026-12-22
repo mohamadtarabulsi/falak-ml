@@ -95,7 +95,7 @@ def test_release():
     """Compute intermediate steps from fitted state despite delayed reports."""
     pytest.importorskip("statsmodels")
     history, _ = _history()
-    history["available_at"] = history.ds + pd.Timedelta(days=2)
+    history["available_at"] = history.ds + pd.Timedelta(2, "D")
     model = winter.holt_winters_samples(num_samples=4)
     rows = forecast.probabilistic(history, {"hw": model}, horizon=2, windows=1)
     assert rows.horizon.tolist() == [1] * 4 + [2] * 4

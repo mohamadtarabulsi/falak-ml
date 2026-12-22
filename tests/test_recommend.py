@@ -139,7 +139,7 @@ def test_own_function_sees_only_earlier_events():
     model = recommend.Recommender().fit(events, {"mine": mine})
     assert set(model.leaderboard()["model"]) == {"popular", "mine"}
     limit = events["time"].quantile(0.8)
-    assert seen[0] <= limit + pd.Timedelta(hours=1)
+    assert seen[0] <= limit + pd.Timedelta(1, "h")
 
 
 def test_own_model_that_knows_the_answer_wins_with_a_warning():

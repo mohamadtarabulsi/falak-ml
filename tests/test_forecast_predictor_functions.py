@@ -31,7 +31,7 @@ def _last_week(history, future, *, freq, scale=1.0):
     assert freq == "D"
     past = history.set_index(["unique_id", "ds"])["y"]
     lagged = [
-        past.loc[(key, date - pd.Timedelta(days=7))]
+        past.loc[(key, date - pd.Timedelta(7, "D"))]
         for key, date in zip(future["unique_id"], future["ds"])
     ]
     return future.assign(prediction=scale * np.array(lagged))

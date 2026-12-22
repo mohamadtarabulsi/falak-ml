@@ -24,7 +24,7 @@ def _data():
 def test_local_preset_keeps_all_rows_on_reload_and_update(tmp_path):
     """Local models can enter a managed search and refresh independently."""
     data = _data()
-    train = data.loc[data.ds < data.ds.max() - pd.Timedelta(days=1)]
+    train = data.loc[data.ds < data.ds.max() - pd.Timedelta(1, "D")]
     result = forecast.Predictor(2).fit_quantiles(
         train, preset="local", windows=3
     )
@@ -62,7 +62,7 @@ def test_local_preset_keeps_all_rows_on_reload_and_update(tmp_path):
 def test_per_series_results_with_release_delay(model):
     """Each history uses all observations released before its origin."""
     data = _data()
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
     full = forecast.probabilistic(data, {"local": model}, horizon=2)
     for key, rows in data.groupby("unique_id"):
         one = forecast.probabilistic(rows, {"local": model}, horizon=2)

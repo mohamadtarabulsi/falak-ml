@@ -34,7 +34,7 @@ rentals = pd.DataFrame(
     {
         "ds": days.dteday,
         "y": days.cnt,
-        "available_at": days.dteday + pd.Timedelta(days=2),
+        "available_at": days.dteday + pd.Timedelta(2, "D"),
     }
 )
 

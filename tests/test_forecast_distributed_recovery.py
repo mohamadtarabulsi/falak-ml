@@ -47,7 +47,7 @@ def _table():
         dict(
             unique_id=np.repeat(["a", "b"], len(dates)),
             ds=np.tile(dates, 2),
-            known_at=dates[0] - pd.Timedelta(days=10),
+            known_at=dates[0] - pd.Timedelta(10, "D"),
             promo=np.arange(72) % 4,
             y=np.random.default_rng(3).uniform(2, 90, 72),
         )
@@ -197,7 +197,7 @@ def test_corrected_actual_and_corrupted_or_swapped_winner(client, tmp_path):
 def test_opt_in_and_late_final_label(client, tmp_path):
     models = {"model": _model(client)}
     data = _table()
-    data.loc[data.ds == data.ds.max(), "available_at"] += pd.Timedelta(days=1)
+    data.loc[data.ds == data.ds.max(), "available_at"] += pd.Timedelta(1, "D")
     with pytest.raises(ValueError, match="fit_best must"):
         _run(tmp_path, models, data, fit_best="yes")
     scores = _run(tmp_path, models, data, fit_best=False)

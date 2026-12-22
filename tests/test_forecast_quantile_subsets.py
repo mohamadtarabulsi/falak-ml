@@ -28,7 +28,7 @@ def _recipe(name, value, calls):
 def _fit():
     dates = pd.date_range("2025-01-01", periods=20)
     data = pd.DataFrame(
-        {"ds": dates, "y": 2.0, "available_at": dates + pd.Timedelta(days=1)}
+        {"ds": dates, "y": 2.0, "available_at": dates + pd.Timedelta(1, "D")}
     )
     calls = []
     models = {

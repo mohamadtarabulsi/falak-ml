@@ -19,7 +19,7 @@ def _data():
         {
             "ds": dates,
             "y": [0, 1] * 5 + [None],
-            "available_at": dates + pd.Timedelta(days=1),
+            "available_at": dates + pd.Timedelta(1, "D"),
             "x": 10.0 + np.arange(11),
             "z": 20.0 + np.arange(11),
             "known_at": pd.Timestamp("2024"),

@@ -34,7 +34,7 @@ def test_joint_and_marginal_probabilities(chain):
     model = forecast.fit_joint_classification(frame, chain=chain, **_OPTIONS)
     assert isinstance(model, forecast.FittedJointClassification)
     assert model.classes == {"pump": ("off", "on"), "rate": (0, 8, 12)}
-    assert model.origin == frame.ds.iat[-1] + pd.Timedelta(days=1)
+    assert model.origin == frame.ds.iat[-1] + pd.Timedelta(1, "D")
     manual = forecast.fit_classification(
         frame[["ds"]].assign(y=labels),
         classes=tuple(_STATES),
@@ -88,7 +88,7 @@ def test_aligned_paths_across_series_and_targets():
 def test_published_vectors_and_held_out_scores():
     """Changes to unreleased rows and actuals cannot affect forecasts."""
     panel, _ = _panel()
-    panel["meter"] = panel.ds + pd.Timedelta(days=1)
+    panel["meter"] = panel.ds + pd.Timedelta(1, "D")
     releases = {"pump": "ds_clock", "rate": "meter"}
     panel["ds_clock"] = panel.ds
     options = dict(windows=3, step=1, releases=releases, **_OPTIONS)
@@ -100,7 +100,7 @@ def test_published_vectors_and_held_out_scores():
     assert output.keys() == {"joint", "pump", "rate"}
     for key, table in output.items():
         assert table.bridge.eq(1).all()
-        assert (table.available_at == table.ds + pd.Timedelta(days=1)).all()
+        assert (table.available_at == table.ds + pd.Timedelta(1, "D")).all()
         assert ("conditional_log_loss" in table) == (key == "joint")
         assert not forecast.classification_scores(table).empty
         columns = list(table.filter(regex="^prob_")) + [
@@ -119,7 +119,7 @@ def test_policy_known_at_and_future_rows():
     data, _ = _panel()
     data["unique_id"] = "A"
     data["policy"] = np.arange(len(data)) % 3
-    data["known_at"] = data.ds - pd.Timedelta(days=14)
+    data["known_at"] = data.ds - pd.Timedelta(14, "D")
     options = dict(
         states=dict(enumerate(_STATES.values(), start=-1)),
         known=("policy",),

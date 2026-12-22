@@ -155,7 +155,7 @@ def pooled_predictions(
 def _rows(history, forecast, offset):
     """Indexes M4 steps by relative time because calendar dates are absent."""
     n_series, horizon, levels = forecast.shape
-    origin = pd.Timestamp("2000-01-01") + pd.Timedelta(days=offset)
+    origin = pd.Timestamp("2000-01-01") + pd.Timedelta(offset, "D")
     steps = np.tile(np.repeat(np.arange(1, horizon + 1), levels), n_series)
     return pd.DataFrame(
         {

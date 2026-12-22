@@ -84,7 +84,7 @@ def test_decision_precedes_exact_release_and_excludes_unobserved_labels():
     data.loc[6, "known_at"] = data.loc[5, "ds"]
     # At lead two the decision is at date six, exactly on the key release.
     assert np.isnan(_features(data, lt.Lag(2), lead=2).iloc[-1, 0])
-    data.loc[6, "known_at"] -= pd.Timedelta("1ns")
+    data.loc[6, "known_at"] -= pd.Timedelta(1, "ns")
     assert _features(data, lt.Lag(2), lead=2).iloc[-1, 0] == 5
     data.loc[5, "state"] = "a"
     assert np.isnan(_features(data, lt.ExpandingMax(), lead=2).iloc[-1, 0])
@@ -113,7 +113,7 @@ def test_delayed_nonmatch_does_not_hide_released_inputs():
     assert _features(data, lt.ExpandingSum()).iloc[-1, 0] == 10
     data.loc[4, "available_at"] = data.loc[6, "ds"]
     assert np.isnan(_features(data, lt.ExpandingSum()).iloc[-1, 0])
-    data.loc[4, "available_at"] -= pd.Timedelta("1ns")
+    data.loc[4, "available_at"] -= pd.Timedelta(1, "ns")
     assert _features(data, lt.ExpandingSum()).iloc[-1, 0] == 10
 
 
@@ -174,7 +174,7 @@ def test_pooled_randomized_calendar_oracle(time_agg):
         {
             "unique_id": np.repeat(list("abcd"), size),
             "ds": dates[tick],
-            "known_at": dates[tick] - pd.Timedelta("6h"),
+            "known_at": dates[tick] - pd.Timedelta(6, "h"),
             "available_at": dates[tick]
             + pd.to_timedelta(rng.integers(0, 3, n * size), unit="h"),
             "y": rng.normal(size=n * size),

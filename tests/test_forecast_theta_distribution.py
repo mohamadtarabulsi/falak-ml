@@ -28,7 +28,7 @@ def _data(values, delay=0):
         {
             "ds": days,
             "y": values,
-            "available_at": days + pd.Timedelta(days=delay),
+            "available_at": days + pd.Timedelta(delay, "D"),
         }
     )
 

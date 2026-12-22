@@ -23,7 +23,7 @@ _OTHER = "(other)"
 def _calendar(name: str, dates: pd.Series) -> dict[str, np.ndarray]:
     """Splits a date into the parts that usually matter."""
     parts = {
-        "days": (dates - pd.Timestamp(2000, 1, 1)) / pd.Timedelta(days=1),
+        "days": (dates - pd.Timestamp(2000, 1, 1)) / pd.Timedelta(1, "D"),
         "month": dates.dt.month,
         "day": dates.dt.day,
         "weekday": dates.dt.dayofweek,

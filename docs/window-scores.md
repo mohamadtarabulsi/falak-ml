@@ -20,7 +20,7 @@ data = pd.DataFrame({
     "unique_id": "north",
     "ds": dates,
     "y": np.arange(40, dtype=float),
-    "available_at": dates + pd.Timedelta("2h"),
+    "available_at": dates + pd.Timedelta(2, "h"),
 })
 data.loc[33, "y"] += 22
 monitor = forecast.fit_anomaly_monitor(

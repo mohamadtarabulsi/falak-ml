@@ -141,7 +141,7 @@ def test_late_release_can_be_first_evidence_and_future_truth_stays_hidden():
 def test_separate_charts_for_each_series_and_lead():
     base = _forecast(_data(1, 1))
     farther = base.assign(
-        origin=base.ds - pd.Timedelta(days=1),
+        origin=base.ds - pd.Timedelta(1, "D"),
         horizon=2,
         prediction=[10, 10, 10, 12, 12],
     )
@@ -231,7 +231,7 @@ def test_bad_schemas_and_revisions():
     with pytest.raises(ValueError, match="available_at"):
         chart.score(data.assign(available_at=data.ds.dt.tz_localize("UTC")))
     with pytest.raises(ValueError, match="precedes"):
-        chart.score(data.assign(available_at=data.ds - pd.Timedelta("1h")))
+        chart.score(data.assign(available_at=data.ds - pd.Timedelta(1, "h")))
     empty = data.iloc[0:0]
     assert chart.update(empty, as_of=_DATES[4])[1].empty
     assert chart.score(empty).dtypes.equals(chart.score(data).dtypes)

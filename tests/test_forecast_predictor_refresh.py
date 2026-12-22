@@ -102,7 +102,7 @@ def test_release_and_continuity_at_refit_end(source):
     before = source.predict()
     with pytest.raises(ValueError, match="consecutive"):
         refresh_predictor(source, batch.iloc[1:])
-    batch.loc[7, "available_at"] += pd.Timedelta(days=1)
+    batch.loc[7, "available_at"] += pd.Timedelta(1, "D")
     with pytest.raises(ValueError, match="available_at"):
         refresh_predictor(source, batch, calibration_windows=1)
     pd.testing.assert_frame_equal(before, source.predict())
@@ -115,7 +115,7 @@ def _panel(dates):
                 unique_id=name,
                 store=name,
                 promo=dates.ds.dt.dayofweek + i,
-                known_at=dates.ds - pd.Timedelta(days=5),
+                known_at=dates.ds - pd.Timedelta(5, "D"),
                 signal=dates.y + i,
                 wt=1 + i,
             )
@@ -167,7 +167,7 @@ def test_reload_update_refresh_matches_full_run(tmp_path):
         second.calibration_predictions(), model.calibration_predictions()
     )
     future = second.make_future_dataframe().assign(
-        promo=1, known_at=second.origin - pd.Timedelta(days=1)
+        promo=1, known_at=second.origin - pd.Timedelta(1, "D")
     )
     pd.testing.assert_frame_equal(second.predict(future), model.predict(future))
 

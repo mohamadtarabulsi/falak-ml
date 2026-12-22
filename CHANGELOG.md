@@ -181,6 +181,8 @@
 - `progress` of automatic mode also takes a function, `MediaSettings(only_in=)`
   limits the folders that photos and documents are read from, and
   `TablePredictor.importance` works for tables with a time column.
+- Importing or using Falak ML with NumPy 2.5 no longer gives a warning about
+  times without a unit.
 
 ## 0.6.0
 

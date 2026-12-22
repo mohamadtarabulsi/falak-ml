@@ -25,7 +25,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`difference_orders`](../../src/falak_ml/forecast/differencing.py#L118) | Inspects the differences selected for each training series. |
 | [`dtw`](../../src/falak_ml/forecast/dtw.py#L233) | Aligns two ordered series with the minimum sum of local costs. |
 | [`dtw_distance`](../../src/falak_ml/forecast/dtw.py#L266) | Computes the same minimum total as dtw without retaining a path. |
-| [`event_features`](../../src/falak_ml/forecast/events.py#L154) | Builds shared binary indicators for published local event dates. |
+| [`event_features`](../../src/falak_ml/forecast/events.py#L155) | Builds shared binary indicators for published local event dates. |
 | [`fast_dtw`](../../src/falak_ml/forecast/fast_dtw.py#L62) | Approximates a minimum-cost alignment with a multigrid search. |
 | [`FilterResult`](../../src/falak_ml/forecast/filtering.py#L19) | Estimates at the dates and in the component order supplied. |
 | [`fit_component_pipeline`](../../src/falak_ml/forecast/component_pipeline.py#L185) | Fits ordered transforms and differencing lags on released paths. |
@@ -40,7 +40,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`GapPanel`](../../src/falak_ml/forecast/gaps.py#L54) | Shares a filled training grid and retains only real evaluation labels. |
 | [`gaussian_process_filter`](../../src/falak_ml/forecast/filtering.py#L137) | Smooths each component independently using its full observed history. |
 | [`grouped_lag_features`](../../src/falak_ml/forecast/lag_group.py#L150) | Calculate global or group-level lag features on a regular panel. |
-| [`holiday_features`](../../src/falak_ml/forecast/events.py#L201) | Builds public holiday indicators from the optional holidays package. |
+| [`holiday_features`](../../src/falak_ml/forecast/events.py#L202) | Builds public holiday indicators from the optional holidays package. |
 | [`inspect_gaps`](../../src/falak_ml/forecast/gaps.py#L22) | Lists missing targets on a shared calendar in ID and date order. |
 | [`itakura_window`](../../src/falak_ml/forecast/dtw.py#L57) | Builds an Itakura parallelogram for normalized time positions. |
 | [`join_published`](../../src/falak_ml/forecast/published.py#L92) | Adds figures as they were known when each forecast was made. |

@@ -153,7 +153,7 @@ def own_past(case: Case) -> Line:
 def own_years(case: Case) -> Line:
     """Continues trend, weekly and yearly cycles of the series."""
     step = _panels.frequency(case.dates)
-    year = round(pd.Timedelta(days=365.25) / _length(step))
+    year = round(pd.Timedelta(365.25, "D") / _length(step))
     if case.start < 2 * year:
         raise ValueError("needs two years of history")
     cycles = sorted({case.season, year} - {1})

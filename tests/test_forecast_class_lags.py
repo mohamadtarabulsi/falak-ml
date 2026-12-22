@@ -18,8 +18,8 @@ def _history():
             "y": rng.integers(0, 2, len(dates)),
             "meter": rng.normal(size=len(dates)),
             "price": rng.uniform(size=len(dates)),
-            "known_at": dates - pd.Timedelta(days=5),
-            "available_at": dates + pd.Timedelta(days=1),
+            "known_at": dates - pd.Timedelta(5, "D"),
+            "available_at": dates + pd.Timedelta(1, "D"),
         }
     )
 
@@ -48,7 +48,7 @@ def test_manual_forest(target_plan):
     # At historical origins, these prices were late even for the backward
     # offset. On the equality boundary the forecast still cannot use them.
     late = [9, 12, 17, 21, 23, 37, 51, 64]
-    history.loc[late, "known_at"] = history.ds.loc[late] + pd.Timedelta(days=5)
+    history.loc[late, "known_at"] = history.ds.loc[late] + pd.Timedelta(5, "D")
     options = _options()
     if not target_plan:
         options["known_by_horizon"] = {1: (), 2: ()}
@@ -99,7 +99,7 @@ def test_classification_entry_points():
     second = _history().assign(unique_id="g/1")
     second["meter"] *= -1
     second["price"] = 1 - second.price
-    second["available_at"] += pd.Timedelta(days=1)
+    second["available_at"] += pd.Timedelta(1, "D")
     data = pd.concat([first, second]).sample(frac=1, random_state=61)
     history = data[data.ds <= first.ds.iat[-3]]
     options = _options()

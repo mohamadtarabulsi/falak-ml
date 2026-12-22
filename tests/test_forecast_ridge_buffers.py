@@ -20,8 +20,8 @@ def observations(uid, start, size):
             "unique_id": uid,
             "ds": dates,
             "y": 4.0 + 0.3 * t + np.sin(t),
-            "available_at": dates + pd.Timedelta(hours=10),
-            "known_at": dates - pd.Timedelta(days=4),
+            "available_at": dates + pd.Timedelta(10, "h"),
+            "known_at": dates - pd.Timedelta(4, "D"),
             "promo": (t % 5 == 0).astype(float),
             "site": 8.0 if uid == "a" else 1.0,
             "rain": 2.0 + np.cos(t),
@@ -94,7 +94,7 @@ def test_invalid_rows():
     first = core.start(data.iloc[:16])
     new = data.iloc[16:17]
     for invalid in (
-        new.assign(available_at=first.origin + pd.Timedelta(days=1)),
+        new.assign(available_at=first.origin + pd.Timedelta(1, "D")),
         new.assign(unique_id="wrong"),
         new.assign(site=2),
         data.iloc[15:16],
@@ -237,7 +237,7 @@ def check_callbacks(start, predict, partition, collect):
         horizon=3,
     )
     frames = [observations(uid, "2025-01-01", 30) for uid in "ab"]
-    frames[0].loc[[25, 27], "available_at"] += pd.Timedelta(days=1)
+    frames[0].loc[[25, 27], "available_at"] += pd.Timedelta(1, "D")
     callbacks = dict(
         before_predict=lambda frame: frame * 0.6,
         after_predict=lambda series: series + 0.25,

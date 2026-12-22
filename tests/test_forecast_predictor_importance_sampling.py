@@ -26,7 +26,7 @@ def _experiment():
     rng = np.random.default_rng(484)
     panel["size"] = np.repeat(np.arange(8), len(dates))
     panel["promo"] = rng.normal(size=len(panel))
-    panel["known_at"] = panel.ds - pd.Timedelta(days=7)
+    panel["known_at"] = panel.ds - pd.Timedelta(7, "D")
     panel["y"] = 8 * panel.promo + panel["size"] + rng.normal(size=len(panel))
     predictor = forecast.Predictor(
         3, known=["promo"], static=["size"], metric="mae"
@@ -178,7 +178,7 @@ def test_zero_loss_requires_absolute_scale(experiment):
         ("confidence_level", 1),
         ("confidence_level", 0),
         ("confidence_level", np.nan),
-        ("confidence_level", np.timedelta64(1)),
+        ("confidence_level", np.timedelta64(1, "ns")),
     ],
 )
 def test_invalid_controls(experiment, name, value):

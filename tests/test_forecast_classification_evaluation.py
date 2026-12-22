@@ -22,7 +22,7 @@ def _history():
             "ds": dates,
             "origin": dates[0],
             "horizon": [1, 2, 3, 4],
-            "available_at": dates + pd.Timedelta(hours=1),
+            "available_at": dates + pd.Timedelta(1, "h"),
             "model": "prior",
             "prediction": ["north", "north", "south", "north"],
             "prob_north": [0.8, 0.5, 0, 1],
@@ -125,7 +125,7 @@ def test_new_labels_join_multiple_models_and_overlapping_windows():
     assert len(labels) == 6
     assert (
         labels.available_at
-        == labels.ds + pd.Timedelta(days=1) - pd.Timedelta(1, "ns")
+        == labels.ds + pd.Timedelta(1, "D") - pd.Timedelta(1, "ns")
     ).all()
     options = dict(
         costs=pd.DataFrame(
@@ -223,7 +223,7 @@ def test_ambiguous_embedded_labels_or_release_times():
         evaluate_classification(ambiguous, as_of="2026-01-05")
     with pytest.raises(ValueError, match="Conflicting actual"):
         forecast.classification_scores(ambiguous, by=("horizon",))
-    alternate["available_at"] += pd.Timedelta(days=30)
+    alternate["available_at"] += pd.Timedelta(30, "D")
     with pytest.raises(ValueError, match="Conflicting release"):
         evaluate_classification(
             pd.concat([frame, alternate]), as_of="2026-01-05"
@@ -243,7 +243,7 @@ def test_invalid_label_tables_and_duplicate_keys():
         labels.assign(unique_id=1),
         labels.assign(available_at=pd.NaT),
         labels.assign(available_at=frame.ds.dt.tz_localize("UTC")),
-        labels.assign(available_at=frame.ds - pd.Timedelta(days=1)),
+        labels.assign(available_at=frame.ds - pd.Timedelta(1, "D")),
         pd.concat([labels, labels]),
         labels.assign(y=None),
     ]

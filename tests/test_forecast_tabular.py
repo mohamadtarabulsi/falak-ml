@@ -27,7 +27,7 @@ def _panel():
                     "area": i + 2,
                     "traffic": (index * 17) % 7,
                     "campaign": index % 3,
-                    "known_at": dates - pd.Timedelta(days=7),
+                    "known_at": dates - pd.Timedelta(7, "D"),
                     "weight": (index % 4).astype(float),
                 }
             ).iloc[4 * i :]
@@ -96,7 +96,7 @@ def test_features_blend_and_calibration():
         result.predict(future.assign(known_at=actual.ds))
     # Calibration outcomes must never alter model choice.
     altered = train.copy()
-    altered.loc[altered.ds > train.ds.max() - pd.Timedelta(days=4), "y"] += 50
+    altered.loc[altered.ds > train.ds.max() - pd.Timedelta(4, "D"), "y"] += 50
     again = forecast.auto_tabular(altered, **options)
     pd.testing.assert_frame_equal(
         result.validation_predictions(), again.validation_predictions()

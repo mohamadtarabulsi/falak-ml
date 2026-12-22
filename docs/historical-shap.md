@@ -33,7 +33,7 @@ model = forecast.regression(
 training = forecast.preprocess_regression(sales.iloc[:90], model, horizon=4)
 fitted = training.fit()
 test = sales.iloc[90:].copy()
-test["available_at"] = test.ds + pd.Timedelta(days=2)
+test["available_at"] = test.ds + pd.Timedelta(2, "D")
 
 effects = forecast.historical_shap_values(
     fitted, training, test, horizon=2, windows=12

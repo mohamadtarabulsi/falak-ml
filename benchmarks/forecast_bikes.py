@@ -17,7 +17,7 @@ from falak_ml import comparison
 from falak_ml import forecast
 from falak_ml import training
 
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 _DATES = pd.date_range("2012-01-01", "2012-12-31")
 
 

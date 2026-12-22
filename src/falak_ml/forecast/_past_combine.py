@@ -8,7 +8,7 @@ from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _past_calendar
 
 METHODS = ("sum", "mean", "last", "first", "min", "max")
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 # Share of the pauses between outcomes that count as usual, so that shops may
 # close on Sundays but a missing month says nothing.
 _USUAL = 0.95

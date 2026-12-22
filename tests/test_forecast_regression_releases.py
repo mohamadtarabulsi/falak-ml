@@ -44,10 +44,10 @@ def test_actual_cutoff_rejects_one_unpublished_row(unequal, delay, target, key):
     stamps = (
         frame.ds
         if key == "forecast_releases"
-        else frame.ds - pd.Timedelta("10D")
+        else frame.ds - pd.Timedelta(10, "D")
     )
     stamps = list(stamps)
-    stamps[-1] = future.ds.min() + pd.Timedelta(days=delay)
+    stamps[-1] = future.ds.min() + pd.Timedelta(delay, "D")
     frame.attrs[key] = tuple(stamps)
     with pytest.raises(ValueError, match=key):
         regression()(history, future, freq="D")
@@ -58,9 +58,13 @@ def test_declared_delay_matches_timely_training(unequal):
     history, future = _frames(unequal=unequal)
     model = regression(strategy="direct")
     expected = model(history, future, freq="D")
-    history.attrs["forecast_releases"] = tuple(history.ds + pd.Timedelta("1D"))
+    history.attrs["forecast_releases"] = tuple(
+        history.ds + pd.Timedelta(1, "D")
+    )
     for frame in (history, future):
-        frame.attrs["forecast_known_at"] = tuple(frame.ds - pd.Timedelta("4D"))
+        frame.attrs["forecast_known_at"] = tuple(
+            frame.ds - pd.Timedelta(4, "D")
+        )
     future.attrs["forecast_origin"] = future.ds.iloc[1]
     pd.testing.assert_frame_equal(model(history, future, freq="D"), expected)
 
@@ -82,7 +86,9 @@ def test_malformed_publication_information():
     history.attrs["forecast_releases"] = (history.ds.min(),)
     with pytest.raises(ValueError, match="per row"):
         model(history, future, freq="D")
-    history.attrs["forecast_releases"] = tuple(history.ds - pd.Timedelta("1D"))
+    history.attrs["forecast_releases"] = tuple(
+        history.ds - pd.Timedelta(1, "D")
+    )
     with pytest.raises(ValueError, match="ds <="):
         model(history, future, freq="D")
     history.attrs["forecast_releases"] = (pd.NaT,) * len(history)
@@ -105,6 +111,8 @@ def test_demand_uses_targets_only():
     for frame in (history, future):
         frame.attrs["forecast_known_at"] = (future.ds.max(),) * len(frame)
     pd.testing.assert_frame_equal(model(history, future, freq="D"), expected)
-    history.attrs["forecast_releases"] = tuple(history.ds + pd.Timedelta("1D"))
+    history.attrs["forecast_releases"] = tuple(
+        history.ds + pd.Timedelta(1, "D")
+    )
     with pytest.raises(ValueError, match="forecast_releases"):
         model(history, future, freq="D")

@@ -56,11 +56,11 @@ def test_mixed_delay_and_archive(calendar, architecture, tmp_path):
     model = _recipe(calendar=calendar, architecture=architecture).fit(
         shuffled, **_FIELDS
     )
-    assert model.schema.end == data.ds.max() - pd.Timedelta(days=3)
+    assert model.schema.end == data.ds.max() - pd.Timedelta(3, "D")
     assert model.cutoff == data.ds.max()
     kwargs = dict(horizon=5, future=_plan())
     points = model.predict(data, **kwargs)
-    assert points["ds"].min() == data.ds.max() + pd.Timedelta(days=1)
+    assert points["ds"].min() == data.ds.max() + pd.Timedelta(1, "D")
     assert len(points) == 10
     path = tmp_path / "fit.npz"
     model.save(path)

@@ -73,7 +73,7 @@ def test_matches_frozen_predictions(strategy):
     ).all()
     for date, actual in values.groupby("origin"):
         assert date == fitted.origin
-        rows = test[test.ds.between(date, date + pd.Timedelta(days=1))]
+        rows = test[test.ds.between(date, date + pd.Timedelta(1, "D"))]
         expected = shap_values(
             fitted, design, 2, future=rows.drop(columns="y"), max_background=7
         )
@@ -112,7 +112,7 @@ def test_release_bridge(strategy):
     delay = (test.ds == "2025-02-04") & (test.unique_id == "b")
     test.loc[delay, "available_at"] = issue
     # A price published inside the delayed period is known by the issue date.
-    test.loc[test.ds >= issue, "known_at"] = issue - pd.Timedelta(hours=1)
+    test.loc[test.ds >= issue, "known_at"] = issue - pd.Timedelta(1, "h")
     result = historical_shap_values(fitted, design, test, 2, windows=1)
     assert set(result.model_horizon) == {3, 4}
     assert set(result.horizon) == {1, 2}
@@ -149,7 +149,7 @@ def test_sparse_leads_and_inadequate_bridges():
     fitted, design, test = _panel(horizon=[1, 3, 5])
     result = historical_shap_values(fitted, design, test, 3)
     assert set(result.horizon) == {1, 3}
-    test["available_at"] = test.ds + pd.Timedelta(days=1)
+    test["available_at"] = test.ds + pd.Timedelta(1, "D")
     with pytest.raises(ValueError, match="Missing fitted leads"):
         historical_shap_values(fitted, design, test, 3)
     with pytest.raises(ValueError, match="exceeds"):

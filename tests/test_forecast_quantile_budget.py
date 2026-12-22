@@ -18,7 +18,7 @@ def _data(size=16, delay=0):
             "unique_id": "x",
             "ds": dates,
             "y": 2.0,
-            "available_at": dates + pd.Timedelta(days=delay),
+            "available_at": dates + pd.Timedelta(delay, "D"),
         }
     )
 

@@ -116,7 +116,7 @@ def test_short_or_late_releases_are_not_scored():
     counts = predictor.ended_series.set_index("unique_id")["windows"]
     assert counts.to_dict() == {"brief": 1, "gone": 2}
 
-    data["available_at"] = data["ds"] + pd.Timedelta(hours=20)
+    data["available_at"] = data["ds"] + pd.Timedelta(20, "h")
     late = (data["unique_id"] == "brief") & (data["ds"] >= "2024-04-24")
     data.loc[late, "available_at"] = pd.Timestamp("2024-04-29")
     predictor = forecast.Predictor(3, keep_ended=True)

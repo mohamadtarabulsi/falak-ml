@@ -19,8 +19,8 @@ def _data():
             "region": "west",
             "size": 1.0,
             "event": dates.day,
-            "known_at": dates - pd.Timedelta(days=12),
-            "available_at": dates + pd.Timedelta(days=1),
+            "known_at": dates - pd.Timedelta(12, "D"),
+            "available_at": dates + pd.Timedelta(1, "D"),
         }
     )
     right = left.assign(

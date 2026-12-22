@@ -49,7 +49,7 @@ def _panel():
                     "promo": np.where(index % 2, "sale", "standard"),
                     "region": "north" if number < 2 else "south",
                     "price": 2 * index + number,
-                    "known_at": _DATE - pd.Timedelta("5d"),
+                    "known_at": _DATE - pd.Timedelta(5, "D"),
                 }
             )
             for number in range(3)
@@ -229,7 +229,7 @@ def test_update_transfer_and_dates():
     result = model.predict(future=future[future.ds == _DATE[11]])
     assert result.prediction.tolist() == [15, 15, 30]
     switched = model.transfer(new[new.unique_id == 2].assign(unique_id="x"))
-    assert switched.origin == _DATE[11] + pd.Timedelta("1d")
+    assert switched.origin == _DATE[11] + pd.Timedelta(1, "D")
     assert model.origin == _DATE[11]
     assert (
         switched.predict(

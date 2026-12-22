@@ -94,7 +94,9 @@ def test_scaled_errors_match_evaluate():
         .merge(test.rename(columns={"y": "actual"}))
         for name in _MODELS
     )
-    rows["available_at"] = rows["ds"] + pd.Timedelta("1D") - pd.Timedelta("1ns")
+    rows["available_at"] = (
+        rows["ds"] + pd.Timedelta(1, "D") - pd.Timedelta(1, "ns")
+    )
     reference = forecast.evaluate(
         rows, history=_data(), seasonal_period=7
     ).set_index("model")

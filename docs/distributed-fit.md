@@ -28,7 +28,7 @@ from falak_ml import forecast
 
 def main():
     data = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
-    latest = data.ds > data.ds.max() - pd.Timedelta(days=7)
+    latest = data.ds > data.ds.max() - pd.Timedelta(7, "D")
     history = data.loc[~latest]
     arrivals = data.loc[latest]
     directory = Path("daily-checkpoints")

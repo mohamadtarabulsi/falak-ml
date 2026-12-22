@@ -105,7 +105,7 @@ def test_later_rows_do_not_change_older_verdicts():
     assert full["y"].isna().sum() == 90
     for end in pd.to_datetime(["2025-02-10", "2025-04-01", "2025-06-01"]):
         part = forecast.clean_data(data[data["ds"] <= end], freq="D").data
-        settled = end - pd.Timedelta(days=3)
+        settled = end - pd.Timedelta(3, "D")
         old = part[part["ds"] < settled].reset_index(drop=True)
         new = full[full["ds"] < settled].reset_index(drop=True)
         pd.testing.assert_frame_equal(old, new)
@@ -264,7 +264,7 @@ def test_labels_and_steps():
 def test_trains_like_the_original():
     """Restores the accuracy that a few typos destroy."""
     data = _sales(6, 214, seed=7)
-    end = data["ds"].max() - pd.Timedelta(days=14)
+    end = data["ds"].max() - pd.Timedelta(14, "D")
     train, test = data[data["ds"] <= end], data[data["ds"] > end]
     rng = np.random.default_rng(8)
     rows = rng.choice(train.index, 6, replace=False)

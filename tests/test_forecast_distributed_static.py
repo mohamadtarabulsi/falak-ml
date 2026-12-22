@@ -94,7 +94,7 @@ def test_worker_rows_match_release_aware_local_design(client):
     data.loc[10, "available_at"] = data.ds.iloc[12]
     data["promo"] = data.index % 3
     data["weight"] = data.index % 5
-    data["known_at"] = data.ds - pd.Timedelta(days=3)
+    data["known_at"] = data.ds - pd.Timedelta(3, "D")
     data.loc[20, "known_at"] = data.ds.iloc[19]
     args = dict(
         horizon=(1, 3),
@@ -161,7 +161,7 @@ def test_static_and_release_guards(client):
         fit_distributed(data, model, **args)
     data = _data()
     data["available_at"] = data["ds"]
-    data.loc[1, "available_at"] = data.ds.max() + pd.Timedelta(days=1)
+    data.loc[1, "available_at"] = data.ds.max() + pd.Timedelta(1, "D")
     with pytest.raises(ValueError, match="available_at"):
         fit_distributed_frame(_partition(data), model, **args)
 
@@ -195,9 +195,9 @@ def test_snapshot_and_update(client, tmp_path):
 def test_delayed_labels_and_updates_in_worker_validation(client):
     """Uses the same fixed values at training and each intervening update."""
     data = _data()
-    data["available_at"] = data.ds + pd.Timedelta(days=1)
+    data["available_at"] = data.ds + pd.Timedelta(1, "D")
     data["promo"] = data.index % 4
-    data["known_at"] = data.ds - pd.Timedelta(days=6)
+    data["known_at"] = data.ds - pd.Timedelta(6, "D")
     options = dict(
         models={"tree": _model(client)},
         horizon=(1, 3),

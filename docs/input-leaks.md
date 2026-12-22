@@ -15,7 +15,7 @@ rng = np.random.default_rng(3)
 sales = pd.DataFrame({
     "ds": days,
     "temp": rng.normal(20, 5, size=120),
-    "known_at": days - pd.Timedelta(days=30),
+    "known_at": days - pd.Timedelta(30, "D"),
 })
 sales["y"] = 80 + 2 * sales["temp"] + rng.normal(scale=4, size=120)
 sales["staff_hours"] = sales["y"] / 10 + rng.normal(scale=0.05, size=120)

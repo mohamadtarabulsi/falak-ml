@@ -31,7 +31,7 @@ def test_cross_lags_and_probability_alignment(tmp_path):
     fit = forecast.fit_multivariate_classification(data, **_OPTIONS)
     assert isinstance(fit, forecast.FittedMultivariateClassification)
     assert fit.classes == _CLASSES
-    assert fit.origin == data.ds.iat[-1] + pd.Timedelta(days=1)
+    assert fit.origin == data.ds.iat[-1] + pd.Timedelta(1, "D")
     assert fit.horizon == 2
     assert fit.validation_report().empty
     prediction = fit.predict_proba()
@@ -104,11 +104,11 @@ def test_exclusive_release_with_multiple_series(shared):
             data.assign(unique_id="B", plant="south"),
         ]
     )
-    data["a_time"] = data.ds + pd.Timedelta(days=1)
-    data["b_time"] = data.ds + pd.Timedelta(days=2)
-    data["available_at"] = data.ds + pd.Timedelta(days=shared)
+    data["a_time"] = data.ds + pd.Timedelta(1, "D")
+    data["b_time"] = data.ds + pd.Timedelta(2, "D")
+    data["available_at"] = data.ds + pd.Timedelta(shared, "D")
     data["price"] = np.sin(np.arange(len(data)))
-    data["known_at"] = data.ds - pd.Timedelta(days=7)
+    data["known_at"] = data.ds - pd.Timedelta(7, "D")
     data["weight"] = np.arange(len(data)) % 2 + 1
     options = dict(
         releases={"mode": "a_time", "phase": "b_time"},
@@ -219,7 +219,7 @@ def test_collisions(options, message):
 
 def test_late_missing_and_unknown():
     data = _panel()
-    data["release"] = data.ds - pd.Timedelta(days=1)
+    data["release"] = data.ds - pd.Timedelta(1, "D")
     clocks = dict.fromkeys(_CLASSES, "release")
     with pytest.raises(ValueError, match="precede"):
         forecast.fit_multivariate_classification(

@@ -132,7 +132,7 @@ def test_two_leads_and_model_selection_use_signed_errors():
         origin=rows["ds"],
         horizon=1,
     )
-    two = one.assign(origin=rows["ds"] - pd.Timedelta(days=1), horizon=2)
+    two = one.assign(origin=rows["ds"] - pd.Timedelta(1, "D"), horizon=2)
     data = pd.concat(
         [one.assign(prediction=-90), two, two.assign(model="other")]
     )
@@ -243,7 +243,7 @@ def test_unrecognized_series_bad_origin_and_extreme_values():
     with pytest.raises(ValueError, match="too large"):
         model.score(rows)
     rows["origin"] = rows["ds"]
-    rows.loc[53, "origin"] -= pd.Timedelta(hours=1)
+    rows.loc[53, "origin"] -= pd.Timedelta(1, "h")
     with pytest.raises(ValueError, match="shared origin"):
         model.score(rows)
 

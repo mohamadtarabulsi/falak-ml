@@ -28,7 +28,7 @@ price = np.where(day % 7 == 5, 13, 15)
 sales = pd.DataFrame({
     "ds": dates,
     "y": 90 - 2 * price + 8 * np.cos(2 * np.pi * day / 7) + day / 6,
-    "available_at": dates + pd.Timedelta(hours=32),
+    "available_at": dates + pd.Timedelta(32, "h"),
     "price": price,
     "known_at": dates[0],
 })

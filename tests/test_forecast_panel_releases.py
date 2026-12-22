@@ -21,7 +21,9 @@ def _window(zone=None):
     ).sample(frac=1, random_state=8)
     history = data.loc[data.ds < dates[-3]].copy()
     future = data.loc[data.ds >= dates[-3]].drop(columns="y")
-    history.attrs["forecast_releases"] = tuple(history.ds + pd.Timedelta("1D"))
+    history.attrs["forecast_releases"] = tuple(
+        history.ds + pd.Timedelta(1, "D")
+    )
     history.attrs["forecast_known_at"] = tuple(history.ds)
     future.attrs["forecast_origin"] = dates[-2]
     future.attrs["forecast_known_at"] = (dates[-3],) * len(future)
@@ -49,7 +51,7 @@ def test_invalid_target_blocks_fit(name, issue):
     releases[2] = (
         future.attrs["forecast_origin"]
         if issue == "late"
-        else history.ds.iloc[2] - pd.Timedelta("1ns")
+        else history.ds.iloc[2] - pd.Timedelta(1, "ns")
     )
     history.attrs["forecast_releases"] = tuple(releases)
     with pytest.raises(ValueError, match="forecast_releases"):
@@ -100,7 +102,7 @@ def test_known_times_require_one_stamp_per_row():
 
 def test_local_model_slices_metadata_by_position():
     history, future = _window()
-    history.attrs["forecast_releases"] = history.ds + pd.Timedelta("1D")
+    history.attrs["forecast_releases"] = history.ds + pd.Timedelta(1, "D")
     future.attrs["forecast_releases"] = tuple(future.ds)
     model = forecast.local_fallback(forecast.model("drift"))
     with pytest.raises(ValueError, match="Input releases"):

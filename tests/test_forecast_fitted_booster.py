@@ -124,7 +124,9 @@ def test_publication_bridge_and_schema(tmp_path):
     implicit = future.copy()
     implicit.attrs.clear()
     delayed = history.copy()
-    delayed.attrs["forecast_releases"] = tuple(delayed.ds + pd.Timedelta("1D"))
+    delayed.attrs["forecast_releases"] = tuple(
+        delayed.ds + pd.Timedelta(1, "D")
+    )
     pd.testing.assert_frame_equal(model.predict(delayed, implicit), result)
     assert not implicit.attrs
     with pytest.raises(ValueError, match="no marginal"):
@@ -141,7 +143,7 @@ def test_publication_bridge_and_schema(tmp_path):
     with pytest.raises(ValueError, match="precedes training"):
         model.predict(
             history.assign(
-                ds=[day - pd.Timedelta(days=4) for day in history.ds]
+                ds=[day - pd.Timedelta(4, "D") for day in history.ds]
             ),
             future,
         )

@@ -112,7 +112,7 @@ checks = detect(
 reviews = pd.DataFrame(
     {
         "ds": dates,
-        "available_at": dates + pd.Timedelta(days=1),
+        "available_at": dates + pd.Timedelta(1, "D"),
         "is_anomaly": (level >= 2) & (dates != dates[-1]),
     }
 )

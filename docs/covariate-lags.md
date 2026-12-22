@@ -23,9 +23,9 @@ drivers = pd.DataFrame(
     {
         "ds": dates,
         "stock": stock,
-        "stock_known_at": dates + pd.Timedelta(hours=32),
+        "stock_known_at": dates + pd.Timedelta(32, "h"),
         "price": price,
-        "price_known_at": dates - pd.Timedelta(days=7),
+        "price_known_at": dates - pd.Timedelta(7, "D"),
     }
 )
 sales = pd.DataFrame(

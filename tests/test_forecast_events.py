@@ -26,7 +26,7 @@ def _history(start="2024-12-29", periods=5):
 def test_events_extend_both_series_and_preserve_label_publication():
     """Offsets are relative to the event day even across a year boundary."""
     data = _history()
-    data["available_at"] = data.ds + pd.Timedelta(hours=36)
+    data["available_at"] = data.ds + pd.Timedelta(36, "h")
     data = pd.concat([data.assign(unique_id=key) for key in ("west", "east")])
     original = data.copy()
     dates = [

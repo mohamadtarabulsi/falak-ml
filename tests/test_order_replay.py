@@ -180,8 +180,8 @@ def test_weekly_sales_with_lead_times_in_days():
     predictor.fit(sales, models, windows=2, calibration_windows=8)
     stock = {name: 0 for name in sales["unique_id"].unique()}
     plan = forecast.order_plan(predictor, stock, lead_time=10, review_every=14)
-    today = sales["ds"].max() + pd.Timedelta(days=7)
-    assert (plan.table["arrives"] == today + pd.Timedelta(days=10)).all()
+    today = sales["ds"].max() + pd.Timedelta(7, "D")
+    assert (plan.table["arrives"] == today + pd.Timedelta(10, "D")).all()
     # Ten days are rounded up to two weeks, so the order serves two more.
     average = sales.groupby("unique_id")["y"].mean()
     ratio = plan.table.set_index("unique_id")["expected_demand"] / average

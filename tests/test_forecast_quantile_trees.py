@@ -16,7 +16,7 @@ from falak_ml.forecast._auto_quantiles_io import _MAGIC
 def _data(length=24):
     dates = pd.date_range("2025-01-01", periods=length)
     return pd.DataFrame(
-        {"ds": dates, "y": 11.0, "available_at": dates + pd.Timedelta(days=2)}
+        {"ds": dates, "y": 11.0, "available_at": dates + pd.Timedelta(2, "D")}
     )
 
 

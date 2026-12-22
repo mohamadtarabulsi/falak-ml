@@ -22,7 +22,7 @@ sales = Components(
     dates=dates,
     components=["east shop", "east web", "west shop", "west web"],
     available_at=np.column_stack(
-        [dates, dates + pd.Timedelta(hours=6), dates, dates]
+        [dates, dates + pd.Timedelta(6, "h"), dates, dates]
     ),
 )
 business = ComponentHierarchy(

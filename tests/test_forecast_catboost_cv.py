@@ -95,7 +95,7 @@ def _sales():
             "ds": dates,
             "y": 10 * sale + 3 * np.roll(active, 2),
             "unique_id": "one",
-            "available_at": dates + pd.Timedelta(days=1),
+            "available_at": dates + pd.Timedelta(1, "D"),
             "region": "west",
             "size": 5,
             "event": np.where(sale, "sale", "regular"),

@@ -218,7 +218,7 @@ def test_automatic_selection_reserves_blend_and_calibration(delay, count):
     """Both stages leave room for data still unpublished at the boundary."""
     history = _history(18)
     if delay:
-        history["available_at"] = history["ds"] + pd.Timedelta(days=delay)
+        history["available_at"] = history["ds"] + pd.Timedelta(delay, "D")
         # The final label is already known at the deployment origin.
         history.loc[17, "available_at"] = history.loc[17, "ds"]
 

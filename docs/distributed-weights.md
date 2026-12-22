@@ -36,7 +36,7 @@ def main():
             sample_weight="cost",
         )
         print(folds[["unique_id", "ds", "prediction"]])
-        new = data.ds > data.ds.max() - pd.Timedelta(days=7)
+        new = data.ds > data.ds.max() - pd.Timedelta(7, "D")
         fit = fit_distributed(data[~new], model, sample_weight="cost")
         updated = fit.refresh(data[new], model, sample_weight="cost")
     print(updated.to_local().predict())

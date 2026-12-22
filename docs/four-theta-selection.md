@@ -18,7 +18,7 @@ frame = pd.DataFrame(
         "unique_id": "rentals",
         "ds": days,
         "y": 100 + np.arange(len(days)) + 20 * (days.dayofweek >= 5),
-        "available_at": days + pd.Timedelta(days=2),
+        "available_at": days + pd.Timedelta(2, "D"),
     }
 )
 search = forecast.select_four_theta(period=7, windows=3, alpha=0.5)

@@ -103,11 +103,11 @@ def test_release_deadlines_and_recovery():
     data["available_at"] = data["ds"]
     first_end = data.loc[data["unique_id"].eq(11), "ds"].max()
     blocked = data["unique_id"].eq(33) & data["ds"].eq(first_end)
-    data.loc[blocked, "available_at"] += pd.Timedelta(days=1)
+    data.loc[blocked, "available_at"] += pd.Timedelta(1, "D")
     fit = _fit(data)
     assert fit.fit_summary()["n_series"].max() == 2
     original = fit.predict()
-    data.loc[data["ds"].eq(first_end), "available_at"] += pd.Timedelta(days=1)
+    data.loc[data["ds"].eq(first_end), "available_at"] += pd.Timedelta(1, "D")
     with pytest.raises(ValueError, match="available"):
         fit.fit(data)
     pd.testing.assert_frame_equal(fit.predict(), original)
@@ -116,7 +116,7 @@ def test_release_deadlines_and_recovery():
 def test_future_checked_per_group_and_restored(tmp_path):
     data = _data()
     data["price"] = np.arange(len(data)) % 5
-    data["known_at"] = data["ds"].min() - pd.Timedelta(days=7)
+    data["known_at"] = data["ds"].min() - pd.Timedelta(7, "D")
     data["market"] = np.where(data["unique_id"].eq(33), "A", "B")
     data["weight"] = 1 + np.arange(len(data)) % 3
     roles = dict(
@@ -127,7 +127,7 @@ def test_future_checked_per_group_and_restored(tmp_path):
     future["price"] = 4
     future["known_at"] = future.groupby("unique_id")["ds"].transform(
         "min"
-    ) - pd.Timedelta(hours=1)
+    ) - pd.Timedelta(1, "h")
     point = fit.predict(future)
     path = tmp_path / "trained"
     fit.save(path)
@@ -161,7 +161,7 @@ def test_blocks_late_donor_features_and_short_series():
     data["known_at"] = data["ds"].min()
     first_end = data.loc[data["unique_id"].eq(11), "ds"].max()
     blocked = data["unique_id"].eq(33) & data["ds"].eq(first_end)
-    data.loc[blocked, "known_at"] = first_end + pd.Timedelta(days=1)
+    data.loc[blocked, "known_at"] = first_end + pd.Timedelta(1, "D")
     fit = _fit(data, known=["price"])
     assert fit.fit_summary()["n_series"].max() == 2
     sliced = data.loc[data["unique_id"].ne(33) | data["ds"].gt("2025-02-12")]

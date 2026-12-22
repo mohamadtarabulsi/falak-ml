@@ -31,7 +31,7 @@ def _panel():
         dict(
             unique_id="north",
             ds=_DATES,
-            available_at=_DATES + pd.Timedelta("2h"),
+            available_at=_DATES + pd.Timedelta(2, "h"),
             y=np.arange(len(_DATES), dtype=float),
         )
     )
@@ -114,14 +114,14 @@ def test_filter_once_and_withhold_unreleased_residuals():
     suite = fit_anomaly_suite(
         data, _SPECS, filter_fn=masked, max_history=5, **_FIT
     )
-    now = _DATES[25] + pd.Timedelta("2h")
+    now = _DATES[25] + pd.Timedelta(2, "h")
     replay = suite.replay(data, as_of=now)
     assert replay.residuals.empty
     assert replay.scores.is_anomaly.isna().all()
     assert len(seen) == _FIT["windows"] + 1
     assert all(block.iloc[-1].isna().all() for block in seen)
     assert len(seen[-1]) == 6
-    released = suite.replay(data, as_of=now + pd.Timedelta("1ns"))
+    released = suite.replay(data, as_of=now + pd.Timedelta(1, "ns"))
     assert len(released.residuals) == 2
     assert released.scores.is_anomaly.notna().all()
 

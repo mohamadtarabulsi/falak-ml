@@ -101,7 +101,7 @@ def test_shifted_differences_with_callbacks(strategy):
 
 def test_intermediate_known_release_and_mask():
     data = _data()
-    data["known_at"] = data.ds - pd.Timedelta(days=6)
+    data["known_at"] = data.ds - pd.Timedelta(6, "D")
     data["price"] = np.arange(len(data))
     recipe = _recipe()
     model = forecast.fit_regression(

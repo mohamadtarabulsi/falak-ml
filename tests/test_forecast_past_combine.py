@@ -60,8 +60,8 @@ def test_days_are_added_up_to_the_weeks_of_the_forecast(dates, name, first):
     result = check_forecasts(_plan(dates, name), sales, combine="sum")
     assert len(result.rows) == 12
     for row in result.rows.itertuples():
-        begin = row.ds + pd.Timedelta(days=first)
-        week = _slow_sum(sales, begin, begin + pd.Timedelta(days=6))
+        begin = row.ds + pd.Timedelta(first, "D")
+        week = _slow_sum(sales, begin, begin + pd.Timedelta(6, "D"))
         assert row.actual == week[row.item]
     assert "one per week, by sum" in result.report()
 

@@ -24,7 +24,7 @@ PERIODS = {
     "YS": "year",
     "YE": "year",
 }
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 _WEEKDAYS = (
     "Mondays Tuesdays Wednesdays Thursdays Fridays Saturdays Sundays".split()
 )

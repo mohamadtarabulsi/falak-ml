@@ -82,7 +82,7 @@ splitter = CombinatorialPurgedSplitter(
     n_groups=5,
     n_test_groups=1,
     purge=pd.Timedelta(0),
-    embargo=pd.Timedelta("5D"),
+    embargo=pd.Timedelta(5, "D"),
 )
 folds = splitter.as_sklearn(labeled["ds"], label_ends=labeled["exit_at"])
 won = labeled["label"].eq(1)

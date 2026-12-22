@@ -90,7 +90,7 @@ def test_known_release_limits_historical_training():
     data = _data()
     data["promo"] = 3.0
     data["known_at"] = [
-        date if index < 16 else date - pd.Timedelta(days=3)
+        date if index < 16 else date - pd.Timedelta(3, "D")
         for index, date in enumerate(data.ds)
     ]
     fit = forecast.Predictor(2, known=("promo",)).fit(
@@ -164,7 +164,7 @@ def test_best_quality_tuning_recovers_conditional_family():
 def test_auto_checks_released_history_for_weighted_stacked_preset():
     """The first origin has no target beyond the reporting gap and horizon."""
     data = _data(12)
-    data.loc[3:5, "available_at"] += pd.Timedelta(days=2)
+    data.loc[3:5, "available_at"] += pd.Timedelta(2, "D")
     data["weight"] = 1.0
     data["signal"] = data["y"] / 10
     predictor = forecast.Predictor(2, past=("signal",), sample_weight="weight")

@@ -153,7 +153,7 @@ def test_reuse_sparse_partitioned_features(client, tmp_path, engine):
     dd = pytest.importorskip("dask.dataframe")
     data, _ = _panel()
     data["available_at"] = data.ds
-    data.loc[12, "available_at"] += pd.Timedelta(days=4)
+    data.loc[12, "available_at"] += pd.Timedelta(4, "D")
     model = _model(
         client, _forest(engine), strategy="direct", log1p=True, scale=True
     )

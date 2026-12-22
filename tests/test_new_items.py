@@ -98,7 +98,7 @@ def test_planted_details_are_found(shop, result):
 
 def test_forecast_starts_today_and_follows_the_week(result):
     future = result.future[result.future["unique_id"] == "new0"]
-    assert future["ds"].iloc[0] == _FIRST + pd.Timedelta(days=_DAYS)
+    assert future["ds"].iloc[0] == _FIRST + pd.Timedelta(_DAYS, "D")
     assert len(future) == 28
     late = future["prediction"].to_numpy()[14:28].reshape(2, 7).mean(axis=0)
     week = np.roll(_WEEK, -(_DAYS % 7))
@@ -157,7 +157,7 @@ def test_past_tests_never_see_later_sales(shop):
     honest = compare(sales)
     until = np.unique(honest.until)[2]
     other = sales.copy()
-    later = other["ds"] >= _FIRST + pd.Timedelta(days=int(until))
+    later = other["ds"] >= _FIRST + pd.Timedelta(int(until), "D")
     # The first sale of each launch stays, so the same launches are found.
     later &= other["y"] > 0
     other.loc[later, "y"] = other.loc[later, "y"] * 7 + 3
@@ -254,10 +254,10 @@ def test_sold_out_days_are_not_zero_sales(shop):
 
 def test_paths_feed_an_order_plan(shop):
     sales, old, new, _ = shop
-    today = _FIRST + pd.Timedelta(days=_DAYS)
+    today = _FIRST + pd.Timedelta(_DAYS, "D")
     products = pd.concat([old.assign(launch=pd.NaT), new.iloc[:2]])
     products.loc[products["unique_id"] == "new1", "launch"] = (
-        today + pd.Timedelta(days=10)
+        today + pd.Timedelta(10, "D")
     )
     result = forecast.forecast_new_items(sales, products, 28, models="linear")
     paths = result.paths()
@@ -271,7 +271,7 @@ def test_paths_feed_an_order_plan(shop):
         first["prediction"].sum(), rel=0.01
     )
     second = result.future[result.future["unique_id"] == "new1"]
-    assert second["ds"].iloc[0] == today + pd.Timedelta(days=10)
+    assert second["ds"].iloc[0] == today + pd.Timedelta(10, "D")
     stock = pd.DataFrame({"unique_id": ["new0", "new1"], "on_hand": 0})
     plan = forecast.order_plan(both, stock, lead_time=5, review_every=7)
     assert set(plan.table["unique_id"]) == {"new0", "new1"}
@@ -415,10 +415,10 @@ def test_files_give_the_same_as_tables(shop, tmp_path):
     found = forecast.forecast_new_items(*files, **settings).table
     pd.testing.assert_frame_equal(found, table, check_dtype=False)
     start = table.set_index("unique_id")["launch"]
-    today = _FIRST + pd.Timedelta(days=_DAYS)
+    today = _FIRST + pd.Timedelta(_DAYS, "D")
     # A launch date that is blank or long ago means today without sales.
     assert start["new0"] == start["new2"] == today
-    assert start["new1"] == today + pd.Timedelta(days=5)
+    assert start["new1"] == today + pd.Timedelta(5, "D")
 
 
 @pytest.mark.parametrize("kind", ["steps", "weeks", "months"])
@@ -459,7 +459,7 @@ def test_wrong_input_says_what_to_do(shop):
     fails("must be a name", models={"mine": 3})
     fails("reserved", models={"blend": linear_model.Ridge()})
     fails("Expected roles", roles={"brand": "words"})
-    early = sales["ds"] < _FIRST + pd.Timedelta(days=60)
+    early = sales["ds"] < _FIRST + pd.Timedelta(60, "D")
     fails("earlier launches have", sales[early])
     settled = sales[sales["unique_id"].isin(old["unique_id"][:5])]
     fails("Found no new products", settled, old.iloc[:5], 5)

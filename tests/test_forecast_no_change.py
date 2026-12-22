@@ -15,7 +15,7 @@ def _rows(errors, reference=1.0, horizon=1, step=1):
     frames = []
     for model, values in errors.items():
         for lead in range(1, horizon + 1):
-            dates = origins + pd.Timedelta(days=lead - 1)
+            dates = origins + pd.Timedelta(lead - 1, "D")
             frames.append(
                 pd.DataFrame(
                     {
@@ -27,7 +27,7 @@ def _rows(errors, reference=1.0, horizon=1, step=1):
                         "reference": reference,
                         "actual": 0.0,
                         "prediction": values,
-                        "available_at": dates + pd.Timedelta(hours=20),
+                        "available_at": dates + pd.Timedelta(20, "h"),
                     }
                 )
             )

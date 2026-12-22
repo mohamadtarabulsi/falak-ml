@@ -92,8 +92,8 @@ import pandas as pd
 from falak_ml import forecast
 
 sales = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
-sales["available_at"] = sales.ds + pd.Timedelta(hours=12)
-sales.loc[sales.unique_id == "west", "available_at"] += pd.Timedelta(days=1)
+sales["available_at"] = sales.ds + pd.Timedelta(12, "h")
+sales.loc[sales.unique_id == "west", "available_at"] += pd.Timedelta(1, "D")
 orders = forecast.fit_delayed(sales, origin="2025-04-07", horizon=7)
 print(orders.releases())
 week = orders.predict()

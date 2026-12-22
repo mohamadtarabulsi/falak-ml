@@ -87,7 +87,7 @@ def test_delayed_vintages() -> None:
 def test_excludes_expired_values_during_rounding() -> None:
     panel = _panel()
     panel["known_at"] = panel.ds
-    panel.loc[0, "known_at"] += pd.Timedelta(days=60)
+    panel.loc[0, "known_at"] += pd.Timedelta(60, "D")
     panel["price"] = panel.price.astype(float)
     panel.loc[0, "price"] = 1e30
     result = forecast.transform_exog(
@@ -104,7 +104,7 @@ def test_polars_matches_nanosecond_vintages() -> None:
     panel["price_known_at"] = panel.ds + pd.to_timedelta(
         np.arange(24)[::-1], unit="ns"
     )
-    panel.loc[2, "price_known_at"] += pd.Timedelta(days=20)
+    panel.loc[2, "price_known_at"] += pd.Timedelta(20, "D")
     source = panel.sample(frac=1, random_state=32)
     args = dict(lags=(), lag_transforms=_requests(), horizon=2)
     expected = forecast.transform_exog(source, **args)

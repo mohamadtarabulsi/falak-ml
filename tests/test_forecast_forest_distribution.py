@@ -107,8 +107,8 @@ def test_delayed_forecasts_hide_unreleased_targets_and_inputs(strategy):
             "type": "city",
             "stores": 10,
             "promo": (dates.weekday == 2).astype(int),
-            "known_at": dates - pd.Timedelta(days=7),
-            "available_at": dates + pd.Timedelta(days=2),
+            "known_at": dates - pd.Timedelta(7, "D"),
+            "available_at": dates + pd.Timedelta(2, "D"),
         }
     )
     right = left.assign(unique_id="ab", type="town", stores=3, y=left.y / 3)
@@ -144,7 +144,7 @@ def test_release_filter_removes_ineligible_leaf_labels():
     history, future = _data([1, 2, 3, 400, 5])
     history["promo"] = 0
     future = future.assign(promo=0)
-    stamps = history.ds - pd.Timedelta(days=3)
+    stamps = history.ds - pd.Timedelta(3, "D")
     stamps.iloc[3] = history.ds.iloc[3]
     history.attrs["forecast_known_at"] = stamps
     model = forest_quantiles((0.99,), **_LAG)

@@ -217,7 +217,7 @@ def test_flags_help_a_forecast_of_later_dates():
     first = pd.Timestamp("2024-03-18")
     finder = groups.GroupFinder().fit(frame, ["k_means"], before=first)
     known = finder.add_to(frame[frame["ds"] < first], flags=True)
-    later = truth[truth["ds"].between(first, first + pd.Timedelta(days=6))]
+    later = truth[truth["ds"].between(first, first + pd.Timedelta(6, "D"))]
     trees = ensemble.HistGradientBoostingRegressor(max_iter=40, random_state=0)
     recipe = forecast.regression(trees, lags=(1, 2))
     errors = []

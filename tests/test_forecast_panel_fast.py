@@ -21,7 +21,7 @@ def _rows(count, dates):
     frame["available_at"] = frame.ds + pd.to_timedelta(
         rng.integers(0, 5, len(frame)), unit="h"
     )
-    frame["known_at"] = frame.ds - pd.Timedelta(days=14)
+    frame["known_at"] = frame.ds - pd.Timedelta(14, "D")
     frame["price"] = rng.uniform(0, 10, len(frame))
     frame["y"] = rng.normal(size=len(frame))
     return frame

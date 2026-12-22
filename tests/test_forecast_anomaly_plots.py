@@ -20,7 +20,7 @@ def _data():
             unique_id="north",
             ds=_DATES,
             y=values,
-            available_at=_DATES + pd.Timedelta("2h"),
+            available_at=_DATES + pd.Timedelta(2, "h"),
         )
     )
 

@@ -64,7 +64,7 @@ def _panel():
         [["a", "b", "c"], dates], names=["unique_id", "ds"]
     ).to_frame(index=False)
     frame["promo"] = np.random.default_rng(3).integers(0, 2, len(frame))
-    frame["known_at"] = dates[0] - pd.Timedelta(days=1)
+    frame["known_at"] = dates[0] - pd.Timedelta(1, "D")
     frame["available_at"] = frame["ds"]
     frame.loc[46, "available_at"] = dates[48]
     frame.loc[49, "available_at"] = dates[50]

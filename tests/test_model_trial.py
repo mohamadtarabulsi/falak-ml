@@ -193,7 +193,7 @@ def test_the_clock_decides_which_forecasts_count(tmp_path):
     trial = _outside(tmp_path / "t.db")
     today = pd.Timestamp.now("UTC").tz_localize(None).normalize()
     for days in (-1, 0, 5):
-        date = today + pd.Timedelta(days=days)
+        date = today + pd.Timedelta(days, "D")
         trial.record(_rows(date, [1, 2]), _rows(date, [2, 3]))
         trial.observe(_rows(date, [2, 3], "y"))
     assert trial.forecasts["late"].tolist() == [True] * 2 + [False] * 4
@@ -202,14 +202,14 @@ def test_the_clock_decides_which_forecasts_count(tmp_path):
     assert report.notes[0].startswith("1 forecast date logged after")
     assert not any("replay" in note for note in report.notes)
     times = pd.to_datetime(trial.forecasts["time"])
-    assert (pd.Timestamp.now("UTC") - times).max() < pd.Timedelta(minutes=1)
+    assert (pd.Timestamp.now("UTC") - times).max() < pd.Timedelta(1, "min")
 
 
 def test_one_table_can_hold_many_dates(tmp_path):
     # Each day forecasts itself and the next, so every date appears twice.
     old = pd.concat(
         [
-            _rows(day + pd.Timedelta(days=ahead), [1, 2 + ahead]).assign(
+            _rows(day + pd.Timedelta(ahead, "D"), [1, 2 + ahead]).assign(
                 origin=day
             )
             for day in pd.date_range("2024-01-01", periods=5)

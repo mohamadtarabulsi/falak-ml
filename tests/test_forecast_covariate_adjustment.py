@@ -25,8 +25,8 @@ def _data() -> pd.DataFrame:
                 {
                     "unique_id": name,
                     "ds": dates,
-                    "available_at": dates + pd.Timedelta(days=2),
-                    "known_at": dates - pd.Timedelta(days=7),
+                    "available_at": dates + pd.Timedelta(2, "D"),
+                    "known_at": dates - pd.Timedelta(7, "D"),
                     "promo": promo,
                     "size": size,
                     "region": "east" if index < 2 else "west",
@@ -160,16 +160,16 @@ def test_ordered_release_stamps():
     def inspect(history, future, *, freq):
         releases = pd.DatetimeIndex(history.attrs["forecast_releases"])
         assert releases.equals(
-            pd.DatetimeIndex(history.ds + pd.Timedelta(hours=2))
+            pd.DatetimeIndex(history.ds + pd.Timedelta(2, "h"))
         )
         return forecast.seasonal(1)(history, future, freq=freq)
 
     history, future = _window()
     history.attrs["forecast_releases"] = tuple(
-        history.ds + pd.Timedelta(hours=1)
+        history.ds + pd.Timedelta(1, "h")
     )
     history.attrs["forecast_known_at"] = tuple(
-        history.ds + pd.Timedelta(hours=2)
+        history.ds + pd.Timedelta(2, "h")
     )
     model = adjust_covariates(inspect)
     model(history, future, freq="D")

@@ -48,7 +48,7 @@ def test_chain_matches_explicit_enumeration(labels, tmp_path):
     restored = fc.load_classification(path)
     assert restored.classes == labels
     assert restored.horizon == 2
-    assert restored.origin == history.ds.max() + pd.Timedelta(days=1)
+    assert restored.origin == history.ds.max() + pd.Timedelta(1, "D")
     result = restored.predict_proba()
     pd.testing.assert_frame_equal(result, fitted.predict_proba())
     codes = np.array([labels.index(x) for x in history.y])
@@ -94,7 +94,7 @@ def _panel():
     group = index < 120
     data["unique_id"] = np.where(group, "A", "A.1")
     data["available_at"] = data.ds + pd.to_timedelta(np.where(group, 2, 1), "D")
-    data["known_at"] = data.ds - pd.Timedelta(days=10)
+    data["known_at"] = data.ds - pd.Timedelta(10, "D")
     data["capacity"] = np.cos(index)
     data["tariff"] = np.sin(index)
     data["sensor"] = index % 4
@@ -165,7 +165,7 @@ def test_releases_and_known_scenarios(tmp_path):
         model.sample_paths(future=future), fitted.sample_paths(future=future)
     )
     future.loc[future.ds == origin, "tariff"] = np.nan
-    future.loc[future.ds == origin + pd.Timedelta(days=1), "known_at"] = pd.NaT
+    future.loc[future.ds == origin + pd.Timedelta(1, "D"), "known_at"] = pd.NaT
     pd.testing.assert_frame_equal(values, model.predict_proba(future=future))
     future.loc[future.ds == origin, "capacity"] = 1000
     scenario = model.predict_proba(future=future)

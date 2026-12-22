@@ -18,7 +18,7 @@ _DATA = np.random.default_rng(73).normal(size=(5, 2, 3))
 def _history(values=_DATA):
     releases = np.repeat(_DATES.to_numpy()[:, None], 2, axis=1)
     releases[1, 0] = _DATES[4]
-    releases[2, 1] = _DATES[4] + pd.Timedelta(days=1)
+    releases[2, 1] = _DATES[4] + pd.Timedelta(1, "D")
     return Components(
         values,
         dates=_DATES,
@@ -165,7 +165,7 @@ def test_sample_row_inversion():
         )
 
     expected = frame(future)
-    expected["available_at"] = expected.ds + pd.Timedelta(days=1)
+    expected["available_at"] = expected.ds + pd.Timedelta(1, "D")
     scaled = frame(fitted.transform(future))
     restored = fitted.inverse_samples(scaled)
     pd.testing.assert_frame_equal(restored, expected, check_exact=False)
@@ -195,7 +195,7 @@ def test_reversible_builtins(name):
         series,
         transformer=name,
         power=0 if name == "boxcox" else None,
-        origin=_DATES[0] + pd.Timedelta(hours=3),
+        origin=_DATES[0] + pd.Timedelta(3, "h"),
         freq="h",
     )
     transformed = fitted.transform(series)

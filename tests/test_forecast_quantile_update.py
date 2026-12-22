@@ -80,7 +80,7 @@ def test_one_fresh_window_for_overlaps_and_gaps(step):
 def test_release_bridge_and_delayed_outcome():
     """A newly released observation replaces its withheld value exactly once."""
     data = _data()
-    data["available_at"] = data.ds + pd.Timedelta(days=1)
+    data["available_at"] = data.ds + pd.Timedelta(1, "D")
     result = _fit(data.iloc[:-3], [])
     pending = data.ds.iloc[-4]
     data.loc[data.ds == pending, "y"] = 999.0
@@ -147,7 +147,7 @@ def test_rolling_blend_matches_fresh_fit_after_save(step, tmp_path):
         ],
         ignore_index=True,
     )
-    train = data[data.ds <= data.ds.max() - pd.Timedelta(days=step or 3)]
+    train = data[data.ds <= data.ds.max() - pd.Timedelta(step or 3, "D")]
     result = forecast.Predictor(
         3, horizon_weight=(1, 0, 2), metric="rmse", direction_penalty=10
     ).fit_quantiles(

@@ -74,10 +74,10 @@ def test_repeats_the_last_observation():
     donors = complete[[19, 19, 73, 73, 157, 157]]
     np.testing.assert_array_equal(filled["y"], donors)
     # A replacement is only known once its own period has ended.
-    ends = filled["ds"] + pd.Timedelta(days=1) - pd.Timedelta(1, "ns")
+    ends = filled["ds"] + pd.Timedelta(1, "D") - pd.Timedelta(1, "ns")
     np.testing.assert_array_equal(filled["available_at"], ends)
     forecasts = predictor.predict()
-    assert forecasts["origin"].unique() == [days[-1] + pd.Timedelta(days=1)]
+    assert forecasts["origin"].unique() == [days[-1] + pd.Timedelta(1, "D")]
 
 
 @pytest.mark.parametrize("calibration_windows", [0, 2])
@@ -101,7 +101,7 @@ def test_never_scores_a_replacement(calibration_windows):
 
 def test_replacements_wait_for_a_late_donor():
     data = _gapped()
-    released = data["ds"] + pd.Timedelta(hours=30)
+    released = data["ds"] + pd.Timedelta(30, "h")
     released = released.clip(upper=pd.Timestamp("2025-03-21 12:00"))
     data["available_at"] = released.where(data["y"].notna())
     filled = _fit(data).filled.set_index(_KEYS)["available_at"]
@@ -191,7 +191,7 @@ def test_daily_updates_accept_a_silent_series():
     predictor = _fit(head)
     for _, day in tail[tail["unique_id"] == "east"].groupby("ds"):
         predictor.update(day)
-        assert predictor.origin == day["ds"].iloc[0] + pd.Timedelta(days=1)
+        assert predictor.origin == day["ds"].iloc[0] + pd.Timedelta(1, "D")
         if len(predictor.filled) == 3:
             break
     assert predictor.filled["unique_id"].eq("west").all()

@@ -51,12 +51,12 @@ growth = rng.normal(size=30)
 first = pd.DataFrame(
     {
         "ds": months,
-        "published_at": months + pd.Timedelta("5D"),
+        "published_at": months + pd.Timedelta(5, "D"),
         "growth": growth + rng.normal(0, 0.5, 30),
     }
 )
 final = first.assign(
-    published_at=months + pd.Timedelta("60D"), growth=growth
+    published_at=months + pd.Timedelta(60, "D"), growth=growth
 )
 versions = pd.concat([first, final])
 sales = pd.DataFrame({"unique_id": "store", "ds": days})

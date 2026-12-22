@@ -19,7 +19,7 @@ def _draws():
             "origin": origin,
             "horizon": [1, 2, 1, 2],
             "ds": dates,
-            "available_at": dates + pd.Timedelta(hours=12),
+            "available_at": dates + pd.Timedelta(12, "h"),
             "actual": [11, 10, 8, 4],
         }
     )
@@ -77,7 +77,7 @@ def test_weighted_binary_scores_and_asymmetric_costs():
 def test_exact_release_and_no_events():
     """Exclude unreleased series while keeping their threshold policy."""
     frame = _draws()
-    frame.loc[frame.unique_id == "B", "available_at"] += pd.Timedelta(days=3)
+    frame.loc[frame.unique_id == "B", "available_at"] += pd.Timedelta(3, "D")
     cutoff = frame.available_at.iloc[1]
     frame.loc[frame.available_at >= cutoff, "actual"] = np.nan
     result = forecast.exceedance_scores(

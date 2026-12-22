@@ -99,7 +99,7 @@ labels = pd.DataFrame({
     "unique_id": "line",
     "ds": run.future["ds"],
     "y": ["north", "south"],
-    "available_at": run.future["ds"] + pd.Timedelta(hours=8),
+    "available_at": run.future["ds"] + pd.Timedelta(8, "h"),
 })
 verified = forecast.evaluate_classification(
     run.future,

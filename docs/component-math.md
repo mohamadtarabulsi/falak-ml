@@ -14,7 +14,7 @@ gross = Components([12, 20, 32, 40, 50], dates=dates, available_at=dates)
 costs = Components(
     [2, 5, 3, 8, 6],
     dates=dates,
-    available_at=dates + pd.Timedelta(days=3),
+    available_at=dates + pd.Timedelta(3, "D"),
 )
 net = gross - costs
 assert net.available_at.iloc[0, 0] == dates[3]

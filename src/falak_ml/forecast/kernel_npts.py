@@ -23,13 +23,13 @@ Weights = float | abc.Sequence[float] | None
 def _default_calendar(freq: str) -> str:
     """Choose a recurring calendar field according to the period length."""
     interval = _frequencies.spacing(freq)
-    if interval < pd.Timedelta(hours=1):
+    if interval < pd.Timedelta(1, "h"):
         return "minute"
-    if interval < pd.Timedelta(days=1):
+    if interval < pd.Timedelta(1, "D"):
         return "hour"
-    if interval < pd.Timedelta(days=7):
+    if interval < pd.Timedelta(7, "D"):
         return "weekday"
-    if interval < pd.Timedelta(days=28):
+    if interval < pd.Timedelta(28, "D"):
         return "day"
     return "month"
 

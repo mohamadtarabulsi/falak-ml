@@ -19,7 +19,7 @@ sales = pd.DataFrame(
         "ds": dates,
         "y": 200 - 10 * price + rng.normal(0, 2, len(dates)),
         "price": price,
-        "known_at": dates - pd.Timedelta(days=30),
+        "known_at": dates - pd.Timedelta(30, "D"),
     }
 )
 past, plan = sales[:-7], sales[-7:].drop(columns="y")

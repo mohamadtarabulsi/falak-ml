@@ -79,7 +79,7 @@ def test_gaps_are_filled_for_training_and_never_scored():
     data = _panel()
     last = data["ds"].max()
     # One gap is inside the last window, one in the training rows.
-    gone = [last - pd.Timedelta(days=1), last - pd.Timedelta(days=40)]
+    gone = [last - pd.Timedelta(1, "D"), last - pd.Timedelta(40, "D")]
     broken = data[~(data["ds"].isin(gone) & (data["unique_id"] == "a"))]
     with pytest.raises(ValueError, match="No row for 2025-03-01"):
         _fit(broken)
@@ -107,7 +107,7 @@ def test_gaps_are_filled_for_training_and_never_scored():
     )
     with pytest.raises(ValueError, match="more than max_gap=1"):
         _fit(
-            data[~data["ds"].isin([gone[1], gone[1] + pd.Timedelta(days=1)])],
+            data[~data["ds"].isin([gone[1], gone[1] + pd.Timedelta(1, "D")])],
             options={"max_gap": 1},
         )
 
@@ -115,7 +115,7 @@ def test_gaps_are_filled_for_training_and_never_scored():
 def test_a_window_without_outcomes_is_left_out():
     data = _series("a", 120)
     last = data["ds"].max()
-    broken = data[data["ds"] != last - pd.Timedelta(days=7)]
+    broken = data[data["ds"] != last - pd.Timedelta(7, "D")]
     result = _fit(
         broken,
         horizon=1,
@@ -131,9 +131,9 @@ def test_a_window_without_outcomes_is_left_out():
 def test_known_inputs_reach_the_future_across_a_gap():
     data = _panel().assign(price=lambda rows: rows["ds"].dt.day % 5 + 1.0)
     later = data.groupby("unique_id").tail(3).assign(y=np.nan)
-    later["ds"] += pd.Timedelta(days=3)
+    later["ds"] += pd.Timedelta(3, "D")
     data = pd.concat([data, later], ignore_index=True)
-    data["known_at"] = data["ds"] - pd.Timedelta(days=30)
+    data["known_at"] = data["ds"] - pd.Timedelta(30, "D")
     middle = (data["unique_id"] == "b") & (data["ds"] == "2025-03-20")
     data.loc[middle, "y"] = np.nan
     models = {
@@ -229,7 +229,7 @@ def test_short_series_follow_the_predictor_and_get_a_range():
 def _next(data, days=1):
     """Repeats the last row of each series on a later date."""
     last = data.sort_values("ds").groupby("unique_id").tail(1)
-    return last.assign(ds=last["ds"] + pd.Timedelta(days=days))
+    return last.assign(ds=last["ds"] + pd.Timedelta(days, "D"))
 
 
 def test_the_range_of_short_series_covers_new_outcomes():

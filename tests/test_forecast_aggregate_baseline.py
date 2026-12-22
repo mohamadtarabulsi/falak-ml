@@ -91,7 +91,7 @@ def test_delayed_targets():
     """The two unreleased dates belong to prediction block one."""
     history, future = _panel()
     full = pd.concat([history, future.assign(y=999)]).reset_index(drop=True)
-    full["available_at"] = full.ds + pd.Timedelta(days=2)
+    full["available_at"] = full.ds + pd.Timedelta(2, "D")
     model = aggregate_baseline(3, block=2)
     result = forecast.run(
         full,

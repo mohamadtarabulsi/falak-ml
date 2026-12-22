@@ -107,11 +107,11 @@ def test_stock_can_be_units_or_words(flags):
 def test_unfinished_day_is_listed_once():
     stock = [5] * 59 + [0]
     data = _days([10] * 59 + [4], stock)
-    now = data["ds"].iloc[-1] + pd.Timedelta(hours=9)
+    now = data["ds"].iloc[-1] + pd.Timedelta(9, "h")
     changes = forecast.clean_data(data, stock="on_hand", as_of=now).changes
     assert changes["action"].tolist() == ["removed"]
     # The next morning the day is over, and 4 was the least that was wanted.
-    now += pd.Timedelta(days=1)
+    now += pd.Timedelta(1, "D")
     changes = forecast.clean_data(data, stock="on_hand", as_of=now).changes
     assert changes["action"].tolist() == ["raised"]
     assert changes["new"].iloc[0] > 9

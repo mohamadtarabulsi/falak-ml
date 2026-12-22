@@ -101,10 +101,10 @@ def test_overlapping_windows_do_not_cross_release_boundaries():
     for stage in stages.itertuples():
         first = pd.Timestamp(stage.first_origin)
         last = pd.Timestamp(stage.last_origin)
-        assert last - first == pd.Timedelta(days=1)
+        assert last - first == pd.Timedelta(1, "D")
         # Last target is at lead three, two days after this forecast origin.
         assert pd.Timestamp(stage.released_through) == last + pd.Timedelta(
-            days=4
+            4, "D"
         )
 
 

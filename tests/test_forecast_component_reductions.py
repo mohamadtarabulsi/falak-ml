@@ -186,7 +186,7 @@ def test_transforms_reject_unrepresentable_results():
 def test_negative_shift_prevents_early_target_access_in_runner():
     """Labels shifted back one day still require the original publication."""
     future = Components([1, 2, 3, 4, 5], dates=_DATES).shift(-1)
-    assert future.dates.equals(_DATES - pd.Timedelta(days=1))
+    assert future.dates.equals(_DATES - pd.Timedelta(1, "D"))
     assert future.available_at.iloc[0, 0] == _DATES[1] - pd.Timedelta(1, "ns")
     history, bridge = future.to_panel().window(_DATES[2], 1)
     assert history["y"].tolist() == [1, 2]

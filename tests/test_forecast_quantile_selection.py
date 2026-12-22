@@ -192,7 +192,7 @@ def test_pooled_refit_and_portable_quantiles(tmp_path):
     assert result.validation["ds"].max() == data.loc[34, "ds"]
     assert result.validation["n_calibration"].unique().tolist() == [4, 6]
     assert fresh["available_at"].max() < predictor.origin
-    assert predictor.origin == data.loc[39, "ds"] + pd.Timedelta(days=1)
+    assert predictor.origin == data.loc[39, "ds"] + pd.Timedelta(1, "D")
     path = tmp_path / "winner.falak"
     predictor.save(path)
     loaded = forecast.Predictor.load(path)

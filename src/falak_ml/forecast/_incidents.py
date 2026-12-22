@@ -141,13 +141,13 @@ def _windows(
     releases: np.ndarray,
 ) -> Batch:
     """Keeps gaps open until a full trailing window has been published."""
-    releases[~np.isfinite(matrix).all(axis=1)] = np.datetime64("NaT")
+    releases[~np.isfinite(matrix).all(axis=1)] = np.datetime64("NaT", "ns")
     window = signals.window
     width = matrix.shape[1]
     if window > len(matrix):
         # No complete windows are possible. Avoid allocating window * width.
         vectors = np.empty((len(matrix), 0))
-        releases[:] = np.datetime64("NaT")
+        releases[:] = np.datetime64("NaT", "ns")
     else:
         trailing = np.lib.stride_tricks.sliding_window_view
         # Keep a view over the original rows and a small warm-up prefix.
@@ -158,7 +158,7 @@ def _windows(
             len(matrix), width * window
         )
         releases[window - 1 :] = trailing(releases, window).max(axis=1)
-        releases[: window - 1] = np.datetime64("NaT")
+        releases[: window - 1] = np.datetime64("NaT", "ns")
     return Batch(
         signals,
         schedule.assign(available_at=releases, horizon=signals.horizon),

@@ -27,7 +27,7 @@ def _panel():
                     "unique_id": f"shop{index}",
                     "ds": dates,
                     "promo": promo,
-                    "known_at": dates - pd.Timedelta(days=7),
+                    "known_at": dates - pd.Timedelta(7, "D"),
                     "size": index**2,
                     "group": group,
                     "signal": signal,
@@ -39,7 +39,7 @@ def _panel():
             )
         )
     panel = pd.concat(parts, ignore_index=True)
-    held_out = panel.ds > panel.ds.max() - pd.Timedelta(days=3)
+    held_out = panel.ds > panel.ds.max() - pd.Timedelta(3, "D")
     return panel[~held_out], panel[held_out]
 
 
@@ -63,7 +63,7 @@ def test_only_active_and_announced_inputs_can_donate_values():
     """Hand shuffles two enabled leads and leaves the other one unavailable."""
     train, held_out = _panel()
     model = _fit(train, metric="mae", known_by_horizon={2: ()})
-    active = held_out.ds != model.origin + pd.Timedelta(days=1)
+    active = held_out.ds != model.origin + pd.Timedelta(1, "D")
     held_out.loc[~active, ["promo", "known_at"]] = [np.nan, pd.NaT]
     shuffled = held_out.copy()
     rng = np.random.default_rng(343)
@@ -171,7 +171,7 @@ def test_saved_and_updated_state(tmp_path):
     path = tmp_path / "saved.falak"
     predictor.save(path)
     loaded = forecast.Predictor.load(path)
-    future = held_out.assign(ds=held_out.ds + pd.Timedelta(days=3))
+    future = held_out.assign(ds=held_out.ds + pd.Timedelta(3, "D"))
     with pytest.raises(ValueError, match="future ID"):
         loaded.feature_importance(future)
     predictor.update(held_out)

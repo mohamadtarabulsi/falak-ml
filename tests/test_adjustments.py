@@ -25,7 +25,7 @@ def _issue(values, day=0, periods=1):
 
 
 def _new(series, value, day=0, **columns):
-    dates = {"ds": [_START + pd.Timedelta(days=day)]}
+    dates = {"ds": [_START + pd.Timedelta(day, "D")]}
     return pd.DataFrame(
         {"unique_id": [series], **dates, "new": [value], **columns}
     )
@@ -149,7 +149,7 @@ def test_late_changes_do_not_count(tmp_path):
     log = forecast.AdjustmentLog(tmp_path / "changes.db")
     today = pd.Timestamp.now("UTC").tz_localize(None).normalize()
     issued = _issue([10], periods=3).assign(
-        ds=pd.date_range(today - pd.Timedelta(days=1), periods=3)
+        ds=pd.date_range(today - pd.Timedelta(1, "D"), periods=3)
     )
     log.apply(
         issued, issued.assign(new=[1, 2, 3]), who="Ana", reason="correction"

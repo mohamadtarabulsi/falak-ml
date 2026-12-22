@@ -84,7 +84,7 @@ def test_distinct_trends_selected_and_refit_per_series():
 def test_delayed_ties_and_interior_gap_use_common_history():
     """A late publication in B also limits A at each validation origin."""
     frame = _data(np.arange(1.0, 15))
-    frame["available_at"] = frame.ds + pd.Timedelta(days=2)
+    frame["available_at"] = frame.ds + pd.Timedelta(2, "D")
     extra = frame.assign(unique_id="b", y=frame.y * 10)
     # At the inner origins on Jan 9 and Jan 11 the Jan 4 delay cuts
     # both histories back to Jan 3. The Jan 11 report arrives exactly
@@ -108,7 +108,7 @@ def test_delayed_ties_and_interior_gap_use_common_history():
 
 def test_outer_validation_does_not_reuse_pending_labels():
     frame = _data(np.tile([19, 22, 17, 15], 10))
-    frame["available_at"] = frame.ds + pd.Timedelta(days=3)
+    frame["available_at"] = frame.ds + pd.Timedelta(3, "D")
     model = select_four_theta(period=4, alpha=0.5)
 
     def evaluate(data):
@@ -178,8 +178,8 @@ def test_bad_or_missing_releases():
     for malformed in (
         (pd.NaT,) * len(history),
         tuple(history.ds)[:-1],
-        tuple(history.ds - pd.Timedelta(days=1)),
-        tuple(history.ds + pd.Timedelta(days=1)),
+        tuple(history.ds - pd.Timedelta(1, "D")),
+        tuple(history.ds + pd.Timedelta(1, "D")),
     ):
         history.attrs["forecast_releases"] = malformed
         with pytest.raises(ValueError, match="release dates"):

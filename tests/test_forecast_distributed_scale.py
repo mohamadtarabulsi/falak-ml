@@ -75,7 +75,7 @@ def _data():
     ).to_frame(index=False)
     rng = np.random.default_rng(125)
     frame["promo"] = rng.integers(0, 2, len(frame))
-    frame["known_at"] = dates[0] - pd.Timedelta(days=1)
+    frame["known_at"] = dates[0] - pd.Timedelta(1, "D")
     frame["weight"] = rng.integers(0, 4, len(frame))
     frame["y"] = np.repeat([1e6, -100, 7], 48) + np.repeat([1e3, 1, 0], 48) * (
         frame["promo"] + rng.normal(size=len(frame))
@@ -196,7 +196,7 @@ def test_transfer_and_updates(client, tmp_path):
 
 def test_delayed_labels_and_worker_baseline(client):
     data = _data()
-    data["available_at"] = data["ds"] + pd.Timedelta(days=2)
+    data["available_at"] = data["ds"] + pd.Timedelta(2, "D")
     config = dataclasses.replace(_config(client), partitions=2)
     # With no eligible splits each row gets the pooled normalized training mean.
     config.estimator.set_params(min_child_samples=10000)

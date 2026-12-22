@@ -24,8 +24,8 @@ def _past(days=60, ahead=1):
         {
             "unique_id": shop,
             "origin": origin,
-            "ds": origin + pd.Timedelta(days=step),
-            "y": sales[shop, origin + pd.Timedelta(days=step)],
+            "ds": origin + pd.Timedelta(step, "D"),
+            "y": sales[shop, origin + pd.Timedelta(step, "D")],
         }
         for origin in origins
         for shop in ("north", "south")

@@ -60,9 +60,9 @@ def test_separate_point_backtest(strategy, variant):
             known_by_horizon={1: ("promo",), 2: ("price",)},
         )
     elif variant == "delayed":
-        data["available_at"] = data.ds + pd.Timedelta(days=2)
+        data["available_at"] = data.ds + pd.Timedelta(2, "D")
         windows.update(step=1, max_history=76)
-    data.loc[data.ds > data.ds.max() - pd.Timedelta(days=2), "y"] = np.nan
+    data.loc[data.ds > data.ds.max() - pd.Timedelta(2, "D"), "y"] = np.nan
     model = forecast.quantile_regression(
         (0.5,), estimator_factory=_boost, strategy=strategy, **_LAGS
     )
@@ -130,7 +130,7 @@ def test_first_labels_affect_short_series():
 def test_replay_and_refresh(tmp_path):
     """Restore a blend with delayed labels and verify per-ID training spans."""
     data = _data()
-    data["available_at"] = data.ds + pd.Timedelta(days=1)
+    data["available_at"] = data.ds + pd.Timedelta(1, "D")
     train = data.loc[data.ds < data.ds.max()]
     tree = dict(
         estimator=ensemble.ExtraTreesRegressor(n_estimators=4, random_state=0),
@@ -167,7 +167,7 @@ def test_replay_and_refresh(tmp_path):
             result.predict_quantiles(model=name),
         )
     newer = saved.refresh(data)
-    assert newer.future.origin.min() == data.ds.max() + pd.Timedelta(days=1)
+    assert newer.future.origin.min() == data.ds.max() + pd.Timedelta(1, "D")
     header, body = path.read_bytes().split(b"\n", 1)
     payload = json.loads(body[32:])
     for row in payload["live"]:
@@ -182,7 +182,7 @@ def test_replay_and_refresh(tmp_path):
 def test_recursive_and_transformed():
     """Check seeded paths and transformed point fits with raw feature roles."""
     data = _data()
-    data.loc[data.ds > data.ds.max() - pd.Timedelta(days=2), "y"] = np.nan
+    data.loc[data.ds > data.ds.max() - pd.Timedelta(2, "D"), "y"] = np.nan
     model = forecast.quantile_regression(
         strategy="recursive",
         estimator_factory=_boost,
@@ -216,7 +216,7 @@ def test_missing_date(days):
     """Series may start later but cannot have gaps or stop early."""
     data = _data()
     bad = (data.unique_id == "east") & (
-        data.ds == data.ds.max() - pd.Timedelta(days=days)
+        data.ds == data.ds.max() - pd.Timedelta(days, "D")
     )
     with pytest.raises(ValueError, match="contiguous observations"):
         forecast.Predictor(2).fit_quantiles(data[~bad], windows=2)
@@ -248,7 +248,7 @@ def test_trailing_windows_converge(tmp_path):
     path = tmp_path / "capped"
     result.save(path)
     saved = forecast.AutoQuantiles.load(path)
-    recent = data[data.ds >= data.ds.max() - pd.Timedelta(days=75)]
+    recent = data[data.ds >= data.ds.max() - pd.Timedelta(75, "D")]
     pd.testing.assert_frame_equal(
         saved.predict_quantiles(recent), result.predict_quantiles()
     )

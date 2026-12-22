@@ -374,11 +374,11 @@ def test_refresh_requires_contiguous_released_batch(client):
         model.refresh(data, config)
     with pytest.raises(ValueError, match="checkpoint origin"):
         model.refresh(
-            rows.assign(ds=model.origin + pd.Timedelta(days=1)), config
+            rows.assign(ds=model.origin + pd.Timedelta(1, "D")), config
         )
     with pytest.raises(ValueError, match="available_at"):
         model.refresh(
-            rows.assign(available_at=model.origin + pd.Timedelta(days=1)),
+            rows.assign(available_at=model.origin + pd.Timedelta(1, "D")),
             config,
         )
     with pytest.raises(ValueError, match="same series"):

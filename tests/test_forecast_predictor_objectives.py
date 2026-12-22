@@ -52,7 +52,7 @@ def _expected_weights(frames, names, metric):
 @pytest.mark.parametrize("metric", ("rmse", "wape"))
 def test_weighted_votes_and_saved_forecasts(tmp_path, metric):
     panel = _data()
-    past = panel.ds <= panel.ds.max() - pd.Timedelta(days=3)
+    past = panel.ds <= panel.ds.max() - pd.Timedelta(3, "D")
     predictor = forecast.Predictor(
         3, metric=metric, horizon_weight=(0, 2, 1), direction_penalty=0.05
     ).fit(panel.loc[past], preset="fast", windows=5, ensemble_size=10)

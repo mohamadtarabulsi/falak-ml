@@ -78,7 +78,7 @@ def test_weighted_replay(tmp_path):
     data["promo"] = data.ds.dt.dayofweek
     data["known_at"] = pd.Timestamp("2024-12-01")
     data.loc[
-        data.ds > data.ds.max() - pd.Timedelta(days=3), ["weight", "y"]
+        data.ds > data.ds.max() - pd.Timedelta(3, "D"), ["weight", "y"]
     ] = np.nan
     options = dict(sample_weight="weight", known=("promo",))
     recipes = {"boost": _recipe(scale=True)}

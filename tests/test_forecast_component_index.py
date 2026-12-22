@@ -16,7 +16,7 @@ def _paths():
         np.arange(30).reshape(5, 2, 3),
         dates=dates,
         components=("east", "west"),
-        available_at=np.column_stack([dates, dates + pd.Timedelta(days=2)]),
+        available_at=np.column_stack([dates, dates + pd.Timedelta(2, "D")]),
         static=pd.DataFrame({"site": [2, 1]}, index=["west", "east"]),
     )
 

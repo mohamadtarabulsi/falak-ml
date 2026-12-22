@@ -32,7 +32,7 @@ tickets = pd.DataFrame({
     "ds": dates,
     "y": rng.negative_binomial(2, 2 / (2 + mu)),
     "release": release,
-    "known_at": dates - pd.Timedelta(days=14),
+    "known_at": dates - pd.Timedelta(14, "D"),
 })
 tickets.loc[237:, "y"] = np.nan
 

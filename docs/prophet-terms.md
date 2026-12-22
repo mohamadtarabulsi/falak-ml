@@ -61,7 +61,7 @@ The panel checks the publication dates before returning the inputs.
 
 ```python
 panel = forecast.prepare(data, known=("promo", "price_change"))
-history, future = panel.window(panel.next_date - pd.Timedelta(days=16), 7)
+history, future = panel.window(panel.next_date - pd.Timedelta(16, "D"), 7)
 report = paths.components(history, future, freq="D")
 print(report[["ds", "trend", "promo_week", "price_change", "yhat"]])
 

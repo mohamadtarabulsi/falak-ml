@@ -26,8 +26,8 @@ data = pd.DataFrame(
     {
         "unique_id": "store",
         "ds": dates,
-        "available_at": dates + pd.Timedelta(days=2),
-        "known_at": dates - pd.Timedelta(days=28),
+        "available_at": dates + pd.Timedelta(2, "D"),
+        "known_at": dates - pd.Timedelta(28, "D"),
         "promo": promo,
         "y": 20 + dates.dayofweek + 8 * promo,
     }

@@ -90,7 +90,7 @@ def test_update_rejects_unreleased_target_and_keeps_pending_issue():
 
 def test_feature_releases_and_real_refit_schedule(tmp_path):
     data = _data().assign(x=range(60))
-    data["known_at"] = data.ds - pd.Timedelta(days=3)
+    data["known_at"] = data.ds - pd.Timedelta(3, "D")
     panel = pd.concat(
         [data.assign(unique_id=key) for key in ("second", "first")]
     )

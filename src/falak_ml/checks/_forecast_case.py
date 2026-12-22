@@ -220,7 +220,7 @@ def _history(data: pd.DataFrame, known: tuple[str, ...]) -> pd.DataFrame:
     frame["y"] = pd.to_numeric(frame["y"])
     if known and "known_at" not in frame:
         # Planned inputs count as known from the start unless dated.
-        frame["known_at"] = frame["ds"].min() - pd.Timedelta(days=3660)
+        frame["known_at"] = frame["ds"].min() - pd.Timedelta(3660, "D")
     frame = frame.dropna(subset=["y"])
     frame["unique_id"] = frame["unique_id"].astype(str)
     return frame.sort_values(_KEYS, ignore_index=True)

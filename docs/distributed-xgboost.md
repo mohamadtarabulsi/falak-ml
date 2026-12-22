@@ -45,7 +45,7 @@ def main(directory):
             sample_weight="weight",
         )
         print(folds[["unique_id", "ds", "prediction"]].head())
-        recent = data.ds > data.ds.max() - pd.Timedelta(days=7)
+        recent = data.ds > data.ds.max() - pd.Timedelta(7, "D")
         fitted = forecast.fit_distributed(
             data[~recent], model, horizon=3, sample_weight="weight"
         )

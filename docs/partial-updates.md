@@ -32,7 +32,7 @@ model = forecast.fit_regression(history, recipe, horizon=[1, 3])
 stores = forecast.incremental_regression(model)
 stores.update(sales("west", 40, 42))
 assert stores.origins["east"] == model.origin
-assert stores.origins["west"] == model.origin + pd.Timedelta(days=2)
+assert stores.origins["west"] == model.origin + pd.Timedelta(2, "D")
 print(stores.predict()[["unique_id", "origin", "ds", "prediction"]])
 
 batch = pd.concat([sales("central", 5, 42), sales("east", 40, 42)])

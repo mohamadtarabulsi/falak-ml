@@ -140,8 +140,8 @@ def ett_benchmark(
     def span(first_day: int, end_day: int) -> pd.DataFrame:
         """Selects whole periods including all target channels."""
         mask = panel["ds"].between(
-            start + pd.Timedelta(days=first_day),
-            start + pd.Timedelta(days=end_day),
+            start + pd.Timedelta(first_day, "D"),
+            start + pd.Timedelta(end_day, "D"),
             inclusive="left",
         )
         return panel[mask].reset_index(drop=True)

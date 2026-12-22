@@ -27,7 +27,7 @@ data = pd.DataFrame({
     "ds": dates,
     "switch": switch,
     "state": state,
-    "switch_time": dates + pd.Timedelta(days=1),
+    "switch_time": dates + pd.Timedelta(1, "D"),
     "state_time": dates,
 })
 options = dict(

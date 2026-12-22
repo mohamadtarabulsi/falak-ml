@@ -18,7 +18,7 @@ def _staggered():
             "origin": dates[[0, 0, 2]],
             "horizon": [1, 2, 1],
             "ds": dates,
-            "available_at": dates + pd.Timedelta(hours=6),
+            "available_at": dates + pd.Timedelta(6, "h"),
             "actual": [1.0, 2.0, 9.0],
             "prediction": [2.0, 1.0, 5.0],
             "reference": [1.5, 1.5, 8.0],

@@ -61,7 +61,7 @@ def test_canonical_splits(name, factor, monkeypatch, tmp_path):
         assert split.ds.min() == start
         expected = pd.date_range(start, periods=count, freq=item.freq)
         assert expected.equals(pd.DatetimeIndex(split.ds.unique()))
-        start += pd.Timedelta(days=days)
+        start += pd.Timedelta(days, "D")
     oil = ett_benchmark(name, task="S", cache_dir=tmp_path, offline=True)
     assert not oil.past
     pd.testing.assert_frame_equal(
@@ -69,7 +69,7 @@ def test_canonical_splits(name, factor, monkeypatch, tmp_path):
         benchmark.test.query("unique_id == 'OT'").reset_index(drop=True),
     )
     assert oil.test.y.iat[0] == 600 + (480 * 24 * factor) % 47
-    assert oil.test.ds.max() < pd.Timestamp(item.start) + pd.Timedelta(days=600)
+    assert oil.test.ds.max() < pd.Timestamp(item.start) + pd.Timedelta(600, "D")
 
 
 def test_load_channels_are_observed_only(benchmark):

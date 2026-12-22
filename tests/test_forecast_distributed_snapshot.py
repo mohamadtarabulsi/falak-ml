@@ -64,8 +64,8 @@ def _data():
         [[2, 8, 9, 13], dates], names=["unique_id", "ds"]
     ).to_frame(index=False)
     frame["promo"] = (frame.ds.dt.day % 5).astype(float)
-    frame["known_at"] = frame.ds - pd.Timedelta(days=5)
-    frame["available_at"] = frame.ds + pd.Timedelta(hours=4)
+    frame["known_at"] = frame.ds - pd.Timedelta(5, "D")
+    frame["available_at"] = frame.ds + pd.Timedelta(4, "h")
     frame["y"] = np.cos(frame.index / 10) + frame.unique_id * frame.promo
     frame["weight"] = 1.0 + frame.promo
     frame["size"] = frame.unique_id * 0.75
@@ -84,7 +84,7 @@ def _future(fitted):
     """Supplies only target-date features and their release times."""
     rows = fitted.make_future_dataframe()
     rows["promo"] = (rows.ds.dt.day % 5).astype(float)
-    rows["known_at"] = rows.ds - pd.Timedelta(days=5)
+    rows["known_at"] = rows.ds - pd.Timedelta(5, "D")
     return rows
 
 
@@ -205,7 +205,7 @@ def test_invalid_append(saved, client, tmp_path, what, pattern):
     snapshot = snapshots.load_distributed_snapshot(saved[0], client=client)
     frame = _data()
     delta = {"gap": 1, "revision": -1}.get(what, 0)
-    start = snapshot.fitted.origin + pd.Timedelta(days=delta)
+    start = snapshot.fitted.origin + pd.Timedelta(delta, "D")
     later = frame[frame.ds >= start].copy()
     if what == "id":
         later = later[later.unique_id != 9]

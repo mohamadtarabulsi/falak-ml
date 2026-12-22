@@ -64,7 +64,7 @@ def test_overlapping_panel_release_resumes_rolling_selection(tmp_path):
     path = Path(__file__).resolve().parents[1] / "examples" / "daily.csv"
     data = pd.read_csv(path, parse_dates=["ds"])
     data["available_at"] = data.ds
-    data.loc[:131, "available_at"] += pd.Timedelta(days=2)
+    data.loc[:131, "available_at"] += pd.Timedelta(2, "D")
     data.loc[142:147, "available_at"] = data.ds[147]
     base = forecast.Predictor(3, metric="rmse").fit(
         data[:140],
@@ -131,7 +131,7 @@ def test_bad_training_prefix_or_label_prevents_seeding(field):
     elif field == "available_at":
         validation.loc[0, field] = base.origin
     else:
-        validation.loc[0, field] += pd.Timedelta(days=1)
+        validation.loc[0, field] += pd.Timedelta(1, "D")
     with pytest.raises(ValueError, match="released history|available_at"):
         LivePredictor(base, seed_validation=True)
 

@@ -22,7 +22,7 @@ def _panel(days=140, promo=8.0):
     rng = np.random.default_rng(0)
     parts = []
     for level, name in ((20, "a"), (30, "b"), (40, "c")):
-        dates = pd.date_range(_START - pd.Timedelta(days=days - 20), None, days)
+        dates = pd.date_range(_START - pd.Timedelta(days - 20, "D"), None, days)
         flag = rng.integers(0, 2, days).astype(float)
         temp = rng.normal(size=days)
         parts.append(
@@ -32,7 +32,7 @@ def _panel(days=140, promo=8.0):
                     "ds": dates,
                     "promo": flag,
                     "temp": temp,
-                    "known_at": dates - pd.Timedelta(days=30),
+                    "known_at": dates - pd.Timedelta(30, "D"),
                     "y": level + promo * flag + temp + rng.normal(size=days),
                 }
             )
@@ -52,7 +52,7 @@ _TRAIN = _ALL[_ALL["ds"] < _START].reset_index(drop=True)
 
 
 def _future(origin=_START, horizon=4):
-    end = origin + pd.Timedelta(days=horizon)
+    end = origin + pd.Timedelta(horizon, "D")
     rows = _ALL[_ALL["ds"].between(origin, end, inclusive="left")]
     return rows.drop(columns="y").reset_index(drop=True)
 
@@ -121,7 +121,7 @@ def _late(future, stamp):
         (lambda rows: None, range(12)),
         (lambda rows: _late(rows, _START), [2]),
         (lambda rows: _late(rows, pd.NaT), [2]),
-        (lambda rows: _late(rows, _START - pd.Timedelta(seconds=1)), []),
+        (lambda rows: _late(rows, _START - pd.Timedelta(1, "s")), []),
         (
             lambda rows: rows.assign(
                 temp=rows["temp"].astype(object).mask(rows.index == 3, "")
@@ -201,7 +201,7 @@ def test_without_a_backup_the_error_names_the_rows(fitted, change, message):
 
 def test_wrong_rows_are_not_mistaken_for_missing_ones(fitted):
     model, future = fitted["all"], _future()
-    later = future.assign(ds=future["ds"] + pd.Timedelta(days=1))
+    later = future.assign(ds=future["ds"] + pd.Timedelta(1, "D"))
     with pytest.raises(ValueError, match="row, a on 2025-05-04. make"):
         model.predict(later)
     with pytest.raises(
@@ -215,7 +215,7 @@ def test_wrong_rows_are_not_mistaken_for_missing_ones(fitted):
 
 
 def _step(origin, days):
-    end = origin + pd.Timedelta(days=days)
+    end = origin + pd.Timedelta(days, "D")
     return _ALL[_ALL["ds"].between(origin, end, inclusive="left")].copy()
 
 
@@ -237,7 +237,7 @@ def test_updates_go_on_when_an_input_never_arrives():
     usual = _TRAIN.loc[_TRAIN["unique_id"] == "c", "promo"].mean()
     main.update(rows.assign(promo=rows["promo"].mask(lost, usual)))
     backup.update(rows)
-    origin = _START + pd.Timedelta(days=2)
+    origin = _START + pd.Timedelta(2, "D")
     future = _future(origin)
     gap = future.assign(promo=future["promo"].mask(future.index == 11))
     for change in (lambda model: model, lambda model: model.refit_full()):
@@ -252,7 +252,7 @@ def test_an_update_without_any_inputs_keeps_the_dates_valid():
     rows = _step(_START, 2).drop(columns=["promo", "temp", "known_at"])
     with pytest.warns(UserWarning, match="Missing promo, temp in 6 of 6"):
         model.update(rows)
-    origin = _START + pd.Timedelta(days=2)
+    origin = _START + pd.Timedelta(2, "D")
     assert model.origin == origin
     assert not model.predict(_future(origin))["fallback"].any()
     # A test forecast may start inside the gap, because the averages were known
@@ -260,7 +260,7 @@ def test_an_update_without_any_inputs_keeps_the_dates_valid():
     gap = _step(origin, 8).drop(columns=["promo", "temp", "known_at"])
     with pytest.warns(UserWarning, match="Missing promo, temp in 24 of 24"):
         refreshed = forecast.refresh_predictor(model, gap, windows=2)
-    assert refreshed.origin == origin + pd.Timedelta(days=8)
+    assert refreshed.origin == origin + pd.Timedelta(8, "D")
     assert refreshed.predict(None)["fallback"].all()
 
 

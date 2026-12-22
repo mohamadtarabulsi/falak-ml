@@ -63,7 +63,7 @@ def _data():
         [[1, 2, 11], dates], names=["unique_id", "ds"]
     ).to_frame(index=False)
     frame["promo"] = np.random.default_rng(3).integers(0, 2, len(frame))
-    frame["known_at"] = dates[0] - pd.Timedelta(days=1)
+    frame["known_at"] = dates[0] - pd.Timedelta(1, "D")
     frame["available_at"] = frame["ds"]
     frame.loc[15, "known_at"] = dates[15]
     frame.loc[20, "available_at"] = dates[21]
@@ -319,7 +319,7 @@ def test_dask_transfer_and_subset_checkpoint(client, tmp_path):
     with pytest.raises(ValueError, match="precede"):
         selected.transfer_dask(
             _table(
-                incoming[incoming["ds"] < model.origin - pd.Timedelta(days=1)]
+                incoming[incoming["ds"] < model.origin - pd.Timedelta(1, "D")]
             )
         )
     transferred = selected.transfer_dask(_table(incoming), as_of=model.origin)

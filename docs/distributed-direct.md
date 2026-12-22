@@ -32,7 +32,7 @@ from falak_ml import forecast
 
 def main(directory):
     data = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
-    origin = data.ds.max() - pd.Timedelta(days=6)
+    origin = data.ds.max() - pd.Timedelta(6, "D")
     history = dd.from_pandas(data[data.ds < origin], npartitions=2)
     archive = Path(directory) / "orders.zip"
     with Client(n_workers=2, threads_per_worker=1) as client:

@@ -26,7 +26,7 @@ def _sales(ids: int = 4, days: int = 120, seed: int = 0) -> pd.DataFrame:
                     "ds": dates,
                     "temp": temp,
                     "y": 100 + 20 * week + 2 * temp + noise,
-                    "known_at": dates - pd.Timedelta(days=30),
+                    "known_at": dates - pd.Timedelta(30, "D"),
                 }
             )
         )
@@ -112,7 +112,7 @@ def test_past_averages_are_fair_once_released():
     frame["last_week"] = _by_series(
         frame, lambda y: _weekly(y, "mean").shift(7)
     )
-    week_ago = frame["ds"] - pd.Timedelta(days=7)
+    week_ago = frame["ds"] - pd.Timedelta(7, "D")
     predictor = forecast.Predictor(7, known=["trend", "last_week"])
     assert predictor.check_inputs(frame.assign(known_at=week_ago)).empty
     # A forecast a week ahead can't use the average of the last five days.
@@ -163,12 +163,12 @@ def test_known_time_decides_whether_a_lag_is_a_leak():
     frame = _sales()
     frame["last_week"] = _by_series(frame, lambda y: y.shift(7))
     predictor = forecast.Predictor(7, known=["last_week"])
-    released = frame.assign(known_at=frame["ds"] - pd.Timedelta(days=7))
+    released = frame.assign(known_at=frame["ds"] - pd.Timedelta(7, "D"))
     assert predictor.check_inputs(released).empty
-    early = frame.assign(known_at=frame["ds"] - pd.Timedelta(days=8))
+    early = frame.assign(known_at=frame["ds"] - pd.Timedelta(8, "D"))
     assert predictor.check_inputs(early)["periods_ahead"].item() == -7
     # The same feature leaks when each target is published two days late.
-    published = frame["ds"] + pd.Timedelta(days=2)
+    published = frame["ds"] + pd.Timedelta(2, "D")
     late = released.assign(available_at=published.clip(upper=frame["ds"].max()))
     assert predictor.check_inputs(late)["periods_ahead"].item() == -7
 

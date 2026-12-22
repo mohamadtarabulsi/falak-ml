@@ -31,7 +31,7 @@ rentals = pd.DataFrame(
     {
         "ds": days.dteday,
         "y": days.cnt,
-        "available_at": days.dteday + pd.Timedelta(days=1),
+        "available_at": days.dteday + pd.Timedelta(1, "D"),
     }
 )
 model = smoothing.ets_samples("AAA", period=7, num_samples=2000, seed=7)

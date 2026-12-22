@@ -347,7 +347,7 @@ def test_the_other_tools_answer_as_well(shop):
     homes.loc[:59, "Price"] = None
     homes.to_csv(shop / "homes.csv", index=False)
     past = pd.read_csv(shop / "sales.csv", parse_dates=["Date"])
-    later = past.assign(Date=past["Date"] + pd.Timedelta(days=7))
+    later = past.assign(Date=past["Date"] + pd.Timedelta(7, "D"))
     later.to_csv(shop / "later.csv", index=False)
 
     async def steps(client, _):

@@ -36,7 +36,7 @@ def span(edges: pd.Index) -> float:
     """Returns the days, or time steps, between the first and last edge."""
     length = edges[-1] - edges[0]
     if isinstance(edges, pd.DatetimeIndex):
-        return length / pd.Timedelta(days=1)
+        return length / pd.Timedelta(1, "D")
     return float(length)
 
 

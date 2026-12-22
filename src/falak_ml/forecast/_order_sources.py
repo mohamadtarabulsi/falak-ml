@@ -76,7 +76,7 @@ def _edges(dates: pd.Index, review: float) -> pd.Index:
     if len(dates) > 1:
         return dates.append(pd.Index([dates[-1] + (dates[-1] - dates[-2])]))
     stamps = isinstance(dates, pd.DatetimeIndex)
-    gap = pd.Timedelta(days=review) if stamps else review
+    gap = pd.Timedelta(review, "D") if stamps else review
     return dates.append(pd.Index([dates[0] + gap]))
 
 

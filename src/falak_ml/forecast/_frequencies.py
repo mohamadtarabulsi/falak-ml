@@ -209,7 +209,7 @@ def _generated(offset, start, end) -> pd.DatetimeIndex:
     end = pd.Timestamp("2050-12-31") if end is None else end
     if not isinstance(offset, pd.offsets.CustomBusinessDay) or offset.offset:
         return pd.date_range(start, end, freq=offset)
-    days = np.arange(start.date(), end.date() + pd.Timedelta(days=1))
+    days = np.arange(start.date(), end.date() + pd.Timedelta(1, "D"))
     days = days.astype("M8[D]")
     return pd.DatetimeIndex(days[np.is_busday(days, busdaycal=offset.calendar)])
 
@@ -253,7 +253,7 @@ def trading_calendar(
     stamps = stamps.as_unit("ns").sort_values()
     if stamps.hasnans or not stamps.is_unique:
         raise ValueError("Expected distinct sessions without missing dates")
-    last = None if end is None else end + pd.Timedelta(days=1)
+    last = None if end is None else end + pd.Timedelta(1, "D")
     if last is not None:
         stamps = stamps[stamps < last]
     if start is not None:

@@ -177,8 +177,8 @@ def test_panel(kind):
 def test_unpublished():
     """Simulate the full delay and consult only released measurements."""
     data = _frame()
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
-    data["known_at"] = data.ds - pd.Timedelta(days=6)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
+    data["known_at"] = data.ds - pd.Timedelta(6, "D")
 
     def run():
         return forecast.probabilistic(

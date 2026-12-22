@@ -34,7 +34,7 @@ def history(store, length=24):
             "unique_id": str(store),
             "ds": dates,
             "y": store * dates.day + dates.day % 5,
-            "available_at": dates + pd.Timedelta(hours=6),
+            "available_at": dates + pd.Timedelta(6, "h"),
             "weight": 1.0 + (dates.day > 14),
         }
     )

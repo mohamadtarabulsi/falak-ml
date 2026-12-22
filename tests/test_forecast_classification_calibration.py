@@ -28,7 +28,7 @@ def _history():
             "prob_wet": 0.1,
             "prediction": "dry",
             "actual": ["dry", "dry", "dry", "wet"] * 2,
-            "available_at": days + pd.Timedelta(hours=1),
+            "available_at": days + pd.Timedelta(1, "h"),
         }
     )
 
@@ -257,7 +257,7 @@ def test_live_fit_matches_replay_for_each_overlapping_horizon():
     )
     history = run.backtest.sample(frac=1, random_state=8)
     replay = replay_classification(
-        history, as_of=days[-1] + pd.Timedelta(days=1), min_rows=2
+        history, as_of=days[-1] + pd.Timedelta(1, "D"), min_rows=2
     )
     for origin, rows in replay.calibrated.groupby("origin"):
         live = calibrate_classification(

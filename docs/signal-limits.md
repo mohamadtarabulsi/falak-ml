@@ -20,7 +20,7 @@ inputs = pd.concat(
             {
                 "ds": dates,
                 "y": values + hour,
-                "available_at": dates + pd.Timedelta(hours=hour),
+                "available_at": dates + pd.Timedelta(hour, "h"),
                 "unique_id": name,
             }
         )
@@ -60,7 +60,7 @@ The west reading arrives at 01:00 UTC. The east reading arrives at 04:00.
 An exclusive cutoff at 04:00 leaves the second vote pending.
 
 ```python
-cutoff = dates[-1] + pd.Timedelta(hours=4)
+cutoff = dates[-1] + pd.Timedelta(4, "h")
 early = fitted.events(result.backtest, vote="all", as_of=cutoff)
 assert pd.isna(early["is_anomaly"].iat[-1])
 
@@ -90,11 +90,11 @@ truth = pd.DataFrame(
     {
         "ds": dates[-1:],
         "is_anomaly": [True],
-        "available_at": dates[-1:] + pd.Timedelta(hours=7),
+        "available_at": dates[-1:] + pd.Timedelta(7, "h"),
     }
 )
 scores = forecast.score_alerts(
-    events, truth, as_of=dates[-1] + pd.Timedelta(days=1)
+    events, truth, as_of=dates[-1] + pd.Timedelta(1, "D")
 )
 assert scores["tp"].iat[0] == 1 and scores["n_unlabeled"].iat[0] == 1
 ```

@@ -158,7 +158,7 @@ def test_recursive_reorders_shuffled_inputs_and_scales_by_series():
     future = pd.concat(
         [
             item.tail(1)[["unique_id", "ds"]].assign(
-                ds=data.ds.iloc[-1] + pd.Timedelta(days=1)
+                ds=data.ds.iloc[-1] + pd.Timedelta(1, "D")
             )
             for item in (data, other)
         ]
@@ -198,8 +198,8 @@ def test_stacked_fits_one_estimator_per_level_with_lead_number():
 def _delayed():
     data = _data()
     return data.assign(
-        available_at=data.ds + pd.Timedelta(days=2),
-        known_at=data.ds - pd.Timedelta(days=5),
+        available_at=data.ds + pd.Timedelta(2, "D"),
+        known_at=data.ds - pd.Timedelta(5, "D"),
         price=data.y * 20,
     )
 

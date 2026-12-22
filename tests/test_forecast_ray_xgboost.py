@@ -47,7 +47,7 @@ def _frame(index):
             "available_at": day
             + pd.to_timedelta((day.day == 18).astype(int), unit="D"),
             "promo": (day.day + index) % 4,
-            "known_at": day.where(day.day == 23, day - pd.Timedelta(days=7)),
+            "known_at": day.where(day.day == 23, day - pd.Timedelta(7, "D")),
             "stores": index + 3,
             "sales": (day.day * index) % 11,
             "weight": 0.0 if index == 5 else day.day % 4 + 1.0,

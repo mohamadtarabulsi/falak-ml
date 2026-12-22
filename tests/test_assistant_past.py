@@ -66,7 +66,7 @@ def test_a_forecast_is_checked_against_later_values(run, tmp_path):
     assert np.allclose(table["actual"], [truth.loc[k, "Sales"] for k in keys])
     past = later.set_index(["Store", "Date"])["Sales"]
     last = [past[item, pd.Timestamp("2026-04-30")] for item, _ in keys]
-    week = [past[item, day - pd.Timedelta(days=7)] for item, day in keys]
+    week = [past[item, day - pd.Timedelta(7, "D")] for item, day in keys]
     assert np.allclose(table["last"], last)
     assert np.allclose(table["season"], week)
     assert sorted(set(table["ahead"])) == [1, 2, 3, 4, 5]
@@ -187,7 +187,7 @@ def test_a_log_with_several_forecasts_of_each_day(tmp_path):
     log = pd.concat(
         pd.DataFrame(
             {
-                "Made on": days - pd.Timedelta(weeks=weeks),
+                "Made on": days - pd.Timedelta(7 * weeks, "D"),
                 "Date": days,
                 "Store": store,
                 "Forecast": size * real + 5 * weeks,
@@ -221,7 +221,7 @@ def test_a_check_names_what_it_needs(tmp_path):
     with pytest.raises(ValueError, match="which column holds the forecast"):
         _check(tmp_path, made[["Week", "Actual"]])
     old = made[["Week", "Actual"]].assign(
-        Week=made["Week"] - pd.Timedelta(days=364 * 3)
+        Week=made["Week"] - pd.Timedelta(364 * 3, "D")
     )
     with pytest.raises(ValueError, match="No forecast matches an actual"):
         _check(tmp_path, made, old)

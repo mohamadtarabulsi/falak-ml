@@ -130,7 +130,7 @@ def test_held_out_points(
         values = 50 + np.cumsum(values, axis=0)
     data = _panel(values[:, :width])
     data["x"] = np.tile(driver[:, 0], width)
-    data["known_at"] = data.ds.min() - pd.Timedelta(days=1)
+    data["known_at"] = data.ds.min() - pd.Timedelta(1, "D")
     factory = ss.state_space_arima if width == 1 else ss.state_space_varima
     model = factory((1, difference, 0), trend=trend, covariates=True)
     rows = forecast.backtest(
@@ -161,10 +161,10 @@ def test_unreleased_levels_do_not_change_joint_forecast() -> None:
     data = _panel(
         np.random.default_rng(17).normal(size=(110, 2)).cumsum(axis=0)
     )
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
     models = {"changes": ss.state_space_varima((1, 1, 0))}
     rows = forecast.predict(data, models, horizon=3)
-    data.loc[data.ds >= data.ds.max() - pd.Timedelta(days=1), "y"] += 1e6
+    data.loc[data.ds >= data.ds.max() - pd.Timedelta(1, "D"), "y"] += 1e6
     pd.testing.assert_frame_equal(
         rows, forecast.predict(data, models, horizon=3)
     )

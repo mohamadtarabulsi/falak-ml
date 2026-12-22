@@ -45,7 +45,7 @@ def _frame(i):
             "available_at": day
             + pd.to_timedelta((day.day == 18).astype(int), unit="D"),
             "promo": (day.day + i) % 4,
-            "known_at": day.where(day.day == 23, day - pd.Timedelta(days=7)),
+            "known_at": day.where(day.day == 23, day - pd.Timedelta(7, "D")),
             "stores": i + 3,
             "sales": (day.day * i) % 11,
             "weight": 0.0 if i == 3 else 2 + day.day / 5,
@@ -377,7 +377,7 @@ def test_individual_cutoffs(cluster):
     # published prefix by shifting dates preserves all training examples.
     aligned = [part[part.available_at < origin].copy() for part in parts]
     for part in aligned[1:]:
-        part["ds"] += pd.Timedelta(days=2)
+        part["ds"] += pd.Timedelta(2, "D")
     expected = forecast.fit_regression(
         pd.concat(aligned, ignore_index=True).drop(columns="available_at"),
         forecast.regression(

@@ -166,7 +166,7 @@ features = data.assign(
     traffic=rng.poisson(100, size=len(data)),
     area=np.where(data.unique_id.eq("east"), 140, 75),
     format=np.where(data.unique_id.eq("east"), "outlet", "store"),
-    available_at=data.ds + pd.Timedelta(days=2),
+    available_at=data.ds + pd.Timedelta(2, "D"),
 )
 first = recipe.fit(
     features.loc[features.ds < dates[70]],

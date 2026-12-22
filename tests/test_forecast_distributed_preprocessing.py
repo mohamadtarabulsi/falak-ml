@@ -76,7 +76,7 @@ def _data():
     data["weight"] = rng.uniform(0.2, 2, len(data))
     data.loc[data.unique_id == "b", "weight"] = 0
     data["promo"] = rng.integers(0, 2, len(data))
-    data["known_at"] = data.ds - pd.Timedelta(days=1)
+    data["known_at"] = data.ds - pd.Timedelta(1, "D")
     data.loc[12, "known_at"] = dates[12]
     data["available_at"] = data.ds
     data.loc[21, "available_at"] = dates[23]
@@ -99,7 +99,7 @@ def test_matrix_matches_local_release_filters(client, partitioned):
     args = dict(known=["promo"], sample_weight="weight", horizon=2)
     local = preprocess_regression(data, model, **args)
     expected = local.to_frame()
-    origin = data.ds.max() + pd.Timedelta(days=1)
+    origin = data.ds.max() + pd.Timedelta(1, "D")
     panel = _partition(data) if partitioned else data
     with preprocess_distributed(
         panel, _model(client, partitions=3), as_of=origin, **args
@@ -126,7 +126,7 @@ def test_matrix_matches_local_release_filters(client, partitioned):
 def _future(checkpoint):
     future = checkpoint.make_future_dataframe()
     return future.assign(
-        promo=1.0, known_at=future.ds.min() - pd.Timedelta(days=1)
+        promo=1.0, known_at=future.ds.min() - pd.Timedelta(1, "D")
     )
 
 

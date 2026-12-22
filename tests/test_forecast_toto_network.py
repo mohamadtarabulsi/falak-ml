@@ -298,7 +298,7 @@ def test_training_parity(network, joint, covariates) -> None:
 def test_finetune_toto(network, tmp_path, joint, scope) -> None:
     """Trains, saves and restores joint or independent forecasts offline."""
     data = _rows(32)
-    data["known_at"] = data.ds - pd.Timedelta(days=10)
+    data["known_at"] = data.ds - pd.Timedelta(10, "D")
     origin = pd.Timestamp("2025-01-26")
     known = ("promo",)
     options = dict(

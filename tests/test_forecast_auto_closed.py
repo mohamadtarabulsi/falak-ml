@@ -78,7 +78,7 @@ def test_missing_steps_leave_the_ranges_of_other_steps_alone():
     history = pd.DataFrame(
         {"unique_id": "a", "ds": dates, "y": rng.normal(size=56)}
     )
-    targets = rows[:7].assign(ds=dates[:7] + pd.Timedelta(days=56))
+    targets = rows[:7].assign(ds=dates[:7] + pd.Timedelta(56, "D"))
     requests = [(0.1, True), (0.9, False)]
 
     def offsets(steps, wanted):

@@ -16,7 +16,7 @@ def _checks(flags, uid="east", freq="D"):
             "unique_id": uid,
             "ds": dates,
             "is_anomaly": flags,
-            "available_at": dates + pd.Timedelta("2h"),
+            "available_at": dates + pd.Timedelta(2, "h"),
         }
     )
 
@@ -38,7 +38,7 @@ def test_monitor():
     checks = monitor.score(data, as_of=dates[39])
     labels = checks[["unique_id", "ds"]].copy()
     labels["is_anomaly"] = labels.ds.eq(dates[33])
-    labels["available_at"] = labels.ds + pd.Timedelta("8h")
+    labels["available_at"] = labels.ds + pd.Timedelta(8, "h")
     report = evaluate_alerts(
         checks,
         labels,
@@ -54,13 +54,13 @@ def test_monitor():
     assert combined.recall == 1.0
     assert report.curves.n_scored == 7
     assert report.curves.roc_auc == pytest.approx(23 / 24)
-    assert report.incidents.iloc[0].delay == pd.Timedelta("2h")
+    assert report.incidents.iloc[0].delay == pd.Timedelta(2, "h")
 
 
 def test_cross_series_coverage():
     """Unequal histories, abstentions and shared alerts retain identity."""
     east = _checks([True, None, True, False, True, True, False])
-    east.loc[2, "available_at"] += pd.Timedelta("4d")
+    east.loc[2, "available_at"] += pd.Timedelta(4, "D")
     west = _checks([None, True, None], uid="west")
     checks = pd.concat([west, east]).assign(flag_threshold=False)
     labels = pd.concat(
@@ -87,8 +87,8 @@ def test_cross_series_coverage():
     assert events.n_decisions.tolist() == [2, 3, 2, 0]
     assert events.n_alerts.tolist() == [1, 2, 1, 0]
     assert events.covered.tolist() == [True, True, True, False]
-    assert events.delay.iloc[0] == pd.Timedelta("6d 2h")
-    assert events.delay.iloc[1] == pd.Timedelta("1d 2h")
+    assert events.delay.iloc[0] == pd.Timedelta(146, "h")
+    assert events.delay.iloc[1] == pd.Timedelta(26, "h")
     assert events.first_alert_ds.iloc[1] == east.ds.iloc[4]
     assert pd.isna(events.delay.iloc[3])
 
@@ -132,7 +132,7 @@ def test_cutoff_masks_late_reviews_alerts_and_scores():
     assert report.curves.roc_auc == 1.0
     assert report.curves.n_scored == 2
     assert len(report.incidents) == 1
-    assert report.incidents.delay.iloc[0] == pd.Timedelta("1d 2h")
+    assert report.incidents.delay.iloc[0] == pd.Timedelta(26, "h")
 
 
 def test_reference_enumeration():
@@ -150,7 +150,7 @@ def test_reference_enumeration():
             overlap = checks.loc[
                 (checks.ds >= event.start)
                 & (checks.ds >= checks.ds.iloc[width - 1])
-                & (checks.ds < event.end + pd.Timedelta(hours=width))
+                & (checks.ds < event.end + pd.Timedelta(width, "h"))
             ]
             positive = overlap.loc[overlap.is_anomaly.eq(True)]
             assert event.n_windows == len(overlap)

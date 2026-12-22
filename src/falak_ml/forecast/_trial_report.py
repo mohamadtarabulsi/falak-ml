@@ -71,7 +71,7 @@ def _spacing(origins: pd.DatetimeIndex) -> float | None:
     if len(origins) < 2:
         return None
     return (
-        (origins[-1] - origins[0]) / pd.Timedelta(days=1) / (len(origins) - 1)
+        (origins[-1] - origins[0]) / pd.Timedelta(1, "D") / (len(origins) - 1)
     )
 
 

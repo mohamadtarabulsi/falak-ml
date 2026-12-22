@@ -111,7 +111,7 @@ def test_local_rejects_unsupported_inputs(extra):
     rows = _series()
     rows["weight"] = 1.0
     rows["promo"] = 0.0
-    rows["known_at"] = rows.ds - pd.Timedelta(days=8)
+    rows["known_at"] = rows.ds - pd.Timedelta(8, "D")
     with pytest.raises(ValueError, match="Local candidates"):
         forecast.Predictor(2, known=("promo",), **extra).fit(
             rows, _models(), windows=2

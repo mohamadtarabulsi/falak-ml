@@ -53,7 +53,7 @@ during training, but validation should emphasize weekends. Use independent
 weight columns for the two objectives.
 
 ```python
-split = data.ds.max() - pd.Timedelta(days=13)
+split = data.ds.max() - pd.Timedelta(13, "D")
 train = data.loc[data.ds < split].copy()
 validation = data.loc[data.ds >= split].drop(columns="cost")
 validation["priority"] = 1.0 + validation.ds.dt.dayofweek.ge(5)

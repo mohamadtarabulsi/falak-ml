@@ -183,7 +183,7 @@ class LeadTimes:
         frame = read_data(data)
         if {"ordered", "received"}.issubset(frame):
             stamps = [pd.to_datetime(frame[k]) for k in ("ordered", "received")]
-            days = (stamps[1] - stamps[0]) / pd.Timedelta(days=1)
+            days = (stamps[1] - stamps[0]) / pd.Timedelta(1, "D")
             frame = frame.assign(lead_time=days)
         if "lead_time" not in frame:
             raise ValueError(

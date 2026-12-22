@@ -23,7 +23,7 @@ def _panel():
     frame["y"] = rng.normal(40, 3, len(frame))
     frame["promo"] = rng.integers(2, size=len(frame))
     frame["region"] = frame.unique_id.isin(["a", "b"]).astype(int)
-    frame["known_at"] = dates[0] - pd.Timedelta(days=1)
+    frame["known_at"] = dates[0] - pd.Timedelta(1, "D")
     return frame[frame.ds < dates[-4]], frame[frame.ds >= dates[-4]]
 
 
@@ -86,7 +86,7 @@ def test_recursive_groups_against_reference(tmp_path):
 def test_transferred_direct_model_preserves_releases_and_cutoff(tmp_path):
     """A replacement panel does not reset the original training cutoff."""
     history, future = _panel()
-    history = history.assign(available_at=history.ds + pd.Timedelta(days=1))
+    history = history.assign(available_at=history.ds + pd.Timedelta(1, "D"))
     groups = [_groups()[-1]]
     fitted = forecast.fit_grouped_regression(
         history, groups=groups, horizon=2, missing="indicator"
@@ -94,7 +94,7 @@ def test_transferred_direct_model_preserves_releases_and_cutoff(tmp_path):
     original = fitted.origin
     joined = pd.concat([history, future.assign(available_at=future.ds)])
     replacement = joined.assign(unique_id="store-" + joined.unique_id)
-    plan = replacement[replacement.ds >= original + pd.Timedelta(days=2)]
+    plan = replacement[replacement.ds >= original + pd.Timedelta(2, "D")]
     transferred = fitted.transfer(replacement[replacement.ds < plan.ds.min()])
     path = tmp_path / "transferred"
     transferred.save(path)

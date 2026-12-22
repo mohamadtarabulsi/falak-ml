@@ -53,7 +53,9 @@ def _calibrate(history: pd.DataFrame, targets: pd.DataFrame) -> pd.DataFrame:
     origins = targets["origin"].dt.as_unit("ns").array.asi8
     scales = np.full(len(targets), np.nan)
     count = np.zeros(len(targets), dtype=int)
-    last = np.full(len(targets), np.datetime64("NaT"), dtype="datetime64[ns]")
+    last = np.full(
+        len(targets), np.datetime64("NaT", "ns"), dtype="datetime64[ns]"
+    )
     groups = scoring.positions(source, _KEYS)
     for key, rows in scoring.positions(targets, _KEYS).items():
         if key not in groups:

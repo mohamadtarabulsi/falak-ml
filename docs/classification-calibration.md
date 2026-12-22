@@ -27,7 +27,7 @@ history = pd.DataFrame(
         "prob_wet": 0.1,
         "prediction": "dry",
         "actual": ["dry", "dry", "dry", "wet"] * 2,
-        "available_at": days + pd.Timedelta(hours=1),
+        "available_at": days + pd.Timedelta(1, "h"),
     }
 )
 

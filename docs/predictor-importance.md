@@ -23,7 +23,7 @@ orders = pd.MultiIndex.from_product(
 ).to_frame(index=False)
 rng = np.random.default_rng(24)
 orders["promo"] = rng.integers(0, 2, len(orders))
-orders["known_at"] = orders.ds - pd.Timedelta(days=7)
+orders["known_at"] = orders.ds - pd.Timedelta(7, "D")
 orders["size"] = np.repeat(rng.uniform(1, 5, len(shops)), len(dates))
 orders["y"] = (
     15 * orders["size"] + 20 * orders.promo + rng.normal(0, 3, len(orders))

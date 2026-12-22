@@ -85,9 +85,7 @@ def test_release_embargo_between_stages():
     data = _history()
     data["available_at"] = data.ds
     for index in (78, 83):
-        data.loc[index, "available_at"] = data.ds[index] + pd.Timedelta(
-            hours=36
-        )
+        data.loc[index, "available_at"] = data.ds[index] + pd.Timedelta(36, "h")
 
     def run(history):
         return tune_portfolio(

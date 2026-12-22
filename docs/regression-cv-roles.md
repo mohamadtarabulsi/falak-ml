@@ -19,8 +19,8 @@ def store(number, region):
         {
             "unique_id": f"store-{number}",
             "ds": dates,
-            "available_at": dates + pd.Timedelta(hours=22),
-            "known_at": dates - pd.Timedelta(days=7),
+            "available_at": dates + pd.Timedelta(22, "h"),
+            "known_at": dates - pd.Timedelta(7, "D"),
             "area": 100 * number,
             "region": region,
             "returns": (day + number) % 3,

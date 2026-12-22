@@ -120,7 +120,7 @@ panel = pd.DataFrame(
         "ds": np.tile(dates, 2),
         "y": values.T.ravel(),
         "x": np.tile(x[:, 0], 2),
-        "known_at": dates[0] - pd.Timedelta(days=1),
+        "known_at": dates[0] - pd.Timedelta(1, "D"),
     }
 )
 model = forecast.state_space_varima((1, 1, 0), trend="c", covariates=True)

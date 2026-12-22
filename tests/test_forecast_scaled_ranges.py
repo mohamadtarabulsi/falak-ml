@@ -57,7 +57,7 @@ def test_rescaling_one_series_moves_only_its_own_range():
 def test_ranges_hold_the_promised_share_of_new_outcomes():
     scales = 10.0 ** np.random.default_rng(1).uniform(-2, 4, size=300)
     data = _panel(scales, length=60)
-    known = data[data["ds"] < data["ds"].max() - pd.Timedelta(days=2)]
+    known = data[data["ds"] < data["ds"].max() - pd.Timedelta(2, "D")]
     held_out = data.drop(known.index)
     fitted = _fit(known)
     scores = fitted.evaluate_intervals(held_out, level=0.8)
@@ -95,7 +95,7 @@ def test_a_few_errors_are_enough_for_any_level():
 
 def test_a_series_too_short_to_test_still_gets_a_range():
     data = _panel([1, 1, 100])
-    late = data["ds"] >= data["ds"].max() - pd.Timedelta(days=9)
+    late = data["ds"] >= data["ds"].max() - pd.Timedelta(9, "D")
     data = data[late | (data["unique_id"] != "002")]
     bands = _fit(data, min_history=20).predict_intervals()
     widths = (bands["upper"] - bands["lower"]).groupby(bands["unique_id"])

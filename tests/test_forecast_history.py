@@ -44,7 +44,7 @@ def test_selection_report_and_covariate_alignment():
     )
     raw.loc[raw.unique_id.eq(21) & raw.y.eq(1), "y"] = np.nan
     raw["price"] = raw.unique_id * 100 + raw.y
-    raw["known_at"] = raw.ds - pd.Timedelta(days=10)
+    raw["known_at"] = raw.ds - pd.Timedelta(10, "D")
     source = raw.sample(frac=1, random_state=9)
     original = source.copy()
     ready = prepare_history(source, trim_leading=True, min_history=4)
@@ -60,7 +60,7 @@ def test_selection_report_and_covariate_alignment():
         data.price.to_numpy(),
         (data.unique_id.astype(int) * 100 + data.y).to_numpy(),
     )
-    assert (data.ds - data.known_at == pd.Timedelta(days=10)).all()
+    assert (data.ds - data.known_at == pd.Timedelta(10, "D")).all()
 
 
 def test_aggregate_periods_then_filter_by_size():
@@ -86,7 +86,7 @@ def test_aggregate_periods_then_filter_by_size():
 def test_timestamps_normalized_to_utc():
     data = _data(5)
     data["ds"] = data.ds.dt.tz_localize("Asia/Tokyo")
-    data["available_at"] = data.ds + pd.Timedelta(hours=1)
+    data["available_at"] = data.ds + pd.Timedelta(1, "h")
     ready = prepare_history(data)
     assert ready.data.ds.iloc[0] == pd.Timestamp("2024-12-31 15:00")
     assert ready.data.available_at.iloc[0] == pd.Timestamp("2024-12-31 16:00")
@@ -142,7 +142,7 @@ def test_no_silent_selection_or_duplicates():
         prepare_history(pd.concat([data, data.iloc[:1]]))
     with pytest.raises(ValueError):
         prepare_history(
-            data.assign(available_at=data.ds - pd.Timedelta(days=1))
+            data.assign(available_at=data.ds - pd.Timedelta(1, "D"))
         )
 
 

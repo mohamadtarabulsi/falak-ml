@@ -10,7 +10,7 @@ from falak_ml.forecast import Components
 
 def _paths():
     dates = pd.date_range("1969-12-29", periods=4, freq="2D")
-    releases = np.column_stack([dates, dates + pd.Timedelta(hours=7)])
+    releases = np.column_stack([dates, dates + pd.Timedelta(7, "h")])
     releases[0, 1] += np.timedelta64(15, "D")
     return Components(
         np.arange(24).reshape(4, 2, 3),
@@ -115,7 +115,7 @@ def test_interpolate_across_epoch():
 def test_partial_bins_and_labels():
     data = _paths()
     result = data.resample("5D", "sum", label="right")
-    assert result.dates[0] == data.dates[0] + pd.Timedelta(days=5)
+    assert result.dates[0] == data.dates[0] + pd.Timedelta(5, "D")
     np.testing.assert_array_equal(result.to_array()[1], data.to_array()[-1])
     assert (result.available_at.iloc[-1] == result.dates[-1]).all()
 
@@ -130,7 +130,7 @@ def test_interpolate_short_result(size, freq, length):
         np.arange(size).reshape(-1, 1), dates=dates, components=["a"]
     )
     result = data.resample(freq, "interpolate")
-    expected = (result.dates - dates[0]) / pd.Timedelta(days=2)
+    expected = (result.dates - dates[0]) / pd.Timedelta(2, "D")
     assert len(result) == length
     np.testing.assert_allclose(result.to_array().ravel(), expected)
     assert result.available_at.iloc[0, 0] == dates[1] - pd.Timedelta(
@@ -169,7 +169,7 @@ def test_reject_invalid_frequency(freq):
         ("D", "linear", None, {}),
         ("D", "pad", [], {}),
         ("D", "pad", {"unexpected": None}, {}),
-        ("D", "pad", {"tolerance": "2min"}, {}),
+        ("D", "pad", {"tolerance": pd.Timedelta(2, "min")}, {}),
         ("D", "interpolate", {"kind": "future"}, {}),
         ("MS", "interpolate", None, {}),
         ("2D", "count", {"func": np.sum}, {}),

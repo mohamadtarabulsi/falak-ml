@@ -76,7 +76,7 @@ def test_equivalent_to_last_held_out_window(fitted, ids):
 def test_history_release_and_alignment(fitted):
     """Changing which IDs are present must not relax release checks."""
     current = _series("a")
-    late = current.assign(available_at=current.ds.max() + pd.Timedelta(days=1))
+    late = current.assign(available_at=current.ds.max() + pd.Timedelta(1, "D"))
     with pytest.raises(ValueError, match="available_at"):
         fitted.predict_panel(late)
     with pytest.raises(ValueError, match="precede"):

@@ -20,7 +20,7 @@ table = pd.DataFrame(
         "ds": days,
         "y": sales,
         "promo": promo,
-        "known_at": days - pd.Timedelta(days=14),
+        "known_at": days - pd.Timedelta(14, "D"),
     }
 )
 history = table[:193]

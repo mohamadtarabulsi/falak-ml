@@ -3,7 +3,7 @@
 
 import pandas as pd
 
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 
 RECENCY = "days since last purchase"
 FIRST = "days since first purchase"

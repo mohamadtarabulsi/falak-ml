@@ -99,7 +99,7 @@ def test_multiseries_order():
 
 def test_delayed_targets_advance_uncertainty():
     data = _data([1, 3, 5, 7, 100, 101, 102])
-    data["available_at"] = data.ds + pd.Timedelta(days=1)
+    data["available_at"] = data.ds + pd.Timedelta(1, "D")
     models = {
         "base": baseline_quantiles(),
         "week": baseline_quantiles("seasonal_average", period=2),

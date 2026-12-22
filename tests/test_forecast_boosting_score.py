@@ -87,7 +87,7 @@ def test_equal_misses_break_ties_by_value_then_earliest_round():
 def test_proportional_direction_cost_with_delays_and_joint_weights(engine):
     data = _series()
     data["weight"] = np.arange(len(data)) % 5 + 1
-    data["available_at"] = data["ds"] + pd.Timedelta(days=2)
+    data["available_at"] = data["ds"] + pd.Timedelta(2, "D")
     run = _run(
         data,
         engine,
@@ -99,7 +99,7 @@ def test_proportional_direction_cost_with_delays_and_joint_weights(engine):
     rows = run.validation_predictions
     assert rows["horizon"].tolist() == [2, 3, 4] * 3
     assert run.predict()["horizon"].tolist() == [1, 2, 3, 4]
-    ref = rows["origin"] - pd.Timedelta(days=3)
+    ref = rows["origin"] - pd.Timedelta(3, "D")
     np.testing.assert_allclose(
         rows["reference"], data.set_index("ds").loc[ref, "y"]
     )

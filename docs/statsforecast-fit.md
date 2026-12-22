@@ -19,7 +19,7 @@ from statsforecast.models import AutoETS
 from falak_ml import forecast
 
 sales = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
-train = sales[sales.ds < sales.ds.max() - pd.Timedelta(days=13)]
+train = sales[sales.ds < sales.ds.max() - pd.Timedelta(13, "D")]
 model = forecast.fit_statsforecast(
     train,
     AutoETS(season_length=7, model="AAA"),

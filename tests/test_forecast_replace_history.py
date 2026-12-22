@@ -24,7 +24,7 @@ def _sales(start=0, stop=30):
                     "size": 3 + i,
                     "region": key,
                     "event": period % 3,
-                    "known_at": dates - pd.Timedelta(days=5),
+                    "known_at": dates - pd.Timedelta(5, "D"),
                 }
             )
         )
@@ -125,7 +125,9 @@ def test_changed_calendar_and_subset():
     fitted = forecast.fit_regression(data, freq="2D").subset(["west"])
     rows = data.query("unique_id == 'west'")
     with pytest.raises(ValueError, match="calendar"):
-        fitted.replace_history(rows.assign(ds=rows["ds"] + pd.Timedelta("1D")))
+        fitted.replace_history(
+            rows.assign(ds=rows["ds"] + pd.Timedelta(1, "D"))
+        )
     pd.testing.assert_frame_equal(
         fitted.predict(), fitted.replace_history(rows).predict()
     )

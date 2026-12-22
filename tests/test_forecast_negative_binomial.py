@@ -161,8 +161,8 @@ def test_delayed_targets_and_observed_inputs_stay_hidden(factory):
             promo=dates.day % 3,
             visits=dates.day,
             region="east",
-            known_at=dates - pd.Timedelta(days=8),
-            available_at=dates + pd.Timedelta(days=2),
+            known_at=dates - pd.Timedelta(8, "D"),
+            available_at=dates + pd.Timedelta(2, "D"),
         )
     )
     second = first.assign(unique_id="AA", y=0, region="west")
@@ -187,7 +187,7 @@ def test_delayed_targets_and_observed_inputs_stay_hidden(factory):
 def test_exclude_late_covariates_from_fit():
     history, future = _frame([0, 0, 2, 101, 0])
     history["promo"] = 1
-    released = history.ds - pd.Timedelta(days=5)
+    released = history.ds - pd.Timedelta(5, "D")
     released.iloc[3] = history.ds.iloc[3]
     history.attrs["forecast_known_at"] = released
     model = negative_binomial_model(**_LAG)

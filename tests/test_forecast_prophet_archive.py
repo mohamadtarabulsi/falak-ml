@@ -55,7 +55,7 @@ def test_saved_calendar_preserves_event_effect(options, tmp_path):
         interval_width=0.8,
         **options,
     )
-    holidays.loc[6, "ds"] += pd.Timedelta(days=2)
+    holidays.loc[6, "ds"] += pd.Timedelta(2, "D")
     predictor = forecast.Predictor(2).fit(
         _data(), {"events": recipe}, windows=2
     )

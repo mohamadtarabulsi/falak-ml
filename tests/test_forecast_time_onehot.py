@@ -86,7 +86,7 @@ def test_iso_year_boundary_and_unseen_weeks():
 def test_local_clock_repeats_and_known_releases():
     """Both local 1 a.m. timestamps select the same column on the UTC grid."""
     data = _series("2024-11-03 04:00", freq="h")
-    data["known_at"] = data.ds - pd.Timedelta(hours=2)
+    data["known_at"] = data.ds - pd.Timedelta(2, "h")
     data["discount"] = [0, 0, 1, 1]
     result = forecast.time_features(
         data,

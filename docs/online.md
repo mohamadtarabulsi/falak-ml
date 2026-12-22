@@ -40,7 +40,7 @@ cannot inform the forecast issued at that same instant. Specify
 `available_at` in every batch to simulate delayed releases.
 
 ```python
-delayed = sales.assign(available_at=sales.ds + pd.Timedelta(days=2))
+delayed = sales.assign(available_at=sales.ds + pd.Timedelta(2, "D"))
 model = fit_online(delayed[first])
 result = model.predict(3)
 assert result.train_end.eq(pd.Timestamp("2025-01-28")).all()

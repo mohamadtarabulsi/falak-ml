@@ -58,7 +58,7 @@ def test_compare_save_update_and_refit(tmp_path, neural_first):
         restored.update(rows.iloc[-1:])
     pd.testing.assert_frame_equal(restored.predict(), predictor.predict())
     restored.update(rows.iloc[-2:])
-    assert restored.origin == predictor.origin + pd.Timedelta(days=2)
+    assert restored.origin == predictor.origin + pd.Timedelta(2, "D")
     assert restored.weights == votes
     restored.refit_full()
     direct = models["network"].fit(rows).predict(rows, horizon=2)
@@ -87,7 +87,7 @@ def test_unordered_known_features_are_restorable(tmp_path):
     )
     rows["wind"] = rows.ds.dt.dayofyear * 0.5
     rows["cost"] = rows.ds.dt.dayofweek + 1
-    rows["known_at"] = rows.ds - pd.Timedelta(days=5)
+    rows["known_at"] = rows.ds - pd.Timedelta(5, "D")
     rows["weight"] = rows.cost / 3
     rows["district"] = rows.unique_id
     rows["capacity"] = 10

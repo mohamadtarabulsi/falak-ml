@@ -145,7 +145,7 @@ def find(
         releases = pd.to_datetime(_parsed(rows, "known_at", _timestamps))
         late = ~(releases < origin)
         values = {name: column.mask(late) for name, column in values.items()}
-        stamp = origin - pd.Timedelta(seconds=1)
+        stamp = origin - pd.Timedelta(1, "s")
         values["known_at"] = releases.mask(late, stamp)
     rows = rows.assign(**values)
     needed = _needed(config, grid)[list(names)]

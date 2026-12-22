@@ -21,9 +21,9 @@ def _part(key, start, delay):
             "unique_id": key,
             "ds": dates,
             "y": steps + start * 2,
-            "available_at": dates + pd.Timedelta(days=delay),
+            "available_at": dates + pd.Timedelta(delay, "D"),
             "promo": steps % 3,
-            "known_at": dates - pd.Timedelta(days=1),
+            "known_at": dates - pd.Timedelta(1, "D"),
             "sensor": steps % 7,
             "region": ["east", "west"][start % 2],
             "weight": steps % 3,
@@ -167,7 +167,7 @@ def test_rejects_invalid_issues_delays_and_splits():
         fit_boosted_regression(data, validation_size=12, issue_at="now")
     with pytest.raises(ValueError, match="off the issue_at grid"):
         fit_boosted_regression(
-            data, validation_size=12, issue_at=_ISSUE + pd.Timedelta(hours=1)
+            data, validation_size=12, issue_at=_ISSUE + pd.Timedelta(1, "h")
         )
     with pytest.raises(ValueError, match="Every ID"):
         fit_boosted_regression(

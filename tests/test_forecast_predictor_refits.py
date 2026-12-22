@@ -18,7 +18,7 @@ def _history():
             "y": np.arange(40, dtype=float),
         }
     )
-    frame["available_at"] = frame.ds + pd.Timedelta(hours=36)
+    frame["available_at"] = frame.ds + pd.Timedelta(36, "h")
     frame.loc[38:, "available_at"] = frame.ds[38:]
     return frame
 

@@ -66,7 +66,7 @@ def _slow_filters(events, items) -> dict[str, tuple]:
     brands = {(who, table["maker"][item]) for who, item in hidden}
     bought = _pairs(events, events["action"] == "buy")
     seen = _pairs(events, events["action"] != "")
-    newest = events["time"].max() - pd.Timedelta(days=30)
+    newest = events["time"].max() - pd.Timedelta(30, "D")
     return {
         "already bought": (
             recommend.Bought(),
@@ -317,9 +317,9 @@ def test_new_items_come_from_the_item_table(shop):
             "item": [900, 901, 902],
             "brand": ["ash", "birch", "ash"],
             "out": [
-                events["time"].max() - pd.Timedelta(hours=1),
-                events["time"].max() - pd.Timedelta(days=50),
-                events["time"].max() + pd.Timedelta(days=1),
+                events["time"].max() - pd.Timedelta(1, "h"),
+                events["time"].max() - pd.Timedelta(50, "D"),
+                events["time"].max() + pd.Timedelta(1, "D"),
             ],
         }
     )

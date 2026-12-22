@@ -90,7 +90,7 @@ for site, size, region in [("A", 40, "east"), ("B", 90, "west")]:
         "y": [*status, None],
         "meter": [*meter, None],
         "staff": (days.dayofweek < 5).astype(int) + 2,
-        "known_at": days - pd.Timedelta(hours=12),
+        "known_at": days - pd.Timedelta(12, "h"),
         "capacity": size,
         "region": region,
         "weight": [*np.where(status == "busy", 2, 1), None],

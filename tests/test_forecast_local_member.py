@@ -180,7 +180,7 @@ def test_update_retains_prior_state_and_checks_all_series():
         y=[99.0, 100.0], available_at=member.origin
     )
     advanced = member.update(observations)
-    assert advanced.origin == member.origin + pd.Timedelta(days=1)
+    assert advanced.origin == member.origin + pd.Timedelta(1, "D")
     assert advanced.predict(3).prediction.tolist() == [
         14,
         15,

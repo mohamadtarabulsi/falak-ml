@@ -20,7 +20,7 @@ def _frame():
         dict(
             unique_id="a",
             ds=_DATES,
-            available_at=_DATES + pd.Timedelta("2h"),
+            available_at=_DATES + pd.Timedelta(2, "h"),
             temperature=x,
             pressure=x % 5,
         )

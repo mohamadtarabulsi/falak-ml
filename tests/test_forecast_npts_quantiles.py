@@ -107,7 +107,7 @@ def test_delayed_origin():
     history["sale"] = [0, 1, 0, 1, 0, 1]
     future["sale"] = [1, 1, 1]
     data = pd.concat([history, future.assign(y=900)], ignore_index=True)
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
     data["known_at"] = data.ds.min()
     exact = kernel_npts_quantiles(calendar=None, kernel="uniform", window=3)
 

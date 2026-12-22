@@ -146,7 +146,7 @@ def _calendar(frame: pd.DataFrame, time: str) -> tuple[pd.Series, float]:
     dates = pd.to_datetime(frame[time])
     if dates.dt.tz is not None:
         dates = dates.dt.tz_localize(None)
-    steps = dates.sort_values().diff().dropna() / pd.Timedelta(days=1)
+    steps = dates.sort_values().diff().dropna() / pd.Timedelta(1, "D")
     if steps.min() <= 0:
         raise ValueError(
             "Expected one row per period. Add up rows with the same date."

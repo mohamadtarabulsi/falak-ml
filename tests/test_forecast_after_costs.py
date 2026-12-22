@@ -183,7 +183,7 @@ def test_scores_a_backtest():
         ({"bars": _bars(name="BBB")}, "No bars for 'AAA'"),
         ({"bars": _bars().iloc[:, :2]}, "Expected bars with"),
         ({"bars": _bars(days=_DAYS.tz_localize("UTC"))}, "time zone"),
-        ({"bars": _bars(days=_DAYS - pd.Timedelta(days=9))}, "No bar on or"),
+        ({"bars": _bars(days=_DAYS - pd.Timedelta(9, "D"))}, "No bar on or"),
         ({"forecasts": _calls().drop(columns="reference")}, "with columns"),
         ({"forecasts": _calls().iloc[:0]}, "point forecasts"),
         ({"forecasts": pd.concat([_calls()] * 2)}, "one forecast per"),

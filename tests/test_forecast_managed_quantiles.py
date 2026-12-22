@@ -122,12 +122,12 @@ def _delayed(data):
 def test_signed_residuals_before_release():
     """Reconstruct each interval from earlier origins and delayed releases."""
     data = _data().query("unique_id == 'east'").reset_index(drop=True)
-    data["available_at"] = data.ds + pd.Timedelta(days=1)
+    data["available_at"] = data.ds + pd.Timedelta(1, "D")
     result = _delayed(data)
     assert set(result.validation.horizon) == {1, 3}
     issued = pd.concat([result.validation, result.future])
     values = data.set_index("ds").y
-    day = pd.Timedelta(days=1)
+    day = pd.Timedelta(1, "D")
     for row in issued.itertuples():
         # The most recent reported value is two days before each origin.
         # The latest historical forecast started three days before live.
@@ -153,7 +153,7 @@ def test_partial_failure_and_refresh(tmp_path):
     """A live failure excludes even the successfully predicted history."""
     data = _data()
     train = data.iloc[:-4]
-    cutoff = train.ds.max() + pd.Timedelta(days=1)
+    cutoff = train.ds.max() + pd.Timedelta(1, "D")
 
     def fails_late(history, future, *, freq):
         if future.ds.min() == cutoff:

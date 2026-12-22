@@ -20,7 +20,8 @@ def _versions(seed: int, ids: str) -> pd.DataFrame:
                 "ds": pd.Timestamp("2023-12-20")
                 + pd.to_timedelta(periods, "D"),
                 "published_at": pd.Timestamp("2023-12-14")
-                + (2 * periods + rng.integers(0, 40, 60)) * pd.Timedelta("12h"),
+                + (2 * periods + rng.integers(0, 40, 60))
+                * pd.Timedelta(12, "h"),
                 "sales": rng.normal(size=60),
                 "costs": np.where(rng.random(60) < 0.3, np.nan, rng.random(60)),
             }
@@ -97,11 +98,13 @@ def test_a_planted_revision_does_not_help() -> None:
     first = pd.DataFrame(
         {
             "ds": dates,
-            "published_at": dates - pd.Timedelta("1D"),
+            "published_at": dates - pd.Timedelta(1, "D"),
             "signal": rng.normal(size=160),
         }
     )
-    final = first.assign(published_at=dates + pd.Timedelta("9D"), signal=target)
+    final = first.assign(
+        published_at=dates + pd.Timedelta(9, "D"), signal=target
+    )
     data = pd.DataFrame({"unique_id": "x", "ds": dates, "y": target})
     models = {"ridge": forecast.regression(lags=[1])}
 

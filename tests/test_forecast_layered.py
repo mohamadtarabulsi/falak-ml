@@ -164,8 +164,8 @@ def test_apply_guards_and_transfer(forecasts):
         result.apply(previous)
     shared = layered_quantiles(past, future, first_by=())
     tomorrow = different.copy()
-    tomorrow["origin"] += pd.Timedelta(days=1)
-    tomorrow["ds"] += pd.Timedelta(days=1)
+    tomorrow["origin"] += pd.Timedelta(1, "D")
+    tomorrow["ds"] += pd.Timedelta(1, "D")
     assert set(shared.apply(tomorrow).unique_id) == {"north", "west"}
 
 

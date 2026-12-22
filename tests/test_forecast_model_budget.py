@@ -68,7 +68,7 @@ def test_saved_predictor_keeps_the_limit(tmp_path):
     again = forecast.Predictor.load(tmp_path / "model")
     pd.testing.assert_frame_equal(again.predict(), fitted.predict())
     later = data.groupby("unique_id").tail(3)
-    later = later.assign(ds=later["ds"] + pd.Timedelta(days=3))
+    later = later.assign(ds=later["ds"] + pd.Timedelta(3, "D"))
     changed = [p.update(later, refit=True).predict() for p in (fitted, again)]
     pd.testing.assert_frame_equal(*changed)
 
@@ -108,9 +108,9 @@ def test_similar_series_share_calls_without_changing_forecasts(
 
 def test_late_values_keep_a_series_apart():
     data = _panel((40, 40, 40))
-    late = data["ds"] + pd.Timedelta("23h")
+    late = data["ds"] + pd.Timedelta(23, "h")
     slow = (data["unique_id"] == "s1") & (data["ds"] == data["ds"].max())
-    data["available_at"] = late.where(~slow, late + pd.Timedelta("3D"))
+    data["available_at"] = late.where(~slow, late + pd.Timedelta(3, "D"))
     frame, _ = _ragged.checked_history(data, "D", (), (), (), ())
     requests = frame[frame["n_train"] == 30]
     assert _alike.groups(frame, requests) == [["s0", "s2"], ["s1"]]

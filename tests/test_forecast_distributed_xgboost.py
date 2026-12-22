@@ -137,7 +137,7 @@ def test_weighted_local(client, tmp_path):
     with pytest.raises(ValueError, match="engine"):
         loaded.resume(data, dataclasses.replace(config, estimator=None))
     arrivals = data.groupby("unique_id").tail(1).copy()
-    arrivals["ds"] += pd.Timedelta(days=1)
+    arrivals["ds"] += pd.Timedelta(1, "D")
     arrivals["y"] = [1.0, 5.0, 0.0, 3.0]
     updated = loaded.update(arrivals.drop(columns="weight")).predict()
     np.testing.assert_allclose(
@@ -190,7 +190,7 @@ def test_worker_data_and_cv(client):
 def test_delayed_labels(client):
     """Checks the regular callable and fold fitting use the same information."""
     data = _data()
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
     models = {"tree": _config(client)}
     options = {"horizon": 2, "windows": 1, "step": 1}
     expected = backtest(data, models, **options)
@@ -267,7 +267,7 @@ def test_sparse_residuals(client, tmp_path):
     """Restores a checkpoint, adds released residuals and restarts offline."""
     data = _data()
     data["available_at"] = data.ds
-    data.loc[data.ds.dt.day.eq(17), "available_at"] += pd.Timedelta(days=2)
+    data.loc[data.ds.dt.day.eq(17), "available_at"] += pd.Timedelta(2, "D")
     history = data.ds.dt.day.le(16)
     config = dataclasses.replace(_config(client), strategy="direct")
     fitted = fit_distributed(

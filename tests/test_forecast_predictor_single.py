@@ -126,7 +126,7 @@ def test_staggered_forecasts_use_their_own_issue_dates(tmp_path):
     starts = fitted.predict().groupby("unique_id").ds.min()
     assert (
         starts.to_dict()
-        == (data.groupby("unique_id").ds.max() + pd.Timedelta(days=1)).to_dict()
+        == (data.groupby("unique_id").ds.max() + pd.Timedelta(1, "D")).to_dict()
     )
     path = tmp_path / "staggered.zip"
     fitted.save(path)

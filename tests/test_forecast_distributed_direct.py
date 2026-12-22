@@ -96,7 +96,7 @@ def test_worker_rows_match_release_aware_local_design(client):
     data.loc[10, "available_at"] = data.ds.iloc[12]
     data["promo"] = data.index % 3
     data["weight"] = data.index % 5
-    data["known_at"] = data.ds - pd.Timedelta(days=3)
+    data["known_at"] = data.ds - pd.Timedelta(3, "D")
     data.loc[20, "known_at"] = data.ds.iloc[19]
     args = dict(horizon=(1, 3), sample_weight="weight", known=["promo"])
     local = preprocess_regression(data, regression(**_features()), **args)
@@ -162,7 +162,7 @@ def test_sparse_differences_restore_intermediate_levels(client, tmp_path):
 @pytest.mark.parametrize("engine", ["lgb", "xgb"])
 def test_delayed_cv_matches_worker_folds(client, engine):
     data = _data()
-    data["available_at"] = data.ds + pd.Timedelta(days=1)
+    data["available_at"] = data.ds + pd.Timedelta(1, "D")
     model = _model(client, engine)
     args = dict(horizon=(1, 3), windows=2, refit=False, level=None)
     expected = distributed_backtest(data, {"direct": model}, **args)
@@ -206,7 +206,7 @@ def test_invalid_or_unavailable_leads(client):
 
 def test_sparse_worker_covariates_and_updates(client):
     data = _data()
-    day = pd.Timedelta(days=1)
+    day = pd.Timedelta(1, "D")
     data["promo"] = data.index % 3
     data["known_at"] = data.ds - 3 * day
     model = fit_distributed_frame(

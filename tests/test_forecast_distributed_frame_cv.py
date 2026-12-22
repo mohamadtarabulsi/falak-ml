@@ -86,7 +86,7 @@ def _data():
         [[1, 2, 11], dates], names=["unique_id", "ds"]
     ).to_frame(index=False)
     frame["promo"] = np.random.default_rng(3).integers(0, 2, len(frame))
-    frame["known_at"] = dates[0] - pd.Timedelta(days=1)
+    frame["known_at"] = dates[0] - pd.Timedelta(1, "D")
     frame["available_at"] = frame["ds"]
     frame.loc[46, "available_at"] = dates[48]
     frame["y"] = 10.0 * frame["promo"]
@@ -267,7 +267,7 @@ def test_worker_ranking_needs_released_labels(client):
     """An empty validation score is never interpreted as zero loss."""
     data = _data()
     data.loc[
-        data["ds"] == data["ds"].max() - pd.Timedelta(days=1), "available_at"
+        data["ds"] == data["ds"].max() - pd.Timedelta(1, "D"), "available_at"
     ] = data["ds"].max()
     options = {
         "data": _table(data),

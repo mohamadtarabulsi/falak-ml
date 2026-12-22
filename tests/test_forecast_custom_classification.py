@@ -87,7 +87,7 @@ def _panel():
     data["available_at"] = data.ds + pd.to_timedelta(n // 90 + 1, "D")
     data["meter"] = np.cos(n)
     data["tariff"] = n % 5
-    data["known_at"] = data.ds - pd.Timedelta(days=5)
+    data["known_at"] = data.ds - pd.Timedelta(5, "D")
     data["branch"] = np.where(n < 90, "large", "small")
     data["weight"] = n % 4
     return data.sample(frac=1, random_state=13)

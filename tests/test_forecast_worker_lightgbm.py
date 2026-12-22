@@ -81,7 +81,7 @@ def _shards():
                     + pd.to_timedelta((day.day == 18).astype(int), unit="D"),
                     "promo": promo,
                     "known_at": day.where(
-                        day.day == 23, day - pd.Timedelta(days=7)
+                        day.day == 23, day - pd.Timedelta(7, "D")
                     ),
                     "size": i + 3,
                     "weight": i + day.day % 3,

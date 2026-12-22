@@ -138,7 +138,7 @@ def test_delayed_values_do_not_affect_forecasts() -> None:
     backend = pytest.importorskip("statsmodels.tsa.statespace.sarimax")
     history, _ = _frames(integrate=True)
     data = history.iloc[:110].drop(columns="x")
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
     point = ss.sarimax(order=(0, 1, 0), trend="n")
     models = {"walk": ss.state_space_quantiles(point)}
     rows = forecast.probabilistic(data, models, horizon=2)

@@ -24,7 +24,7 @@ def _stores():
             "prediction": [4.0] * 8,
         }
     )
-    base["available_at"] = base.ds + pd.Timedelta(hours=3)
+    base["available_at"] = base.ds + pd.Timedelta(3, "h")
     other = base.assign(model="other", prediction=[3.0, 2.0, 6.0, 7.0] * 2)
     return base, other.iloc[::-1]
 
@@ -209,7 +209,7 @@ def test_alignment_and_leakage_checks_precede_callbacks():
     with pytest.raises(ValueError, match="Duplicate"):
         _score(pd.concat([base, base]))
     with pytest.raises(ValueError, match="aligned"):
-        base.loc[1, "ds"] += pd.Timedelta(hours=1)
+        base.loc[1, "ds"] += pd.Timedelta(1, "h")
         _score(base, aggregate=("unique_id",))
 
 

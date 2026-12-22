@@ -99,7 +99,7 @@ class _Local:
 
 def test_strict_release_gap_is_forecast_then_trimmed():
     rows = _data()
-    rows["available_at"] = rows.ds + pd.Timedelta(days=2)
+    rows["available_at"] = rows.ds + pd.Timedelta(2, "D")
     fitted = fit_statsforecast(rows, _Local())
     for _ in range(2):
         actual = fitted.predict(rows, horizon=2)

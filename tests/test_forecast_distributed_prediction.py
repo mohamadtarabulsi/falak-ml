@@ -44,7 +44,7 @@ def _rows(key, periods, size):
             "ds": ds,
             "size": size,
             "available_at": ds,
-            "known_at": ds - pd.Timedelta(days=5),
+            "known_at": ds - pd.Timedelta(5, "D"),
             "promo": t % 3,
             "y": size * (5 + t + np.sin(t)),
         }

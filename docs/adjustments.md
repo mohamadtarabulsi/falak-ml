@@ -17,7 +17,7 @@ from falak_ml import forecast
 folder = TemporaryDirectory()
 log = forecast.AdjustmentLog(Path(folder.name) / "changes.db", limit=0.5)
 
-tomorrow = pd.Timestamp.now().normalize() + pd.Timedelta(days=1)
+tomorrow = pd.Timestamp.now().normalize() + pd.Timedelta(1, "D")
 predictions = pd.DataFrame(
     {"unique_id": ["north", "south"], "ds": tomorrow, "prediction": [100, 80]}
 )

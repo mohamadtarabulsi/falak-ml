@@ -13,7 +13,7 @@ from falak_ml.forecast.predictor_replay import (
 
 pytest.importorskip("sklearn")
 
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 
 
 def _split():
@@ -272,7 +272,7 @@ def test_single_member_and_hourly_continuation_in_another_time_zone():
     )
     pd.testing.assert_series_equal(
         forecast_rows.available_at,
-        forecast_rows.ds + pd.Timedelta(hours=1, nanoseconds=-1),
+        forecast_rows.ds + pd.Timedelta(1, "h") - pd.Timedelta(1, "ns"),
         check_names=False,
     )
     report = predictor_leaderboard(model, observed, models=["linear"])

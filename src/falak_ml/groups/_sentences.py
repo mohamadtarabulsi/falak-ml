@@ -50,7 +50,8 @@ def _plain(value: float) -> str:
 
 def _day(value: float) -> str:
     """Writes a number of days since 2000 as a date."""
-    return f"{_EPOCH + pd.Timedelta(days=value):%Y-%m-%d}"
+    day = _EPOCH + pd.Timedelta(value, "D")
+    return f"{day:%Y-%m-%d}"
 
 
 def _cycle(name: str, high: bool) -> str:

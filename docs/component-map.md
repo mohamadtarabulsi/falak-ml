@@ -17,7 +17,7 @@ readings = Components(
     [1400, 1100, 1.25, 1.5],
     dates=dates,
     components=["meter"],
-    available_at=dates.to_numpy()[:, None] + pd.Timedelta(hours=8),
+    available_at=dates.to_numpy()[:, None] + pd.Timedelta(8, "h"),
 )
 change = pd.Timestamp("2025-01-03")
 kwh = readings.map(

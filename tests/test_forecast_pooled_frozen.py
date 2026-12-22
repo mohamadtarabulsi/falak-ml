@@ -63,7 +63,7 @@ def test_fitted_contract(rows):
 
 def test_known_release(rows):
     """Requires future features to be available strictly before prediction."""
-    source = rows.assign(promo=1, known_at=rows.ds - pd.Timedelta(days=4))
+    source = rows.assign(promo=1, known_at=rows.ds - pd.Timedelta(4, "D"))
     model = forecast.regression(linear_model.Ridge())
     fitted = forecast.fit_regression(source.iloc[:-1], model, known=("promo",))
     source.loc[23, "y"] = np.nan

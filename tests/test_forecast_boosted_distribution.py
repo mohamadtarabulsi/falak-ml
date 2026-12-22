@@ -72,7 +72,7 @@ def test_complete_targets_and_known_timestamps():
     np.testing.assert_equal(stacked.query, [[7, 18, 1], [7, 19, 2]])
 
     history.attrs["forecast_releases"] = tuple(
-        date + pd.Timedelta(days=1) for date in dates
+        date + pd.Timedelta(1, "D") for date in dates
     )
     with pytest.raises(ValueError, match="complete"):
         _design(history, future)
@@ -236,8 +236,8 @@ def test_native_delayed_origin_ignores_unreleased_outcomes(engine, joint):
     """A bridge row and all holdout targets cannot influence prediction."""
     pytest.importorskip(engine)
     frame = _data(50)
-    frame["available_at"] = frame.ds + pd.Timedelta(days=1)
-    frame["known_at"] = frame.ds - pd.Timedelta(days=6)
+    frame["available_at"] = frame.ds + pd.Timedelta(1, "D")
+    frame["known_at"] = frame.ds - pd.Timedelta(6, "D")
     frame["stock"] = frame.y * 2
     frame["region"] = "central"
     run = backtest if joint else probabilistic

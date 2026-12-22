@@ -28,9 +28,9 @@ def _historical(actuals=(5, 8, 11, 4)):
     """Both trajectories total eight, with opposite days of occurrence."""
     data = []
     for index, actual in enumerate(actuals):
-        origin = pd.Timestamp("2024-01-01") + pd.Timedelta(days=index * 2)
+        origin = pd.Timestamp("2024-01-01") + pd.Timedelta(index * 2, "D")
         for lead in range(2):
-            date = origin + pd.Timedelta(days=lead)
+            date = origin + pd.Timedelta(lead, "D")
             for sample in range(2):
                 data.append(
                     {
@@ -43,7 +43,7 @@ def _historical(actuals=(5, 8, 11, 4)):
                         "prediction": 8 if lead == sample else 0,
                         "actual": actual if lead == 1 else 0,
                         "available_at": date,
-                        "train_end": origin - pd.Timedelta(days=1),
+                        "train_end": origin - pd.Timedelta(1, "D"),
                         "reference": 3,
                     }
                 )
@@ -91,7 +91,7 @@ def test_iid_sizes_and_stream_independence():
 
 def test_forecast_simulates_hidden_gap_without_unreleased_sales():
     sales = _sales([1, 0, 0] * 12)
-    sales["available_at"] = sales.ds + pd.Timedelta(days=2)
+    sales["available_at"] = sales.ds + pd.Timedelta(2, "D")
     models = {"renewal": intermittent_samples(num_samples=9, shrinkage=0)}
     raw = probabilistic(sales, models, horizon=3, windows=1)
     assert raw.bridge.eq(2).all()
@@ -233,8 +233,8 @@ def test_invalid_grids():
                 [
                     raw,
                     other.assign(
-                        ds=other.ds + pd.Timedelta(hours=1),
-                        available_at=other.available_at + pd.Timedelta(hours=1),
+                        ds=other.ds + pd.Timedelta(1, "h"),
+                        available_at=other.available_at + pd.Timedelta(1, "h"),
                     ),
                 ]
             )

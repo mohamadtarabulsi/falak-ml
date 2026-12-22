@@ -16,7 +16,7 @@ def _samples(draws=(1, 3), actual=3):
         dict(
             ds=day,
             origin=day,
-            available_at=day + pd.Timedelta(hours=2),
+            available_at=day + pd.Timedelta(2, "h"),
             model="samples",
             unique_id="item",
             horizon=1,
@@ -62,7 +62,7 @@ def test_score_sample_per_model():
         scoring.sample_nll(inputs.assign(actual=[3, 3, 1, 1, 1]))
     changed = inputs.copy()
     changed.loc[changed.model == "another", "available_at"] += pd.Timedelta(
-        "1h"
+        1, "h"
     )
     with pytest.raises(ValueError, match="Conflicting release"):
         scoring.sample_nll(changed)

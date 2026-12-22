@@ -76,7 +76,7 @@ def test_publication_cutoff():
         {
             "ds": dates,
             "y": _example(),
-            "available_at": dates + pd.Timedelta("2D"),
+            "available_at": dates + pd.Timedelta(2, "D"),
         }
     )
     origin = dates[-10]

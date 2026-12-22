@@ -35,7 +35,7 @@ def observations(store, first, size):
             "unique_id": store,
             "ds": days,
             "y": 8.0 + days.day + days.dayofweek,
-            "available_at": days + pd.Timedelta(hours=5),
+            "available_at": days + pd.Timedelta(5, "h"),
         }
     )
 

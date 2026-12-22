@@ -79,7 +79,7 @@ def test_delay_quantiles():
     history, future = _data()
     full = pd.concat([history, future.assign(y=1e6)])
     full = full[full.unique_id == "a"].drop(columns="promo")
-    full["available_at"] = full.ds + pd.Timedelta(days=2)
+    full["available_at"] = full.ds + pd.Timedelta(2, "D")
     model = classical.prophet_samples(num_samples=10, seed=41)
     raw = forecast.probabilistic(full, {"p": model}, horizon=1, windows=1)
     reduced = classical.prophet_samples(

@@ -33,7 +33,7 @@ for i, store in enumerate(("central", "west")):
             "y": 12 + 0.4 * visits + 5 * promo + days / 8,
             "visits": visits,
             "promo": promo,
-            "known_at": dates - pd.Timedelta(days=7),
+            "known_at": dates - pd.Timedelta(7, "D"),
             "area": 120 + 40 * i,
             "format": ("urban", "suburban")[i],
             "weight": np.where(days < 30, 0.5, 1.0),

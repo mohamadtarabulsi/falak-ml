@@ -13,7 +13,7 @@ from falak_ml.forecast.distributed import (
 )
 from falak_ml.forecast.pooled import distributed_model
 
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 
 
 @pytest.fixture(name="client", scope="module")

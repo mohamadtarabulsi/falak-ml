@@ -33,7 +33,7 @@ def _panel(seed: int = 0) -> pd.DataFrame:
                     "y": sales + rng.normal(0, 1, size),
                     "price": price,
                     "promo": promo,
-                    "known_at": dates - pd.Timedelta(days=60),
+                    "known_at": dates - pd.Timedelta(60, "D"),
                 }
             )
         )

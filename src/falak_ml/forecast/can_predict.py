@@ -251,7 +251,7 @@ def _inputs(clean: CleanData, known) -> pd.DataFrame:
             ) from error
     if known and "known_at" not in rows:
         whole = pd.api.types.is_integer_dtype(rows["ds"])
-        early = 1 if whole else pd.Timedelta(days=1)
+        early = 1 if whole else pd.Timedelta(1, "D")
         rows["known_at"] = rows["ds"].min() - early
     return rows[["unique_id", "ds", "y", *known, *["known_at"][: len(known)]]]
 

@@ -111,13 +111,13 @@ def test_patience_stops_together_and_retrains_at_best(engine):
 def test_delays_for_selection_and_final_forecast():
     pytest.importorskip("lightgbm")
     data = _data()
-    data["available_at"] = data["ds"] + pd.Timedelta(days=2)
+    data["available_at"] = data["ds"] + pd.Timedelta(2, "D")
     options = dict(windows=2, horizon=3, model=_model(), rounds=3)
     run = fit_boosted_cv(data, **options)
     assert (run.folds["bridge"] == 2).all()
     assert (
         (run.folds["origin"] - run.folds["train_end"])
-        .eq(pd.Timedelta(days=3))
+        .eq(pd.Timedelta(3, "D"))
         .all()
     )
     scored = run.validation_predictions
@@ -190,9 +190,9 @@ def test_weighted_panel_in_original_units(engine, strategy):
 def test_known_values_checked_at_issue_including_bridge():
     pytest.importorskip("lightgbm")
     data = _data()
-    data["available_at"] = data["ds"] + pd.Timedelta(days=2)
+    data["available_at"] = data["ds"] + pd.Timedelta(2, "D")
     data["promo"] = np.arange(len(data)) % 4
-    data["known_at"] = data["ds"] - pd.Timedelta(days=7)
+    data["known_at"] = data["ds"] - pd.Timedelta(7, "D")
     options = dict(windows=2, horizon=2, known=["promo"], rounds=2)
     run = fit_boosted_cv(data, **options)
     with pytest.raises(ValueError, match="future"):
@@ -201,7 +201,7 @@ def test_known_values_checked_at_issue_including_bridge():
         {
             "ds": pd.date_range(data["ds"][98], periods=4),
             "promo": [0, 1, 0, 1],
-            "known_at": run.origin - pd.Timedelta(hours=1),
+            "known_at": run.origin - pd.Timedelta(1, "h"),
         }
     )
     assert len(run.predict(future=future)) == 2

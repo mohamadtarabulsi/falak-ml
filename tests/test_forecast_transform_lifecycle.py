@@ -232,4 +232,4 @@ def test_transfer_rejects_unreleased_inputs_before_differencing():
     with pytest.raises(ValueError, match="new series"):
         source.transfer(_history().query("unique_id == 2"))
     with pytest.raises(ValueError, match="precede"):
-        source.transfer(target.assign(ds=target.ds - pd.Timedelta(days=1)))
+        source.transfer(target.assign(ds=target.ds - pd.Timedelta(1, "D")))

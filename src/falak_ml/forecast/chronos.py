@@ -88,7 +88,7 @@ def _observed(history: pd.DataFrame, targets: np.ndarray) -> np.ndarray:
 
 def _daily(freq: str) -> bool:
     """Returns whether each step spans a day or longer."""
-    return _frequencies.spacing(freq) >= pd.Timedelta(days=1)
+    return _frequencies.spacing(freq) >= pd.Timedelta(1, "D")
 
 
 def _passes(cross_learning: bool | str, series: int) -> tuple[bool, ...]:

@@ -41,7 +41,7 @@ with TemporaryDirectory() as directory:
     restored = forecast.SeriesEncoder.load(path)
 
 tomorrow = history.groupby("unique_id").tail(1).drop(columns="y")
-tomorrow["ds"] += pd.Timedelta(days=1)
+tomorrow["ds"] += pd.Timedelta(1, "D")
 encoded = pd.concat(
     [restored.transform(history), restored.future(tomorrow)],
     ignore_index=True,

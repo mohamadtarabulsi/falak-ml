@@ -20,7 +20,7 @@ def _series(values, **kwargs):
 def test_late_operand_changes_panel_window():
     """The January 1 net amount only enters training after January 4."""
     gross = _series([12, 20, 32, 40, 50], available_at=_DATES)
-    costs = _series([2, 5, 3, 8, 6], available_at=_DATES + pd.Timedelta(days=3))
+    costs = _series([2, 5, 3, 8, 6], available_at=_DATES + pd.Timedelta(3, "D"))
     panel = (gross - costs).to_panel()
     with pytest.raises(ValueError, match="history"):
         panel.window(_DATES[3], 1)

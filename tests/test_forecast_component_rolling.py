@@ -81,7 +81,7 @@ def test_rolling_releases_limit_window_and_expire():
     assert past["y"].tolist() == [0.5, 1.5]
     assert future["ds"].tolist() == list(dates[3:])
     assert "y" not in future
-    past, _ = panel.window(dates[7] + pd.Timedelta(days=1), 1)
+    past, _ = panel.window(dates[7] + pd.Timedelta(1, "D"), 1)
     assert past["y"].tolist() == [i + 0.5 for i in range(7)]
 
 

@@ -34,7 +34,7 @@ def _panel(series=4, days=140, levels=4.0, seed=3):
                     "temp": temp,
                     "wind": rng.gamma(2, 1 + index, size=days),
                     "y": 50 + 10 * index + 3 * temp + rng.normal(size=days),
-                    "known_at": dates - pd.Timedelta(days=30),
+                    "known_at": dates - pd.Timedelta(30, "D"),
                 }
             )
         )
@@ -119,7 +119,7 @@ def test_backtest_uses_levels_known_at_each_origin():
     rows = forecast.backtest_staggered(frame, recipe, windows=3, **options)
     for origin, issued in rows.groupby("origin"):
         train = frame[frame["ds"] < origin]
-        ends = origin + pd.Timedelta(days=7)
+        ends = origin + pd.Timedelta(7, "D")
         future = frame[frame["ds"].between(origin, ends, inclusive="left")]
         fitted = forecast.fit_regression(train, recipe, **options)
         expected = fitted.predict(future=future.drop(columns="y"))
@@ -130,7 +130,7 @@ def test_backtest_uses_levels_known_at_each_origin():
 
 def _expected(frame, recipe, origin, known=("temp",), **options):
     """Fits on earlier rows alone and forecasts one week."""
-    ends = origin + pd.Timedelta(days=7)
+    ends = origin + pd.Timedelta(7, "D")
     future = frame[frame["ds"].between(origin, ends, inclusive="left")]
     fitted = forecast.fit_regression(
         frame[frame["ds"] < origin], recipe, horizon=7, known=known, **options
@@ -214,13 +214,13 @@ def test_rolling_fits_use_the_levels_of_their_last_refit():
 
 def test_delayed_forecasts_scale_released_rows_only(tmp_path):
     frame = _panel(days=100)
-    frame["available_at"] = frame["ds"] + pd.Timedelta(hours=20)
+    frame["available_at"] = frame["ds"] + pd.Timedelta(20, "h")
     cut = pd.Timestamp("2025-04-05")
     # The last two reports of one meter arrive late.
     late = (frame["unique_id"] == "meter-2") & (
-        frame["ds"] >= cut - pd.Timedelta(days=2)
+        frame["ds"] >= cut - pd.Timedelta(2, "D")
     )
-    frame.loc[late, "available_at"] += pd.Timedelta(days=30)
+    frame.loc[late, "available_at"] += pd.Timedelta(30, "D")
     recipe = forecast.regression(
         strategy="direct", scale_inputs=["temp"], **_LAGS
     )
@@ -235,7 +235,7 @@ def test_delayed_forecasts_scale_released_rows_only(tmp_path):
     loaded = forecast.DelayedPredictor.load(path)
     pd.testing.assert_frame_equal(loaded.predict(future=inputs), issued)
     by_hand = forecast.backtest_staggered(
-        frame[frame["ds"] < cut + pd.Timedelta(days=2)].assign(
+        frame[frame["ds"] < cut + pd.Timedelta(2, "D")].assign(
             available_at=lambda rows: rows["available_at"].clip(
                 lower=rows["ds"]
             )
@@ -434,7 +434,7 @@ def test_saved_models_keep_their_levels(tmp_path):
 
 
 def _later(future):
-    return future.assign(ds=future["ds"] + pd.Timedelta(days=7))
+    return future.assign(ds=future["ds"] + pd.Timedelta(7, "D"))
 
 
 def test_archives_reject_impossible_levels():
@@ -484,9 +484,9 @@ def test_predictor_survives_saving_updates_and_new_series(tmp_path):
     frame = _panel(series=5)
     current = frame["unique_id"] != "meter-4"
     train, test = _split(frame[current], 14)
-    first, second = test[test["ds"] < test["ds"].min() + pd.Timedelta("7D")], (
-        test[test["ds"] >= test["ds"].min() + pd.Timedelta("7D")]
-    )
+    first, second = test[
+        test["ds"] < test["ds"].min() + pd.Timedelta(7, "D")
+    ], (test[test["ds"] >= test["ds"].min() + pd.Timedelta(7, "D")])
     predictor = forecast.Predictor(7, known=["temp"], past=["wind"])
     predictor.fit(train, windows=2)
     names = predictor.get_model("ridge").feature_names
@@ -545,7 +545,7 @@ def test_each_lead_sees_both_copies_or_neither():
 def test_ended_series_train_with_their_own_levels():
     frame = _panel()
     ended = (frame["unique_id"] == "meter-2") & (
-        frame["ds"] >= frame["ds"].max() - pd.Timedelta(days=20)
+        frame["ds"] >= frame["ds"].max() - pd.Timedelta(20, "D")
     )
     predictor = forecast.Predictor(3, known=["temp"], keep_ended=True)
     predictor.fit(

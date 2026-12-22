@@ -41,7 +41,7 @@ def _bars(days):
     """Makes half-hour bars with a shorter session every Friday."""
     return pd.DatetimeIndex(
         [
-            day + pd.Timedelta(hours=14) + slot * pd.Timedelta(minutes=30)
+            day + pd.Timedelta(14, "h") + slot * pd.Timedelta(30, "min")
             for day in days
             for slot in range(13 if day.dayofweek < 4 else 7)
         ]
@@ -172,7 +172,7 @@ def test_explains_a_bad_calendar():
         forecast.Predictor(3, freq="B").fit(history, windows=2)
     with pytest.raises(ValueError, match="is not a session"):
         forecast.backtest(
-            history.assign(ds=history.ds - pd.Timedelta(days=1)),
+            history.assign(ds=history.ds - pd.Timedelta(1, "D")),
             {"last": forecast.seasonal(1)},
             horizon=1,
             windows=2,

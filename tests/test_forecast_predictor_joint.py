@@ -37,7 +37,7 @@ def _compare(rows, model, results):
 )
 def test_joint_lifecycle(tmp_path, recipe):
     rows = _rows()
-    last = rows.ds >= rows.ds.max() - pd.Timedelta(days=1)
+    last = rows.ds >= rows.ds.max() - pd.Timedelta(1, "D")
     train = rows.loc[~last].reset_index(drop=True)
     predictor = forecast.Predictor(2).fit(
         train,
@@ -112,8 +112,8 @@ def test_sample_paths_are_not_point_forecasts():
 
 def test_one_late_label_extends_every_series_bridge():
     rows = _rows()
-    origin = rows.ds.max() - pd.Timedelta(days=3)
-    late = (rows.unique_id == "a") & (rows.ds == origin - pd.Timedelta(days=2))
+    origin = rows.ds.max() - pd.Timedelta(3, "D")
+    late = (rows.unique_id == "a") & (rows.ds == origin - pd.Timedelta(2, "D"))
     rows["available_at"] = rows.ds.mask(late, origin)
     model = forecast.varima(order=(2, 0, 0))
 
@@ -129,10 +129,10 @@ def test_one_late_label_extends_every_series_bridge():
     changed = rows.copy()
     changed.loc[late, "y"] = 10_000.0
     np.testing.assert_allclose(result.prediction, validate(changed).prediction)
-    stop = origin - pd.Timedelta(days=2)
+    stop = origin - pd.Timedelta(2, "D")
     observed = rows.loc[rows.ds < stop, ["unique_id", "ds", "y"]]
     bridge = rows.loc[
-        (rows.ds >= stop) & (rows.ds < origin + pd.Timedelta(days=2)),
+        (rows.ds >= stop) & (rows.ds < origin + pd.Timedelta(2, "D")),
         ["unique_id", "ds"],
     ]
     direct = model(observed, bridge, freq="D")
@@ -168,7 +168,7 @@ def _staggered(known):
     """Ends the first series two dates before the remaining pair."""
     rows = _rows()
     other = rows.loc[rows.unique_id == "b"]
-    cutoff = rows.ds.max() - pd.Timedelta(days=2)
+    cutoff = rows.ds.max() - pd.Timedelta(2, "D")
     third = other.assign(unique_id="c", y=np.sin(other.y) - 1)
     frame = pd.concat(
         [rows[(rows.unique_id == "b") | (rows.ds <= cutoff)], third],
@@ -197,7 +197,7 @@ def test_staggered_joint_donors(tmp_path, known, model):
         future["known_at"] = "2024-12-01"
     result = fit.predict(future.sample(frac=1, random_state=1))
     assert len(result) == 9
-    first = rows.ds.max() - pd.Timedelta(days=1)
+    first = rows.ds.max() - pd.Timedelta(1, "D")
     direct = template.fit_single(rows[rows.ds < first], model)
     grid = direct.make_future_dataframe()
     if known:
@@ -216,7 +216,7 @@ def test_staggered_joint_donors(tmp_path, known, model):
 @pytest.mark.parametrize("late", ["inside", "outside"])
 def test_joint_donor_requires_timely_plans(late):
     rows = _staggered(True)
-    early = rows[rows.unique_id == "a"].ds.max() + pd.Timedelta(days=1)
+    early = rows[rows.unique_id == "a"].ds.max() + pd.Timedelta(1, "D")
     history = (rows.unique_id == "b") & (rows.ds == early)
     if late == "inside":
         rows.loc[history, "known_at"] = early.date().isoformat()
@@ -237,7 +237,7 @@ def test_importance_changes_only_selected_inputs(seed):
     rows = _rows()
     rows["price"] = 2.0 + np.sin(np.arange(len(rows)) * 0.27)
     rows["known_at"] = "2024-10-01"
-    early = rows.ds <= rows.ds.max() - pd.Timedelta(days=3)
+    early = rows.ds <= rows.ds.max() - pd.Timedelta(3, "D")
     train, test = rows.loc[early], rows.loc[~early]
     predictor = forecast.Predictor(3, known=["price"], metric="mae").fit_single(
         train, forecast.varima()

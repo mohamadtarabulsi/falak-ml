@@ -50,8 +50,8 @@ import pandas as pd
 from falak_ml import forecast
 
 sales = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
-test_start = sales.ds.max() - pd.Timedelta(days=6)
-validation_start = test_start - pd.Timedelta(days=14)
+test_start = sales.ds.max() - pd.Timedelta(6, "D")
+validation_start = test_start - pd.Timedelta(14, "D")
 history = sales[sales.ds < test_start]
 train = history[history.ds < validation_start]
 validation = history[history.ds >= validation_start]

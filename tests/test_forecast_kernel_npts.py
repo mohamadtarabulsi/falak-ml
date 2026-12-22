@@ -135,7 +135,7 @@ def test_delay():
     history["promo"] = history.ds.dt.day % 3
     future["promo"] = future.ds.dt.day % 3
     full = pd.concat([history, future.assign(y=5000)]).reset_index(drop=True)
-    full["available_at"] = full.ds + pd.Timedelta(days=2)
+    full["available_at"] = full.ds + pd.Timedelta(2, "D")
     full["known_at"] = full.ds.min()
     model = kernel_npts_samples(calendar=None, num_samples=30, seed=6)
     actual = forecast.probabilistic(

@@ -51,7 +51,7 @@ def _constant_head(data, likelihood, off_diagonal):
         context=4, epochs=1, likelihood=likelihood, batch_size=1024
     ).fit(data)
     history, future = prepare(data).window(
-        data.ds.max() + pd.Timedelta(days=1), 1, include_releases=True
+        data.ds.max() + pd.Timedelta(1, "D"), 1, include_releases=True
     )
     _, network = model.prepare_network(history, future, freq="D")
     for parameter in network.parameters():

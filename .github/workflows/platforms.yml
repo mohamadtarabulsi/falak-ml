@@ -112,8 +112,12 @@ jobs:
           uv venv --python 3.14 "$RUNNER_TEMP/newest"
           wheel=$(ls "$RUNNER_TEMP"/dist/*.whl)
           uv pip install --python "$RUNNER_TEMP/newest" "${wheel}[forecast,test]"
+      # pandas 2 itself makes a date without a unit when it joins tables, which
+      # NumPy 2.5 warns about. Falak ML's own lines still have to be clean.
       - name: Run half of the test files
         run: |
           git ls-files 'tests/test_*.py' 'tests/*/test_*.py' \
             | awk 'NR % 2 == ${{ matrix.part }}' > files.txt
-          xargs "$RUNNER_TEMP/newest/bin/python" -m pytest -Werror < files.txt
+          pandas="DeprecationWarning:pandas.core.internals.concat"
+          xargs "$RUNNER_TEMP/newest/bin/python" -m pytest -Werror \
+            -W "ignore:The 'generic' unit:$pandas" < files.txt

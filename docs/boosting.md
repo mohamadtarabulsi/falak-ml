@@ -30,7 +30,7 @@ sales = pd.concat(
                 "unique_id": store,
                 "ds": days,
                 "y": base + 6 * (days.dayofweek >= 5) + np.arange(120) % 3,
-                "available_at": days + pd.Timedelta(hours=18),
+                "available_at": days + pd.Timedelta(18, "h"),
                 "region": region,
                 "importance": weight,
             }
@@ -98,10 +98,10 @@ to the first forecast timestamp, even if the input file contains later rows.
 ```python
 delayed = sales.copy()
 late = delayed["unique_id"] == "b"
-delayed.loc[late, "available_at"] = delayed.loc[late, "ds"] + pd.Timedelta(days=2)
+delayed.loc[late, "available_at"] = delayed.loc[late, "ds"] + pd.Timedelta(2, "D")
 issued = fit_boosted_regression(
     delayed,
-    issue_at=days[-1] + pd.Timedelta(days=1),
+    issue_at=days[-1] + pd.Timedelta(1, "D"),
     horizon=3,
     model=model,
     validation_size=28,
@@ -146,7 +146,7 @@ def campaign(dates):
 stores = sales.assign(
     campaign=campaign(sales["ds"]),
     state=np.where(sales["y"] >= 30, "busy", "quiet"),
-    known_at=days[0] - pd.Timedelta(days=1),
+    known_at=days[0] - pd.Timedelta(1, "D"),
 )
 fit = fit_boosted_regression(
     stores,

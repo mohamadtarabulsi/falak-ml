@@ -115,7 +115,7 @@ def test_last_lead_before_filter_and_delayed_labels():
     rows = _backtest()
     first = rows.origin.min()
     second = rows.origin.max()
-    late = second + pd.Timedelta(days=4)
+    late = second + pd.Timedelta(4, "D")
     rows.loc[rows.ds == second, "available_at"] = late
     # The first origin's final label is released after the second's.
     seen = []

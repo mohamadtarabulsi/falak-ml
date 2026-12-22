@@ -96,7 +96,7 @@ def test_delayed_refit_matches_hand_schedule():
     pytest.importorskip("optuna")
     data = _data()
     data["y"] = np.arange(80, dtype=float)
-    data["available_at"] = [value + pd.Timedelta(hours=36) for value in data.ds]
+    data["available_at"] = [value + pd.Timedelta(36, "h") for value in data.ds]
     data.loc[78:, "available_at"] = data.ds[78:]
     result = tune_predictor(
         data,
@@ -169,7 +169,7 @@ def test_default_uses_feature_roles():
     data = _data()
     data["clouds"] = np.sin(data.y)
     data["plan"] = data.index % 7
-    data["known_at"] = data.ds.min() - pd.Timedelta(days=1)
+    data["known_at"] = data.ds.min() - pd.Timedelta(1, "D")
     data["weight"] = data.index + 1
     predictor = forecast.Predictor(
         2,

@@ -43,7 +43,7 @@ print(features.tail(3))
 table = sales.merge(features, validate="one_to_one").iloc[16:].copy()
 assert table[column].notna().all()
 # Each estimate was checked just before the decision at ds minus two days.
-table["known_at"] = table.ds - pd.Timedelta(days=2, nanoseconds=1)
+table["known_at"] = table.ds - pd.Timedelta(2, "D") - pd.Timedelta(1, "ns")
 for known in ([], [column]):
     result = run(
         table, {"ridge": regression()}, known=known, horizon=3, windows=5

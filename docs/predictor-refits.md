@@ -16,7 +16,7 @@ data = pd.DataFrame({
     "ds": pd.date_range("2025-01-01", periods=40),
     "y": np.arange(40, dtype=float),
 })
-data["available_at"] = data.ds + pd.Timedelta(hours=36)
+data["available_at"] = data.ds + pd.Timedelta(36, "h")
 data.loc[38:, "available_at"] = data.ds[38:]
 model = forecast.regression(
     DummyRegressor(), lags=(1,), windows=(), ewm=(), calendar=False,

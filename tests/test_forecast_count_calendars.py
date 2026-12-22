@@ -85,7 +85,7 @@ def test_covariate_release_excludes_unpublished_values(name, kind):
     data["observed"] = data.y * 2
     data["region"] = data.unique_id
     data["known_at"] = pd.Timestamp("2024-01-01")
-    row = data.ds == data.ds.min() + pd.Timedelta(days=2)
+    row = data.ds == data.ds.min() + pd.Timedelta(2, "D")
     data.loc[row, "known_at"] = data.loc[row, "ds"]
     model = getattr(forecast, name + "_" + kind)(
         lags=(1,), windows=(), calendar=False

@@ -25,7 +25,7 @@ def _panel():
         dict(
             unique_id="north",
             ds=_DATES,
-            available_at=_DATES + pd.Timedelta("2h"),
+            available_at=_DATES + pd.Timedelta(2, "h"),
             y=x,
         )
     )
@@ -86,15 +86,15 @@ def test_release_cutoff_is_exclusive():
     fit = monitor.fit_anomaly_monitor(
         frame, model=baselines.seasonal(1), **_FIT
     )
-    now = _DATES[25] + pd.Timedelta("2h")
+    now = _DATES[25] + pd.Timedelta(2, "h")
     assert fit.residuals(frame, as_of=now).empty
     assert fit.score(frame, as_of=now).is_anomaly.isna().all()
-    assert len(fit.residuals(frame, as_of=now + pd.Timedelta("1s"))) == 2
+    assert len(fit.residuals(frame, as_of=now + pd.Timedelta(1, "s"))) == 2
 
 
 def test_filter_is_masked_over_unpublished_block():
     data = _panel()
-    data.available_at += pd.Timedelta("1D")
+    data.available_at += pd.Timedelta(1, "D")
     seen = []
 
     def smooth(values):
@@ -125,7 +125,7 @@ def test_filter_is_masked_over_unpublished_block():
 def test_known_inputs_and_revisions():
     data = _panel()
     data["holiday"] = data.ds.dt.day % 2
-    data["known_at"] = _DATES[0] - pd.Timedelta("2D")
+    data["known_at"] = _DATES[0] - pd.Timedelta(2, "D")
 
     def model(history, future, **_kwargs):
         assert "y" not in future

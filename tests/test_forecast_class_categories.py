@@ -33,8 +33,8 @@ def _data():
             "y": rng.integers(0, 3, len(dates)),
             "event": rng.choice(["east", "west", "north"], len(dates)),
             "meter": rng.choice([-3, 22], len(dates)),
-            "known_at": dates - pd.Timedelta(days=4),
-            "available_at": dates + pd.Timedelta(days=1),
+            "known_at": dates - pd.Timedelta(4, "D"),
+            "available_at": dates + pd.Timedelta(1, "D"),
             "w": 1 + np.arange(len(dates)) % 3,
         }
     )
@@ -42,7 +42,7 @@ def _data():
 
 def _future(fitted):
     return fitted.make_future_dataframe().assign(
-        event=["west", "east"], known_at=fitted.origin - pd.Timedelta(days=1)
+        event=["west", "east"], known_at=fitted.origin - pd.Timedelta(1, "D")
     )
 
 
@@ -56,7 +56,7 @@ def _indicators(values):
 
 def test_class_lags_and_plans_match_independent_design():
     data = _data()
-    data.loc[::8, "known_at"] = data.ds + pd.Timedelta(days=4)
+    data.loc[::8, "known_at"] = data.ds + pd.Timedelta(4, "D")
     fitted = forecast.fit_classification(
         data, estimator=_forest(), chain=False, **_OPTIONS
     )

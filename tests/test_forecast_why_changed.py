@@ -31,7 +31,7 @@ def _panel() -> pd.DataFrame:
                     "ds": dates,
                     "y": level + 20 * promo + noise,
                     "promo": promo,
-                    "known_at": dates - pd.Timedelta(days=60),
+                    "known_at": dates - pd.Timedelta(60, "D"),
                 }
             )
         )
@@ -39,7 +39,7 @@ def _panel() -> pd.DataFrame:
 
 
 def _plan(data: pd.DataFrame, origin: pd.Timestamp) -> pd.DataFrame:
-    end = origin + pd.Timedelta(days=AHEAD)
+    end = origin + pd.Timedelta(AHEAD, "D")
     return data[data["ds"].ge(origin) & data["ds"].lt(end)].drop(columns="y")
 
 
@@ -74,7 +74,7 @@ def test_new_rows_alone_get_the_whole_change(data, old):
     found = _explain(old, _fit(data, SECOND), data)
     table = found.table
     assert table["ds"].min() == SECOND
-    assert table["ds"].max() == FIRST + pd.Timedelta(days=AHEAD - 1)
+    assert table["ds"].max() == FIRST + pd.Timedelta(AHEAD - 1, "D")
     assert set(table["unique_id"]) == {"north", "south"}
     np.testing.assert_allclose(table["new data"], table["change"], atol=1e-9)
     assert not table[["corrections", "inputs", "models"]].to_numpy().any()

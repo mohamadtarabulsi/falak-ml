@@ -31,7 +31,7 @@ sales = pd.DataFrame(
     {
         "ds": days,
         "y": 40 + 12 * (days.dayofweek >= 5) + np.arange(len(days)) % 5,
-        "available_at": days + pd.Timedelta(days=2),
+        "available_at": days + pd.Timedelta(2, "D"),
     }
 )
 training, test = sales.iloc[:-7], sales.iloc[-7:]

@@ -46,7 +46,7 @@ def _project(
     releases = rows["available_at"].to_numpy()
     mean_score = np.empty(score_vals.shape)
     counts = np.zeros(len(rows), dtype=np.int64)
-    latest = np.full_like(releases, np.datetime64("NaT"))
+    latest = np.full_like(releases, np.datetime64("NaT", "ns"))
 
     # Darts' forward slices undo the scorer's trailing window alignment.
     # Keep abstentions in the calendar instead of sliding past them.

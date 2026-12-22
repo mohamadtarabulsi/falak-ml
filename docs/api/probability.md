@@ -35,7 +35,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedBooster`](../../src/falak_ml/forecast/boosted_distribution.py#L286) | Reuses trained numeric trees with fresh lags and known covariates. |
 | [`forest_quantiles`](../../src/falak_ml/forecast/forest_distribution.py#L278) | Estimates conditional quantiles from all labels sharing terminal leaves. |
 | [`forest_samples`](../../src/falak_ml/forecast/forest_distribution.py#L312) | Simulates paths from a one-step quantile regression forest. |
-| [`gaussian_quantiles`](../../src/falak_ml/forecast/gaussian_quantiles.py#L125) | Add validation-based Gaussian quantiles to point forecasts. |
+| [`gaussian_quantiles`](../../src/falak_ml/forecast/gaussian_quantiles.py#L127) | Add validation-based Gaussian quantiles to point forecasts. |
 | [`intermittent_quantiles`](../../src/falak_ml/forecast/intermittent_intervals.py#L123) | Builds a quantile model for use with probabilistic(). |
 | [`intermittent_samples`](../../src/falak_ml/forecast/intermittent_paths.py#L96) | Creates integer demand paths for probabilistic forecasting. |
 | [`interval_diagnostics`](../../src/falak_ml/forecast/asymmetric.py#L163) | Evaluates coverage and tail-specific costs on released outcomes. |
@@ -56,8 +56,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`quantile_ensemble`](../../src/falak_ml/forecast/stack.py#L293) | Minimizes historical pinball loss with noncrossing quantile forecasts. |
 | [`quantile_regression`](../../src/falak_ml/forecast/probabilistic.py#L125) | Trains direct, stacked or recursive regressors under quantile loss. |
 | [`QuantileSelection`](../../src/falak_ml/forecast/quantile_selection.py#L28) | A refitted winner and the evidence for choosing it. |
-| [`recalibrate_quantiles`](../../src/falak_ml/forecast/recalibration.py#L126) | Corrects each model's forecast quantiles from previously released errors. |
-| [`recalibration_scores`](../../src/falak_ml/forecast/recalibration.py#L190) | Compares raw and corrected quantiles on the same eligible outcomes. |
+| [`recalibrate_quantiles`](../../src/falak_ml/forecast/recalibration.py#L128) | Corrects each model's forecast quantiles from previously released errors. |
+| [`recalibration_scores`](../../src/falak_ml/forecast/recalibration.py#L192) | Compares raw and corrected quantiles on the same eligible outcomes. |
 | [`reconcile_samples`](../../src/falak_ml/forecast/sample_hierarchy.py#L168) | Projects every draw onto additive constraints. |
 | [`replay_classification`](../../src/falak_ml/forecast/classification_calibration.py#L230) | Replays calibration at each origin and evaluates the same released rows. |
 | [`select_quantiles`](../../src/falak_ml/forecast/quantile_selection.py#L110) | Selects a recipe by quantile loss, breaking ties in input order. |

@@ -118,7 +118,7 @@ def test_release_cutoffs_are_per_id_and_batch_is_atomic():
     with pytest.raises(ValueError, match="known_at"):
         stream.predict(future=late)
     # A valid early group must roll back when the later group fails.
-    end = stream.origins["1"] + pd.Timedelta(days=1)
+    end = stream.origins["1"] + pd.Timedelta(1, "D")
     rows = pd.concat(
         [_series(2, 45, 46), _series(1, 48, 49).assign(available_at=end)]
     )

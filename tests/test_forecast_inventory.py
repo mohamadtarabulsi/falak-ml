@@ -27,7 +27,7 @@ def _windows():
 
 def _other():
     frame = _windows().iloc[:2]
-    delay = pd.Timedelta(days=8)
+    delay = pd.Timedelta(8, "D")
     return frame.assign(
         ds=frame.ds + delay,
         origin=frame.origin + delay,
@@ -109,7 +109,7 @@ def test_unreleased_window_excluded_before_reading_demand():
     )
     with pytest.raises(ValueError):
         inventory_scores(frame, as_of=boundary)
-    after = boundary + pd.Timedelta(seconds=1)
+    after = boundary + pd.Timedelta(1, "s")
     with pytest.raises(ValueError):
         inventory_scores(pending, as_of=after)
     assert inventory_scores(frame, as_of=after).cost.item() == 11
@@ -230,7 +230,7 @@ def test_unpaired_publications():
     for invalid in (
         second.iloc[:-1],
         second.assign(actual=0),
-        second.assign(available_at=second.available_at + pd.Timedelta(days=1)),
+        second.assign(available_at=second.available_at + pd.Timedelta(1, "D")),
     ):
         with pytest.raises(ValueError):
             inventory_scores(frame, invalid)

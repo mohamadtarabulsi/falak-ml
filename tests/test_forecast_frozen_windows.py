@@ -35,7 +35,7 @@ def _panel(seed, *, count=70, delays=(0,), starts=(0, 0, 0)):
                 "ds": dates,
                 "available_at": dates + late,
                 "price": price,
-                "known_at": dates - pd.Timedelta(days=9),
+                "known_at": dates - pd.Timedelta(9, "D"),
                 "visits": rng.uniform(size=count),
                 "area": 1.0 + index,
                 "kind": ["shop", "web"][index % 2],
@@ -80,7 +80,7 @@ def test_stacked_dates_match_one_date_at_a_time(
     if strategy != "recursive" and len(delays) > 1:
         # A direct model covers the longest delay only if it starts there.
         late = data["ds"] >= "2024-02-19"
-        data.loc[late, "available_at"] = data["ds"] + pd.Timedelta(days=1)
+        data.loc[late, "available_at"] = data["ds"] + pd.Timedelta(1, "D")
     run, expected = _both(
         monkeypatch,
         data,
@@ -165,7 +165,7 @@ def test_errors_name_the_first_bad_date():
         forecast.regression_backtest(data, _models("recursive"), **options)
     data = _panel(4)
     late = data["ds"] >= "2024-03-01"
-    data.loc[late, "available_at"] = data["ds"] + pd.Timedelta(days=3)
+    data.loc[late, "available_at"] = data["ds"] + pd.Timedelta(3, "D")
     with pytest.raises(ValueError, match="exceeds fitted direct") as caught:
         forecast.regression_backtest(
             data, _models("direct"), horizon=2, windows=20, step=1, refit=False

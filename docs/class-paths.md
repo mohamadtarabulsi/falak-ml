@@ -22,10 +22,10 @@ history = pd.DataFrame({
     "unique_id": "pump-1",
     "ds": dates,
     "y": np.select([meter > 1, meter < 0], ["alert", "normal"], "watch"),
-    "available_at": dates + pd.Timedelta(days=1),
+    "available_at": dates + pd.Timedelta(1, "D"),
     "meter": meter,
     "scheduled": (day % 7 == 0).astype(float),
-    "known_at": dates - pd.Timedelta(days=10),
+    "known_at": dates - pd.Timedelta(10, "D"),
 })
 fitted = fit_classification(
     history,
@@ -41,7 +41,7 @@ model = load_classification("pump.json")
 
 for schedule in ([1, 0, 0], [0, 0, 1]):
     plan = model.make_future_dataframe().assign(
-        scheduled=schedule, known_at=model.origin - pd.Timedelta(days=5)
+        scheduled=schedule, known_at=model.origin - pd.Timedelta(5, "D")
     )
     daily = model.predict_proba(future=plan)
     print(daily[["ds", "prediction", "prob_alert"]])
@@ -98,7 +98,7 @@ classifier = fit_classification(
 )
 plan = classifier.make_future_dataframe().assign(
     service=["run", "inspect", "run"],
-    known_at=classifier.origin - pd.Timedelta(days=2),
+    known_at=classifier.origin - pd.Timedelta(2, "D"),
 )
 print(classifier.predict_proba(future=plan)[["ds", "prob_alert"]])
 ```
@@ -140,7 +140,7 @@ print(rows.groupby("origin").conditional_log_loss.sum().mean())
 
 forest = fit_classification(history, **options)
 plan = forest.make_future_dataframe().assign(
-    scheduled=[1, 0, 0], known_at=forest.origin - pd.Timedelta(days=5)
+    scheduled=[1, 0, 0], known_at=forest.origin - pd.Timedelta(5, "D")
 )
 print(forest.predict_proba(future=plan))
 draws = forest.sample_paths(future=plan, seed=17, num_samples=1000)
@@ -209,7 +209,7 @@ data = pd.DataFrame({
     "ds": bikes.dteday,
     "y": np.select([bikes.cnt < 3000, bikes.cnt < 6000],
                    ["quiet", "steady"], "busy"),
-    "available_at": bikes.dteday + pd.Timedelta(days=1),
+    "available_at": bikes.dteday + pd.Timedelta(1, "D"),
 })
 for chain in (False, True):
     rows = backtest_class_paths(

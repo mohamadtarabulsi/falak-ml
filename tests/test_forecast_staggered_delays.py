@@ -54,7 +54,7 @@ def test_strict_target_feature_release_per_delay_group():
         {
             "ds": dates[:-1],
             "price": 1.0,
-            "known_at": dates[:-1] - pd.Timedelta(hours=1),
+            "known_at": dates[:-1] - pd.Timedelta(1, "h"),
             "y": range(8),
         }
     )

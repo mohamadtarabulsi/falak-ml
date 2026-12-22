@@ -41,7 +41,7 @@ def world(seed: int = 0, items: int = 8, months: int = 48, bias: float = 0.0):
                         "Forecast": np.round(mean * (1 + bias), 1),
                         "Forecast date": dates
                         - pd.offsets.MonthBegin(lead)
-                        + pd.Timedelta(days=5),
+                        + pd.Timedelta(5, "D"),
                         "Best": mean,
                     }
                 )
@@ -165,7 +165,9 @@ def test_forecasts_that_react_to_later_months_are_doubted():
     ]
     usual = forecasts.groupby("SKU")["Best"].transform("mean")
     forecasts["Forecast"] = 0.3 * forecasts["Best"] + 0.7 * np.array(previous)
-    far = forecasts["Month"] - forecasts["Forecast date"] > pd.Timedelta("70D")
+    far = forecasts["Month"] - forecasts["Forecast date"] > pd.Timedelta(
+        70, "D"
+    )
     result = check_forecasts(forecasts[far].drop(columns="Best"), actuals)
     assert HONEST in result.failures
     assert usual.gt(0).all()
@@ -180,7 +182,7 @@ def test_following_the_last_value_is_honest_when_sales_drift_slowly():
     actuals = actuals.reset_index().melt("ds", var_name="item", value_name="y")
     # A forecast made in week 7 for week 10 knows the sales of week 6.
     forecasts = actuals.assign(
-        made=actuals["ds"] - pd.Timedelta(weeks=3),
+        made=actuals["ds"] - pd.Timedelta(3, "W"),
         forecast=actuals.groupby("item")["y"].shift(4)
         + random.normal(0, 2, len(actuals)),
     ).drop(columns="y")
@@ -192,13 +194,13 @@ def test_forecasts_dated_after_the_fact_are_left_out():
     forecasts, actuals = world()
     late = np.arange(len(forecasts)) % 10 == 0
     forecasts.loc[late, "Forecast date"] = forecasts["Month"] + pd.Timedelta(
-        days=40
+        40, "D"
     )
     result = check_forecasts(forecasts.drop(columns="Best"), actuals)
     assert HONEST in result.failures
     assert f"{late.sum()} forecasts carry a date after" in str(result)
     assert len(result.rows) == (~late).sum()
-    forecasts["Forecast date"] = forecasts["Month"] + pd.Timedelta(days=40)
+    forecasts["Forecast date"] = forecasts["Month"] + pd.Timedelta(40, "D")
     with pytest.raises(ValueError, match="none of them is a forecast"):
         check_forecasts(forecasts.drop(columns="Best"), actuals)
 
@@ -349,7 +351,7 @@ def test_forecasts_without_an_issue_date_assume_one_period():
 def test_published_dates_move_what_was_known():
     """An outcome that was published late can't serve as the last value."""
     forecasts, actuals = world(items=2)
-    slow = actuals.assign(available_at=actuals["Month"] + pd.Timedelta(days=75))
+    slow = actuals.assign(available_at=actuals["Month"] + pd.Timedelta(75, "D"))
     usual = check_forecasts(forecasts.drop(columns="Best"), actuals)
     result = check_forecasts(forecasts.drop(columns="Best"), slow)
     joined = usual.rows.merge(

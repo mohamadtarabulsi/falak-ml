@@ -21,7 +21,7 @@ for product, level in {"Chairs": 400, "Desks": 120, "Lamps": 900}.items():
     lean = 1.15 if product == "Lamps" else 1.0
     plan = pd.DataFrame({"Month": months, "SKU": product})
     plan["Forecast"] = (usual * lean).round(1)
-    plan["Forecast date"] = months - pd.Timedelta(days=20)
+    plan["Forecast date"] = months - pd.Timedelta(20, "D")
     plans.append(plan[12:])
 
 check = forecast.check_forecasts(pd.concat(plans), pd.concat(sales))

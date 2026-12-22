@@ -71,9 +71,9 @@ bar of one day is then followed by the first bar of the next session, and
 short days need no padding.
 
 ```python
-opens = sessions + pd.Timedelta(hours=14, minutes=30)
+opens = sessions + pd.Timedelta(14.5, "h")
 bars = pd.DatetimeIndex(
-    [start + bar * pd.Timedelta(minutes=30) for start in opens for bar in range(13)]
+    [start + bar * pd.Timedelta(30, "min") for start in opens for bar in range(13)]
 )
 half_hours = forecast.trading_calendar(bars)
 print(forecast.seasonal_period(half_hours))

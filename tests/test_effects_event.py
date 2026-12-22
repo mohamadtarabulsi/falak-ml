@@ -17,7 +17,7 @@ _START = pd.Timestamp("2024-04-10")
 def _panel(lift: float = 0.0, places: int = 12, seed: int = 0) -> pd.DataFrame:
     """Provides places that share two hidden movements over 120 days."""
     rng = np.random.default_rng(seed)
-    dates = pd.date_range(end=_START + pd.Timedelta(days=19), periods=120)
+    dates = pd.date_range(end=_START + pd.Timedelta(19, "D"), periods=120)
     common = rng.normal(size=(120, 2)).cumsum(axis=0)
     values = 100 + common @ rng.uniform(size=(2, places))
     values = values + rng.normal(size=(120, places))
@@ -50,7 +50,7 @@ def test_event_finds_the_planted_lift() -> None:
 def test_event_without_other_places() -> None:
     """One series alone is continued from its own past."""
     rng = np.random.default_rng(0)
-    dates = pd.date_range(end=_START + pd.Timedelta(days=13), periods=126)
+    dates = pd.date_range(end=_START + pd.Timedelta(13, "D"), periods=126)
     values = 100 + 10 * (dates.dayofweek == 5) + rng.normal(size=126)
     values = np.asarray(values) + 5.0 * (dates >= _START)
     data = pd.DataFrame({"unique_id": "shop", "ds": dates, "y": values})

@@ -42,7 +42,7 @@ def test_explicit_dates_match_rolling_windows():
     """Counts a cutoff as the first unknown target, including UTC offsets."""
     data = _data()
     dates = pd.date_range(
-        data.ds.max() - pd.Timedelta(days=5), periods=3, freq="2D"
+        data.ds.max() - pd.Timedelta(5, "D"), periods=3, freq="2D"
     )
     rolling = forecast.backtest_staggered(data, _recipe(), horizon=2)
     for cutoffs in (
@@ -135,10 +135,10 @@ def test_rejects_ambiguous_dates(settings):
 @pytest.mark.parametrize("delayed", [True, False])
 def test_cutoffs_cannot_borrow_from_calibration(delayed):
     data = _data()
-    first_reserved = data.ds.max() - pd.Timedelta(days=3)
-    cutoff = first_reserved - pd.Timedelta(days=1)
+    first_reserved = data.ds.max() - pd.Timedelta(3, "D")
+    cutoff = first_reserved - pd.Timedelta(1, "D")
     if delayed:
-        cutoff -= pd.Timedelta(days=2)
+        cutoff -= pd.Timedelta(2, "D")
         data["available_at"] = data.ds
         data.loc[data.ds == cutoff, "available_at"] = first_reserved
     with pytest.raises(ValueError, match="complete horizons"):

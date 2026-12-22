@@ -27,7 +27,7 @@ from falak_ml import forecast
 sales = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
 history = sales[sales.ds < "2025-03-31"]
 observed = sales[sales.ds >= "2025-03-31"].copy()
-observed["available_at"] = observed.ds + pd.Timedelta(days=1)
+observed["available_at"] = observed.ds + pd.Timedelta(1, "D")
 
 draws = forecast.probabilistic(
     history,

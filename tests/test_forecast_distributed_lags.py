@@ -86,7 +86,7 @@ def test_worker_rows_match_release_aware_local_design(client):
     data.loc[10, "available_at"] = data.ds.iloc[12]
     data["promo"] = data.index % 3
     data["weight"] = data.index % 5
-    data["known_at"] = data.ds - pd.Timedelta(days=3)
+    data["known_at"] = data.ds - pd.Timedelta(3, "D")
     data.loc[20, "known_at"] = data.ds.iloc[19]
     args = dict(horizon=(1, 3), sample_weight="weight", known=["promo"])
     local = preprocess_regression(data, lag_regression(**_features()), **args)

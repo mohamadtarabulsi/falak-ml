@@ -44,7 +44,7 @@ def _signals(n=11, freq="D"):
             "stock": 20 + np.arange(n),
             "price": 50 + np.arange(n),
             "stock_known_at": dates,
-            "known_at": dates - pd.Timedelta(days=40),
+            "known_at": dates - pd.Timedelta(40, "D"),
         }
     )
 
@@ -102,10 +102,10 @@ def test_clocks_are_separate_for_overlapping_ids_and_columns(record):
 def test_delayed_target_and_historical_gap(record):
     """The final origin and every earlier decision include the same delay."""
     targets = _target()
-    targets["available_at"] = targets["ds"] + pd.Timedelta(days=1)
+    targets["available_at"] = targets["ds"] + pd.Timedelta(1, "D")
     targets.loc[3, "available_at"] = targets.loc[5, "ds"]
     source = _signals()
-    source["known_at"] = source["ds"] - pd.Timedelta(hours=1)
+    source["known_at"] = source["ds"] - pd.Timedelta(1, "h")
     result = forecast.predict(
         targets, {"fit": _direct(source, record)}, horizon=1
     )

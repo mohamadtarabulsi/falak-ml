@@ -21,7 +21,7 @@ data = pd.DataFrame({
     "unique_id": "north",
     "ds": dates,
     "y": np.arange(40, dtype=float),
-    "available_at": dates + pd.Timedelta("2h"),
+    "available_at": dates + pd.Timedelta(2, "h"),
 })
 data.loc[33, "y"] += 22
 monitor = forecast.fit_anomaly_monitor(
@@ -32,7 +32,7 @@ cutoff = dates[39]
 checks = monitor.score(data, as_of=cutoff)
 labels = checks[["unique_id", "ds"]].copy()
 labels["is_anomaly"] = labels.ds.eq(dates[33])
-labels["available_at"] = labels.ds + pd.Timedelta("8h")
+labels["available_at"] = labels.ds + pd.Timedelta(8, "h")
 report = forecast.evaluate_alerts(
     checks, labels, window=monitor.window, as_of=cutoff,
     score="anomaly_score",
@@ -40,7 +40,7 @@ report = forecast.evaluate_alerts(
 print(report.scores[["detector", "n", "tp", "fp", "precision", "recall"]])
 print(report.incidents[["start", "n_alerts", "first_alert_at", "delay"]])
 assert report.scores.iloc[0].precision == 0.75
-assert report.incidents.delay.iloc[0] == pd.Timedelta("2h")
+assert report.incidents.delay.iloc[0] == pd.Timedelta(2, "h")
 assert report.curves.n_scored == 7
 ```
 

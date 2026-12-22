@@ -16,7 +16,7 @@ def _panel(issues=6):
     ):
         for j, slope in enumerate([1, -1, 0, 0.5]):
             horizon = 1 + j % 2
-            date = origin + pd.Timedelta(days=horizon - 1)
+            date = origin + pd.Timedelta(horizon - 1, "D")
             center = 100 * i + j
             scale = i + j + 1
             for quantile, direction in [(0.1, -1), (0.9, 1)]:

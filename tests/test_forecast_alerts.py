@@ -13,7 +13,7 @@ _DAY = pd.Timestamp("2025-02-01")
 
 
 def _hours(hours):
-    return _DAY + pd.Timedelta(hours=hours)
+    return _DAY + pd.Timedelta(hours, "h")
 
 
 def _votes():
@@ -56,11 +56,11 @@ def test_every_combination_of_positive_negative_and_missing(vote, required):
         expected.append(
             (
                 decision,
-                pd.NaT if time is None else date + pd.Timedelta(hours=time),
+                pd.NaT if time is None else date + pd.Timedelta(time, "h"),
             )
         )
         for uid, value, hour in zip(voters, values, shifts):
-            rows.append((date, uid, value, date + pd.Timedelta(hours=hour)))
+            rows.append((date, uid, value, date + pd.Timedelta(hour, "h")))
     data = pd.DataFrame(
         rows, columns=["ds", "unique_id", "is_anomaly", "available_at"]
     )

@@ -44,7 +44,7 @@ from falak_ml import forecast
 
 def main():
     data = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
-    recent = data.ds > data.ds.max() - pd.Timedelta(days=7)
+    recent = data.ds > data.ds.max() - pd.Timedelta(7, "D")
     history, arrivals = data.loc[~recent], data.loc[recent]
     with TemporaryDirectory() as directory:
         path = Path(directory) / "sales.fv"

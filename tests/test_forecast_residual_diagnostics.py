@@ -20,7 +20,7 @@ def _history(values, *, freq="D"):
             "unique_id": "west",
             "ds": dates,
             "origin": dates,
-            "available_at": dates + pd.Timedelta(hours=3),
+            "available_at": dates + pd.Timedelta(3, "h"),
             "horizon": 1,
             "prediction": 0.0,
             "actual": values,

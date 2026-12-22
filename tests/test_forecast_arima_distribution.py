@@ -165,7 +165,7 @@ def test_median_is_point_forecast(auto):
     future = frame.groupby("unique_id").tail(4).drop(columns="y")
     if auto:
         history.attrs["forecast_known_at"] = tuple(
-            history.ds - pd.Timedelta(days=7)
+            history.ds - pd.Timedelta(7, "D")
         )
         point = forecast.auto_arima(period=4)
         distribution = forecast.auto_arima_quantiles(period=4)
@@ -182,8 +182,8 @@ def test_median_is_point_forecast(auto):
 def test_late_targets_and_inputs():
     """Predicts the entire publication gap before selecting sparse leads."""
     frame = _frame()
-    frame["available_at"] = frame.ds + pd.Timedelta(days=2)
-    frame["known_at"] = frame.ds - pd.Timedelta(days=6)
+    frame["available_at"] = frame.ds + pd.Timedelta(2, "D")
+    frame["known_at"] = frame.ds - pd.Timedelta(6, "D")
     model = forecast.auto_arima_samples(validation=6, num_samples=12)
 
     def backtest(data):

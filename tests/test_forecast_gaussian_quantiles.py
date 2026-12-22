@@ -66,7 +66,7 @@ def test_reference_and_cold_start():
 
 def test_release_order_and_model_isolation():
     history, targets, _ = _inputs()
-    day = pd.Timedelta(days=1)
+    day = pd.Timedelta(1, "D")
     row = history.iloc[:1]
     origin = targets.origin.iloc[0]
     delayed = row.assign(available_at=origin, actual=1e75)

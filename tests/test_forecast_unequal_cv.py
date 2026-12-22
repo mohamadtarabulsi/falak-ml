@@ -47,8 +47,8 @@ def test_unequal_backtests_reproduce_independent_fits(strategy, interval):
 
 def test_late_targets_are_excluded_before_trimming_history():
     data = _sample()
-    data["available_at"] = data.ds + pd.Timedelta(days=2)
-    origin = data.ds.max() - pd.Timedelta(days=2)
+    data["available_at"] = data.ds + pd.Timedelta(2, "D")
+    origin = data.ds.max() - pd.Timedelta(2, "D")
     options = dict(
         models={"test": forecast.regression()},
         horizon=3,

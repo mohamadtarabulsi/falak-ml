@@ -38,8 +38,8 @@ def main():
             "ds": dates,
             "area": area,
             "promo": (day % 5 == 0).astype(int),
-            "known_at": dates - pd.Timedelta(days=5),
-            "available_at": dates + pd.Timedelta(hours=12),
+            "known_at": dates - pd.Timedelta(5, "D"),
+            "available_at": dates + pd.Timedelta(12, "h"),
             "y": area / 4 + day % 7 + 10 * (day % 5 == 0),
         }
     )
@@ -56,13 +56,13 @@ def main():
         )
         future = fitted.make_future_dataframe()
         future["promo"] = 1
-        future["known_at"] = fitted.origin - pd.Timedelta(days=1)
+        future["known_at"] = fitted.origin - pd.Timedelta(1, "D")
         predictions = fitted.predict_dask(
             future=dd.from_pandas(future, npartitions=2)
         )
         print(predictions.compute())
         refreshed = fitted.refresh_dask(arrivals, model)
-        assert refreshed.origin == fitted.origin + pd.Timedelta(days=6)
+        assert refreshed.origin == fitted.origin + pd.Timedelta(6, "D")
 
 
 if __name__ == "__main__":

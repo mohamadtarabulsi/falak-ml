@@ -14,7 +14,7 @@ def _scores() -> pd.DataFrame:
         dict(
             unique_id="a",
             ds=dates,
-            available_at=dates + pd.Timedelta(nanoseconds=1),
+            available_at=dates + pd.Timedelta(1, "ns"),
             anomaly_score=[1, 2, 4, 8, 16],
         )
     )
@@ -40,7 +40,7 @@ def test_overlapping_endpoints_and_incomplete_edge():
 def test_releases_gaps_and_unpublished_values_never_slide_the_window():
     frame = _scores()
     cutoff = frame.ds[4]
-    frame.loc[0, "available_at"] = cutoff - pd.Timedelta(nanoseconds=1)
+    frame.loc[0, "available_at"] = cutoff - pd.Timedelta(1, "ns")
     frame.loc[1, "available_at"] = cutoff
     frame.loc[3, "available_at"] = pd.NaT
     frame["anomaly_score"] = [1, "pending", 4, None, "future"]

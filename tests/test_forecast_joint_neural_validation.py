@@ -63,7 +63,7 @@ def test_explicit_weighted_validation(likelihood, tmp_path):
     )
     errors = []
     for start in pd.date_range("2020-01-31", periods=2, freq="2D"):
-        end = start + pd.Timedelta(days=2)
+        end = start + pd.Timedelta(2, "D")
         block = holdout[(holdout.ds >= start) & (holdout.ds < end)]
         issued = prefix.predict(
             full[full.ds < start], horizon=2, future=block.drop(columns="y")
@@ -79,7 +79,7 @@ def test_explicit_weighted_validation(likelihood, tmp_path):
     path = tmp_path / "model.npz"
     fit.save(path)
     future = full.nlargest(4, "ds").drop(columns="y")
-    future["ds"] += pd.Timedelta(days=2)
+    future["ds"] += pd.Timedelta(2, "D")
     expected = prefix.predict(full, horizon=2, future=future)
     actual = load_joint_neural(path).predict(full, horizon=2, future=future)
     pd.testing.assert_frame_equal(expected, actual)

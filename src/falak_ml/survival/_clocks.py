@@ -157,7 +157,7 @@ class Dates(Clock):
 
     def between(self, starts: pd.Series, ends: pd.Series) -> np.ndarray:
         """Counts the time between dates in the chosen unit."""
-        days = (ends - starts) / pd.Timedelta(days=1)
+        days = (ends - starts) / pd.Timedelta(1, "D")
         return days.to_numpy(float) / UNITS[self.unit]
 
     def _finished(self, frame: pd.DataFrame, ends, limit) -> np.ndarray:

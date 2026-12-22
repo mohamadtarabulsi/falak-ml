@@ -33,7 +33,7 @@ def _sales():
         volume=np.where(day % 7 == 0, 5.0, 1.0),
         offer=day % 9,
         known_at=pd.Timestamp("2024-12-20"),
-        available_at=rows.ds + pd.Timedelta(hours=12),
+        available_at=rows.ds + pd.Timedelta(12, "h"),
         calls=day % 5,
         ticket=day + 10000,
         note="internal",
@@ -162,9 +162,9 @@ def test_discovery_refuses_to_guess_release_semantics():
     with pytest.raises(ValueError, match="Declare known"):
         forecast.Predictor.from_history(rows, 2)
     with pytest.raises(ValueError, match="known_at must be strictly before"):
-        _predictor(rows.assign(known_at=rows.ds.max() + pd.Timedelta(days=1)))
+        _predictor(rows.assign(known_at=rows.ds.max() + pd.Timedelta(1, "D")))
     with pytest.raises(ValueError, match="available_at"):
-        _predictor(rows.assign(available_at=rows.ds - pd.Timedelta(hours=1)))
+        _predictor(rows.assign(available_at=rows.ds - pd.Timedelta(1, "h")))
     with pytest.raises(ValueError, match="calls_at"):
         _predictor(rows.assign(calls_at=rows.ds))
     with pytest.raises(ValueError, match="prediction"):

@@ -56,7 +56,7 @@ def train(directory, history):
 
 def main():
     data = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
-    origin = data.ds.max() - pd.Timedelta(days=6)
+    origin = data.ds.max() - pd.Timedelta(6, "D")
     with TemporaryDirectory() as temp:
         train(Path(temp), data[data.ds < origin])
         for path in sorted(Path(temp).glob("*.zip")):

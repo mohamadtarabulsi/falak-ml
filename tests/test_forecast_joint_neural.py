@@ -44,7 +44,7 @@ def test_cross_series_transfer(name):
         likelihood=None,
         loss="mse",
     )
-    last = data["ds"].max() - pd.Timedelta(days=11)
+    last = data["ds"].max() - pd.Timedelta(11, "D")
     frozen = recipe.fit(data[data.ds < last])
     report = forecast.run(data, {"joint": frozen}, horizon=1, windows=12)
     target = report.backtest.query("unique_id == 'target' and model == 'joint'")
@@ -91,7 +91,7 @@ def test_covariance_matches_cholesky():
     data = _data().assign(y=0.0)
     model = joint_neural(context=4, epochs=1).fit(data)
     history, future = prepare(data).window(
-        data.ds.max() + pd.Timedelta(days=1), 1, include_releases=True
+        data.ds.max() + pd.Timedelta(1, "D"), 1, include_releases=True
     )
     _, network = model.prepare_network(history, future, freq="D")
     for parameter in network.parameters():
@@ -122,8 +122,8 @@ def test_per_origin_samples():
 def test_covariates_releases_and_prefix_revisions():
     data = _data()
     data["promo"] = np.arange(len(data)) % 5
-    data["known_at"] = data["ds"] - pd.Timedelta(days=10)
-    start = data["ds"].max() - pd.Timedelta(days=2)
+    data["known_at"] = data["ds"] - pd.Timedelta(10, "D")
+    start = data["ds"].max() - pd.Timedelta(2, "D")
     train = data[data.ds < start].copy()
     future = data[data.ds >= start].drop(columns="y")
     model = joint_neural(epochs=1, context=5).fit(train, known=["promo"])
@@ -142,7 +142,7 @@ def test_covariates_releases_and_prefix_revisions():
         model.predict(train, horizon=3)
     for col in ("y", "promo", "known_at"):
         revised = train.copy()
-        revised.loc[0, col] += pd.Timedelta(days=1) if col == "known_at" else 1
+        revised.loc[0, col] += pd.Timedelta(1, "D") if col == "known_at" else 1
         with pytest.raises(ValueError):
             model.predict(revised, horizon=3, future=future)
     report = forecast.backtest(
@@ -155,18 +155,18 @@ def test_covariates_releases_and_prefix_revisions():
 
 def test_late_publication_bridge_and_validation():
     data = _data()
-    data["available_at"] = data["ds"] + pd.Timedelta(days=1)
+    data["available_at"] = data["ds"] + pd.Timedelta(1, "D")
     recipe = joint_neural(
         context=5, epochs=1, validation_windows=1, block_size=2
     )
     model = recipe.fit(data)
     final = data["ds"].max()
     assert model.cutoff == final
-    assert model.schema.end == final - pd.Timedelta(days=1)
+    assert model.schema.end == final - pd.Timedelta(1, "D")
     revised = data.copy()
     revised.loc[data.ds == final, "y"] = 1e6
     actual = model.predict(data, horizon=4)
-    assert actual.ds.min() == final + pd.Timedelta(days=1)
+    assert actual.ds.min() == final + pd.Timedelta(1, "D")
     pd.testing.assert_frame_equal(actual, model.predict(revised, horizon=4))
     assert model.training == recipe.fit(revised).training
     with pytest.raises(ValueError):
@@ -207,10 +207,10 @@ def test_incompatible_modes():
 def test_validation_matches_separate_released_fit():
     """A public inference call at the inner origin reproduces its score."""
     data = _data()
-    data["available_at"] = data["ds"] + pd.Timedelta(days=1)
+    data["available_at"] = data["ds"] + pd.Timedelta(1, "D")
     config = dict(context=5, epochs=1, block_size=2, seed=5)
     result = joint_neural(validation_windows=1, **config).fit(data)
-    origin = data["ds"].max() - pd.Timedelta(days=2)
+    origin = data["ds"].max() - pd.Timedelta(2, "D")
     history = data[data.ds < origin]
     predicted = joint_neural(**config).fit(history).predict(history, horizon=2)
     joined = predicted.merge(data, on=["unique_id", "ds"], validate="1:1")
@@ -240,7 +240,7 @@ def test_marginals_reduce_the_same_joint_samples():
 
 def test_bad_publication_times_and_components():
     data = _data()
-    unseen = data.ds.max() + pd.Timedelta(days=1)
+    unseen = data.ds.max() + pd.Timedelta(1, "D")
     recipe = joint_neural(context=4, epochs=1)
     with pytest.raises(ValueError, match="published history"):
         recipe.fit(data.assign(available_at=unseen))

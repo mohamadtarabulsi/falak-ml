@@ -94,7 +94,7 @@ def test_brute_force_finds_no_cheaper_order(seed):
         review_every=review,
         on_order=pd.DataFrame(
             {
-                "ds": [_TODAY + pd.Timedelta(days=day)],
+                "ds": [_TODAY + pd.Timedelta(day, "D")],
                 "quantity": [incoming[day]],
             }
         ),
@@ -185,8 +185,8 @@ def test_dates_with_certain_demand():
     assert row["days_left"] == 12.5
     # An order in 5 days arrives on day 7 and one in 10 days on day 12, while
     # the shelf lasts for 12.5 days. The delivery after that comes on day 17.
-    assert row["reorder_date"] == _TODAY + pd.Timedelta(days=10)
-    assert row["arrives"] == _TODAY + pd.Timedelta(days=2)
+    assert row["reorder_date"] == _TODAY + pd.Timedelta(10, "D")
+    assert row["arrives"] == _TODAY + pd.Timedelta(2, "D")
     assert _steady()["reorder_date"] == _TODAY
 
 

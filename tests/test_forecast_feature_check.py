@@ -22,7 +22,7 @@ def _panel(days=90, stores=("a", "b")):
                 "promo": rng.random(days) < 0.3,
                 "mood": rng.choice(["calm", "busy", None], days),
                 "region": "north" if store == "a" else "south",
-                "known_at": dates - pd.Timedelta(days=30),
+                "known_at": dates - pd.Timedelta(30, "D"),
             }
         )
         for store in stores

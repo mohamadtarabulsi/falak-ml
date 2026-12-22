@@ -62,7 +62,7 @@ def test_portfolio_reserves_blend_before_bounding_lags():
 def test_late_labels_and_past_covariates_preclude_recursive_search():
     data = _daily(12)
     data["available_at"] = data.ds
-    data.loc[3:5, "available_at"] += pd.Timedelta(days=2)
+    data.loc[3:5, "available_at"] += pd.Timedelta(2, "D")
     data["signal"] = data.y / 10
     data["weight"] = 1.0
     template = forecast.Predictor(

@@ -137,7 +137,7 @@ def test_forecast_origins_and_leads_define_the_holdout():
         model="m", actual=data.x, prediction=1.0, origin=data.ds, horizon=1
     )
     longer = rows.assign(
-        origin=rows.ds - pd.Timedelta(days=1), prediction=2.0, horizon=2
+        origin=rows.ds - pd.Timedelta(1, "D"), prediction=2.0, horizon=2
     )
     others = rows.assign(prediction=999, model="other")
     runs = pd.concat([rows, longer, others])
@@ -167,7 +167,7 @@ def test_trained_regression_to_released_event_scores():
                 {
                     "ds": dates,
                     "y": values + hour,
-                    "available_at": dates + pd.Timedelta(hours=hour),
+                    "available_at": dates + pd.Timedelta(hour, "h"),
                     "unique_id": name,
                 }
             )
@@ -192,17 +192,17 @@ def test_trained_regression_to_released_event_scores():
     )
     events = fitted.events(result.backtest, vote="all")
     assert events.is_anomaly.iat[-1]
-    assert events.available_at.iat[-1] == dates[-1] + pd.Timedelta(hours=4)
+    assert events.available_at.iat[-1] == dates[-1] + pd.Timedelta(4, "h")
     assert fitted.detect(result.backtest).direction.iloc[1::2].eq("below").all()
     truth = pd.DataFrame(
         {
             "ds": dates[-1:],
             "is_anomaly": [True],
-            "available_at": dates[-1:] + pd.Timedelta(hours=7),
+            "available_at": dates[-1:] + pd.Timedelta(7, "h"),
         }
     )
     scores = forecast.score_alerts(
-        events, truth, as_of=dates[-1] + pd.Timedelta(days=1)
+        events, truth, as_of=dates[-1] + pd.Timedelta(1, "D")
     )
     assert scores.tp.iat[0] == 1
     assert scores.n_unlabeled.iat[0] == 1
@@ -255,7 +255,7 @@ def test_overflow_and_inconsistent_monitoring_rows():
         fitted.detect(data.assign(unique_id="unseen"))
     with pytest.raises(ValueError, match="horizon"):
         fitted.detect(data.drop(columns="horizon"))
-    delayed = data.assign(available_at=data.ds + pd.Timedelta(days=5))
+    delayed = data.assign(available_at=data.ds + pd.Timedelta(5, "D"))
     with pytest.raises(ValueError, match="Duplicate"):
         fitted.detect(pd.concat([delayed, delayed]), as_of="2025-01-05")
 

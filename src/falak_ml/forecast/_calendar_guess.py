@@ -7,7 +7,7 @@ import pandas as pd
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast.calendar_lags import seasonal_period
 
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 _MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
 _WEEKDAYS = "MON TUE WED THU FRI SAT SUN".split()
 # Earlier periods needed before one can look shorter than usual.
@@ -115,7 +115,7 @@ def short_cycle(freq: str | int) -> int:
     if rows == 1:
         return 1
     length = rows * _frequencies.spacing(freq)
-    return rows if length <= pd.Timedelta(days=7) else 1
+    return rows if length <= pd.Timedelta(7, "D") else 1
 
 
 def _ends(freq: str) -> bool:

@@ -86,7 +86,7 @@ def test_monthly_history_through_a_leap_day():
     assert "promotion" not in case.frame and "known_at" not in case.frame
     panel = forecast.prepare(case.frame, freq=case.freq, known=case.known)
     assert panel.next_date == pd.Timestamp("2024-03-01")
-    tick = pd.Timedelta("1ns")
+    tick = pd.Timedelta(1, "ns")
     assert panel.frame.available_at.iloc[-1] == panel.next_date - tick
     assert case.truth.available_at.iloc[-1] == pd.Timestamp("2024-05-01") - tick
     history, future = panel.window(panel.next_date, case.horizon)

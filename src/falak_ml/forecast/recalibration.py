@@ -96,7 +96,9 @@ def _apply(history, forecasts, *, window, stride, min_count):
     errors = _values(source, "actual")[:, None] - past
     offsets = np.full_like(raw, np.nan)
     counts = np.zeros(len(target), dtype=int)
-    end = np.full(len(target), np.datetime64("NaT"), dtype="datetime64[ns]")
+    end = np.full(
+        len(target), np.datetime64("NaT", "ns"), dtype="datetime64[ns]"
+    )
     for selected, rows, latest in _schedule(
         source, target, releases, origins, stride
     ):

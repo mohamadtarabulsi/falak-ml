@@ -107,7 +107,7 @@ def test_degenerate_outcomes(factory, units):
 def test_feature_release_excludes_ineligible_sale_from_both_fits():
     history, future = _frame([0, 0, 2, 101, 0])
     history["promo"] = 1
-    released = history.ds - pd.Timedelta(days=5)
+    released = history.ds - pd.Timedelta(5, "D")
     released.iloc[3] = history.ds.iloc[3]
     history.attrs["forecast_known_at"] = released
     point = hurdle_model(**_PRIOR)(history, future.assign(promo=1), freq="D")
@@ -126,8 +126,8 @@ def test_unpublished_targets_and_features_do_not_change_predictions(factory):
             visits=dates.day,
             segment="town",
             stores=4,
-            known_at=dates - pd.Timedelta(days=7),
-            available_at=dates + pd.Timedelta(days=2),
+            known_at=dates - pd.Timedelta(7, "D"),
+            available_at=dates + pd.Timedelta(2, "D"),
         )
     )
     second = first.assign(unique_id="AB", y=0, segment="city", stores=9)
@@ -157,7 +157,7 @@ def test_promotion_lift_and_calibrated_lead_time_totals():
     sales = pd.concat(
         [history.assign(promo=promo), future.assign(promo=[0, 1])]
     )
-    sales["known_at"] = sales.ds - pd.Timedelta(days=14)
+    sales["known_at"] = sales.ds - pd.Timedelta(14, "D")
     result = forecast.run(
         sales,
         {"demand": hurdle_model(**_LAG)},

@@ -164,7 +164,7 @@ def test_panel_transfer_and_tuning_data():
     )
     rows = predictor.panel_predictions(
         pd.concat([_series("fresh", 12)]).assign(
-            ds=lambda frame: frame["ds"] + pd.Timedelta(days=12)
+            ds=lambda frame: frame["ds"] + pd.Timedelta(12, "D")
         ),
         windows=2,
     )

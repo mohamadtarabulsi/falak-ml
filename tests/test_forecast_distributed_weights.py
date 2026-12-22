@@ -58,7 +58,7 @@ def _data():
         [[1, 2, 11], dates], names=["unique_id", "ds"]
     ).to_frame(index=False)
     frame["promo"] = np.random.default_rng(31).integers(0, 2, len(frame))
-    frame["known_at"] = dates[0] - pd.Timedelta(days=1)
+    frame["known_at"] = dates[0] - pd.Timedelta(1, "D")
     frame["available_at"] = frame["ds"]
     frame["y"] = 120.0 * frame["promo"] + frame["unique_id"]
     frame["volume"] = frame["unique_id"] * (1 + frame.index % 5)
@@ -135,7 +135,7 @@ def test_weighted_residuals_and_checkpoint(client, tmp_path):
 
 def test_weighted_folds_observe_release_and_refit_schedule(client):
     frame = _data()
-    frame["available_at"] = frame["ds"] + pd.Timedelta(days=1)
+    frame["available_at"] = frame["ds"] + pd.Timedelta(1, "D")
     latest = frame["ds"].max()
     # Last fold's origin is the last target date. A weight released exactly
     # then and all later weights must be ignored, including malformed values.

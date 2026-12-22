@@ -21,7 +21,7 @@ def _paths():
     values = np.array(
         [[[0, 1], [100, 102]], [[12, 13], [112, 114]], [[2, 3], [104, 106]]]
     )
-    late = _DATES[2] + pd.Timedelta(hours=2)
+    late = _DATES[2] + pd.Timedelta(2, "h")
     return Components(
         values,
         dates=_DATES,
@@ -54,7 +54,7 @@ def test_complete_dates_across_selected_series(paths):
         paths, as_of=cutoff, components=["east"], bins=2
     )
     assert _heights(eastern.axes[0]) == [4, 2]
-    later = pd.Timestamp(cutoff) + pd.Timedelta(nanoseconds=1)
+    later = pd.Timestamp(cutoff) + pd.Timedelta(1, "ns")
     assert _heights(plot_distribution(paths, as_of=later, bins=1).axes[1]) == [
         6
     ]

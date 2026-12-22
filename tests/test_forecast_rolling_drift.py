@@ -79,7 +79,7 @@ def test_delay():
     """Two unreleased targets take up two steps of the five-step forecast."""
     history, future = _panel()
     frame = pd.concat([history, future.assign(y=999)]).reset_index(drop=True)
-    frame["available_at"] = frame.ds + pd.Timedelta(days=2)
+    frame["available_at"] = frame.ds + pd.Timedelta(2, "D")
     model = rolling_drift(4, block=3, align_end=True)
     result = forecast.run(
         frame,
@@ -107,7 +107,7 @@ def test_large_values():
 
 
 @pytest.mark.parametrize(
-    "value", [None, True, -1, 1.1, np.nan, np.timedelta64(1)]
+    "value", [None, True, -1, 1.1, np.nan, np.timedelta64(1, "ns")]
 )
 def test_damping(value):
     """A damping factor must be a finite real number from zero to one."""

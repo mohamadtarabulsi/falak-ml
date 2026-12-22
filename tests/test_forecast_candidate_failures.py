@@ -133,7 +133,7 @@ def test_invalid_output_is_never_silently_dropped(monkeypatch):
 def test_release_error_is_never_silently_dropped():
     data = _history()
     data["ads"] = 2
-    data["known_at"] = data["ds"] - pd.Timedelta(days=4)
+    data["known_at"] = data["ds"] - pd.Timedelta(4, "D")
     data.loc[63, "known_at"] = data.loc[63, "ds"]
     with pytest.raises(ValueError, match="known|release|available"):
         forecast.Predictor(2, known=["ads"]).fit(

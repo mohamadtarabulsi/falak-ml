@@ -16,7 +16,7 @@ from falak_ml.forecast.staggered import (
 )
 
 _ORIGIN = pd.Timestamp("2024-02-20")
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 
 
 def _history():
@@ -108,7 +108,7 @@ def test_unreleased_tail_cannot_affect_fit_or_save(tmp_path, strategy):
     predictor = fit_delayed(data, model, **options)
     assert predictor.releases().bridge.tolist() == [2, 0]
     future = predictor.make_future_dataframe().assign(
-        price=7.0, known_at=_ORIGIN - pd.Timedelta(seconds=1)
+        price=7.0, known_at=_ORIGIN - pd.Timedelta(1, "s")
     )
     future.loc[future.ds > _ORIGIN, "price"] = np.nan
     expected = baseline.predict(future=future)
@@ -135,7 +135,7 @@ def test_recursive_bridge_requires_as_of_features(tmp_path):
     recipe = _recipe("recursive")
     predictor = fit_delayed(data, recipe, known=["promo"], origin=_ORIGIN)
     future = predictor.make_future_dataframe().assign(
-        promo=1.0, known_at=_ORIGIN - pd.Timedelta(hours=1)
+        promo=1.0, known_at=_ORIGIN - pd.Timedelta(1, "h")
     )
     assert future.ds.min() == _ORIGIN - _DAY
     with pytest.raises(ValueError):
@@ -194,7 +194,7 @@ def test_invalid_history_or_issue():
     with pytest.raises(ValueError, match="strictly before"):
         fit_delayed(data, origin=_ORIGIN - _DAY)
     with pytest.raises(ValueError, match="grid"):
-        fit_delayed(data, origin=_ORIGIN + pd.Timedelta(hours=1))
+        fit_delayed(data, origin=_ORIGIN + pd.Timedelta(1, "h"))
     with pytest.raises(TypeError, match="regression"):
         fit_delayed(data, object(), origin=_ORIGIN)
     with pytest.raises(ValueError, match="direct or stacked"):

@@ -74,7 +74,7 @@ class _Projection:
 
     def _check_speed(self, freq: str) -> None:
         """Warns where a day has more steps than the window can follow."""
-        if _frequencies.spacing(freq) < pd.Timedelta(days=1):
+        if _frequencies.spacing(freq) < pd.Timedelta(1, "D"):
             warnings.warn(
                 f"The {self.variant} pretrained model is unreliable on data "
                 "faster than daily: it reads only the last 28 values. On "

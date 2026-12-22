@@ -192,7 +192,7 @@ def test_seen_expects_repeats_where_inputs_have_few_values():
 def test_seen_finds_shared_dates_and_customers(model, train, test):
     options = {"training": train, "time": "day"}
     assert "No sign" in passes(model, test, "seen", **options)
-    early = test.assign(day=test["day"] - pd.Timedelta(days=200))
+    early = test.assign(day=test["day"] - pd.Timedelta(200, "D"))
     text = fails(model, early, "seen", **options)
     assert "of the tested rows are dated on or before 2024-10-26" in text
     train = train.assign(customer=np.arange(1500) // 5)
@@ -266,7 +266,7 @@ def test_groups_split_numbers_and_skip_small_groups(test):
 
 
 def test_latest_finds_a_change_and_names_the_input(test):
-    late = test["day"] >= test["day"].max() - pd.Timedelta(days=60)
+    late = test["day"] >= test["day"].max() - pd.Timedelta(60, "D")
     data = test.assign(size=test["size"] + 40 * late)
     stuck = truth(test) + 30 * late
     text = fails(stuck, data, "latest", time="day")

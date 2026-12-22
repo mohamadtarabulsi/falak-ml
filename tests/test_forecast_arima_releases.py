@@ -23,7 +23,7 @@ def _frame(size=14):
 def _late_inputs(data):
     """Publishes one known input exactly at the inner origin."""
     data["promo"] = np.sin(data.y)
-    data["known_at"] = data.ds.min() - pd.Timedelta(days=1)
+    data["known_at"] = data.ds.min() - pd.Timedelta(1, "D")
     data.loc[len(data) - 3, "known_at"] = data.ds.iloc[-5]
     return data
 
@@ -137,6 +137,6 @@ def test_unknown_origin():
     """The stated forecast date must exist in the supplied future frame."""
     data = _frame().drop(columns="available_at")
     future = data.iloc[-2:][["unique_id", "ds"]]
-    future.attrs["forecast_origin"] = data.ds.iloc[-1] + pd.Timedelta(days=1)
+    future.attrs["forecast_origin"] = data.ds.iloc[-1] + pd.Timedelta(1, "D")
     with pytest.raises(ValueError, match="forecast_origin"):
         forecast.auto_arima(validation=3)(data.iloc[:-2], future, freq="D")

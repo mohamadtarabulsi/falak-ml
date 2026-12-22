@@ -26,9 +26,9 @@ data = pd.DataFrame(
         "unique_id": "shop",
         "ds": dates,
         "y": sales,
-        "available_at": dates + pd.Timedelta(days=2),
+        "available_at": dates + pd.Timedelta(2, "D"),
         "promo": promo,
-        "known_at": dates - pd.Timedelta(days=14),
+        "known_at": dates - pd.Timedelta(14, "D"),
     }
 )
 data.loc[data.index[-7:], "y"] = np.nan

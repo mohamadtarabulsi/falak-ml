@@ -10,7 +10,7 @@ from falak_ml.forecast import _calendar_guess
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _predictor_presets as presets
 
-_DAY = pd.Timedelta(days=1)
+_DAY = pd.Timedelta(1, "D")
 _INSTANT = pd.Timedelta(1, unit="ns")
 _WEEKS_PER_YEAR = 52
 # Weeks named after these days usually end on them. Others start on them.

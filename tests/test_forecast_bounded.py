@@ -192,8 +192,8 @@ def test_revision_at_origin_waits_for_next_issue(run):
             "ds": ds,
             "known_at": [
                 ds,
-                ds - pd.Timedelta(days=1),
-                ds - pd.Timedelta(days=2),
+                ds - pd.Timedelta(1, "D"),
+                ds - pd.Timedelta(2, "D"),
             ],
             "upper": [0, 3, 4],
         }
@@ -218,7 +218,7 @@ def test_scenario_workflow_replaces_limits_without_widening_defaults(run):
         {
             "unique_id": "a",
             "ds": ds,
-            "known_at": [ds - pd.Timedelta(days=i) for i in (2, 1)],
+            "known_at": [ds - pd.Timedelta(i, "D") for i in (2, 1)],
             "upper": [4, None],
             "lower": [None, 6],
         }

@@ -22,7 +22,7 @@ for index in range(5):
         "unique_id": f"meter-{index}",
         "ds": days,
         "temp": temp,
-        "known_at": days - pd.Timedelta(days=14),
+        "known_at": days - pd.Timedelta(14, "D"),
         "y": 50 + 10 * index + 3 * temp + rng.normal(size=200),
     }))
 power = pd.concat(parts, ignore_index=True)

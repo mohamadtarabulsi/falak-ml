@@ -106,7 +106,7 @@ def test_weighted_means_use_only_eligible_training_examples(client):
     frame = _panel()
     frame["promo"] = (frame["unique_id"] == "b").astype(int)
     frame["available_at"] = frame["ds"]
-    frame["known_at"] = frame["ds"] - pd.Timedelta(days=1)
+    frame["known_at"] = frame["ds"] - pd.Timedelta(1, "D")
     frame["volume"] = 1 + frame.index % 5
     frame["y"] += frame.index % 7
     frame.loc[7, "known_at"] = frame.loc[7, "ds"]

@@ -15,7 +15,7 @@ dates = pd.date_range("2025-01-01", periods=98)
 data = pd.DataFrame({
     "unique_id": "bakery",
     "ds": dates,
-    "available_at": dates + pd.Timedelta(days=1),
+    "available_at": dates + pd.Timedelta(1, "D"),
     "y": 30 + 12 * (dates.dayofweek >= 5) + np.arange(len(dates)) % 5,
 })
 models = {

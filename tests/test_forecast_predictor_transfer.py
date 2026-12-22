@@ -27,7 +27,7 @@ def _panel(prefix, n_series, n_steps):
                     "ds": dates,
                     "y": 100 * pos + signal + promo * 10 + dates.dayofyear,
                     "promo": promo.astype(float),
-                    "known_at": dates - pd.Timedelta(days=7),
+                    "known_at": dates - pd.Timedelta(7, "D"),
                     "signal": signal,
                     "size": 1 + pos,
                     "group": ("large", "small")[pos % 2],
@@ -65,7 +65,7 @@ def _observed(model, prefix="new", count=2):
     """Returns exactly the next two steps for an evaluation or an update."""
     table = _panel(prefix, count, 55)
     return table[
-        table.ds.between(model.origin, model.origin + pd.Timedelta("1D"))
+        table.ds.between(model.origin, model.origin + pd.Timedelta(1, "D"))
     ]
 
 
@@ -74,7 +74,7 @@ def test_transfer_ensemble_without_retraining(source):
     history = _panel("new", 2, 48)
     original = source.make_future_dataframe()
     result = source.transfer(history.iloc[::-1])
-    assert result.origin == source.origin + pd.Timedelta("2D")
+    assert result.origin == source.origin + pd.Timedelta(2, "D")
     assert source.weights == result.weights
     assert source.search_report == result.search_report
     pd.testing.assert_frame_equal(source.leaderboard(), result.leaderboard())

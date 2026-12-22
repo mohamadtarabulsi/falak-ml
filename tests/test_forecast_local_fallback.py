@@ -25,8 +25,12 @@ def _window():
     frame = _data()
     history = frame[frame.ds.dt.day <= 16].sample(frac=1, random_state=37)
     future = frame[frame.ds.dt.day > 16].drop(columns="y").iloc[::-1]
-    history.attrs["forecast_releases"] = tuple(history.ds + pd.Timedelta("1D"))
-    history.attrs["forecast_known_at"] = tuple(history.ds - pd.Timedelta("1D"))
+    history.attrs["forecast_releases"] = tuple(
+        history.ds + pd.Timedelta(1, "D")
+    )
+    history.attrs["forecast_known_at"] = tuple(
+        history.ds - pd.Timedelta(1, "D")
+    )
     future.attrs["forecast_origin"] = pd.Timestamp("2024-01-18")
     return history, future
 
@@ -35,10 +39,10 @@ def _fragile(history, future, *, freq):
     assert freq == "D"
     assert len(set(history.unique_id)) == 1
     assert history.attrs["forecast_releases"] == tuple(
-        history.ds + pd.Timedelta("1D")
+        history.ds + pd.Timedelta(1, "D")
     )
     assert history.attrs["forecast_known_at"] == tuple(
-        history.ds - pd.Timedelta("1D")
+        history.ds - pd.Timedelta(1, "D")
     )
     assert future.attrs["forecast_origin"] == pd.Timestamp("2024-01-18")
     # This basis is singular for the constant series alone.
