@@ -101,7 +101,7 @@ pooled = ["falak-ml[distributed]", "dask[array,dataframe]", "lightgbm>=4.6,<5"]
 tables = ["falak-ml[forecast]", "lightgbm>=4.6,<5", "catboost>=1.2,<2"]
 table-models = [
     "falak-ml[tables]", "torch>=2.11,<3", "structured-data-models==0.4.0",
-    "tabsil==0.2.6",
+    "tabicl==2.2.1", "tabsil==0.2.6",
 ]
 recommend = ["falak-ml[forecast]", "implicit>=0.7.2,<0.8"]
 recommend-order = ["falak-ml[forecast]", "torch>=2.6,<3"]

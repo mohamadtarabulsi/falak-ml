@@ -493,6 +493,37 @@ for each fold: score choose(rows of the other folds) on this fold
 use the mix only if that score beats every single model
 ```
 
+## How do table models end in time?
+
+With a time limit, each model of [`TablePredictor`](tables.md) may use half of
+the time that is left. Boosted trees choose their number on held-out rows. A
+fold is scored with the number that suits the other folds, as its own number
+would make it look too good.
+
+```text
+for each fold: add trees until the loss on its held-out rows stops falling
+score each fold with the mean number of trees of the other folds
+predict new rows with the mean number of all folds
+if there is time for only n trees, n < 400: step ← min(0.3, usual × 400 ÷ n)
+```
+
+Pretrained models get better with every example they read, so they read as many
+as the time allows and are scored on fewer rows.
+
+```text
+time trials with 20, 100, 300 and 1,000 examples
+cost(n) ← reading time of the trial × (n ÷ examples in the trial)^1.35
+          + time to predict the rows to score
+rows to score ← 3,000 from the last folds
+while reading each fold and then the whole table takes too long
+        and the later folds hold 1,000 rows: drop the earliest fold
+if it fits now: read whole folds for the scores and the table for new rows
+otherwise: read the most examples n with cost(n) within the time
+```
+
+See the [implementation](../src/falak_ml/tables/_examples.py) and
+[tests](../tests/test_tables_training.py).
+
 ## How does a row still running count?
 
 [`SurvivalPredictor`](../src/falak_ml/survival/_periods.py) lets any classifier
