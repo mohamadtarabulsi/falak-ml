@@ -162,6 +162,14 @@ def test_short_history_says_what_is_possible():
         _run(_sales(stores=("a",), days=20), 28)
 
 
+@pytest.mark.parametrize("horizon", [1, 3])
+def test_the_shortest_histories_say_how_much_is_needed(horizon):
+    message = "4 periods .* At least 5 are needed, even for a horizon of 1"
+    with pytest.raises(ValueError, match=message):
+        _run(_sales(stores=("a",), days=4), horizon)
+    assert len(_run(_sales(stores=("a",), days=5), 1).forecast) == 1
+
+
 @pytest.mark.parametrize(
     ("options", "message"),
     [

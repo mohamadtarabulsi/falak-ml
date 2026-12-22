@@ -31,6 +31,8 @@ _WINDOWS = 5
 _CALIBRATION = 8
 _MOST_WINDOWS = 20
 _OUTCOMES = 60
+# Fewest rows to learn from before the first past date.
+_TRAINING = 4
 _MOSTLY_ZERO = 0.5
 # Models made for demand that comes now and then.
 _SPARSE = ["croston_sba", "tsb", "imapa"]
@@ -213,7 +215,7 @@ def past_dates(usual: int, series: int, horizon: int, season: int) -> Dates:
     base = max(horizon + season, 2 * horizon, 8)
     room = (usual - base) // horizon
     if room < 1:
-        base, room = max(horizon, 4), 1
+        base, room = max(horizon, _TRAINING), 1
     # One short series needs more dates to tell luck from skill.
     wanted = min(math.ceil(_OUTCOMES / (series * horizon)), _MOST_WINDOWS)
     ranges = min(max(wanted, _CALIBRATION), room // 2)
@@ -232,10 +234,15 @@ def tests(plan: Plan, data: pd.DataFrame) -> None:
     length = table["end"].max() - table["start"] + 1
     usual = int(length.quantile(0.25))
     dates = past_dates(usual, len(table), horizon, season)
+    if usual <= _TRAINING:
+        raise ValueError(
+            f"{usual} periods of history are too few to test a forecast. "
+            f"At least {_TRAINING + 1} are needed, even for a horizon of 1"
+        )
     if usual < dates.base + horizon:
         raise ValueError(
             f"{usual} periods of history are too few to test a forecast of "
-            f"{horizon}. Pass a horizon of at most {max(1, usual // 3)}"
+            f"{horizon}. Pass a horizon of at most {usual // 3}"
         )
     room = f"the history has room for {dates.room} separate tests"
     plan.put("windows", dates.windows, room)
