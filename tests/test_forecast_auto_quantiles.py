@@ -160,6 +160,7 @@ def test_default_tabular_candidates():
     )
     assert set(result.leaderboard.model) == {
         "direct",
+        "masked",
         "stacked",
         "quantile_ensemble",
     }
