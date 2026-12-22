@@ -193,8 +193,16 @@ class Encoder:
         return {f"{name} words": np.array(lengths, dtype=float)}
 
     def _category(self, name: str, values: pd.Series) -> pd.Categorical:
-        """Groups rare and new values, keeping missing ones missing."""
+        """Groups rare and new values, keeping missing ones missing.
+
+        A value that differs from a known one only in case counts as that one.
+        CSV files from Excel hold TRUE, for example, and its own files True.
+        """
         filled = _columns.plain_text(values)
         levels = self._levels[name]
-        known = filled.isin(levels) | filled.isna()
-        return pd.Categorical(filled.where(known, _OTHER), categories=levels)
+        # The most common spelling comes first and wins.
+        alike = {level.casefold(): level for level in reversed(levels)}
+        spelled = filled.str.casefold().map(alike)
+        found = filled.where(filled.isin(levels), spelled)
+        known = found.notna() | filled.isna()
+        return pd.Categorical(found.where(known, _OTHER), categories=levels)

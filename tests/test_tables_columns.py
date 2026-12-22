@@ -91,6 +91,23 @@ def test_encoder_groups_new_categories_and_bad_numbers():
     np.testing.assert_array_equal(result["size"], [np.nan, 2.0])
 
 
+def test_encoder_finds_a_known_value_in_other_letters():
+    """Excel saves true in a CSV file as TRUE, and as a real True in its own."""
+    frame = pd.DataFrame(
+        {"garage": ["TRUE", "FALSE", "TRUE"], "town": ["Ulm", "Ulm", "ulm"]}
+    )
+    encoder = _encoding.Encoder(
+        tuple(_columns.Column(name, "category") for name in frame)
+    ).fit(frame)
+    new = pd.DataFrame(
+        {"garage": [True, False, None], "town": ["ULM", "ulm", "Bonn"]}
+    )
+    result = encoder.transform(new)
+    assert result["garage"].tolist()[:2] == ["TRUE", "FALSE"]
+    assert result["garage"].isna().tolist() == [False, False, True]
+    assert result["town"].tolist() == ["Ulm", "ulm", "(other)"]
+
+
 def test_encoder_learns_words_from_training_rows_only():
     frame = _mixed()
     columns = _columns.inspect(frame[["note"]], {})
