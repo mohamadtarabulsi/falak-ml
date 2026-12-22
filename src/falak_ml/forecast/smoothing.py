@@ -131,6 +131,19 @@ def _search(
     return selected
 
 
+def _slower(candidates: abc.Iterable) -> abc.Iterator[tuple]:
+    """Repeats models of the first cycle with lower and lower first rates.
+
+    The states of a multiplicative model must stay above zero. Without any
+    change they are those of a cycle of positive values.
+    """
+    for update, initial, bounds in candidates:
+        lowest = [low for low, _ in bounds]
+        for share in (1, 0.3, 0.1, 0.03, 0.01, 0):
+            rates = np.maximum(share * np.asarray(initial), lowest)
+            yield update, rates.tolist(), bounds
+
+
 def _fit(
     series: np.ndarray,
     horizon: int,
@@ -142,7 +155,8 @@ def _fit(
 ) -> np.ndarray:
     """Compares conditional likelihoods with a small-sample penalty.
 
-    With average, ETS candidates start from the averages of all cycles.
+    With average, ETS candidates start from the averages of all cycles. If
+    none of them fits, they start from the first cycle.
     """
     scale = max(abs(series.min()), abs(series.max())) or 1.0
     values = (series / scale).tolist()
@@ -152,12 +166,16 @@ def _fit(
         start = functools.cache(
             functools.partial(_innovations.average_start, values, warmup)
         )
-        candidates = (
+        candidates = tuple(candidates)
+        averaged = (
             (functools.partial(update, start=start), *settings)
             for update, *settings in candidates
         )
-    widest = _WIDEST if average else math.inf
-    selected = _search(values, horizon, candidates, skip, widest)
+        selected = _search(values, horizon, averaged, skip, _WIDEST) or _search(
+            values, horizon, _slower(candidates), skip, _WIDEST
+        )
+    else:
+        selected = _search(values, horizon, candidates, skip, math.inf)
     if selected is None:
         raise _per_series.NoFitError("No valid smoothing model.")
     update, params, future = selected

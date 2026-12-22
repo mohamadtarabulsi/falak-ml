@@ -218,6 +218,8 @@
 - `auto_ets` picks a structure with multiplicative errors only if they stay
   below a quarter of the forecast. Values near zero at night no longer spoil the
   day.
+- `ets` tries again with slower changes when a multiplicative structure reaches
+  zero, instead of stopping the run.
 
 ## 0.7.0
 

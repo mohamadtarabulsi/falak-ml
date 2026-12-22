@@ -286,6 +286,12 @@ structure fits. `ets` still fits it when you ask for it by name.
 With both rules the mean absolute scaled error of `auto_ets` on 70 hourly series
 of the M4 competition falls from 2.12 to 1.09, over 48 hours from three dates.
 
+The level of a multiplicative structure can't fall below zero. If `ets` reaches
+zero while it adapts, it tries again from the first cycle with slower and slower
+changes. So one unusual series rarely stops a run. A structure that doesn't suit
+a series can still forecast badly, for example after the level drops to a tenth.
+Compare it with others in a [backtest](evaluation.md) first.
+
 Version 0.7.0 started ETS models from the first cycle too. Models saved by it
 keep doing so and forecast the same. Pass `legacy=True` to do it in a new model.
 

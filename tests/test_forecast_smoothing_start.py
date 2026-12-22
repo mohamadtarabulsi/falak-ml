@@ -179,6 +179,38 @@ def test_small_relative_errors_still_win():
     np.testing.assert_array_equal(_selected(values, 4), expected)
 
 
+@pytest.mark.parametrize("code", ["MNA", "MAA"])
+def test_half_the_level_still_fits(code):
+    """A season that was larger than the new level needs slow rates at first."""
+    rng = np.random.default_rng(0)
+    cycle = np.array([2.0, 60, 100, 38])
+    values = np.tile(cycle, 10) * rng.normal(1, 0.02, 40)
+    values[20:] /= 2
+    with pytest.raises(ValueError, match="No valid smoothing model"):
+        _future(forecast.ets(code, period=4, legacy=True), values)
+    result = _future(forecast.ets(code, period=4), values)
+    np.testing.assert_allclose(result, cycle / 2, rtol=0.05)
+
+
+def test_slower_rates_stay_in_bounds():
+    """The last attempt changes as little as the bounds allow."""
+    candidate = _innovations.ets_candidate("MAA", 4, True)
+    rates = [rates for _, rates, _ in smoothing._slower([candidate])]
+    np.testing.assert_allclose(rates[0], [0.4, 0.1, 0.1, 0.94])
+    np.testing.assert_allclose(rates[-1], [0.0001, 0.0001, 0.0001, 0.8])
+    assert (np.diff(rates, axis=0) <= 0).all()
+
+
+def test_steep_start_still_fits():
+    """A line that starts below zero is no first level for growth in percent."""
+    values = np.r_[np.ones(8), 50.0 * np.arange(1, 23)]
+    level, _, _ = _innovations.average_start(values.tolist(), 1, "M", "N")
+    assert level < 0
+    result = _future(forecast.ets("AMN"), values)
+    before = _future(forecast.ets("AMN", legacy=True), values)
+    np.testing.assert_allclose(result, before, rtol=1e-3)
+
+
 # Forecasts of version 0.7.0 for the four days after _SALES.
 _SAVED = [
     (
