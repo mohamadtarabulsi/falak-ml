@@ -70,6 +70,7 @@ def test_overlapping_horizons_and_late_labels():
 
 def test_series_with_different_starts():
     """Names the search that accepts them, but not for a missing date."""
+    pytest.importorskip("optuna")
     whole = _data().assign(unique_id="a")
     late = whole.iloc[8:].assign(unique_id="b")
     models = {"naive": forecast.model("naive")}

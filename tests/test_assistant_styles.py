@@ -16,6 +16,7 @@ def fixture_quick(monkeypatch):
 
 def _run(folder, known, new):
     """Learns the column Cost from an Excel file and predicts CSV rows."""
+    pytest.importorskip("openpyxl")
     known.to_excel(folder / "known.xlsx", index=False)
     new.to_csv(folder / "new.csv", index=False, sep=";")
     return prediction_work.learn(

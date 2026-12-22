@@ -115,7 +115,7 @@ def _lightgbm_stops(end: float) -> dict:
     library = _native.load("lightgbm")
 
     def timer(state):
-        if time.monotonic() > end:
+        if time.monotonic() >= end:
             raise library.callback.EarlyStopException(
                 state.iteration, state.evaluation_result_list
             )
@@ -134,7 +134,7 @@ def _xgboost_stops(end: float) -> dict:
 
         def after_iteration(self, model, epoch, evals_log):
             del model, epoch, evals_log
-            return time.monotonic() > end
+            return time.monotonic() >= end
 
     return {"callbacks": [Timer()], "early_stopping_rounds": _PATIENCE}
 
