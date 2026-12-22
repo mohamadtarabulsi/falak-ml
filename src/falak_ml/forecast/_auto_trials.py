@@ -103,7 +103,12 @@ def helpful(
         return settings, {}
     held = settings.calibration_windows * settings.horizon
     history = _early(prepared, settings.freq, held)
-    losses = [_loss(history, option) for option in options]
+    # A series needs that much less for the tests that are left.
+    least = max(0, settings.min_history - held)
+    losses = [
+        _loss(history, dataclasses.replace(option, min_history=least))
+        for option in options
+    ]
     best = int(np.argmin(losses))
     kept = {*options[best].known, *options[best].past}
     why = _why(losses[best], losses[-1])

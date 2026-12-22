@@ -49,8 +49,28 @@ def clean(
     return cleaning.clean_data(table, **options), names
 
 
+def _check_length(
+    table: pd.DataFrame, going: pd.Index, settings: Settings
+) -> None:
+    """Explains tests that need more history than any series has."""
+    spans = _auto_history.measure(table, settings.freq).table.loc[going]
+    longest = spans["end"].max() - spans["start"].min() + 1
+    if longest < settings.min_history:
+        raise ValueError(
+            f"These settings need {settings.min_history} periods without a "
+            f"long pause, and the longest series has {longest}. Use auto to "
+            "choose again, or lower windows, calibration_windows and "
+            "min_history"
+        )
+
+
 def prepare(data: DataSource, settings: Settings) -> Prepared:
-    """Applies every setting that comes before training."""
+    """Applies every setting that comes before training.
+
+    Raises:
+        ValueError: If no date or too little history is left, or if a known
+            input ends too early.
+    """
     result, names = clean(
         read_data(data),
         date=settings.date,
@@ -76,6 +96,7 @@ def prepare(data: DataSource, settings: Settings) -> Prepared:
         max_gap=settings.max_gap,
         skip_closed=settings.skip_closed,
     )
+    _check_length(table, ahead.going, settings)
     # Notes on single series can be many, so they come last.
     notes = [*ahead.notes, *notes, *ended]
     last = table.loc[table["y"].notna(), "ds"].max()

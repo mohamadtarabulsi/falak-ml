@@ -91,6 +91,21 @@ def test_a_store_that_closed_for_good_needs_no_plan(planned):
     _follows(result, data)
 
 
+def test_a_new_store_does_not_stop_the_choice_of_inputs():
+    data = _plan(("north", "south", "west", "new"))
+    late = data["Store"].eq("new") & data["Date"].lt("2026-04-01")
+    result = _run(data[~late])
+    # The tests need nearly all days of the other stores.
+    assert result.settings.min_history == 56
+    assert result.settings.known == ["Promo=yes"]
+    assert result.forecast.groupby("Store").size().to_dict() == {
+        "new": 7,
+        "north": 7,
+        "south": 7,
+        "west": 7,
+    }
+
+
 def test_a_plan_may_leave_out_closed_days(settings):
     data = _plan()
     closed = data["Store"].eq("north") & data["Date"].dt.dayofweek.eq(6)

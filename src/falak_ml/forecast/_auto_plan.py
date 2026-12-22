@@ -247,14 +247,13 @@ def tests(plan: Plan, data: pd.DataFrame) -> None:
             f"{horizon}. Pass a horizon of at most {usual // 3}"
         )
     room = f"the history has room for {dates.room} separate tests"
-    plan.put("windows", dates.windows, room)
-    plan.put("calibration_windows", dates.ranges, room)
-    need = dates.base + (dates.windows + dates.ranges) * horizon
-    short = int((length < need).sum())
+    windows = plan.put("windows", dates.windows, room)
+    ranges = plan.put("calibration_windows", dates.ranges, room)
+    # Series that are new in a later table may be too short, so always say it.
     plan.put(
         "min_history",
-        int(need) if short else 0,
-        f"{short} series are too short to test" if short else "all are long",
+        dates.base + (windows + ranges) * horizon,
+        "a shorter series gets a forecast, but no test",
     )
 
 

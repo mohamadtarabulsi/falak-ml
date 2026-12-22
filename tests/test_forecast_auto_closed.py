@@ -131,12 +131,44 @@ def _paused(data, start, end):
     ]
 
 
+def test_saved_settings_survive_a_new_shop_and_a_long_break(first):
+    new = _sales(126, "New", 50)[-10:]
+    data = pd.concat([_paused(_two(126), "2026-04-10", "2026-04-19"), new])
+    again = advanced(data, first.settings)
+    counts = again.forecast.groupby("Store").size()
+    assert counts.to_dict() == {"Center": 7, "Harbor": 7, "New": 7}
+    assert "Center starts on 2026-04-20" in again.notes[0]
+    level = again.forecast.groupby("Store")["forecast"].min()
+    np.testing.assert_allclose(level, [100, 300, 50], rtol=0.05)
+
+
+def test_saved_settings_say_when_no_shop_has_enough_history(first):
+    data = _paused(_sales(126), "2026-04-01", "2026-04-19")
+    # A shop that has gone for good does not count.
+    data = pd.concat([data, _sales(80, "Gone")])
+    message = (
+        "These settings need 56 periods without a long pause, and the longest "
+        "series has 17. Use auto to choose again"
+    )
+    with pytest.raises(ValueError, match=message):
+        advanced(data, first.settings, keep_ended=True)
+
+
 def test_the_note_on_closed_days_comes_before_those_on_single_shops(first):
     old = [_sales(60, f"Old {number}") for number in range(7)]
     data = pd.concat([*old, _without(_two(), _SUNDAY)])
     notes = _auto_engine.prepare(data, first.settings).notes
     assert notes[0] == f"There is {_NOTE}"
     assert len(notes) == 8 and "Old 0 stopped" in notes[1]
+
+
+def test_inputs_of_a_weekend_shop_are_judged_before_the_last_tests(first):
+    data = _without(_sales(), 0, 1, 2, 3, 4)
+    prepared = _auto_engine.prepare(data, first.settings)
+    # pylint: disable-next=protected-access
+    early = _auto_trials._early(prepared, "D", 8 * 7)
+    # The last value is of Sunday 26 April, and eight weeks are held back.
+    assert early["ds"].max() == pd.Timestamp("2026-03-01")
 
 
 def test_a_table_without_gaps_is_forecast_as_before(first):
