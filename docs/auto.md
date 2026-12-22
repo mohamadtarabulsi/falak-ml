@@ -61,16 +61,15 @@ After less than a minute for this file, it prints:
 ```text
 Sales, 2026-06-30 to 2026-07-06, 2 series
 =========================================
-On 13 past dates the same models missed by 7.488 on average, or 5% of the usual
-size. That is 60% less than repeating last week.
+On 13 past dates the same models missed by 7.626 on average, or 5% of the usual
+size. That is 59% less than repeating last week.
 
 What was done
 - Dates: Date (holds dates)
 - Forecast column: Sales (is the only column of numbers)
 - One forecast for each: Store (separates rows of the same date)
 - Inputs known ahead: Promotion (filled in for every future date)
-- Models used: ridge (linear) 80%, extra_trees (decision trees) 10%,
-  hist_boosting (decision trees) 10%
+- Models used: ridge (linear) 60%, extra_trees (decision trees) 40%
 - Fixed 2 x code that stands for a missing value
 
 Next: sales-forecast/forecast.csv holds the forecast. To change a choice, edit
@@ -120,9 +119,9 @@ print(result.forecast.head(3).round(1).to_string(index=False))
 
 ```text
   Store       Date  forecast   low  high
-Airport 2026-06-30      80.7  75.6  85.6
-Airport 2026-07-01      81.3  73.6  88.8
-Airport 2026-07-02     114.3 105.6 122.7
+Airport 2026-06-30      80.2  75.4  84.6
+Airport 2026-07-01      82.3  74.7  89.2
+Airport 2026-07-02     112.9 103.7 121.4
 ```
 
 `print(result)` shows the report, `result.choices` lists every setting with its
