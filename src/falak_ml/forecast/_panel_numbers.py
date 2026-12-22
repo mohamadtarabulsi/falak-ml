@@ -11,7 +11,10 @@ def _check_precision(values: pd.Series, parsed: pd.Series) -> None:
     """Rejects underflow and integer rounding near the binary64 limit."""
     # Above 2**53 consecutive integers can map to the same float. Check the
     # boundary too, since 2**53 + 1 rounds down to 2**53.
-    check = parsed.eq(0) | parsed.abs().ge(2**53)
+    check = parsed.abs().ge(2**53)
+    if not pd.api.types.is_integer_dtype(values.dtype):
+        # A tiny decimal can underflow to zero, but a typed integer cannot.
+        check |= parsed.eq(0)
     for raw, number in zip(values[check], parsed[check], strict=True):
         if isinstance(raw, str):
             try:

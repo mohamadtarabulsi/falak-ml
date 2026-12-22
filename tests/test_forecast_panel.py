@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from falak_ml.forecast import panel
+from falak_ml.forecast import _panel_numbers, panel
 
 
 def _days(size: int = 6) -> pd.DatetimeIndex:
@@ -326,6 +326,24 @@ def test_decimal_csv_precision(tmp_path: pathlib.Path) -> None:
     frame = panel.prepare(source, known=["x"]).frame
     assert frame["y"].tolist() == [1e-17, 1e-17, 2**53 + 2]
     assert frame["x"].tolist() == [-1e-17, 5e-324, 0.0]
+
+
+def test_typed_integers_need_no_look_at_each_zero(monkeypatch) -> None:
+    """A flag that is mostly zero costs no Python call per row."""
+    seen = []
+
+    def count(*values, **options):
+        rows = list(zip(*values, **options))
+        seen.extend(rows)
+        return rows
+
+    monkeypatch.setattr(_panel_numbers, "zip", count, raising=False)
+    rows = pd.DataFrame(
+        {"ds": _days(50), "y": 0, "x": 0, "known_at": "2024-01-01"}
+    )
+    rows.loc[7, "x"] = 2**53
+    assert panel.prepare(rows, known=["x"]).frame["x"].sum() == 2**53
+    assert seen == [(2**53, 2**53)]
 
 
 @pytest.mark.parametrize(

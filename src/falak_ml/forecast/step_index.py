@@ -97,7 +97,7 @@ class StepIndex:
         """Encodes an observation or forecast origin on the step grid."""
         return pd.Timestamp(self._distance(label, False), unit="ns")
 
-    def _encode(self, values, release):
+    def _encode(self, values: abc.Collection, release: bool) -> np.ndarray:
         """Encodes arrays without inferring a float dtype for labels."""
         dtype = getattr(values, "dtype", None)
         if isinstance(dtype, np.dtype) and dtype.kind in "iu":
