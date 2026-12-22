@@ -95,7 +95,9 @@ def _timesfm3(folder: pathlib.Path) -> tuple[Reference, Factory]:
         )
         return result.quantiles[:, 4]
 
-    return reference, _factory(timesfm3.timesfm3_model, folder)
+    # The random weights are ours, but Falak can't tell them from Google's.
+    build = functools.partial(timesfm3.timesfm3_model, acknowledge_license=True)
+    return reference, _factory(build, folder)
 
 
 def _chronos(family: str, folder: pathlib.Path) -> tuple[Reference, Factory]:
