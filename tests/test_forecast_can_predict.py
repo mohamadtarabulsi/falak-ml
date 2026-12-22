@@ -10,7 +10,9 @@ import pandas as pd
 import pytest
 
 from falak_ml._commands import can_predict as command
+from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _early_tests
+from falak_ml.forecast import _early_times
 from falak_ml.forecast.can_predict import can_predict
 
 DAYS, AHEAD = 300, 14
@@ -170,7 +172,12 @@ def test_same_seed_same_answer(monkeypatch):
 
 def test_times_grow_with_the_presets():
     found = can_predict(_weekly(1, 12.0).head(120), 7)
-    seconds = found.times.set_index("preset")["seconds"]
+    seconds = found.times.set_index(["run", "setting"])["seconds"]
+    auto, seconds = seconds["auto"], seconds["Predictor"]
+    assert list(auto.index) == ["fast", "balanced", "best"]
+    assert auto["fast"] < auto["balanced"]
+    # Automatic mode also measures the range on later dates.
+    assert auto["fast"] > seconds["medium_quality"]
     assert list(seconds.index) == [
         "fast",
         "medium_quality",
@@ -179,7 +186,23 @@ def test_times_grow_with_the_presets():
     ]
     assert (seconds > 0).all()
     assert seconds["fast"] < seconds["medium_quality"] < seconds["high_quality"]
-    assert "with preset='fast'" in found.report()
+    assert "with quality balanced" in found.report()
+    assert "preset" not in found.report()
+
+
+def test_automatic_times_count_the_dates_of_automatic_mode():
+    data = _weekly(2, 12.0).groupby("unique_id").head(150)
+    plan = _auto_plan.Plan(fixed={})
+    plan.put("horizon", 7, "")
+    plan.put("season", 7, "")
+    plan.put("freq", "D", "")
+    _auto_plan.tests(plan, data)
+    # pylint: disable-next=protected-access
+    preset, dates, fits = _early_times._automatic("balanced", data, 7, 7)
+
+    assert preset == "high_quality"
+    assert dates == plan.values["windows"] + plan.values["calibration_windows"]
+    assert plan.values["calibration_windows"] <= fits <= dates
 
 
 def test_wrong_input_says_what_to_do():

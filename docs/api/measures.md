@@ -18,7 +18,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`AnomalyReplay`](../../src/falak_ml/forecast/anomaly_suite.py#L30) | Results from one rolling forecast or filter pass. |
 | [`AnomalyScorer`](../../src/falak_ml/forecast/monitor.py#L249) | Detector settings for one named view of a rolling forecast. |
 | [`AnomalySuite`](../../src/falak_ml/forecast/anomaly_suite.py#L46) | Calibrated detectors that share a single forecasting recipe. |
-| [`can_predict`](../../src/falak_ml/forecast/can_predict.py#L258) | Estimates how good a forecast can get, before any real training. |
+| [`can_predict`](../../src/falak_ml/forecast/can_predict.py#L259) | Estimates how good a forecast can get, before any real training. |
 | [`Change`](../../src/falak_ml/forecast/_what_if_plan.py#L19) | One edit of an input that is known ahead, such as a price. |
 | [`check_forecasts`](../../src/falak_ml/forecast/past_forecasts.py#L227) | Compares past forecasts from any tool or person with the outcomes. |
 | [`class_decisions`](../../src/falak_ml/forecast/classification_evaluation.py#L83) | Minimizes expected cost per forecast, without using observed outcomes. |

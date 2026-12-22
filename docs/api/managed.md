@@ -8,12 +8,12 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | Name | Purpose |
 | --- | --- |
 | [`adapt_predictor`](../../src/falak_ml/forecast/predictor_adapt.py#L17) | Learn new ensemble votes by replaying forecasts on unseen series. |
-| [`advanced`](../../src/falak_ml/forecast/autopilot.py#L178) | Forecasts a table with settings that are all yours. |
-| [`auto`](../../src/falak_ml/forecast/autopilot.py#L103) | Forecasts a table and makes every choice on its own. |
+| [`advanced`](../../src/falak_ml/forecast/autopilot.py#L200) | Forecasts a table with settings that are all yours. |
+| [`auto`](../../src/falak_ml/forecast/autopilot.py#L107) | Forecasts a table and makes every choice on its own. |
 | [`auto_forecast`](../../src/falak_ml/forecast/automatic.py#L156) | Selects a weighted ensemble, tests it once and forecasts the next block. |
 | [`auto_search`](../../src/falak_ml/forecast/_auto_search.py#L170) | Creates a balanced search over tabular estimators and input features. |
 | [`AutoForecast`](../../src/falak_ml/forecast/automatic.py#L25) | A selected forecast and its performance after selection. |
-| [`AutoResult`](../../src/falak_ml/forecast/autopilot.py#L25) | A forecast with everything that led to it. |
+| [`AutoResult`](../../src/falak_ml/forecast/autopilot.py#L26) | A forecast with everything that led to it. |
 | [`backtest`](../../src/falak_ml/forecast/runner.py#L240) | Scores historical origins only, with the same inputs as run. |
 | [`backtest_joint_classification`](../../src/falak_ml/forecast/joint_classification.py#L211) | Refits at successive origins with a fixed state domain. |
 | [`backtest_staggered`](../../src/falak_ml/forecast/staggered.py#L271) | Backtests pooled forecasts at selected dates or rolling origins. |
@@ -108,7 +108,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 
 | Method or property | Purpose |
 | --- | --- |
-| [`AutoResult.save`](../../src/falak_ml/forecast/autopilot.py#L53) | Writes the forecast, report, settings, changes and models. |
+| [`AutoResult.save`](../../src/falak_ml/forecast/autopilot.py#L54) | Writes the forecast, report, settings, changes and models. |
 | [`Blend.apply`](../../src/falak_ml/forecast/blends.py#L48) | Combines new candidate predictions with the frozen final weights. |
 | [`DelayedPredictor.backtest`](../../src/falak_ml/forecast/delayed.py#L116) | Replays historical forecasts on the retained observations only. |
 | [`DelayedPredictor.get_missing_future`](../../src/falak_ml/forecast/delayed.py#L58) | Checks supplied IDs and dates and returns any missing future keys. |

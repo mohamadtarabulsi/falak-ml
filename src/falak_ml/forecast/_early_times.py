@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Estimate how long presets would train, from short runs on a few rows."""
+"""Estimate how long training would take, from short runs on a few rows."""
 
 import dataclasses
 import math
@@ -8,6 +8,7 @@ import time
 import pandas as pd
 from sklearn import pipeline
 
+from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_validation as splits
@@ -160,18 +161,39 @@ def _dates(preset: str, data: pd.DataFrame, horizon: int) -> tuple[int, int]:
     return windows, math.ceil(windows / int(every))
 
 
+def _automatic(
+    quality: str, data: pd.DataFrame, horizon: int, season: int
+) -> tuple[str, int, int]:
+    """Returns the preset, past dates and training runs of auto."""
+    sizes = data.groupby("unique_id").size()
+    preset, _ = _auto_plan.preset_for(quality, len(sizes), False)
+    usual = int(sizes.quantile(0.25))
+    dates = _auto_plan.past_dates(usual, len(sizes), horizon, season)
+    every = presets.cadence("preset", preset, max(1, dates.windows), None)
+    fits = math.ceil(dates.windows / int(every)) + dates.ranges
+    return preset, dates.windows + dates.ranges, fits
+
+
 def seconds(
-    data: pd.DataFrame, horizon: int, options: dict, sample: pd.DataFrame
-) -> pd.Series:
-    """Estimates the training time of each preset on this computer.
+    data: pd.DataFrame,
+    horizon: int,
+    options: dict,
+    sample: pd.DataFrame,
+    season: int,
+) -> pd.DataFrame:
+    """Estimates the training time of auto and Predictor on this computer.
 
     Args:
         data: All rows that training would use.
         horizon: Number of steps to forecast.
         options: Settings of the predictor.
         sample: A few complete series to time.
+        season: Periods in a season.
+
+    Returns:
+        One row per choice with the columns run, setting and seconds.
     """
-    rows, found = len(data), {}
+    rows, found = len(data), []
     lineups = {}
     for preset in PRESETS:
         lineups[preset] = Predictor(horizon, **options).candidates(
@@ -179,9 +201,17 @@ def seconds(
         )
     models = {k: v for lineup in lineups.values() for k, v in lineup.items()}
     costs = _costs(horizon, options, sample, models)
-    for preset, lineup in lineups.items():
-        dates, fits = _dates(preset, sample, horizon)
-        used = [costs[name] for name in lineup if name in costs]
+    runs = [
+        ("auto", quality, *_automatic(quality, data, horizon, season))
+        for quality in _auto_plan.PRESETS
+    ]
+    runs += [
+        ("Predictor", preset, preset, *_dates(preset, sample, horizon))
+        for preset in PRESETS
+    ]
+    for run, setting, preset, dates, fits in runs:
+        used = [costs[name] for name in lineups[preset] if name in costs]
         total = sum(cost.seconds(rows, fits + 1, dates) for cost in used)
-        found[preset] = total + costs[_REST].seconds(rows, 0, dates + 1)
-    return pd.Series(found, name="seconds")
+        total += costs[_REST].seconds(rows, 0, dates + 1)
+        found.append((run, setting, total))
+    return pd.DataFrame(found, columns=["run", "setting", "seconds"])

@@ -40,8 +40,8 @@ class Predictability:
         table: One row per series with verdict, gain, the simple rule it is
             compared with, the number of rows, the rows still missing, whether
             it was tested itself, and an answer in words.
-        times: Estimated training time of each preset on this computer, or
-            None if it was not asked for.
+        times: Estimated time on this computer of auto for each quality, and
+            of Predictor.fit for each preset. None if it was not asked for.
         notes: What to keep in mind.
     """
 
@@ -61,10 +61,11 @@ class Predictability:
             lines += words.groups(self.table)
         lines += self.notes
         if self.times is not None:
-            lines += ["", "Training on this computer would take"]
+            lines += ["", "Automatic mode on this computer would take"]
             lines += [
-                f"  {row.time} with preset={row.preset!r}"
+                f"  {row.time} with quality {row.setting}"
                 for row in self.times.itertuples()
+                if row.run == "auto"
             ]
         return "\n".join(lines)
 
@@ -284,8 +285,8 @@ def can_predict(
         known: Numeric columns that are known for future dates, such as a
             planned price.
         freq: Calendar of the rows, by default the usual distance of dates.
-        times: Whether to estimate the training time of the presets. It takes
-            most of the time of this function.
+        times: Whether to estimate how long training takes. It takes most of
+            the time of this function.
         seed: Seed for the choice of series if there are more than 50.
 
     Returns:
@@ -339,7 +340,8 @@ def can_predict(
 
 
 def _timed(rows, sample, task: tests.Task) -> pd.DataFrame:
-    """Estimates the training time of each preset in seconds and words."""
-    seconds = _early_times.seconds(rows, task.horizon, task.options, sample)
-    table = seconds.rename_axis("preset").reset_index()
+    """Estimates the training times in seconds and words."""
+    table = _early_times.seconds(
+        rows, task.horizon, task.options, sample, task.season
+    )
     return table.assign(time=table["seconds"].map(plain.duration))

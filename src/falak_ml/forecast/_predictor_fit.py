@@ -22,6 +22,7 @@ from falak_ml.forecast import _origins
 from falak_ml.forecast import _predictor_members
 from falak_ml.forecast import _predictor_plan as plan
 from falak_ml.forecast import _preferred
+from falak_ml.forecast import _progress
 from falak_ml.forecast import _predictor_stages as layers
 from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _short_gaps
@@ -118,7 +119,7 @@ class Config:
         if ended is not None:
             training = _short_series.join(history, ended)
         members = {}
-        for name, model in recipes.items():
+        for name, model in _progress.each(recipes, "refit_seconds"):
             start = time.perf_counter()
             members[name] = _predictor_members.fit(
                 self, model, history, training
@@ -219,7 +220,7 @@ def _backtests(
 ):
     """Evaluates each recipe using only the releases at each origin."""
     frames = []
-    for name, model in lineup.items():
+    for name, model in _progress.each(lineup, stage):
         start = time.perf_counter()
         if not isinstance(model, (_Regression, _Neural)):
             method = _local_backtest.backtest

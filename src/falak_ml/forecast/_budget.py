@@ -13,6 +13,7 @@ import pandas as pd
 
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _output
+from falak_ml.forecast import _progress
 from falak_ml.forecast import _validation
 from falak_ml.forecast.regression import _Regression
 
@@ -142,7 +143,7 @@ class Budget:
             return validate(candidates)
         frames = []
         self.start()
-        for name, model in candidates.items():
+        for name, model in _progress.each(candidates, "validation_seconds"):
             lineup = {name: model}
             if failures is None:
                 frame = validate(lineup)

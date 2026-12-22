@@ -149,6 +149,43 @@ def history(plan: Plan, data: pd.DataFrame, published: bool) -> pd.DataFrame:
     return _auto_history.stopped(data, freq, plan.values["max_gap"], keep)[0]
 
 
+@dataclasses.dataclass(frozen=True)
+class Dates:
+    """Past dates that a history has room for.
+
+    Attributes:
+        base: Periods that the first test needs before it.
+        room: Separate tests that fit into the history.
+        windows: Dates that compare the models.
+        ranges: Later dates that measure the range.
+    """
+
+    base: int
+    room: int
+    windows: int
+    ranges: int
+
+
+def past_dates(usual: int, series: int, horizon: int, season: int) -> Dates:
+    """Divides the history between comparing models and measuring ranges.
+
+    Args:
+        usual: Periods of history of a rather short series.
+        series: Number of series.
+        horizon: Periods to forecast.
+        season: Periods in a season.
+    """
+    base = max(horizon + season, 2 * horizon, 8)
+    room = (usual - base) // horizon
+    if room < 1:
+        base, room = max(horizon, 4), 1
+    # One short series needs more dates to tell luck from skill.
+    wanted = min(math.ceil(_OUTCOMES / (series * horizon)), _MOST_WINDOWS)
+    ranges = min(max(wanted, _CALIBRATION), room // 2)
+    windows = min(max(wanted, _WINDOWS), room - ranges)
+    return Dates(base, room, windows, ranges)
+
+
 def tests(plan: Plan, data: pd.DataFrame) -> None:
     """Chooses how many past dates to test on.
 
@@ -159,23 +196,16 @@ def tests(plan: Plan, data: pd.DataFrame) -> None:
     table = _auto_history.measure(data, plan.values["freq"]).table
     length = table["end"].max() - table["start"] + 1
     usual = int(length.quantile(0.25))
-    base = max(horizon + season, 2 * horizon, 8)
-    count = (usual - base) // horizon
-    if count < 1:
-        base, count = max(horizon, 4), 1
-    if usual < base + horizon:
+    dates = past_dates(usual, len(table), horizon, season)
+    if usual < dates.base + horizon:
         raise ValueError(
             f"{usual} periods of history are too few to test a forecast of "
             f"{horizon}. Pass a horizon of at most {max(1, usual // 3)}"
         )
-    # One short series needs more dates to tell luck from skill.
-    wanted = min(math.ceil(_OUTCOMES / (len(table) * horizon)), _MOST_WINDOWS)
-    ranges = min(max(wanted, _CALIBRATION), count // 2)
-    windows = min(max(wanted, _WINDOWS), count - ranges)
-    room = f"the history has room for {count} separate tests"
-    plan.put("windows", windows, room)
-    plan.put("calibration_windows", ranges, room)
-    need = base + (windows + ranges) * horizon
+    room = f"the history has room for {dates.room} separate tests"
+    plan.put("windows", dates.windows, room)
+    plan.put("calibration_windows", dates.ranges, room)
+    need = dates.base + (dates.windows + dates.ranges) * horizon
     short = int((length < need).sum())
     plan.put(
         "min_history",
@@ -229,11 +259,8 @@ def _goal(plan: Plan, data: pd.DataFrame) -> None:
     )
 
 
-def models(
-    plan: Plan, data: pd.DataFrame, quality: str, published: bool
-) -> None:
-    """Chooses the models and how they are judged."""
-    count = data["unique_id"].nunique()
+def preset_for(quality: str, count: int, published: bool) -> tuple[str, str]:
+    """Returns the preset for a number of series, and the reason."""
     preset = PRESETS[quality][published]
     reason = f"the {quality} setting"
     if published:
@@ -241,7 +268,15 @@ def models(
     if count > _MANY and not published:
         preset = "fast"
         reason = f"a search for each of {count:,} series would take too long"
-    plan.put("preset", preset, reason)
+    return preset, reason
+
+
+def models(
+    plan: Plan, data: pd.DataFrame, quality: str, published: bool
+) -> None:
+    """Chooses the models and how they are judged."""
+    count = data["unique_id"].nunique()
+    plan.put("preset", *preset_for(quality, count, published))
     plan.put("weights", {}, "the best mix on past dates is used")
     _goal(plan, data.dropna(subset="y"))
     plan.put("level", 0.8, "holds 8 of 10 outcomes")

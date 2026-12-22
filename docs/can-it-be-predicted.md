@@ -62,9 +62,10 @@ earlier ones, finds the series that look like noise.
 
 ## See how long training will take
 
-Leave out `times=False` and the report also estimates how long each preset
-trains on this computer. It times the models on small parts of your data, which
-takes from a few seconds to half a minute.
+Leave out `times=False` and the report also estimates how long
+[automatic mode](auto.md) takes on this computer with each quality. It times
+the models on small parts of your data, which takes from a few seconds to half
+a minute. `found.times` also has the times of `Predictor.fit` for each preset.
 
 ## From the command line
 
@@ -80,7 +81,7 @@ a time, such as `--horizon "4 weeks"`.
   future is not in it.
 - Inputs that you know ahead can make a forecast better than shown. Name them
   with `known=["price"]`.
-- Training times are rough. On nine public datasets the estimates for
-  `medium_quality` and `high_quality` were 0.8 to 1.8 times the processor time
-  that training took. A busy computer makes both the estimate and the training
+- Training times are rough and leave out downloaded models. On nine public
+  datasets the estimates for `medium_quality` and `high_quality` were 0.8 to
+  1.8 times the processor time that training took. A busy computer makes both the estimate and the training
   slower.

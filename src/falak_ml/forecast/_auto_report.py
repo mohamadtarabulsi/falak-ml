@@ -29,11 +29,21 @@ _KINDS = {
 }
 
 
+def _wrap(text: str, first: str = "", later: str = "") -> list[str]:
+    """Breaks lines at spaces only, so that paths can be copied."""
+    wrapper = textwrap.TextWrapper(
+        _WIDTH,
+        initial_indent=first,
+        subsequent_indent=later,
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
+    return wrapper.wrap(text)
+
+
 def _line(text: str) -> list[str]:
     """Wraps one bullet."""
-    return textwrap.wrap(
-        text, _WIDTH, initial_indent="- ", subsequent_indent="  "
-    )
+    return _wrap(text, "- ", "  ")
 
 
 def _error(rows: pd.DataFrame, column: str, squared: bool) -> float:
@@ -77,7 +87,7 @@ def _accuracy(result) -> list[str]:
     if simple:
         gain = 1 - _error(guess, "prediction", squared) / simple
         text += _compared(gain, words)
-    return textwrap.wrap(text, _WIDTH)
+    return _wrap(text)
 
 
 def _mix(result) -> str:
@@ -199,6 +209,4 @@ def write(result, step: str | None = None) -> str:
             lines += [line for item in shown for line in _line(item)]
             if len(shown) < len(items):
                 lines += _line(f"{len(items) - len(shown):,} more")
-    return "\n".join(
-        [*lines, "", *textwrap.wrap(f"Next: {step or _next(result)}", _WIDTH)]
-    )
+    return "\n".join([*lines, "", *_wrap(f"Next: {step or _next(result)}")])

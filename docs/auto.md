@@ -51,6 +51,8 @@ falak-ml auto sales.csv --horizon "1 week"
 ```
 
 The horizon is how far ahead to look: a time, or a number of rows such as `7`.
+While it runs, it names each model it has tested and how long that took.
+[`falak-ml can-predict`](can-it-be-predicted.md) estimates the time beforehand.
 After less than a minute for this file, it prints:
 
 ```text
@@ -113,7 +115,8 @@ Airport 2026-07-02     114.3 105.6 122.7
 ```
 
 `print(result)` shows the report, `result.choices` lists every setting with its
-reason, and `result.save("my-forecast")` writes the folder.
+reason, and `result.save("my-forecast")` writes the folder. Pass
+`progress=False` to hide the messages about the running step.
 
 ## Change one choice
 

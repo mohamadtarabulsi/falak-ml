@@ -15,6 +15,7 @@ from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _auto_report
 from falak_ml.forecast import _auto_trials
 from falak_ml.forecast import _pretrained_presets
+from falak_ml.forecast import _progress
 from falak_ml.forecast import trust
 from falak_ml.forecast.cleaning import CleanData
 from falak_ml.forecast.data import DataSource, read_data
@@ -80,8 +81,11 @@ def _finish(
 ) -> AutoResult:
     """Trains, forecasts and checks."""
     fitted = engine.train(prepared, settings)
+    rows = engine.forecast(fitted, prepared, settings)
+    if settings.trust != "none":
+        _progress.say("Checking the result")
     return AutoResult(
-        engine.forecast(fitted, prepared, settings),
+        rows,
         settings,
         choices,
         prepared.clean,
@@ -110,6 +114,7 @@ def auto(
     quality: str = "balanced",
     pretrained: bool | None = None,
     change: abc.Mapping[str, Any] | None = None,
+    progress: bool = True,
 ) -> AutoResult:
     """Forecasts a table and makes every choice on its own.
 
@@ -132,6 +137,7 @@ def auto(
             if the chronos extra is installed.
         change: Settings to use in place of the automatic choice, such as
             {"combine": "mean", "level": 0.9}.
+        progress: Whether to tell on stderr what is running.
 
     Returns:
         The forecast, a report, and all settings to repeat or edit the run.
@@ -151,10 +157,23 @@ def auto(
         )
     if pretrained is None:
         pretrained = _pretrained_presets.available()
-    source = read_data(data)
     given = {"target": target, "date": date, "series": series}
     given = {name: value for name, value in given.items() if value is not None}
     plan = _auto_plan.Plan(fixed={**given, **change})
+    with _progress.shown(progress):
+        return _choose(plan, data, horizon, quality, pretrained)
+
+
+def _choose(
+    plan: _auto_plan.Plan,
+    data: DataSource,
+    horizon: int | str,
+    quality: str,
+    pretrained: bool,
+) -> AutoResult:
+    """Fills in the plan step by step, then trains with it."""
+    _progress.say("Reading the table")
+    source = read_data(data)
     clean, skipped = _auto_plan.rows(plan, source)
     plan.put(
         "horizon",
@@ -167,9 +186,12 @@ def auto(
     _auto_plan.models(plan, history, quality, pretrained)
     settings = plan.settings()
     prepared = engine.prepare(source, settings)
+    if settings.known or settings.past:
+        _progress.say("Finding out which of the other columns help")
     leaks = _auto_trials.leaks(prepared, settings)
     settings = _auto_trials.without(settings, leaks)
-    settings, dropped = _auto_trials.helpful(prepared, settings)
+    with _progress.shown(False):
+        settings, dropped = _auto_trials.helpful(prepared, settings)
     prepared = engine.prepare(source, settings)
     notes = _unused({**skipped, **leaks, **dropped})
     return _finish(prepared, settings, plan.table(settings), notes)
@@ -178,6 +200,8 @@ def auto(
 def advanced(
     data: DataSource,
     settings: Settings | abc.Mapping[str, Any] | str | os.PathLike,
+    *,
+    progress: bool = True,
     **change: Any,
 ) -> AutoResult:
     """Forecasts a table with settings that are all yours.
@@ -188,6 +212,7 @@ def advanced(
     Args:
         data: File or table in any form that read_data accepts.
         settings: Settings, a mapping, or a file written by Settings.save.
+        progress: Whether to tell on stderr what is running.
         **change: Settings that replace those in the first argument.
 
     Returns:
@@ -206,4 +231,7 @@ def advanced(
     choices = pd.DataFrame(
         {"setting": list(values), "value": list(values.values())}
     ).assign(reason="you chose it")
-    return _finish(engine.prepare(data, settings), settings, choices, ())
+    with _progress.shown(progress):
+        _progress.say("Reading the table")
+        prepared = engine.prepare(data, settings)
+        return _finish(prepared, settings, choices, ())

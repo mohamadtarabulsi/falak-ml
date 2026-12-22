@@ -11,6 +11,7 @@ import pytest
 
 from falak_ml._commands import auto as auto_command
 from falak_ml import _arguments
+from falak_ml.forecast import _auto_report
 from falak_ml.forecast import _pretrained_presets
 from falak_ml.forecast import advanced, auto, Predictor, Settings
 
@@ -171,6 +172,14 @@ def test_short_history_says_what_is_possible():
 def test_wrong_options(options, message):
     with pytest.raises(ValueError, match=message):
         auto(_sales(), 7, pretrained=False, **options)
+
+
+def test_report_never_breaks_a_path():
+    folder = "a-long-folder-name/" * 6
+    step = _auto_report.saved(_run(_sales(days=60)), folder)
+    lines = _auto_report._wrap(step)  # pylint: disable=protected-access
+    assert any(f"{folder}forecast.csv" in line for line in lines)
+    assert any(f"{folder}settings.json" in line for line in lines)
 
 
 def test_report_and_folder(tmp_path):
