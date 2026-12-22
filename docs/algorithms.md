@@ -264,6 +264,27 @@ use only errors published before each origin.
 See the [implementation](../src/falak_ml/forecast/_polars_categories.py)
 and [tests](../tests/test_forecast_polars_categories_blend.py).
 
+## How much do series share their blend weights?
+
+[`run.blend()`](polars-blend.md#how-the-weights-change) learns weights per
+series and lead. After four outcomes those mostly fit noise, while weights for
+the whole panel miss real differences. Past forecasts settle it.
+
+```text
+for each origin:
+    shared ← weights chosen on every outcome released before the origin
+    for each series and lead with n ≥ 3 released outcomes:
+        own ← weights chosen on those n outcomes
+        for pull in (all shared, 8, 0):
+            weights[pull] ← (n · own + pull · shared) / (n + pull)
+    use the pull whose earlier blends had the lowest loss so far
+```
+
+The same pull serves the whole panel, so it rests on many outcomes. A tie
+keeps more sharing. See the
+[implementation](../src/falak_ml/forecast/_polars_blend_share.py) and
+[tests](../tests/test_forecast_polars_blend_share.py).
+
 ## Which outcomes count after a gap is filled?
 
 [`Predictor(max_gap=...)`](calendar-gaps.md#fill-gaps-while-comparing-models)

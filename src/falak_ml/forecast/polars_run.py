@@ -68,7 +68,7 @@ class PolarsRun:
     def blend(
         self,
         *,
-        by: abc.Sequence[str] = ("unique_id", "horizon"),
+        by: abc.Sequence[str] | None = None,
         ensemble_size: int = 16,
         min_samples: int = 3,
         level: float | None = None,
@@ -78,11 +78,14 @@ class PolarsRun:
     ) -> _polars_blend.PolarsBlend:
         """Learn weights from earlier releases with the run's ranking policy.
 
-        Share weights with by=(). Start with equal weights until min_samples
-        outcomes arrive per group. Then select up to ensemble_size models
-        with replacement. Fit bands to blend errors. The forecast origin
-        stays fixed even after fitted.update(). Categorical runs deploy
-        with the vocabulary of the final fit.
+        By default each series and lead moves from the panel's weights to
+        its own as fast as earlier blends show to be best. Pass
+        by=("unique_id", "horizon") for separate weights or by=() for one
+        set. Start with equal weights until min_samples outcomes arrive.
+        Then select up to ensemble_size models with replacement. Fit bands
+        to blend errors. The forecast origin stays fixed even after
+        fitted.update(). Categorical runs deploy with the vocabulary of the
+        final fit.
         """
         coverage = polars_scores.validate(
             level, calibration_window, asymmetric, levels

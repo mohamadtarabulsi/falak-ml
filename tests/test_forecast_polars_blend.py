@@ -90,7 +90,7 @@ def test_sparse_and_excluded_leads(metric):
         metric=metric,
         levels=[0.5, 0.9],
     )
-    result = run.blend(ensemble_size=4)
+    result = run.blend(by=["unique_id", "horizon"], ensemble_size=4)
     assert result.leaderboard.height == 3
     assert result.leaderboard["n"].to_list() == [4, 4, 4]
     inactive = result.weights.filter(pl.col("horizon") == 3)

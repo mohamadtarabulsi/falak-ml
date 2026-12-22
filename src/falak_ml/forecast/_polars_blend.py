@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from falak_ml.forecast import (
-    _blends_grid,
     _objective,
     _polars_blend_cal,
+    _polars_blend_share,
     _polars_categories_blend,
     _polars_ensemble,
     _polars_loss,
@@ -169,9 +169,7 @@ def fit(
     """Learn rolling weights and freeze the deployment estimates."""
     engine = _library("polars")
     names = tuple(fitted.estimators)
-    by = _blends_grid.labels(by, "by")
-    if not set(by).issubset({"unique_id", "horizon"}):
-        raise ValueError("by may contain only unique_id and horizon")
+    learn, by = _polars_blend_share.grouping(by)
     if len(names) < 2 or "blend" in names:
         raise ValueError("Use two or more models with names other than blend")
     policy = _Policy(
@@ -185,27 +183,26 @@ def fit(
     forecasts = np.empty(len(history.rows))
     records = []
     final = {}
-    for key, indices in history.groups(by):
-        for origin, block, count, counts, cold in policy.walk(
-            history, indices, cutoff
-        ):
-            if block is None:
-                final[key] = counts
-            else:
-                forecasts[block] = _polars_ensemble.active_average(
-                    history.points[block], counts
+    for key, origin, block, count, counts, cold in learn(
+        policy, history, by, cutoff
+    ):
+        if block is None:
+            final[key] = counts
+        else:
+            forecasts[block] = _polars_ensemble.active_average(
+                history.points[block], counts
+            )
+        for name, weight in zip(names, counts / counts.sum()):
+            records.append(
+                dict(
+                    zip(by, key),
+                    origin=origin,
+                    model=name,
+                    weight=float(weight),
+                    n_train=count,
+                    cold_start=cold,
                 )
-            for name, weight in zip(names, counts / counts.sum()):
-                records.append(
-                    dict(
-                        zip(by, key),
-                        origin=origin,
-                        model=name,
-                        weight=float(weight),
-                        n_train=count,
-                        cold_start=cold,
-                    )
-                )
+            )
     estimates = np.empty(len(live.rows))
     for key, block in live.groups(by):
         estimates[block] = _polars_ensemble.active_average(

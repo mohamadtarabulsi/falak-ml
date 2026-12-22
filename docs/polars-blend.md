@@ -45,12 +45,21 @@ that origin are eligible. In `result.weights`, `n_train` counts eligible
 forecast rows. When forecasts overlap, one outcome can inform several
 leads. Interval levels never multiply the count.
 
-- By default each series and lead learns its own weights. To pool series
-  within each lead, use `by=["horizon"]`. For one set of weights across the
-  entire panel, use `by=()`.
-- Each group starts with equal weights. The `cold_start` flag stays true
-  until `min_samples` outcomes are available (default 3). It also stays
-  true for WAPE while all eligible actuals are zero.
+- By default each series and lead starts from the weights of the whole panel
+  and moves toward its own as its outcomes arrive. How fast depends on what
+  forecast best so far: shared weights, separate weights or a mix. A handful
+  of outcomes per series mostly shows luck, so similar series keep sharing.
+  See [the rule](algorithms.md#how-much-do-series-share-their-blend-weights).
+- With MAE, RMSE or WAPE the largest series decide what is shared. If small
+  ones prefer another model and matter as much, rank the run with
+  `metric="smape"` or keep separate weights.
+- To choose yourself, use `by=["unique_id", "horizon"]` for fully separate
+  weights, `by=["horizon"]` to pool series within each lead or `by=()` for
+  one set of weights across the entire panel.
+- Without enough outcomes the weights are equal. The `cold_start` flag stays
+  true until a group has `min_samples` outcomes (default 3). It also stays
+  true for WAPE while all eligible actuals are zero. By default such a group
+  uses the panel's weights as soon as the panel has enough outcomes.
 - Falak then adds one model per round, allowing repeats, and keeps the
   best combination seen in up to `ensemble_size` rounds (default 16).
   A model's weight is its share of the selected rounds.
