@@ -46,11 +46,58 @@ def _initial(values, trend, season):
     return level, slope, [value - level for value in values]
 
 
+def _seasons(values, period, season):
+    """Averages the distance of each season from a centered moving mean."""
+    if season == "N":
+        return np.zeros(1)
+    window = np.full(period, 1 / period)
+    if period % 2 == 0:
+        window = np.convolve(window, [0.5, 0.5])
+    mean = np.convolve(values, window, mode="valid")
+    middle = np.arange(len(mean)) + period // 2
+    known = values[middle]
+    effect = known / mean if season == "M" else known - mean
+    effect = np.bincount(middle % period, effect) / np.bincount(middle % period)
+    return effect / effect.mean() if season == "M" else effect - effect.mean()
+
+
+def _slope(values):
+    """Returns the slope of a least-squares line."""
+    time = np.arange(len(values)) - (len(values) - 1) / 2
+    return float(time @ values / max(time @ time, 1))
+
+
+def average_start(
+    values: list[float], period: int, trend: str, season: str
+) -> tuple[float, float, list[float]]:
+    """Sets the first level, slope and seasonal states from many observations.
+
+    Each season is an average over all cycles. A trend starts with the flatter
+    of two lines, through all observations and through the first two cycles or
+    ten observations. It starts flat if one line rises and the other falls.
+    """
+    data = np.asarray(values)
+    factors = _seasons(data, period, season)
+    phase = np.arange(len(data)) % len(factors)
+    data = data / factors[phase] if season == "M" else data - factors[phase]
+    if trend == "N":
+        return float(data[: len(factors)].mean()), 0.0, factors.tolist()
+    first = data[: max(10, 2 * period)]
+    # The first ten hours of a day may rise steeply without any trend.
+    slopes = _slope(first), _slope(data)
+    slope = min(slopes, key=abs) if slopes[0] * slopes[1] > 0 else 0.0
+    # The states describe the step before the first observation.
+    level = float(first.mean() - slope * (len(first) + 1) / 2)
+    return level, 1 + slope / level if trend == "M" else slope, factors.tolist()
+
+
 def ets_candidate(code: str, period: int, damped: bool) -> tuple:
     """Creates conditional Holt-Winters equations for one model structure.
 
     A multiplicative model has no state at or below zero. Filtering raises an
     error there. A simulated path stops just above zero instead and goes on.
+    Pass start, a function of the trend and season, to replace the states of
+    the first cycle. The trend then takes at least one cycle to adapt.
     """
     error, trend, season = code
     width = period if season != "N" else 1
@@ -60,11 +107,16 @@ def ets_candidate(code: str, period: int, damped: bool) -> tuple:
         initial.append(0.94)
         bounds.append((0.8, 0.9999))
 
-    def rollout(values, params, horizon, skip=0, *, draw=None):
+    def rollout(values, params, horizon, skip=0, *, draw=None, start=None):
         """Filters the observations then propagates zero or sampled shocks."""
-        level, slope, factors = _initial(values[:width], trend, season)
+        level, slope, factors = (
+            start(trend, season)
+            if start
+            else _initial(values[:width], trend, season)
+        )
+        factors = list(factors)
         alpha = params[0]
-        beta = params[1] if trend != "N" else 0.0
+        beta = params[1] / (period if start else 1) if trend != "N" else 0.0
         gamma = params[1 + (trend != "N")] if season != "N" else 0.0
         phi = params[-1] if damped else 1.0
         loss = adjustment = 0.0

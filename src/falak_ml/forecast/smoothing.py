@@ -2,6 +2,7 @@
 """Local innovations models fitted separately to each released series."""
 
 from collections import abc
+import functools
 import itertools
 import math
 
@@ -43,9 +44,11 @@ _FORMS = {
 
 # Settings that are newer than 0.6.0, with what models did before.
 _ADDED = {
-    "auto_ets": {"forms": "all", "max_history": None},
-    "auto_ets_samples": {"forms": "all", "max_history": None},
+    "auto_ets": {"forms": "all", "max_history": None, "legacy": True},
+    "auto_ets_samples": {"forms": "all", "max_history": None, "legacy": True},
     "auto_theta": {"max_history": None, "legacy": True},
+    "ets": {"legacy": True},
+    "ets_samples": {"legacy": True},
     "fft": {"legacy": True},
     "four_theta": {"legacy": True},
     "select_four_theta": {"legacy": True},
@@ -72,19 +75,11 @@ def _local(method: abc.Callable) -> Forecaster:
     return forecast
 
 
-def _fit(
-    series: np.ndarray,
-    horizon: int,
-    candidates: abc.Iterable,
-    warmup: int = 1,
-    *,
-    draw: abc.Callable | None = None,
-) -> np.ndarray:
-    """Compares conditional likelihoods with a small-sample penalty."""
-    scale = max(abs(series.min()), abs(series.max())) or 1.0
-    values = (series / scale).tolist()
+def _search(
+    values: list[float], horizon: int, candidates: abc.Iterable, skip: int
+) -> tuple | None:
+    """Returns the rollout, coefficients and path with the best criterion."""
     best, selected = math.inf, None
-    skip = min(warmup, len(values) - 1)
     size = len(values) - skip
     for update, initial, bounds in candidates:
         # All models score exactly the same observations. Initialization is
@@ -119,6 +114,35 @@ def _fit(
             if all(math.isfinite(value) for value in future):
                 best = score
                 selected = update, params.tolist(), future
+    return selected
+
+
+def _fit(
+    series: np.ndarray,
+    horizon: int,
+    candidates: abc.Iterable,
+    warmup: int = 1,
+    *,
+    draw: abc.Callable | None = None,
+    average: bool = False,
+) -> np.ndarray:
+    """Compares conditional likelihoods with a small-sample penalty.
+
+    With average, ETS candidates start from the averages of all cycles.
+    """
+    scale = max(abs(series.min()), abs(series.max())) or 1.0
+    values = (series / scale).tolist()
+    skip = min(warmup, len(values) - 1)
+    if average:
+        # Structures with the same trend and season share their start.
+        start = functools.cache(
+            functools.partial(_innovations.average_start, values, warmup)
+        )
+        candidates = (
+            (functools.partial(update, start=start), *settings)
+            for update, *settings in candidates
+        )
+    selected = _search(values, horizon, candidates, skip)
     if selected is None:
         raise _per_series.NoFitError("No valid smoothing model.")
     update, params, future = selected
@@ -136,7 +160,11 @@ def _fit(
 
 
 def ets(
-    code: str = "AAN", *, period: int = 1, damped: bool = False
+    code: str = "AAN",
+    *,
+    period: int = 1,
+    damped: bool = False,
+    legacy: bool = False,
 ) -> Forecaster:
     """Fits an error, trend and seasonal innovations model.
 
@@ -145,14 +173,19 @@ def ets(
             Trend and season each also allow N (none).
         period: Cycle length for a seasonal model. Supply at least two cycles.
         damped: Whether to estimate a trend damping coefficient.
+        legacy: Whether to estimate as version 0.7.0 did, with the states of
+            the first cycle and a trend that may change within a cycle. Models
+            saved by 0.7.0 open with True.
 
     Returns:
         A callable for predict, run and backtest.
     """
-    return _local(_fixed_fit(code, period, damped))
+    return _local(_fixed_fit(code, period, damped, legacy))
 
 
-def _fixed_fit(code: str, period: int, damped: bool) -> abc.Callable:
+def _fixed_fit(
+    code: str, period: int, damped: bool, legacy: bool
+) -> abc.Callable:
     """Validates a fixed ETS structure for point and path forecasts."""
     period = _validation.positive(period, "period")
     if (
@@ -180,13 +213,18 @@ def _fixed_fit(code: str, period: int, damped: bool) -> abc.Callable:
             [candidate],
             period if code[2] != "N" else 1,
             draw=draw,
+            average=not legacy,
         )
 
     return fit
 
 
 def auto_ets(
-    *, period: int = 1, forms: str = "common", max_history: int | None = None
+    *,
+    period: int = 1,
+    forms: str = "common",
+    max_history: int | None = None,
+    legacy: bool = False,
 ) -> Forecaster:
     """Selects the lowest penalized likelihood ETS structure per series.
 
@@ -197,17 +235,20 @@ def auto_ets(
             three to six times as long and is rarely more accurate.
         max_history: Most periods to learn from, the latest ones of each
             series. The time grows with them, while old ones matter little.
+        legacy: Whether to estimate each structure as version 0.7.0 did, see
+            ets.
 
     Returns:
         A callable for predict, run and backtest.
     """
-    return _local(_ets_fit(period, forms, max_history))
+    return _local(_ets_fit(period, forms, max_history, legacy))
 
 
 def upgrade(descriptor: dict) -> dict:
     """Adds the settings that models saved by 0.6.0 do not have yet.
 
-    Automatic ETS models compared all forms, and all models read all rows.
+    ETS models started from the first cycle. Automatic ones compared all
+    forms, and all models read all rows.
     Theta models left the ends of the history out of the season.
     Fourier models looked for a cycle only on grids with a step of one.
     """
@@ -222,7 +263,9 @@ def upgrade(descriptor: dict) -> dict:
     return dict(descriptor, parameters=missing | parameters)
 
 
-def _ets_fit(period: int, forms: str, max_history: int | None) -> abc.Callable:
+def _ets_fit(
+    period: int, forms: str, max_history: int | None, legacy: bool
+) -> abc.Callable:
     """Builds the shared automatic ETS fitter."""
     period = _validation.positive(period, "period")
     if not isinstance(forms, str) or forms not in _FORMS:
@@ -242,7 +285,12 @@ def _ets_fit(period: int, forms: str, max_history: int | None) -> abc.Callable:
             if (positive or "M" not in code) and (seasonal or code[2] == "N")
         )
         return _fit(
-            series, horizon, candidates, period if seasonal else 1, draw=draw
+            series,
+            horizon,
+            candidates,
+            period if seasonal else 1,
+            draw=draw,
+            average=not legacy,
         )
 
     return fit

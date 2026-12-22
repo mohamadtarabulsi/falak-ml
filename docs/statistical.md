@@ -239,9 +239,8 @@ monthly, 120 daily and 80 hourly series.
 
 The optimizer minimizes conditional Gaussian deviance. For multiplicative
 errors it uses relative innovations and accounts for changing scale in the
-likelihood. The first seasonal cycle initializes the states. Every candidate
-in that comparison skips the same cycle when scoring. Without seasonal
-candidates the first observation initializes the level. The selection
+likelihood. Every candidate skips the first seasonal cycle when scoring, or
+the first observation without seasonal candidates. The selection
 penalty is `2kn / max(1, n - k - 1)`, where `n` counts scored observations
 and `k` counts estimated coefficients plus the innovation variance.
 
@@ -267,6 +266,19 @@ competition's horizon and with at most 500 past values. Lower is better.
 The averages favor the short list partly because the full search sometimes picks
 a multiplicative trend that explodes. Medians differ by less than 4%.
 Pass `forms="all"` when a series really grows by a fixed percentage every step.
+
+
+### How ETS models start
+
+`ets` and `auto_ets` start each season at its average over all cycles, so one
+odd day at the start can't shape every forecast. A trend starts with the flatter
+of two lines. One goes through all values, the other through the first two
+cycles, or ten values if that is longer. The trend then takes at least one cycle
+to adapt. So the morning rise of hourly data isn't taken for growth.
+`auto_ces` starts from the first cycle alone.
+
+Version 0.7.0 started ETS models from the first cycle too. Models saved by it
+keep doing so and forecast the same. Pass `legacy=True` to do it in a new model.
 
 ## Nonparametric forecasts
 

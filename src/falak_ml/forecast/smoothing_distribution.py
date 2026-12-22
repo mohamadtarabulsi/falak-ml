@@ -73,6 +73,7 @@ def ets_samples(
     *,
     period: int = 1,
     damped: bool = False,
+    legacy: bool = False,
     num_samples: int = 500,
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
@@ -84,6 +85,7 @@ def ets_samples(
         code: Error, trend and seasonal forms as in ets.
         period: Seasonal cycle length.
         damped: Whether to estimate a damping factor for the trend.
+        legacy: Whether to estimate as version 0.7.0 did, see ets.
         num_samples: Positive number of recursive paths per series.
         quantiles: Marginal probabilities to report instead of individual paths.
         seed: Nonnegative integer for reproducible innovations.
@@ -101,7 +103,11 @@ def ets_samples(
             after initialization are required.
     """
     return _model(
-        _fixed_fit(code, period, damped), method, num_samples, quantiles, seed
+        _fixed_fit(code, period, damped, legacy),
+        method,
+        num_samples,
+        quantiles,
+        seed,
     )
 
 
@@ -110,6 +116,7 @@ def auto_ets_samples(
     period: int = 1,
     forms: str = "common",
     max_history: int | None = None,
+    legacy: bool = False,
     num_samples: int = 500,
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
@@ -122,7 +129,7 @@ def auto_ets_samples(
     Sampling conditions on the selected structure and fitted gains.
     """
     return _model(
-        _ets_fit(period, forms, max_history),
+        _ets_fit(period, forms, max_history, legacy),
         method,
         num_samples,
         quantiles,

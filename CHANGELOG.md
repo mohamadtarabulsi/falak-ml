@@ -212,6 +212,9 @@
 - With a short history, automatic forecasts test a promotion or another input
   known ahead on three short past periods in place of one long one. They no
   longer drop it because the best model needs more examples to notice it.
+- `ets` and `auto_ets` start each season at its average over all cycles and let
+  a trend change more slowly, so hourly forecasts no longer explode. Models
+  saved by 0.7.0 forecast as before. Pass `legacy=True` for the old start.
 
 ## 0.7.0
 

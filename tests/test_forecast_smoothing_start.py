@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Tests the first states of ETS models and files that older versions saved."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from falak_ml import forecast
+from falak_ml.forecast import _innovations
+from falak_ml.forecast import _local_distributions
+from falak_ml.forecast import _local_recipes
+
+_SALES = [12.0, 7, 9, 15, 13, 8, 10, 17, 15, 9, 11, 19, 16, 10, 13, 21]
+
+
+def _table(values):
+    """Makes one daily series."""
+    days = pd.date_range("2024-01-01", periods=len(values))
+    return pd.DataFrame({"ds": days, "y": values})
+
+
+def _future(model, values, horizon=4):
+    """Returns the forecasts that follow one series."""
+    rows = forecast.predict(_table(values), {"x": model}, horizon=horizon)
+    return rows["prediction"].to_numpy()
+
+
+@pytest.mark.parametrize("period", [4, 7])
+@pytest.mark.parametrize("season", ["A", "M"])
+def test_seasons_match_reference(period, season):
+    """The first seasons agree with a classical decomposition."""
+    seasonal = pytest.importorskip("statsmodels.tsa.seasonal")
+    values = np.random.default_rng(period).uniform(1, 9, 3 * period + 2)
+    reference = seasonal.seasonal_decompose(
+        values,
+        model="additive" if season == "A" else "multiplicative",
+        period=period,
+    )
+    _, _, factors = _innovations.average_start(
+        values.tolist(), period, "N", season
+    )
+    np.testing.assert_allclose(factors, reference.seasonal[:period])
+
+
+def test_start_recovers_planted_states():
+    """A line plus a cycle has known states before the first observation."""
+    time = np.arange(1, 15)
+    cycle = np.array([3.0, -1.0, 0.0, -2.0])
+    values = 5 + 0.3 * time + cycle[(time - 1) % 4]
+    level, slope, factors = _innovations.average_start(
+        values.tolist(), 4, "A", "A"
+    )
+    np.testing.assert_allclose([level, slope], [5, 0.3])
+    np.testing.assert_allclose(factors, cycle, atol=1e-12)
+    assert _innovations.average_start([7.0], 1, "A", "N") == (7.0, 0.0, [0.0])
+
+
+@pytest.mark.parametrize(
+    ("later", "flatter"),
+    [(0.5, "all"), (2.0, "first"), (-3.0, None)],
+)
+def test_trend_starts_with_the_flatter_line(later, flatter):
+    """The first ten values and all values must agree on a trend."""
+    time = np.arange(1, 31)
+    values = 100 + time + (later - 1) * np.maximum(time - 10, 0)
+    values = values + np.random.default_rng(0).normal(0, 0.1, 30)
+    lines = {
+        "first": np.polyfit(time[:10], values[:10], 1)[0],
+        "all": np.polyfit(time, values, 1)[0],
+        None: 0.0,
+    }
+    slope = lines[flatter]
+    # Every line starts from the middle of the first ten values.
+    level = values[:10].mean() - 5.5 * slope
+    for trend, expected in (("A", slope), ("M", 1 + slope / level)):
+        start = _innovations.average_start(values.tolist(), 1, trend, "N")
+        np.testing.assert_allclose(start[:2], [level, expected], atol=1e-9)
+        assert start[2] == [0.0]
+
+
+def test_trend_needs_a_cycle_to_adapt():
+    """The trend rate is a share of one season, checked by hand."""
+    rollout, _, _ = _innovations.ets_candidate("AAN", 2, False)
+    loss, _, points = rollout(
+        [2, 4, 7], [0.5, 0.5], 2, start=lambda *_: (2.0, 0.0, [0.0])
+    )
+    # Levels 2, 3, 5.125 and slopes 0, 0.25, 0.71875.
+    assert loss == 4 + 3.75**2
+    assert points == [5.84375, 6.5625]
+
+
+@pytest.mark.parametrize("seed", [0, 1])
+def test_odd_first_day(seed):
+    """One wrong hour on the first day must not reach the forecast."""
+    rng = np.random.default_rng(seed)
+    hours = np.arange(24 * 12)
+    clean = 100 + 30 * np.sin(2 * np.pi * hours / 24)
+    values = (clean + rng.normal(0, 1, hours.size))[:-24]
+    values[5] += 200
+    result = _future(forecast.auto_ets(period=24), values, 24)
+    assert np.abs(result - clean[-24:]).max() < 5
+
+
+def test_morning_rise_is_no_trend():
+    """Without a season the forecast stays in the range of an hourly cycle."""
+    hours = np.arange(24 * 20)
+    noise = np.random.default_rng(0).normal(0, 1, hours.size)
+    values = 100 + 30 * np.sin(2 * np.pi * hours / 24) + noise
+    result = _future(forecast.ets(), values, 48)
+    assert values.min() < result.min() and result.max() < values.max()
+
+
+# Forecasts of version 0.7.0 for the four days after _SALES.
+_SAVED = [
+    (
+        {
+            "name": "ets",
+            "parameters": {"code": "AAA", "period": 4, "damped": False},
+        },
+        [17.475388, 11.755614, 15.05037, 22.623544],
+    ),
+    (
+        {"name": "auto_ets", "parameters": {"period": 4}},
+        [17.055871, 11.054896, 13.99063, 21.119963],
+    ),
+]
+
+
+@pytest.mark.parametrize(("saved", "expected"), _SAVED)
+def test_old_files_forecast_the_same(saved, expected):
+    """A model saved by 0.7.0 still starts from the first cycle."""
+    wrapped = {
+        "name": "local_fallback",
+        "parameters": {
+            "model": saved,
+            "period": 4,
+            "min_history": 8,
+            "constant": False,
+        },
+    }
+    for descriptor in (saved, wrapped):
+        recipe = _local_recipes.decode(descriptor)
+        np.testing.assert_allclose(_future(recipe, _SALES), expected, rtol=1e-4)
+        again = _local_recipes.encode(recipe)
+        assert _local_recipes.encode(_local_recipes.decode(again)) == again
+
+
+def test_old_paths_are_the_same():
+    """Quantiles saved by 0.7.0 keep the states of the first cycle."""
+    options = {
+        "code": "AAA",
+        "period": 4,
+        "damped": False,
+        "num_samples": 20,
+        "quantiles": [0.5],
+        "seed": 0,
+        "method": "bootstrap",
+    }
+    model, _ = _local_distributions.decode(
+        {
+            "kind": "local_distribution",
+            "name": "ets_samples",
+            "parameters": options,
+        },
+        [0.5],
+    )
+    rows = forecast.probabilistic(_table(_SALES), {"x": model}, horizon=4)
+    np.testing.assert_allclose(
+        rows["prediction"],
+        [17.927658, 12.106723, 15.553334, 23.245778],
+        rtol=1e-4,
+    )
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_saving_keeps_the_choice(legacy):
+    """New files say how the states start."""
+    for model in (
+        forecast.ets("AAA", period=4, legacy=legacy),
+        forecast.auto_ets(period=4, legacy=legacy),
+    ):
+        saved = _local_recipes.encode(model)
+        assert saved["parameters"]["legacy"] is legacy
+        np.testing.assert_array_equal(
+            _future(_local_recipes.decode(saved), _SALES),
+            _future(model, _SALES),
+        )

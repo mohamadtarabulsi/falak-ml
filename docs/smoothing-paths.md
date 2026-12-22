@@ -75,12 +75,12 @@ for prefix in ("raw_", ""):
 ```
 
 On the 182 held-out days from July 3 through December 31, 2012, the
-correction covered 18 additional days. Average width increased by 38%.
+correction covered 20 additional days. Average width increased by 40%.
 
 | Daily 80% band | Days inside | Coverage | Mean width in rentals |
 | --- | ---: | ---: | ---: |
-| Simulated | 131 of 182 | 72.0% | 2,214 |
-| Conformalized | 149 of 182 | 81.9% | 3,058 |
+| Simulated | 126 of 182 | 69.2% | 2,195 |
+| Conformalized | 146 of 182 | 80.2% | 3,063 |
 
 These results measure marginal daily coverage on this particular split.
 The correction leaves the paths unchanged. Check weekly totals separately
