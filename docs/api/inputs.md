@@ -76,7 +76,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`TimeFeatures`](../../src/falak_ml/forecast/time_features.py#L23) | Prepared inputs for forecast.run or forecast.backtest. |
 | [`to_arrow`](../../src/falak_ml/forecast/data.py#L122) | Exports a result table to Arrow without the pandas row index. |
 | [`to_polars`](../../src/falak_ml/forecast/data.py#L139) | Converts a forecast table to a Polars DataFrame. |
-| [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L280) | Builds a frequency from the days or bars on which a market trades. |
+| [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L288) | Builds a frequency from the days or bars on which a market trades. |
 | [`TradingCalendar`](../../src/falak_ml/forecast/_frequencies.py#L161) | A frequency string that lists every session of a market. |
 | [`transform`](../../src/falak_ml/forecast/transforms.py#L268) | Fits target transformations on the released history at each origin. |
 | [`transform_exog`](../../src/falak_ml/forecast/exogenous.py#L213) | Build lagged covariates and their earliest release times. |

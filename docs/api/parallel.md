@@ -65,9 +65,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`RayRidgeState`](../../src/falak_ml/forecast/ray_stream.py#L322) | Worker state restricted to fitted Ridge regression. |
 | [`RaySeriesPartitions`](../../src/falak_ml/forecast/ray_partitions.py#L139) | A reusable division of complete series on the active Ray cluster. |
 | [`save_polars`](../../src/falak_ml/forecast/polars_persistence.py#L227) | Atomically save fitted numeric predictors and Polars forecast state. |
-| [`spark_backtest`](../../src/falak_ml/forecast/spark.py#L245) | Fits and scores historical forecasts within each Spark series. |
-| [`spark_predict`](../../src/falak_ml/forecast/spark.py#L209) | Fits fresh forecasters per ID and returns a lazy Spark DataFrame. |
-| [`spark_run`](../../src/falak_ml/forecast/spark.py#L271) | Evaluates and forecasts each series in one distributed operation. |
+| [`spark_backtest`](../../src/falak_ml/forecast/spark.py#L246) | Fits and scores historical forecasts within each Spark series. |
+| [`spark_predict`](../../src/falak_ml/forecast/spark.py#L210) | Fits fresh forecasters per ID and returns a lazy Spark DataFrame. |
+| [`spark_run`](../../src/falak_ml/forecast/spark.py#L272) | Evaluates and forecasts each series in one distributed operation. |
 | [`SparkRegressionState`](../../src/falak_ml/forecast/spark_stream.py#L159) | An immutable snapshot backed by a persisted, keyed Spark RDD. |
 | [`SparkRidgeState`](../../src/falak_ml/forecast/spark_stream.py#L292) | Worker state restricted to fitted Ridge regression. |
 | [`start_ray_regression`](../../src/falak_ml/forecast/ray_stream.py#L350) | Starts worker-resident forecasting from history or a checkpoint. |

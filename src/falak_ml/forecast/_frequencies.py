@@ -240,6 +240,14 @@ def daily(freq: str) -> bool:
     return isinstance(offset, FIXED) and offset.nanos == _DAY
 
 
+def exact(dates: pd.Series, unit: str) -> pd.Series:
+    """Stores dates in another unit such as us, refusing to round them."""
+    result = dates.dt.as_unit(unit)
+    if result.dropna().ne(dates.dropna()).any():
+        raise ValueError(f"Expected dates without fractions of a {unit}")
+    return result
+
+
 def spacing(freq: str) -> pd.Timedelta:
     """Returns the distance between two typical periods."""
     offset = rule(freq)

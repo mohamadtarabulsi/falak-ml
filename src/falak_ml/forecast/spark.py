@@ -7,6 +7,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _output
 from falak_ml.forecast._types import Forecasters
@@ -140,7 +141,7 @@ def _result(
                 result.insert(past.columns.get_loc(name), name, past[name])
     for name in ("ds", "origin", "train_end", "available_at"):
         if name in result:
-            result[name] = result[name].dt.as_unit("us", round_ok=False)
+            result[name] = _frequencies.exact(result[name], "us")
     return result
 
 

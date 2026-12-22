@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _blends_grid as grid
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _limits
 from falak_ml.forecast import scoring
 from falak_ml.forecast._predictor_io import _scalar
@@ -148,7 +149,7 @@ def _records(items: list, units: list) -> pd.DataFrame:
         parsed = pd.to_datetime(rows[column], format="ISO8601")
         if parsed.dt.tz is not None:
             raise ValueError("Expected timezone-naive times")
-        rows[column] = parsed.dt.as_unit(unit, round_ok=False)
+        rows[column] = _frequencies.exact(parsed, unit)
     return rows
 
 
