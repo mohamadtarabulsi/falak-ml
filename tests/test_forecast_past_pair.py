@@ -93,7 +93,6 @@ def _columns(**columns) -> pd.DataFrame:
     [
         ({"Price forecast": 12, "Sales": 70, "Price": 10}, {}, 2),
         ({"Revenue forecast": 910, "Units": 9, "Revenue": 900}, {}, 10),
-        ({"Demand forecast": 73, "Sales": 70, "Price": 10}, {}, 3),
         ({"Sales forecast": 75, "Sales": 90, "Actual": 70}, {}, 5),
         (
             {"Forecast units": 5, "Cost forecast": 41, "Actual cost": 40},

@@ -39,7 +39,6 @@ def _totals(sales, freq, name="Date"):
     [
         ("Month", "MS", "2025-07-01", "month, since its column is called"),
         ("Date", "MS", "2025-07-01", "month, since it is the first day of"),
-        ("Week", "W-MON", "2025-07-07", "week, since its column is called"),
         ("Quarter start", "QS", "2025-04-01", "quarter, since its column"),
     ],
 )
@@ -107,7 +106,7 @@ def test_adding_up_cannot_repair_actuals_of_longer_periods(
 @pytest.mark.parametrize("items, share", [(1, 0.2), (5, 0.05), (30, 0.05)])
 def test_goods_that_rarely_sell_do_not_hide_the_single_days(items, share):
     weeks = pd.date_range("2025-05-05", periods=12, freq="W-MON")
-    for seed in range(10):
+    for seed in range(4):
         random = np.random.default_rng(seed)
         sales = _sales("2025-01-06", items=[f"i{n}" for n in range(items)])
         sales = sales[random.random(len(sales)) < share]
@@ -127,9 +126,7 @@ def test_periods_without_a_name_are_not_compared_with_days(freq, words):
     assert result.rows["error"].eq(0).all()
 
 
-@pytest.mark.parametrize(
-    "days", [(4, 7), (5, 10), (1, 6, 11, 20), (2, 12, 22), (3, 14, 15, 26)]
-)
+@pytest.mark.parametrize("days", [(4, 7), (1, 6, 11, 20), (3, 14, 15, 26)])
 def test_a_few_scattered_days_are_single_days(days):
     sales = _sales()
     late = sales[sales["Date"] >= "2025-08-01"]

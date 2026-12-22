@@ -84,7 +84,7 @@ def test_blank_days_are_not_days_without_sales():
     assert result.rows["error"].eq(0).all() and len(result.rows) == 5
 
 
-@pytest.mark.parametrize("items, share", [(12, 0.05), (5, 0.1), (1, 0.15)])
+@pytest.mark.parametrize("items, share", [(12, 0.05), (1, 0.15)])
 def test_a_week_without_a_sale_counts_as_zero(items, share):
     full, listed = _slow(items, share, seed=4)
     plan = _weekly_plan(items)

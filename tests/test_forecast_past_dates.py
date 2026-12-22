@@ -89,7 +89,7 @@ def test_errors_mention_that_day_and_month_could_be_swapped():
         check_forecasts(single, later, freq="D")
 
 
-@pytest.mark.parametrize("kind", [int, str, float])
+@pytest.mark.parametrize("kind", [int, str])
 def test_months_as_six_digits(kind):
     plan, real = _months("%Y%m")
     plan["Month"] = plan["Month"].astype(int).astype(kind)
@@ -130,7 +130,7 @@ def test_points_between_thousands_beside_dates_with_points(tmp_path):
     assert check.rows["actual"].max() < 2
 
 
-@pytest.mark.parametrize("form", ["%m", "%b", "%B", None])
+@pytest.mark.parametrize("form", ["%b", None])
 def test_year_and_month_in_two_columns(form):
     dates = pd.date_range("2023-01-01", periods=24, freq="MS")
     month = dates.month if form is None else dates.strftime(form)

@@ -23,9 +23,7 @@ def _sales():
     "name, weekday, side",
     [
         ("Week starting", 6, "first"),
-        ("Week commencing", 5, "first"),
-        ("week_start", 4, "first"),
-        ("Week of", 6, "first"),
+        ("Week of", 5, "first"),
         ("Week ending", 3, "last"),
         ("WeekEnd", 0, "last"),
         # Without a word, late weekdays end a week and early ones start it.

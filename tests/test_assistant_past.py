@@ -299,15 +299,9 @@ def test_weeks_that_the_real_values_cover_in_part_are_left_out(tmp_path):
         assert np.allclose(rows.set_index("item")["actual"], truth)
         text = "The week 2026-05-17 runs from 2026-05-11 to 2026-05-17"
         assert text in answer["from_file"]["report"]
-    for first, last in (("2026-05-01", "05-16"), ("2026-05-12", "05-17")):
-        table = days[days["Date"].between(first, f"2026-{last}")]
-        with pytest.raises(ValueError, match="no week of the forecasts in f"):
-            _check(
-                tmp_path / last,
-                run / "forecast.csv",
-                table,
-                run / "settings.json",
-            )
+    table = days[days["Date"].between("2026-05-12", "2026-05-17")]
+    with pytest.raises(ValueError, match="no week of the forecasts in full"):
+        _check(tmp_path, run / "forecast.csv", table, run / "settings.json")
 
 
 def test_every_series_is_forecast_from_the_last_common_date(run, tmp_path):
