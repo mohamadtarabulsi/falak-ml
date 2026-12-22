@@ -12,6 +12,7 @@ from falak_ml.effects import _treatments
 from falak_ml.forecast import data as sources
 from falak_ml.tables import _answers
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _table_leaks
 
 
@@ -122,7 +123,7 @@ def _check(rows: _nuisances.Rows, treatment, outcome) -> None:
     """Refuses copies of the treatment and warns about copies of the outcome."""
     if not rows.columns:
         return
-    encoder = _columns.Encoder(rows.columns).fit(rows.frame)
+    encoder = _encoding.Encoder(rows.columns).fit(rows.frame)
     inputs = encoder.transform(rows.frame)
     copies = _table_leaks.scan(inputs, *_known(rows.treatment, rows.two))
     if len(copies):

@@ -10,6 +10,7 @@ from sklearn.feature_extraction import text as text_features
 
 from falak_ml.groups import _scales
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 
 FIELDS = "group column level inside outside times strength".split()
 _MOST_WORDS = 200
@@ -127,7 +128,7 @@ def differences(
     """
     columns = tuple(item for item in columns if item.role != "ignored")
     labels = np.asarray(labels)
-    inputs = _columns.Encoder(columns).fit(rows).transform(rows)
+    inputs = _encoding.Encoder(columns).fit(rows).transform(rows)
     found = []
     for item in columns:
         for group, *values in _compare(item, rows, inputs, labels):

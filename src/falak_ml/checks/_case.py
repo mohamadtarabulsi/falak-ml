@@ -12,6 +12,7 @@ import pandas as pd
 from falak_ml.checks import _models
 from falak_ml.checks import _outputs
 from falak_ml.checks import _registry
+from falak_ml.tables import _columns
 
 _SAMPLE = 2000
 _CHANGED = 1e-4
@@ -97,13 +98,13 @@ def as_dates(values: pd.Series) -> pd.Series:
     """Reads the dates of the time column without a time zone."""
     if pd.api.types.is_numeric_dtype(values):
         raise ValueError(f"Expected dates in the time column {values.name!r}")
-    dates = pd.to_datetime(values, errors="coerce", format="mixed", utc=True)
+    dates = _columns.read_dates(values)
     if dates.isna().any():
         raise ValueError(
             f"{int(dates.isna().sum())} rows have no date in {values.name!r}. "
             "Leave them out or fill them in"
         )
-    return dates.dt.tz_localize(None)
+    return dates
 
 
 @dataclasses.dataclass(frozen=True, eq=False)

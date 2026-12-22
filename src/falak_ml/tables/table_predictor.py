@@ -291,8 +291,12 @@ class TablePredictor(_saved.Saved):
 
     def columns(self) -> pd.DataFrame:
         """Lists how each input was read and what was changed."""
+        columns = self._state.columns
         return pd.DataFrame(
-            [dataclasses.asdict(item) for item in self._state.columns]
+            {
+                part: [getattr(item, part) for item in columns]
+                for part in ("name", "role", "note")
+            }
         )
 
     def unread_files(self) -> pd.DataFrame:

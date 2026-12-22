@@ -11,6 +11,7 @@ from sklearn import impute
 from falak_ml.groups import _scales
 from falak_ml.groups import _sources
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 
 _MOST_DONORS = 1000
 
@@ -89,7 +90,7 @@ class Space:
     def __init__(self, columns: tuple[_columns.Column, ...]):
         """Remembers how to read each column."""
         self._columns = [item for item in columns if item.role != "ignored"]
-        self._encoder = _columns.Encoder(tuple(self._columns))
+        self._encoder = _encoding.Encoder(tuple(self._columns))
 
     def _learn(self, inputs: pd.DataFrame, shapes: dict[str, list[str]]):
         """Fits one scale per column and one per shape."""

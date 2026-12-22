@@ -15,6 +15,7 @@ from sklearn.feature_extraction import text as text_features
 
 from falak_ml.tables import _answers
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _media_cells
 from falak_ml.tables import _media_copies
 from falak_ml.tables import _media_heads
@@ -141,7 +142,7 @@ def test_new_rows_never_change_what_was_learned():
     frame = pd.DataFrame(
         {"note": [" ".join(rng.choice(words, 12)) for _ in range(80)]}
     )
-    encoder = _columns.Encoder((_columns.Column("note", "text"),))
+    encoder = _encoding.Encoder((_columns.Column("note", "text"),))
     learned = encoder.learn(frame, rng.normal(size=(80, 1)))
     assert list(learned) == ["note words", "note prediction 1"]
     alone = encoder.transform(frame.iloc[[7]])

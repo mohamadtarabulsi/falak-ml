@@ -13,6 +13,7 @@ from sklearn import base
 from falak_ml.tables import _answers
 from falak_ml.tables import _blend
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _folds
 from falak_ml.tables import _table_leaks
 from falak_ml.tables import table_models
@@ -22,7 +23,7 @@ from falak_ml.tables import table_models
 class Part:
     """An encoder and the models trained on the rows it has seen."""
 
-    encoder: _columns.Encoder
+    encoder: _encoding.Encoder
     models: dict[str, base.BaseEstimator]
 
     def predict(
@@ -79,7 +80,7 @@ class Fold:
         held: Encoded test rows.
     """
 
-    encoder: _columns.Encoder
+    encoder: _encoding.Encoder
     train: np.ndarray
     test: np.ndarray
     inputs: pd.DataFrame
@@ -116,7 +117,7 @@ class Table:
 
     def _learn(self, rows: np.ndarray):
         """Learns how to encode inputs from the given rows only."""
-        encoder = _columns.Encoder(self.columns)
+        encoder = _encoding.Encoder(self.columns)
         frame = self.frame.iloc[rows]
         lessons = self.answers.lessons(self.target[rows])
         if lessons is None:

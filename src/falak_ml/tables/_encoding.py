@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Turns the columns of a table into numbers and categories for models."""
+
+import copy
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.tables import _columns
+from falak_ml.tables import _media_cells
+from falak_ml.tables import _media_heads
+from falak_ml.tables import _media_photos
+
+_HEADS = {
+    "words": _media_heads.WordHead,
+    "vectors": _media_heads.VectorHead,
+}
+# Histogram trees accept at most 255 categories including missing ones.
+_MOST_LEVELS = 250
+_OTHER = "(other)"
+
+
+def _calendar(name: str, dates: pd.Series) -> dict[str, np.ndarray]:
+    """Splits a date into the parts that usually matter."""
+    parts = {
+        "days": (dates - pd.Timestamp(2000, 1, 1)) / pd.Timedelta(days=1),
+        "month": dates.dt.month,
+        "day": dates.dt.day,
+        "weekday": dates.dt.dayofweek,
+        "hour": dates.dt.hour,
+    }
+    return {
+        f"{name} {part}": np.asarray(data, dtype=float)
+        for part, data in parts.items()
+    }
+
+
+def _finite(values: pd.Series) -> np.ndarray:
+    """Returns numbers with NaN for gaps and for infinite values."""
+    numbers = values.to_numpy(dtype=float, na_value=np.nan)
+    return np.where(np.isfinite(numbers), numbers, np.nan)
+
+
+def _looks(name: str, values: pd.Series) -> dict[str, np.ndarray]:
+    """Returns the size and the colors of photos."""
+    looks = _media_cells.stacked(values, "looks")
+    if looks is None:
+        looks = np.full((len(values), len(_media_photos.LOOKS)), np.nan)
+    return {
+        f"{name} {label}": column.astype(float)
+        for label, column in zip(_media_photos.LOOKS, looks.T)
+    }
+
+
+def _phrases(values: pd.Series) -> list[str]:
+    """Returns text without gaps, also from documents that were read."""
+    if _media_cells.holds_cells(values):
+        return [cell.words or "" for cell in values]
+    return _columns.plain_text(values).fillna("").tolist()
+
+
+def _sources(role: str, values: pd.Series) -> dict:
+    """Lists what a text, document or photo offers to learn from."""
+    found = {} if role == "image" else {"words": _phrases(values)}
+    if _media_cells.holds_cells(values):
+        vectors = _media_cells.stacked(values, "vector")
+        if vectors is not None:
+            found["vectors"] = vectors
+    return found
+
+
+class Encoder:
+    """Turns raw columns into numbers and categories fixed by training rows.
+
+    Attributes:
+        columns: Inputs with their roles.
+        made: Names of the results by input, known after learning.
+    """
+
+    def __init__(self, columns: tuple[_columns.Column, ...] = ()):
+        self.columns = columns
+        self.made: dict[str, list[str]] = {}
+        self._levels: dict[str, list[str]] = {}
+        self._heads: dict[str, dict] = {}
+        self._label = "prediction"
+
+    def without(self, name: str) -> "Encoder":
+        """Returns an encoder that leaves one input out."""
+        fewer = copy.copy(self)
+        fewer.columns = tuple(i for i in self.columns if i.name != name)
+        for part in ("made", "_levels", "_heads"):
+            kept = {k: v for k, v in getattr(self, part).items() if k != name}
+            setattr(fewer, part, kept)
+        return fewer
+
+    def _learn_levels(self, frame: pd.DataFrame) -> None:
+        for item in self.columns:
+            if item.role == "category":
+                filled = _columns.plain_text(frame[item.name])
+                common = filled.value_counts().index[:_MOST_LEVELS]
+                self._levels[item.name] = [*map(str, common), _OTHER]
+
+    def fit(self, frame: pd.DataFrame) -> "Encoder":
+        """Learns categories and topics of texts without any answers."""
+        self._learn_levels(frame)
+        self._label = "topic"
+        for item in self.columns:
+            if item.role == "text":
+                topics = _media_heads.TopicHead(_phrases(frame[item.name]))
+                self._heads[item.name] = {"words": topics}
+        return self
+
+    def learn(
+        self,
+        frame: pd.DataFrame,
+        targets: np.ndarray,
+        groups: np.ndarray | None = None,
+    ) -> pd.DataFrame:
+        """Learns from rows with answers and returns their inputs.
+
+        Args:
+            frame: Training rows.
+            targets: One column per class, or the number to predict.
+            groups: Whole numbers. Rows with the same one stay together when
+                texts and photos are turned into predictions.
+        """
+        self._learn_levels(frame)
+        learned = {}
+        for item in self.columns:
+            if item.role in _columns.MEDIA:
+                heads, found = {}, []
+                sources = _sources(item.role, frame[item.name])
+                for kind, source in sources.items():
+                    heads[kind] = _HEADS[kind]()
+                    found.append(heads[kind].learn(source, targets, groups))
+                self._heads[item.name] = heads
+                learned[item.name] = found
+        return self._table(frame, learned)
+
+    def transform(self, frame: pd.DataFrame) -> pd.DataFrame:
+        """Returns float and category columns in a fixed order."""
+        learned = {}
+        for item in self.columns:
+            if item.role in _columns.MEDIA:
+                sources = _sources(item.role, frame[item.name])
+                learned[item.name] = [
+                    (
+                        head.predict(sources[kind])
+                        if kind in sources
+                        else head.gaps(len(frame))
+                    )
+                    for kind, head in self._heads[item.name].items()
+                ]
+        return self._table(frame, learned)
+
+    def _table(self, frame: pd.DataFrame, learned: dict) -> pd.DataFrame:
+        """Joins the results of all inputs, numbers first."""
+        ordered = [
+            item
+            for role in _columns.ROLES
+            for item in self.columns
+            if item.role == role
+        ]
+        columns = {}
+        for item in ordered:
+            if item.role == "ignored":
+                continue
+            made = self._results(item, frame[item.name])
+            found = [
+                column
+                for part in learned.get(item.name, ())
+                for column in part.T
+            ]
+            for index, values in enumerate(found, start=1):
+                made[f"{item.name} {self._label} {index}"] = values
+            self.made[item.name] = list(made)
+            columns.update(made)
+        return pd.DataFrame(columns, index=range(len(frame)))
+
+    def _results(self, item: _columns.Column, values: pd.Series) -> dict:
+        """Reads one input, except for what was learned from the answers."""
+        name = str(item.name)
+        if item.role == "number":
+            return {name: _finite(_columns.read(item, values))}
+        if item.role == "date":
+            return _calendar(name, _columns.read(item, values))
+        if item.role == "category":
+            return {name: self._category(item.name, values)}
+        if item.role == "image":
+            seen = "vectors" in self._heads[item.name]
+            return {} if seen else _looks(name, values)
+        lengths = [len(text.split()) for text in _phrases(values)]
+        return {f"{name} words": np.array(lengths, dtype=float)}
+
+    def _category(self, name: str, values: pd.Series) -> pd.Categorical:
+        """Groups rare and new values, keeping missing ones missing."""
+        filled = _columns.plain_text(values)
+        levels = self._levels[name]
+        known = filled.isin(levels) | filled.isna()
+        return pd.Categorical(filled.where(known, _OTHER), categories=levels)

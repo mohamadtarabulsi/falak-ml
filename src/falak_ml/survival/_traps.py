@@ -15,6 +15,7 @@ from falak_ml.survival import _curves
 from falak_ml.survival import _reading
 from falak_ml.tables import _answers
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _table_leaks
 
 _RARE = 0.01
@@ -100,13 +101,13 @@ def find(
     """
     used = [column.name for column in columns if column.role != "ignored"]
     dates = {
-        column.name: _columns.read_dates(inputs[column.name])
+        column.name: _columns.read(column, inputs[column.name])
         for column in columns
         if column.role == "date"
     }
     if starts is not None:
-        dates[starts.name] = _reading.dates(starts)
-    encoded = _columns.Encoder(columns).fit(inputs).transform(inputs)
+        dates[starts.name] = starts
+    encoded = _encoding.Encoder(columns).fit(inputs).transform(inputs)
     event = rows[:, _curves.EVENT] > 0
     late = _filled_late(inputs[used], event)
     found = _tells(encoded, event) | _copies(inputs[used], dates, rows) | late
@@ -136,7 +137,7 @@ def check_start(
     Files often list everyone who was there when recording began and nobody
     who had left before. The survivors then look safer than they are.
     """
-    starts = _reading.dates(frame[clock.start])
+    starts = clock.dates(frame, clock.start)
     event = rows[:, _curves.EVENT] > 0
     lasted = pd.to_timedelta(rows[:, _curves.DURATION], unit="D")
     first = (starts + lasted * _clocks.UNITS[clock.unit])[event].min()

@@ -13,7 +13,7 @@ from falak_ml.effects import _nuisances
 from falak_ml.effects import _scores
 from falak_ml.effects import _simplex
 from falak_ml.effects import _uplift_learners
-from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 
 _INNER_FOLDS = 3
 
@@ -64,7 +64,7 @@ def lesson(rows, encoder, guesses, share) -> _uplift_learners.Lesson:
 def _fold(rows, share, learners, models, train, test):
     """Trains every model on one part and predicts the rest."""
     seen, held = rows.take(train), rows.take(test)
-    encoder = _columns.Encoder(rows.columns).fit(seen.frame)
+    encoder = _encoding.Encoder(rows.columns).fit(seen.frame)
     guesses = _nuisances.guess(seen, learners, seen.split(_INNER_FOLDS, 0))
     known = None if share is None else share[train]
     taught = lesson(seen, encoder, guesses, known)

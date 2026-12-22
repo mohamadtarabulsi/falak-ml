@@ -11,7 +11,7 @@ import pandas as pd
 
 from falak_ml.effects import _learners
 from falak_ml.effects import _nuisances
-from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 
 
 def needed(effect: float, exposure: float) -> float:
@@ -43,7 +43,7 @@ def _design(rows: _nuisances.Rows) -> tuple[np.ndarray, list[str]]:
     for column in rows.columns:
         if column.role == "ignored":
             continue
-        encoder = _columns.Encoder((column,)).fit(rows.frame)
+        encoder = _encoding.Encoder((column,)).fit(rows.frame)
         inputs = encoder.transform(rows.frame)
         block = np.asarray(_learners.curves().fit_transform(inputs), float)
         block = block - block.mean(axis=0)

@@ -19,6 +19,7 @@ from falak_ml.forecast import _saved
 from falak_ml.forecast import _validation
 from falak_ml.forecast import data as sources
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -26,7 +27,7 @@ class _State:
     """Everything a fitted predictor needs, replaced as a whole."""
 
     table: _reading.Reading
-    encoder: _columns.Encoder
+    encoder: _encoding.Encoder
     models: dict[str, object]
     weights: dict[str, float]
     scored: _uplift_reports.Scored
@@ -137,7 +138,7 @@ class UpliftPredictor(_saved.Saved):
         )
         scored = _uplift_reports.score(held, rows, self._cost)
         weights = _uplift_fit.final_weights(held, scored.used)
-        encoder = _columns.Encoder(rows.columns).fit(rows.frame)
+        encoder = _encoding.Encoder(rows.columns).fit(rows.frame)
         taught = _uplift_fit.lesson(rows, encoder, guesses, table.share)
         fresh = _uplift_learners.lineup(models)
         fitted = {name: fresh[name].fit(taught) for name in weights}

@@ -120,10 +120,7 @@ def _tried(column: _columns.Column, values: pd.Series) -> list:
         return []
     if column.role == "category":
         return given.value_counts().index[:_LEVELS].tolist()
-    if column.role == "date":
-        given = _columns.read_dates(given).dropna()
-    else:
-        given = pd.to_numeric(given, errors="coerce").dropna()
+    given = _columns.read(column, given).dropna()
     levels = [0.1, 0.3, 0.5, 0.7, 0.9]
     return given.quantile(levels, interpolation="nearest").unique().tolist()
 

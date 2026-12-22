@@ -12,6 +12,7 @@ from sklearn import base
 from falak_ml.effects import _learners
 from falak_ml.effects import _simplex
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _folds
 
 
@@ -92,7 +93,7 @@ def _predict(model, inputs) -> np.ndarray:
 
 def _fold(rows: Rows, goals, train, test) -> list[list[np.ndarray]]:
     """Trains every model of every goal on one fold."""
-    encoder = _columns.Encoder(rows.columns).fit(rows.frame.iloc[train])
+    encoder = _encoding.Encoder(rows.columns).fit(rows.frame.iloc[train])
     seen = encoder.transform(rows.frame.iloc[train])
     held = encoder.transform(rows.frame.iloc[test])
     found = []

@@ -315,10 +315,10 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`tables.table_predictor.TablePredictor.predict_range`](../../src/falak_ml/tables/table_predictor.py#L263) | Returns the expected number with a lower and an upper bound. |
 | [`tables.table_predictor.TablePredictor.leaderboard`](../../src/falak_ml/tables/table_predictor.py#L284) | Ranks models by their score on held-out rows. |
 | [`tables.table_predictor.TablePredictor.columns`](../../src/falak_ml/tables/table_predictor.py#L292) | Lists how each input was read and what was changed. |
-| [`tables.table_predictor.TablePredictor.unread_files`](../../src/falak_ml/tables/table_predictor.py#L298) | Lists training files that couldn't be read, with the reason. |
-| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L302) | Returns the training rows as predicted by models not fit on them. |
-| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L306) | Ranks inputs by how much shuffling each one hurts the score. |
-| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L362) | Explains the result in plain sentences. |
+| [`tables.table_predictor.TablePredictor.unread_files`](../../src/falak_ml/tables/table_predictor.py#L302) | Lists training files that couldn't be read, with the reason. |
+| [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L306) | Returns the training rows as predicted by models not fit on them. |
+| [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L310) | Ranks inputs by how much shuffling each one hurts the score. |
+| [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L366) | Explains the result in plain sentences. |
 
 ## Time until something happens
 
@@ -407,15 +407,15 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`effects.spend.SpendEffect.leaderboard`](../../src/falak_ml/effects/spend.py#L113) | Ranks the models by their error on later periods. |
 | [`effects.spend.SpendEffect.report`](../../src/falak_ml/effects/spend.py#L122) | Explains the result in plain sentences. |
 | [`effects.spend.spend_effect`](../../src/falak_ml/effects/spend.py#L215) | Splits sales into what spend brought and what came anyway. |
-| [`effects.uplift.UpliftPredictor`](../../src/falak_ml/effects/uplift.py#L36) | Compares models of the effect per row and ranks whom to treat. |
-| [`effects.uplift.UpliftPredictor.fit`](../../src/falak_ml/effects/uplift.py#L96) | Trains each model on several splits and keeps the best. |
-| [`effects.uplift.UpliftPredictor.predict`](../../src/falak_ml/effects/uplift.py#L150) | Returns the expected change of the outcome if a row is treated. |
-| [`effects.uplift.UpliftPredictor.rank`](../../src/falak_ml/effects/uplift.py#L172) | Orders rows by how much they improve and marks whom to treat. |
-| [`effects.uplift.UpliftPredictor.leaderboard`](../../src/falak_ml/effects/uplift.py#L185) | Ranks models by how well they predict the effect in unseen rows. |
-| [`effects.uplift.UpliftPredictor.curve`](../../src/falak_ml/effects/uplift.py#L197) | Shows what treating the best tenth, fifth and so on brings. |
-| [`effects.uplift.UpliftPredictor.policies`](../../src/falak_ml/effects/uplift.py#L208) | Compares treating nobody, everyone, random rows and chosen rows. |
-| [`effects.uplift.UpliftPredictor.by`](../../src/falak_ml/effects/uplift.py#L218) | Returns the measured effect within each group of a column. |
-| [`effects.uplift.UpliftPredictor.report`](../../src/falak_ml/effects/uplift.py#L242) | Explains the result in plain sentences. |
+| [`effects.uplift.UpliftPredictor`](../../src/falak_ml/effects/uplift.py#L37) | Compares models of the effect per row and ranks whom to treat. |
+| [`effects.uplift.UpliftPredictor.fit`](../../src/falak_ml/effects/uplift.py#L97) | Trains each model on several splits and keeps the best. |
+| [`effects.uplift.UpliftPredictor.predict`](../../src/falak_ml/effects/uplift.py#L151) | Returns the expected change of the outcome if a row is treated. |
+| [`effects.uplift.UpliftPredictor.rank`](../../src/falak_ml/effects/uplift.py#L173) | Orders rows by how much they improve and marks whom to treat. |
+| [`effects.uplift.UpliftPredictor.leaderboard`](../../src/falak_ml/effects/uplift.py#L186) | Ranks models by how well they predict the effect in unseen rows. |
+| [`effects.uplift.UpliftPredictor.curve`](../../src/falak_ml/effects/uplift.py#L198) | Shows what treating the best tenth, fifth and so on brings. |
+| [`effects.uplift.UpliftPredictor.policies`](../../src/falak_ml/effects/uplift.py#L209) | Compares treating nobody, everyone, random rows and chosen rows. |
+| [`effects.uplift.UpliftPredictor.by`](../../src/falak_ml/effects/uplift.py#L219) | Returns the measured effect within each group of a column. |
+| [`effects.uplift.UpliftPredictor.report`](../../src/falak_ml/effects/uplift.py#L243) | Explains the result in plain sentences. |
 
 ## Groups of customers, products and series
 

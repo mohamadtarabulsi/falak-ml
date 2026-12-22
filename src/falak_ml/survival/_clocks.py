@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
 from falak_ml.survival import _curves
 from falak_ml.survival import _reading
 from falak_ml.survival import _wording
@@ -116,6 +117,7 @@ class Dates(Clock):
     as_of: Any = None
     entry: Any = None
     unit: str = "days"
+    day_first: bool | None = None
 
     def __post_init__(self):
         if self.unit not in UNITS:
@@ -138,11 +140,20 @@ class Dates(Clock):
 
     def covering(self, frame: pd.DataFrame) -> "Dates":
         """Settles the last date covered, by default the latest found."""
-        if self.as_of is not None:
-            return self
         _reading.require(frame, self.named())
-        ends = [_reading.dates(frame[name]) for name in (self.start, self.end)]
-        return dataclasses.replace(self, as_of=pd.concat(ends).max())
+        both = [frame[name].astype(object) for name in (self.start, self.end)]
+        # New rows may not show whether the day or the month comes first.
+        clock = dataclasses.replace(
+            self, day_first=_messy_text.day_first(pd.concat(both))
+        )
+        if self.as_of is not None:
+            return clock
+        ends = [clock.dates(frame, name) for name in (self.start, self.end)]
+        return dataclasses.replace(clock, as_of=pd.concat(ends).max())
+
+    def dates(self, frame: pd.DataFrame, name: str) -> pd.Series:
+        """Reads a column of dates like those of the training rows."""
+        return _reading.dates(frame[name], self.day_first)
 
     def between(self, starts: pd.Series, ends: pd.Series) -> np.ndarray:
         """Counts the time between dates in the chosen unit."""
@@ -166,13 +177,13 @@ class Dates(Clock):
     def watched(self, frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
         """Counts from the start to the end or the last date covered."""
         _reading.require(frame, [self.start])
-        starts = _reading.dates(frame[self.start])
-        limit = _reading.moments(frame, self.as_of)
+        starts = self.dates(frame, self.start)
+        limit = _reading.moments(frame, self.as_of, self.day_first)
         for name, values in ((self.start, starts), ("as_of", limit)):
             _reading.refuse(values.isna(), f"with no date in {name!r}")
         ends = pd.Series(pd.NaT, index=frame.index)
         if self.end in frame:
-            ends = _reading.dates(frame[self.end])
+            ends = self.dates(frame, self.end)
         event = self._finished(frame, ends, limit)
         covered = ends.where(ends <= limit).where(~event, ends)
         lengths = self.between(starts, covered.fillna(limit))
@@ -184,8 +195,8 @@ class Dates(Clock):
         return lengths, event
 
     def _entered(self, frame: pd.DataFrame) -> np.ndarray:
-        moments = _reading.moments(frame, self.entry)
-        found = self.between(_reading.dates(frame[self.start]), moments)
+        moments = _reading.moments(frame, self.entry, self.day_first)
+        found = self.between(self.dates(frame, self.start), moments)
         _reading.refuse(np.isnan(found), "with no date for entry")
         return found
 

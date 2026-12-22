@@ -8,6 +8,7 @@ import pytest
 from falak_ml.tables import _answers
 from falak_ml.tables import _blend
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _folds
 
 
@@ -59,7 +60,7 @@ def test_inspect_detects_the_role_of_each_column():
 def test_encoder_reads_values_and_keeps_gaps():
     frame = _mixed()
     columns = _columns.inspect(frame, {"code": "category"})
-    encoder = _columns.Encoder(columns)
+    encoder = _encoding.Encoder(columns)
     result = encoder.learn(frame, np.zeros((len(frame), 1)))
     assert result["price"].iloc[1] == 1001.5
     assert result["city"].astype(object).tolist()[:3] == [
@@ -78,7 +79,7 @@ def test_encoder_reads_values_and_keeps_gaps():
 
 def test_encoder_groups_new_categories_and_bad_numbers():
     frame = _mixed()
-    encoder = _columns.Encoder(_columns.inspect(frame, {}))
+    encoder = _encoding.Encoder(_columns.inspect(frame, {}))
     encoder.learn(frame, np.zeros((len(frame), 1)))
     new = frame.head(2).assign(
         city=["Paris", "?"], price=["unknown", "12%"], size=[np.inf, 2.0]
@@ -94,7 +95,7 @@ def test_encoder_learns_words_from_training_rows_only():
     frame = _mixed()
     columns = _columns.inspect(frame[["note"]], {})
     happy = np.tile([[1.0], [0.0]], (20, 1))
-    encoder = _columns.Encoder(columns)
+    encoder = _encoding.Encoder(columns)
     for found in (encoder.learn(frame, happy), encoder.transform(frame)):
         assert list(found) == ["note words", "note prediction 1"]
         assert found.iloc[::2, 1].min() > found.iloc[1::2, 1].max() + 0.5
@@ -103,7 +104,7 @@ def test_encoder_learns_words_from_training_rows_only():
     likely, unknown = encoder.transform(new)["note prediction 1"]
     assert likely > unknown + 0.2
     rare = frame.head(2)
-    lonely = _columns.Encoder(columns)
+    lonely = _encoding.Encoder(columns)
     assert list(lonely.learn(rare, happy[:2])) == ["note words"]
     assert list(lonely.transform(rare)) == ["note words"]
 
@@ -112,7 +113,7 @@ def test_encoder_keeps_the_most_common_levels():
     many = pd.DataFrame({"id": [str(value) for value in range(300)] * 2})
     many.loc[600] = "299"
     column = _columns.Column("id", "category")
-    encoder = _columns.Encoder((column,))
+    encoder = _encoding.Encoder((column,))
     result = encoder.learn(many, np.zeros((len(many), 1)))
     pd.testing.assert_frame_equal(encoder.transform(many), result)
     assert result["id"].cat.categories.size == 251
@@ -154,7 +155,7 @@ def test_booleans_and_time_zones_are_read():
     frame = pd.DataFrame({"flag": [True, False, True, True], "at": times})
     found = _columns.inspect(frame, {})
     assert [item.role for item in found] == ["category", "date"]
-    result = _columns.Encoder(found).learn(frame, np.zeros((4, 1)))
+    result = _encoding.Encoder(found).learn(frame, np.zeros((4, 1)))
     assert result["at hour"].tolist() == [15, 21, 3, 9]
 
 

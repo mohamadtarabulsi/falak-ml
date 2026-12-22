@@ -118,6 +118,9 @@
   at its own scale. The error of their quantiles falls by 60% on 60 hourly
   series and by 5% to 18% on 80 daily ones. `scale=False` keeps the old
   behavior, and saved files load as before.
+- Tables, time-to-event and `check_model` read `25/04/2025` and `1.234,50`
+  correctly. The whole column decides whether the day or the month comes first
+  and which sign marks decimals, and new rows are read in the same way.
 
 ## 0.6.0
 

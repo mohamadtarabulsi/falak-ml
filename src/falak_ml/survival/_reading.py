@@ -56,9 +56,9 @@ def blank(values: pd.Series) -> pd.Series:
     return words.isna() | words.isin(_columns.BLANK)
 
 
-def dates(values: pd.Series) -> pd.Series:
+def dates(values: pd.Series, day_first: bool | None = None) -> pd.Series:
     """Reads dates and refuses text that isn't one."""
-    found = _columns.read_dates(values)
+    found = _columns.read_dates(values, day_first)
     refuse(
         found.isna() & ~blank(values),
         f"with no readable date in {values.name!r}",
@@ -74,10 +74,12 @@ def numbers(values: pd.Series) -> np.ndarray:
     return found
 
 
-def moments(frame: pd.DataFrame, value: Any) -> pd.Series:
+def moments(
+    frame: pd.DataFrame, value: Any, day_first: bool | None = None
+) -> pd.Series:
     """Returns one date per row from a column or a single date."""
     if isinstance(value, str) and value in frame:
-        return dates(frame[value])
+        return dates(frame[value], day_first)
     try:
         moment = pd.Timestamp(value)
     except ValueError as error:

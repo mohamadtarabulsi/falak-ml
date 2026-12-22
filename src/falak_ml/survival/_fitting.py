@@ -11,7 +11,6 @@ from falak_ml.survival import _clocks
 from falak_ml.survival import _curves
 from falak_ml.survival import _factors
 from falak_ml.survival import _mixes
-from falak_ml.survival import _reading
 from falak_ml.survival import _scores
 from falak_ml.survival import _survival_reports
 from falak_ml.survival import _traps
@@ -90,7 +89,7 @@ def _starts(request: Request, frame: pd.DataFrame) -> pd.Series | None:
     clock = request.clock
     if request.group or not isinstance(clock, _clocks.Dates):
         return None
-    starts = _reading.dates(frame[clock.start])
+    starts = clock.dates(frame, clock.start)
     return starts if starts.nunique() > request.folds else None
 
 
@@ -147,7 +146,7 @@ def _warn(clock: _clocks.Clock, frame, inputs, columns, rows) -> None:
     chosen = np.random.default_rng(0).permutation(len(rows))[:_CHECKED]
     frame, rows, starts = frame.iloc[chosen], rows[chosen], None
     if isinstance(clock, _clocks.Dates):
-        starts = frame[clock.start]
+        starts = clock.dates(frame, clock.start)
         if clock.entry is None:
             _traps.check_start(clock, frame, rows)
     _traps.check_inputs(inputs.iloc[chosen], columns, rows, starts)

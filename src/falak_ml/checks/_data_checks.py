@@ -11,6 +11,7 @@ from falak_ml.checks import _registry
 from falak_ml.forecast._past_words import listed, plural
 from falak_ml.tables import _answers
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _table_leaks
 
 _FEWEST = 100
@@ -30,7 +31,7 @@ def _encoded(frames: list[pd.DataFrame]) -> list[pd.DataFrame] | None:
         roles = _columns.inspect(whole, {})
     except ValueError:  # No input varies.
         return None
-    changed = _columns.Encoder(roles).fit(whole).transform(whole)
+    changed = _encoding.Encoder(roles).fit(whole).transform(whole)
     ends = np.cumsum([len(frame) for frame in frames])[:-1]
     return [
         changed.iloc[rows].reset_index(drop=True)

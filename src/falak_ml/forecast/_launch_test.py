@@ -9,7 +9,7 @@ import pandas as pd
 
 from falak_ml.forecast import _launch_data as launch_data
 from falak_ml.forecast import _launch_models as launch_models
-from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 
 # Launches needed to train on, and to test.
 _TRAIN, _TESTED = 8, 4
@@ -27,7 +27,7 @@ _DONORS = (50, 200)
 
 def _features(shop, columns, train, until: int):
     """Returns a function that turns products into model inputs."""
-    encoder = _columns.Encoder(columns).fit(shop.items.iloc[train])
+    encoder = _encoding.Encoder(columns).fit(shop.items.iloc[train])
     months = shop.months(until)
 
     def inputs(chosen):
