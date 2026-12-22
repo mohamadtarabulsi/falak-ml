@@ -109,7 +109,12 @@ class Reports(_predictor_ranges.Ranges):
         return pd.DataFrame(copy.deepcopy(self._state.stages))
 
     def leaderboard(self, *, brief: bool = False) -> pd.DataFrame:
-        """Ranks validation forecasts on the evaluation block.
+        """Ranks the models by their forecasts of past dates.
+
+        With windows as a number, the ensemble is scored on the dates that
+        chose its weights, which flatters it. For an honest number pass
+        windows=(3, 2) to fit, which scores the last two dates only, or
+        call predictor_leaderboard(predictor, data) with later data.
 
         Args:
             brief: Show only the loss that ranks the models, total_bias and

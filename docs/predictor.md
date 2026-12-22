@@ -45,16 +45,34 @@ print(predictor.evaluate(test))
 
 This run adds two units of absolute error for each wrong direction.
 The default `metric="balanced"` uses the [joint ranking](ranking.md).
-With an integer window count, `leaderboard()` describes the windows used
-for selection. To learn a blend on earlier origins and report only its
-scores on later origins, use [staged validation](predictor-stages.md)
-with `windows=(3, 2)`. `fit_summary()` shows estimators, strategies, blend
+`fit_summary()` shows estimators, strategies, blend
 weights and seconds spent on validation, calibration and final fitting. These
 measurements describe the original search and survive saving and loading.
 They exclude shared preparation and blending. Blank times mark unmeasured
 stages, including those in older archives.
 `evaluate(test)` scores the next horizon and leaves the predictor unchanged.
 Call `validation_predictions()` to inspect individual predictions and targets.
+
+### Read the ensemble's score with care
+
+With an integer window count, `leaderboard()` describes the windows used
+for selection. The ensemble is scored on the windows that chose its weights,
+so it looks better there than it will later. On 60 small made-up panels it
+led the best single model by 5.9%, and by 1.7% on the next horizon. For an
+honest number, do one of these.
+
+- Pass `windows=(3, 2)` to learn the blend on three earlier origins and
+  report only its scores on two later ones. See
+  [staged validation](predictor-stages.md).
+- Keep later data apart and [compare all models on it](predictor-replay.md)
+  with `forecast.predictor_leaderboard(predictor, test)`.
+
+The blend is a vote. Falak adds the model that lowers the loss most, up to
+`ensemble_size=10` times, and a model can get several votes. Pass
+`ensemble_size=1` to `fit` for a single model or a larger number for finer
+weights. On 24 blends for four data sets, 100 votes gave the same later error
+as 10 within the noise (0.15% less, standard error 0.18%). More votes take
+longer to count, above all with `metric="mase"`.
 
 ### See which models are tied
 

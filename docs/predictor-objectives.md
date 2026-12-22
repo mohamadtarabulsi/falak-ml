@@ -31,6 +31,15 @@ print(board[["model", "miss_rate", "rmse"]])
 print(priority.evaluate(test))
 ```
 
+The leaderboard scores the ensemble on the same windows that chose its votes,
+so its loss there is too good. For an honest number, learn and report on
+separate dates with [`windows=(3, 2)`](predictor-stages.md), or compare every
+model on later data with
+[`forecast.predictor_leaderboard(priority, test)`](predictor-replay.md).
+`ensemble_size` limits the votes and defaults to 10. On 24 blends for four
+data sets, 100 votes had the same later error within the noise. With
+`metric="mase"`, 25 votes take about twice as long to count as 10.
+
 With `metric="mae"` or `"rmse"`, `direction_penalty` is measured in
 target units. For WAPE a penalty of `0.05` adds five percentage points
 if every direction is wrong. With `metric="smape"`, the same increase
