@@ -96,7 +96,7 @@ def test_presets_find_the_signal_in_numbers():
 def test_an_answer_written_as_an_amount_is_a_number(tmp_path):
     """Dollar signs change neither the scores nor the check of a file."""
     plain = _homes().drop(columns="city")
-    written = plain.assign(price=plain["price"].map("${:,.6f}".format))
+    written = plain.assign(price=[f"${x:,.6f}" for x in plain["price"]])
     path = tmp_path / "homes.csv"
     written.to_csv(path, index=False)
     models = {"linear": linear_model.LinearRegression()}
