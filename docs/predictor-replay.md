@@ -95,6 +95,10 @@ the estimator, strategy, ensemble weight and timings from the original fit.
 If you choose a new model using this comparison, reserve another later
 period to measure how well that choice generalizes.
 
+A model trained with [`fit_single`](predictor.md#fit-a-model-you-have-already-chosen)
+competed with no other, so it has no validation scores. With `fresh` the
+table shows its test scores.
+
 ## Compare the cost of mistakes
 
 For an inventory forecast, an unmet order might cost five times as much

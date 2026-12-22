@@ -206,6 +206,19 @@ def _metrics(extra_metrics, sort_by, ascending):
     return dict(extra_metrics)
 
 
+def _validated(predictor, names, metrics):
+    """Scores the validation rows. There are none after fit_single."""
+    rows = predictor.validation_predictions()
+    if rows.empty:
+        return pd.DataFrame(index=pd.Index(names, name="model"))
+    return _board(
+        predictor._config.objective,
+        rows[rows["model"].isin(names)],
+        "validation_",
+        metrics,
+    )
+
+
 def _board(objective, rows, prefix, metrics):
     """Retains the fitted objective and adds common point metrics."""
     board = objective.leaderboard(rows).set_index("model")
@@ -231,6 +244,18 @@ def _board(objective, rows, prefix, metrics):
                 for model in board.index
             ]
     return board.add_prefix(prefix)
+
+
+def _sorted(report, prefix, metric, ascending):
+    """Lists the best model first, if there are scores at all."""
+    if prefix + metric not in report:
+        raise ValueError(
+            f"sort_by={metric!r} needs validation scores, and fit_single"
+            " makes none. Pass data with later dates or leave out sort_by"
+        )
+    return report.sort_values(
+        prefix + metric, ascending=ascending, kind="stable"
+    )
 
 
 def predictor_leaderboard(
@@ -279,11 +304,7 @@ def predictor_leaderboard(
     if ascending is None:
         ascending = sort_by != "direction_accuracy"
     names = selection.names(predictor._state, models)
-    objective = predictor._config.objective
-    rows = predictor.validation_predictions()
-    validation = _board(
-        objective, rows[rows["model"].isin(names)], "validation_", metrics
-    )
+    validation = _validated(predictor, names, metrics)
     report = validation
     prefix = "validation_"
     if data is not None:
@@ -296,6 +317,7 @@ def predictor_leaderboard(
             cutoffs=cutoffs,
         )
         prefix = "test_"
+        objective = predictor._config.objective
         report = _board(objective, fresh, prefix, metrics).join(validation)
     elif any(option is not None for option in (windows, step, cutoffs)):
         raise ValueError("Replay windows require fresh observations")
@@ -305,9 +327,5 @@ def predictor_leaderboard(
         fields.extend(name for name in summary if name.endswith("_seconds"))
         report = report.join(summary[fields])
     if sort_by is not None:
-        report = report.sort_values(
-            prefix + sort_by,
-            ascending=ascending,
-            kind="stable",
-        )
+        report = _sorted(report, prefix, sort_by, ascending)
     return report.reset_index()

@@ -278,3 +278,25 @@ def test_single_member_and_hourly_continuation_in_another_time_zone():
     report = predictor_leaderboard(model, observed, models=["linear"])
     assert report.model.tolist() == ["linear"]
     assert report.test_n.tolist() == [6]
+
+
+def test_a_model_fitted_alone_is_scored_on_fresh_data():
+    """After fit_single there are fresh scores but no validation scores."""
+    train, fresh = _split()
+    model = forecast.Predictor(3, metric="mae").fit_single(
+        train, forecast.regression(), name="ridge"
+    )
+    horizon = fresh[fresh.ds < fresh.ds.min() + 3 * _DAY]
+    board = predictor_leaderboard(
+        model, horizon, sort_by="mae", extra_info=True
+    )
+    expected = model.evaluate(horizon).set_index("model").mae
+    pd.testing.assert_series_equal(
+        board.set_index("model").test_mae, expected, check_names=False
+    )
+    assert board.refit_seconds[board.model == "ridge"].item() > 0
+    assert predictor_leaderboard(model).to_dict("list") == {
+        "model": ["ridge", "ensemble"]
+    }
+    with pytest.raises(ValueError, match="'mae'.*fit_single.*Pass data"):
+        predictor_leaderboard(model, sort_by="mae")
