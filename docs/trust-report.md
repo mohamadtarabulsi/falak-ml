@@ -38,7 +38,7 @@ PASS         Inputs were known in time: The model uses no inputs besides the tar
 PASS         Beats repeating the last value: Its mae is 72% lower over 12 forecast dates.
 PASS         Beats repeating the last season: Its mae is 23% lower over 12 forecast dates.
 NOT CHECKED  80% ranges hold: 4 calibration dates are too few to count misses.
-             Next: Call fit with calibration_windows=8 or more.
+             Next: Call fit with calibration_windows=6 or more.
 PASS         Can't predict shuffled answers: Retrained on random answers, it does no better than luck.
 PASS         Same answer with another random seed: New seeds move forecasts by 8% of the usual error.
 PASS         Holds up on untouched data: Its mean error is 2.997, against 2.422 in a typical past window.
