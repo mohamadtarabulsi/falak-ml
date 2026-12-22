@@ -154,7 +154,7 @@ def _locals(config, minimum, period, preset):
     return choices
 
 
-def _cycles(freq, limit):
+def cycles(freq, limit):
     """Lists recent lags and those near past cycles."""
     try:
         return calendar_lags(freq, lag_ub=max(1, limit))
@@ -174,7 +174,7 @@ def _options(config, limit, period, *, calendar=True):
     lags = {1, 2, 7, period}
     if not config.known:
         rows = min(limit, config.min_history or limit)
-        lags.update(_cycles(config.freq, rows // 2))
+        lags.update(cycles(config.freq, rows // 2))
     return dict(
         lags=tuple(sorted(lag for lag in lags if lag <= limit)),
         windows=(7,) if limit >= 7 else (),

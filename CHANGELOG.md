@@ -256,6 +256,10 @@
 - The presets have less error on data without inputs known ahead. Their pooled
   models learn the change since the last season, read values from the same time
   a week or a year ago, and boosted trees follow the metric that ranks them.
+- `auto_quantiles` and `Predictor.fit_quantiles` compare a third kind of boosted
+  trees, the masked model, which sees the known inputs of each date next to the
+  latest values. It can be saved with `data_only=True`, takes series that start
+  on different dates and reads at most `max_samples` rows.
 
 ## 0.7.0
 

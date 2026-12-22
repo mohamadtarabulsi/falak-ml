@@ -125,7 +125,7 @@ def _range(name: str) -> str:
 def _check(params: dict, family: str) -> None:
     """Requires the exact settings of a family, each within its range."""
     keys = _VARIABLE[family] | _FIXED[family].keys()
-    message = f"Unsupported {family} parameters"
+    message = f"Unsupported {family} objective or parameters"
     if not keys <= set(params) <= keys | _EXTRA.get(family, set()):
         raise ValueError(message)
     wrong = [k for k, v in params.items() if not _accepted(k, v, family)]

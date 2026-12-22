@@ -274,6 +274,7 @@ def test_best_presets(provider, monkeypatch, gpu, size):
         "theta",
         "ets",
         "direct",
+        "masked",
         "chronos",
         "quantile_ensemble",
     }

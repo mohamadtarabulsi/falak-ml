@@ -70,7 +70,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`load_classification`](../../src/falak_ml/forecast/fitted_classification.py#L125) | Restores a classifier written by FittedClassification.save. |
 | [`load_joint_neural`](../../src/falak_ml/forecast/joint_neural.py#L388) | Restores a predictor on CPU from FittedJointNeural.save. |
 | [`load_neural`](../../src/falak_ml/forecast/neural.py#L323) | Loads a local neural checkpoint written by FittedNeural.save. |
-| [`masked_tabular`](../../src/falak_ml/forecast/masked_tabular.py#L147) | Creates a pooled direct model with randomized lead masking for run(). |
+| [`masked_tabular`](../../src/falak_ml/forecast/masked_tabular.py#L174) | Creates a pooled direct model with randomized lead masking for run(). |
 | [`mfles`](../../src/falak_ml/forecast/mfles.py#L220) | Creates a fixed MFLES specification for predict, backtest or run. |
 | [`mix_samples`](../../src/falak_ml/forecast/joint.py#L118) | Draws a mixture of whole paths, preserving each model's dependence. |
 | [`mixed_run`](../../src/falak_ml/forecast/mixed.py#L167) | Fits and scores native calendars over matching forecast spans. |

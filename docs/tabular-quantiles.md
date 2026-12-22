@@ -114,8 +114,9 @@ print(forecast.distribution_scores(rows)[["model", "quantile", "pinball"]])
 48 times the history. `masked` trains on one row per date for any number of
 leads. Its options are those of
 [`masked_tabular`](masked-tabular.md#forecast-series-of-different-sizes).
-Combine it with `scale="mean_abs"` when series differ in size. Every series
-must cover the same dates. This example needs
+Combine it with `scale="mean_abs"` when series differ in size. Series may
+start on different dates but must end together. `max_samples` limits the training
+rows of a long table. This example needs
 `python -m pip install ".[forecast]" "lightgbm>=4.6,<5"`.
 
 ```python
