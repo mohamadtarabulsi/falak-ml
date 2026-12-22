@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from falak_ml.forecast import _polars_errors
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
@@ -117,6 +118,34 @@ def training(
         raise ValueError("Training features and targets are misaligned")
     return rows.hstack(target.select(selected)).filter(
         (engine.col("release") <= origin) & engine.col("y").is_not_null()
+    )
+
+
+def short(features: pl.DataFrame, origin: int, names: pl.Series) -> ValueError:
+    """Name a series whose history can't fill the features of a forecast."""
+    engine = _library("polars")
+    rows = features.filter(engine.col("step") == origin)
+    date = rows["ds"].max()
+    rows = rows.drop("ds")
+    absent = names.filter(~names.is_in(rows["unique_id"].to_list()))
+    late = rows.filter(engine.any_horizontal(engine.all().is_null()))
+    if len(absent):
+        text = f"{absent[0]} has no observations"
+    else:
+        name, row = late["unique_id"][0], late.row(0, named=True)
+        column = next(key for key, value in row.items() if value is None)
+        text = f"{name} has no {_polars_errors.source(column)}"
+    if date is not None:
+        start = str(date).removesuffix(" 00:00:00")
+        text += f" for the forecast from {start}"
+    more = len(absent) + late.height - 1
+    if more:
+        text += f", and {more} more series lack values"
+    return ValueError(
+        f"Unreleased or insufficient history for features. {text}. If a "
+        "series starts late, use fewer windows or shorter lags or leave it "
+        "out. If its values are published late, use only lags longer than "
+        "the delay and no past columns"
     )
 
 

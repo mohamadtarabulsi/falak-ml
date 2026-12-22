@@ -322,12 +322,13 @@ class State:
         return grid
 
 
-def issued(features: pl.DataFrame, origin: int, size: int) -> pl.DataFrame:
+def issued(
+    features: pl.DataFrame, origin: int, names: pl.Series
+) -> pl.DataFrame:
     """Ensure every series has usable inputs at a prediction step."""
-    engine = _library("polars")
-    rows = features.filter(engine.col("step") == origin).drop("step", "ds")
-    if rows.drop_nulls().height != size:
-        raise ValueError("Unreleased or insufficient history for features")
+    rows = features.filter(features["step"] == origin).drop("step", "ds")
+    if rows.drop_nulls().height != len(names):
+        raise polars_alignment.short(features, origin, names)
     return rows
 
 
@@ -358,8 +359,8 @@ def state(
         source = history if normalized is None else normalized
         features = plan.features(source, origin, panel.instant(origin))
     ids = panel.frame["unique_id"]
-    size = (ids != ids.shift(1)).fill_null(True).sum()
-    rows = issued(features, origin, size)
+    names = ids.filter((ids != ids.shift(1)).fill_null(True))
+    rows = issued(features, origin, names)
     dates = panel.dates.slice(origin, plan.horizon).to_frame()
     grid = (
         rows.select("unique_id")

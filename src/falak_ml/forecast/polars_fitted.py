@@ -68,7 +68,7 @@ def _feedback(
     if partial:
         eligible = features.filter(engine.col("step") == step + 1)
         return history, eligible.drop("step", "ds").drop_nulls()
-    return history, polars_state.issued(features, step + 1, rows.height)
+    return history, polars_state.issued(features, step + 1, rows["unique_id"])
 
 
 @dataclasses.dataclass

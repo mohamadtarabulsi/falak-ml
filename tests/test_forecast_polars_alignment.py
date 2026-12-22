@@ -157,3 +157,56 @@ def test_reusable_design_checks_both_feature_and_label_releases(strategy):
                     )
                 )
     assert sorted(result.rows()) == sorted(expected)
+
+
+@pytest.mark.parametrize("strategy", ["direct", "stacked", "recursive"])
+@pytest.mark.parametrize("scale", [False, True])
+def test_short_histories_are_named(strategy, scale):
+    """Say which series and feature a forecast lacks, and from which date."""
+    ages = {"a": 0, "b": 30, "c": 50}
+    data = pl.concat(
+        pl.DataFrame(
+            {
+                "unique_id": name,
+                "ds": range(start, 60),
+                "y": [float(day * day % 7) for day in range(start, 60)],
+            }
+        )
+        for name, start in ages.items()
+    )
+    options = {"freq": 1, "strategy": strategy, "scale": scale}
+    options |= {"horizon": 2, "lags": (1, 7), "step": 4}
+    for windows, message in {
+        2: "c has no lag7 for the forecast from 54",
+        4: "c has no observations for the forecast from 46",
+        7: "c has no observations for the forecast from 34, and 1 more",
+        9: "b has no observations for the forecast from 26, and 1 more",
+    }.items():
+        with pytest.raises(ValueError, match=f"history for.*{message}"):
+            forecast.polars_run(data, windows=windows, **options)
+    assert forecast.polars_run(data, windows=1, **options).future.height == 6
+
+
+def test_late_values_are_named():
+    """A delayed series lacks the lags that fall into its delay."""
+    data = pl.DataFrame(
+        {"unique_id": ["a", "b"] * 40, "ds": sorted([*range(40)] * 2)}
+    ).with_columns(
+        y=pl.col("ds") % 5 + 0.0,
+        available_at=pl.col("ds") + 5 * (pl.col("unique_id") == "b"),
+    )
+    with pytest.raises(ValueError, match="b has no lag1 .* from 40.*delay"):
+        forecast.fit_polars(data, horizon=1, freq=1, lags=(1, 7))
+    forecast.fit_polars(data, horizon=1, freq=1, lags=(7,)).predict()
+    data = data.with_columns(heat=pl.col("y"), sky=pl.lit("sun"))
+    with pytest.raises(ValueError, match="b has no heat .* no past columns"):
+        forecast.fit_polars(data, horizon=1, freq=1, lags=(7,), past=("heat",))
+    with pytest.raises(ValueError, match="b has no sky for the forecast"):
+        forecast.fit_categorical_polars(
+            data,
+            horizon=1,
+            freq=1,
+            lags=(7,),
+            past=("sky",),
+            categorical=("sky",),
+        )
