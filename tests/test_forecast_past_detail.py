@@ -203,6 +203,9 @@ def test_forecasts_of_stores_that_take_turns_are_for_single_days():
         for name, size in (("N", 5.0), ("N", 6.0), ("S", 9.0))
     ]
     orders = pd.concat(parts)
+    # Orders come in at any time of the day.
+    minutes = np.random.default_rng(7).integers(0, 1440, len(orders))
+    orders["Date"] += pd.to_timedelta(minutes, "min")
     plan = pd.DataFrame({"Date": dates, "Store": ["N", "S"] * 30})
     plan["Forecast"] = plan["Store"].map({"N": 11, "S": 9})
     plan = plan.tail(20)

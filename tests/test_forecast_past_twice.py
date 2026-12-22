@@ -144,3 +144,12 @@ def test_equal_orders_of_one_day_count_as_sales():
     check = check_forecasts(plan, orders, combine="sum")
     assert check.table.loc[0, "mae"] == 0
     assert _told(check, "Counted 2 rows of the actuals although an equal row")
+
+
+def test_two_days_with_two_equal_sales_each_can_be_real():
+    dates = pd.date_range("2025-06-02", periods=56, name="Date")
+    sales = pd.DataFrame({"Date": dates, "Units": np.resize([1, 2, 1], 56)})
+    sales = pd.concat([sales, sales.iloc[[20, 21]]])
+    check = check_forecasts(_weekly(sales, ()), sales, combine="sum")
+    assert check.table.loc[0, "mae"] == 0
+    assert _told(check, "Counted 2 rows of the actuals although an equal row")
