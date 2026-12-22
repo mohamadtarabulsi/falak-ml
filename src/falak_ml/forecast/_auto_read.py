@@ -21,8 +21,8 @@ def _told(roles: abc.Mapping[str, Any]) -> str:
             names = [names] if isinstance(names, str) else names
             columns = _past_words.listed(list(map(repr, names)))
             parts.append(f"{columns} as the {part}")
-    read = ", ".join(parts)
-    return f"Read {read}."
+    text = ", ".join(parts)
+    return f"Read {text}."
 
 
 def read(
