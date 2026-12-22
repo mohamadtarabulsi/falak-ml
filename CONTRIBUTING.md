@@ -35,6 +35,16 @@ menu of the documentation website. A test fails until it has one. To build the
 website and check its links, run
 `uv run --locked --only-group docs python tools/docs_site.py`.
 
+Code that you adapt from another project needs a full credit. In the header of
+the module, write "Adapted from", the source, its copyright line and
+"Changes:" with what you changed, and add its license to the first line.
+Apache-2.0, MIT, BSD-2-Clause and BSD-3-Clause are accepted. Give the module a
+paragraph in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and copy the
+license text of MIT or BSD code there. For BSD code, also extend `license` in
+`pyproject.toml`. Take the license, the year and the line numbers from the
+version that you read. Run `python -m pytest tests/test_license_credits.py` to
+check the credits.
+
 Falak ML uses the [Sustainable Use License](LICENSE). By sending a change,
 you confirm that you wrote it or may share it, and you allow Falak, Inc. to use,
 change and license it under any terms, including paid ones.

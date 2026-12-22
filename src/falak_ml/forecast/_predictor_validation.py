@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # Adapted from AutoGluon timeseries/configs/predictor_presets.py.
 # Change: choose released-history windows for the best presets.
 """Resolve validation suffixes and release-aware automatic window counts."""

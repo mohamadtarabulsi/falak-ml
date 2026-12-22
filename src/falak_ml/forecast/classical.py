@@ -1,5 +1,7 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
 # Adapted from Darts 0.48.1, Prophet.predict_raw (Copyright 2019 Unit8 SA).
+# Changes: report components for each series, check dates and finite values
+# and restore the supplied row order.
 """Fits the original Prophet, BATS and TBATS estimators per series."""
 
 from collections import abc

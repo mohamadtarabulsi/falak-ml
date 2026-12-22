@@ -25,7 +25,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`calibrate_classification`](../../src/falak_ml/forecast/classification_calibration.py#L182) | Recalibrates model probabilities from released out-of-sample forecasts. |
 | [`calibrate_joint_intervals`](../../src/falak_ml/forecast/joint_intervals.py#L238) | Calibrates a simultaneous forecast region and draws empirical paths. |
 | [`ClassificationReplay`](../../src/falak_ml/forecast/classification_calibration.py#L22) | Contains released forecasts and comparable evaluations on those rows. |
-| [`conformalized_quantiles`](../../src/falak_ml/forecast/cqr.py#L140) | Applies split conformalized quantile regression to forecast bands. |
+| [`conformalized_quantiles`](../../src/falak_ml/forecast/cqr.py#L143) | Applies split conformalized quantile regression to forecast bands. |
 | [`direction_probabilities`](../../src/falak_ml/forecast/distribution.py#L82) | Computes down, flat and up frequencies for each set of samples. |
 | [`distribution_scores`](../../src/falak_ml/forecast/distribution.py#L152) | Scores historical forecasts, counting each origin and lead once. |
 | [`estimate_density_ratio`](../../src/falak_ml/forecast/density_ratio.py#L62) | Estimates target-to-source density ratios from covariates alone. |

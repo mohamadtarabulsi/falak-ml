@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
 """Temporal dense encoder with dedicated observed and known projections."""
 
 import torch
@@ -7,7 +7,7 @@ from torch.nn import functional as fn
 
 # Adapted from _ResidualBlock and _TideModule in Darts 0.48.1,
 # darts/models/forecasting/tide_model.py. Copyright 2019 Unit8 SA.
-# See THIRD_PARTY_NOTICES.md. Falak supplies local dropout, separate parameter
+# See THIRD_PARTY_NOTICES.md. Changes: local dropout, separate parameter
 # heads, padded partial blocks, and an optional quantile input channel.
 
 

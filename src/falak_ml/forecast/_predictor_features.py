@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # Adapted from AutoGluon 1.6.4 timeseries/utils/features.py. Changes: reserve
 # Falak panel and release keys, static features, row weights and exclusions.
 # Preserve the source order and require complete numeric past observations.

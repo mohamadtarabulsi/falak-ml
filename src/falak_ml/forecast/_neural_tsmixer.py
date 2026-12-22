@@ -9,7 +9,7 @@ from falak_ml.forecast._neural_dropout import _Mask
 
 # Adapted from Darts 0.48.1 darts/models/forecasting/tsmixer_model.py,
 # Copyright 2019 Unit8 SA, and pytorch-tsmixer v0.2.0, Copyright 2023
-# Konstantin Ditschuneit. See THIRD_PARTY_NOTICES.md. Falak supplies local
+# Konstantin Ditschuneit. See THIRD_PARTY_NOTICES.md. Changes: local
 # dropout, channel layouts, partial blocks and one output per forecast head.
 
 

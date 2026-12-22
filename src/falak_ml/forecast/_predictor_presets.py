@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # Adapted from AutoGluon timeseries/configs/predictor_presets.py,
 # timeseries/configs/hyperparameter_presets.py
 # and timeseries/predictor.py. Changes: use released-history limits, Falak

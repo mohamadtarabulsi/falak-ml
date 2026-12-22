@@ -81,7 +81,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`transform`](../../src/falak_ml/forecast/transforms.py#L266) | Fits target transformations on the released history at each origin. |
 | [`transform_exog`](../../src/falak_ml/forecast/exogenous.py#L213) | Build lagged covariates and their earliest release times. |
 | [`window_transform`](../../src/falak_ml/forecast/window.py#L228) | Derive one series per selected component and expression. |
-| [`WindowStore`](../../src/falak_ml/forecast/neural_store.py#L25) | Zero-based random reads from an immutable snapshot of dated rows. |
+| [`WindowStore`](../../src/falak_ml/forecast/neural_store.py#L29) | Zero-based random reads from an immutable snapshot of dated rows. |
 | [`WindowTransform`](../../src/falak_ml/forecast/window.py#L18) | Name a lag expression and select the components it applies to. |
 
 ## Methods and properties
@@ -110,8 +110,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Components.dates`](../../src/falak_ml/forecast/components.py#L173) | Returns independent time labels normalized to naive UTC. |
 | [`Components.diff`](../../src/falak_ml/forecast/_component_time.py#L92) | Differences each path n times against the row periods steps back. |
 | [`Components.drop`](../../src/falak_ml/forecast/_component_ops.py#L209) | Leaves out the named components and keeps the order of the rest. |
-| [`Components.drop_after`](../../src/falak_ml/forecast/_component_index.py#L183) | Drops observations after a point and by default the point itself. |
-| [`Components.drop_before`](../../src/falak_ml/forecast/_component_index.py#L193) | Drops observations before a point and by default the point itself. |
+| [`Components.drop_after`](../../src/falak_ml/forecast/_component_index.py#L185) | Drops observations after a point and by default the point itself. |
+| [`Components.drop_before`](../../src/falak_ml/forecast/_component_index.py#L195) | Drops observations before a point and by default the point itself. |
 | [`Components.ewm`](../../src/falak_ml/forecast/_component_time.py#L194) | Computes an exponentially weighted summary of each independent path. |
 | [`Components.expanding`](../../src/falak_ml/forecast/_component_time.py#L170) | Reduces each prefix with the same methods and options as rolling. |
 | [`Components.from_array`](../../src/falak_ml/forecast/components.py#L183) | Imports one to three named axes of finite numeric values. |
@@ -119,9 +119,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Components.from_samples`](../../src/falak_ml/forecast/components.py#L250) | Extracts predictions for one model and one origin, without outcomes. |
 | [`Components.from_wide`](../../src/falak_ml/forecast/_component_frames.py#L292) | Reads wide values in row order with optional labeled metadata. |
 | [`Components.from_xarray`](../../src/falak_ml/forecast/components.py#L268) | Reads a DataArray with named axes and release coordinates. |
-| [`Components.get_index_at_point`](../../src/falak_ml/forecast/_component_index.py#L88) | Finds an observation by position, fraction or UTC timestamp. |
-| [`Components.get_timestamp_at_point`](../../src/falak_ml/forecast/_component_index.py#L122) | Returns the UTC date of the resolved observation. |
-| [`Components.head`](../../src/falak_ml/forecast/_component_index.py#L175) | Keeps the first observations, components or samples. |
+| [`Components.get_index_at_point`](../../src/falak_ml/forecast/_component_index.py#L90) | Finds an observation by position, fraction or UTC timestamp. |
+| [`Components.get_timestamp_at_point`](../../src/falak_ml/forecast/_component_index.py#L124) | Returns the UTC date of the resolved observation. |
+| [`Components.head`](../../src/falak_ml/forecast/_component_index.py#L177) | Keeps the first observations, components or samples. |
 | [`Components.kurtosis`](../../src/falak_ml/forecast/_component_stats.py#L171) | Returns excess population kurtosis, rejecting constant inputs. |
 | [`Components.load`](../../src/falak_ml/forecast/_component_archive.py#L260) | Reads a Components archive and validates each axis and release. |
 | [`Components.map`](../../src/falak_ml/forecast/_component_ops.py#L310) | Transforms each scalar independently while retaining all labels. |
@@ -132,21 +132,21 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`Components.probability_above`](../../src/falak_ml/forecast/_component_stats.py#L175) | Returns the fraction of draws above a finite threshold. |
 | [`Components.quantile`](../../src/falak_ml/forecast/_component_stats.py#L110) | Returns a linearly interpolated quantile along one axis. |
 | [`Components.rename`](../../src/falak_ml/forecast/_component_ops.py#L183) | Gives components new labels and keeps everything else. |
-| [`Components.resample`](../../src/falak_ml/forecast/_component_resample.py#L208) | Places observations on a new UTC calendar. |
+| [`Components.resample`](../../src/falak_ml/forecast/_component_resample.py#L211) | Places observations on a new UTC calendar. |
 | [`Components.rolling`](../../src/falak_ml/forecast/_component_time.py#L131) | Summarizes each path over trailing observations. |
 | [`Components.save`](../../src/falak_ml/forecast/_component_archive.py#L229) | Writes a single data-only archive in an existing directory. |
 | [`Components.select`](../../src/falak_ml/forecast/_component_ops.py#L147) | Slices an inclusive UTC range and reorders series and draws. |
 | [`Components.shape`](../../src/falak_ml/forecast/components.py#L168) | Returns counts in time, component, sample order. |
 | [`Components.shift`](../../src/falak_ml/forecast/_component_time.py#L55) | Shifts calendar labels without moving publication times earlier. |
 | [`Components.skew`](../../src/falak_ml/forecast/_component_stats.py#L167) | Returns population skewness, rejecting constant inputs. |
-| [`Components.slice_n_points_after`](../../src/falak_ml/forecast/_component_index.py#L150) | Takes up to n observations on or after the resolved point. |
-| [`Components.slice_n_points_before`](../../src/falak_ml/forecast/_component_index.py#L158) | Takes up to n observations up to and including the point. |
-| [`Components.split_after`](../../src/falak_ml/forecast/_component_index.py#L146) | Splits at a position, fraction or timestamp, cutoff on the left. |
-| [`Components.split_before`](../../src/falak_ml/forecast/_component_index.py#L142) | Splits at a position, fraction or timestamp, cutoff on the right. |
+| [`Components.slice_n_points_after`](../../src/falak_ml/forecast/_component_index.py#L152) | Takes up to n observations on or after the resolved point. |
+| [`Components.slice_n_points_before`](../../src/falak_ml/forecast/_component_index.py#L160) | Takes up to n observations up to and including the point. |
+| [`Components.split_after`](../../src/falak_ml/forecast/_component_index.py#L148) | Splits at a position, fraction or timestamp, cutoff on the left. |
+| [`Components.split_before`](../../src/falak_ml/forecast/_component_index.py#L144) | Splits at a position, fraction or timestamp, cutoff on the right. |
 | [`Components.static`](../../src/falak_ml/forecast/_component_frames.py#L254) | Returns a copy of the fixed attributes indexed by series ID. |
 | [`Components.std`](../../src/falak_ml/forecast/_component_stats.py#L149) | Returns standard deviation with divisor axis size minus ddof. |
 | [`Components.sum`](../../src/falak_ml/forecast/_component_stats.py#L88) | Adds entries along one axis, keeping each other axis paired. |
-| [`Components.tail`](../../src/falak_ml/forecast/_component_index.py#L179) | Keeps the last observations, components or samples. |
+| [`Components.tail`](../../src/falak_ml/forecast/_component_index.py#L181) | Keeps the last observations, components or samples. |
 | [`Components.to_array`](../../src/falak_ml/forecast/components.py#L298) | Copies values into requested axis order, dropping only singletons. |
 | [`Components.to_frame`](../../src/falak_ml/forecast/components.py#L310) | Exports long y rows, omitting the sample key for one draw. |
 | [`Components.to_panel`](../../src/falak_ml/forecast/components.py#L342) | Checks a regular, single-valued observation grid for fitting. |

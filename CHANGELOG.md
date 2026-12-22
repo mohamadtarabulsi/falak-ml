@@ -13,6 +13,9 @@
 - The Toto 1, PatchTST-FM, density ratio and transfer interval modules now
   credit Datadog, IBM and MLForecast in the file, in THIRD_PARTY_NOTICES.md and,
   for the first three, in the guide.
+- Corrected the license, the copyright year or the statement of changes in 19
+  files with adapted code. The release check now fails if a header has such a
+  mistake.
 
 ## 0.7.0
 

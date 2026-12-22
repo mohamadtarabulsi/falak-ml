@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # Adapted from AutoGluon 1.6.4, timeseries/trainer/trainer.py (update).
 # Modified to reuse issued quantiles and verify training and release boundaries.
 """Roll quantile selection forward without re-running unchanged windows."""

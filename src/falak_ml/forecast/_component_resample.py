@@ -1,5 +1,8 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
-# Adapted from Darts 0.48.1, darts/timeseries.py (Copyright 2019 Unit8 SA).
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
+# Adapted from Darts 0.48.1, Copyright 2019 Unit8 SA.
+# darts/timeseries.py (TimeSeries.resample) and darts/utils/utils.py
+# Changes: track publication dates for lookups, interpolation and reductions,
+# check the output size and reject empty bins.
 """Reindex observations and paths without advancing their publication dates."""
 
 from typing import Any, Self

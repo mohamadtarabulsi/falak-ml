@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # Adapted from AutoGluon timeseries/models/ensemble/array_based/regressor/
 # tabular.py. Changes: pool released cells, omit the duplicate median, rescale
 # each row and restore levels after fitting separate histogram regressors.

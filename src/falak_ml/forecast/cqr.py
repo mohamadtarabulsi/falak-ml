@@ -1,4 +1,9 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
+# Adapted from Darts 0.48.1, Copyright 2019 Unit8 SA.
+# darts/metrics/metrics.py (incs_qr) and
+# darts/models/forecasting/conformal_models.py (ConformalQRModel)
+# Changes: exact finite-sample ranks, publication cutoffs, optional width
+# normalization and a separate probability for each tail.
 """Calibrate quantile bands on a separate block of earlier forecasts."""
 
 from collections import abc
@@ -63,8 +68,6 @@ def _bands(frame, probabilities, *, calibration):
     return rows
 
 
-# Adapted from Darts 0.48.1 incs_qr and ConformalizedQuantileRegressionModel,
-# Copyright 2019 Unit8 SA (MIT). See THIRD_PARTY_NOTICES.md.
 def _scores(source, symmetric):
     """Returns one column per independently calibrated tail or band."""
     y_true = _values(source, "actual")

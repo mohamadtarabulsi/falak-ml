@@ -1,5 +1,9 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
-# Adapted from Darts 0.48.1, training_dataset.py (Copyright 2019 Unit8 SA).
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
+# Adapted from Darts 0.48.1, Copyright 2019 Unit8 SA.
+# darts/utils/data/torch_datasets/training_dataset.py
+# (ShiftedTorchTrainingDataset._get_end_of_output_idx)
+# Changes: use series-specific offsets instead of repeating shorter series
+# and load only the selected row range.
 """Train and forecast from external, randomly accessible neural windows."""
 
 from __future__ import annotations
@@ -77,10 +81,6 @@ class _Ranges:
         return frame
 
 
-# Adapted from ShiftedTorchTrainingDataset._get_end_of_output_idx in Darts
-# 0.48.1, darts/utils/data/torch_datasets/training_dataset.py. Copyright 2019
-# Unit8 SA. See THIRD_PARTY_NOTICES.md. Use series-specific offsets above
-# instead of repeating shorter series and load only the selected row range.
 def series_windows(
     model: Trainable, lengths: abc.Mapping[str, int], read: _Read
 ) -> WindowStore:

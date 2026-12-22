@@ -7,7 +7,7 @@ from falak_ml.forecast import _ragged
 # Adapted from get_embedding_size in Darts 0.48.1,
 # darts/models/components/tft_submodels.py, originally PyTorch Forecasting.
 # Copyright 2019 Unit8 SA. Copyright 2020 Jan Beitner.
-# License notices in THIRD_PARTY_NOTICES.md. The width cap is fixed here.
+# License notices in THIRD_PARTY_NOTICES.md. Changes: the width cap is fixed.
 def width(count):
     """Chooses a small embedding width from the training vocabulary size."""
     if count <= 2:

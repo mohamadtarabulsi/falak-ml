@@ -75,10 +75,11 @@ Estimating the causal effect of a promotion requires a separate study.
 
 ## Implementation check
 
-The conditional layers adapt the MIT-licensed
+The conditional layers adapt
 [Darts 0.48.1 TSMixer](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/models/forecasting/tsmixer_model.py)
-and its pytorch-tsmixer source. Falak separates field types, supports partial
-blocks and uses its own seeded dropout and prediction heads.
+(Apache License 2.0) and its source, pytorch-tsmixer (MIT). Falak separates
+field types, supports partial blocks and uses its own seeded dropout and
+prediction heads.
 [The regression test](../tests/test_forecast_neural_tsmixer.py) checks a
 fixed-weight seven-step input and three-step output against the upstream
 module's predictions and input derivatives with both normalization orders.
