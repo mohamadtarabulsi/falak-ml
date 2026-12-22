@@ -82,6 +82,10 @@ _MIXES = {
     "average around today": (3, lambda y: y.rolling(7, center=True).mean()),
     "total of next week": (7, lambda y: y.shift(-7).rolling(7).sum()),
     "average of the calendar week": (6, lambda y: _weekly(y, "mean")),
+    "average of two calendar weeks": (
+        6,
+        lambda y: (_weekly(y, "mean") + _weekly(y, "mean").shift(7)) / 2,
+    ),
     "highest of the calendar week": (6, lambda y: _weekly(y, "max")),
     "gaps filled backward": (6, lambda y: _weekly(y, "last")),
 }
@@ -110,17 +114,32 @@ def test_a_trace_of_the_answer_is_found():
 def test_past_averages_are_fair_once_released():
     frame = _sales(days=200)
     frame["trend"] = _by_series(frame, lambda y: y.shift(7).rolling(7).mean())
-    frame["last_week"] = _by_series(
-        frame, lambda y: _weekly(y, "mean").shift(7)
-    )
     week_ago = frame["ds"] - pd.Timedelta(7, "D")
-    predictor = forecast.Predictor(7, known=["trend", "last_week"])
+    predictor = forecast.Predictor(7, known=["trend"])
     assert predictor.check_inputs(frame.assign(known_at=week_ago)).empty
     # A forecast a week ahead can't use the average of the last five days.
     frame["trend"] = _by_series(frame, lambda y: y.shift(2).rolling(5).mean())
     found = predictor.check_inputs(frame.assign(known_at=week_ago))
     assert found[["input", "match", "periods_ahead"]].values.tolist() == [
         ["trend", "combines", -2]
+    ]
+
+
+@pytest.mark.parametrize("figure", ("sum", "mean", "max", "last"))
+def test_last_weeks_figure_is_fair_once_that_week_is_over(figure):
+    frame = _sales(days=200)
+    frame["last_week"] = _by_series(
+        frame, lambda y: _weekly(y, figure).shift(7)
+    )
+    predictor = forecast.Predictor(7, known=["last_week"])
+    day = frame.groupby("unique_id").cumcount() % 7
+    week_end = frame["ds"] - pd.to_timedelta(day + 1, unit="D")
+    assert predictor.check_inputs(frame.assign(known_at=week_end)).empty
+    # Seven days before a week starts, the last one has just begun.
+    week_ago = frame["ds"] - pd.Timedelta(7, "D")
+    found = predictor.check_inputs(frame.assign(known_at=week_ago))
+    assert found[["match", "periods_ahead", "series"]].values.tolist() == [
+        ["combines", -1, 4]
     ]
 
 
@@ -190,6 +209,16 @@ def test_the_newest_released_targets_match_a_plain_search():
 @pytest.mark.parametrize("kind", _SMOOTH)
 def test_an_older_average_of_a_smooth_series_is_fair(kind):
     fair = _smooth(kind, 14, lambda y: y.shift(14).rolling(7).mean())
+    assert forecast.Predictor(7, known=["note"]).check_inputs(fair).empty
+
+
+@pytest.mark.parametrize("kind", _SMOOTH)
+@pytest.mark.parametrize("weeks", (2, 3))
+def test_an_older_weekly_total_of_a_smooth_series_is_fair(kind, weeks):
+    fair = _smooth(kind, 0, lambda y: _weekly(y, "sum").shift(7 * weeks))
+    day = fair.groupby("unique_id").cumcount() % 7
+    age = pd.to_timedelta(day + 1 + 7 * (weeks - 1), unit="D")
+    fair["known_at"] -= age
     assert forecast.Predictor(7, known=["note"]).check_inputs(fair).empty
 
 

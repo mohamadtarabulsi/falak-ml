@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Finds inputs computed from several target values, such as averages."""
 
+from collections import abc
+
 import numpy as np
 
 _MOST_SERIES = 50
@@ -133,31 +135,40 @@ class _Series:
     def blocks(self, x: np.ndarray, known: np.ndarray) -> tuple:
         """Explains an input that keeps one value per week, month or so.
 
+        It can describe its own block or the one before, such as last week.
+
         Returns:
-            The share left unexplained and the usual periods left in a block.
+            The share left unexplained and the latest target that is needed,
+            counted from the first day of a block.
         """
         starts = np.flatnonzero(np.append(True, x[1:] != x[:-1]))
-        # The first and the last block can be incomplete.
         ends = np.append(starts[1:], len(x)) - 1
-        inner = slice(1, -1)
-        if len(starts) < _BLOCKS + 2 or np.median(ends - starts) < 1:
-            return np.nan, 0
-        if not np.all(known[starts[inner]] < self.released[ends[inner]]):
+        length = np.median(ends - starts)
+        if len(starts) < _BLOCKS + 2 or length < 1:
             return np.nan, 0
         found = {"last": self.y[ends]}
         for name, reduce in _BLOCK_VALUES.items():
             found[name] = reduce.reduceat(self.y, starts)
         found["mean"] = found["sum"] / (ends - starts + 1)
-        shares = [
-            _share(
-                x[starts][1:-1],
-                np.column_stack([np.ones(len(starts) - 2), values[:-2]]),
-                values[1:-1, None],
-            )
+        return _closest(
+            (self._block(x, known, starts, ends, values, back), ahead)
+            for back, ahead in ((0, int(length)), (1, -1))
             for values in found.values()
-        ]
-        share = np.nanmin(shares) if np.isfinite(shares).any() else np.nan
-        return share, int(np.median(ends - starts))
+        )
+
+    def _block(self, x, known, starts, ends, values, back: int) -> float:
+        """Explains one value per block by the block that many blocks ago."""
+        # The first and the last block can be incomplete.
+        rows, block = starts[back + 1 : -1], slice(1, len(ends) - 1 - back)
+        if not np.all(known[rows] < self.released[ends[block]]):
+            return np.nan
+        before = np.column_stack([np.ones(len(rows)), values[: -2 - back]])
+        return self._explain(x[rows], known[rows], before, values[block, None])
+
+
+def _closest(matches: abc.Iterable[tuple]) -> tuple:
+    """Returns the match that leaves the smallest share unexplained."""
+    return min(matches, key=lambda match: np.nan_to_num(match[0], nan=np.inf))
 
 
 def _widths(season: int) -> list[int]:
@@ -173,7 +184,7 @@ def _best(series: _Series, x, known, season: int) -> tuple:
         if np.isfinite(match[0]):
             found.append(match)
             break
-    return min(found, key=lambda match: np.nan_to_num(match[0], nan=np.inf))
+    return _closest(found)
 
 
 def search(
