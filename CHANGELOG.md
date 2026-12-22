@@ -206,6 +206,9 @@
   got Sunday forecasts up to 80% too high.
 - With pandas 3, a table with day-first dates no longer reads `2025-12-10` in
   new rows as October 12.
+- When days are added up to weeks or longer periods, the last period of a series
+  that ends a few days before the others is left out. Its part total looked like
+  a bad week and could halve the forecast.
 
 ## 0.7.0
 

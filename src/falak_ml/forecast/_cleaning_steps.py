@@ -6,7 +6,9 @@ import pandas as pd
 
 from falak_ml.forecast import _calendar_guess as calendar
 from falak_ml.forecast import _cleaning_added as added
+from falak_ml.forecast import _cleaning_late as reports
 from falak_ml.forecast import _fault_rules as rules
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _stock_rules as stocks
 from falak_ml.forecast._cleaning_work import day, integers, KEYS, ROW, STOCK
 from falak_ml.forecast._cleaning_work import Work
@@ -139,13 +141,21 @@ def _reduce(work: Work, freq, method: str) -> str:
     first, last = labels.min(), labels.max()
     for outer, date, word in ((cut[0], first, "first"), (cut[1], last, "last")):
         if outer:
-            _leave_out(work, date, f"{word} period, which is not complete")
+            gone = work.frame["ds"] == date
+            _leave_out(work, gone, f"{word} period, which is not complete")
+    if method == "sum" and _frequencies.spacing(freq) > pd.Timedelta(1, "D"):
+        late = reports.cut_off(frame, labels, freq)
+        last = late.reindex(work.frame["unique_id"]).set_axis(work.frame.index)
+        gone = last.eq(work.frame["ds"])
+        _leave_out(work, gone, "last period of a series that ends within it")
     return freq
 
 
-def _leave_out(work: Work, date, reason: str) -> None:
-    """Removes the rows of one period."""
-    gone = (work.frame["ds"] == date) & work.frame["y"].notna()
+def _leave_out(work: Work, gone: pd.Series, reason: str) -> None:
+    """Removes the rows of a period that hold a value."""
+    gone = gone & work.frame["y"].notna()
+    if not gone.any():
+        return
     work.record(work.frame[gone], reason, "removed")
     work.frame = work.frame[~gone].reset_index(drop=True)
 
@@ -318,8 +328,7 @@ def finish(work: Work, fix: bool, as_of) -> None:
     period = calendar.running(now, work.freq)
     running = observed & (dates == period)
     if running.any() and fix:
-        date = dates[running].iloc[0]
-        _leave_out(work, date, "last period, which is not over yet")
+        _leave_out(work, running, "last period, which is not over yet")
     else:
         work.doubt(running, "the period {start} is not over yet", "unfinished")
     frame = work.frame
