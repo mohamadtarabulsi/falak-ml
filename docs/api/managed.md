@@ -67,9 +67,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`load_regression`](../../src/falak_ml/forecast/persistence.py#L359) | Restores a fitted forecaster from save_regression. |
 | [`local_fallback`](../../src/falak_ml/forecast/local_fallback.py#L107) | Repeats released observations after an isolated numerical failure. |
 | [`log_mlflow`](../../src/falak_ml/forecast/mlflow.py#L70) | Logs a native regression and optional scores to MLflow. |
-| [`model`](../../src/falak_ml/forecast/catalog.py#L146) | Builds a point forecaster from the named model catalog. |
+| [`model`](../../src/falak_ml/forecast/catalog.py#L173) | Builds a point forecaster from the named model catalog. |
 | [`model_capabilities`](../../src/falak_ml/forecast/capabilities.py#L185) | Describes a named forecast recipe without fitting it. |
-| [`model_names`](../../src/falak_ml/forecast/catalog.py#L128) | Lists Falak models without loading their optional dependencies. |
+| [`model_names`](../../src/falak_ml/forecast/catalog.py#L130) | Lists Falak models without loading their optional dependencies. |
 | [`ModelCapabilities`](../../src/falak_ml/forecast/capabilities.py#L12) | Describes one point recipe and optional related forecasting workflows. |
 | [`new_item_models`](../../src/falak_ml/forecast/new_items.py#L204) | Lists the models of forecast_new_items. |
 | [`NewItemForecast`](../../src/falak_ml/forecast/new_items.py#L23) | Forecasts of new products. |

@@ -9,6 +9,7 @@ from sklearn import linear_model
 
 from falak_ml.forecast import _ridge_frozen
 from falak_ml.forecast import _ridge_windows
+from falak_ml.forecast import direction
 from falak_ml.forecast.regression import regression
 
 
@@ -183,3 +184,24 @@ def test_different_ends_across_workers_are_named():
     message = _ridge_windows.merge(*plans)
     assert "2026-01-29 00:00:00 and some at 2026-01-30 00:00:00" in message
     assert "per_series=True" in message
+
+
+@pytest.mark.parametrize("build", [regression, direction.direction_model])
+def test_messages_show_how_to_write_lags(build) -> None:
+    with pytest.raises(TypeError) as caught:
+        build(lags=12)
+    assert str(caught.value) == (
+        "lags must be a sequence of positive integers. Pass [12] for 12 "
+        "alone, or range(1, 13) for 1 to 12."
+    )
+    assert build(lags=range(1, 13)).spec.lags == tuple(range(1, 13))
+    with pytest.raises(TypeError, match="^windows must be .* Pass .7. for 7 "):
+        build(windows=7)
+    with pytest.raises(TypeError, match="^lags .* positive integers.$"):
+        build(lags=0)
+    with pytest.raises(ValueError, match="back in time: pass 12, not -12.$"):
+        build(lags=[-12, -1])
+    with pytest.raises(ValueError, match="must be positive integers.$"):
+        build(lags=[1, 0])
+    with pytest.raises(TypeError, match="not iterable"):
+        build(windows=True)

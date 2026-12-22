@@ -59,6 +59,9 @@ Unknown model 'ExponentialSmoothing'. Try forecast.model("ets", code="AAA", peri
 ```
 
 Put your own cycle in `period`: 12 for months in a year, 7 for days in a week.
+Other libraries call it `season_length`, `seasonal_periods` or `K`, and take
+`p`, `d` and `q` one by one where Falak takes `order=(p, d, q)`. The error for
+such an option says what to pass instead.
 
 | Names | Method |
 | --- | --- |

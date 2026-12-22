@@ -41,6 +41,9 @@
 - When a local model cannot fit one series, the message now names that series
   and points to forecast.local_fallback where it helps. local_fallback now also
   covers models that find no usable fit.
+- Option names of other libraries, such as season_length, K or p, now get an
+  error that names the Falak option. Passing lags=12 or negative lags to
+  regression now shows what to write instead.
 
 ## 0.7.0
 

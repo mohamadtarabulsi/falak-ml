@@ -12,7 +12,6 @@ from sklearn import ensemble
 
 from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _regression_features as features
-from falak_ml.forecast import _validation
 from falak_ml.forecast.regression import _training
 
 
@@ -138,8 +137,8 @@ def direction_model(
     if not isinstance(calendar, bool):
         raise TypeError("calendar must be a boolean.")
     spec = features.Features(
-        tuple(_validation.positive(lag, "lag") for lag in lags),
-        tuple(_validation.positive(width, "window") for width in windows),
+        features.periods(lags, "lags"),
+        features.periods(windows, "windows"),
         (),
         (),
     )

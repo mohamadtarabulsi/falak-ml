@@ -37,7 +37,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`detection_scores`](../../src/falak_ml/forecast/detection_metrics.py#L64) | Scores each detector and the combined vote against external labels. |
 | [`Detector`](../../src/falak_ml/forecast/detection.py#L54) | Specifies a score and the rule for flagging unusual observations. |
 | [`detrend`](../../src/falak_ml/forecast/diagnostics.py#L105) | Removes the fitted trend by subtraction or multiplicative division. |
-| [`direction_model`](../../src/falak_ml/forecast/direction.py#L107) | Builds direct classifiers for down, flat and up moves. |
+| [`direction_model`](../../src/falak_ml/forecast/direction.py#L106) | Builds direct classifiers for down, flat and up moves. |
 | [`distribution_diagnostics`](../../src/falak_ml/forecast/calibration_metrics.py#L51) | Measures central interval calibration, width and distance to the bounds. |
 | [`ett_benchmark`](../../src/falak_ml/forecast/ett.py#L91) | Loads the Informer calendar splits of an ETT-small dataset. |
 | [`ETTBenchmark`](../../src/falak_ml/forecast/ett.py#L16) | Contains non-overlapping, unscaled electricity transformer records. |

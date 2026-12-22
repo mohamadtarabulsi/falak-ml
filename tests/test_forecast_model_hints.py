@@ -138,3 +138,59 @@ def test_catboost_call_runs() -> None:
         },
     )
     assert callable(model)
+
+
+@pytest.mark.parametrize(
+    ("name", "options", "message"),
+    [
+        (
+            "arima",
+            {"p": 1, "d": 1, "q": 1},
+            "'p'. Pass order=(p, d, q) instead.",
+        ),
+        ("seasonal", {"K": 12}, "'K'. Pass period=12 instead."),
+        (
+            "auto_arima",
+            {"season_length": 12},
+            "'season_length'. Pass period=12 instead.",
+        ),
+        (
+            "holt_winters",
+            {"seasonal_periods": 12},
+            "['seasonal_periods']. Pass period=12 instead.",
+        ),
+        # No such option here, so there is nothing to point to.
+        ("mean", {"season_length": 12}, "['season_length']"),
+        ("ridge", {"season_length": 12}, "'season_length'"),
+        ("ets", {"order": 1}, "'order'"),
+    ],
+)
+def test_wrong_option_names_the_right_one(name, options, message) -> None:
+    with pytest.raises(TypeError) as caught:
+        forecast.model(name, **options)
+    assert str(caught.value).endswith(message)
+
+
+def test_every_suggested_option_is_accepted() -> None:
+    """Follow the advice for each model that takes a season or an order."""
+    orders = {"p": 1, "d": 0, "q": 0, "P": 0, "D": 1, "Q": 0}
+    followed = set()
+    for name in forecast.model_names():
+        for option in ("season_length", "q"):
+            try:
+                forecast.model(name, **{option: 12})
+            except TypeError as error:
+                advice = str(error).partition("Pass ")[2]
+                advice = advice.removesuffix(" instead.")
+            except (ImportError, ValueError):
+                continue
+            else:
+                continue
+            if advice:
+                call = f"model({name!r}, {advice})"
+                names = {"model": forecast.model, **orders}
+                assert callable(eval(call, names))  # pylint: disable=eval-used
+                followed.add((name, option))
+    assert {("arima", "q"), ("arima", "season_length")} <= followed
+    assert {("harmonic", "season_length"), ("varmax", "q")} <= followed
+    assert len(followed) > 15

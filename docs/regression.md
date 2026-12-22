@@ -167,6 +167,8 @@ stateless and use only the supplied values.
 | `calendar` | `True` | Sine and cosine of time of day, day of week and position in year, plus weekend flag |
 | `scale` | `True` | Center and scale each target using its own released history before building lag, rolling and custom features |
 
+Lags and windows count back in time, so write them as positive numbers:
+`lags=[1, 12]` for two values, or `lags=range(1, 13)` for the last twelve.
 Pass `()` to disable a feature family. Keep at least one history feature.
 Set `scale_inputs` when [inputs run at different levels](input-levels.md).
 Use `scale=False` for transforms that need original units or estimators that

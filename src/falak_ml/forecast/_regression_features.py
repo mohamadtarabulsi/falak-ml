@@ -4,6 +4,7 @@
 from collections import abc
 import dataclasses
 import numbers
+from typing import Any
 
 import numpy as np
 from numpy import typing as npt
@@ -334,15 +335,34 @@ class Features:
         return np.stack([*features, *means], axis=2)
 
 
+def _whole(value: Any) -> bool:
+    """Tells whole numbers from truth values and lengths of time."""
+    return isinstance(value, numbers.Integral) and not isinstance(
+        value, (bool, np.timedelta64)
+    )
+
+
 def length(value: int) -> int:
     """Normalizes integer widths before subtraction or negative indexing."""
-    if (
-        isinstance(value, (bool, np.timedelta64))
-        or not isinstance(value, numbers.Integral)
-        or value <= 0
-    ):
-        raise ValueError("Lags and window lengths must be positive integers.")
+    if not _whole(value) or value <= 0:
+        message = "Lags and window lengths must be positive integers."
+        if _whole(value) and value < 0:
+            message += f" They count back in time: pass {-value}, not {value}."
+        raise ValueError(message)
     return int(value)
+
+
+def periods(values: abc.Iterable[int], name: str) -> tuple[int, ...]:
+    """Normalizes lags or windows, and explains what one number could mean."""
+    if _whole(values):
+        message = f"{name} must be a sequence of positive integers."
+        if values > 0:
+            message += (
+                f" Pass [{values}] for {values} alone, or "
+                f"range(1, {values + 1}) for 1 to {values}."
+            )
+        raise TypeError(message)
+    return tuple(map(length, values))
 
 
 def alpha(value: float) -> float:
@@ -364,8 +384,8 @@ def recipe(
 ) -> Features:
     """Collects the requested target features and rejects an empty set."""
     spec = Features(
-        tuple(map(length, lags)),
-        tuple(map(length, windows)),
+        periods(lags, "lags"),
+        periods(windows, "windows"),
         tuple(map(alpha, ewm)),
         tuple((length(w), fn) for w, fn in (transforms or {}).items()),
     )

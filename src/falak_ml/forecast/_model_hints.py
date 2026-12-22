@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Suggests a Falak call for a mistyped model name or one of another library."""
+"""Suggests Falak names for models and options of other libraries."""
 
 from collections import abc
 import difflib
@@ -82,6 +82,19 @@ NEURALFORECAST = (
     "SOFTSSharp StemGNN TimeMixer TimeXer TimesNet XLinear iTransformer xLSTM"
 ).split()
 
+# Option names of other libraries, then a Falak option and how to pass it.
+OPTIONS = {
+    "K season_length seasonal_periods": {
+        "period": "period=12",
+        "periods": "periods=(12,)",
+        "seasonal_order": "seasonal_order=(P, D, Q, 12)",
+    },
+    "p d q": {
+        "difference": "order=(p, q), difference=d",
+        "order": "order=(p, d, q)",
+    },
+}
+
 
 def _key(name: str) -> str:
     """Ignores case and punctuation, so N-BEATS equals nbeats."""
@@ -119,3 +132,21 @@ def suggest(name: str, choices: abc.Iterable[str]) -> str | None:
             return known[key]
     close = difflib.get_close_matches(short, known, 1, 0.8)
     return known[close[0]] if close else None
+
+
+def option(given: abc.Iterable[str], accepted: abc.Container[str]) -> str:
+    """Finds the option that replaces one of another library.
+
+    Args:
+        given: Option names in the failed call.
+        accepted: Option names of the chosen model.
+
+    Returns:
+        The option to pass, or an empty string if the model has none.
+    """
+    for names, options in OPTIONS.items():
+        if set(names.split()).intersection(given):
+            for key, text in options.items():
+                if key in accepted:
+                    return text
+    return ""
