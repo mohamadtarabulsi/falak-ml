@@ -3,6 +3,7 @@
 
 import dataclasses
 import json
+import pathlib
 import subprocess
 import sys
 
@@ -280,6 +281,23 @@ def test_report_and_folder(tmp_path):
     np.testing.assert_allclose(
         loaded.predict()["prediction"], result.forecast["forecast"]
     )
+
+
+def test_saving_never_replaces_a_file(tmp_path, monkeypatch):
+    result = _run(_sales())
+    make = pathlib.Path.mkdir
+
+    def planted(folder, **options):
+        """Puts a file or a link in the folder before it can be filled."""
+        make(folder, **options)
+        (folder / folder.name).write_text("mine", encoding="utf-8")
+
+    monkeypatch.setattr(pathlib.Path, "mkdir", planted)
+    for name in ("forecast.csv", "changes.csv", "report.txt"):
+        with pytest.raises(FileExistsError):
+            result.save(tmp_path / name)
+        text = (tmp_path / name / name).read_text(encoding="utf-8")
+        assert text == "mine"
 
 
 def _command(*args, cwd):

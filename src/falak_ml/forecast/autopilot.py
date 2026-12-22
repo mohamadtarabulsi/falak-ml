@@ -66,12 +66,17 @@ class AutoResult:
         """
         folder = pathlib.Path(folder)
         folder.mkdir(parents=True)
-        self.forecast.to_csv(folder / "forecast.csv", index=False)
-        self.clean.changes.to_csv(folder / "changes.csv", index=False)
+        # Mode x refuses files and links that another program put there.
+        for name, table in (
+            ("forecast.csv", self.forecast),
+            ("changes.csv", self.clean.changes),
+        ):
+            table.to_csv(folder / name, index=False, mode="x")
         self.settings.save(folder / "settings.json")
         report = _auto_report.write(self, _auto_report.saved(self, ""))
         report = "\n\n".join([report, *map(str, filter(None, [self.trust]))])
-        (folder / "report.txt").write_text(report + "\n", encoding="utf-8")
+        with (folder / "report.txt").open("x", encoding="utf-8") as stream:
+            stream.write(report + "\n")
         self.predictor.save(folder / "model.falak")
         return folder
 
