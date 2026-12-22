@@ -64,7 +64,11 @@ def show(
             own |= {"next": _NEXT} if "settings.json" in files else {}
         return {**own, "from_file": {**folder, file: text}}
     rows = _matching(_files.read(files[file]), only or {})
-    rows = _columns.convert(rows)
+    if file == "forecast.csv":
+        # Series named 3.1 and 3.10 are not the same number.
+        rows = rows.assign(**_columns.convert(rows.iloc[:, -3:]))
+    else:
+        rows = _columns.convert(rows)
     parts = {file: _texts.table(rows, start=start)}
     if file == "forecast.csv" and not only and not start:
         parts = _forecasts.shown(rows)

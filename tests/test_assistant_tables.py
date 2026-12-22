@@ -282,6 +282,17 @@ def test_a_saved_forecast_is_read_by_series_and_by_page(result):
         _results.show(result, "forecast.csv", {"Town": "Bay"}, 0)
 
 
+def test_series_with_names_like_equal_numbers_stay_apart(result):
+    rows = pd.read_csv(result["forecast.csv"], dtype=str)
+    rows["Shop"] = ["3.1", "3.10", "3.9"] * 50
+    rows.to_csv(result["forecast.csv"], index=False)
+    found = _results.show(result, "forecast.csv", None, 0)["from_file"]
+    assert {row[0] for row in found["forecast"]["rows"]} == set(rows["Shop"])
+    sums = {row[0]: row[2] for row in found["forecast_by_series"]["rows"]}
+    truth = rows["forecast"].astype(float).groupby(rows["Shop"]).sum()
+    assert sums == truth.to_dict()
+
+
 def test_a_long_report_is_cut_with_a_note(result):
     found = _results.show(result, "report.txt", None, 0)["from_file"]
     assert "CUT: only about the first" in found["report.txt"]
