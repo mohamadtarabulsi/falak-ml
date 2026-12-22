@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections import abc
+import inspect
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias
@@ -45,6 +46,16 @@ def check_names(names: abc.Sequence[str], reserved: abc.Set[str]) -> None:
             )
 
 
+def _ipc(path: str | os.PathLike) -> pl.DataFrame | pl.LazyFrame:
+    """Read the file of this exact name, even if it looks like a pattern."""
+    engine = _library("polars")
+    if "glob" in inspect.signature(engine.scan_ipc).parameters:
+        return engine.scan_ipc(path, glob=False)
+    # Older versions expand patterns in names but not in open files.
+    with open(path, "rb") as file:
+        return engine.read_ipc(file)
+
+
 def load(
     source: Source, selected: list[str] | None = None, *, empty: bool = False
 ) -> pl.DataFrame:
@@ -59,7 +70,7 @@ def load(
         elif suffix in (".jsonl", ".ndjson"):
             source = engine.scan_ndjson(source)
         elif suffix in (".arrow", ".ipc", ".feather"):
-            source = engine.scan_ipc(source, glob=False)
+            source = _ipc(source)
         elif suffix in _WHOLE:
             source = to_polars(read_data(source))
         else:

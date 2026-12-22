@@ -162,6 +162,19 @@ def test_polars_sources(tmp_path):
     assert table.equals(blocks) and table.n_chunks() == 1
 
 
+@pytest.mark.parametrize("older", [False, True])
+def test_arrow_file_names_are_no_patterns(monkeypatch, tmp_path, older):
+    """Polars 1.21 can't turn off patterns when it scans an Arrow file."""
+    polars = pytest.importorskip("polars")
+    module = pytest.importorskip("falak_ml.forecast.polars_source")
+    frame = polars.DataFrame({"unique_id": ["a"], "ds": [1], "y": [2.0]})
+    path = tmp_path / "sales[1].arrow"
+    frame.write_ipc(path)
+    if older:
+        monkeypatch.setattr(polars, "scan_ipc", lambda source: source)
+    assert module.load(path).equals(frame)
+
+
 def test_missing_backend(monkeypatch):
     """The message names the extra that installs the reader."""
     monkeypatch.setitem(sys.modules, "openpyxl", None)
