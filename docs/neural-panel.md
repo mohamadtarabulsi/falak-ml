@@ -55,6 +55,11 @@ series then starts on the day after its own last row, and
 network has seen dates after January 10 from A, so score such a forecast
 on data that is later than all of the training rows.
 
+Training stores all series in one table that is as wide as the longest
+history. A fit on 400 series of 100 rows and one of 20,000 rows took 570 MB,
+against 90 MB for 400 series of 150 rows. If one history is far longer than
+the rest, keep its latest rows with `data.groupby("unique_id").tail(1000)`.
+
 ## Choose the input columns
 
 - `known` contains numeric schedules such as promotions. Supply the full
