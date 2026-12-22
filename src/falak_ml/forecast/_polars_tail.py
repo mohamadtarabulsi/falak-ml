@@ -3,8 +3,8 @@
 
 Each step of a recursive forecast adds one prediction per series and needs
 one new row of features. For series that all have the required history, the
-latest targets fit in a matrix with one row per step. Every feature then
-reads a few rows of that matrix.
+targets fit in a matrix with one row per step. Every feature then reads a
+few rows of that matrix or continues a running statistic.
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ if TYPE_CHECKING:
     from falak_ml.forecast import polars_group, polars_lags
 
 _KEYS = ["unique_id", "ds"]
-_STATISTICS = ("mean", "std", "sum", "min", "max")
 
 
 def _add(total: np.ndarray, error: np.ndarray, value: np.ndarray) -> np.ndarray:
@@ -35,20 +34,59 @@ def _add(total: np.ndarray, error: np.ndarray, value: np.ndarray) -> np.ndarray:
     return result
 
 
-def _total(rows: np.ndarray, width: int) -> np.ndarray:
-    """Slide a compensated sum over the rows, as Polars does.
+class _Running:
+    """Continue one statistic from row to row, as Polars 1.44 does."""
 
-    A sum of the last window alone can differ in the last bit. With the
-    order of additions of Polars 1.44, forecasts keep every bit.
-    """
-    if width == 1:
-        return rows[-1]
-    total, added, removed = np.zeros((3, rows.shape[1]))
-    for index, row in enumerate(rows):
-        if index >= width:
-            total = _add(total, removed, -rows[index - width])
-        total = _add(total, added, row)
-    return total
+    def __init__(self, spec: lag_plan.Window) -> None:
+        self._spec = spec
+        self._count = 0
+        self._sum = self._squares = self._value = 0.0
+        self._errors = None
+
+    def read(self, rows: np.ndarray) -> np.ndarray:
+        """Add the rows that are new since the last call."""
+        add = self._slide if self._spec.width else self._extend
+        for index in range(self._count, len(rows)):
+            self._count = index + 1
+            add(rows, index)
+        if self._spec.statistic == "mean" and self._spec.alpha is None:
+            return self._sum / (self._spec.width or self._count)
+        return self._sum if self._spec.statistic == "sum" else self._value
+
+    def _slide(self, rows: np.ndarray, index: int) -> None:
+        """Move a compensated sum of the last rows by one row.
+
+        A sum of the last window alone can differ in the last bit.
+        """
+        if self._errors is None:
+            self._sum, *self._errors = np.zeros((3, rows.shape[1]))
+        added, removed = self._errors
+        if index >= self._spec.width:
+            self._sum = _add(
+                self._sum, removed, -rows[index - self._spec.width]
+            )
+        self._sum = _add(self._sum, added, rows[index])
+
+    def _extend(self, rows: np.ndarray, index: int) -> None:
+        """Add one row to a statistic over all rows."""
+        row, spec = rows[index], self._spec
+        if spec.alpha is not None:
+            change = row - self._value
+            self._value = self._value + spec.alpha * change if index else row
+        elif spec.statistic in ("min", "max"):
+            choose = getattr(np, spec.statistic + "imum")
+            self._value = choose(self._value, row) if index else row
+        elif spec.statistic == "std":
+            # Centered increments avoid the difference of two large squares.
+            centered = row - rows[0]
+            before = self._sum / max(index, 1)
+            self._sum = self._sum + centered
+            change = centered - self._sum / (index + 1)
+            self._squares = self._squares + (centered - before) * change
+            if index:
+                self._value = np.sqrt(np.maximum(self._squares / index, 0.0))
+        else:
+            self._sum = self._sum + row
 
 
 def _moments(rows: abc.Iterable[np.ndarray]) -> tuple[int, np.ndarray, ...]:
@@ -77,35 +115,44 @@ def _spread(rows: np.ndarray, width: int) -> np.ndarray:
     return np.sqrt(np.maximum(squares / (width - 1), 0.0))
 
 
-def _window(tail: np.ndarray, spec: lag_plan.Window, age: int) -> np.ndarray:
-    """Aggregate rows one period apart, the newest one age steps ago."""
-    last = len(tail) - age
-    rows = tail[last % spec.period : last + 1 : spec.period]
-    if spec.statistic == "std":
-        return _spread(rows, spec.width)
-    if spec.statistic in ("min", "max"):
-        return getattr(rows[-spec.width :], spec.statistic)(axis=0)
-    total = _total(rows, spec.width)
-    return total / spec.width if spec.statistic == "mean" else total
-
-
-def _supports(lags: polars_lags.Lags) -> bool:
-    """Accept point lags and full windows of the basic statistics."""
-    return not lags.custom and all(
-        window.width is not None
-        and window.minimum == window.width
-        and window.statistic in _STATISTICS
-        for window, _, _ in lags.requests()
-    )
+def _fixed(rows: np.ndarray, spec: lag_plan.Window) -> np.ndarray:
+    """Aggregate a window that depends on its last rows alone."""
+    stat, width = spec.statistic, spec.width
+    if stat == "std":
+        return _spread(rows, width)
+    if stat in ("min", "max"):
+        return getattr(rows[-width:], stat)(axis=0)
+    place = float(stat[1:]) * (width - 1)
+    low = int(place)
+    ordered = np.sort(rows[-width:], axis=0)
+    lower, upper = ordered[low], ordered[min(low + 1, width - 1)]
+    return (place - low) * (upper - lower) + lower
 
 
 def _features(
-    lags: polars_lags.Lags, tail: np.ndarray
+    lags: polars_lags.Lags,
+    tail: np.ndarray,
+    running: dict[tuple[str, int], _Running],
 ) -> abc.Iterator[np.ndarray]:
-    """Evaluate one feature row per column of the tail, in name order."""
+    """Evaluate one feature row per column of the tail, in name order.
+
+    Args:
+        lags: Definitions of the features.
+        tail: Targets with one row per step and one column per series.
+        running: Statistics of the previous tail if it began at the same
+            step, otherwise an empty dictionary.
+    """
     columns = {f"lag{lag}": tail[-lag] for lag in lags.points}
     for window, name, age in lags.requests():
-        columns[name] = _window(tail, window, age)
+        # Take rows one period apart, the newest one age steps ago.
+        last = len(tail) - age
+        phase = last % window.period
+        rows = tail[phase : last + 1 : window.period]
+        if window.width is None or window.statistic in ("mean", "sum"):
+            state = running.setdefault((name, phase), _Running(window))
+            columns[name] = state.read(rows)
+        else:
+            columns[name] = _fixed(rows, window)
     if lags.transforms.operations:
         lags.transforms.finish(columns)
     for name in lags.names:
@@ -151,7 +198,7 @@ class _Shared:
             release=engine.col("step") + step + 1,
         )
         totals = _steps(self._pool.totals(rows)["y"], size)[:-1]
-        values = _features(self._pool.shared, totals)
+        values = _features(self._pool.shared, totals, {})
         return {
             name: column[self._positions]
             for name, column in zip(self._pool.names, values, strict=True)
@@ -159,12 +206,13 @@ class _Shared:
 
 
 class Tail:
-    """Latest targets of every series, with one row per step."""
+    """Targets of every series that later features need, one row per step."""
 
     def __init__(
         self, plan: polars_state.Plan, history: pl.DataFrame, width: int
     ) -> None:
         self._plan = plan
+        self._running = {}
         self._tail = _steps(history["y"], width)
         series = history.gather_every(width)
         self._pools = [_Shared(pool, series, width) for pool in plan.lags.pools]
@@ -173,13 +221,17 @@ class Tail:
         """Add one prediction per series and return the next features."""
         engine = _library("polars")
         row = rows["prediction"].to_numpy()[None]
-        self._tail = np.concatenate([self._tail[1:], row])
-        local = self._plan.lags.local
+        lags = self._plan.lags
+        local = lags.local
+        if lags.width is not None:
+            # Polars also starts again at the first retained step.
+            self._tail = self._tail[1:]
+            self._running = {}
+        self._tail = np.concatenate([self._tail, row])
         # Extreme predictions are reported below, not as a warning.
         with np.errstate(over="ignore", invalid="ignore"):
-            values = dict(
-                zip(local.names, _features(local, self._tail), strict=True)
-            )
+            features = _features(local, self._tail, self._running)
+            values = dict(zip(local.names, features, strict=True))
             for pool in self._pools:
                 values |= pool.features(self._tail, step)
         if not all(np.isfinite(column).all() for column in values.values()):
@@ -190,42 +242,74 @@ class Tail:
         )
 
 
-def _pays_off(lags: polars_group.Features, series: int) -> bool:
-    """Compare the rows to read in turn with a new pass over the panel.
+def _continues(lags: polars_lags.Lags) -> bool:
+    """Reject custom windows and quantiles of all rows."""
+    return not lags.custom and not any(
+        window.width is None and window.statistic.startswith("q")
+        for window, _, _ in lags.requests()
+    )
+
+
+def _supports(plan: polars_state.Plan) -> bool:
+    """Accept later steps that need only the targets of each series."""
+    lags = plan.lags
+    if plan.strategy != "recursive" or plan.horizon == 1:
+        return False
+    if lags.partitions or (lags.pools and lags.width is None):
+        return False
+    parts = [lags.local, *(pool.shared for pool in lags.pools)]
+    grouped = all(pool.time_agg is not None for pool in lags.pools)
+    return grouped and all(map(_continues, parts))
+
+
+def _reach(lags: polars_lags.Lags) -> int:
+    """Count the latest steps that complete windows and prefixes need."""
+    spans = [1, *lags.points]
+    for window, _, age in lags.requests():
+        rows = window.width or window.minimum
+        spans.append(age + (rows - 1) * window.period)
+    return max(spans)
+
+
+def _pays_off(plan: polars_state.Plan, series: int, size: int) -> bool:
+    """Compare the rows to read in turn with new passes over the panel.
 
     A pass over the panel takes about as long as reading 1000 rows of the
     matrix and one more for every ten rows of the panel. The matrix is
     therefore slower for long windows on a few series.
     """
-    rows = 0
-    for part in (lags.local, *(pool.shared for pool in lags.pools)):
-        for window, _, _ in part.requests():
-            if window.statistic in ("mean", "sum"):
-                rows += lags.width // window.period
+    first = again = 0
+    for lags in (plan.lags.local, *(pool.shared for pool in plan.lags.pools)):
+        for window, _, _ in lags.requests():
+            if window.width is None or window.statistic in ("mean", "sum"):
+                first += size // window.period
             elif window.statistic == "std":
-                rows += window.width
-    return rows <= 1000 + series * lags.width // 10
+                again += window.width
+    leads = plan.horizon - 1
+    if plan.lags.width is not None:
+        # Every lead starts from the first retained row.
+        first *= leads
+    return first + again * leads <= leads * (1000 + series * size // 10)
 
 
 def start(
     plan: polars_state.Plan, history: pl.DataFrame, origin: int
 ) -> Tail | None:
-    """Return a matrix of recent targets if every feature can use one."""
-    lags = plan.lags
-    if lags.partitions or any(pool.time_agg is None for pool in lags.pools):
+    """Return a matrix of targets if every recursive feature can use one."""
+    if not _supports(plan):
         return None
-    if not all(map(_supports, (lags.local, *(p.shared for p in lags.pools)))):
+    width = plan.lags.width
+    if width is not None:
+        engine = _library("polars")
+        history = history.filter(engine.col("step") >= origin - width)
+    size = polars_grid.common_length(history["unique_id"])
+    if size is None or size < (width or _reach(plan.lags.local)):
         return None
-    engine = _library("polars")
-    recent = history.filter(engine.col("step") >= origin - lags.width)
-    if (
-        polars_grid.common_length(recent["unique_id"]) != lags.width
-        or recent["release"].max() > origin
-        or recent["y"].null_count()
-        or not _pays_off(lags, recent.height // lags.width)
-    ):
+    if not _pays_off(plan, history.height // size, size):
         return None
-    return Tail(plan, recent, lags.width)
+    if history["release"].max() > origin or history["y"].null_count():
+        return None
+    return Tail(plan, history, size)
 
 
 def feedback(

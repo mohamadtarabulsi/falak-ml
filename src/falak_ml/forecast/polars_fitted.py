@@ -224,10 +224,7 @@ class PolarsFitted:
                     )
                 )
                 if strategy == "recursive" and lead < plan.horizon:
-                    if after_predict is not None:
-                        rows = rows.with_columns(
-                            prediction=engine.Series(feedback)
-                        )
+                    rows = rows.with_columns(prediction=engine.Series(feedback))
                     origin = state.origin
                     if tail is not None:
                         features = tail.advance(rows, origin + lead)

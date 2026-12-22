@@ -28,6 +28,27 @@ _SHARED = {
     "group_lag_transforms": {1: [lt.RollingMean(5), lt.RollingStd(5)]},
     "groupby": ("store", "kind"),
 }
+_PREFIXES = {
+    "expanding": {
+        "expanding": True,
+        "statistics": ("mean", "std", "sum", "min", "max"),
+        "offset": 3,
+    },
+    "exponential": {"ewm": 0.3, "past": ("size",)},
+    "expanding and rolling": {
+        "lag_transforms": {
+            1: [lt.ExpandingStd(), lt.ExponentiallyWeightedMean(0.6), *_LOCAL],
+            4: [lt.ExpandingMean(), lt.RollingQuantile(0.2, 6)],
+        }
+    },
+    "expanding by season": {
+        "lag_transforms": {
+            2: [lt.SeasonalExpandingMean(7), lt.SeasonalExpandingStd(3)]
+        },
+        "differences": (1,),
+        "scale": "standard",
+    },
+}
 _OPTIONS = {
     "one lag": {"lags": (1,)},
     "windows": {
@@ -37,6 +58,16 @@ _OPTIONS = {
         "offset": 2,
     },
     "transforms": {"lag_transforms": {1: _LOCAL, 3: [lt.RollingMax(4)]}},
+    "quantiles": {"rolling": (4, 7), "quantiles": (0.1, 0.5, 0.93)},
+    "relaxed windows": {
+        "lag_transforms": {
+            1: [
+                lt.RollingMean(8, min_samples=1),
+                lt.RollingStd(5, min_samples=2),
+                lt.SeasonalRollingQuantile(0.7, 7, 3, min_samples=2),
+            ]
+        }
+    },
     "fields": {"past": ("size",), "static": ("area",), "rolling": (4,)},
     "scaled": {"rolling": (4,), "differences": (1, 7), "scale": "robust"},
     "stores": _SHARED,
@@ -46,13 +77,13 @@ _OPTIONS = {
 }
 
 
-def _panel(series=5, days=60):
+def _panel(series=5, days=60, *, even=False):
     """Build unequal starts, uneven groups and IDs in reverse order."""
     rng = np.random.default_rng(5)
     rows = [
         (f"s{series - key}", day, f"{key % 2}", key // 3, 3.0 * key)
         for key in range(series)
-        for day in range(key, days)
+        for day in range(0 if even else key, days)
     ]
     frame = pl.DataFrame(
         rows, schema=["unique_id", "ds", "store", "kind", "area"], orient="row"
@@ -66,9 +97,8 @@ def _panel(series=5, days=60):
 def _fit(data, models=None, **options):
     """Fit one recursive ridge regression on integer dates."""
     models = models or {"ridge": linear_model.Ridge()}
-    return fit_polars(
-        data, models, horizon=5, freq=1, strategy="recursive", **options
-    )
+    options = {"strategy": "recursive"} | options
+    return fit_polars(data, models, horizon=5, freq=1, **options)
 
 
 def _assert_same(actual, expected):
@@ -96,6 +126,15 @@ def test_same_bits_as_the_whole_panel(monkeypatch, options):
     model = _fit(_panel(), **options)
     expected = _without_tail(monkeypatch, lambda: model.predict(horizon=12))
     # The recent targets must suffice without another pass over the panel.
+    monkeypatch.setattr(polars_state.Plan, "features", None)
+    _assert_same(model.predict(horizon=12), expected)
+
+
+@pytest.mark.parametrize("options", _PREFIXES.values(), ids=_PREFIXES)
+def test_whole_histories_keep_every_bit(monkeypatch, options):
+    """Continue the statistics of all rows instead of reading them again."""
+    model = _fit(_panel(12, even=True), **options)
+    expected = _without_tail(monkeypatch, lambda: model.predict(horizon=12))
     monkeypatch.setattr(polars_state.Plan, "features", None)
     _assert_same(model.predict(horizon=12), expected)
 
@@ -188,41 +227,59 @@ def test_extreme_predictions_are_an_error(statistic):
         )
 
 
+def _tail(frame, **options):
+    """Fit, forecast and return the matrix of targets, if there is one."""
+    model = _fit(frame, **options)
+    assert model.predict().height == 5 * frame["unique_id"].n_unique()
+    # pylint: disable-next=protected-access
+    plan, state = model._plan, model._state
+    return _polars_tail.start(plan, state.history, state.origin)
+
+
 def test_other_features_use_the_panel():
-    """Prefix windows, late labels and pools of raw rows need the panel."""
-    data = _panel()
+    """Late labels, raw pools and quantiles of all rows need the panel."""
+    data = _panel(12, even=True)
     late = data.with_columns(available_at=pl.col("ds") + 1)
-    cases = [
-        (data, {"expanding": True}),
-        (data, {"ewm": 0.3}),
-        (data, {"rolling": (4,), "quantiles": (0.5,)}),
-        (data, {"lag_transforms": {1: [lt.RollingMean(4, min_samples=2)]}}),
-        (data, _SHARED | {"time_agg": None}),
-        (late, {"lags": (6, 7)}),
-    ]
-    for frame, options in cases:
-        model = _fit(frame, **options)
-        # pylint: disable-next=protected-access
-        plan, state = model._plan, model._state
-        assert _polars_tail.start(plan, state.history, state.origin) is None
-        assert model.predict().height == 25
+    assert _tail(data, lags=(6, 7)) is not None
+    assert _tail(late, lags=(6, 7)) is None
+    assert _tail(data, **_SHARED, time_agg=None) is None
+    assert _tail(data, **_SHARED, expanding=True) is None
+    assert _tail(data, expanding=True, quantiles=(0.5,)) is None
+    assert _tail(data, strategy="direct", lags=(6, 7)) is None
+
+
+def test_whole_histories_need_equal_series():
+    """Unequal starts read the panel again."""
+    data = _panel(12, even=True)
+    assert _tail(data, expanding=True) is not None
+    assert _tail(_panel(12), expanding=True) is None
+    # The second lead reads the statistics of the first two targets.
+    model = _fit(data, lags=(1,), expanding=True, offset=5)
+    # pylint: disable-next=protected-access
+    plan, history = model._plan, model._state.history
+    for days, enough in ((4, False), (5, True)):
+        short = history.filter(pl.col("ds") >= 60 - days)
+        tail = _polars_tail.start(plan, short, 60)
+        assert (tail is not None) is enough
 
 
 @pytest.mark.parametrize(
-    "series, options, quick",
+    "series, days, options, quick",
     [
-        (1, {"rolling": (1200,)}, False),
-        (1, {"rolling": (1200,), "statistics": ("max",)}, True),
-        (1, {"seasonal": ((7, 180),)}, True),
-        (20, {"rolling": (1200,)}, True),
+        (1, 1300, {"rolling": (1200,), "statistics": ("mean",)}, False),
+        (1, 1300, {"rolling": (1200,), "statistics": ("std",)}, False),
+        (1, 1300, {"rolling": (1200,), "statistics": ("max",)}, True),
+        (1, 1300, {"seasonal": ((7, 180),)}, True),
+        (20, 1300, {"rolling": (1200,)}, True),
+        (1, 3000, {"ewm": 0.3}, True),
+        (1, 12000, {"ewm": 0.3}, False),
     ],
 )
-def test_long_windows_on_a_few_series_use_the_panel(series, options, quick):
+def test_long_windows_on_a_few_series_use_the_panel(
+    series, days, options, quick
+):
     """Reading rows in turn is slower there than one pass over the panel."""
-    model = _fit(_panel(series, 1300), **options)
-    # pylint: disable-next=protected-access
-    plan, state = model._plan, model._state
-    tail = _polars_tail.start(plan, state.history, state.origin)
+    tail = _tail(_panel(series, days, even=True), **options)
     assert (tail is not None) is quick
 
 

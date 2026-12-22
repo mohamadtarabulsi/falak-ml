@@ -53,12 +53,19 @@ Use distinct field names, for example
 Supply past and static values on all historical rows.
 
 Recursive prediction keeps the latest targets of each series and computes
-one new row of features per lead. This holds for lags and for full rolling
-or seasonal windows of the mean, standard deviation, sum, minimum or maximum,
-also for groups with a `time_agg`. Expanding, exponential, quantile, partial,
-partitioned and custom windows read the retained panel again at every lead,
-which takes longer on a panel with many series. So do windows over about a
-thousand dates or more on a few series, where the panel is faster.
+one new row of features per lead. This holds for lags, rolling and seasonal
+windows, also for groups with a `time_agg`. Expanding and exponential windows
+continue from the previous lead if all series start on the same date. The
+following cases read the retained panel again at every lead, which takes
+longer on a panel with many series:
+
+- expanding or exponential windows with unequal starts or together with
+  groups
+- windows over about a thousand dates or more on a few series, where the
+  panel is faster
+- expanding quantiles, custom windows and windows with `partition_by`
+- groups with `time_agg=None`
+- a target that was published after the first forecast was issued
 
 ## Try a second promotion plan without refitting
 
