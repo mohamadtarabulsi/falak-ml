@@ -13,6 +13,7 @@ from sklearn.utils.validation import has_fit_parameter
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _example_share
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _processors
 from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import training_budget
 from falak_ml.forecast._regression_features import Array as _Array
@@ -204,12 +205,16 @@ def learn(
     if options:
         fit = functools.partial(fit, **options)
     if weights is None:
-        errors.call("fit", fit, design, targets)
+        with _processors.training(learner, design.size):
+            errors.call("fit", fit, design, targets)
         return learner
     # Use explicit pipeline step names regardless of global routing.
     params = _fit_weights(learner, weights)
     constants = _constant_inputs(learner, design, weights)
-    with config_context(enable_metadata_routing=False):
+    with (
+        config_context(enable_metadata_routing=False),
+        _processors.training(learner, design.size),
+    ):
         errors.call("fit", fit, design, targets, **params)
     if constants is not None:
         fixed, centers = constants

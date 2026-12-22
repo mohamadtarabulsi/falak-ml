@@ -16,12 +16,14 @@ from falak_ml import survival
 from falak_ml import tables
 from falak_ml.effects import _uplift_learners
 from falak_ml.forecast import _forest_steps
+from falak_ml.forecast import _pooled
 from falak_ml.forecast import _pooled_quantiles
 from falak_ml.forecast import _processors
 from falak_ml.forecast import _target_change
 from falak_ml.recommend import _chances
 
 _USED = []
+_TAUGHT = []
 
 
 def _threads() -> int:
@@ -35,6 +37,7 @@ class _Trained:
 
     # pylint: disable-next=invalid-name
     def fit(self, X, y, sample_weight=None):
+        _TAUGHT.append(_threads())
         with threadpoolctl.threadpool_limits(1, "openmp"):
             return super().fit(X, y, sample_weight)
 
@@ -71,6 +74,7 @@ class _Ridge(linear_model.Ridge):
 def _several():
     """Offers three threads and expects to find them again."""
     _USED.clear()
+    _TAUGHT.clear()
     with threadpoolctl.threadpool_limits(3, "openmp"):
         yield
         assert _threads() == 3
@@ -125,6 +129,17 @@ def test_a_forecast_uses_one_thread_per_step(run):
     assert _USED == [1, 1]
 
 
+@pytest.mark.parametrize("weights", [None, np.ones(30)])
+def test_only_tiny_tables_are_learned_on_one_thread(monkeypatch, weights):
+    rows = np.arange(60.0).reshape(-1, 2)
+    batch = _pooled.Batch(rows, rows[:, 0], [], weights)
+    monkeypatch.setattr(_processors, "_TINY", rows.size)
+    batch.fit(_Trees(max_iter=3))
+    monkeypatch.setattr(_processors, "_TINY", rows.size - 1)
+    batch.fit(_Trees(max_iter=3))
+    assert _TAUGHT == [1, 3]
+
+
 def test_other_models_keep_their_threads():
     _regression(_Ridge())
     assert _USED == [3, 3]
@@ -167,7 +182,7 @@ def test_a_classifier_of_directions_uses_one_thread():
         horizon=2,
         estimator=_Classes(max_iter=3, min_samples_leaf=5),
     ).predict_proba()
-    assert set(_USED) == {1}
+    assert set(_USED) == set(_TAUGHT) == {1}
 
 
 def test_stacked_quantiles_use_one_thread(monkeypatch):

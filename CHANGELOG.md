@@ -155,6 +155,8 @@
 - Forecasts with scikit-learn's boosted trees no longer wait for other programs
   on a busy computer. On four processors with 30 programs waiting, one took 116
   s before and 0.09 s now, with the same numbers.
+- Tables of up to 20,000 values are trained on one thread with scikit-learn
+  versions before 1.10 too, which saves minutes on a busy computer.
 
 ## 0.7.0
 

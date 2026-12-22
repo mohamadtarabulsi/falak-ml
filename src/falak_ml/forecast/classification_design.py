@@ -162,7 +162,8 @@ class _Design:
             options["sample_weight"] = self.weights[train]
         matrix = encoder.matrix(self.train[train], model)
         options.update(cv.categorical_options(model, matrix))
-        model.fit(matrix, labels, **options)
+        with _processors.training(model, matrix.size):
+            model.fit(matrix, labels, **options)
         codes = np.asarray(getattr(model, "classes_", None))
         if (
             codes.dtype.kind not in "iu"
