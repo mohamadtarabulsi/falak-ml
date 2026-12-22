@@ -48,10 +48,10 @@ starts from the same seed, so those draws cannot estimate cross-series
 dependence. More samples reduce simulation noise. Check coverage on held-out
 windows before relying on the intervals.
 
-Reporting delays count toward the 64 steps in a patch. Each additional patch
-recomputes attention over the extended history. To limit memory use, set
-`max_history` in `run`. Both factories default to CPU and accept
-`device="cuda"`.
+Reporting delays count toward the 64 steps in a patch. For each further
+patch the network reads the predicted one and keeps what it knows about the
+earlier ones. The forecast is the same as if it read the whole history
+again. Both factories default to CPU and accept `device="cuda"`.
 
 ## Checkpoint and verification
 

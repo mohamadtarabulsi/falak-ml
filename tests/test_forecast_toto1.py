@@ -186,6 +186,40 @@ def test_a_batch_equals_separate_series(checkpoint, samples) -> None:
         assert predict.call_count == 4
 
 
+@pytest.mark.parametrize("joint", [False, True])
+@pytest.mark.parametrize("samples", [None, 19])
+def test_long_forecasts_read_each_patch_once(
+    checkpoint, joint, samples
+) -> None:
+    """Keeping earlier patches changes the work but not the forecast."""
+    history, _ = _panel()
+    dates = pd.date_range("2025-01-14", periods=18)
+    future = pd.DataFrame(
+        {"unique_id": np.repeat(["a", "b"], 18), "ds": np.tile(dates, 2)}
+    )
+    if samples is None:
+        model = toto1.toto1_model(checkpoint, joint=joint)
+    else:
+        model = toto1.toto1_quantiles(
+            checkpoint, joint=joint, num_samples=samples
+        )
+    memory, network = _toto1_network.Memory, _toto1_network.Network
+    with mock.patch.object(
+        memory, "extend", autospec=True, side_effect=memory.extend
+    ) as extend:
+        result = model(history, future, freq="D")
+    sizes = [call.args[3].size(2) for call in extend.call_args_list]
+    assert sizes[0] == 4 and set(sizes[1:]) == {1}
+    whole = network.predict
+
+    def forget(self, values, prefix, _):
+        return whole(self, values, prefix)
+
+    with mock.patch.object(network, "predict", forget):
+        expected = model(history, future, freq="D")
+    pd.testing.assert_frame_equal(result, expected, rtol=1e-6)
+
+
 def test_different_first_dates(checkpoint: pathlib.Path) -> None:
     """A predictor accepts them. Joint attention needs one calendar."""
     history, future = _staggered(18)

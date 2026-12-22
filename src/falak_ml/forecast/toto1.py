@@ -79,6 +79,7 @@ def _extended(
     history: Any,
     horizon: int,
     distribution: _toto1_network.Mixture,
+    memory: _toto1_network.Memory,
     draw: abc.Callable[[_toto1_network.Mixture], Any],
 ) -> np.ndarray:
     """Feeds predicted patches back as history until the horizon is covered."""
@@ -88,7 +89,7 @@ def _extended(
         values = model.torch.cat((values, draw(distribution)), dim=-1)
         if values.size(-1) >= prefix + horizon:
             return values[..., prefix : prefix + horizon].cpu().numpy()
-        distribution = model.predict(values, prefix)
+        distribution = model.predict(values, prefix, memory)
 
 
 def _paths(
@@ -103,10 +104,16 @@ def _paths(
     Each entry of the batch draws from its own generator, so its numbers
     don't depend on the other entries.
     """
-    initial = model.predict(history, history.size(-1))
+    memory = _toto1_network.Memory()
+    initial = model.predict(history, history.size(-1), memory)
     if not samples:
         means = _extended(
-            model, history, horizon, initial, _toto1_network.Mixture.mean
+            model,
+            history,
+            horizon,
+            initial,
+            memory,
+            _toto1_network.Mixture.mean,
         )
         return means.reshape(1, -1, horizon)
     entries = []
@@ -120,7 +127,8 @@ def _paths(
                 _toto1_network.Mixture.sample, rng=rng, count=count
             )
             row = history[index].expand(count, -1, -1)
-            paths.append(_extended(model, row, horizon, first, draw))
+            past = memory.entry(index, history.size(1))
+            paths.append(_extended(model, row, horizon, first, past, draw))
         entries.append(np.concatenate(paths))
     return np.concatenate(entries, axis=1)
 
