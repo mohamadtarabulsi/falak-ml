@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
-from falak_ml.forecast._component_math import _release_grid
+from falak_ml.forecast._component_math import _inferred, _release_grid
 from falak_ml.forecast._validation import positive
 
 _LOOKUP = {
@@ -239,8 +239,8 @@ class ResampleMixin:
         if method_kwargs is not None and not isinstance(method_kwargs, dict):
             raise ValueError("Expected a dictionary of method options")
         options = dict(method_kwargs or {})
-        if source_freq is None and self._available is None and len(self) >= 3:
-            source_freq = pd.infer_freq(self.dates)
+        if source_freq is None and self._available is None:
+            source_freq = _inferred(self.dates)
         releases = _release_grid([self], source_freq)
         if releases is None:
             raise ValueError("Supply source_freq or explicit available_at")

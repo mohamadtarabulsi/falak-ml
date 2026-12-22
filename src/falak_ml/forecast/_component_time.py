@@ -9,7 +9,7 @@ import pandas as pd
 
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _component_window
-from falak_ml.forecast._component_math import _release_grid
+from falak_ml.forecast._component_math import _inferred, _release_grid
 from falak_ml.forecast._validation import positive
 from falak_ml.forecast.panel import _calendar
 
@@ -72,7 +72,7 @@ class TimeMixin:
             raise ValueError("Expected integer periods")
         dates = self.dates
         if freq is None:
-            freq = pd.infer_freq(dates) if len(dates) >= 3 else None
+            freq = _inferred(dates)
             if freq is None:
                 raise ValueError("Supply freq for a complete regular calendar")
         source = _release_grid((self,), freq)

@@ -108,6 +108,36 @@ def test_explicit_release_defaults_respect_month_boundaries():
     )
 
 
+@pytest.mark.parametrize("freq", ["D", "B", "ME", "2ns"])
+def test_change_from_a_shifted_series_reads_the_frequency(freq):
+    """A shift sets releases, so the original side needs the default ones."""
+    dates = pd.date_range("2024-01-31", periods=9, freq=freq)
+    series = Components(np.arange(9.0) ** 2, dates=dates)
+    now, before = series.align(series.shift(3))
+    change = now - before
+    assert change.to_array().ravel().tolist() == [9, 15, 21, 27, 33, 39]
+    pd.testing.assert_frame_equal(
+        change.available_at,
+        component_math(now, "-", before, freq=freq).available_at,
+    )
+    ends = pd.date_range(dates[3], periods=7, freq=freq)[1:]
+    assert change.available_at["series"].tolist() == list(
+        ends - pd.Timedelta(1, unit="ns")
+    )
+
+
+def test_irregular_dates_need_explicit_releases():
+    """No default release exists where the calendar has a hole."""
+    tracked = Components([1, 2, 3], dates=_DATES[:3], available_at=_DATES[:3])
+    plain = Components([1, 2, 3], dates=_DATES[:3])
+    keep = [0, 1, 3]
+    late = Components([1, 2, 3], dates=_DATES[keep], available_at=_DATES[keep])
+    assert (plain - plain).available_at is None
+    assert (tracked - plain).available_at is not None
+    with pytest.raises(ValueError, match="Supply freq"):
+        _ = late - Components([1, 2, 3], dates=_DATES[keep])
+
+
 def test_sample_pairing_and_explicit_broadcast():
     """Discount all paths or divide paired paths without a cross product."""
     dates = _DATES[:2]

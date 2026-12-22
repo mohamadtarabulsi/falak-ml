@@ -70,24 +70,36 @@ def _match(left, right, broadcast):
     return right
 
 
+def _inferred(dates):
+    """Reads the frequency from three or more regular dates, or None."""
+    return pd.infer_freq(dates) if len(dates) >= 3 else None
+
+
+def _period_ends(item, freq):
+    """Dates every cell one nanosecond before the next period begins."""
+    calendar = _calendar(item.dates[0], len(item) + 1, freq)
+    if not calendar[:-1].equals(item.dates):
+        raise ValueError("Expected dates on a complete freq grid")
+    ends = calendar[1:] - pd.Timedelta(1, unit="ns")
+    return np.broadcast_to(ends.to_numpy()[:, None], item.shape[:2])
+
+
 def _release_grid(items, freq):
     """Take the latest release in each cell, resolving defaults explicitly."""
-    default = None
-    if freq is not None:
-        dates = items[0].dates
-        calendar = _calendar(dates[0], len(dates) + 1, freq)
-        if not calendar[:-1].equals(dates):
-            raise ValueError("Expected dates on a complete freq grid")
-        ends = calendar[1:] - pd.Timedelta(1, unit="ns")
-        default = np.broadcast_to(ends.to_numpy()[:, None], items[0].shape[:2])
     releases = [item.available_at for item in items]
-    if all(grid is None for grid in releases):
+    tracked = [grid.to_numpy() for grid in releases if grid is not None]
+    partial = 0 < len(tracked) < len(items)
+    if freq is None and partial:
+        freq = _inferred(items[0].dates)
+        if freq is None:
+            raise ValueError(
+                "Only one operand has release times. Supply freq to "
+                'component_math, such as freq="D", to date the other'
+            )
+    default = None if freq is None else _period_ends(items[0], freq)
+    if not tracked:
         return default
-    if default is None and any(grid is None for grid in releases):
-        raise ValueError("Supply freq to resolve missing release times")
-    return np.maximum.reduce(
-        [default if grid is None else grid.to_numpy() for grid in releases]
-    )
+    return np.maximum.reduce([*tracked, default] if partial else tracked)
 
 
 def _values(item):
@@ -114,7 +126,8 @@ def component_math(
         op: One of +, -, * or /.
         right: Second operand. Dates and static attributes must match.
         freq: Regular frequency to assign period-end releases to operands
-            without explicit release times. Required for mixed tracking.
+            without explicit release times. If only one operand tracks
+            releases, it is read from three or more regular dates.
         broadcast: Allow a single draw to repeat over a sample axis. Multiple
             draws always pair by position and must describe the same paths.
 
