@@ -209,7 +209,7 @@ def test_validate_arguments():
     """Reject ambiguous columns, changing static fields and short series."""
     with pytest.raises(ValueError, match="strategy"):
         fit_polars(_panel(), horizon=1, strategy="feedback")
-    with pytest.raises(ValueError, match="distinct"):
+    with pytest.raises(ValueError, match="weight column"):
         fit_polars(_panel(), horizon=1, known=("promo",), past=("promo",))
     with pytest.raises(ValueError, match="constant"):
         fit_polars(_panel(), horizon=1, static=("traffic",))

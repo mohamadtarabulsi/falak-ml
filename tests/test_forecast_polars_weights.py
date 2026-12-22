@@ -188,7 +188,7 @@ def test_no_weight_for_later_lead(strategy):
 @pytest.mark.parametrize("weight", ["y", "w", "lag1", "*", 2, ""])
 def test_conflicting_weights(weight):
     """Check reserved names, invalid types and overlaps with regressors."""
-    with pytest.raises(ValueError, match="distinct"):
+    with pytest.raises(ValueError, match="weight column"):
         fit_polars(
             _history(),
             horizon=1,

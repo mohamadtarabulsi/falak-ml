@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections import abc
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias
@@ -16,6 +17,32 @@ if TYPE_CHECKING:
 
 # These formats have no lazy reader and load completely.
 _WHOLE = (".json", ".tsv", ".gz", ".xlsx", ".xlsm")
+
+
+def _problem(name: object, reserved: abc.Set[str]) -> str:
+    """Says why a column can't be a feature, or nothing if it can."""
+    if not isinstance(name, str) or not name.strip():
+        return "It is not a column name"
+    if name in reserved:
+        return "Forecasts use that name, so give the feature another one"
+    if name.endswith("_at"):
+        return "Names in _at hold publication dates, so use another one"
+    if name == "*" or name.startswith("^") and name.endswith("$"):
+        return "It selects several columns, so name each one"
+    return ""
+
+
+def check_names(names: abc.Sequence[str], reserved: abc.Set[str]) -> None:
+    """Refuses a feature whose name is taken, unclear or listed twice."""
+    for name in names:
+        problem = _problem(name, reserved)
+        if not problem and names.count(name) > 1:
+            problem = "It is listed twice, so keep one role"
+        if problem:
+            raise ValueError(
+                f"{name!r} can't be a known, past, static, groupby or weight "
+                f"column. {problem}"
+            )
 
 
 def load(

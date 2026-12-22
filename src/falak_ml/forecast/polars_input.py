@@ -176,20 +176,7 @@ def columns(
     names = (*known, *past, *static, *groups)
     if sample_weight is not None:
         names += (sample_weight,)
-    if any(
-        not isinstance(key, str)
-        or not key.strip()
-        or key.endswith("_at")
-        or key in reserved
-        or key == "*"
-        or key.startswith("^")
-        and key.endswith("$")
-        for key in names
-    ) or len(set(names)) != len(names):
-        raise ValueError(
-            "Use distinct known, past, static, groupby and weight names "
-            "without reserved labels or column selectors"
-        )
+    polars_source.check_names(names, reserved)
     return Columns(tuple(known), tuple(past), tuple(static), groups)
 
 

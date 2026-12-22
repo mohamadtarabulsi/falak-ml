@@ -148,3 +148,21 @@ def test_a_plan_for_some_leads_names_its_column():
     )
     with pytest.raises(ValueError, match="values. No promo for"):
         model.predict(plan)
+
+
+@pytest.mark.parametrize(
+    "options, message",
+    [
+        ({"known": ("model",)}, "'model' can't be .* Forecasts use that"),
+        ({"known": ("opened_at",)}, "'opened_at' can't be .* publication"),
+        ({"known": ("*",)}, r"'\*' can't be .* name each one"),
+        ({"known": ("^pro.*$",)}, "can't be .* name each one"),
+        ({"known": (" ",)}, "' ' can't be .* not a column name"),
+        ({"known": (["promo"],)}, r"\['promo'\] can't be .* not a column"),
+        ({"known": ("promo", "format")}, "'format' .* It is listed twice"),
+        ({"sample_weight": "promo"}, "'promo' .* It is listed twice"),
+    ],
+)
+def test_refused_names_are_quoted(options, message):
+    with pytest.raises(ValueError, match=message):
+        forecast.fit_categorical_polars(_panel(), **{**_OPTIONS, **options})
