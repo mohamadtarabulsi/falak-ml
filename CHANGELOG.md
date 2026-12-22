@@ -76,10 +76,10 @@
   0.29. `mfles` has a new setting `level_after` and accepts
   `fourier_order=None`, and saved models keep their forecasts.
 - `auto_arima` and its quantile and sample versions now fit 18 common models to
-  the whole history and keep the one with the lowest AICc. The mean scaled error
-  on random M4 series falls from 1.12 to 0.95 for monthly and from 1.29 to 1.16
-  for quarterly data. Set `validation` to choose on reserved observations as
-  before; saved models keep their forecasts.
+  the whole history and keep the one with the lowest AICc. On 200 random M4
+  series the mean scaled error falls from 1.02 to 0.86 for monthly data and from
+  1.09 to 1.07 for quarterly data. Set `validation` to choose on reserved
+  observations as before; saved models keep their forecasts.
 - `forecast.transform` accepts `scale="mean_abs"`, which divides each series by
   its mean absolute value and keeps zero at zero. An unknown scale now lists the
   accepted names.
