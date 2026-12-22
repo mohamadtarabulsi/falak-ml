@@ -4,7 +4,6 @@
 from collections import abc
 import dataclasses
 import time
-import warnings
 
 import joblib
 import numpy as np
@@ -59,10 +58,7 @@ class Results:
 
 def _train(model, answers, train, targets, test):
     """Fits one model on one fold and predicts its held-out rows."""
-    with warnings.catch_warnings():
-        # Small folds use one quantile per row, which is fine.
-        warnings.filterwarnings("ignore", message="n_quantiles")
-        fitted = base.clone(model).fit(train, targets)
+    fitted = base.clone(model).fit(train, targets)
     return fitted, answers.predict(fitted, test)
 
 

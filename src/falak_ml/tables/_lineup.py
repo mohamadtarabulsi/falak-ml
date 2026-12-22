@@ -14,6 +14,7 @@ from sklearn import pipeline
 from sklearn import preprocessing
 
 from falak_ml.tables import _boosters
+from falak_ml.tables import _scaling
 from falak_ml.tables import table_models
 
 PRESETS = ("fast", "balanced", "best")
@@ -29,14 +30,12 @@ def _split_types(numbers, categories) -> compose.ColumnTransformer:
 
 
 def _dense() -> compose.ColumnTransformer:
-    """Fills gaps, tames extremes and gives every common category a column."""
+    """Fills gaps, scales numbers and gives every category a column."""
     numbers = pipeline.make_pipeline(
         impute.SimpleImputer(
             strategy="median", add_indicator=True, keep_empty_features=True
         ),
-        preprocessing.QuantileTransformer(
-            n_quantiles=200, output_distribution="normal", random_state=0
-        ),
+        _scaling.numbers(),
     )
     categories = preprocessing.OneHotEncoder(
         handle_unknown="ignore", min_frequency=5, sparse_output=False
