@@ -78,8 +78,11 @@ or refit the model once the column has changed.
 preserve the network, channel order and vocabulary. Call `fitted.predict`
 with at least `context` rows per series to reuse the weights with new
 observations. Every supplied observation must be available before the
-shared origin, which must also follow the training cutoff. For regular
-panels, see [mixed inputs at rolling origins](joint-neural.md#compare-mixed-inputs-at-rolling-origins).
+shared origin, which must also follow the training cutoff. If a training
+value comes out later than the end of the history, `fit` stops all series
+before that date.
+
+For regular panels, see [mixed inputs at rolling origins](joint-neural.md#compare-mixed-inputs-at-rolling-origins).
 Supply the fitted model's feature groups to `run`, `backtest`, `predict`
 or `probabilistic`.
 

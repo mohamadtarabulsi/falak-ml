@@ -13,6 +13,7 @@ import pandas as pd
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _neural_custom
 from falak_ml.forecast import _neural_categories as compact
+from falak_ml.forecast import _neural_history
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _sample_weights
@@ -167,13 +168,8 @@ def training(
     ends = base.groupby("unique_id")["ds"].agg(["min", "max"])
     if not (static or categorical or past) and ends.nunique().max() == 1:
         prepared = panel.prepare(source, freq=freq, known=known)
-        frame = prepared.frame
         origin = prepared.next_date
-        late = frame.loc[frame["available_at"] >= origin, "ds"]
-        if not late.empty:
-            frame = frame[frame["ds"] < late.min()]
-        if frame.empty:
-            raise ValueError("No common published history before origin")
+        frame = _neural_history.released(prepared.frame, origin)
         schema = _ragged.Schema(freq, known, (), (), ())
         signature = freq
     else:
@@ -181,6 +177,7 @@ def training(
             source, freq, known, static, categorical, past
         )
         origin = frame["origin"].max()
+        frame = _neural_history.released(frame, origin)
         if recipe.validation_windows and ends["max"].nunique() > 1:
             raise ValueError("Internal validation requires common end dates")
         schema = fitted_fields or schema
