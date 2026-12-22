@@ -32,6 +32,13 @@ def _too_large(path: pathlib.Path, holds: str) -> ValueError:
     )
 
 
+def _damaged(path: pathlib.Path) -> ValueError:
+    return ValueError(
+        f"{path.name} can't be opened. It is damaged or has a password. Ask "
+        "the user to save it again without one"
+    )
+
+
 def _unpacked(path: pathlib.Path) -> int:
     """Counts the bytes of a packed file, up to just over the limit."""
     count = 0
@@ -77,15 +84,24 @@ def _check_workbook(path: pathlib.Path) -> None:
                 )
 
 
-def _check_columnar(path: pathlib.Path) -> None:
-    """Counts the cells of a file that stores them in packed columns."""
+def _shape(path: pathlib.Path) -> tuple[int, int]:
+    """Counts rows and columns without unpacking them."""
     if path.suffix.lower() in _PARQUET:
         parquet = importlib.import_module("pyarrow.parquet")
         shape = parquet.ParquetFile(path).metadata
-        rows, columns = shape.num_rows, shape.num_columns
-    else:
-        reader = importlib.import_module("pyarrow.ipc").open_file(path)
-        rows, columns = reader.count_rows(), len(reader.schema)
+        return shape.num_rows, shape.num_columns
+    # The reader of Arrow files itself counts rows only since pyarrow 26.
+    read = importlib.import_module("pyarrow.dataset").dataset
+    table = read(path, format="ipc")
+    return table.count_rows(), len(table.schema)
+
+
+def _check_columnar(path: pathlib.Path) -> None:
+    """Counts the cells of a file that stores them in packed columns."""
+    try:
+        rows, columns = _shape(path)
+    except ValueError as error:
+        raise _damaged(path) from error
     if rows * columns > _MOST_CELLS:
         raise _too_large(path, f"{rows:,} rows with {columns:,} columns")
 
@@ -106,10 +122,7 @@ def check(path: pathlib.Path) -> None:
         elif ending in (*_PARQUET, *_ARROW):
             _check_columnar(path)
     except (zipfile.BadZipFile, zlib.error, EOFError) as error:
-        raise ValueError(
-            f"{path.name} can't be opened. It is damaged or has a password. "
-            "Ask the user to save it again without one"
-        ) from error
+        raise _damaged(path) from error
 
 
 @contextlib.contextmanager

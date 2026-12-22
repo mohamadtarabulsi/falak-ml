@@ -52,6 +52,16 @@ def test_too_many_cells_are_refused(ending, tmp_path, monkeypatch):
     assert _files.read(str(path)).shape == (500, 2)
 
 
+@pytest.mark.parametrize("ending", ["parquet", "feather"])
+def test_a_damaged_columnar_file_is_explained(ending, tmp_path):
+    pytest.importorskip("pyarrow")
+    path = tmp_path / f"a.{ending}"
+    getattr(pd.DataFrame({"x": np.zeros(600)}), f"to_{ending}")(path)
+    path.write_bytes(path.read_bytes()[:-20])
+    with pytest.raises(ValueError, match="damaged or has a password"):
+        _files.read(str(path))
+
+
 def test_one_entry_far_from_the_table_is_named(tmp_path):
     openpyxl = pytest.importorskip("openpyxl")
     book = openpyxl.Workbook()
