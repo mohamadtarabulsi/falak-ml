@@ -168,14 +168,15 @@ def test_joint_unequal_starts_mask_the_missing_steps(network, tmp_path) -> None:
 
 @pytest.mark.usefixtures("network")
 def test_backtest_with_unequal_starts(tmp_path) -> None:
-    """The public runner accepts the panel and still names short series."""
+    """The public runner accepts the panel and series below one patch."""
     history, _ = _staggered()
     models = {"toto": toto.toto_quantiles(tmp_path, quantiles=(0.5,))}
     rows = probabilistic(history, models, horizon=2, windows=2)
     assert rows.groupby("unique_id").size().tolist() == [4, 4]
     short = history.drop(index=range(34, 44))
-    with pytest.raises(ValueError, match="at least 4"):
-        probabilistic(short, models, horizon=2)
+    assert short["unique_id"].value_counts().tolist() == [21, 3]
+    rows = probabilistic(short, models, horizon=2, windows=1)
+    assert rows.groupby("unique_id").size().tolist() == [2, 2]
 
 
 @pytest.mark.usefixtures("network")
@@ -242,12 +243,10 @@ def test_pinned_download_and_reuse(tmp_path, revision) -> None:
 
 @pytest.mark.usefixtures("network")
 def test_input_and_device_errors(tmp_path) -> None:
-    """Rejects too little history, overflow and unavailable CUDA."""
+    """Rejects overflow and unavailable CUDA."""
     plan = panel.prepare(_rows())
     history, future = plan.window(pd.Timestamp("2025-01-10"), 3)
     forecast = toto.toto_model(tmp_path)
-    with pytest.raises(ValueError, match="at least 4"):
-        forecast(history.groupby("unique_id").tail(3), future, freq="D")
     with pytest.raises(ValueError, match="float32"):
         forecast(history.assign(y=1e60), future, freq="D")
     with mock.patch.object(_TORCH.cuda, "is_available", return_value=False):

@@ -171,9 +171,6 @@ def _forecast(
     count, width = panel.targets.shape
     patch = model.config.patch_size
     first = np.isnan(panel.targets).sum(axis=1)
-    # The provider marks the last context patch as fully observed.
-    if first.max() > width - patch:
-        raise ValueError(f"Toto needs at least {patch} released observations.")
     first = _toto_context.starts(first, width, patch)
     groups = _checkpoint_forecast.batches(first, count if joint else batch_size)
     results = []

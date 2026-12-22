@@ -15,10 +15,15 @@ python -m pip install -e '.[toto]'
 The default 4M model downloads about 17 MB on first use. The example compares
 both modes with repeating the previous week. Replace `sales` with your own
 CSV path or DataFrame containing `unique_id`, `ds` and `y`. Use a dense,
-regular grid with at least 32 released observations per series at every
-forecast origin. `toto_quantiles` with
-[`probabilistic`](probability.md) also accepts series that start on different
-dates. An independent forecast is the same as when each series is run alone.
+regular grid. `toto_quantiles` with [`probabilistic`](probability.md) also
+accepts series that start on different dates. An independent forecast is the
+same as when each series is run alone.
+
+A series can be as short as you like, but Toto reads its history in patches
+of 32 steps. With fewer values, compare it with repeating the last one. In
+tests on about 300 series each, Toto was better on hourly data from 12
+values on. On weekly data it was no better up to 31 values, and on daily
+data it was worse.
 
 ```python
 import numpy as np
@@ -130,5 +135,7 @@ and how to continue training.
   To use a trusted offline copy, pass its directory as a `pathlib.Path`.
   Each forecaster reuses its loaded model between calls.
 - Inference uses float32 on CPU by default. Choose `device="cuda"` for
-  compatible hardware. Falak left-pads the history with masked zeros to
-  a multiple of 32, and uses 768-step decoding blocks for long forecasts.
+  compatible hardware. Falak fills the first patch of 32 values with the first
+  value of the series. Toto ignores this padding, unless the series has fewer
+  than 32 values. Then it reads the repeated value as data. Long forecasts use
+  768-step decoding blocks.

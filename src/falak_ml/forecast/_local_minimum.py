@@ -63,6 +63,7 @@ _MINIMUM = {
     "fft": 2,
     "harmonic": 8,
     "holt": 2,
+    "hub": 1,
     "imapa": 1,
     "linear_trend": 2,
     "mean": 1,
@@ -158,9 +159,6 @@ def resolve(
         )
     if name == "pretrained":
         return Requirement(recipe.weights.shape[0])
-    if name == "hub":
-        # Toto reads the history in patches of 32 observations.
-        return Requirement(32 if recipe.name == "toto" else 1)
     if name == "demand":
         return Requirement(28, add_leads=True)
     if name in _count_recipes.NAMES or name == "direction":

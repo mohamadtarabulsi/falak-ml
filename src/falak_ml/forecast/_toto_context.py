@@ -44,7 +44,7 @@ def window(values: Array, first: Steps, begin: int) -> Window:
     Args:
         values: Numbers with series on the first and time on the last axis.
         first: Step at which each series starts. Steps before it repeat its
-            first value.
+            first value, because Toto 2 always reads the whole latest patch.
         begin: First step to take.
     """
     steps = np.arange(begin, values.shape[-1])

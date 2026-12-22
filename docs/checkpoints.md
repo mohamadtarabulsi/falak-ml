@@ -51,8 +51,7 @@ Each forecast date takes one call for all series, including series that
 start on different dates. The supported families are `chronos`,
 `patchtstfm`, `t0`, `tirex2`, `toto` and `toto1`. Each accepts the options of
 its factory in the [table below](#supported-families). Set `quantiles` to use
-the model in `auto_quantiles` or `Predictor.fit_quantiles`. Toto 2.0 needs at
-least 32 observations in every series.
+the model in `auto_quantiles` or `Predictor.fit_quantiles`.
 
 Recipes for the same model ID, commit and device share one copy of the
 weights in memory, such as a median and a quantile recipe.
