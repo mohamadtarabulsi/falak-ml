@@ -250,10 +250,12 @@ def test_best_presets(provider, monkeypatch, gpu, size):
     """The top setting reads a panel once and picks its own dates."""
     monkeypatch.setattr(_pretrained_presets, "_on_gpu", lambda: gpu)
     monkeypatch.setattr(_pretrained_presets, "available", lambda: True)
+    monkeypatch.setattr(hub.HubModel, "_names", ["cpu"])
     data = _rows(a=40, b=30)
     predictor = forecast.Predictor(2)
     lineup = predictor.candidates(data, preset="best")
     options = lineup["chronos"].descriptor()
+    assert options.get("devices", 1) == ("all" if gpu else 1)
     assert options["checkpoint"] == f"amazon/chronos-3-{size}"
     assert options["cross_learning"] is True and options["fast"] is True
     quality = predictor.candidates(data, preset="best_quality")

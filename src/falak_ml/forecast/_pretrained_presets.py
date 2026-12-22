@@ -44,7 +44,10 @@ def model(preset: str, series: int, **options) -> hub.HubModel:
 
     Panels are read in one pass. That beat reading each series alone on
     public data, and averaging both readings doubled the work for no gain.
+    A computer with NVIDIA GPUs splits the series over all of them.
     """
+    if available() and _on_gpu():
+        options = {"devices": "all"} | options
     return hub.hub_model(
         NAME,
         _checkpoint(preset),

@@ -15,6 +15,8 @@ from falak_ml.forecast import _regression_features
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _validation
 
+_ROW_ATTRIBUTES = ("forecast_releases", "forecast_known_at", "forecast_filled")
+
 
 def source(
     checkpoint: str | pathlib.Path,
@@ -71,27 +73,50 @@ def by_length(
     lengths = history["unique_id"].value_counts()
     if lengths.nunique() < 2:
         return model(history, future, freq=freq)
-    results, positions = [], []
-    grids = future.groupby(future["unique_id"].map(lengths)).indices
-    for length, rows in history.groupby(
-        history["unique_id"].map(lengths)
+    shares = split(history, future, lengths)
+    results = [model(past, grid, freq=freq) for past, grid, _ in shares]
+    return joined(results, [rows for *_, rows in shares], future)
+
+
+def split(
+    history: pd.DataFrame, future: pd.DataFrame, labels: pd.Series
+) -> list[tuple[pd.DataFrame, pd.DataFrame, np.ndarray]]:
+    """Divides two panels by a label per series, given by unique_id.
+
+    Returns:
+        For each label the history, the requested rows and the positions of
+        these rows in future.
+    """
+    parts = []
+    grids = future.groupby(future["unique_id"].map(labels)).indices
+    for label, rows in history.groupby(
+        history["unique_id"].map(labels)
     ).indices.items():
         past = history.iloc[rows].reset_index(drop=True)
         past.attrs = {
-            key: _shared.Shared(history.attrs[key][row] for row in rows)
-            for key in ("forecast_releases", "forecast_known_at")
+            key: _shared.take(history.attrs[key], rows)
+            for key in _ROW_ATTRIBUTES
             if key in history.attrs
         }
-        grid = future.iloc[grids[length]]
-        result = model(past, grid, freq=freq)
-        levels = len(result) // len(grid)
-        results.append(result)
-        positions.append(np.repeat(grids[length], levels))
-    order = np.argsort(np.concatenate(positions), kind="stable")
-    joined = pd.concat(results, ignore_index=True).iloc[order]
-    if "quantile" in joined:
-        return joined.reset_index(drop=True)
-    return joined.set_axis(future.index)
+        parts.append((past, future.iloc[grids[label]], grids[label]))
+    return parts
+
+
+def joined(
+    results: list[pd.DataFrame],
+    positions: list[np.ndarray],
+    future: pd.DataFrame,
+) -> pd.DataFrame:
+    """Puts the forecasts of all shares into the order of future."""
+    places = [
+        np.repeat(rows, len(result) // len(rows))
+        for result, rows in zip(results, positions, strict=True)
+    ]
+    order = np.argsort(np.concatenate(places), kind="stable")
+    result = pd.concat(results, ignore_index=True).iloc[order]
+    if "quantile" in result:
+        return result.reset_index(drop=True)
+    return result.set_axis(future.index)
 
 
 def predictors(
