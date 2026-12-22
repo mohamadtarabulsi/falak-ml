@@ -1,0 +1,186 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Column-preserving transforms for local and pooled panel preprocessing."""
+
+from collections import abc
+import dataclasses
+import numbers
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from scipy import special
+from sklearn import base
+from sklearn import preprocessing
+
+from falak_ml import _arrays
+from falak_ml.forecast import _target_power
+from falak_ml.forecast.panel import _RESERVED, _numbers, _series_ids
+
+
+class _BoxCox:
+    """Fits an independent power to each column, with optional fixed power."""
+
+    def __init__(self, power: float | None):
+        self.power = power
+        self.states = []
+
+    def fit(self, values: np.ndarray) -> None:
+        """Estimates powers and measurement units on training data."""
+        if self.power is None:
+            self.states = [
+                _target_power.box_cox(column)[1] for column in values.T
+            ]
+        else:
+            state = _target_power.Power(float(self.power), 1.0)
+            self.states = [state] * values.shape[1]
+
+    def transform(self, values: np.ndarray) -> np.ndarray:
+        """Converts positive measurements to the fitted scale."""
+        if (values <= 0).any():
+            raise ValueError("Box-Cox requires positive values")
+        return np.column_stack(
+            [
+                special.boxcox(column / state.unit, state.exponent)
+                for column, state in zip(values.T, self.states, strict=True)
+            ]
+        )
+
+    def inverse_transform(self, values: np.ndarray) -> np.ndarray:
+        """Restores each column on its original scale."""
+        return np.column_stack(
+            [
+                state.restore(column)
+                for column, state in zip(values.T, self.states, strict=True)
+            ]
+        )
+
+
+_BUILTINS = {
+    "standard": preprocessing.StandardScaler,
+    "robust": preprocessing.RobustScaler,
+    "minmax": preprocessing.MinMaxScaler,
+    "boxcox": _BoxCox,
+}
+
+
+@dataclasses.dataclass(frozen=True)
+class PanelStep:
+    """One transformation in a PanelPipeline.
+
+    Attributes:
+        transformer: 'standard', 'robust', 'minmax', 'boxcox' or a cloneable
+            scikit-learn transformer that preserves rows and column count.
+            A target transform must expose inverse_transform.
+        columns: Either ('y',) or distinct numeric covariates to fit jointly.
+        global_fit: Use one shared transformer instead of one per series.
+        power: Fixed Box-Cox exponent, or None to estimate it from history.
+    """
+
+    transformer: Any
+    _: dataclasses.KW_ONLY
+    columns: tuple[str, ...] = ("y",)
+    global_fit: bool = False
+    power: float | None = None
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.columns, str)
+            or not isinstance(self.columns, abc.Sequence)
+            or not self.columns
+            or any(
+                not isinstance(name, str)
+                or not name.strip()
+                or (name in _RESERVED and name != "y")
+                or name.endswith("_at")
+                for name in self.columns
+            )
+            or len(set(self.columns)) != len(self.columns)
+        ):
+            raise ValueError("Expected distinct target or covariate columns")
+        object.__setattr__(self, "columns", tuple(self.columns))
+        if "y" in self.columns and len(self.columns) != 1:
+            raise ValueError("Use separate steps for y and covariates")
+        if not isinstance(self.global_fit, bool):
+            raise ValueError("global_fit must be a boolean")
+        template = self.transformer
+        if isinstance(template, str):
+            if template not in _BUILTINS:
+                raise ValueError(f"Unknown panel transform {template!r}")
+        else:
+            methods = ["fit", "transform"]
+            if "y" in self.columns:
+                methods.append("inverse_transform")
+            if not all(
+                callable(getattr(template, key, None)) for key in methods
+            ):
+                raise ValueError(f"Expected a transformer with {methods}")
+        if self.power is not None and (
+            not isinstance(template, str)
+            or template != "boxcox"
+            or isinstance(self.power, bool)
+            or not isinstance(self.power, numbers.Real)
+            or not np.isfinite(float(self.power))
+        ):
+            raise ValueError("power requires a finite Box-Cox exponent")
+
+    def build(self) -> Any:
+        """Constructs an independent, unfitted transformer."""
+        if not isinstance(self.transformer, str):
+            return base.clone(self.transformer)
+        if self.transformer == "boxcox":
+            return _BoxCox(self.power)
+        return _BUILTINS[self.transformer]()
+
+
+def _groups(frame: pd.DataFrame, shared: bool) -> dict:
+    ids = _series_ids(frame)
+    if shared or isinstance(ids, str):
+        return {None if shared else ids: slice(None)}
+    return ids.groupby(ids, sort=False).indices
+
+
+@dataclasses.dataclass
+class Stage:
+    """Owns the independent fitted states for one pipeline step."""
+
+    step: PanelStep
+    models: dict[str | None, Any] = dataclasses.field(default_factory=dict)
+
+    def apply(
+        self,
+        frame: pd.DataFrame,
+        *,
+        fit: bool = False,
+        inverse: bool = False,
+        prediction: str | None = None,
+    ) -> None:
+        """Applies a step in place on a private frame, by row position."""
+        columns = self.step.columns if prediction is None else (prediction,)
+        if missing := set(columns).difference(frame.columns):
+            raise ValueError(f"Missing transform columns {sorted(missing)}")
+        values = np.column_stack(
+            [_numbers(frame[name]).to_numpy() for name in columns]
+        )
+        if not np.isfinite(values).all():
+            raise ValueError("Expected complete numeric transform inputs")
+        result = np.empty_like(values)
+        method = "inverse_transform" if inverse else "transform"
+        for key, indices in _groups(frame, self.step.global_fit).items():
+            block = values[indices]
+            try:
+                with np.errstate(invalid="raise", over="raise", divide="raise"):
+                    if fit:
+                        self.models[key] = self.step.build()
+                        self.models[key].fit(block.copy())
+                    if key not in self.models:
+                        raise ValueError(f"No local fit for unique_id {key!r}")
+                    transform = getattr(self.models[key], method, None)
+                    if not callable(transform):
+                        raise ValueError(f"No {method} for {columns}")
+                    result[indices] = _arrays.numeric(
+                        transform(block.copy()), block.shape, "transform output"
+                    )
+            except FloatingPointError as error:
+                raise ValueError("Nonfinite panel transformation") from error
+        for name, column in zip(columns, result.T, strict=True):
+            frame[name] = column

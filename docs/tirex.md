@@ -1,0 +1,76 @@
+# Run TiRex on an aligned panel
+
+[TiRex 2](https://huggingface.co/NX-AI/TiRex-2) accepts multiple targets
+and covariates. Install the CPU or CUDA build of PyTorch for your machine
+and run `pip install ".[tirex2]"`. The first call downloads
+the [pinned configuration and safetensors](https://huggingface.co/NX-AI/TiRex-2/tree/352636173653592b6dceb3fbeee9224ca97952a9)
+and reuses the network across windows.
+
+## Compare stores with a scheduled promotion
+
+Use a daily CSV with `unique_id`, `ds`, `y` and numeric `promotion`. Include
+future promotion dates with blank targets. Only pass promotions already
+scheduled at the forecast origin.
+
+```python
+from falak_ml.forecast import run, seasonal, tirex2_model
+
+report = run(
+    "sales.csv",
+    {"last_week": seasonal(7), "tirex2": tirex2_model(joint=True)},
+    known=("promotion",),
+    horizon=7,
+    windows=4,
+    select=False,
+    ensemble=False,
+)
+print(report.leaderboard)
+```
+
+By default, each store has its own query. With `joint=True`, the network
+sees all stores and their known inputs together. This can help when
+different stores share demand patterns. It also increases memory use.
+The default device is CPU. Pass `device="cuda"` for CUDA or reduce
+`batch_size` to process fewer queries together.
+
+## Inspect model quantiles
+
+```python
+from falak_ml.forecast import prepare, tirex2_quantiles
+
+panel = prepare("sales.csv", known=("promotion",))
+history, future = panel.window(panel.next_date, horizon=7)
+predict = tirex2_quantiles(quantiles=(0.1, 0.5, 0.9), joint=True)
+rows = predict(history, future, freq=panel.freq)
+print(rows[rows.ds >= panel.next_date])
+```
+
+The provider's quantiles are direct model outputs. The point forecaster
+uses the median. With delayed observations, the prediction window also
+covers the gap before the origin. Retain those dates when passing known
+inputs. Both providers accept only levels available in the checkpoint.
+
+## Use the original TiRex
+
+Run `python -m pip install ".[tirex]"` and review the
+[original weights license](https://huggingface.co/NX-AI/TiRex/blob/43ebaaff068c1390785c387b3e5178df3f4c92ca/LICENSE).
+Use the following only if your use qualifies. This version forecasts
+each series separately and accepts no covariates.
+
+```python
+from falak_ml.forecast import run, tirex_model
+
+model = tirex_model(acknowledge_license=True)
+report = run("daily.csv", {"tirex": model}, horizon=7, windows=4)
+print(report.future)
+```
+
+For direct quantiles, call `tirex_quantiles(acknowledge_license=True)`.
+The loader checks the SHA-256 digest of
+[model.ckpt](https://huggingface.co/NX-AI/TiRex/tree/43ebaaff068c1390785c387b3e5178df3f4c92ca)
+before calling PyTorch's weights-only loader. To use a different trained
+checkpoint, supply a trusted directory as a `pathlib.Path` and its
+independently verified `sha256`. TiRex 2 accepts a directory containing
+`config.json` and `model.safetensors`. Neither provider needs remote
+Python code. See the authors' [TiRex](https://nx-ai.github.io/tirex/)
+and [TiRex 2](https://nx-ai.github.io/tirex-2/) guides for model details.

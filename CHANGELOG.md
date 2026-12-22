@@ -1,0 +1,304 @@
+# Release notes
+
+## 0.6.0
+
+- New name: Falak Validate is now Falak ML. Install `falak-ml`, import
+  `falak_ml` and run the `falak-ml` command. Models saved with 0.5.0 still
+  load. Save tuning studies, ONNX files and files that hold Python objects
+  again.
+- New license: the [Sustainable Use License](LICENSE). Falak ML stays free
+  for personal use and inside a company, and the code stays public. Selling it
+  now needs an agreement with Falak, Inc.
+- `Predictor` handles hundreds of series much faster. Models of single series
+  forecast similar series in one call, forests train on every processor and
+  learn from at most 100,000 rows, and `fit(keep="blend")` trains only the
+  models in the blend. `regression`, `lag_regression` and `model` accept a
+  [`training_budget`](docs/training-budget.md) of their own.
+- `Predictor` ranges now fit [series of different size](docs/predictor.md#calibrate-quantiles-and-asymmetric-intervals).
+  All series share their errors in units of each series, and recent errors count
+  most, so two calibration windows are enough for any level. Pass
+  `by=("horizon",)` for the raw errors that were the default before.
+- [Clean a messy file](docs/cleaning.md) with `clean_data`. It reads numbers and
+  dates stored as text, repairs repeated rows, codes such as -999, misplaced
+  decimal points and changes of unit, adds up orders into days or weeks, and
+  lists every change. Doubtful values are reported and left alone.
+- [Predict a column of an ordinary table](docs/tables.md), such as which
+  customers will leave or what a house will sell for, with `TablePredictor`.
+  It reads the columns, compares models on unseen rows and mixes the best.
+  The `table-models` extra adds pretrained table models.
+- Ask [whether to trust a forecast](docs/trust-report.md) with `trust_report`. It
+  checks for leaks, luck, ranges that miss too often and forecasts that change
+  with the random seed, then scores data the model has never seen.
+- `chronos_model` and `chronos_quantiles` accept `fast=True`, which takes about a
+  fifth of the time for Chronos-3 on recent processors.
+- `auto_ets_samples` and `ets_samples` no longer stop with an error when a
+  simulated path of a volatile positive series falls to zero.
+- `compare_no_change` accepts series that miss some dates or ended early.
+- `model("hist_boosting")` uses every row above 10,000 rows. It used to hold out
+  a random tenth of the dates to decide when to stop, which ended training early.
+- Training a `Predictor` warns when [an input already contains the answer](docs/input-leaks.md),
+  such as a column filled in after the fact or an average that includes later
+  days. Call `check_inputs` to run the same check by itself.
+- `Predictor` learns from inputs that [run at different levels](docs/input-levels.md)
+  in each series, such as the temperature of a cold city and a warm one.
+  It adds a copy of each input measured from that series' usual level.
+- Train a `Predictor` on series with missing days or slightly different end
+  dates by setting [`max_gap`](docs/calendar-gaps.md#fill-gaps-while-comparing-models).
+  Filled days are never scored.
+- [Save any model](docs/persistence.md#save-any-model). `save` now accepts
+  your own estimators, pipelines and functions. Those files hold Python
+  objects and load with `trusted=True`. Pass `data_only=True` to `save` to
+  refuse them.
+- Compare [your own forecasting function](docs/predictor-local.md#compare-your-own-forecasting-function)
+  with other models in a `Predictor`.
+- Fit a `Predictor` when some series have only a few rows by setting
+  [`min_history`](docs/short-items.md#compare-models-when-some-series-are-short).
+  Every series still gets a forecast.
+- Use whole numbers such as cycles or orders in place of dates with
+  [`Predictor(freq=1)`](docs/step-index.md).
+- An `LGBMRegressor` you configure yourself is
+  [stored as numbers](docs/persistence.md#save-your-own-lightgbm-model),
+  including models trained on absolute, Huber, Fair, quantile or percentage
+  error.
+- Tune Polars models on store, product or promotion labels by passing
+  [`categorical`](docs/polars-tuning.md#tune-with-store-product-or-promotion-labels)
+  to `tune_polars` or `auto_polars`.
+- Use the tiny, mini, small, base and large sizes of
+  [Chronos-3](docs/chronos.md#pick-a-checkpoint). Its forecasts of trending
+  daily or coarser series now match the provider's data frame method.
+- Compare and save published pretrained models by their ID with
+  [`hub_model`](docs/checkpoints.md#use-a-published-model). Each forecast
+  date takes one call for all series, including series of unequal length.
+- Print [`predictor.choice`](docs/predictor.md#read-why-a-mix-was-chosen-or-set-your-own)
+  to read why a model or blend was deployed. `LivePredictor.updates` gives the
+  reason for each change. Set the mix yourself with `fit(..., weights={...})`.
+- Let a pretrained model lead with
+  [`preset="pretrained_fast"`, `"pretrained"`, `"pretrained_ensemble"` or `"best"`](docs/predictor-quality.md#start-with-a-pretrained-model),
+  from a small model for a laptop to the largest one with every trained model
+  as a challenger.
+- [Keep a trusted model](docs/predictor-quality.md#start-with-a-pretrained-model)
+  unless past forecasts clearly favor another, with `prefer="name"`.
+  Pretrained presets do this. A rival has to win with 90% confidence over at
+  least three dates that did not shape it. `LivePredictor` follows the same rule.
+- Leave filled gaps empty for [Chronos](docs/calendar-gaps.md#fill-gaps-while-comparing-models),
+  which reads missing values itself.
+- `auto_quantiles` and `Predictor.fit_quantiles` choose their own number of
+  validation windows. `windows` is now optional.
+- Train any of 34 [NeuralForecast architectures](docs/neuralforecast-models.md),
+  such as iTransformer, TimesNet and xLSTM, with `neuralforecast_model` and
+  `neuralforecast_quantiles`.
+- Read [Excel, JSON, TSV and gzip-compressed files](docs/input.md#pick-a-file-format).
+- [Read data and save models in cloud storage](docs/input.md#read-and-save-in-cloud-storage)
+  with URLs such as `s3://bucket/model.zip`.
+- Fix loading of `auto_quantiles` archives with NumPy 2.5.
+- Fix `replay_predictor` and `predictor_leaderboard` for statistical and
+  neural models. They now use the data released before each window. Earlier
+  versions scored their first window only or raised an error.
+- When a history is rejected, the error names the series and date, suggests
+  a matching `freq`, and points to the function that accepts the data.
+- Fit the same LightGBM model every time on a Dask cluster. The order in which
+  Dask listed its workers used to change some trees.
+- Support XGBoost 3.5. Saved vector-leaf boosters read its new leaf layout, Dask
+  and Ray training accept its new defaults, and `save` works with the
+  `xgboost-cpu` package.
+- Forecast shares that add up to one with
+  [`joint_neural(likelihood="dirichlet")`](docs/joint-neural.md#forecast-shares-that-add-up-to-one)
+  and daily peaks with the `gumbel` [neural likelihood](docs/neural-likelihoods.md).
+- Rank and blend `Predictor` candidates by
+  [your own cost function](docs/predictor-objectives.md#rank-models-by-your-own-cost)
+  or by `mase`, `rmsse`, `mape`, `rmsle` or running-total error (`wcd`).
+- Forecast on market sessions with
+  [`trading_calendar`](docs/trading-calendar.md). It reads an exchange's
+  holidays, a pandas offset or your own list of days or intraday bars.
+- See whether any model beats repeating the last value with
+  [`compare_no_change`](docs/no-change.md). A `Predictor` without a preset
+  now includes that `naive` forecast.
+- Backtests over many series run many times faster. Pandas no longer copies
+  every release time whenever a model selects a column. Fifty series with
+  300 days each now take 0.3 seconds for five windows instead of 9.5.
+- Check how well a model orders stocks on each date with
+  [`rank_correlation`](docs/rank-correlation.md), also called the
+  information coefficient.
+- Join economic reports and company results as they were known on each
+  forecast date with [`join_published`](docs/published-data.md). Later
+  revisions stay out of earlier forecasts.
+- Train and test on delisted stocks, closed stores and other
+  [series that stopped](docs/ended-series.md) with
+  `Predictor(keep_ended=True)`. Each one counts only while it had data and
+  gets no forecast.
+- Label a whole table of trades by profit target, stop or time limit with
+  [`label_events`](docs/trade-labels.md), and learn which signals to take.
+  A bar that opens past a stop now fills at its open. `apply_triple_barrier`
+  does the same when bars include `open`.
+- [`compare_losses`](docs/loss_tests.md) reports fewer false differences on
+  short backtests. It now uses Student t values unless you set `max_lag`.
+- Trade each model's forecasts on your own prices, spread and fees with
+  [`score_after_costs`](docs/after-costs.md).
+- Record every model and trading rule you try in a
+  [`TrialLog`](docs/trial-log.md). Its count feeds the Deflated Sharpe
+  ratio and estimates how much history you need.
+
+## Before 0.6.0
+
+Falak ML was called Falak Validate through 0.5.0. Those versions are no
+longer available. Their notes stay here under the new name.
+
+## 0.5.0
+
+### Train and compare forecasts from PyPI
+
+This release adds the `falak_ml.forecast` package. Follow the
+[sales example](README.md#forecast-a-week-of-sales) or the
+[guides by task](docs/README.md).
+
+- Fit, rank and blend models with one saved
+  [Predictor](docs/predictor.md). Score the value and direction of each
+  forecast, then reload the predictor and update it with new observations.
+- Choose from 92 names in the [model catalog](docs/forecast-catalog.md),
+  including statistical, regression, count and neural models. Checkpoint
+  families such as [Chronos](docs/chronos.md) and
+  [TimesFM](docs/timesfm.md) need their own extras and downloaded weights.
+- Set [publication times](docs/forecast-exogenous.md) for targets and
+  features. Backtests train on the values available at each forecast date.
+- Estimate [intervals and quantiles](docs/predictor-quantiles.md), draw
+  [joint paths](docs/paths.md) and reconcile
+  [group totals](docs/hierarchy.md).
+- Build grouped lags and pooled regressions on
+  [Polars](docs/polars-run.md). Compare and blend models with
+  [categorical inputs](docs/polars-categories.md#compare-models-and-deploy-a-blend),
+  learning the labels again at each refit.
+- Distribute training with [Dask](docs/forecast-pooled.md),
+  [Ray](docs/ray-pooled.md) or [Spark](docs/spark-pooled.md).
+- Run `falak-ml forecast` or `falak-ml forecast-panel` from
+  the [command line](docs/quickstart.md#compare-daily-forecasts).
+
+[Forecasts for 773 M4 series](docs/m4-quantiles.md) compare ways to
+combine models. The test sets were reused during development.
+
+### Check your own estimator
+
+- Pass purged walk-forward splits to scikit-learn with `as_sklearn`. Try
+  the [leakage notebook](examples/leakage.ipynb).
+- Compare estimators with a seasonal baseline using
+  `leaderboard.evaluate`. Calculate MASE and RMSSE from training history.
+
+### Upgrading from 0.4.1
+
+The Python functions, arguments and commands from 0.4.1 still work.
+Forecasting needs the `forecast` extra. The base install still
+requires only NumPy and SciPy.
+
+Models saved with `train --save-model` in 0.4.1 load in 0.5.0. A run
+record names the package versions that produced it, so use those versions
+to `verify` an older record.
+
+If you installed an earlier version from `main`, the `darts` and
+`mlforecast` extras, model names, converters and command-line flags have
+moved to the repository's benchmarks. See the
+[migration guide](docs/migration.md).
+
+## 0.4.1
+
+### Install from PyPI and inspect the leakage demo
+
+- Install with `python -m pip install falak-ml`. Add the `train`
+  extra to fit and run models from CSV files.
+- Show which planted leaks the demo caught. Record held-out diagnostics,
+  fold calibration and selection checks in `walk_forward_report.json`.
+  The model card groups missing results at the end.
+- Document the heavy-tail variance floor and the proportional and
+  derivative terms in the online coverage update.
+
+### Migrating from 0.4.0
+
+- Remove `periods_per_year` from calls to `compute_dsr`. Inference uses
+  per-observation returns. For annualized display, pass the frequency to
+  `sharpe_from_returns`.
+- Remove `n_folds` from calls to `research_trials`. Each model and feature
+  set counts once, regardless of how many folds evaluate it.
+
+## 0.4.0
+
+### Check what a model could have known at prediction time
+
+- Screen labeled development data for leaked targets, unavailable lags,
+  suspiciously predictive features and duplicates with `falak-ml scan`.
+- Tune on inner time windows and compare held-out losses with a paired
+  block bootstrap. Preserve observations that share a timestamp.
+- Generate an offline HTML report with `train --report`. Estimate feature
+  importance by refitting without each input. Monitor changes in targets,
+  losses and bias after outcomes arrive.
+- Train and refit XGBoost, LightGBM and PyTorch models using the CPU examples.
+
+On two UCI time series, ridge regression improved on the latest available
+reading for appliance energy use. The simpler forecast performed better
+on Beijing air pollution. Both benchmarks assume a one-interval reporting lag.
+
+### Verify the release
+
+Explore time splits in `docs/index.html`. See `docs/series.md` for the
+samples, evaluation protocol and limitations. The release includes
+a wheel, a source distribution, checksums and signed build provenance.
+
+## 0.3.0
+
+### Compare models with simple forecasts
+
+- Each test prediction now carries a baseline computed from that fold's
+  eligible training rows. Binary models use the positive fraction.
+  Regressors use the median. The CLI reports both losses and the
+  difference. In Python, read `Evaluation.reference_score`.
+- The [historical benchmark](docs/historical.md)
+  checks all 359 held-out forecasts against an independent NumPy fit
+  and compares them with both the median and the latest available count.
+
+### Protect training and replay
+
+- Detect reused training rows even with one-shot iterators. Reject
+  invalid indices, masked inputs and integer values that lose precision
+  during conversion. Tighten publication-time and grouped feature checks.
+- Reject bound methods of fitted estimators used inside preprocessing
+  and preserve predictions from estimators that reuse output buffers.
+  Review custom functions for external state before training.
+- Keep separate fingerprints for model and baseline predictions. Format 2
+  records check fold and pooled scores. Format 1 remains readable and
+  comparable. Replay old records in their original environment.
+- Training prints a SHA-256 digest when saving a model. Pass the trusted
+  digest to `predict` or `monitor` with `--model-sha256` to detect changed
+  bytes before loading. Only load joblib files from trusted sources.
+
+### Monitoring
+
+Rebuild older reference snapshots to retain rare values in features with
+up to 101 distinct values. More varied features still use an approximate
+distribution. Monitoring now rejects ambiguous times, invalid names and
+masked values instead of treating them as observations.
+
+## 0.2.0
+
+### Training and evaluation
+
+- Check sources, versions, units, optional bounds and publication times
+  with a [feature schema](docs/schema.md). Carry provenance through
+  [custom features](docs/features.md).
+- Reject exact copies of a varying target and simple binary encodings.
+  Detect extreme changes in input scale on plain CSV predictions.
+- Record and [replay evaluations](docs/experiments.md) with `train --record`,
+  `verify` and `compare`. Bind held-out scores to their data and estimator.
+- Save reference distributions during refit and use [monitor](docs/monitoring.md)
+  to check later inputs, predictions and resolved outcomes.
+
+### Migration
+
+Refit existing saved models in the locked environment to populate the
+baseline. Preserve the old model and environment for rollback. Review CSV
+headers for reserved provenance suffixes. Investigate unit warnings before
+opting into extrapolation. See [training](docs/training.md) for details.
+Treat local model files and evaluation records as sensitive artifacts.
+
+### Verification
+
+The [historical check](docs/historical.md) reproduces 359 held-out ridge
+predictions across 13 folds. Locked release checks include runtime budgets,
+branch coverage and builds on Python 3.11 and 3.12. See the
+[operating guide](docs/operations.md) for reproduction and review steps.

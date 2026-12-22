@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Parallel independent forecasting on an initialized Ray Core cluster."""
+
+from collections import abc
+import importlib
+from typing import Any
+
+import pandas as pd
+
+from falak_ml.forecast import _output
+from falak_ml.forecast import _validation
+from falak_ml.forecast import runner
+from falak_ml.forecast.data import DataSource
+from falak_ml.forecast.independent import (
+    _combine_runs,
+    _identified,
+    _overrides,
+    _worker_data,
+)
+
+_Models = abc.Mapping[str, abc.Callable]
+_Frequencies = abc.Mapping[str, str]
+_Result = pd.DataFrame | runner.Run
+
+
+def _cluster() -> Any:
+    """Leaves the Ray runtime and cluster lifetime under caller control."""
+    try:
+        ray = importlib.import_module("ray")
+    except ImportError as error:
+        raise ImportError("Install falak-ml[ray]") from error
+    if not ray.is_initialized():
+        raise RuntimeError("Call ray.init() before forecasting")
+    return ray
+
+
+def _evaluate(
+    series: pd.DataFrame,
+    freq: str,
+    plan: tuple[abc.Callable, _Models | None, dict],
+) -> _Result:
+    """Executes all origins of a single series on one worker."""
+    operation, models, options = plan
+    return operation(series, models, freq=freq, **options)
+
+
+def _dispatch(
+    operation: abc.Callable,
+    data: DataSource,
+    models: _Models | None,
+    frequencies: _Frequencies | None,
+    max_pending: int,
+    *,
+    freq: str = "D",
+    **options,
+) -> list:
+    """Submits a bounded set of tasks and restores deterministic ID order."""
+    ray = _cluster()
+    limit = _validation.positive(max_pending, "max_pending")
+    frame = _identified(data)
+    overrides = _overrides(frequencies, set(frame["unique_id"]))
+    frame = _worker_data(frame, options.get("known", ()))
+    if models is not None:
+        models = _output.lineup(models)
+
+    # Share large serialized models by reference across tasks.
+    plan = ray.put((operation, models, options))
+    task = ray.remote(num_cpus=1)(_evaluate)
+    pending = {}
+    results = {}
+
+    def collect():
+        completed, _ = ray.wait(list(pending), num_returns=1)
+        ref = completed[0]
+        key, calendar = pending.pop(ref)
+        try:
+            results[key] = ray.get(ref)
+        except Exception as error:
+            error.add_note(f"Series {key!r} with freq={calendar!r}")
+            raise
+
+    try:
+        for key, series in frame.groupby("unique_id", sort=True):
+            if len(pending) >= limit:
+                collect()
+            calendar = overrides.get(key, freq)
+            pending[task.remote(series, calendar, plan)] = (key, calendar)
+        while pending:
+            collect()
+    finally:
+        for ref in pending:
+            ray.cancel(ref)
+    return [results[key] for key in sorted(results)]
+
+
+def ray_predict(
+    data: DataSource,
+    models: _Models | None = None,
+    *,
+    horizon: int,
+    frequencies: _Frequencies | None = None,
+    max_pending: int = 32,
+    **kwargs,
+) -> pd.DataFrame:
+    """Fits a model lineup per ID and returns point forecasts in ID order.
+
+    Args:
+        data: Any read_data source. Series may have different calendars.
+        models: Named serializable forecasters that fit afresh at each origin.
+        horizon: Number of scored periods after any target release gap.
+        frequencies: Frequency overrides keyed by string ID.
+        max_pending: Maximum number of outstanding series tasks in Ray.
+        **kwargs: Additional predict options, including freq, known and
+            max_history. Start Ray with ray.init() before calling this function.
+
+    Returns:
+        The concatenated per-series predict outputs.
+    """
+    results = _dispatch(
+        runner.predict,
+        data,
+        models,
+        frequencies,
+        max_pending,
+        horizon=horizon,
+        **kwargs,
+    )
+    return pd.concat(results, ignore_index=True)
+
+
+def ray_backtest(
+    data: DataSource,
+    models: _Models | None = None,
+    *,
+    horizon: int,
+    windows: int,
+    frequencies: _Frequencies | None = None,
+    max_pending: int = 32,
+    **kwargs,
+) -> pd.DataFrame:
+    """Evaluates historical forecasts independently in Ray worker processes.
+
+    Args:
+        data: Any read_data source, as in ray_predict.
+        models: Named serializable forecasters, or the backtest defaults.
+        horizon: Number of scored periods per historical origin.
+        windows: Number of historical origins on each series' own calendar.
+        frequencies: Frequency overrides keyed by string ID.
+        max_pending: Maximum number of outstanding series tasks in Ray.
+        **kwargs: Additional backtest options, including step, freq, known,
+            level, select, ensemble, metric and direction.
+
+    Returns:
+        The concatenated per-series backtest outputs in ID order.
+    """
+    results = _dispatch(
+        runner.backtest,
+        data,
+        models,
+        frequencies,
+        max_pending,
+        horizon=horizon,
+        windows=windows,
+        **kwargs,
+    )
+    return pd.concat(results, ignore_index=True)
+
+
+def ray_run(
+    data: DataSource,
+    models: _Models | None = None,
+    *,
+    horizon: int,
+    windows: int,
+    frequencies: _Frequencies | None = None,
+    max_pending: int = 32,
+    **kwargs,
+) -> runner.Run:
+    """Fits and scores independent historical and live forecasts on Ray.
+
+    Args:
+        data: Any read_data source, as in ray_predict.
+        models: Named serializable forecasters, or the run defaults.
+        horizon: Number of scored periods per origin.
+        windows: Number of historical origins before the live forecast.
+        frequencies: Frequency overrides keyed by string ID.
+        max_pending: Maximum number of outstanding series tasks in Ray.
+        **kwargs: Additional run options, including freq, known, step,
+            calibration_window, direction, metric and direction_penalty.
+
+    Returns:
+        A Run with per-series calibration, model choices and predictions.
+        The leaderboard pools all historical predictions on the driver.
+    """
+    results = _dispatch(
+        runner.run,
+        data,
+        models,
+        frequencies,
+        max_pending,
+        horizon=horizon,
+        windows=windows,
+        **kwargs,
+    )
+    return _combine_runs(results)

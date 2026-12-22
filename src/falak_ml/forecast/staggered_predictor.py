@@ -1,0 +1,323 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Compares and deploys models for panels with different final dates."""
+
+# A staggered predictor owns private copies of each Predictor state.
+# pylint: disable=protected-access
+
+from collections import abc
+import copy
+from pathlib import Path
+
+import pandas as pd
+
+from falak_ml.forecast import _predictor_fit as fitting
+from falak_ml.forecast import objects
+from falak_ml.forecast import _predictor_presets as presets
+from falak_ml.forecast import _predictor_validation as splits
+from falak_ml.forecast import _ragged, _short_series
+from falak_ml.forecast import _staggered_archive
+from falak_ml.forecast._predictor_local import needs_panel
+from falak_ml.forecast.data import DataSource, read_data
+from falak_ml.forecast.panel import _series_ids, _timestamps
+from falak_ml.forecast.predictor import Predictor
+
+
+def _panels(data, config, pool):
+    """Selects complete, released prefixes at each group's issue date."""
+    frame, _ = _ragged.checked_history(
+        data,
+        config.freq,
+        config.known,
+        config.static,
+        config.categorical,
+        config.past,
+        sample_weight=config.sample_weight,
+    )
+    ends = frame.groupby("unique_id", sort=False).tail(1)
+    if (ends["released_at"] >= ends["origin"]).any():
+        raise ValueError("History must be available before each ID's origin")
+    for origin, rows in ends.groupby("origin", sort=True):
+        targets = tuple(rows["unique_id"])
+        ready = frame["origin"].eq(origin) & frame["released_at"].lt(origin)
+        if pool:
+            ready &= frame["n_train"].ge(rows["n_train"].min())
+        else:
+            ready &= frame["unique_id"].isin(targets)
+        ids = frame.loc[ready, "unique_id"]
+        history = frame.loc[
+            frame["origin"].le(origin) & frame["unique_id"].isin(ids)
+        ]
+        if config.known:
+            late = history.loc[history["known_at"].ge(origin), "unique_id"]
+            if late.isin(targets).any():
+                raise ValueError("Expected known_at before each ID's origin")
+            history = history.loc[~history["unique_id"].isin(late)]
+        yield targets, history.drop(
+            columns=["origin", "n_train", "released_at"]
+        )
+
+
+def _active(predictor, ids):
+    """Keeps donor evidence for calibration but only forecasts requested IDs."""
+    if needs_panel(predictor._state.members):
+        return predictor
+    selected = copy.copy(predictor)
+    selected._fit = predictor._state.subset(ids)
+    return selected
+
+
+def _select(frame, ids):
+    """Returns only target rows from a possibly joint forecast."""
+    return frame.loc[frame["unique_id"].isin(ids)].reset_index(drop=True)
+
+
+def _joint_inputs(predictor, groups, ids, source):
+    """Builds donor plans from dated inputs, never from future target values."""
+    grid = predictor.make_future_dataframe()
+    donors = set(grid["unique_id"]).difference(ids)
+    if not donors:
+        return _select(source, ids)
+    if "ds" not in source:
+        raise ValueError("Expected future dates in ds")
+    rows = source.loc[source["unique_id"].isin(donors.union(ids))].copy()
+    rows["ds"] = _timestamps(rows["ds"])
+    keys = ["unique_id", "ds"]
+    columns = keys.copy()
+    if predictor._config.known:
+        columns.extend([*predictor._config.known, "known_at"])
+        if "known_at" not in rows:
+            raise ValueError("Expected known_at for planned inputs")
+        rows["known_at"] = _timestamps(rows["known_at"])
+    # A peer's first requested date can fall inside its own saved history.
+    # The full forecast validates these plans at the earlier issue time.
+    parts = [rows.loc[rows["unique_id"].isin(donors)]]
+    for targets, peer in groups.items():
+        common = donors.intersection(targets)
+        if common:
+            parts.append(_select(peer._state.history[columns], common))
+    plans = _select(grid, donors).merge(
+        pd.concat(parts, ignore_index=True), on=keys
+    )
+    return pd.concat([_select(rows, ids), plans], ignore_index=True)
+
+
+class StaggeredPredictor:
+    """Trains a separate predictor at every distinct final forecast origin.
+
+    Each series receives forecasts from its own origin. A series observed
+    further into the future can contribute earlier, fully released rows to
+    other groups without providing its later outcomes.
+    """
+
+    def __init__(self, predictor: Predictor, *, pool: bool = True):
+        """Copies a predictor's settings and discards its fitted state.
+
+        Args:
+            predictor: Template for selection, feature roles and horizon.
+            pool: Include released prefixes from longer series at each
+                origin. Donor histories must be at least as long as the
+                shortest target history at that origin. Set False to train
+                only on IDs with the same final date.
+        """
+        if not isinstance(predictor, Predictor):
+            raise TypeError("Expected a Predictor template")
+        if not isinstance(pool, bool):
+            raise TypeError("Expected a boolean pool setting")
+        _short_series.reject(predictor, "StaggeredPredictor")
+        self._template = copy.copy(predictor)
+        self._template._fit = None
+        self._pool = pool
+        self._groups: dict[tuple[str, ...], Predictor] = {}
+
+    def fit(
+        self,
+        data: DataSource,
+        models: abc.Mapping[str, fitting.Recipe] | None = None,
+        *,
+        preset: str | None = None,
+        exclude: abc.Sequence[str] = (),
+        on_error: str = "raise",
+        validation_refit: presets.Refit = "preset",
+        windows: splits.Windows = None,
+        step: int | None = None,
+        calibration_windows: int = 0,
+        ensemble_size: int = 10,
+        time_limit: float | None = None,
+        patience: int | None = None,
+    ) -> "StaggeredPredictor":
+        """Validates candidates, calibrates and refits at each distinct origin.
+
+        Predictor.fit arguments apply separately to each group, including
+        the optional validation time limit. Existing forecasts remain
+        available if any group fails to fit.
+        """
+        groups = {}
+        for ids, history in _panels(data, self._template._config, self._pool):
+            groups[ids] = copy.copy(self._template).fit(
+                history,
+                models,
+                windows=windows,
+                preset=preset,
+                exclude=exclude,
+                on_error=on_error,
+                validation_refit=validation_refit,
+                step=step,
+                calibration_windows=calibration_windows,
+                ensemble_size=ensemble_size,
+                time_limit=time_limit,
+                patience=patience,
+            )
+        self._groups = groups
+        return self
+
+    def fit_single(
+        self,
+        data: DataSource,
+        model: fitting.Recipe,
+        *,
+        name: str = "model",
+        calibration_windows: int = 0,
+    ) -> "StaggeredPredictor":
+        """Fits the chosen model at each issue date without a ranking."""
+        groups = {}
+        for ids, history in _panels(data, self._template._config, self._pool):
+            groups[ids] = copy.copy(self._template).fit_single(
+                history,
+                model,
+                name=name,
+                calibration_windows=calibration_windows,
+            )
+        self._groups = groups
+        return self
+
+    @property
+    def _fitted(self):
+        if not self._groups:
+            raise ValueError("Call fit before using the predictor")
+        return self._groups
+
+    def _report(self, method):
+        return pd.concat(
+            [
+                method(predictor).assign(
+                    issue_at=predictor.origin,
+                    n_targets=len(ids),
+                    n_series=predictor._state.history["unique_id"].nunique(),
+                )
+                for ids, predictor in self._fitted.items()
+            ],
+            ignore_index=True,
+        )
+
+    def failed_models(self) -> pd.DataFrame:
+        """Lists skipped candidates by issue date."""
+        return self._report(Predictor.failed_models)
+
+    def fit_summary(self) -> pd.DataFrame:
+        """Reports fitted members, weights and timings by issue date."""
+        return self._report(Predictor.fit_summary)
+
+    def leaderboard(self) -> pd.DataFrame:
+        """Ranks candidates within each group, including any donor series."""
+        return self._report(Predictor.leaderboard)
+
+    def validation_predictions(self) -> pd.DataFrame:
+        """Returns the rolling forecasts used for selection at each date."""
+        return self._report(Predictor.validation_predictions)
+
+    def make_future_dataframe(self) -> pd.DataFrame:
+        """Lists the exact ID and date pairs needed for prediction."""
+        return pd.concat(
+            [
+                _select(predictor.make_future_dataframe(), ids)
+                for ids, predictor in self._fitted.items()
+            ],
+            ignore_index=True,
+        )
+
+    def _forecast(self, future, method, **kwargs):
+        groups = self._fitted
+        source = None
+        if future is not None:
+            source = read_data(future)
+            source = source.assign(unique_id=_series_ids(source))
+            expected = {key for ids in groups for key in ids}
+            if set(source["unique_id"]) != expected:
+                raise ValueError("Future IDs must match the fitted target IDs")
+        parts = []
+        for ids, predictor in groups.items():
+            active = _active(predictor, ids)
+            rows = None
+            if source is not None:
+                if active is predictor:
+                    rows = _joint_inputs(predictor, groups, ids, source)
+                else:
+                    rows = _select(source, ids)
+            parts.append(_select(method(active, rows, **kwargs), ids))
+        return pd.concat(parts, ignore_index=True)
+
+    def predict(
+        self,
+        future: DataSource | None = None,
+        *,
+        model: str = "ensemble",
+    ) -> pd.DataFrame:
+        """Predicts once per target and lead using the local blend or member."""
+        return self._forecast(future, Predictor.predict, model=model)
+
+    def predict_quantiles(
+        self,
+        future: DataSource | None = None,
+        *,
+        model: str = "ensemble",
+        quantiles: abc.Sequence[float] = (0.1, 0.5, 0.9),
+        by: tuple[str, ...] = ("horizon",),
+    ) -> pd.DataFrame:
+        """Calibrates quantiles with errors available at each issue date."""
+        return self._forecast(
+            future,
+            Predictor.predict_quantiles,
+            model=model,
+            quantiles=quantiles,
+            by=by,
+        )
+
+    def predict_intervals(
+        self,
+        future: DataSource | None = None,
+        *,
+        model: str = "ensemble",
+        level: float = 0.8,
+        lower_tail: float = 0.5,
+        by: tuple[str, ...] = ("horizon",),
+    ) -> pd.DataFrame:
+        """Calibrates asymmetric bounds separately at each issue date."""
+        return self._forecast(
+            future,
+            Predictor.predict_intervals,
+            model=model,
+            level=level,
+            lower_tail=lower_tail,
+            by=by,
+        )
+
+    @objects.writes
+    def save(self, path: str | Path, *, data_only: bool = False) -> None:
+        """Saves all fitted groups together using data-only member archives."""
+        with objects.fallback(self, path, data_only):
+            _staggered_archive.save(path, self._fitted, self._pool)
+
+    @classmethod
+    @objects.reads
+    def load(
+        cls, path: str | Path, *, checkpoints=(), trusted: bool = False
+    ) -> "StaggeredPredictor":
+        """Restores predictors after checking ID routing and donor histories."""
+        if objects.stored(path):
+            return objects.restored(path, cls, trusted)
+        groups, pool = _staggered_archive.load(
+            path, _panels, checkpoints=checkpoints
+        )
+        result = cls(next(iter(groups.values())), pool=pool)
+        result._groups = groups
+        return result

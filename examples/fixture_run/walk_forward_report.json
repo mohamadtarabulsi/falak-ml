@@ -1,0 +1,21 @@
+{
+  "run_id": "synthetic-coin",
+  "oos_brier_aggregated": 0.2500,
+  "oos_hit_rate_aggregated": 0.50,
+  "oos_base_rate_aggregated": 0.50,
+  "walkforward_calibration_report": {
+    "n_folds": 2,
+    "meets_done": true
+  },
+  "validation": {
+    "dsr": null,
+    "pbo": null,
+    "n_trials": 1,
+    "n_scored_folds": 2
+  },
+  "portfolio_simulation": {
+    "n_trades": 0,
+    "total_trading_costs_usd": 0.00,
+    "total_pnl_usd": 0.00
+  }
+}

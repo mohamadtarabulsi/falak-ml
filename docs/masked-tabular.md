@@ -1,0 +1,99 @@
+# Forecast many leads with a single sampled training table
+
+A retailer predicting the next 14 days knows yesterday's sales at the first
+target date. For the second target date, its one-day sales lag would require
+the first prediction day's actual sales. `masked_tabular` hides that lag,
+includes the forecast lead explicitly and predicts all dates in one batch.
+
+## Compare two ways to train a direct model
+
+This example uses daily sales for two stores and a promotion schedule
+published before the first observation. There are 90 observed days and
+14 additional days of scheduled promotions per store.
+
+```python
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+
+from falak_ml.forecast import regression, run
+from falak_ml.forecast.masked_tabular import masked_tabular
+
+day = np.arange(104)
+promotion = (day % 10 == 0).astype(int)
+sales = pd.concat(
+    [
+        pd.DataFrame(
+            {
+                "unique_id": store,
+                "ds": pd.date_range("2025-01-01", periods=len(day)),
+                "y": np.where(
+                    day < 90,
+                    baseline + day % 7 + promotion * 10,
+                    np.nan,
+                ),
+                "promotion": promotion,
+                "known_at": pd.Timestamp("2024-12-01"),
+            }
+        )
+        for store, baseline in [("north", 30), ("south", 45)]
+    ],
+    ignore_index=True,
+)
+forest = RandomForestRegressor(n_estimators=40, random_state=42)
+lags = (1, 2, 7, 14, 28)
+result = run(
+    sales,
+    {
+        "sampled": masked_tabular(forest, lags=lags, seed=42),
+        "stacked": regression(
+            forest, lags=lags, strategy="stacked", scale=False
+        ),
+    },
+    horizon=14,
+    windows=2,
+    known=("promotion",),
+    level=None,
+    ensemble=False,
+    select=False,
+)
+print(result.leaderboard)
+sampled = result.future.query("model == 'sampled'")
+assert len(sampled) == 28
+assert np.isfinite(sampled.prediction).all()
+```
+
+The two recipes use different features. Stacked regression generates rows
+for multiple leads at each sufficiently long history. The sampled model
+draws one lead per historical target after the first date of each series,
+so the final fit above uses at most 178 rows. A fixed seed reproduces the
+lead draws for the same panel and horizon. Set the estimator's own random
+seed too. Compare held-out errors by lead before choosing a recipe, since
+some leads can receive few or even zero training examples.
+
+## How time and feature availability work
+
+For a target at position `t` with sampled lead `h`, the latest history
+position is `t - h`. Target-relative lag `k` is available if `h <= k <= t`
+using zero-based positions. Other lags are missing. The lead itself helps
+distinguish dates when two masks are identical. For example, with lags 1,
+7 and 14, both leads 2 and 3 hide only lag 1 in a long series.
+
+- The training sampler redraws any lead that would leave no history.
+  Each ID needs at least two observations on a shared regular calendar.
+- `run` checks publication times at the forecast origin. The model also
+  checks each simulated training origin. It drops examples when a label in
+  the required prefix or a scheduled feature was unpublished at that time.
+  Release at the cutoff is too late. A delay of two periods adds two bridge
+  predictions before lead 1 of the reported horizon.
+- A `past` feature is held at the last observed position. Numeric `static`
+  and one-hot `categorical` fields accompany every row. Scheduled `known`
+  features and optional calendar features refer to the target date.
+- Supply a cloneable regressor that supports missing features. The default
+  is a seeded random forest. The model fits anew at each origin and uses
+  the original target units, so a few very large series can dominate.
+  To fit separate models, pass the same recipe to `run_independent`.
+
+The masking rule adapts
+[AutoGluon's direct tabular sampler](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/models/autogluon_tabular/mlforecast.py#L528-L538).
+Falak adds short-history draws, explicit leads and publication checks.

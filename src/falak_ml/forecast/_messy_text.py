@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Read numbers and dates the way people type them into spreadsheets."""
+
+import itertools
+
+import numpy as np
+import pandas as pd
+
+_BLANK = {"", "na", "n/a", "nan", "nat", "null", "none", "-", "--", ".", "?"}
+_COMMA = (
+    r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?|[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?"
+)
+_POINT = r"[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?|[+-]?\d+(?:,\d+)?"
+_DAYS = (
+    "%m/%d/%Y",
+    "%d/%m/%Y",
+    "%m/%d/%y",
+    "%d/%m/%y",
+    "%m-%d-%Y",
+    "%d-%m-%Y",
+    "%d.%m.%Y",
+    "%d.%m.%y",
+    "%Y/%m/%d",
+    "%Y%m%d",
+    "%d %b %Y",
+    "%d %B %Y",
+    "%d-%b-%Y",
+    "%d-%b-%y",
+    "%b %d, %Y",
+    "%B %d, %Y",
+    "%b %d %Y",
+    "%B %d %Y",
+    "%m/%Y",
+    "%b %Y",
+    "%B %Y",
+    "%b-%Y",
+    "%b-%y",
+    "%Y",
+)
+_TIMES = ("", " %H:%M", " %H:%M:%S", " %I:%M %p", " %I:%M:%S %p")
+# Share of entries that may be words before a column counts as text.
+_STRAY = 0.02
+
+
+def _plain(values: pd.Series) -> pd.Series:
+    """Strips spaces, currency signs and brackets around negative numbers."""
+    text = values.astype(str).str.strip().str.lower()
+    text = text.str.replace(r"[$€£¥₹%\s_'\u00a0]", "", regex=True)
+    text = text.str.replace(r"^\((.+)\)$", r"-\1", regex=True)
+    return text.str.replace("−", "-")
+
+
+def numbers(values: pd.Series) -> tuple[pd.Series, np.ndarray, str | None]:
+    """Reads a column of numbers that may hold text.
+
+    Args:
+        values: One column of any type.
+
+    Returns:
+        Floats with NaN for blanks, a mask of entries that hold words, and a
+        note when the separators had to be interpreted.
+
+    Raises:
+        ValueError: If more than 2% of the entries hold words.
+    """
+    clean = np.zeros(len(values), dtype=bool)
+    if pd.api.types.is_numeric_dtype(values):
+        plain = values.to_numpy(dtype=float, na_value=np.nan)
+        return pd.Series(plain, values.index, name=values.name), clean, None
+    text = _plain(values)
+    blank = (values.isna() | text.isin(_BLANK)).to_numpy()
+    comma = text.str.fullmatch(_COMMA).to_numpy() | blank
+    point = text.str.fullmatch(_POINT).to_numpy() | blank
+    note = None
+    if point.sum() > comma.sum():
+        text = text.str.replace(".", "").str.replace(",", ".")
+        note = f"Read {values.name} with a decimal comma, as in 1.234,50"
+        comma = point
+    words = ~comma
+    if words.sum() > _STRAY * len(values):
+        entry = values[words].iloc[0]
+        raise ValueError(f"{values.name} holds text such as {entry!r}")
+    text = text.str.replace(",", "").where(~(blank | words))
+    return text.astype(float).rename(values.name), words, note
+
+
+def looks_numeric(values: pd.Series) -> bool:
+    """Tells formatted numbers from labels, such as store codes like 007."""
+    kind = pd.api.types.infer_dtype(values, skipna=True)
+    if kind not in {"string", "mixed", "mixed-integer", "decimal"}:
+        return False
+    text = _plain(values.dropna())
+    text = text[~text.isin(_BLANK)]
+    if text.empty or text.str.match(r"[+-]?0\d").any():
+        return False
+    return bool(text.str.fullmatch(_COMMA).all())
+
+
+def _spread(stamps: pd.Series) -> int:
+    """Counts distinct gaps, taking all months as equally long.
+
+    A calendar that is read correctly has few of them.
+    """
+    days = np.diff(np.unique(stamps.to_numpy())) / np.timedelta64(1, "D")
+    for low, high in ((28, 31), (89, 92), (365, 366)):
+        days = np.where((days >= low) & (days <= high), low, days)
+    return len(np.unique(days))
+
+
+def _formats(text: pd.Series) -> list[pd.Series]:
+    """Reads every entry with each format that fits all of them."""
+    sample = text.iloc[:50]
+    found = []
+    for time, day in itertools.product(_TIMES, _DAYS):
+        form = day + time
+        if pd.to_datetime(sample, format=form, errors="coerce").isna().any():
+            continue
+        stamps = pd.to_datetime(text, format=form, errors="coerce")
+        if stamps.notna().all():
+            found.append(stamps)
+    return found
+
+
+def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
+    """Reads timestamps written in one consistent format.
+
+    When day and month could be swapped, the order that gives the more regular
+    calendar wins, and the month comes first if both are regular.
+
+    Args:
+        values: One column of dates, timestamps or text.
+
+    Returns:
+        Timestamps without a zone, and a note if the format was a guess.
+
+    Raises:
+        ValueError: If no single format reads every entry.
+    """
+    if pd.api.types.is_datetime64_any_dtype(values):
+        return values, None
+    text = values.astype(str).str.strip()
+    unique = pd.Series(text.unique())
+    try:
+        stamps = pd.to_datetime(unique, format="ISO8601", utc=True)
+        stamps, note = stamps.dt.tz_localize(None), None
+        if unique.str.fullmatch(r"\d+").any():
+            raise ValueError("Digits alone need a format")
+    except ValueError as error:
+        found = _formats(unique)
+        if not found:
+            raise ValueError(
+                f"Cannot read dates such as {values.iloc[0]!r} in "
+                f"{values.name}. Write them as 2025-01-31"
+            ) from error
+        stamps = min(found, key=_spread)
+        example = stamps.iloc[-1].strftime("%Y-%m-%d")
+        note = f"Read {unique.iloc[-1]} in {values.name} as {example}"
+        if len({tuple(item) for item in found}) > 1:
+            note += ". Day and month could be swapped, so check this"
+    lookup = dict(zip(unique, stamps, strict=True))
+    return text.map(lookup).astype("datetime64[ns]"), note

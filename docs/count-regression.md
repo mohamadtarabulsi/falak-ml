@@ -1,0 +1,78 @@
+# Forecast counts and simulate demand
+
+Use `poisson_model` for the expected number of arrivals, orders or incidents.
+An average of 2.3 orders is a valid point forecast. Use `poisson_quantiles`
+when you need integer thresholds for individual dates. Use
+`poisson_samples` to estimate an event spanning several dates, such as
+running out of stock before the next delivery.
+
+To compare these forecasts on the same dates, pass `forecast.model("poisson")`,
+`forecast.model("hurdle")` and `forecast.model("negative_binomial")`
+to `Predictor.fit`. You can also use `fit_single` when you already know
+which model to use. Saved predictors retain the lag choices and built-in
+estimators. For custom occurrence or size estimators, use `forecast.run`
+directly.
+
+```python
+import numpy as np
+import pandas as pd
+
+from falak_ml import forecast
+
+dates = pd.date_range("2025-01-01", periods=112)
+rng = np.random.default_rng(7)
+history = pd.DataFrame({
+    "unique_id": "shop",
+    "ds": dates,
+    "y": rng.poisson(np.where(dates.dayofweek >= 5, 7, 3)),
+})
+
+result = forecast.run(
+    history, {"orders": forecast.poisson_model()}, horizon=7, windows=4
+)
+print(result.future)
+
+levels = forecast.probabilistic(
+    history, {"orders": forecast.poisson_quantiles()}, horizon=7
+)
+print(levels.head(3))
+
+paths = forecast.probabilistic(
+    history, {"orders": forecast.poisson_samples(samples=1000, seed=12)},
+    horizon=7,
+)
+weekly = paths.groupby("sample")["prediction"].sum()
+print("Chance of exceeding 30 units", (weekly > 30).mean())
+```
+
+## Choose the forecast
+
+- `poisson_model()` and `poisson_quantiles()` fit a separate mean for each
+  lead. Use `strategy="stacked"` to share one model with a lead feature.
+  Quantiles invert the Poisson CDF at each fitted mean.
+- `poisson_model(strategy="recursive")` feeds the previous mean back into
+  the features. This is a plug-in forecast. With nonlinear features or
+  rates it can differ from the average of many simulated trajectories.
+- `poisson_samples()` fits one step and feeds each sampled count back into
+  that path's own lags and rolling summaries. Each draw uses a fresh
+  independent Poisson innovation, including through any publication delay.
+  Sum within a sample before estimating a quantile of total demand.
+
+The default regressor is scikit-learn's
+[PoissonRegressor](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.PoissonRegressor.html)
+on standardized features. A custom `estimator=` must be a cloneable
+regressor returning nonnegative conditional means. Set its random seed
+separately. If all eligible training labels in a fit are zero, the rate
+is zero. Counts must be integers from zero through `2**52`. Fitted means
+must stay within the same range.
+
+These recipes use the [regression](regression.md) lag, rolling, smoothing,
+calendar and transform options. They keep raw target units throughout.
+For a promotion calendar, supply `known=("promo",)` and include promo
+values through the last forecast date. The same rules for release dates,
+past measurements and static labels apply to training and prediction.
+
+The Poisson law fixes conditional variance equal to the mean. These paths
+omit parameter uncertainty and shared shocks across series. Check
+held-out coverage, especially for excess zeros or large spikes. Compare
+intermittent-demand baselines when sales are infrequent.

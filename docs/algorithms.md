@@ -1,0 +1,485 @@
+# Keeping evaluation data separate
+
+In the pseudocode, `←` assigns a value, `=` tests equality and indentation
+groups statements. Time intervals include both endpoints.
+
+## Which training rows can stay?
+
+A training label can reveal information from a test window even when its
+decision occurred earlier. Check the entire period from decision to outcome
+before applying an embargo to later decisions.
+
+**Inputs.** A nonempty collection of test intervals, a training interval
+[start, end], a symmetric purge width p and a forward embargo width e. All
+intervals must be ordered within themselves. Use nonnegative widths and one
+common clock for all times and durations.
+
+**Output.** A decision to purge, embargo or keep the training row. Purging
+takes precedence when both rules apply.
+
+### Prepare the test windows once per fold
+
+```text
+Merge(tests)
+    if tests is empty
+        raise InvalidTestSet
+    windows ← empty list
+    for interval in tests ordered by increasing start
+        if windows is empty or interval.start > windows.last.end
+            append a copy of interval to windows
+        else
+            windows.last.end ← max(windows.last.end, interval.end)
+    return windows
+```
+
+After merging, both starts and ends increase strictly. This preserves gaps
+between windows, where a training row may still be eligible. Each lookup
+below uses binary search and returns no window if the condition never holds.
+
+```text
+Classify(windows, start, end, p, e)
+    candidate ← last window with window.start ≤ end + p
+    if candidate exists and start − candidate.end ≤ p
+        return PURGE
+    prior ← last window with window.end < start
+    if prior exists and start − prior.end ≤ e
+        return EMBARGO
+    return KEEP
+```
+
+The candidate has the latest end among windows that start early enough to
+overlap the padded training interval. If it ends too early, all earlier
+windows do too. Sorting m test rows costs O(m log m). Each training row
+needs at most two O(log m) searches.
+
+For a test window [10, 12], p = 1 and e = 3, both widths start at the
+original boundary. Adding the widths would exclude an extra row.
+
+| Training interval | Result | Reason |
+| --- | --- | --- |
+| [7, 9] | Purge | Its outcome touches the left purge boundary. |
+| [13, 13] | Purge | Both rules apply at the right purge boundary. |
+| [15, 15] | Embargo | Its decision falls on the last embargoed tick. |
+| [16, 16] | Keep | Its decision follows both exclusion periods. |
+
+See the [interval sweep](../src/falak_ml/cv/intervals.py) and
+[fold tests](../tests/cv/test_purged_kfold.py).
+
+## Who can evaluate a reserved window?
+
+Two processes may try to score overlapping dates at the same time. The
+claim store must serialize the overlap check and the insertion. Every run
+using the same dataset must share the same persistent store.
+
+**Inputs.** Resolved dates [first, last] for the reserved window, a local
+SQLite store and a callback that reads and scores those dates.
+
+**Output.** The callback result after a successful claim. An overlapping
+claim raises an error before any evaluation takes place.
+
+```text
+Claim(store, first, last)
+    begin immediate write transaction on store
+        ensure the claims table exists
+        conflict ← any saved interval with saved.last ≥ first
+                   and saved.first ≤ last
+        if no conflict
+            insert [first, last] into claims
+    commit transaction
+    return true if no conflict else false
+
+EvaluateOnce(store, first, last, evaluate)
+    granted ← Claim(store, first, last)
+    if granted is not the Boolean value true
+        raise LockboxAlreadyOpened
+    return evaluate(first, last)
+```
+
+If the transaction fails, propagate the database error and skip evaluation.
+Once the claim commits, a scoring failure still consumes the window. The
+callback could have read the data before failing.
+
+If the first run claims days 3 through 6, a second run requesting days 6
+through 8 is denied because day 6 is shared. Days 7 through 8 are eligible
+if no other claim overlaps them.
+
+See the [evaluation gate](../src/falak_ml/lockbox/__init__.py),
+[SQLite implementation](../src/falak_ml/lockbox/local.py),
+[concurrency tests](../tests/lockbox/test_local_claims.py) and
+[reservation tests](../tests/lockbox/test_reservation.py).
+
+## What could the model know at each decision?
+
+### Read observations
+
+**Inputs.** A nonempty CSV, ordered feature names and an optional target.
+
+**Output.** Aligned UTC timestamps, a numeric feature matrix and, when
+labeled, a target vector and inclusive label ends.
+
+```text
+Read(file, features, target)
+    require unique headers and distinct columns for each role
+    for row in file order
+        require the header's field count and finite selected numbers
+        convert required timestamps with explicit offsets to UTC
+        require available_at < decision_time and nondecreasing decisions
+        if a schema is supplied
+            check each source, version, unit, range and publication time
+            require latest publication ≤ available_at
+        if target is specified
+            require label_end ≥ decision_time
+            append the outcome and label end
+        append the decision, availability and features in requested order
+    return the aligned observations
+```
+
+The scanner can inspect labeled rows with a copied target. Training rejects
+exact copies of a varying target and simple binary recodings.
+
+See the [CSV reader](../src/falak_ml/dataset.py) and
+[input tests](../tests/test_dataset.py).
+
+### Add a trailing feature before loading the matrix
+
+**Inputs.** Raw observations, optional earlier history, a series key
+(one series by default), a positive width w and a function of w values.
+Keep the target and label end out of both the values and the key.
+
+**Output.** A new CSV of source rows with complete windows. With history,
+every source series needs at least w − 1 earlier observations.
+
+```text
+Roll(history, source, w, transform)
+    for row in history followed by source
+        window ← this series' queue, initially empty
+        require available_at < decision_time
+        if window is nonempty
+            require decision_time > window.last.decision_time
+        append row and retain only the last w rows
+        if row belongs to history
+            continue
+        if window has fewer than w rows
+            if history was supplied
+                raise InsufficientHistory
+            continue
+        feature ← transform(window values from oldest to newest)
+        require a finite feature
+        latest ← maximum available_at in window
+        write a copy of row with feature and availability set to latest
+    require at least one output row before publishing the file
+```
+
+See the [window builder](../src/falak_ml/features.py) and
+[history tests](../tests/test_features.py).
+
+### Evaluate an expanding training window
+
+**Inputs.** Labeled observations, a cloneable estimator, positive initial
+and test widths and a nonnegative gap. Each binary fit needs both classes.
+
+**Output.** Held-out predictions and mean loss across rows. Binary loss
+is squared error of the probability of class 1. Regression uses absolute
+error. A partial final window contributes only its observed rows.
+
+```text
+Evaluate(data, model, initial, width, gap)
+    start ← first decision + initial + gap
+    while start ≤ last decision
+        train ← rows with decision < start − gap and label_end < start
+        test ← rows with start ≤ decision < start + width
+        if both sets are nonempty
+            fitted ← fit a fresh clone including preprocessing on train
+            append Predict(fitted, test) paired with observed targets
+        start ← start + width
+    require at least one prediction
+    return predictions and mean loss
+```
+
+### Refit for later decisions
+
+**Inputs.** The model, labeled history with all outcomes resolved and
+new observations with the same ordered features.
+
+**Output.** One prediction per new row. The latest outcome may belong to
+an earlier decision.
+
+```text
+RefitAndPredict(model, history, new)
+    if supplied, verify evaluation matches observations, estimator and task
+    fitted ← fit a fresh clone on all labeled history
+    cutoff ← maximum label_end in history
+    require identical feature order and first new decision > cutoff
+    require the training schema, including any explicit bounds
+    for plain inputs, flag magnitudes over five times the training maximum
+    return Predict(fitted, new)
+
+Predict(fitted, rows)
+    if all steps are known to predict each row independently
+        batches ← one batch of all rows
+    else
+        batches ← group rows by UTC decision in chronological order
+    for batch in batches
+        append class 1 probabilities or regression estimates for its features
+    return predictions in row order
+```
+
+Custom transforms can use statistics from their prediction batch. Grouping
+by decision keeps later inputs out of those statistics. Each fold needs a
+fresh clone. Training rejects frozen estimators and methods bound to
+scikit-learn estimators because cloning can preserve their learned state.
+The parameter checks cannot detect arbitrary state captured by custom code.
+
+See the [splitter](../src/falak_ml/cv/walkforward.py),
+[training and prediction code](../src/falak_ml/training.py) and
+[model tests](../tests/test_training.py), including the
+[leakage and precision tests](../tests/test_training_guards.py).
+
+## Which labels can a historical forecast use?
+
+A new promotion can first appear halfway through a backtest. Learn the
+category labels again at each refit so that earlier folds never see it.
+
+**Inputs.** Rows with publication times, the refit origins in increasing
+order and the models to compare.
+
+**Output.** Predictions from every model on the same dates.
+
+```text
+Compare(rows, origins, models)
+    for origin in origins
+        train ← rows with time < origin and available_at < origin
+        labels ← sorted distinct categories in train
+        encoded ← one column per label in labels and one for unseen
+        for model in models
+            fit a fresh clone on train using encoded
+            append its predictions at origin
+```
+
+Suppose each outcome arrives a day later and `clearance` first appears on
+day 6. Its outcome arrives on day 7, so origin 7 still treats the label as
+unseen. Origin 8 gives it a column. Blend weights follow the same rule and
+use only errors published before each origin.
+
+See the [implementation](../src/falak_ml/forecast/_polars_categories.py)
+and [tests](../tests/test_forecast_polars_categories_blend.py).
+
+## Which outcomes count after a gap is filled?
+
+[`Predictor(max_gap=...)`](calendar-gaps.md#fill-gaps-while-comparing-models)
+completes the history before it fits a model.
+
+```text
+for each series and date from its first target to the shared end:
+    if the target is missing:
+        donor ← latest observed target of the same series
+        reject if donor is more than max_gap periods old
+        target ← donor's target
+        release ← later of donor's release and the end of this period
+        filled ← true
+score a forecast only where filled is false
+```
+
+A donor is always a real observation. Later updates start again from the
+marked rows, so a run of gaps cannot grow past the limit unnoticed. See the
+[implementation](../src/falak_ml/forecast/_short_gaps.py) and
+[tests](../tests/test_forecast_short_gaps.py).
+
+## When does another model replace a trusted one?
+
+[`prefer`](predictor-quality.md#start-with-a-pretrained-model) names the
+candidate to keep. A rival has to win by more than the noise between dates, on
+dates that did not shape it.
+
+```text
+for each validation date:
+    rival ← best blend, or best model, on all the other dates
+    gain ← loss of preferred − loss of rival on this date
+needed ← 90% point of Student's t with (dates − 1) degrees of freedom
+if there are at least 3 dates and mean(gain) > needed · sd(gain) / sqrt(dates):
+    deploy the best blend, or best model, on all dates
+else:
+    deploy preferred
+```
+
+See the [implementation](../src/falak_ml/forecast/_preferred.py) and
+[tests](../tests/test_forecast_preferred.py).
+
+## How does an input that runs at different levels keep its meaning?
+
+A shared model gets a second copy of each [dated input](input-levels.md),
+measured from the usual level of its own series.
+
+```text
+for each series, using training rows alone:
+    level, spread ← mean and standard deviation of the input
+    if the input never moved: spread ← median spread of the other series
+low, high ← 1.5 × the training extremes of (input − level) ÷ spread
+copy ← clip((input − level) ÷ spread, low, high)
+```
+
+See the [implementation](../src/falak_ml/forecast/_input_scales.py) and
+[tests](../tests/test_forecast_input_scales.py).
+
+## When is a value a typing mistake?
+
+[`clean_data`](cleaning.md) compares each value with the values before it, in
+powers of ten, so that a slip of the decimal point stands out in a series of
+any size.
+
+```text
+for each value, in each series:
+    level ← median of the recent logarithms
+    distance ← log10(value) − level
+    off ← distance is near a whole power of ten, at least 100 times,
+          or far beyond any distance seen before
+if the series moved tenfold by itself before: keep the value
+otherwise, if this value and the next three are off by the same power:
+    the unit changed, so rescale the older values
+otherwise, if off: blank the value
+```
+
+See the [implementation](../src/falak_ml/forecast/_fault_rules.py) and
+[tests](../tests/test_forecast_cleaning.py).
+
+## Does an input already contain the answer?
+
+[`check_inputs`](input-leaks.md) compares each input with targets around its
+own date, using only targets that came out after the input was known.
+
+```text
+usual ← error of the best guess from the last value, trend or season
+for each offset up to one horizon, in each series:
+    left ← error of regressing the target on the input and previous target
+    flag the input if left < 0.2 × usual
+otherwise, in each series:
+    past ← season, trend and nearby targets released before the input was known
+    left ← error of regressing the input on past and the other nearby targets
+    flag the input if left < 0.03 × error of regressing it on past alone
+```
+
+See the [implementation](../src/falak_ml/forecast/_input_leaks.py) and
+[tests](../tests/test_forecast_input_leaks.py).
+
+## How are table models mixed without fooling themselves?
+
+[`TablePredictor`](../src/falak_ml/tables/_blend.py) follows
+[ensemble selection](https://icml.cc/Conferences/2004/proceedings/abstracts/345.htm) by Caruana and
+others. The weights reported to users come from every held-out row. The score of
+the mix comes from rows that did not choose its weights.
+
+```text
+choose(rows): add the model that lowers the loss most, 25 times
+    keep the additions up to the lowest loss, weight = share of additions
+for each fold: score choose(rows of the other folds) on this fold
+use the mix only if that score beats every single model
+```
+
+## How do sampled shares keep summing to one?
+
+A Dirichlet forecast moves the latest shares and learns one precision for
+each lead. Dividing gamma draws by their total keeps every path on the
+simplex, and each block starts from the shares sampled in the last one.
+
+```text
+for each block:
+    expected ← softmax(log(last shares) + network change)
+    alpha ← expected × precision
+    draw one gamma value per series with shape alpha
+    shares ← draws ÷ sum of draws
+    last shares ← shares on the final date
+```
+
+See the [implementation](../src/falak_ml/forecast/_joint_neural_simplex.py)
+and [tests](../tests/test_forecast_joint_simplex.py).
+
+## When does a model beat an unchanged value?
+
+[`compare_no_change`](../src/falak_ml/forecast/no_change.py) averages
+losses per forecast date, then estimates their long-run variance with
+[cosine transforms](https://doi.org/10.1080/07350015.2018.1506926) (Lazarus,
+Lewis, Stock and Watson, 2018).
+
+```text
+gap ← mean over series and leads of model loss − no-change loss, per date
+waves ← dates ÷ 4, or 0.41 × dates^(2/3) when forecast windows overlap
+error ← √(mean squared cosine coefficient of gap over waves ÷ dates)
+p ← two-sided Student t probability of mean gap ÷ error with waves degrees
+winner ← mean gap < 0 and Holm-adjusted p < 1 − confidence
+```
+
+With 8 to 60 dates and heavy-tailed noise, it raised a false alarm in 4%
+to 7% of [simulated tests](../tests/test_forecast_no_change.py).
+
+## When does a report say that a model can't be trusted?
+
+[`trust_report`](trust-report.md) fails a check only on clear evidence.
+
+```text
+shuffled ← retrain with each series' targets in random order
+    fail if median gain over a constant guess > 5% and mean gain > 99% margin
+ranges ← for each date, a range from earlier errors only
+    fail if 80% − share held > 5% and above its 95% margin over dates
+seeds ← standard deviation of forecasts over 3 seeds ÷ usual error; fail if > 50%
+untouched ← fail if log error > mean + t × spread × √(1 + 1 ÷ past windows)
+```
+
+See the [implementation](../src/falak_ml/forecast/_trust_checks.py) and
+[tests](../tests/test_trust_report.py).
+
+## Deflated Sharpe variance floor
+
+For a per-observation Sharpe ratio S, skewness g and Pearson kurtosis K,
+Bailey and López de Prado's
+[Deflated Sharpe Ratio](https://www.davidhbailey.com/dhbpapers/deflated-sharpe.pdf)
+uses the variance factor `1 − g S + (K − 1) S² / 4`. The Gaussian case
+(g = 0, K = 3) gives `1 + S² / 2`.
+
+When K exceeds 3, [`_variance_factor`](../src/falak_ml/stats/dsr_pbo.py)
+uses the larger of the published factor and the Gaussian value. This floor
+is a conservative departure from the paper. In a heavy-tailed sample, an
+unstable skewness estimate can cancel the kurtosis adjustment, shrink the
+standard error and overstate confidence in a Sharpe ratio above the null
+benchmark. The floor limits that effect. The function also falls back to
+the Gaussian value for any nonpositive variance factor.
+
+## How wide is a range?
+
+[Shared errors](../src/falak_ml/forecast/_scaled_errors.py) set the
+ranges of a `Predictor`. One series rarely has enough past errors of its own,
+and raw errors of series that differ in size don't mix.
+
+```text
+for each series and step ahead
+    size ← average past error, recent ones first, pulled toward the size
+           usual for all series
+    ratio of a past error ← error / size without the dates it overlaps
+low, high ← ranks of all ratios, counting a window as three errors at most
+range ← forecast + size × (low, high)
+```
+
+Leaving a window out of its own size keeps a large error from looking normal.
+When the ratios are few or extreme, a normal distribution limits the ranks.
+
+## Online coverage feedback
+
+[Adaptive conformal inference](https://arxiv.org/abs/2106.00170) by Gibbs
+and Candès adjusts the miscoverage level after observing coverage. The
+[online controller](../src/falak_ml/conformal/online_aci.py) uses
+coverage error with a positive sign when coverage exceeds the target.
+Its proportional and derivative terms draw on Angelopoulos, Candès and
+Tibshirani, [Conformal PID Control for Time Series Prediction](https://proceedings.neurips.cc/paper_files/paper/2023/hash/47f2fad8c1111d07f83c91be7870f8db-Abstract-Conference.html) (NeurIPS 2023).
+
+```text
+error ← observed coverage − target coverage
+integral ← clip(integral + gamma × error)
+change ← 0 on the first update, otherwise error − previous error
+alpha ← clip(integral + k_p × error + k_d × change)
+previous error ← error
+```
+
+The proportional term responds to the current error. The derivative term
+responds to its change since the last update. Setting both gains to zero
+leaves only the integral update. With a finite window, the controller
+recomputes the integral from nominal miscoverage plus gamma times the sum
+of recent errors. Both clipping steps use the configured alpha bounds.

@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Linear alignment on a sorted panel with contiguous, staggered series."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from falak_ml.forecast.data import _library
+
+if TYPE_CHECKING:
+    import polars as pl
+
+
+def ordered(frame: pl.DataFrame) -> pl.DataFrame:
+    """Order contiguous blocks by the normalized string ID when possible."""
+    ids = frame["unique_id"]
+    dates = frame["ds"]
+    starts = (ids != ids.shift(1)).fill_null(True)
+    if (~starts & (dates < dates.shift(1))).any():
+        return frame.sort("unique_id", "ds")
+    if ids.is_sorted():
+        return frame
+    # A panel in ascending integer order need not be in ascending string
+    # order. Sort its runs by ID, falling back for interleaved series.
+    positions = starts.arg_true()
+    keys = ids.gather(positions)
+    if keys.n_unique() != len(keys):
+        return frame.sort("unique_id", "ds")
+    order = keys.arg_sort().to_numpy()
+    source = positions.to_numpy().astype(np.int64)
+    lengths = np.diff(source, append=frame.height)[order]
+    destination = lengths.cumsum() - lengths
+    offsets = np.repeat(source[order] - destination, lengths)
+    offsets += np.arange(frame.height)
+    return frame[offsets]
+
+
+def common_end(
+    ids: pl.Series, steps: pl.Series, observed: pl.Series, size: int
+) -> int:
+    """Validate every within-series transition and the label cutoff."""
+    end = (ids != ids.shift(-1)).fill_null(True)
+    # The caller sorts IDs and dates. A step of exactly one within each
+    # series rejects both duplicates and gaps, even if their counts cancel.
+    if (
+        not ids.is_sorted()
+        or (end & (steps != size - 1)).any()
+        or (~end & (steps.shift(-1) != steps + 1)).any()
+    ):
+        raise ValueError("Need one row per series and timestamp after start")
+    last = steps.filter(observed).max()
+    if (
+        last is None
+        or (end.shift(1, fill_value=True) & (steps > last)).any()
+        or not observed.equals(steps <= last)
+    ):
+        raise ValueError("Need complete history of y through a common end")
+    return last + 1
+
+
+def with_slot(
+    history: pl.DataFrame, origin: int, instant: pl.Expr
+) -> pl.DataFrame:
+    """Insert one prediction slot per series without re-sorting the panel."""
+    engine = _library("polars")
+    ids = history["unique_id"]
+    steps = history["step"]
+    if (
+        not ids.is_sorted()
+        or ((ids == ids.shift(1)) & (steps < steps.shift(1))).any()
+    ):
+        # Recursive inference appends feedback across IDs at each step.
+        history = history.sort("unique_id", "step")
+        ids = history["unique_id"]
+    ends = (ids != ids.shift(-1)).fill_null(True).arg_true().to_numpy()
+    slot = engine.DataFrame({"unique_id": ids.gather(ends)}).with_columns(
+        ds=instant, step=engine.lit(origin, engine.Int64)
+    )
+    combined = engine.concat([history, slot], how="diagonal")
+    is_slot = np.zeros(combined.height, dtype=bool)
+    is_slot[ends + np.arange(1, len(ends) + 1)] = True
+    order = np.empty(combined.height, dtype=ends.dtype)
+    order[~is_slot] = np.arange(history.height, dtype=ends.dtype)
+    order[is_slot] = np.arange(
+        history.height, combined.height, dtype=ends.dtype
+    )
+    return combined[order]
+
+
+def training(
+    features: pl.DataFrame,
+    frame: pl.DataFrame,
+    selected: list[str],
+    origin: int,
+    lead: int,
+    max_history: int | None,
+) -> pl.DataFrame:
+    """Pair issued rows to their targets and check the full key alignment."""
+    engine = _library("polars")
+    start = 0 if max_history is None else max(0, origin - max_history)
+    step = engine.col("step")
+    delta = lead - 1
+    rows = features.filter((step >= start) & (step < origin - delta))
+    target = frame.select("unique_id", "step", *selected).filter(
+        (step >= start) & (step < origin)
+    )
+    if delta:
+        # Drop each series' first delta targets. Shifting an ID across a
+        # boundary must not pair a late-starting ID with its predecessor.
+        key = engine.col("unique_id")
+        target = target.filter(key == key.shift(delta))
+    if not rows["unique_id"].equals(target["unique_id"]) or not (
+        rows["step"] + delta
+    ).equals(target["step"]):
+        raise ValueError("Training features and targets are misaligned")
+    return rows.hstack(target.select(selected)).filter(
+        (engine.col("release") <= origin) & engine.col("y").is_not_null()
+    )

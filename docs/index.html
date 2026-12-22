@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Train and evaluate models on time-ordered data with Falak ML. Explore walk-forward splits, run a Python example and learn how to check for leakage.">
+  <title>Falak ML · Time series validation in Python</title>
+  <style>
+    :root {
+      --ink: #10312e;
+      --muted: #526663;
+      --green: #006d58;
+      --line: #d5e2dc;
+      --mint: #74dfbd;
+      --amber: #ffc77b;
+      --blue: #a5c0ff;
+      --mono: ui-monospace, "Cascadia Code", "Liberation Mono", monospace;
+      font: 100%/1.55 system-ui, sans-serif;
+      color: var(--ink);
+      scroll-padding-top: 1.4rem;
+    }
+    * {box-sizing: border-box}
+    body, p, h1, h2, h3, pre {margin: 0}
+    body {background: #fcfdf9}
+    a {text-decoration: none; color: inherit}
+    a:hover {color: var(--green); text-decoration: underline; text-underline-offset: .25em}
+    button {font: inherit; color: inherit; border: none; background: transparent; cursor: pointer; padding: 0}
+    :focus-visible {outline: 3px solid #348eea; outline-offset: 4px}
+    .wrap {width: min(74rem, 89%); margin-inline: auto}
+    .row, nav, .brand, .repo, .actions, .legend, .control, .prompt {
+      display: flex;
+      align-items: center;
+    }
+    .row, .prompt, .control {justify-content: space-between}
+    header {border-bottom: 1px solid var(--line)}
+    header .row {min-height: 5rem}
+    .brand {gap: .6rem; font-weight: 740; font-size: 1.25rem; letter-spacing: -.05em}
+    .brand svg {width: 2rem}
+    nav, .actions {font-size: .93rem; font-weight: 600; gap: clamp(.9rem, 2.5vw, 2rem)}
+    .repo {gap: .45rem; border-left: 1px solid var(--line); padding-left: 1.6rem}
+    .hero {background: linear-gradient(115deg, #fcfdf8 24%, #e9f6ed)}
+    .columns {
+      display: grid;
+      grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);
+      gap: 6%;
+      align-items: center;
+      padding-block: clamp(3rem, 6vw, 6rem);
+    }
+    .eyebrow, .label {
+      font: 600 .75rem/1.5 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--green);
+    }
+    .eyebrow {display: flex; gap: .75rem; align-items: center; margin-bottom: 1.1rem}
+    .eyebrow::before {content: ""; width: 1.8rem; height: 2px; background: currentColor}
+    h1, h2, h3 {line-height: 1.08; letter-spacing: -.05em}
+    h1 {font-size: clamp(2.35rem, 4.5vw, 3.85rem); font-weight: 690}
+    h1 span {color: var(--green)}
+    h2 {font-size: clamp(1.9rem, 3vw, 2.6rem); font-weight: 670}
+    .intro {max-width: 28rem; margin-top: 1.3rem; font-size: 1.075rem; color: var(--muted)}
+    .actions {margin-top: 1.9rem}
+    .primary {
+      background: var(--green);
+      color: white;
+      padding: .85rem 1.2rem;
+      border-radius: .45rem;
+    }
+    .primary:hover {background: var(--ink); color: white; text-decoration: none}
+    .primary span {padding-left: .85rem}
+    .panel {
+      background: #112f2d;
+      color: #f7fffb;
+      padding: clamp(1.2rem, 2.4vw, 2rem);
+      border-radius: 1.1rem;
+      box-shadow: 0 1.2rem 2.5rem #0c43321a;
+    }
+    .panel h2 {font-size: 1.3rem; font-weight: 590; letter-spacing: -.025em}
+    .panel .label {color: #a9c6bf; font-size: .69rem}
+    .legend {margin: 1rem 0 1.2rem; gap: 1.15rem; font-size: .8rem; color: #d2e3df}
+    .legend span {display: inline-flex; align-items: center; gap: .4rem}
+    .legend i {width: .68rem; height: .68rem; border-radius: 2px}
+    .train {background: var(--mint)}
+    .test {background: var(--blue)}
+    .purge {background: repeating-linear-gradient(135deg, var(--amber) 0 4px, #bd8341 4px 6px)}
+    .fold, .axis {
+      display: grid;
+      grid-template-columns: 4.25rem 1fr;
+      align-items: center;
+      width: 100%;
+      text-align: left;
+      font: .8rem/1 var(--mono);
+    }
+    .fold {color: #bfd6cf; min-height: 2.4rem}
+    .fold:hover, .fold[aria-pressed="true"] {color: white; font-weight: bold}
+    .fold[aria-pressed="true"] .days {outline: 1px solid #f1fcf6; outline-offset: 3px}
+    .days, .weeks {display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px}
+    .week {display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px}
+    .week i {height: 1.35rem; border-radius: 1px}
+    .later {background: #294946}
+    .axis {color: #acc6be; font-size: .7rem; margin-top: .5rem}
+    .weeks {text-align: center}
+    .control {
+      border-top: 1px solid #395552;
+      margin: 1.25rem 0 .6rem;
+      padding-top: 1rem;
+      gap: 1rem;
+      font-size: .88rem;
+    }
+    .control label {white-space: nowrap}
+    input {width: 100%; min-width: 3.5rem; margin: 0; accent-color: var(--mint); cursor: pointer}
+    output {min-width: 4.3rem; text-align: right; font: bold .9rem var(--mono); color: var(--amber)}
+    #detail {font-size: .9rem; color: #daebe6; min-height: 3.1em}
+    .section {border-top: 1px solid var(--line)}
+    .section .columns {padding-block: clamp(2.5rem, 5vw, 4.75rem)}
+    .section .intro {font-size: 1rem}
+    .section a {color: var(--green); font-weight: 610}
+    .inline {display: inline-block; margin-top: 1rem}
+    .terminal {background: #eff4f0; border: 1px solid var(--line); border-radius: .8rem; overflow: hidden}
+    .prompt {padding: .75rem 1.15rem; border-bottom: 1px solid var(--line)}
+    #copy {font-weight: 620; font-size: .87rem; color: var(--green)}
+    #copy:hover {text-decoration: underline}
+    pre {padding: 1.15rem; overflow: auto}
+    code {font: .87rem/1.8 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere}
+    .guide {padding-block: clamp(2.75rem, 5vw, 4.5rem)}
+    .group {display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.25rem; margin-top: 2rem}
+    h3 {font-size: 1.2rem; margin-bottom: .9rem; font-weight: 620; letter-spacing: -.03em}
+    .group a {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .75rem;
+      padding: .9rem 0;
+      border-top: 1px solid var(--line);
+      font-size: .925rem;
+      font-weight: 500;
+    }
+    .group a::after, .jump::after, .repo span::after {
+      content: "";
+      display: inline-block;
+      width: .9em;
+      height: .9em;
+      margin-left: .35em;
+      flex: none;
+      background: currentColor;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 13L13 3M4 3h9v9' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    footer {padding-block: 1.8rem; font-size: .86rem; color: var(--muted)}
+    @media (max-width: 62rem) {
+      .columns {grid-template-columns: 1fr; gap: 2.2rem}
+      .wrap {max-width: 42rem}
+      h1 {font-size: clamp(2.35rem, 8vw, 3.65rem)}
+      .intro {max-width: 36rem}
+      .group {grid-template-columns: 1fr}
+      .panel {padding: 1.6rem}
+    }
+    @media (max-width: 39rem) {
+      .brand {font-size: 1.05rem; gap: .42rem}
+      .brand svg {width: 1.65rem}
+      .repo {padding-left: 0; border: 0}
+      .repo span, nav a:first-child, .panel .label {display: none}
+      header .row {min-height: 4.25rem}
+      .actions {gap: 1.15rem; font-size: .9rem}
+      .primary {padding: .8rem 1rem}
+      .primary span {padding-left: .35rem}
+      .panel {padding: 1.25rem 1rem}
+      .legend {gap: .85rem; font-size: .76rem}
+      .fold, .axis {grid-template-columns: 3.55rem 1fr; font-size: .73rem}
+      .fold {min-height: 2.7rem}
+      .days, .weeks {gap: 3px}
+      .week {gap: 0}
+      .week i {border-radius: 0}
+      .control {gap: .45rem}
+      .control label, output {font-size: .8rem}
+      #detail {min-height: 4.65em}
+      footer .row {flex-wrap: wrap; gap: .5rem}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap row">
+      <a href="#" class="brand" aria-label="Falak ML home">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <path fill="#006d58" d="M2 9 21 1h13L15 9v19L2 34z"/>
+          <path fill="#35b395" d="m18 11 16-7v9l-16 7z"/>
+          <path fill="#10312e" d="m18 23 10-4.5v8L18 31z"/>
+        </svg>
+        Falak ML
+      </a>
+      <nav aria-label="Main">
+        <a href="#start">Quickstart</a>
+        <a href="#guides">Guides</a>
+        <a class="repo" href="https://github.com/mohamadtarabulsi/falak-ml" aria-label="Falak ML on GitHub">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/>
+            <path d="M6 8v8M18 8c0 7-12 2-12 8"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="wrap columns">
+        <section>
+          <p class="eyebrow">Time series validation in Python</p>
+          <h1>Keep the future<br><span>out of training.</span></h1>
+          <p class="intro">Train on past observations, test on later ones and compare each forecast with a baseline. See which rows you lose when outcomes arrive late.</p>
+          <div class="actions">
+            <a class="primary" href="#start">Get started <span aria-hidden="true">↓</span></a>
+            <a class="jump" href="algorithms.md">How it works</a>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="split-title">
+          <div class="row">
+            <h2 id="split-title">Walk-forward splits</h2>
+            <span class="label">Select a fold</span>
+          </div>
+          <div class="legend">
+            <span><i class="train"></i>Train</span>
+            <span><i class="purge"></i>Purged</span>
+            <span><i class="test"></i>Test</span>
+            <span><i class="later"></i>Later</span>
+          </div>
+          <div id="folds" role="group" aria-label="Select a fold to inspect"></div>
+          <div class="axis" aria-hidden="true">
+            Week <span class="weeks"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></span>
+          </div>
+          <div class="control">
+            <label for="delay">Outcome delay</label>
+            <input type="range" id="delay" min="1" max="14" value="1">
+            <output id="duration" for="delay">1 day</output>
+          </div>
+          <p id="detail" aria-live="polite">Choose a fold or adjust the delay. Training excludes outcomes that arrive on or after the first test day.</p>
+          <noscript>Enable JavaScript for the interactive diagram.</noscript>
+        </section>
+      </div>
+    </div>
+    <section id="start" class="section">
+      <div class="wrap columns">
+        <div>
+          <p class="eyebrow">Quickstart</p>
+          <h2>Run your first evaluation</h2>
+          <p class="intro">Use Git and a Python 3.11+ virtual environment. The sample has 84 synthetic days. Logistic regression starts with 27 known outcomes and makes 56 predictions across eight weekly tests.</p>
+          <a class="inline jump" href="training.md">Train with your own CSV</a>
+        </div>
+        <div class="terminal">
+          <div class="prompt">
+            <span class="label">Shell</span>
+            <button type="button" id="copy" aria-live="polite">Copy commands</button>
+          </div>
+          <pre tabindex="0"><code id="commands">git clone https://github.com/mohamadtarabulsi/falak-ml.git
+cd falak-ml
+python -m pip install 'falak-ml[train]'
+falak-ml train examples/observations.csv \
+  --features signal activity</code></pre>
+        </div>
+      </div>
+    </section>
+    <section id="guides" class="section">
+      <div class="wrap guide">
+        <p class="eyebrow">Documentation</p>
+        <h2>Guides and examples</h2>
+        <div class="group">
+          <div>
+            <h3>Prepare and train</h3>
+            <a href="training.md">Train on time-ordered data</a>
+            <a href="schema.md">Validate feature inputs</a>
+            <a href="features.md">Build a trailing feature</a>
+            <a href="leakage.md">Screen for data leakage</a>
+            <a href="optional-models.md">XGBoost, LightGBM and PyTorch</a>
+          </div>
+          <div>
+            <h3>Evaluate and compare</h3>
+            <a href="algorithms.md">Understand the split rules</a>
+            <a href="selection.md">Tune models with nested splits</a>
+            <a href="reporting.md">Read a validation report</a>
+            <a href="historical.md">Forecast daily bike rentals</a>
+            <a href="series.md">Forecast energy use and air quality</a>
+          </div>
+          <div>
+            <h3>Reproduce and monitor</h3>
+            <a href="experiments.md">Record and replay a run</a>
+            <a href="monitoring.md">Monitor a fitted model</a>
+            <a href="performance.md">Measure runtime</a>
+            <a href="operations.md">Check a release</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="section">
+    <div class="wrap row">
+      <span>Falak ML · Sustainable Use License</span>
+      <a class="jump" href="https://github.com/mohamadtarabulsi/falak-ml/issues">Report an issue</a>
+    </div>
+  </footer>
+  <script>
+    // Resolve guides locally in a checkout and show rendered Markdown on GitHub Pages.
+    if (location.protocol !== "file:") {
+      const docs = "https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/"
+      document.querySelectorAll('a[href$=".md"]').forEach(link => {
+        link.href = new URL(link.getAttribute("href"), docs)
+      })
+    }
+    const delay = document.getElementById("delay")
+    const duration = document.getElementById("duration")
+    const detail = document.getElementById("detail")
+    const folds = document.getElementById("folds")
+    let selected = 0
+
+    function draw() {
+      const lag = Number(delay.value)
+      duration.textContent = lag === 1 ? "1 day" : lag + " days"
+      delay.setAttribute("aria-valuetext", duration.textContent)
+      Array.from(folds.children).forEach((button, index) => {
+        const start = 29 + 7 * index
+        const end = start + 6
+        // The outcome must be known strictly before the test begins.
+        const lastKnown = start - lag - 1
+        const active = index === selected
+        button.setAttribute("aria-pressed", String(active))
+        button.setAttribute("aria-label",
+          "Fold " + (index + 1) + ", " + lastKnown + " training days, " +
+          lag + " purged, test on days " + start + " to " + end)
+        button.querySelectorAll("i").forEach((cell, offset) => {
+          const day = offset + 1
+          cell.className = day <= lastKnown ? "train" : day < start ? "purge" :
+            day <= end ? "test" : "later"
+        })
+        if (active) {
+          detail.textContent = "Train on days 1–" + lastKnown + " and test on days " +
+            start + "–" + end + ". Day " + (lastKnown + 1) +
+            " is excluded because its outcome arrives on day " + start + "."
+        }
+      })
+    }
+
+    for (let index = 0; index < 4; index++) {
+      const button = document.createElement("button")
+      button.className = "fold"
+      button.textContent = "Fold " + (index + 1)
+      const days = document.createElement("span")
+      days.className = "days"
+      for (let week = 0; week < 8; week++) {
+        const cells = document.createElement("span")
+        cells.className = "week"
+        for (let day = 0; day < 7; day++) cells.append(document.createElement("i"))
+        days.append(cells)
+      }
+      button.append(days)
+      button.addEventListener("click", () => {
+        selected = index
+        draw()
+      })
+      folds.append(button)
+    }
+    delay.addEventListener("input", draw)
+    draw()
+
+    const copy = document.getElementById("copy")
+    const commands = document.getElementById("commands")
+    let reset
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(commands.textContent)
+        copy.textContent = "Copied"
+      } catch {
+        window.getSelection().selectAllChildren(commands)
+        copy.textContent = "Selected for copying"
+      }
+      clearTimeout(reset)
+      reset = setTimeout(() => { copy.textContent = "Copy commands" }, 2500)
+    })
+  </script>
+</body>
+</html>

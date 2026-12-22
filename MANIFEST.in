@@ -1,0 +1,17 @@
+include examples/observations.csv examples/future.csv examples/daily.csv
+include examples/add_feature.py examples/planted_leak_demo.py
+include examples/fixture_run/manifest.json
+include examples/fixture_run/walk_forward_report.json
+include examples/fixture_run/lockbox_report.json
+recursive-include docs *.md
+recursive-include benchmarks *.py
+include CHANGELOG.md uv.lock pylintrc
+recursive-include tests *.py
+include CONTRIBUTING.md LICENSES/Apache-2.0.txt
+recursive-include tools *.py
+include docs/index.html
+include examples/train_optional.py examples/nested_search.py
+include docs/.nojekyll docs/sales-forecast.png
+include examples/forecast.ipynb examples/leakage.ipynb
+include examples/plot_forecast.py
+recursive-include benchmarks/results *.csv

@@ -1,0 +1,292 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Weight updates for T5, Bolt and grouped Chronos networks."""
+
+from collections import abc
+import contextlib
+import math
+import pathlib
+import random
+from typing import Any
+
+import numpy as np
+
+from falak_ml.forecast import _checkpoint_validation
+from falak_ml.forecast import _chronos_lora
+from falak_ml.forecast import _regression_features
+from falak_ml.forecast.chronos import _as_float32, _RNG_LOCK
+
+
+@contextlib.contextmanager
+def seeded(torch: Any, seed: int) -> abc.Iterator[None]:
+    """Restores the random streams changed by the provider and trainer."""
+    devices = list(range(torch.cuda.device_count()))
+    with _RNG_LOCK, torch.random.fork_rng(devices=devices):
+        python_state = random.getstate()
+        numpy_state = np.random.get_state()
+        try:
+            random.seed(seed)
+            np.random.seed(seed)
+            torch.manual_seed(seed)
+            yield
+        finally:
+            random.setstate(python_state)
+            np.random.set_state(numpy_state)
+
+
+def training_choices(
+    eligible: np.ndarray | None,
+    selection: _checkpoint_validation.Selection | None,
+    horizon: int,
+) -> tuple[np.ndarray, ...] | None:
+    """Reserves disjoint labels and rejects panels with no legal examples."""
+    if selection is not None:
+        if selection.cuts[0] < 2 * horizon:
+            raise ValueError("Too little history before validation.")
+        eligible = selection.training_mask(eligible, horizon)
+    choices = None
+    if eligible is not None:
+        allowed = eligible[:, horizon:]
+        if not allowed.any(axis=1).all():
+            raise ValueError(
+                "No eligible training windows with a full forecast length "
+                "of context. Check available_at and known_at."
+            )
+        if not allowed.all():
+            choices = np.nonzero(allowed)
+    return choices
+
+
+def examples(
+    window: _regression_features.Panel, settings: Any
+) -> list[dict[str, Any]]:
+    """Uses only history. Samples internal forecast origins."""
+    periods = window.targets.shape[1]
+    if periods < 2 * window.horizon:
+        raise ValueError(
+            "Need at least twice the forecast length in released history, "
+            "including the reporting delay in the forecast length."
+        )
+    rows: list[dict[str, Any]] = [
+        {"target": row} for row in _as_float32(window.targets)
+    ]
+    if settings.covariates:
+        if not window.known.shape[-1]:
+            raise ValueError("Expected known covariates in both panels.")
+        features = _as_float32(window.known[:, :periods])
+        for row, matrix in zip(rows, features, strict=True):
+            past = {str(i): col.copy() for i, col in enumerate(matrix.T)}
+            # None marks a feature as known at the provider's internal
+            # origins. No values beyond released history enter the fit.
+            row.update(
+                past_covariates=past,
+                future_covariates=dict.fromkeys(past),
+            )
+    if settings.cross_learning:
+        if len(rows) < 2:
+            raise ValueError("Cross-learning needs at least two series.")
+        required = len(rows) * (1 + len(rows[0].get("past_covariates", {})))
+        if settings.batch_size < required:
+            raise ValueError(
+                f"Cross-learning needs batch_size >= {required} to keep "
+                "all series and their covariates in one group."
+            )
+    return rows
+
+
+def _batch(
+    torch: Any,
+    rng: np.random.Generator,
+    inputs: list[dict[str, Any]],
+    context_length: int,
+    horizon: int,
+    size: int,
+    cross_learning: bool,
+    choices: tuple[np.ndarray, ...] | None,
+    end: int | None = None,
+) -> tuple[Any, Any, int]:
+    """Packs complete windows, keeping targets next to their known features."""
+    periods = end if end is not None else len(inputs[0]["target"])
+    channels = 1 + len(inputs[0].get("past_covariates", {}))
+    # Keep at least one whole group, even if it exceeds the row budget.
+    size = max(1, size // channels)
+    if cross_learning:
+        # Use one cut per complete panel. If series had different cuts,
+        # one series' context could include another series' label dates.
+        groups = size // len(inputs)
+        rows = np.tile(np.arange(len(inputs)), groups)
+        if choices is None:
+            origins = rng.integers(horizon, periods - horizon + 1, size=groups)
+        else:
+            origins = rng.choice(choices[1], size=groups) + horizon
+        cuts = np.repeat(origins, len(inputs))
+    elif choices is None:
+        rows = rng.integers(len(inputs), size=size)
+        cuts = rng.integers(horizon, periods - horizon + 1, size=size)
+    else:
+        index = rng.integers(len(choices[0]), size=size)
+        rows, cuts = choices[0][index], choices[1][index] + horizon
+    return _pack(torch, inputs, context_length, horizon, rows, cuts, channels)
+
+
+def _pack(
+    torch: Any,
+    inputs: list[dict[str, Any]],
+    context_length: int,
+    horizon: int,
+    rows: np.ndarray,
+    cuts: np.ndarray,
+    channels: int,
+) -> tuple[Any, Any, int]:
+    """Materializes only context and future values for the specified cuts."""
+    size = len(rows)
+    width = min(context_length, int(cuts.max()))
+    history = np.full((size * channels, width), np.nan, dtype=np.float32)
+    labels = np.empty((size * channels, horizon), dtype=np.float32)
+    for i, (row, cut) in enumerate(zip(rows, cuts, strict=True)):
+        example = inputs[row]
+        features = example.get("past_covariates", {}).values()
+        for j, series in enumerate((example["target"], *features)):
+            index = i * channels + j
+            context = series[max(0, cut - width) : cut]
+            history[index, -len(context) :] = context
+            labels[index] = series[cut : cut + horizon]
+    return torch.from_numpy(history), torch.from_numpy(labels), channels
+
+
+def _grouped_loss(
+    torch: Any, base: Any, history: Any, labels: Any, channels: int, series: int
+) -> Any:
+    """Fits quantiles with target labels excluded from known future inputs."""
+    device = base.model.device
+    groups = torch.arange(len(labels), device=device) // (channels * series)
+    future = labels.to(device)
+    targets = torch.full_like(future, float("nan"))
+    targets[::channels] = future[::channels]
+    # Group attention can use scheduled features, but it must never see
+    # target labels or history from a different forecast origin.
+    features = future.clone()
+    features[::channels] = float("nan")
+    result = base.model(
+        context=history.to(device),
+        group_ids=groups,
+        future_target=targets,
+        future_covariates=features,
+        num_output_patches=math.ceil(
+            labels.shape[1] / base.model_output_patch_size
+        ),
+    )
+    # The native loss averages over all rows, including masked covariates.
+    return result.loss * channels
+
+
+def _token_loss(torch: Any, base: Any, history: Any, labels: Any) -> Any:
+    """Predicts tokens at the context scale, ignoring unused decoder steps."""
+    # The provider tokenizer creates its bucket boundaries and EOS on CPU.
+    tokens, mask, scale = base.tokenizer.context_input_transform(history)
+    # The tokenizer requires the full prediction length. For partial windows
+    # remove padding and the end token to avoid teaching premature stopping.
+    length = labels.shape[1]
+    unused = base.model_prediction_length - length
+    padded = torch.nn.functional.pad(labels, (0, unused), value=float("nan"))
+    targets, _ = base.tokenizer.label_input_transform(padded, scale)
+    if unused:
+        targets = targets[:, :length].contiguous()
+    device = base.model.device
+    return base.model.model(
+        input_ids=tokens.to(device),
+        attention_mask=mask.to(device),
+        labels=targets.to(device),
+    ).loss
+
+
+def fit(
+    torch: Any,
+    base: Any,
+    family: str,
+    inputs: list[dict[str, Any]],
+    horizon: int,
+    settings: Any,
+    folder: pathlib.Path,
+    choices: tuple[np.ndarray, ...] | None,
+    selection: _checkpoint_validation.Selection | None,
+) -> Any:
+    """Trains a fresh pipeline and saves just its config and safe weights."""
+    is_t5 = family == "ChronosPipeline"
+    network = base.model.model if is_t5 else base.model
+    network.float().train()
+    merge = None
+    if settings.lora_rank is not None:
+        merge = _chronos_lora.attach(torch, network, settings.lora_rank)
+    parameters = [p for p in network.parameters() if p.requires_grad]
+    rng = np.random.default_rng(settings.seed)
+    optimizer = torch.optim.AdamW(
+        parameters, lr=settings.learning_rate, weight_decay=0.01
+    )
+
+    def score(history: Any, labels: Any, channels: int) -> Any:
+        if is_t5:
+            return _token_loss(torch, base, history, labels)
+        if family in ("Chronos2Pipeline", "Chronos3Pipeline"):
+            series = len(inputs) if settings.cross_learning else 1
+            return _grouped_loss(torch, base, history, labels, channels, series)
+        return network(
+            context=history.to(settings.device),
+            target=labels.to(settings.device),
+        ).loss
+
+    @torch.no_grad()
+    def evaluate() -> bool:
+        if selection is None:
+            return False
+        network.eval()
+        channels = 1 + len(inputs[0].get("past_covariates", {}))
+        size = max(1, settings.batch_size // channels)
+        total = 0.0
+        for cut in selection.cuts:
+            for start in range(0, len(inputs), size):
+                rows = np.arange(start, min(start + size, len(inputs)))
+                batch = _pack(
+                    torch,
+                    inputs,
+                    base.model_context_length,
+                    horizon,
+                    rows,
+                    np.full(len(rows), cut),
+                    channels,
+                )
+                total += len(rows) * score(*batch).item()
+        network.train()
+        mean = total / (len(inputs) * len(selection.cuts))
+        return selection.observe(mean, parameters)
+
+    evaluate()
+    for _ in range(settings.steps):
+        history, labels, channels = _batch(
+            torch,
+            rng,
+            inputs,
+            base.model_context_length,
+            horizon,
+            settings.batch_size,
+            settings.cross_learning,
+            choices,
+            selection.cuts[0] if selection is not None else None,
+        )
+        optimizer.zero_grad(set_to_none=True)
+        loss = score(history, labels, channels)
+        if not torch.isfinite(loss).item():
+            raise ValueError("Training produced a non-finite loss.")
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(
+            parameters, max_norm=1.0, error_if_nonfinite=True
+        )
+        optimizer.step()
+        if evaluate():
+            break
+    if selection is not None:
+        selection.restore(parameters)
+    network.eval()
+    if merge is not None:
+        merge()
+    network.save_pretrained(folder / "finetuned-ckpt", safe_serialization=True)
+    return base

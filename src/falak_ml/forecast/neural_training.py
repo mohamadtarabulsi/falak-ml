@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Defines per-epoch neural training events and learning rate schedules."""
+
+from __future__ import annotations
+
+from collections import abc
+import dataclasses
+import functools
+import importlib
+import math
+import numbers
+
+import numpy as np
+
+from falak_ml.forecast import _neural_windows
+from falak_ml.forecast import _validation
+
+
+@dataclasses.dataclass(frozen=True)
+class Epoch:
+    """Measurements after a complete training epoch.
+
+    Attributes:
+        epoch: One-based epoch number, including any resumed epochs.
+        best_epoch: Lowest validation MAE so far, or the current epoch when
+            validation is disabled.
+        learning_rate: Step size used throughout this epoch.
+        train_loss: Mean minibatch objective weighted by minibatch size.
+        validation_mae: Held-out error in target units, or None.
+        epochs_planned: Total budget including any resumed epochs.
+        train_windows: Number of training windows processed this epoch.
+        minibatches: Number of minibatches before gradient accumulation.
+        best_validation_mae: Lowest held-out error so far, or None.
+        stale_epochs: Epochs since an improvement exceeding min_delta.
+    """
+
+    epoch: int
+    best_epoch: int
+    learning_rate: float
+    train_loss: float
+    validation_mae: float | None
+    epochs_planned: int = 0
+    train_windows: int = 0
+    minibatches: int = 0
+    best_validation_mae: float | None = None
+    stale_epochs: int = 0
+
+
+@dataclasses.dataclass(frozen=True)
+class StopAtMAE:
+    """Stops after the first epoch reaching a validation MAE target.
+
+    Attributes:
+        threshold: Finite nonnegative error in original target units.
+    """
+
+    threshold: float
+
+    def __post_init__(self):
+        if (
+            not isinstance(self.threshold, numbers.Real)
+            or isinstance(self.threshold, (bool, np.timedelta64))
+            or not math.isfinite(self.threshold)
+            or self.threshold < 0
+        ):
+            raise ValueError("threshold must be finite and nonnegative")
+
+    def __call__(self, event: Epoch) -> bool:
+        """Returns False once held-out MAE is at or below the target."""
+        if event.validation_mae is None:
+            raise ValueError("StopAtMAE requires validation_windows > 0")
+        return bool(event.validation_mae > self.threshold)
+
+
+Callbacks = abc.Sequence[abc.Callable[[Epoch], bool | None]]
+
+
+def listeners(callbacks: Callbacks) -> tuple:
+    """Snapshots the ordered callbacks before any network updates."""
+    if not isinstance(callbacks, abc.Sequence) or isinstance(
+        callbacks, (str, bytes)
+    ):
+        raise ValueError("callbacks must be a sequence of callables")
+    result = tuple(callbacks)
+    if not all(callable(fn) for fn in result):
+        raise ValueError("callbacks must be a sequence of callables")
+    return result
+
+
+def notify(callbacks: Callbacks, event: Epoch) -> bool:
+    """Runs every observer in order. An explicit False requests a stop."""
+    stopped = False
+    for callback in callbacks:
+        response = callback(event)
+        if response is False:
+            stopped = True
+        elif response is not None and response is not True:
+            raise ValueError("Each callback must return None, True or False")
+    return stopped
+
+
+def schedule(
+    learning_rate, validation_windows, lr_schedule, lr_period, lr_factor, min_lr
+) -> tuple[str | None, int, float, float]:
+    """Checks and normalizes arguments independently of the torch backend."""
+    if lr_schedule is not None and (
+        not isinstance(lr_schedule, str)
+        or lr_schedule not in {"step", "cosine", "plateau"}
+    ):
+        raise ValueError("lr_schedule must be None, step, cosine or plateau")
+    if lr_schedule == "plateau" and not validation_windows:
+        raise ValueError("plateau requires validation_windows > 0")
+    period = _validation.positive(lr_period, "lr_period")
+    if (
+        not isinstance(lr_factor, numbers.Real)
+        or isinstance(lr_factor, (bool, np.timedelta64))
+        or not 0 < lr_factor < 1
+    ):
+        raise ValueError("lr_factor must be between 0 and 1, exclusive")
+    if (
+        not isinstance(min_lr, numbers.Real)
+        or isinstance(min_lr, (bool, np.timedelta64))
+        or not 0 <= min_lr < learning_rate
+    ):
+        raise ValueError("min_lr must be nonnegative and below learning_rate")
+    if lr_schedule is None and (period != 5 or min_lr != 0):
+        raise ValueError("lr_period and min_lr require an lr_schedule")
+    if lr_schedule in (None, "cosine") and lr_factor != 0.5:
+        raise ValueError("lr_factor requires step or plateau")
+    return lr_schedule, period, float(lr_factor), float(min_lr)
+
+
+def rate(recipe, completed: int, reductions: int) -> float:
+    """Computes the next rate independently of the final epoch budget."""
+    base = recipe.learning_rate
+    floor = recipe.min_lr
+    if completed == 0 or recipe.lr_schedule is None:
+        return base
+    if recipe.lr_schedule == "cosine":
+        if completed >= recipe.lr_period:
+            return floor
+        fraction = (1 + math.cos(math.pi * completed / recipe.lr_period)) / 2
+        return floor + (base - floor) * fraction
+    if recipe.lr_schedule == "step":
+        reductions = completed // recipe.lr_period
+    return max(floor, base * recipe.lr_factor**reductions)
+
+
+@dataclasses.dataclass(frozen=True)
+class TrainingOptions:
+    """Overrides PyTorch training components for one fit or fine-tuning run.
+
+    Attributes:
+        optimizer: Factory accepting parameters, lr and weight_decay.
+        scheduler: Factory accepting an optimizer. Stepped between epochs.
+        loss: Point objective returning one normalized loss per target.
+        distributed: Split each CPU minibatch across an initialized Gloo group.
+    """
+
+    optimizer: abc.Callable | None = None
+    scheduler: abc.Callable | None = None
+    loss: abc.Callable | None = None
+    distributed: bool = False
+
+    def __post_init__(self):
+        if not isinstance(self.distributed, bool):
+            raise TypeError("distributed must be boolean")
+        for name in ("optimizer", "scheduler", "loss"):
+            component = getattr(self, name)
+            if component is not None and not callable(component):
+                raise TypeError(f"{name} must be callable")
+            if self.distributed and component is not None:
+                raise ValueError(f"Distributed training forbids custom {name}")
+
+
+def collective(function):
+    """Runs the entire fit, including input checks, as one collective call."""
+
+    @functools.wraps(function)
+    def fit(*args, **kwargs):
+        options = kwargs.get("training_options")
+        if isinstance(options, TrainingOptions) and options.distributed:
+            module = importlib.import_module(
+                "falak_ml.forecast._neural_collective"
+            )
+            return module.apply(function, args, kwargs)
+        return function(*args, **kwargs)
+
+    return fit
+
+
+def instance_norm(options, family, architecture):
+    """Checks reversible normalization and its serialized pair of settings."""
+
+    if options is False:
+        return False
+    if (
+        family not in (None, "quantile")
+        or architecture in _neural_windows.DISTRIBUTIONAL
+    ):
+        raise ValueError(
+            "use_reversible_instance_norm needs a point or quantile model"
+        )
+    if options is True:
+        return True, 1e-5
+    if isinstance(options, abc.Mapping):
+        if set(options) - {"affine", "eps"}:
+            raise ValueError(
+                "use_reversible_instance_norm accepts affine and eps"
+            )
+        affine = options.get("affine", True)
+        eps = options.get("eps", 1e-5)
+    elif isinstance(options, (tuple, list)) and len(options) == 2:
+        affine, eps = options
+    else:
+        raise ValueError("use_reversible_instance_norm needs a bool or mapping")
+    if not isinstance(affine, bool):
+        raise ValueError("affine must be a bool")
+    if (
+        isinstance(eps, bool)
+        or not isinstance(eps, numbers.Real)
+        or not 1e-12 <= eps <= 1
+    ):
+        raise ValueError("eps must be in [1e-12, 1]")
+    return affine, float(eps)

@@ -1,0 +1,264 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Tests inputs that repeat answers they could not have known."""
+
+import warnings
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from falak_ml import forecast
+
+
+def _sales(ids: int = 4, days: int = 120, seed: int = 0) -> pd.DataFrame:
+    """Simulates weekly demand with an honest input known a month ahead."""
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range("2025-01-01", periods=days)
+    week = np.sin(np.arange(days) * 2 * np.pi / 7)
+    parts = []
+    for index in range(ids):
+        temp = rng.normal(20, 5, days)
+        noise = rng.normal(0, 5, days)
+        parts.append(
+            pd.DataFrame(
+                {
+                    "unique_id": f"store-{index}",
+                    "ds": dates,
+                    "temp": temp,
+                    "y": 100 + 20 * week + 2 * temp + noise,
+                    "known_at": dates - pd.Timedelta(days=30),
+                }
+            )
+        )
+    return pd.concat(parts, ignore_index=True)
+
+
+def _noise(frame: pd.DataFrame, scale: float) -> np.ndarray:
+    """Draws repeatable errors as a share of the target's overall spread."""
+    rng = np.random.default_rng(7)
+    return rng.normal(scale=scale * frame["y"].std(), size=len(frame))
+
+
+def _by_series(frame: pd.DataFrame, change) -> pd.Series:
+    """Applies one change to every series and fills the edges with zero."""
+    return frame.groupby("unique_id")["y"].transform(change).fillna(0.0)
+
+
+_LEAKS = {
+    "copy": (0, lambda f: f["y"]),
+    "other units": (0, lambda f: 7 - 3 * f["y"]),
+    "copy with noise": (0, lambda f: f["y"] + _noise(f, 0.01)),
+    "logarithm": (0, lambda f: np.log(f["y"])),
+    "tomorrow": (1, lambda f: _by_series(f, lambda y: y.shift(-1))),
+    "next change": (1, lambda f: _by_series(f, lambda y: y.diff().shift(-1))),
+    "three days ago": (-3, lambda f: _by_series(f, lambda y: y.shift(3))),
+}
+
+
+@pytest.mark.parametrize("name", _LEAKS)
+def test_planted_leaks_are_found_at_their_offset(name):
+    frame = _sales()
+    ahead, leak = _LEAKS[name]
+    frame["note"] = leak(frame)
+    predictor = forecast.Predictor(7, known=["temp", "note"])
+    found = predictor.check_inputs(frame)
+    assert found["input"].tolist() == ["note"]
+    assert found[["periods_ahead", "series", "checked"]].values.tolist() == [
+        [ahead, 4, 4]
+    ]
+    exact = name not in ("copy with noise", "logarithm")
+    assert (found["unexplained"].item() < 1e-6) == exact
+
+
+def _weekly(values: pd.Series, name: str) -> pd.Series:
+    """Repeats one figure on each of seven days, as in a weekly report."""
+    week = np.arange(len(values)) // 7
+    return values.groupby(week).transform(name)
+
+
+_MIXES = {
+    "average up to today": (0, lambda y: y.rolling(7).mean()),
+    "average around today": (3, lambda y: y.rolling(7, center=True).mean()),
+    "total of next week": (7, lambda y: y.shift(-7).rolling(7).sum()),
+    "average of the calendar week": (6, lambda y: _weekly(y, "mean")),
+    "highest of the calendar week": (6, lambda y: _weekly(y, "max")),
+    "gaps filled backward": (6, lambda y: _weekly(y, "last")),
+}
+
+
+@pytest.mark.parametrize("name", _MIXES)
+def test_inputs_computed_from_later_targets_are_found(name):
+    frame = _sales(days=200)
+    ahead, leak = _MIXES[name]
+    frame["note"] = _by_series(frame, leak)
+    found = forecast.Predictor(7, known=["temp", "note"]).check_inputs(frame)
+    assert found[["input", "match"]].values.tolist() == [["note", "combines"]]
+    assert found[["periods_ahead", "series", "checked"]].values.tolist() == [
+        [ahead, 4, 4]
+    ]
+    assert found["unexplained"].item() < 1e-6
+
+
+def test_a_trace_of_the_answer_is_found():
+    frame = _sales(days=200)
+    frame["note"] = _by_series(frame, lambda y: 0.05 * y + 0.95 * y.shift(1))
+    found = forecast.Predictor(7, known=["note"]).check_inputs(frame)
+    assert found[["match", "periods_ahead"]].values.tolist() == [["repeats", 0]]
+
+
+def test_past_averages_are_fair_once_released():
+    frame = _sales(days=200)
+    frame["trend"] = _by_series(frame, lambda y: y.shift(7).rolling(7).mean())
+    frame["last_week"] = _by_series(
+        frame, lambda y: _weekly(y, "mean").shift(7)
+    )
+    week_ago = frame["ds"] - pd.Timedelta(days=7)
+    predictor = forecast.Predictor(7, known=["trend", "last_week"])
+    assert predictor.check_inputs(frame.assign(known_at=week_ago)).empty
+    # A forecast a week ahead can't use the average of the last five days.
+    frame["trend"] = _by_series(frame, lambda y: y.shift(2).rolling(5).mean())
+    found = predictor.check_inputs(frame.assign(known_at=week_ago))
+    assert found[["input", "match", "periods_ahead"]].values.tolist() == [
+        ["trend", "combines", -2]
+    ]
+
+
+def test_a_rounded_average_is_found_in_a_short_history():
+    frame = _sales(days=60)
+    frame["note"] = _by_series(
+        frame, lambda y: y.rolling(3, center=True).mean()
+    )
+    frame["note"] = frame["note"].round(1)
+    predictor = forecast.Predictor(7, known=["note"])
+    assert predictor.check_inputs(frame)["periods_ahead"].item() == 1
+    match = "'note' can be computed from several targets, up to the one 1 per"
+    with pytest.warns(forecast.LeakageWarning, match=match):
+        predictor.fit_single(frame, forecast.regression(lags=(1, 7)))
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_honest_inputs_pass(seed):
+    frame = _sales(seed=seed)
+    frame["day"] = frame.groupby("unique_id").cumcount().astype(float)
+    frame["random"] = _noise(frame, 1)
+    frame["promo"] = (frame["random"] > frame["random"].median()).astype(float)
+    # Accurate outside forecasts are legitimate inputs.
+    frame["vendor"] = frame["y"] + _noise(frame, 0.3)
+    names = ["temp", "day", "random", "promo", "vendor"]
+    assert forecast.Predictor(7, known=names).check_inputs(frame).empty
+
+
+def test_past_inputs_may_repeat_released_targets():
+    frame = _sales()
+    frame["same_day"] = frame["y"]
+    frame["yesterday"] = _by_series(frame, lambda y: y.shift(1))
+    frame["tomorrow"] = _by_series(frame, lambda y: y.shift(-1))
+    names = ["same_day", "yesterday", "tomorrow"]
+    found = forecast.Predictor(7, past=names).check_inputs(frame)
+    assert found["input"].tolist() == ["tomorrow"]
+    assert found["periods_ahead"].item() == 1
+
+
+def test_known_time_decides_whether_a_lag_is_a_leak():
+    frame = _sales()
+    frame["last_week"] = _by_series(frame, lambda y: y.shift(7))
+    predictor = forecast.Predictor(7, known=["last_week"])
+    released = frame.assign(known_at=frame["ds"] - pd.Timedelta(days=7))
+    assert predictor.check_inputs(released).empty
+    early = frame.assign(known_at=frame["ds"] - pd.Timedelta(days=8))
+    assert predictor.check_inputs(early)["periods_ahead"].item() == -7
+    # The same feature leaks when each target is published two days late.
+    published = frame["ds"] + pd.Timedelta(days=2)
+    late = released.assign(available_at=published.clip(upper=frame["ds"].max()))
+    assert predictor.check_inputs(late)["periods_ahead"].item() == -7
+
+
+def test_one_bad_series_is_counted():
+    frame = _sales()
+    bad = frame["unique_id"] == "store-2"
+    frame["note"] = np.where(bad, frame["y"], _noise(frame, 1))
+    found = forecast.Predictor(7, known=["note"]).check_inputs(frame)
+    assert found[["series", "checked"]].values.tolist() == [[1, 4]]
+
+
+def test_a_few_spikes_are_not_enough_evidence():
+    frame = _sales()
+    day = frame.groupby("unique_id").cumcount()
+    frame["event"] = day.isin([30, 60]).astype(float)
+    frame["y"] = 5 * frame["event"]
+    assert forecast.Predictor(7, known=["event"]).check_inputs(frame).empty
+
+
+def test_predictable_values_carry_no_answer():
+    frame = _sales()
+    day = frame.groupby("unique_id").cumcount()
+    frame["cost"] = day.astype(float)
+    frame["y"] = 4.0 * (day % 2)
+    assert forecast.Predictor(2, known=["cost"]).check_inputs(frame).empty
+
+
+def test_a_flag_cannot_repeat_a_detailed_target():
+    frame = _sales()
+    day = frame.groupby("unique_id").cumcount()
+    frame["open"] = (day % 3 > 0).astype(float)
+    frame["y"] = frame["open"] * (500 + _noise(frame, 1))
+    predictor = forecast.Predictor(2, known=["open"])
+    assert predictor.check_inputs(frame).empty
+    # The same flag is a copy when the target is yes or no.
+    rng = np.random.default_rng(5)
+    frame["open"] = rng.integers(0, 2, len(frame)).astype(float)
+    frame["y"] = 1 - frame["open"]
+    assert predictor.check_inputs(frame)["series"].item() == 4
+
+
+def test_every_fit_warns():
+    frame = _sales()
+    frame["note"] = frame["y"]
+    predictor = forecast.Predictor(7, known=["note", "temp"])
+    recipe = forecast.regression(lags=(1, 7))
+    levels = (0.1, 0.5, 0.9)
+    match = "'note' almost repeats the target on the same date in 4 of 4 series"
+    with pytest.warns(forecast.LeakageWarning, match=match) as caught:
+        predictor.fit(frame, {"ridge": recipe}, windows=1)
+    assert caught[0].filename == __file__
+    with pytest.warns(forecast.LeakageWarning, match=match):
+        predictor.fit_single(frame, recipe)
+    with pytest.warns(forecast.LeakageWarning, match=match):
+        predictor.fit_quantiles(
+            frame.assign(y=frame["y"].where(frame["ds"] < "2025-04-24")),
+            {"naive": forecast.baseline_quantiles(quantiles=levels)},
+            windows=1,
+        )
+
+
+def test_the_warning_can_stop_a_fit():
+    frame = _sales()
+    frame["note"] = _by_series(frame, lambda y: y.shift(-2))
+    predictor = forecast.Predictor(7, known=["note"])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", forecast.LeakageWarning)
+        with pytest.raises(forecast.LeakageWarning, match="2 periods later"):
+            predictor.fit(frame, windows=1)
+    assert not predictor.is_fit
+
+
+def test_large_panels_use_an_even_sample():
+    frame = _sales(ids=250, days=60)
+    frame["note"] = frame["y"]
+    found = forecast.Predictor(3, known=["note"]).check_inputs(frame)
+    assert found["checked"].item() == 200
+
+
+def test_short_history_and_missing_inputs_give_no_verdict():
+    frame = _sales(days=15)
+    frame["note"] = frame["y"]
+    found = forecast.Predictor(3, known=["note"]).check_inputs(frame)
+    assert found.empty and list(found) == [
+        "input",
+        "match",
+        "periods_ahead",
+        "series",
+        "checked",
+        "unexplained",
+    ]
+    assert forecast.Predictor(3).check_inputs(frame).empty

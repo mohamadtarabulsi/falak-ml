@@ -1,0 +1,163 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+# A new push to a pull request replaces its unfinished run. On main the running
+# commit finishes and only the newest waiting one follows it.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the locked audit environment
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --all-extras --group neural --python "${{ matrix.python }}"
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - run: black --check src/falak_ml tests examples benchmarks tools
+      - run: pylint --rcfile=pylintrc --recursive=y src/falak_ml tests examples benchmarks tools
+      - run: python -m build --no-isolation
+      - run: python tools/check_distribution.py
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install every optional model, including XGBoost and CatBoost
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --all-extras --group neural --group boosters \
+            --python "${{ matrix.python }}"
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Run a quarter of the test files with branch coverage
+        env:
+          COVERAGE_FILE: .coverage.${{ matrix.part }}
+        run: |
+          find tests -name 'test_*.py' | sort | awk 'NR % 4 == ${{ matrix.part }}' > files.txt
+          xargs coverage run --branch --source=falak_ml \
+            -m pytest -Werror < files.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: coverage-${{ matrix.python }}-${{ matrix.part }}
+          path: .coverage.${{ matrix.part }}
+          include-hidden-files: true
+          if-no-files-found: error
+  coverage:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: coverage-${{ matrix.python }}-*
+          merge-multiple: true
+      - name: Combine the four parts
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --extra audit --python "${{ matrix.python }}"
+          .venv/bin/coverage combine
+          .venv/bin/coverage report --fail-under=90
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Install the locked benchmark environment
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --extra test --python 3.11
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Check accuracy and runtime budgets
+        shell: bash
+        run: |
+          python tools/mutations.py
+          release=$(git tag --list 'v*' --sort=-version:refname | head -n 1)
+          if [ -n "$release" ]; then
+            python tools/compare_runtime.py "$release" | tee performance.md
+          else
+            echo "No release to compare with yet." | tee performance.md
+          fi
+          cat performance.md >> "$GITHUB_STEP_SUMMARY"
+          curl -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/bikes.zip" \
+            'https://archive.ics.uci.edu/static/public/275/bike+sharing+dataset.zip'
+          python benchmarks/historical.py "$RUNNER_TEMP/bikes.zip"
+          python benchmarks/daily_forecasts.py "$RUNNER_TEMP/bikes.zip"
+          export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/references"
+          uv run --locked --group benchmarks --extra columnar --extra test \
+            python -m pytest -Werror benchmarks/
+          uv run --locked --group benchmarks --extra columnar --extra test \
+            python benchmarks/forecast_bikes.py "$RUNNER_TEMP/bikes.zip"
+      - name: Retain the comparison with the latest release
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: timings
+          path: performance.md
+          if-no-files-found: error
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Install native models with CPU neural training
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --extra platform --extra test --group neural --python 3.11
+      - name: Verify independent installation and run forecast tests
+        run: |
+          .venv/bin/python - <<'PY'
+          from importlib.util import find_spec
+          import torch
+          for package in ("darts", "mlforecast", "autogluon"):
+              assert find_spec(package) is None, package
+          PY
+          .venv/bin/python -m pytest -v -Werror \
+            -o faulthandler_timeout=180 -o faulthandler_exit_on_timeout=true \
+            tests/test_forecast*.py

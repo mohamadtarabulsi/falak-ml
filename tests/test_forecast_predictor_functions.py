@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Tests that Predictor compares, saves and updates a user's own function."""
+
+import functools
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from falak_ml import forecast
+
+
+def _data(length=40, late=0):
+    steps = np.arange(length)
+    frames = []
+    for name, level, start in (("a", 3, 0), ("b", 8, late)):
+        frames.append(
+            pd.DataFrame(
+                {
+                    "unique_id": name,
+                    "ds": pd.date_range("2025-01-01", periods=length)[start:],
+                    "y": (level + steps % 7)[start:],
+                }
+            )
+        )
+    return pd.concat(frames, ignore_index=True)
+
+
+def _last_week(history, future, *, freq, scale=1.0):
+    """Repeats the value from seven days earlier for every series."""
+    assert freq == "D"
+    past = history.set_index(["unique_id", "ds"])["y"]
+    lagged = [
+        past.loc[(key, date - pd.Timedelta(days=7))]
+        for key, date in zip(future["unique_id"], future["ds"])
+    ]
+    return future.assign(prediction=scale * np.array(lagged))
+
+
+@pytest.mark.parametrize("late", [0, 9])
+def test_function_wins_updates_and_reloads(tmp_path, late):
+    data = _data(late=late)
+    train = data[data["ds"] < "2025-02-08"]
+    models = {"own": _last_week, "ridge": forecast.regression(lags=[1])}
+    predictor = forecast.Predictor(3).fit(train, models, windows=2)
+    board = predictor.leaderboard().set_index("model")
+    assert board.at["own", "mae"] == 0 < board.at["ridge", "mae"]
+    summary = predictor.fit_summary().set_index("model")
+    assert summary.at["own", "strategy"] == "joint"
+    assert "_last_week" in summary.loc["own"].tolist()
+
+    path = tmp_path / "own.falak"
+    predictor.save(path)
+    restored = forecast.Predictor.load(path, trusted=True)
+    restored.update(data[data["ds"] >= "2025-02-08"])
+    result = restored.predict(model="own")
+    level = result["unique_id"].map({"a": 3, "b": 8})
+    offset = (result["ds"] - pd.Timestamp("2025-01-01")).dt.days % 7
+    np.testing.assert_array_equal(result["prediction"], level + offset)
+
+
+def test_partial_and_callable_object():
+    class Mean:
+        """A stateless forecaster written as a class."""
+
+        def __call__(self, history, future, *, freq):
+            means = history.groupby("unique_id")["y"].mean()
+            return future.assign(prediction=future["unique_id"].map(means))
+
+    models = {
+        "half": functools.partial(_last_week, scale=0.5),
+        "mean": Mean(),
+    }
+    predictor = forecast.Predictor(2).fit(_data(), models, windows=2)
+    summary = predictor.fit_summary().set_index("model")
+    assert "partial" in summary.loc["half"].tolist()
+    assert "Mean" in summary.loc["mean"].tolist()
+    assert predictor.predict(model="half")["prediction"].notna().all()
+
+
+def test_reject_values_that_are_not_models():
+    with pytest.raises(ValueError, match="Invalid forecaster"):
+        forecast.Predictor(2).fit(_data(), {"bad": "ridge"}, windows=2)
+    with pytest.raises(ValueError, match="one prediction per"):
+        forecast.Predictor(2).fit(
+            _data(), {"bad": lambda history, future, *, freq: 1}, windows=2
+        )

@@ -1,0 +1,277 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Assembles global regression examples in a single dense training matrix."""
+
+from collections import abc
+import dataclasses
+import functools
+from typing import Any
+
+import numpy as np
+from sklearn import base, config_context, pipeline, preprocessing
+from sklearn.utils.validation import has_fit_parameter
+
+from falak_ml.forecast import _candidate_errors as errors
+from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import training_budget
+from falak_ml.forecast._regression_features import Array as _Array
+
+
+def standardize(values: _Array) -> tuple[_Array, _Array, _Array]:
+    """Calculates finite, per-series target statistics from training only."""
+    with np.errstate(over="ignore", invalid="ignore"):
+        center = values.mean(axis=1, keepdims=True)
+        scale = values.std(axis=1, keepdims=True)
+        scale[scale == 0] = 1
+        targets = (values - center) / scale
+    if not np.isfinite(scale).all() or not np.isfinite(targets).all():
+        raise ValueError("Expected finite standardized targets and scales")
+    return targets, center, scale
+
+
+@dataclasses.dataclass(frozen=True)
+class Training:
+    """Stores inputs for series of equal length, indexed by ID and time."""
+
+    targets: _Array
+    origins: _Array
+    known: _Array
+    past: _Array | None = None
+    static: _Array | None = None
+    dates: np.ndarray | None = None
+    known_at: np.ndarray | None = None
+    releases: np.ndarray | None = None
+    cutoffs: np.ndarray | None = None
+    masks: dict[int, horizon_features.Mask] = dataclasses.field(
+        default_factory=dict
+    )
+
+    weights: _Array | None = None
+
+    @property
+    def availability_dates(self) -> np.ndarray:
+        """Returns release cutoffs, including the forecast delay if any."""
+        return self.dates if self.cutoffs is None else self.cutoffs
+
+    def features(self, lead: int) -> abc.Iterator[_Array]:
+        """Aligns past information and target-date features at a given lead."""
+        rows = self.origins.shape[1] - lead
+        yield self.origins[:, :rows]
+        if self.past is not None:
+            yield self.past[:, :rows]
+        if self.static is not None:
+            size, width = self.static.shape
+            yield np.broadcast_to(self.static[:, None, :], (size, rows, width))
+        yield self.known[:, -rows:]
+
+    def eligible(self, lead: int) -> tuple[int, np.ndarray | None]:
+        """Reconstructs which inputs had been released by each origin."""
+        rows = self.origins.shape[1] - lead
+        if rows <= 0:
+            return 0, None
+        mask = self.masks.get(lead)
+        check_known = self.known_at is not None and (
+            mask is None or mask.needs_release
+        )
+        if not check_known and self.releases is None:
+            return len(self.targets) * rows, None
+        indices = np.arange(
+            len(self.dates) - rows - lead + 1, len(self.dates) - lead + 1
+        )
+        origins = self.availability_dates[indices]
+        keep = np.ones((len(self.targets), rows), dtype=bool)
+        if check_known:
+            keep &= self.known_at[:, -rows:] < origins
+        if self.releases is not None:
+            keep &= self.releases[:, indices - 1] < origins
+        count = int(keep.sum())
+        return count, None if count == keep.size else keep
+
+    def write(
+        self,
+        lead: int,
+        keep: np.ndarray | None,
+        design: _Array,
+        labels: _Array,
+    ) -> None:
+        """Copies eligible features and labels into a slice of the final fit."""
+        rows = self.origins.shape[1] - lead
+        targets = self.targets[:, -rows:]
+        offset = 0
+        for feature in self.features(lead):
+            width = feature.shape[-1]
+            view = design[:, offset : offset + width]
+            if keep is None:
+                view.reshape(feature.shape)[:] = feature
+            else:
+                view[:] = feature[keep]
+            offset += width
+        mask = self.masks.get(lead)
+        if mask and mask.excluded:
+            start = offset - self.known.shape[-1]
+            design[:, start + np.asarray(mask.excluded)] = 0.0
+        if keep is None:
+            labels.reshape(targets.shape)[:] = targets
+        else:
+            labels[:] = targets[keep]
+
+
+def supports_weight(learner: Any) -> bool:
+    """Check the final estimator using the same rule as weight routing."""
+    while isinstance(learner, pipeline.Pipeline):
+        if not learner.steps:
+            return False
+        learner = learner.steps[-1][1]
+    return hasattr(learner, "fit") and has_fit_parameter(
+        learner, "sample_weight"
+    )
+
+
+def _fit_weights(
+    learner: Any, weights: _Array, *, required: bool = True
+) -> dict[str, _Array]:
+    """Routes the same weights to the final estimator and compatible steps."""
+    if isinstance(learner, pipeline.Pipeline):
+        result = {}
+        for index, (name, step) in enumerate(learner.steps):
+            last = index == len(learner.steps) - 1
+            params = _fit_weights(step, weights, required=required and last)
+            result.update({f"{name}__{key}": v for key, v in params.items()})
+        return result
+    if supports_weight(learner):
+        return {"sample_weight": weights}
+    if required:
+        raise ValueError("The final regressor must accept sample_weight")
+    return {}
+
+
+def _constant_inputs(learner: Any, design: _Array, weights: _Array):
+    """Finds weighted constants before a pipeline centers and scales them.
+
+    Roundoff in the weighted variance of an exactly constant column can
+    produce a tiny negative number. Subtracting that constant before fitting
+    makes its variance exactly zero. Restore the fitted mean for inference.
+    """
+    if not isinstance(learner, pipeline.Pipeline):
+        return None
+    scaler = learner.steps[0][1]
+    if (
+        not isinstance(scaler, preprocessing.StandardScaler)
+        or not scaler.with_mean
+        or not scaler.with_std
+    ):
+        return None
+    active = weights[:, None] > 0
+    center = design.min(axis=0, where=active, initial=np.inf)
+    upper = design.max(axis=0, where=active, initial=-np.inf)
+    fixed = (upper == center) & (center != 0)
+    if not fixed.any():
+        return None
+    design[:, fixed] -= center[fixed]
+    return fixed, center[fixed]
+
+
+@dataclasses.dataclass(frozen=True)
+class Batch:
+    """Stores the design for one estimator and its source row selections."""
+
+    design: _Array
+    targets: _Array
+    segments: list[tuple[int, int, np.ndarray | None, slice]]
+    weights: _Array | None = None
+
+    def fit(
+        self,
+        estimator: Any,
+        *,
+        preserve: bool = False,
+        fit_kwargs: abc.Mapping[str, Any] | None = None,
+    ) -> Any:
+        """Fits a fresh estimator, optionally preserving inputs."""
+        learner = base.clone(estimator)
+        fit = learner.fit
+        if fit_kwargs:
+            fit = functools.partial(fit, **fit_kwargs)
+        # Some estimators center inputs in place if copy_X=False.
+        design = self.design.copy() if preserve else self.design
+        targets = self.targets.copy() if preserve else self.targets
+        if self.weights is None:
+            errors.call("fit", fit, design, targets)
+        else:
+            # Use explicit pipeline step names regardless of global routing.
+            weights = self.weights.copy() if preserve else self.weights
+            params = _fit_weights(learner, weights)
+            constants = _constant_inputs(learner, design, weights)
+            with config_context(enable_metadata_routing=False):
+                errors.call("fit", fit, design, targets, **params)
+            if constants is not None:
+                fixed, centers = constants
+                learner.steps[0][1].mean_[fixed] = centers
+        return learner
+
+
+def batch(
+    groups: abc.Sequence[Training],
+    leads: abc.Sequence[int],
+    *,
+    stacked: bool = False,
+    budget: training_budget.TrainingBudget | None = None,
+) -> Batch:
+    """Collects one estimator's examples across histories and selected leads.
+
+    Count eligible rows before allocating. This avoids concatenating a full
+    matrix per group and lead, especially with unequal starting dates.
+    """
+    segments = []
+    total = 0
+    for lead in leads:
+        previous = total
+        for index, group in enumerate(groups):
+            count, keep = group.eligible(lead)
+            if count:
+                segments.append(
+                    (lead, index, keep, slice(total, total + count))
+                )
+                total += count
+        if total == previous:
+            raise ValueError(f"No training examples for lead {lead}")
+
+    if budget is not None:
+        segments, total = training_budget.sample(
+            groups, segments, total, budget
+        )
+    lead, index, _, _ = segments[0]
+    group = groups[index]
+    width = sum(feature.shape[-1] for feature in group.features(lead))
+    design = np.empty((total, width + int(stacked)))
+    targets = np.empty(total)
+    weights = None if group.weights is None else np.empty(total)
+    positive = set()
+    for lead, index, keep, span in segments:
+        source = groups[index]
+        source.write(lead, keep, design[span], targets[span])
+        if weights is not None:
+            rows = source.origins.shape[1] - lead
+            values = source.weights[:, -rows:]
+            weights[span] = values.ravel() if keep is None else values[keep]
+            if (weights[span] > 0).any():
+                positive.add(lead)
+        if stacked:
+            design[span, -1] = lead
+    if weights is not None:
+        for lead in leads:
+            if lead not in positive:
+                raise ValueError(f"No positive sample_weight for lead {lead}")
+    return Batch(design, targets, segments, weights)
+
+
+def train(
+    groups: abc.Sequence[Training],
+    estimator: Any,
+    leads: abc.Sequence[int],
+    *,
+    stacked: bool = False,
+    budget: training_budget.TrainingBudget | None = None,
+) -> tuple[Any, int]:
+    """Fits one estimator across histories and optionally across leads."""
+    rows = batch(groups, leads, stacked=stacked, budget=budget)
+    return rows.fit(estimator), len(rows.targets)

@@ -1,0 +1,128 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "falak-ml"
+version = "0.6.0"
+description = "Train, compare and update time series forecasts. Detect leakage, score direction and calibrate uncertainty with release-aware backtests."
+keywords = [
+    "forecasting",
+    "time-series-forecasting",
+    "probabilistic-forecasting",
+    "machine-learning",
+    "time-series",
+    "cross-validation",
+    "data-leakage",
+    "backtesting",
+    "model-validation",
+    "probability-calibration",
+    "conformal-prediction",
+]
+readme = "README.md"
+license = "SUL-1.0 AND Apache-2.0 AND MIT"
+license-files = [
+    "LICENSE", "LICENSES/Apache-2.0.txt", "THIRD_PARTY_NOTICES.md",
+]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.24", "scipy>=1.11"]
+
+[project.urls]
+Repository = "https://github.com/mohamadtarabulsi/falak-ml"
+Documentation = "https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/README.md"
+Issues = "https://github.com/mohamadtarabulsi/falak-ml/issues"
+
+[project.scripts]
+falak-ml = "falak_ml.__main__:main"
+
+[project.optional-dependencies]
+audit = ["build", "black", "coverage", "pylint>=4.0.9,<5", "setuptools>=77"]
+train = ["scikit-learn>=1.4,<2", "joblib>=1.3"]
+forecast = [
+    "pandas>=2.2,<3", "scikit-learn>=1.4,<2", "joblib>=1.3", "cloudpickle>=3",
+]
+# Prophet uses pandas 2 Timedelta arithmetic deprecated by NumPy 2.5.
+calendars = ["falak-ml[forecast]", "exchange_calendars>=4.5,<5"]
+holidays = ["falak-ml[forecast]", "holidays>=0.80,<1"]
+prophet = ["falak-ml[forecast]", "prophet>=1.2,<2", "numpy<2.5"]
+tbats = ["falak-ml[forecast]", "tbats>=1.1.3,<2"]
+onnx = [
+    "falak-ml[forecast]", "torch>=2.9,<3", "onnx>=1.18,<2",
+    "onnxscript>=0.5,<1", "onnxruntime>=1.22,<2",
+]
+diagnostics = ["falak-ml[forecast]", "statsmodels>=0.15,<0.16", "matplotlib>=3.8,<4"]
+statsforecast = ["falak-ml[forecast]", "statsforecast>=2.1.1,<3"]
+neuralforecast = ["falak-ml[forecast]", "neuralforecast>=3.1,<4"]
+xarray = ["falak-ml[forecast]", "xarray>=2024.1"]
+timesfm = ["falak-ml[forecast]", "torch>=2.6,<3", "transformers==5.27.1"]
+timesfm3 = ["falak-ml[forecast]", "torch>=2.6,<3", "timesfm==3.0.2"]
+patchtstfm = [
+    "falak-ml[forecast]", "torch>=2.8,<3", "huggingface-hub>=1", "safetensors>=0.4",
+]
+t0 = ["falak-ml[forecast]", "tfc-t0[torch]==0.6.1"]
+tirex = ["falak-ml[forecast]", "torch>=2.8,<3", "tirex-ts==1.4.2", "safetensors>=0.4"]
+tirex2 = ["falak-ml[forecast]", "torch>=2.8,<3", "tirex-2==0.5.0"]
+chronos = ["falak-ml[forecast]", "chronos-forecasting==3.0.0"]
+toto1 = [
+    "falak-ml[forecast]", "torch>=2.8,<3", "huggingface-hub>=1", "safetensors>=0.4",
+]
+toto = [
+    "falak-ml[forecast]",
+    "toto-2==2.0.0; python_version >= '3.12'",
+]
+mlflow = [
+    "falak-ml[forecast]",
+    "mlflow-skinny>=3.19,<4",
+    "alembic>=1.12,<2",
+    "sqlalchemy>=2,<3",
+]
+distributed = ["falak-ml[forecast]", "dask[distributed]>=2024.9,<2027"]
+pooled = ["falak-ml[distributed]", "dask[array,dataframe]", "lightgbm>=4.6,<5"]
+tables = ["falak-ml[forecast]", "lightgbm>=4.6,<5", "catboost>=1.2,<2"]
+table-models = [
+    "falak-ml[tables]", "torch>=2.11,<3", "structured-data-models==0.4.0",
+    "tabsil==0.2.6",
+]
+cloud = ["falak-ml[forecast]", "fsspec>=2024.6"]
+excel = ["falak-ml[forecast]", "openpyxl>=3.1,<4"]
+columnar = ["falak-ml[forecast]", "polars>=1.21,<2", "pyarrow>=15"]
+ray = ["falak-ml[forecast]", "ray>=2.46,<3"]
+spark = ["falak-ml[forecast]", "pyspark>=4.0,<5", "pyarrow>=18"]
+platform = ["falak-ml[pooled,columnar]", "optuna>=4,<5"]
+test = [
+    "pandas>=2.2,<3", "hypothesis>=6", "pytest>=8", "scikit-learn>=1.4,<2",
+    "joblib>=1.3", "cloudpickle>=3",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.black]
+line-length = 80
+target-version = ["py311"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+markers = ["ray: requires Ray for local parallel forecasting", "spark: requires PySpark and Java for local Spark executors"]
+
+[tool.setuptools.package-data]
+"falak_ml.forecast" = ["*.json"]
+
+[dependency-groups]
+benchmarks = ["darts==0.48.1", "mlforecast==1.1.0"]
+boosters = [
+    "catboost>=1.2,<2; sys_platform == 'linux'",
+    "xgboost-cpu>=3,<4; sys_platform == 'linux'",
+]
+neural = [
+    "torch==2.16.0+cpu; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version < '3.15'",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

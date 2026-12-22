@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Checks original Toto deployment against offline provider forecasts."""
+
+import json
+import pathlib
+from unittest import mock
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from falak_ml.forecast import toto1
+
+
+def _panel() -> tuple[pd.DataFrame, pd.DataFrame]:
+    dates = pd.date_range("2025", periods=19)
+    history = pd.DataFrame(
+        {
+            "unique_id": np.repeat(["a", "b"], 13),
+            "ds": np.tile(dates[:13], 2),
+            "y": np.random.default_rng(17).normal(4.0, 1.0, 26),
+        }
+    )
+    future = pd.DataFrame(
+        {"unique_id": np.repeat(["a", "b"], 6), "ds": np.tile(dates[13:], 2)}
+    )
+    return history, future
+
+
+@pytest.fixture(name="checkpoint")
+def _checkpoint(tmp_path: pathlib.Path) -> pathlib.Path:
+    """Builds a tiny network matching the reference model's tensor schema."""
+    torch = pytest.importorskip("torch")
+    tensors = pytest.importorskip("safetensors.torch")
+    config = dict(
+        patch_size=4,
+        stride=4,
+        embed_dim=16,
+        num_layers=2,
+        num_heads=2,
+        mlp_hidden_dim=32,
+        spacewise_every_n_layers=2,
+        scaler_cls="<class 'model.scaler.CausalPatchStdMeanScaler'>",
+        output_distribution_classes=[
+            "<class 'model.distribution.MixtureOfStudentTsOutput'>"
+        ],
+        output_distribution_kwargs={"k_components": 3},
+        spacewise_first=False,
+        stabilize_with_global=True,
+        scale_factor_exponent=10.0,
+    )
+    (tmp_path / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    shapes = {}
+
+    def linear(name: str, width: int, output: int) -> None:
+        shapes[f"model.{name}.weight"] = (output, width)
+        shapes[f"model.{name}.bias"] = (output,)
+
+    linear("patch_embed.projection", 4, 16)
+    linear("unembed", 16, 64)
+    for name in ("loc_proj", "scale_proj", "df", "mixture_weights"):
+        linear("output_distribution." + name, 16, 3)
+    for index in range(2):
+        layer = f"transformer.layers.{index}."
+        for norm in ("norm1", "norm2"):
+            shapes[f"model.{layer}{norm}.scale"] = (16,)
+        linear(layer + "attention.wQKV", 16, 48)
+        linear(layer + "attention.wO", 16, 16)
+        linear(layer + "mlp.0.w12", 16, 64)
+        linear(layer + "mlp.0.w3", 32, 16)
+    rng = np.random.default_rng(67)
+    params = {
+        key: (
+            torch.ones(shape)
+            if key.endswith(".scale")
+            else torch.tensor(rng.normal(0, 0.15, shape), dtype=torch.float32)
+        )
+        for key, shape in sorted(shapes.items())
+    }
+    tensors.save_file(params, tmp_path / "model.safetensors")
+    return tmp_path
+
+
+@pytest.mark.parametrize("joint", [False, True])
+def test_provider_mean(checkpoint: pathlib.Path, joint: bool) -> None:
+    """Checks partial patches and recursion against toto-ts 0.2.0 on CPU."""
+    history, future = _panel()
+    expected = (
+        [
+            [3.3341281, 3.241225, 3.3475885, 3.4087238, 3.342879, 3.2196558],
+            [4.262522, 4.253394, 4.1942854, 4.2645087, 4.3097734, 4.148215],
+        ]
+        if joint
+        else [
+            [3.2976365, 3.2238574, 3.2775576, 3.279176, 3.318843, 3.1675336],
+            [4.3011446, 4.2204113, 4.2611175, 4.33094, 4.3238797, 4.1799335],
+        ]
+    )
+    model = toto1.toto1_model(checkpoint, joint=joint)
+    keys = future.sample(frac=1, random_state=12)
+    output = model(history, keys, freq="D")
+    pd.testing.assert_frame_equal(output.drop(columns="prediction"), keys)
+    np.testing.assert_allclose(
+        output.sort_index().prediction.to_numpy().reshape(2, 6),
+        expected,
+        rtol=0,
+        atol=2e-6,
+    )
+
+
+@pytest.mark.parametrize("joint", [False, True])
+def test_sampled_quantiles(checkpoint: pathlib.Path, joint: bool) -> None:
+    """Checks repeatability when the last path batch is shorter."""
+    history, future = _panel()
+    model = toto1.toto1_quantiles(checkpoint, joint=joint, num_samples=19)
+    output = model(history, future, freq="D")
+    pd.testing.assert_frame_equal(output, model(history, future, freq="D"))
+    values = output.prediction.to_numpy().reshape(len(future), 3)
+    assert np.all(np.diff(values, axis=1) > 0)
+    assert np.array_equal(output["quantile"], np.tile([0.1, 0.5, 0.9], 12))
+    if not joint:
+        separate = model(history.iloc[:13], future.iloc[:6], freq="D")
+        pd.testing.assert_frame_equal(output.iloc[:18], separate)
+
+
+def test_invalid_inputs(checkpoint: pathlib.Path) -> None:
+    history, future = _panel()
+    with pytest.raises(ValueError, match="known covariates"):
+        toto1.toto1_model(checkpoint)(
+            history.assign(x=1), future.assign(x=2), freq="D"
+        )
+    path = checkpoint / "config.json"
+    config = json.loads(path.read_text(encoding="utf-8"))
+    config["output_distribution_kwargs"]["k_components"] = 1
+    path.write_text(json.dumps(config), encoding="utf-8")
+    with pytest.raises(ValueError, match="mixture size"):
+        toto1.toto1_model(checkpoint)(history, future, freq="D")
+    config["num_layers"] = 3
+    path.write_text(json.dumps(config), encoding="utf-8")
+    with pytest.raises(ValueError, match="evaluate"):
+        toto1.toto1_model(checkpoint)(history, future, freq="D")
+    path.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="configuration"):
+        toto1.toto1_model(checkpoint)(history, future, freq="D")
+
+
+def test_error_messages() -> None:
+    with pytest.raises(ValueError, match="boolean"):
+        toto1.toto1_model(joint=1)
+    with pytest.raises(ValueError, match="revision"):
+        toto1.toto1_model(revision="main")
+    with pytest.raises(ValueError, match="num_samples"):
+        toto1.toto1_quantiles(num_samples=1)
+    with pytest.raises(ValueError, match="seed"):
+        toto1.toto1_quantiles(seed=True)
+    model = toto1.toto1_model()
+    history, future = _panel()
+    with mock.patch("importlib.import_module", side_effect=ImportError):
+        with pytest.raises(ImportError, match="toto1"):
+            model(history, future, freq="D")

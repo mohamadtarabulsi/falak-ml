@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Isolate model exceptions during optional best-effort validation."""
+
+import contextvars
+
+import pandas as pd
+
+_ACTIVE = contextvars.ContextVar("capture_estimator_errors", default=False)
+_COLUMNS = ("model", "stage", "error", "message")
+_STAGES = ("fit", "predict", "forecast")
+
+
+class EstimatorFailure(Exception):
+    """A failure at an estimator boundary, after preparing its inputs."""
+
+    def __init__(self, stage, error):
+        message = " ".join(str(error).split())[:512]
+        self.details = {
+            "stage": stage,
+            "error": type(error).__name__,
+            "message": message,
+        }
+        super().__init__(message)
+
+
+def call(stage, function, *args, **kwargs):
+    """Tags only errors raised inside a model's fit or forecast call."""
+    if not _ACTIVE.get():
+        return function(*args, **kwargs)
+    try:
+        return function(*args, **kwargs)
+    except (ValueError, TypeError, ArithmeticError, RuntimeError) as error:
+        raise EstimatorFailure(stage, error) from error
+
+
+def capture(validate, lineup):
+    """Enables tagging only in this validation context."""
+    token = _ACTIVE.set(True)
+    try:
+        return validate(lineup)
+    finally:
+        _ACTIVE.reset(token)
+
+
+def report(failures):
+    """Returns an independent frame, including when no candidate failed."""
+    rows = [dict(model=key, **row) for key, row in (failures or {}).items()]
+    return pd.DataFrame(rows, columns=_COLUMNS)
+
+
+def decode(data, members):
+    """Checks saved diagnostics without reconstructing exceptions."""
+    if data is None:
+        return None
+    if not isinstance(data, dict) or any(
+        not isinstance(name, str)
+        or not name.strip()
+        or name in members
+        or name == "ensemble"
+        or not isinstance(row, dict)
+        or set(row) != set(_COLUMNS[1:])
+        or not all(isinstance(value, str) for value in row.values())
+        or row["stage"] not in _STAGES
+        or not row["error"]
+        or len(row["message"]) > 512
+        for name, row in data.items()
+    ):
+        raise ValueError("Invalid failed model diagnostics")
+    return data
+
+
+def policy(on_error: str):
+    """Allocate candidate failure records only for opt-in isolation."""
+    if not isinstance(on_error, str) or on_error not in ("raise", "skip"):
+        raise ValueError("on_error must be 'raise' or 'skip'")
+    return {} if on_error == "skip" else None

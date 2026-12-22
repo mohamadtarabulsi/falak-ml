@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Splits a table so that every model is scored on rows it hasn't seen."""
+
+import numpy as np
+import pandas as pd
+from sklearn import model_selection
+
+Split = tuple[np.ndarray, np.ndarray]
+
+
+def _ordered(times: pd.Series, folds: int) -> list[Split]:
+    """Trains on earlier rows only, keeping equal times together."""
+    moments, codes = np.unique(times.to_numpy(), return_inverse=True)
+    if len(moments) <= folds:
+        raise ValueError(f"Expected more than {folds} distinct times")
+    edges = np.searchsorted(
+        np.cumsum(np.bincount(codes)),
+        np.linspace(0, len(codes), folds + 2)[1:-1],
+    )
+    edges = np.unique(np.append(edges + 1, len(moments)))
+    return [
+        (
+            np.flatnonzero(codes < start),
+            np.flatnonzero((codes >= start) & (codes < end)),
+        )
+        for start, end in zip(edges[:-1], edges[1:])
+    ]
+
+
+def _count(answers: np.ndarray, classes: bool, folds: int) -> int:
+    """Uses fewer folds when a class has fewer rows than folds."""
+    if classes:
+        folds = min(folds, int(np.bincount(answers).min()))
+    return max(2, folds)
+
+
+def split(
+    answers: np.ndarray,
+    classes: bool,
+    folds: int,
+    groups: pd.Series | None = None,
+    times: pd.Series | None = None,
+) -> list[Split]:
+    """Returns training and test positions for each fold.
+
+    Args:
+        answers: Encoded answers in row order.
+        classes: Whether answers are class positions.
+        folds: Number of test blocks.
+        groups: Rows with the same value stay on one side of each split.
+        times: Tests use only rows later than the training rows.
+    """
+    if times is not None:
+        if groups is not None:
+            raise ValueError("Choose either group or time")
+        if times.isna().any():
+            raise ValueError("Expected a time in every row")
+        return _ordered(times, folds)
+    rows = np.zeros(len(answers))
+    if groups is not None:
+        if groups.isna().any() or groups.nunique() < folds:
+            raise ValueError(f"Expected at least {folds} groups without gaps")
+        kind = (
+            model_selection.StratifiedGroupKFold
+            if classes
+            else model_selection.GroupKFold
+        )
+        return list(kind(folds).split(rows, answers, groups))
+    folds = _count(answers, classes, folds)
+    kind = model_selection.StratifiedKFold if classes else model_selection.KFold
+    splitter = kind(folds, shuffle=True, random_state=0)
+    return list(splitter.split(rows, answers))

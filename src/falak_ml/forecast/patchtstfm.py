@@ -1,0 +1,256 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Runs IBM Granite PatchTST-FM R1 checkpoints with PyTorch operations."""
+
+from collections import abc
+import dataclasses
+import functools
+import importlib
+import json
+import pathlib
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import _checkpoint_forecast
+from falak_ml.forecast import _regression_features
+from falak_ml.forecast import _validation
+
+_MODEL = "ibm-granite/granite-timeseries-patchtst-fm-r1"
+REVISIONS = {_MODEL: "151f9c6d576281b95c2ff784d0863bd3f12c80f1"}
+
+
+def _check_config(config: dict[str, Any]) -> None:
+    """Accepts the noncausal, nonoverlapping R1 architecture."""
+    defaults = {
+        "block_type": "transformer",
+        "mlp_type": "mlp",
+        "norm_first": True,
+        "prehead_norm": False,
+        "qkv_bias": True,
+        "is_causal": False,
+        "patch_stride": None,
+        "randomize_cpm": False,
+    }
+    dimensions = (
+        "context_length",
+        "n_patch",
+        "d_patch",
+        "d_model",
+        "n_head",
+        "n_layer",
+        "pretrain_mask_cont",
+        "num_quantile",
+    )
+    if (
+        not isinstance(config, dict)
+        or config.get("model_type") != "patchtst_fm"
+        or any(config.get(k, v) != v for k, v in defaults.items())
+        or any(
+            not isinstance(config.get(k), int)
+            or isinstance(config[k], bool)
+            or not 1 <= config[k] <= 8192
+            for k in dimensions
+        )
+        or config["n_patch"] * config["d_patch"] != config["context_length"]
+        or config["d_model"] % config["n_head"]
+    ):
+        raise ValueError("Expected a PatchTST-FM R1 configuration.")
+    grid = _validation.levels(config.get("quantile_levels"))
+    if (
+        grid is None
+        or len(grid) != config["num_quantile"]
+        or not np.all(np.diff(grid) > 0)
+    ):
+        raise ValueError("Expected ordered PatchTST-FM quantile levels.")
+
+
+@dataclasses.dataclass(frozen=True)
+class _Transformer:
+    """Evaluates the fixed R1 architecture without importing model code."""
+
+    torch: Any
+    config: dict[str, Any]
+    weights: dict[str, Any]
+
+    def _parameters(self, name: str) -> tuple[Any, Any]:
+        prefix = "backbone." + name
+        return self.weights[prefix + ".weight"], self.weights[prefix + ".bias"]
+
+    def _linear(self, name: str, x: Any) -> Any:
+        return self.torch.nn.functional.linear(x, *self._parameters(name))
+
+    def _project(self, name: str, x: Any) -> Any:
+        mid = self.torch.sigmoid(self._linear(name + ".layer1", x))
+        return self._linear(name + ".layer2", mid) + self._linear(
+            name + ".residual", x
+        )
+
+    def _block(self, x: Any, mask: Any, index: int) -> Any:
+        """Attends over retained patches and updates their representations."""
+        prefix = f"blocks.{index}."
+        batch, count, width = x.shape
+        heads = self.config["n_head"]
+        ops = self.torch.nn.functional
+
+        def norm(layer: str, values: Any) -> Any:
+            return ops.layer_norm(
+                values, (width,), *self._parameters(prefix + layer), eps=1e-6
+            )
+
+        qkv = self._linear(prefix + "attn.qkv", norm("norm1", x))
+        qkv = qkv.reshape(batch, count, 3, heads, width // heads)
+        attended = ops.scaled_dot_product_attention(
+            *qkv.permute(2, 0, 3, 1, 4), attn_mask=mask
+        )
+        x = x + self._linear(
+            prefix + "attn.proj", attended.transpose(1, 2).reshape(x.shape)
+        )
+        mid = self._linear(prefix + "mlp.layers.0", norm("norm2", x))
+        return x + self._linear(
+            prefix + "mlp.layers.4", ops.gelu(mid, approximate="tanh")
+        )
+
+    def _encode(self, data: Any, slots: int) -> Any:
+        """Prunes full padding patches and aligns positions to the right."""
+        patch = self.config["d_patch"]
+        left = (-(data.size(1) + slots)) % patch
+        inputs = [
+            self.torch.nn.functional.pad(t, (left, slots)).unflatten(
+                1, (-1, patch)
+            )
+            for t in (data, self.torch.ones_like(data))
+        ]
+        x = self._project("in_layer", self.torch.cat(inputs, dim=-1))
+        positions = self.weights["backbone.pos_embed.embedding.weight"]
+        x = x + positions[-x.size(1) :]
+        mask = None
+        if left > patch * 0.9:
+            keep = self.torch.arange(x.size(1), device=x.device) > 0
+            mask = keep[:, None] & keep
+        for index in range(self.config["n_layer"]):
+            x = self._block(x, mask, index)
+        return self._project("out_layer", x)
+
+    def run(self, targets: np.ndarray, horizon: int, mean: bool) -> np.ndarray:
+        """Normalizes retained targets and decodes all trained quantiles."""
+        patch = self.config["d_patch"]
+        count = self.config["num_quantile"]
+        slots = max(horizon, patch * max(2, self.config["pretrain_mask_cont"]))
+        past = self.config["context_length"] - slots
+        if past < 1:
+            raise ValueError("The horizon leaves no context for PatchTST-FM.")
+        source = self.weights["backbone.pos_embed.embedding.weight"]
+        x = self.torch.as_tensor(
+            targets[:, -past:], dtype=source.dtype, device=source.device
+        )
+        center = x.mean(dim=1, keepdim=True)
+        scale = x.std(dim=1, correction=0, keepdim=True)
+        scale = scale.masked_fill(scale <= 1e-5, 1)
+        raw = self._encode(self.torch.asinh((x - center) / scale), slots)
+        raw = raw.unflatten(2, (count + 1, patch)).transpose(2, 3)
+        raw = raw.flatten(1, 2)[:, -slots:][:, :horizon]
+        increments = self.torch.nn.functional.softplus(raw[..., 1:]) / count
+        normalized = raw[..., :1] + increments.cumsum(dim=-1)
+        values = (
+            self.torch.sinh(normalized) * scale[..., None] + center[..., None]
+        )
+        if mean:
+            grid = values.new_tensor(self.config["quantile_levels"])
+            integrated = self.torch.trapz(values, grid, dim=-1)
+            tails = values[..., 0] * grid[0] + values[..., -1] * (1 - grid[-1])
+            values = (integrated + tails).unsqueeze(-1)
+        return values.cpu().numpy()
+
+
+def _load(
+    checkpoint: str | pathlib.Path, revision: str | None, device: str
+) -> _Transformer:
+    try:
+        torch = importlib.import_module("torch")
+        weights = importlib.import_module("safetensors.torch")
+    except ImportError as exc:
+        raise ImportError("Install falak-ml[patchtstfm].") from exc
+    if device == "cuda" and not torch.cuda.is_available():
+        raise ValueError("CUDA is unavailable. Select device='cpu'.")
+    folder = _checkpoint_forecast.directory(checkpoint, revision)
+    config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+    _check_config(config)
+    tensors = weights.load_file(folder / "model.safetensors", device=device)
+    return _Transformer(torch, config, tensors)
+
+
+def _infer(
+    model: _Transformer,
+    panel: _regression_features.Panel,
+    levels: np.ndarray,
+    *,
+    batch_size: int,
+    mean: bool,
+) -> np.ndarray:
+    if panel.known.shape[2]:
+        raise ValueError("PatchTST-FM accepts target history only.")
+    grid = model.config["quantile_levels"]
+    if not mean and any(q not in grid for q in levels):
+        raise ValueError("Use quantiles from the trained PatchTST-FM grid.")
+    with model.torch.inference_mode():
+        try:
+            batches = [
+                model.run(
+                    panel.targets[start : start + batch_size],
+                    panel.horizon,
+                    mean,
+                )
+                for start in range(0, len(panel.targets), batch_size)
+            ]
+        except (KeyError, RuntimeError) as exc:
+            raise ValueError("Incompatible PatchTST-FM weights.") from exc
+    values = np.concatenate(batches)
+    return values if mean else values[..., [grid.index(q) for q in levels]]
+
+
+def _predictor(
+    checkpoint: str | pathlib.Path,
+    revision: str | None,
+    device: str,
+    batch_size: int,
+    quantiles: abc.Sequence[float],
+    mean: bool,
+) -> abc.Callable[..., pd.DataFrame]:
+    checkpoint, revision = _checkpoint_forecast.source(
+        checkpoint, revision, REVISIONS
+    )
+    batch_size = _validation.positive(batch_size, "batch_size")
+    return _checkpoint_forecast.predictors(
+        functools.partial(_load, checkpoint, revision, device),
+        functools.partial(_infer, batch_size=batch_size, mean=mean),
+        quantiles,
+        device,
+    )
+
+
+def patchtstfm_model(
+    checkpoint: str | pathlib.Path = _MODEL,
+    *,
+    revision: str | None = None,
+    device: str = "cpu",
+    batch_size: int = 16,
+) -> abc.Callable[..., pd.DataFrame]:
+    """Returns the mean of IBM's trained distribution with constant tails."""
+    return _checkpoint_forecast.point(
+        _predictor(checkpoint, revision, device, batch_size, (0.5,), True)
+    )
+
+
+def patchtstfm_quantiles(
+    checkpoint: str | pathlib.Path = _MODEL,
+    *,
+    quantiles: abc.Sequence[float] = (0.1, 0.5, 0.9),
+    revision: str | None = None,
+    device: str = "cpu",
+    batch_size: int = 16,
+) -> abc.Callable[..., pd.DataFrame]:
+    """Returns native quantiles from PatchTST-FM's trained distribution."""
+    return _predictor(
+        checkpoint, revision, device, batch_size, quantiles, False
+    )

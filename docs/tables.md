@@ -1,0 +1,116 @@
+# Predict a column of an ordinary table
+
+Use `TablePredictor` when each row is its own case, such as a customer, a house
+or a loan. Rows need no dates. To predict future values of a series, use
+[`Predictor`](predictor.md).
+
+```sh
+python -m pip install '.[tables]'
+```
+
+This example makes 400 customers whose chance of leaving rises with support
+calls and falls with time as a customer. `region` has no effect.
+
+```python
+import numpy as np
+import pandas as pd
+
+from falak_ml import tables
+
+rng = np.random.default_rng(0)
+customers = pd.DataFrame({
+    "calls": rng.poisson(2, 400),
+    "months": rng.integers(1, 48, 400),
+    "region": rng.choice(["north", "south", "west"], 400),
+})
+chance = 1 / (1 + np.exp(-(customers["calls"] - customers["months"] / 12)))
+customers["left"] = np.where(rng.uniform(size=400) < chance, "yes", "no")
+
+predictor = tables.TablePredictor("left").fit(customers, preset="fast")
+print(predictor.report())
+```
+
+```text
+Predicts which of 2 classes left is: no, yes.
+The best choice, ensemble, beats always guessing the class shares: log loss 0.5325 against 0.6903.
+Scores come from 400 rows no model was trained on.
+```
+
+Pass a file name instead of a table to read CSV, Excel, Parquet or JSON.
+
+```python
+new = pd.DataFrame({"calls": [6, 0], "months": [3, 40], "region": "north"})
+print(predictor.predict(new).tolist())
+print(predictor.predict_chances(new).round(2).to_string(index=False))
+print(predictor.importance(customers).round(3).to_string(index=False))
+```
+
+```text
+['yes', 'no']
+  no  yes
+0.06 0.94
+0.96 0.04
+ input  importance  lowest  highest
+ calls       0.185   0.133    0.228
+months       0.158   0.135    0.177
+region       0.023   0.013    0.033
+```
+
+Shuffling `calls` raises the log loss most, so it matters most. `region` has no
+real effect, yet it scores a little above zero by chance. Treat values that
+small as noise.
+
+## What happens during training
+
+1. Each column is read as a number, category, date or text. Columns that are
+   constant, count the rows or differ in every row are left out.
+   `predictor.columns()` lists each choice.
+2. A [`LeakageWarning`](input-leaks.md) names any input that nearly gives the
+   answer on its own.
+3. Every model trains on four fifths of the rows and predicts the rest, five
+   times. Gaps, categories and words are learned from the training part alone.
+4. Models are mixed by their predictions for rows they haven't seen. The mix is
+   kept only if it beats the best single model on rows that didn't choose its
+   weights. `predictor.leaderboard()` shows every score and weight.
+
+If nothing beats always guessing the average, the report says not to use the
+model.
+
+## Choose how long to train
+
+| Preset | Models |
+| --- | --- |
+| `fast` | Linear, boosted trees and random forest from scikit-learn |
+| `balanced` | Adds extra trees and, where installed, LightGBM, CatBoost and XGBoost |
+| `best` | Adds pretrained table models |
+
+`balanced` is the default. `time_limit=600` starts no further model after ten
+minutes. Pass your own scikit-learn models by name with
+`fit(data, {"mine": estimator})`.
+
+`best` needs the `table-models` extra, which installs PyTorch and downloads
+weights from Hugging Face on first use. These models read training rows as
+examples instead of adjusting weights. Without a GPU, only the smallest
+[Kumo Tabular](https://huggingface.co/nvidia/Kumo-Tabular) runs, on at most
+1,000 rows. With one, the largest runs together with
+[TabSil 1.5](https://huggingface.co/aiden-jeon/tabsil-1-5). Both allow
+commercial use, under OpenMDW 1.1 and Apache 2.0. Pass
+`{"kumo": tables.KumoTabular(True, "large", device="cuda")}` to choose for
+yourself, with `False` for numbers.
+
+## Change what is tested
+
+- `TablePredictor("price", metric="mae")` ranks models by average error in the
+  units of the target. Numbers use `rmse` or `mae`. Classes use `log_loss`,
+  `accuracy`, `balanced_accuracy` or, for two classes, `roc_auc`.
+- `group="customer"` keeps all rows of a customer on one side of each split.
+  Without it, a model can recognize the customer and look better than it is.
+- `time="signed_on"` tests each model on later rows than it was trained on, then
+  trains the chosen ones on every row.
+- `roles={"store_id": "category"}` overrides how a column is read.
+
+For numbers, `predict_range(new, level=0.8)` adds a lower and an upper bound. Its
+width comes from errors on unseen rows and is the same for every row.
+
+`save(path)` keeps the fitted predictor. The file holds Python objects, so
+`TablePredictor.load(path, trusted=True)` should only open files you trust.

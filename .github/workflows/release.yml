@@ -1,0 +1,92 @@
+name: Release packages
+on:
+  push:
+    branches: [main]
+    paths: [.github/release.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: release
+        name: Verify the tagged revision
+        run: |
+          read -r tag revision < .github/release.txt
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$revision"
+          git merge-base --is-ancestor "$revision" HEAD
+          git checkout --detach "$revision"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Build and test the installed wheel from the source archive
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --all-extras --no-install-project --python 3.11
+          . .venv/bin/activate
+          python tools/build_release.py
+          test -f dist/*-"${TAG#v}"-py3-none-any.whl
+          uv pip install --offline --no-deps dist/*.whl
+          uv pip check
+          mkdir "$RUNNER_TEMP/suite"
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/suite" --strip-components=1
+          (cd "$RUNNER_TEMP/suite" && python -m pytest -Werror)
+          (cd dist && sha256sum *.tar.gz *.whl > SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+  attach:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: packages
+      - id: sign
+        name: Sign build provenance for the packages and checksums
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: |
+            *.whl
+            *.tar.gz
+            SHA256SUMS
+      - name: Attach verified packages to the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          sha256sum -c SHA256SUMS
+          cp "${{ steps.sign.outputs.bundle-path }}" provenance.jsonl
+          for file in *.whl *.tar.gz SHA256SUMS; do
+            gh attestation verify "$file" --repo "$GH_REPO" --bundle provenance.jsonl
+          done
+          gh release upload "$TAG" *.whl *.tar.gz SHA256SUMS provenance.jsonl

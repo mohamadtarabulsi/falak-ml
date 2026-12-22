@@ -1,0 +1,69 @@
+# Falak ML documentation
+
+[Installation](install.md) · [First forecast](../README.md#forecast-a-week-of-sales) · [Command line](quickstart.md) · [Model catalog](forecast-catalog.md) · [Forecasting API](forecast-api.md) · [Validation API](api/validation.md) · [All guides](guides.md)
+
+To try the current forecasting tools, use Python 3.11 or later and Git.
+
+```sh
+git clone --depth 1 https://github.com/mohamadtarabulsi/falak-ml.git
+cd falak-ml
+python -m pip install '.[forecast]'
+```
+
+Run examples from the repository root. For a hosted example, open the
+[forecast notebook](https://colab.research.google.com/github/mohamadtarabulsi/falak-ml/blob/main/examples/forecast.ipynb)
+or the [leakage notebook](https://colab.research.google.com/github/mohamadtarabulsi/falak-ml/blob/main/examples/leakage.ipynb).
+Individual guides list extra dependencies for their models. When working
+from a checkout, install extras from the same checkout, for example
+`python -m pip install '.[columnar]'`.
+
+## Where should I start?
+
+| I want to… | First step | Next step |
+| --- | --- | --- |
+| Predict next week's sales | [Fit a predictor](predictor.md) | [Save, refit and update](predictor-refit.md) |
+| Fix a messy file | [Clean it and read what changed](cleaning.md) | [Fit a predictor](predictor.md) |
+| Check a file for future information | [Run the CSV checks](quickstart.md#scan-your-own-csv) | [Record when each value was known](forecast-exogenous.md) |
+| Evaluate a model I already have | [Score existing predictions](evaluation.md) | [Inspect errors against released outcomes](explorer.md) |
+| Train a classifier on my own labels | [Train from CSV](quickstart.md#train-from-csv) | [Validate a custom model](validation.md) |
+| Predict a column when rows have no dates | [Train on a table](tables.md) | [Choose how long to train](tables.md#choose-how-long-to-train) |
+| Choose a model automatically | [Select a forecast](automatic.md) | [Compare a portfolio](predictor-portfolio.md) |
+| Move an existing workflow to Falak | [Migration guide](migration.md) | [Check compatibility](gaps.md) |
+
+## Prepare data and features
+
+- **Data sources** · [CSV, Parquet and frames](forecast-panel.md) · [Clean a messy file](cleaning.md) · [Public datasets](datasets.md) · [Multiple calendars](independent.md) · [Gaps](calendar-gaps.md) · [Unequal histories](staggered-predictor.md)
+- **Features** · [Build your own](features.md) · [Lag transforms](lag-reference.md) · [Grouped lags](lag-groups.md) · [Calendar effects](time-features.md) · [Future inputs](future.md) · [Inputs at different levels](input-levels.md) · [Inputs that leak the answer](input-leaks.md)
+- **Validation** · [Fit preprocessing inside each fold](preprocessing.md) · [Walk-forward splits and holdouts](validation.md) · [How the checks work](algorithms.md)
+
+## Train and compare
+
+- **Models** · [Check model requirements](capabilities.md) · [Local time series](statistical.md) · [Direction](direction-model.md) · [Pooled regression](global.md) · [Custom estimators](regression.md) · [Categorical targets](classification.md)
+- **Deep learning** · [Neural networks](neural.md) · [Training across series](neural-panel.md) · [Pretrained checkpoints](forecast-catalog.md#pretrained-models) · [Fine-tuning](refine.md) · [Chronos training](adapt.md)
+- **Selection** · [Quality presets](predictor-quality.md) · [Search](tuning.md) · [Stacking](stack.md) · [Holdouts](predictor-stages.md)
+- **Scoring** · [Value and direction](ranking.md) · [Forecast metrics](metrics.md) · [Custom scores](custom-scores.md) · [Class probabilities](classification-calibration.md)
+- **Trading** · [Exchange calendars](trading-calendar.md) · [Figures as first published](published-data.md) · [Delisted stocks](ended-series.md) · [Label trades](trade-labels.md) · [Beat no change](no-change.md) · [Rank stocks](rank-correlation.md) · [Score after costs](after-costs.md) · [Log every trial](trial-log.md)
+- **Uncertainty** · [Quantile forecasts](predictor-quantiles.md) · [Joint sample paths](paths.md) · [Reconcile hierarchies](hierarchy.md) · [Calibrate a Polars forecast](polars-calibration.md)
+
+## Explain, deploy and monitor
+
+- **Diagnostics** · [Trust report](trust-report.md) · [Feature importance](predictor-importance.md) · [Historical SHAP values](historical-shap.md) · [Attention weights](tft.md) · [Detect anomalies](anomalies.md) · [Monitor live forecasts](monitor.md) · [Check for drift](monitoring.md)
+- **Production** · [Save a fit](persistence.md) · [Serve predictions](serving.md) · [ONNX](onnx.md) · [MLflow](mlflow.md) · [Online updates](online.md) · [Adapt ensemble weights](live-predictor.md)
+- **Distributed data** · [Build features on workers](distributed-frame.md) · [Backtest](distributed-frame-cv.md) · [Tune](distributed-frame-tuning.md) · [Predict](distributed-prediction.md)
+- **Scale** · [Polars](polars-run.md) · [Distributed tuning and checkpoints](distributed-fit.md) · [Train from a database](neural-store.md) · [Dask](forecast-pooled.md) · [Ray](ray-pooled.md) · [Spark](spark-pooled.md)
+
+## Audit an evaluation
+
+- **Data and splitting** · [Schema and units](schema.md) · [Walk-forward example](validation.md#quickstart) · [Canaries, purging and lockboxes](api/validation.md#splits-leakage-checks-and-holdouts)
+- **Reliability** · [Calibration](api/validation.md#probability-calibration-and-blending) · [Conformal prediction](api/validation.md#conformal-prediction-and-interval-coverage) · [Effective sample size, Deflated Sharpe and backtest overfitting](api/validation.md#statistical-diagnostics-and-error-measures)
+- **Reports** · [Compare experiment records](experiments.md) · [Generate model cards](api/validation.md#monitoring-reporting-and-model-cards)
+
+## Reproduce results
+
+| Experiment | What it measures |
+| --- | --- |
+| [M4 ensemble comparison](m4-quantiles.md#use-all-quantiles-as-inputs) | How changing the blend affects errors, direction, interval width and coverage on identical inputs |
+| [Matched ridge forecasts](compare-global.md) | Whether multiple implementations agree when the inputs and estimator match |
+| [Polars benchmark](polars-benchmark.md) | Wall time and CPU time for building training features |
+
+[All guides by title](guides.md) · [Release checks](operations.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)

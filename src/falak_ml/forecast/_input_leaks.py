@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Finds inputs that hold an answer before it could have been known."""
+
+from collections import abc
+import inspect
+import pathlib
+import warnings
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import _leak_formulas
+from falak_ml.forecast import _predictor_presets as presets
+
+COLUMNS = [
+    "input",
+    "match",
+    "periods_ahead",
+    "series",
+    "checked",
+    "unexplained",
+]
+_NEWEST = 400
+_MOST_SERIES = 200
+_FEWEST = 20
+_DETAIL = 10
+# Real inputs in 17 public forecasting tasks left at least 55% unexplained.
+_SHARE = 0.2
+
+
+class LeakageWarning(UserWarning):
+    """An input matches answers that were not available at its known time."""
+
+
+class _Panel:
+    """Holds the newest rows of an even sample of series as flat arrays.
+
+    Attributes:
+        code: Position of each row's series.
+        usual: Mean squared surprise in each series, which is the error of its
+            best simple guess from earlier rows. Zero excludes a series.
+    """
+
+    def __init__(self, history: pd.DataFrame, seasons: abc.Iterable[int]):
+        ids = history["unique_id"].unique()
+        if len(ids) > _MOST_SERIES:
+            chosen = np.linspace(0, len(ids) - 1, _MOST_SERIES).astype(int)
+            history = history[history["unique_id"].isin(ids[chosen])]
+        self.rows = history.groupby("unique_id", sort=False).tail(_NEWEST)
+        self.code, names = pd.factorize(self.rows["unique_id"])
+        self.count = len(names)
+        sizes = np.bincount(self.code)
+        self._end = np.cumsum(sizes)[self.code]
+        self._start = self._end - sizes[self.code]
+        self.y = self.rows["y"].to_numpy(dtype=float)
+        self.released = self._opened(self.rows["available_at"])
+        self.usual = self._surprise(seasons)
+
+    def _opened(self, times: pd.Series) -> np.ndarray:
+        """Moves releases to the start of their period, as hours vary."""
+        dates = np.unique(self.rows["ds"].to_numpy())
+        times = times.to_numpy().astype(dates.dtype)
+        return dates[np.searchsorted(dates, times, side="right") - 1]
+
+    def _sum(self, code: np.ndarray, values: np.ndarray) -> np.ndarray:
+        """Totals the values of each series."""
+        return np.bincount(code, values, self.count)
+
+    def _surprise(self, seasons: abc.Iterable[int]) -> np.ndarray:
+        """Scores simple guesses, ignoring series driven by a few spikes."""
+        rows, y = np.arange(len(self.y)), self.y
+        best = np.full(self.count, np.inf)
+        spread = np.zeros(self.count)
+        for lag in (1, 2, *seasons):
+            row = rows[rows - lag >= self._start]
+            guess = y[row - lag]
+            if lag == 2:
+                guess = 2 * y[row - 1] - guess
+            code, square = self.code[row], (y[row] - guess) ** 2
+            count, total = self._sum(code, None), self._sum(code, square)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                mean = total / count
+                even = total**2 / self._sum(code, square**2)
+            better = (count >= _FEWEST) & (mean < best)
+            best[better], spread[better] = mean[better], even[better]
+        return np.where(spread >= 5, best, 0)
+
+    def _levels(self, values: np.ndarray) -> np.ndarray:
+        """Counts distinct values in each series."""
+        return pd.Series(values).groupby(self.code).nunique().to_numpy()
+
+    def detailed(self, x: np.ndarray) -> np.ndarray:
+        """Marks series where an input varies enough to describe the target.
+
+        An open or closed flag can explain most of a store's sales, and it
+        still can't say how much an open store sells.
+        """
+        return self._levels(x) >= np.minimum(self._levels(self.y), _DETAIL)
+
+    def unexplained(
+        self, x: np.ndarray, known: np.ndarray, ahead: int
+    ) -> np.ndarray:
+        """Returns the share of each series' surprise that an input misses.
+
+        A series is NaN when it has too few inputs that were known before the
+        target was released. The regression also sees the previous target, so
+        an input with the upcoming change counts as much as one with the level.
+        """
+        row = np.arange(len(x))
+        target = row + ahead
+        keep = (target > self._start) & (target < self._end)
+        row, target = row[keep], target[keep]
+        early = known[row] < self.released[target]
+        row, target = row[early], target[early]
+        code = self.code[row]
+        count = self._sum(code, None)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            x, previous, y = (
+                values - (self._sum(code, values) / count)[code]
+                for values in (x[row], self.y[target - 1], self.y[target])
+            )
+            # What remains of both after the part the previous target explains.
+            x, new_x = self._new(code, previous, x)
+            y, new_y = self._new(code, previous, y)
+            error = self._sum(code, (y - self._fit(code, x, y)) ** 2) / count
+            usual = np.minimum(self.usual, self._sum(code, y**2) / count)
+            share = np.sqrt(error / usual)
+        usable = (count >= _FEWEST) & new_x & new_y & (self.usual > 0)
+        return np.where(usable, share, np.nan)
+
+    def _new(self, code, previous, values) -> tuple[np.ndarray, np.ndarray]:
+        """Removes a linear effect, flagging series where something is left."""
+        rest = values - self._fit(code, previous, values)
+        total = self._sum(code, values**2)
+        return rest, self._sum(code, rest**2) > 1e-12 * total
+
+    def _fit(self, code, x, y) -> np.ndarray:
+        """Regresses y on x in each series. Both have a mean of zero."""
+        slope = self._sum(code, x * y) / self._sum(code, x**2)
+        return np.nan_to_num(slope)[code] * x
+
+
+def _worst(panel: _Panel, name: str, known: np.ndarray, reach: int) -> dict:
+    """Finds the date offset at which an input matches the most series."""
+    x = panel.rows[name].to_numpy(dtype=float)
+    detailed = panel.detailed(x)
+    found = {}
+    # Prefer the same date, then the nearest one, when several match equally.
+    for ahead in sorted(range(-reach, reach + 1), key=abs):
+        share = panel.unexplained(x, known, ahead)
+        close = share[detailed & (share < _SHARE)]
+        if len(close) > found.get("series", 0):
+            found = {
+                "input": name,
+                "match": "repeats",
+                "periods_ahead": ahead,
+                "series": len(close),
+                "checked": int(np.isfinite(share).sum()),
+                "unexplained": float(np.median(close)),
+            }
+    return found
+
+
+def scan(config, history: pd.DataFrame) -> pd.DataFrame:
+    """Compares every numeric input with targets it could not have known.
+
+    Known inputs count as known at known_at, and past inputs when their row's
+    target was released.
+    """
+    names = (*config.known, *config.past)
+    if not names:
+        return pd.DataFrame(columns=COLUMNS)
+    season = presets.season(config.freq)
+    panel = _Panel(history, {season, 7 * season} if season > 1 else ())
+    found = []
+    for name in names:
+        known = panel.released
+        if name in config.known:
+            known = panel.rows["known_at"].to_numpy()
+        found.append(
+            _worst(panel, name, known, config.horizon)
+            or _leak_formulas.search(name, panel, known, season)
+        )
+    return pd.DataFrame([row for row in found if row], columns=COLUMNS)
+
+
+def _depth() -> int:
+    """Counts the calls between check and the user's own line of code."""
+    package = pathlib.Path(__file__).parents[1]
+    calls = inspect.stack(context=0)[1:]
+    inside = [package in pathlib.Path(call.filename).parents for call in calls]
+    return [*inside, False].index(False) + 1
+
+
+def _sentence(row) -> str:
+    """Explains one finding and what to do about it."""
+    when = "on the same date"
+    if row.periods_ahead:
+        side = "later" if row.periods_ahead > 0 else "earlier"
+        periods = abs(row.periods_ahead)
+        plural = "s" if periods > 1 else ""
+        when = f"{periods} period{plural} {side}"
+    verb = "almost repeats the target"
+    if row.match == "combines":
+        verb = "can be computed from several targets, up to the one"
+    return (
+        f"{row.input!r} {verb} {when} in {row.series} of {row.checked} "
+        "series checked, before that target was released"
+    )
+
+
+def check(config, history: pd.DataFrame) -> None:
+    """Warns about inputs that would make past accuracy look too good."""
+    found = scan(config, history)
+    if found.empty:
+        return
+    details = ". ".join(map(_sentence, found.itertuples()))
+    warnings.warn(
+        f"{details}. Remove it, or correct the time when it became known. "
+        "Accuracy on past dates may not hold for new forecasts.",
+        LeakageWarning,
+        stacklevel=_depth(),
+    )

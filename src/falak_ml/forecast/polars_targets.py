@@ -1,0 +1,363 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Transform released Polars targets and restore forecasts in series order."""
+
+from __future__ import annotations
+
+from collections import abc
+import dataclasses
+from typing import Any, TYPE_CHECKING
+
+import numpy as np
+from sklearn import base
+
+from falak_ml.forecast import _polars_steps
+from falak_ml.forecast import _target_power
+from falak_ml.forecast import _validation
+from falak_ml.forecast import polars_power
+from falak_ml.forecast.data import _library
+
+if TYPE_CHECKING:
+    import polars as pl
+
+
+@dataclasses.dataclass(frozen=True)
+class Inverse:
+    """Scale and final values needed to undo each layer of differences."""
+
+    stats: pl.DataFrame
+    anchors: tuple[np.ndarray, ...]
+    steps: tuple[str, ...]
+    global_transformer: Any = None
+
+    def subset(self, keep: pl.Expr) -> Inverse:
+        """Select the matching anchors in the original series order."""
+        mask = self.stats.select(keep).to_series().to_numpy()
+        return Inverse(
+            self.stats.filter(keep),
+            tuple(values[mask] for values in self.anchors),
+            self.steps,
+            self.global_transformer,
+        )
+
+    def restore(self, table: pl.DataFrame) -> pl.DataFrame:
+        """Undo transforms for paths ordered by model, series and lead."""
+        engine = _library("polars")
+        values = (
+            table["prediction"]
+            .to_numpy()
+            .reshape(table["model"].n_unique(), self.stats.height, -1)
+        )
+        with np.errstate(over="ignore", invalid="ignore"):
+            anchors = iter(reversed(self.anchors))
+            for stage in reversed(self.steps):
+                if stage != "difference":
+                    values = _polars_steps.undo(
+                        stage, values, self.stats, self.global_transformer
+                    )
+                    continue
+                anchor = next(anchors)
+                values = values.copy()
+                lag = anchor.shape[1]
+                for start in range(0, values.shape[2], lag):
+                    previous = (
+                        anchor
+                        if start == 0
+                        else values[..., start - lag : start]
+                    )
+                    block = values[..., start : start + lag]
+                    block += previous[..., : block.shape[2]]
+        if not np.isfinite(values).all():
+            raise ValueError("Inverse transform exceeds numeric range")
+        return table.with_columns(prediction=engine.Series(values.ravel()))
+
+
+def _stats(frame: pl.DataFrame, scale: str | bool) -> pl.DataFrame:
+    """Compute a separate location and spread from each non-null history."""
+    engine = _library("polars")
+    y = engine.col("y")
+    if scale == "robust":
+        center = y.median()
+        spread = y.quantile(0.75, "linear") - y.quantile(0.25, "linear")
+    elif scale == "minmax":
+        center, spread = y.min(), y.max() - y.min()
+    elif scale:
+        center, spread = y.mean(), y.std(ddof=0)
+    else:
+        center, spread = engine.lit(0.0), engine.lit(1.0)
+    stats = (
+        frame.group_by("unique_id")
+        .agg(center=center, spread=spread)
+        .sort("unique_id")
+    )
+    if stats.drop_nulls().height != stats.height:
+        raise ValueError("Need released targets for scaling")
+    if not all(
+        stats.select(engine.col("center", "spread").is_finite().all()).row(0)
+    ):
+        raise ValueError("Target scaling exceeds numeric range")
+    return stats.with_columns(
+        spread=engine.when(engine.col("spread") == 0.0)
+        .then(1.0)
+        .otherwise(engine.col("spread"))
+    )
+
+
+def _difference(
+    frame: pl.DataFrame, origin: int, lag: int
+) -> tuple[pl.DataFrame, np.ndarray]:
+    """Retain both input release constraints even when one row is trimmed."""
+    engine = _library("polars")
+    count = frame["unique_id"].n_unique()
+    if not count or lag >= frame.group_by("unique_id").len()["len"].min():
+        raise ValueError("Too little history for differences")
+    step = engine.col("step")
+    tail = frame.filter(step >= origin - lag)["y"]
+    if tail.null_count():
+        raise ValueError("Differencing needs released final observations")
+    anchor = tail.to_numpy().reshape(count, lag)
+    release = engine.col("release")
+    result = frame.with_columns(
+        y=engine.col("y").diff(lag).over("unique_id"),
+        release=engine.max_horizontal(
+            release, release.shift(lag).over("unique_id")
+        ),
+    ).filter(step.shift(lag).over("unique_id").is_not_null())
+    if not result["y"].is_finite().all():
+        raise ValueError("Target differences exceed numeric range")
+    return result, anchor
+
+
+@dataclasses.dataclass(frozen=True)
+class Targets:
+    """Apply a fixed recipe to each series at every forecast origin."""
+
+    differences: tuple[int, ...]
+    log1p: bool
+    scale: str | bool
+    boxcox: bool = False
+    global_transformer: Any = None
+
+    order: tuple[str, ...] = ()
+
+    @property
+    def steps(self) -> tuple[str, ...]:
+        """Use explicit order when provided, default order otherwise."""
+        if self.order:
+            return self.order
+        steps = []
+        if self.global_transformer is not None:
+            steps.append("global")
+        if self.log1p:
+            steps.append("log1p")
+        if self.boxcox:
+            steps.append("boxcox")
+        steps.extend("difference" for _ in self.differences)
+        if self.scale:
+            steps.append("scale")
+        return tuple(steps)
+
+    @property
+    def active(self) -> bool:
+        """Whether to compute per-origin target histories."""
+        return bool(
+            self.differences
+            or self.log1p
+            or self.scale
+            or self.boxcox
+            or self.global_transformer is not None
+        )
+
+    def fit_global(self, history: pl.DataFrame, origin: int) -> Targets:
+        """Clone the template for this refit and pool only released labels."""
+        prefix = self.steps[: self.steps.index("global")]
+        if prefix:
+            partial = dataclasses.replace(
+                self,
+                differences=self.differences[: prefix.count("difference")],
+                scale=self.scale if "scale" in prefix else False,
+                boxcox="boxcox" in prefix,
+                log1p="log1p" in prefix,
+                global_transformer=None,
+                order=prefix,
+            )
+            history, _ = partial.prepare(history, origin)
+        ready = history.filter(
+            _library("polars").col("release") <= origin
+        ).drop_nulls("y")
+        if not ready.height:
+            raise ValueError("No released targets for global_transformer")
+        transformer = base.clone(self.global_transformer)
+        values = ready["y"].to_numpy().reshape(-1, 1).copy()
+        transformer.fit(values)
+        return dataclasses.replace(self, global_transformer=transformer)
+
+    def _apply_global(self, frame: pl.DataFrame) -> pl.DataFrame:
+        """Transform only observed targets and leave publication gaps null."""
+        engine = _library("polars")
+        present = frame["y"].is_not_null().to_numpy()
+        values = frame["y"].to_numpy().copy()
+        values[present] = _target_power.column(
+            self.global_transformer.transform, values[present]
+        )
+        return frame.with_columns(y=engine.Series(values, nan_to_null=True))
+
+    def select(
+        self, history: pl.DataFrame, origin: int, season: int
+    ) -> tuple[int, ...]:
+        """Choose panel-wide differences using only released training values."""
+        frame, _ = dataclasses.replace(self, scale=False).prepare(
+            history, origin
+        )
+        y = _library("polars").col("y")
+        selected = []
+        if frame["y"].null_count():
+            return ()
+        for lag in ((season, 1) if season > 1 else (1,)):
+            if max(8, 3 * lag) > frame.group_by("unique_id").len()["len"].min():
+                continue
+            checks = frame.group_by("unique_id").agg(
+                level=y.var(ddof=0), change=y.diff(lag).var(ddof=0)
+            )
+            if not (
+                checks["level"].is_finite() & checks["change"].is_finite()
+            ).all():
+                raise ValueError("Variance exceeds numeric range")
+            if (
+                checks["change"] < checks["level"] * 0.5
+            ).sum() * 2 > checks.height:
+                selected.append(lag)
+                frame, _ = _difference(frame, origin, lag)
+        return tuple(selected)
+
+    def prepare(
+        self,
+        history: pl.DataFrame,
+        origin: int,
+        stats: pl.DataFrame | None = None,
+        *,
+        diagnostics: bool = False,
+    ) -> tuple[pl.DataFrame, Inverse]:
+        """Transform history sorted by series and date up to the origin."""
+        engine = _library("polars")
+        y = engine.col("y")
+        frame = history.with_columns(
+            y=engine.when(engine.col("release") <= origin).then(y)
+        )
+        if stats is not None and not stats["unique_id"].equals(
+            frame["unique_id"].unique().sort()
+        ):
+            raise ValueError("Frozen scale must match series IDs")
+        frozen = stats
+        powers = None
+        anchors = []
+        for stage in self.steps:
+            if stage == "global":
+                frame = self._apply_global(frame)
+            elif stage == "log1p":
+                if (frame["y"] <= -1).any():
+                    raise ValueError("log1p requires targets above -1")
+                frame = frame.with_columns(y=y.log1p())
+            elif stage == "boxcox":
+                powers = (
+                    polars_power.estimate(frame) if frozen is None else frozen
+                )
+                frame = polars_power.transform(frame, powers)
+            elif stage == "difference":
+                index = len(anchors)
+                lag = self.differences[index]
+                if diagnostics:
+                    frame = frame.with_columns(
+                        y.shift(lag).over("unique_id").alias(f"value_{index}"),
+                        engine.col("release")
+                        .shift(lag)
+                        .over("unique_id")
+                        .alias(f"release_{index}"),
+                    )
+                frame, anchor = _difference(frame, origin, lag)
+                anchors.append(anchor)
+            else:
+                if stats is None:
+                    stats = _stats(frame, self.scale)
+                inputs = frame.select("unique_id", "y").join(
+                    stats, on="unique_id", maintain_order="left"
+                )
+                normalized = (inputs["y"] - inputs["center"]) / inputs["spread"]
+                if not normalized.is_finite().all():
+                    raise ValueError("Target scaling exceeds numeric range")
+                frame = frame.with_columns(y=normalized)
+        if stats is None:
+            stats = _stats(frame, False)
+        if powers is not None and frozen is None:
+            stats = stats.join(powers, on="unique_id", maintain_order="left")
+        return frame, Inverse(
+            stats, tuple(anchors), self.steps, self.global_transformer
+        )
+
+
+def validate(
+    differences: int | abc.Sequence[int],
+    log1p: bool,
+    scale: str | bool,
+    *,
+    boxcox: bool = False,
+    freeze_scale: bool = False,
+    global_transformer: Any = None,
+    target_transforms: abc.Sequence[Any] | None = None,
+    order: tuple[str, ...] = (),
+) -> Targets:
+    """Accept fixed positive lags and the supported local scaling rules."""
+    if not isinstance(log1p, bool):
+        raise ValueError("Expected a boolean log1p")
+    if not isinstance(boxcox, bool) or (boxcox and log1p):
+        raise ValueError("Choose at most one of log1p and boxcox")
+    if not isinstance(scale, bool) and (
+        not isinstance(scale, str)
+        or scale not in {"standard", "robust", "minmax"}
+    ):
+        raise ValueError("Unknown scale")
+    if isinstance(differences, (str, bytes)):
+        raise ValueError("Expected fixed positive differences")
+    if not isinstance(differences, (abc.Sequence, np.ndarray)):
+        differences = (differences,)
+    if isinstance(differences, np.ndarray) and differences.ndim != 1:
+        raise ValueError("Expected a one-dimensional sequence of differences")
+    lags = tuple(
+        _validation.positive(lag, "differences") for lag in differences
+    )
+    if target_transforms is not None:
+        if (
+            lags
+            or log1p
+            or boxcox
+            or scale
+            or global_transformer is not None
+            or order
+        ):
+            raise ValueError(
+                "Use target_transforms separately from individual transforms"
+            )
+        return validate(
+            **_polars_steps.parse(target_transforms), freeze_scale=freeze_scale
+        )
+    if not isinstance(freeze_scale, bool) or (
+        freeze_scale and not (scale or boxcox)
+    ):
+        raise ValueError(
+            "freeze_scale must be boolean and requires scale or boxcox"
+        )
+    methods = ("fit", "transform", "inverse_transform", "get_params")
+    if global_transformer is not None and (
+        (not order and (lags or scale or log1p or boxcox))
+        or not all(
+            callable(getattr(global_transformer, method, None))
+            for method in methods
+        )
+    ):
+        raise ValueError("Use an invertible global_transformer alone")
+    targets = Targets(lags, log1p, scale, boxcox, global_transformer)
+    if order and (
+        not all(isinstance(x, str) for x in order)
+        or sorted(order) != sorted(targets.steps)
+    ):
+        raise ValueError("Invalid target transform order")
+    return dataclasses.replace(targets, order=tuple(order))

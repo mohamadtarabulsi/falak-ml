@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Reads workbooks, JSON, compressed text and cloud storage."""
+
+import gzip
+import json
+import sys
+
+import pandas as pd
+import pytest
+
+from falak_ml import forecast
+from falak_ml.forecast import _remote
+from falak_ml.forecast import _tables
+
+
+def _frame():
+    """Returns text IDs that type inference would change."""
+    return pd.DataFrame(
+        {
+            "unique_id": ["001"] * 6 + ["NA"] * 6,
+            "ds": [*pd.date_range("2025-01-01", periods=6)] * 2,
+            "y": [float(value) for value in range(12)],
+        }
+    )
+
+
+def _check(source, **options):
+    """Compares the forecast from a file with the one from memory."""
+    models = {"last": forecast.model("naive")}
+    expected = forecast.predict(_frame(), models, horizon=2)
+    data = forecast.read_data(source, **options)
+    assert data["unique_id"].tolist() == _frame()["unique_id"].tolist()
+    pd.testing.assert_frame_equal(
+        forecast.predict(data, models, horizon=2), expected
+    )
+
+
+def test_text_formats(tmp_path):
+    """JSON and delimited files give the same forecast, compressed or not."""
+    frame = _frame().assign(ds=lambda data: data["ds"].astype(str))
+    files = {
+        "a.json": frame.to_json(orient="records"),
+        "columns.json": json.dumps(frame.to_dict(orient="list")),
+        "a.jsonl": frame.to_json(orient="records", lines=True) + "\n\n",
+        "a.tsv": frame.to_csv(index=False, sep="\t"),
+        "a.csv": frame.to_csv(index=False),
+    }
+    for name, text in files.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+        _check(tmp_path / name)
+        with gzip.open(tmp_path / f"{name}.gz", "wt") as stream:
+            stream.write(text)
+        _check(str(tmp_path / f"{name}.gz"))
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("[1, 2]", "list of records"),
+        ('{"y": 1}', "list of records"),
+        ('{"y": [1], "ds": []}', "equal length"),
+        ('[{"y": 1, "y": 2}]', "distinct names"),
+        ("[{", "Invalid JSON"),
+    ],
+)
+def test_malformed_json(tmp_path, text, message):
+    """Errors name the problem before any forecast starts."""
+    path = tmp_path / "bad.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        forecast.read_data(path)
+
+
+def test_workbook(tmp_path):
+    """A sheet can be chosen by name and text cells stay text."""
+    pytest.importorskip("openpyxl")
+    path = tmp_path / "sales.xlsx"
+    with pd.ExcelWriter(path) as book:
+        pd.DataFrame({"note": ["unused"]}).to_excel(book, sheet_name="About")
+        _frame().to_excel(book, sheet_name="Sales", index=False)
+    _check(path, sheet="Sales")
+    _check(path, sheet=1)
+    assert "note" in forecast.read_data(path)
+
+
+def test_cloud_paths():
+    """Archives, object files and tables work with storage URLs."""
+    storage = pytest.importorskip("fsspec").filesystem("memory")
+    with storage.open("/bucket/sales.csv", "w") as stream:
+        _frame().to_csv(stream, index=False)
+    url = "memory://bucket/sales.csv"
+    _check(url)
+    models = {"last": forecast.model("naive")}
+    predictor = forecast.Predictor(2).fit(url, models, windows=1)
+    predictor.save("memory://bucket/model.zip", data_only=True)
+    restored = forecast.Predictor.load(path="memory://bucket/model.zip")
+    pd.testing.assert_frame_equal(restored.predict(), predictor.predict())
+    forecast.save_object({"a": 1}, "memory://bucket/any.falak")
+    copy = forecast.load_object("memory://bucket/any.falak", trusted=True)
+    assert copy == {"a": 1}
+
+
+def test_failed_save_uploads_nothing(monkeypatch):
+    """An interrupted save leaves the stored file as it was."""
+    storage = pytest.importorskip("fsspec").filesystem("memory")
+    with pytest.raises(RuntimeError, match="stop"):
+        with _remote.writing("memory://bucket/partial.zip") as path:
+            path.write_bytes(b"half")
+            raise RuntimeError("stop")
+    assert not storage.exists("/bucket/partial.zip")
+    monkeypatch.setitem(sys.modules, "fsspec", None)
+    with pytest.raises(ImportError, match=r"falak-ml\[cloud\]"):
+        forecast.read_data("s3://bucket/sales.csv")
+
+
+def test_polars_sources(tmp_path):
+    """The lazy engine reads the same formats."""
+    polars = pytest.importorskip("polars")
+    pytest.importorskip("pyarrow")
+    module = pytest.importorskip("falak_ml.forecast.polars_source")
+    frame = _frame().assign(ds=lambda data: data["ds"].astype(str))
+    frame.to_json(tmp_path / "a.jsonl", orient="records", lines=True)
+    frame.to_json(tmp_path / "a.json", orient="records")
+    polars.from_pandas(frame).write_ipc(tmp_path / "a.arrow")
+    for name in ("a.jsonl", "a.json", "a.arrow"):
+        table = module.load(tmp_path / name)
+        assert table["unique_id"].to_list() == frame["unique_id"].tolist()
+    with pytest.raises(ValueError, match="Unknown table format"):
+        module.load(tmp_path / "a.txt")
+
+
+def test_missing_backend(monkeypatch):
+    """The message names the extra that installs the reader."""
+    monkeypatch.setitem(sys.modules, "openpyxl", None)
+    with pytest.raises(ImportError, match=r"falak-ml\[excel\]"):
+        _tables.library("openpyxl", "excel")

@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Optimizer updates over one or more minibatches of temporal windows."""
+
+from __future__ import annotations
+
+from collections import abc
+
+import torch
+
+from falak_ml.forecast import _neural_collective
+from falak_ml.forecast._neural_resume import Session
+
+
+def groups(
+    session: Session, eligible: torch.Tensor
+) -> abc.Iterator[torch.Tensor]:
+    """Shuffles once, applies the minibatch cap and keeps a final short step."""
+    recipe = session.recipe
+    order = eligible[
+        torch.randperm(len(eligible), generator=session.generator, device="cpu")
+    ]
+    if recipe.max_batches_per_epoch:
+        order = order[: recipe.batch_size * recipe.max_batches_per_epoch]
+    size = recipe.accumulate_grad_batches * recipe.batch_size
+    for start in range(0, len(order), size):
+        yield order[start : start + size]
+
+
+def step(
+    session: Session,
+    group: torch.Tensor,
+    objective: abc.Callable[[torch.Tensor], torch.Tensor],
+    probe=None,
+) -> bool:
+    """Averages gradients by window count, returning False on probe failure."""
+    recipe = session.recipe
+    session.optimizer.zero_grad(set_to_none=True)
+    team = _neural_collective.active()
+    if team is not None:
+        team.backward(session, group, objective)
+    elif not _backward(session, group, objective, probe):
+        return False
+    if not any(p.grad is not None for p in session.network.parameters()):
+        raise ValueError("Training loss is disconnected from the network")
+    norm = torch.nn.utils.clip_grad_norm_(
+        session.network.parameters(),
+        max_norm=recipe.gradient_clip,
+        error_if_nonfinite=probe is None,
+    )
+    if probe is not None:
+        if not torch.isfinite(norm):
+            return False
+        for settings in session.optimizer.param_groups:
+            settings["lr"] = probe.rate
+    session.optimizer.step()
+    return True
+
+
+def _backward(session, group, objective, probe):
+    recipe = session.recipe
+    for indices in group.split(min(recipe.batch_size, len(group))):
+        loss = objective(indices)
+        if not torch.isfinite(loss):
+            if probe is not None:
+                return False
+            raise ValueError("Nonfinite training loss. Rescale inputs.")
+        if probe is None:
+            session.batch(loss, len(indices))
+        # The per-batch loss already includes any observation weights.
+        # Scale by the actual window count, including short final batches.
+        if len(indices) != len(group):
+            loss = loss * (len(indices) / len(group))
+        loss.backward()
+    return True

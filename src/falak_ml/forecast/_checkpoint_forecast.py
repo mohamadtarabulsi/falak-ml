@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Validates checkpoint sources and restores forecast rows to input order."""
+
+from collections import abc
+import functools
+import importlib
+import pathlib
+import re
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import _regression_features
+from falak_ml.forecast import _shared
+from falak_ml.forecast import _validation
+
+
+def source(
+    checkpoint: str | pathlib.Path,
+    revision: str | None,
+    pinned: dict[str, str],
+) -> tuple[str | pathlib.Path, str | None]:
+    """Accepts an explicit local directory or a pinned provider repository."""
+    if isinstance(checkpoint, pathlib.Path):
+        if revision is not None:
+            raise ValueError("A local checkpoint cannot take a revision.")
+        return checkpoint.resolve(), None
+    if not isinstance(checkpoint, str) or checkpoint not in pinned:
+        raise ValueError(f"Expected one of {list(pinned)} or a pathlib.Path.")
+    if revision is None:
+        revision = pinned[checkpoint]
+    if not isinstance(revision, str) or not re.fullmatch(
+        "[a-f0-9]{40}", revision
+    ):
+        raise ValueError("Expected a 40-character lowercase commit revision.")
+    return checkpoint, revision
+
+
+def directory(
+    checkpoint: str | pathlib.Path,
+    revision: str | None,
+    files: tuple[str, ...] = ("config.json", "model.safetensors"),
+) -> pathlib.Path:
+    """Fetches only the named metadata and weights from a pinned revision."""
+    if isinstance(checkpoint, pathlib.Path):
+        folder = checkpoint
+    else:
+        hub = importlib.import_module("huggingface_hub")
+        folder = pathlib.Path(
+            hub.snapshot_download(
+                repo_id=checkpoint,
+                revision=revision,
+                allow_patterns=list(files),
+                token=False,
+            )
+        )
+    if not all((folder / name).is_file() for name in files):
+        required = ", ".join(files)
+        raise ValueError(f"Checkpoint requires {required}.")
+    return folder
+
+
+def by_length(
+    model: abc.Callable[..., pd.DataFrame],
+    history: pd.DataFrame,
+    future: pd.DataFrame,
+    freq: str,
+) -> pd.DataFrame:
+    """Calls a model for aligned panels once per history length."""
+    lengths = history["unique_id"].value_counts()
+    if lengths.nunique() < 2:
+        return model(history, future, freq=freq)
+    results, positions = [], []
+    grids = future.groupby(future["unique_id"].map(lengths)).indices
+    for length, rows in history.groupby(
+        history["unique_id"].map(lengths)
+    ).indices.items():
+        past = history.iloc[rows].reset_index(drop=True)
+        past.attrs = {
+            key: _shared.Shared(history.attrs[key][row] for row in rows)
+            for key in ("forecast_releases", "forecast_known_at")
+            if key in history.attrs
+        }
+        grid = future.iloc[grids[length]]
+        result = model(past, grid, freq=freq)
+        levels = len(result) // len(grid)
+        results.append(result)
+        positions.append(np.repeat(grids[length], levels))
+    order = np.argsort(np.concatenate(positions), kind="stable")
+    joined = pd.concat(results, ignore_index=True).iloc[order]
+    if "quantile" in joined:
+        return joined.reset_index(drop=True)
+    return joined.set_axis(future.index)
+
+
+def predictors(
+    loader: abc.Callable[[], Any],
+    infer: abc.Callable[
+        [Any, _regression_features.Panel, np.ndarray], np.ndarray
+    ],
+    quantiles: abc.Sequence[float],
+    device: str,
+) -> abc.Callable[..., pd.DataFrame]:
+    """Caches inference weights and maps aligned panel predictions to keys."""
+    levels = _validation.levels(quantiles)
+    if levels is None:
+        raise ValueError("Quantiles are required.")
+    if not isinstance(device, str) or device not in ("cpu", "cuda"):
+        raise ValueError("Expected device 'cpu' or 'cuda'.")
+    load = functools.cache(loader)
+
+    def predict(
+        history: pd.DataFrame, future: pd.DataFrame, *, freq: str
+    ) -> pd.DataFrame:
+        """Produces the requested quantiles per key, including bridge dates."""
+        panel = _regression_features.make_panel(history, future, freq, False)
+        values = infer(load(), panel, levels)
+        expected = (len(panel.targets), panel.horizon, len(levels))
+        if values.shape != expected or not np.isfinite(values).all():
+            raise ValueError(
+                "Invalid forecast shape or non-finite predictions."
+            )
+        ordered = values.reshape(len(future), -1)[np.argsort(panel.keys.index)]
+        rows = np.repeat(np.arange(len(future)), len(levels))
+        result = future[["unique_id", "ds"]].iloc[rows].reset_index(drop=True)
+        result["quantile"] = np.tile(levels, len(future))
+        result["prediction"] = ordered.ravel()
+        return result
+
+    return predict
+
+
+def point(
+    median: abc.Callable[..., pd.DataFrame],
+) -> abc.Callable[..., pd.DataFrame]:
+    """Converts a median-only provider to the point forecast interface."""
+
+    def predict(
+        history: pd.DataFrame, future: pd.DataFrame, *, freq: str
+    ) -> pd.DataFrame:
+        """Preserves the index and ordering of the requested keys."""
+        return (
+            median(history, future, freq=freq)
+            .drop(columns="quantile")
+            .set_axis(future.index)
+        )
+
+    return predict

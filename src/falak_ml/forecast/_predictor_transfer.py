@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Move a predictor to a new panel without changing its selection evidence."""
+
+import copy
+import dataclasses
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import _ended
+from falak_ml.forecast import _predictor_fit as fitting
+from falak_ml.forecast import _ragged
+from falak_ml.forecast import _series_split
+from falak_ml.forecast import _short_gaps
+from falak_ml.forecast import _short_series
+from falak_ml.forecast.data import DataSource
+from falak_ml.forecast.panel import _calendar
+
+# Members record every ID used before the latest transfer.
+# pylint: disable=protected-access
+
+_TARGETS = ["unique_id", "ds", "y", "available_at"]
+
+
+def _targets(history: pd.DataFrame) -> pd.DataFrame:
+    """Selects outcomes along with any marks for replaced values."""
+    return history.filter(items=[*_TARGETS, _short_gaps.FILLED])
+
+
+def apply(
+    fit: fitting.Fit, history: pd.DataFrame, use_source_calibration: bool
+) -> fitting.Fit:
+    """Initializes each candidate with its own lags, scaling and state."""
+    if not isinstance(use_source_calibration, bool):
+        raise ValueError("use_source_calibration must be a boolean")
+    if use_source_calibration and fit.calibration is None:
+        raise ValueError("Set calibration_windows > 0 when calling fit")
+    seen = frozenset() if fit.ended is None else set(fit.ended["unique_id"])
+    members = {
+        name: dataclasses.replace(
+            member, _reserved=member._reserved.union(seen)
+        ).transfer(history)
+        for name, member in fit.members.items()
+    }
+    source = fit.calibration_history
+    if source is None and fit.calibration is not None:
+        # The original targets are needed to verify calibration on reload.
+        # Keep only the reserved dates, even after further transfers.
+        dates = fit.calibration["ds"]
+        selected = fit.history["ds"].between(dates.min(), dates.max())
+        source = _targets(fit.history).loc[selected].reset_index(drop=True)
+    return dataclasses.replace(
+        fit,
+        members=members,
+        history=history,
+        short=None,
+        ended=None,
+        calibration_history=source,
+        use_source_calibration=use_source_calibration,
+    )
+
+
+def start(config, fit, history: DataSource, calibrate: bool) -> fitting.Fit:
+    """Moves to new series, keeping those below the minimum separate."""
+    history, _, apart = _series_split.split(config, history)
+    fit = apply(fit, config.normalize(history), calibrate)
+    return dataclasses.replace(fit, short=apart.short, ended=apart.ended)
+
+
+def advance(
+    config: fitting.Config,
+    fit: fitting.Fit,
+    data: DataSource,
+    retrain: bool,
+) -> fitting.Fit:
+    """Adds released rows to every member and optionally trains again."""
+    fit, data = _ended.retire(config, fit, data)
+    if config.max_gap:
+        new = _short_gaps.extend(
+            _short_series.panel(fit), data, config, fit.first.origin
+        )
+    else:
+        new = config.normalize(data)
+    short = fit.short
+    if short is not None:
+        new, short = short.advance(new)
+    members = {
+        name: copy.copy(member).update(new)
+        for name, member in fit.members.items()
+    }
+    history = pd.concat([fit.history, new], ignore_index=True)
+    history.sort_values(["unique_id", "ds"], ignore_index=True, inplace=True)
+    fit = dataclasses.replace(
+        fit, history=history, members=members, short=short
+    )
+    if not retrain:
+        return fit
+    # Series that reached the minimum now join the training data.
+    history, _, short = _short_series.split(config, _short_series.panel(fit))
+    fit = dataclasses.replace(fit, history=history, short=short)
+    return dataclasses.replace(fit, members=refit(config, fit, history))
+
+
+def refit(
+    config: fitting.Config, fit: fitting.Fit, history: pd.DataFrame
+) -> dict[str, fitting.Member]:
+    """Refits on the active panel without allowing reuse of former IDs."""
+    members = config.refit(history, fit.recipes, ended=fit.ended)
+    reserved = fit.first._reserved
+    if not reserved:
+        return members
+    return {
+        name: dataclasses.replace(member, _reserved=reserved)
+        for name, member in members.items()
+    }
+
+
+def check(fit: fitting.Fit, freq: str, horizon: int) -> None:
+    """Validates the separation between source evidence and live data."""
+    reserved = fit.first._reserved
+    active = set(fit.history["unique_id"])
+    original = set(fit.validation["unique_id"])
+    if fit.validation.empty:
+        if fit.calibration is not None:
+            original = set(fit.calibration["unique_id"])
+        elif not reserved:
+            original = active
+    if fit.ended is not None and not reserved:
+        original -= set(fit.ended["unique_id"])
+    source = fit.calibration_history
+    if not isinstance(fit.use_source_calibration, bool) or (
+        fit.use_source_calibration and source is None
+    ):
+        raise ValueError("Invalid transfer calibration setting")
+    if any(member._reserved != reserved for member in fit.members.values()):
+        raise ValueError("Inconsistent transfer history across members")
+    if not reserved:
+        grown = fit.short is not None and original <= active
+        if source is not None or active != original and not grown:
+            raise ValueError("Unexpected transfer history")
+        return
+    if not reserved.isdisjoint(active):
+        raise ValueError("Inconsistent transfer IDs")
+    if active == original and fit.calibration is None:
+        _check_target(fit, freq, horizon)
+    elif not original <= reserved:
+        raise ValueError("Inconsistent transfer IDs")
+    if (fit.calibration is None) != (source is None):
+        raise ValueError("Inconsistent transfer calibration history")
+    if source is not None:
+        if (
+            list(source.columns) != list(_targets(fit.history).columns)
+            or set(source["unique_id"]) != original
+            or source["ds"].min() != fit.calibration["ds"].min()
+            or source["ds"].max() != fit.calibration["ds"].max()
+        ):
+            raise ValueError("Unexpected transfer calibration history")
+        _ragged.Schema(freq, (), (), (), ()).history(source)
+
+
+def _check_target(fit: fitting.Fit, freq: str, horizon: int) -> None:
+    """Verifies target-selection evidence against the active panel."""
+    evidence = fit.validation
+    history = fit.history.sort_values(["unique_id", "ds"])
+    ids = sorted(history["unique_id"].unique())
+    origins = evidence["origin"].unique()
+    dates = pd.concat(
+        [
+            pd.DataFrame(
+                {
+                    "origin": origin,
+                    "ds": _calendar(origin, horizon, freq),
+                    "horizon": range(1, horizon + 1),
+                }
+            )
+            for origin in origins
+        ],
+        ignore_index=True,
+    )
+    grid = dates.merge(pd.DataFrame({"unique_id": ids}), how="cross")
+    grid = grid.merge(
+        history.filter(items=[*_TARGETS, "known_at"]).rename(
+            columns={"y": "actual"}
+        ),
+        on=["unique_id", "ds"],
+        how="left",
+    )
+    previous = history[["unique_id", "ds"]].rename(columns={"ds": "origin"})
+    grouped = history.groupby("unique_id")
+    previous["reference"] = grouped["y"].shift()
+    releases = grouped["available_at"].cummax()
+    previous["released"] = releases.groupby(history["unique_id"]).shift()
+    grid = grid.merge(previous, on=["unique_id", "origin"], how="left")
+    grid = _short_gaps.scored(grid, history)
+    expected = len(grid) * evidence["model"].nunique()
+    if len(evidence) != expected or evidence.isna().any().any():
+        raise ValueError("Incomplete transfer evidence")
+    if not (grid["released"] < grid["origin"]).all() or (
+        "known_at" in grid and not (grid["known_at"] < grid["origin"]).all()
+    ):
+        raise ValueError("Unreleased transfer evidence")
+    order = ["origin", "unique_id", "horizon"]
+    grid = grid.sort_values(order, ignore_index=True)
+    frames = {}
+    columns = [*order, "ds", "actual", "reference", "available_at"]
+    for name, table in evidence.groupby("model"):
+        frame = table.sort_values(order, ignore_index=True)
+        if not frame[columns].eq(grid[columns]).all().all():
+            raise ValueError("Inconsistent transfer evidence")
+        frames[name] = frame
+    expected_blend = fitting.combine(frames, fit.counts)
+    if not np.allclose(
+        expected_blend["prediction"],
+        frames["ensemble"]["prediction"],
+        rtol=1e-12,
+        atol=1e-12,
+    ):
+        raise ValueError("Inconsistent transfer votes")

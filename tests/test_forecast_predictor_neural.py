@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Exercise model comparison, calibration and deployment on the same grid."""
+
+import json
+import zipfile
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from falak_ml import forecast
+
+pytest.importorskip("torch")
+
+
+def _series(name="train", offset=0.0):
+    steps = np.arange(54, dtype=float)
+    return pd.DataFrame(
+        {
+            "unique_id": name,
+            "ds": pd.date_range("2025-01-01", periods=len(steps)),
+            "y": 5 + offset + steps * 0.3 + np.sin(steps),
+        }
+    )
+
+
+def _network():
+    return forecast.neural(context=5, hidden_size=4, epochs=1, seed=42)
+
+
+@pytest.mark.parametrize("neural_first", (True, False))
+def test_compare_save_update_and_refit(tmp_path, neural_first):
+    rows = _series()
+    models = {"network": _network(), "ridge": forecast.regression()}
+    if not neural_first:
+        models = dict(reversed(models.items()))
+    predictor = forecast.Predictor(2).fit(
+        rows.iloc[:-2], models, windows=2, calibration_windows=10
+    )
+    summary = predictor.fit_summary().set_index("model")
+    assert summary.at["network", "strategy"] == "neural"
+    assert summary.at["network", "estimator"] == "gru"
+    named = predictor.predict(model="network")
+    direct = (
+        models["network"].fit(rows.iloc[:-2]).predict(rows.iloc[:-2], horizon=2)
+    )
+    np.testing.assert_allclose(named.prediction, direct.prediction)
+    bounds = predictor.predict_intervals()
+    assert (bounds.lower <= bounds.upper).all()
+    path = tmp_path / "forecast"
+    predictor.save(path)
+    restored = forecast.Predictor.load(path)
+    pd.testing.assert_frame_equal(restored.predict_intervals(), bounds)
+    pd.testing.assert_frame_equal(restored.predict(model="network"), named)
+    assert restored.model_names == (*models, "ensemble")
+    votes = predictor.weights
+    with pytest.raises(ValueError):
+        restored.update(rows.iloc[-1:])
+    pd.testing.assert_frame_equal(restored.predict(), predictor.predict())
+    restored.update(rows.iloc[-2:])
+    assert restored.origin == predictor.origin + pd.Timedelta(days=2)
+    assert restored.weights == votes
+    restored.refit_full()
+    direct = models["network"].fit(rows).predict(rows, horizon=2)
+    np.testing.assert_allclose(
+        restored.predict(model="network").prediction, direct.prediction
+    )
+    assert restored.weights == votes
+
+
+def test_transfer_keeps_reserved_ids_after_refit_and_save(tmp_path):
+    source, target = _series(), _series("new", 5)
+    predictor = forecast.Predictor(2).fit(source, {"n": _network()}, windows=2)
+    adopted = predictor.transfer(target).refit_full()
+    path = tmp_path / "adopted"
+    adopted.save(path)
+    restored = forecast.Predictor.load(path)
+    pd.testing.assert_frame_equal(adopted.predict(), restored.predict())
+    assert set(restored.predict().unique_id) == {"new"}
+    with pytest.raises(ValueError, match="disjoint"):
+        restored.transfer(source)
+
+
+def test_unordered_known_features_are_restorable(tmp_path):
+    rows = pd.concat(
+        [_series().iloc[4:], _series("east", 7)], ignore_index=True
+    )
+    rows["wind"] = rows.ds.dt.dayofyear * 0.5
+    rows["cost"] = rows.ds.dt.dayofweek + 1
+    rows["known_at"] = rows.ds - pd.Timedelta(days=5)
+    rows["weight"] = rows.cost / 3
+    rows["district"] = rows.unique_id
+    rows["capacity"] = 10
+    rows["lag"] = rows.wind + 1
+    predictor = forecast.Predictor(
+        2,
+        known=("wind", "cost"),
+        categorical=("district",),
+        past=("lag",),
+        static=("capacity",),
+        sample_weight="weight",
+    ).fit(rows, {"n": _network()}, windows=2)
+    future = predictor.make_future_dataframe().assign(
+        wind=1, cost=2, known_at=rows.ds.min()
+    )
+    path = tmp_path / "panel"
+    predictor.save(path)
+    loaded = forecast.Predictor.load(path)
+    pd.testing.assert_frame_equal(
+        predictor.predict(future), loaded.predict(future)
+    )
+    future["known_at"] = loaded.origin
+    with pytest.raises(ValueError):
+        loaded.predict(future)
+
+
+def test_known_by_lead_refused_before_training():
+    with pytest.raises(ValueError, match="known_by_horizon"):
+        forecast.Predictor(
+            2, known=("price",), known_by_horizon={1: ("price",), 2: ()}
+        ).fit(
+            _series().assign(price=1, known_at=pd.Timestamp("2022-01-01")),
+            {"n": _network()},
+            windows=2,
+        )
+
+
+@pytest.mark.parametrize(
+    "invalid", [{"reserved": ["a", "a"]}, {"extra": True}, {"reserved": None}]
+)
+def test_reject_invalid_neural_metadata(tmp_path, invalid):
+    predictor = forecast.Predictor(2).fit(
+        _series(), {"n": _network()}, windows=1
+    )
+    path = tmp_path / "predictor"
+    predictor.save(path)
+    with zipfile.ZipFile(path) as saved:
+        info = json.loads(saved.read("predictor.json"))
+        payload = saved.read("0.model")
+    info["recipes"][0][1].update(invalid)
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("predictor.json", json.dumps(info))
+        archive.writestr("0.model", payload)
+    with pytest.raises(ValueError, match="schema disagree"):
+        forecast.Predictor.load(path)

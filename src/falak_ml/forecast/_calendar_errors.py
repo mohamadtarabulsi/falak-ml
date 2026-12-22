@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Explain why a history was rejected and name the tool that accepts it."""
+
+import numpy as np
+import pandas as pd
+
+_KEYS = ["unique_id", "ds"]
+
+
+def _inferred(dates: pd.Series) -> str | None:
+    """Returns the spacing pandas recognizes across the whole series."""
+    if len(dates) < 3:
+        return None
+    return pd.infer_freq(pd.DatetimeIndex(dates))
+
+
+def broken(key: object, dates: pd.Series, grid: pd.DatetimeIndex) -> ValueError:
+    """Describes the first date that leaves the requested calendar.
+
+    Args:
+        key: ID of the rejected series.
+        dates: Its timestamps in ascending order.
+        grid: Expected timestamps, with at least as many entries as dates.
+    """
+    message = f"Expected contiguous observations for {key}"
+    spacing = _inferred(dates)
+    if spacing is not None:
+        # A regular series on another calendar has no gap to fill.
+        return ValueError(
+            f"{message}. Its timestamps repeat every {spacing}. "
+            f'Pass freq="{spacing}"'
+        )
+    grid = grid[: len(dates)]
+    first = grid[int(np.argmax(dates.to_numpy() != grid.to_numpy()))]
+    if (grid.dayofweek < 5).any() and (dates.dt.dayofweek < 5).all():
+        message += " (for market holidays pass a forecast.trading_calendar)"
+    return ValueError(
+        f"{message}. No row for {first}. List every gap with "
+        "forecast.inspect_gaps. Fill short ones with Predictor(max_gap=...) "
+        "or forecast.prepare_gaps"
+    )
+
+
+def misaligned(
+    key: object, date: pd.Timestamp, dates: pd.Series, freq: str
+) -> ValueError:
+    """Reports a timestamp between the periods of the requested calendar."""
+    message = f"{key} has a row at {date}, which is not on freq={freq}"
+    spacing = _inferred(dates)
+    if spacing is not None:
+        message += (
+            f'. Its timestamps repeat every {spacing}. Pass freq="{spacing}"'
+        )
+    return ValueError(message)
+
+
+def blank(frame: pd.DataFrame) -> ValueError:
+    """Locates the earliest missing target."""
+    blanks = frame.loc[frame["y"].isna(), _KEYS].sort_values("ds")
+    key, date = blanks.iloc[0]
+    return ValueError(
+        "Expected observed targets throughout history. "
+        f"{key} has no y at {date}. See "
+        "forecast.inspect_gaps, Predictor(max_gap=...) and "
+        "forecast.prepare_gaps"
+    )
+
+
+def uneven(frame: pd.DataFrame) -> ValueError:
+    """Separates different end dates from gaps inside a series."""
+    message = (
+        "Expected contiguous observations ending together at one "
+        "frequency for every series"
+    )
+    ends = frame.groupby("unique_id")["ds"].max()
+    if ends.nunique() > 1:
+        message += (
+            f". {ends.idxmin()} ends at {ends.min()} and {ends.idxmax()} at "
+            f"{ends.max()}. Pass Predictor(keep_ended=True) if a series "
+            "stopped for good, or use forecast.StaggeredPredictor"
+        )
+    return ValueError(message)
+
+
+def short(sizes: pd.Series, needed: int) -> ValueError:
+    """Names the series that limits the validation windows."""
+    return ValueError(
+        "Not enough history for horizon, windows and step. "
+        f"{sizes.idxmin()} has {sizes.min()} rows and validation needs "
+        f"{needed}. Use fewer windows, or Predictor(min_history={needed}) "
+        "to keep short series out of validation and still forecast them"
+    )

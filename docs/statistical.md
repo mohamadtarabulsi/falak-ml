@@ -1,0 +1,226 @@
+# Local statistical forecasts
+
+These methods learn from each series' own released targets. Compare a
+simple baseline with a trend or a recurring pattern before tuning a
+larger model.
+
+```python
+from falak_ml import forecast
+
+models = {
+    "level": forecast.model("moving_average", window=14),
+    "trend": forecast.model("damped_holt", damping=0.95),
+    "weekday": forecast.model("seasonal_mean", period=7),
+    "cycles": forecast.model("fft", harmonics=3, detrend=True),
+}
+run = forecast.run("examples/daily.csv", models, horizon=7, windows=6)
+print(run.leaderboard)
+```
+
+`forecast.statistical_model(name, **options)` and `forecast.model(name,
+**options)` take the same settings for the following methods. Periods and
+windows are counts of observations. Set them to match the sampling rate.
+
+| Model | Settings and behavior |
+| --- | --- |
+| `naive` | Repeat the most recent release. |
+| `zero` | Predict zero, including when all earlier observations were positive. |
+| `mean`, `moving_average` | Average the history or its last `window=7` observations |
+| `drift`, `linear_trend` | Extrapolate the line through the endpoints or a least-squares line |
+| `ewma`, `theta` | Smooth with `alpha=0.3`, with a trend component for Theta |
+| `holt`, `damped_holt` | Update level and trend with `alpha=0.3` and `beta=0.1`. The damped form uses `damping=0.9` |
+| `holt_winters` | Add seasonal smoothing with `period=7` and `gamma=0.1` |
+| `seasonal_mean`, `seasonal_trend` | Estimate a separate level or trend by position in a cycle of `period=7` |
+| `fft` | Extrapolate Fourier components with `harmonics=3` and optional linear detrending (`detrend=False`) |
+
+Smoothing parameters stay fixed across the backtest. To choose them on
+earlier dates and test on a later holdout, see [tuning](tuning.md).
+
+## Align Fourier forecasts to the calendar
+
+A cycle can start partway through a week. When the first forecast date is
+a Tuesday, keep the earliest Tuesday in the history as the start of the
+repeated signal. Fit the trend before trimming so even the oldest
+observations inform its slope.
+
+```python
+import numpy as np
+import pandas as pd
+from falak_ml import forecast
+
+t = np.arange(27)
+data = pd.DataFrame({
+    "unique_id": "shop",
+    "ds": pd.date_range("2026-01-01", periods=len(t)),
+    "y": 50 + 5 * np.sin(2 * np.pi * t / 7),
+})
+model = forecast.model("fft", required_matches=["weekday"], harmonics=1)
+next_week = forecast.predict(data, {"cycle": model}, horizon=7, freq="D")
+```
+
+The default uses every observation. Pass `required_matches="auto"` to
+test seasonal lags separately for each series. For example, daily data
+uses annual, monthly and weekly candidates, in that order. Automatic
+alignment keeps the entire history if no suitable cycle is found. An
+explicit calendar match needs at least four observations after alignment.
+Use `["weekday", "hour"]` for an hourly series with a weekly cycle.
+
+`harmonics` counts nonzero frequencies. The mean is always kept.
+Use `detrend=True` for a line, `trend="poly", trend_poly_degree=2` for
+a quadratic, or `trend="exp"` for log-linear growth in positive targets.
+The extrapolated trend is added back to the repeated residual cycle.
+
+## Intermittent demand
+
+When a product sells once a week in batches of six, a useful inventory
+forecast is the **average number of units needed per day**. These models
+predict that rate for every lead. Use nonnegative quantities, including
+actual zeros for periods with no sales. Unknown observations require a
+separate treatment.
+
+```python
+import pandas as pd
+from falak_ml import forecast
+
+sales = pd.DataFrame({
+    "ds": pd.date_range("2024-01-01", periods=70),
+    "y": [0, 0, 0, 0, 0, 0, 6] * 8 + [0] * 14,
+})
+models = {
+    "size and gap": forecast.model("croston"),
+    "fading demand": forecast.model("tsb", beta=0.2),
+    "weekly blocks": forecast.model("adida", period=7),
+}
+print(forecast.predict(sales, models, horizon=1))
+```
+
+- `croston` smooths order size and arrival intervals on sales days.
+  `croston_sba` applies the bias correction `1 - alpha / 2`.
+  Both use `alpha=0.1` by default. `croston_optimized` selects separate
+  rates for size and interval by one-step squared error on released events.
+- `tsb` updates the probability of an order every day, including quiet
+  days. `beta` controls how quickly that probability changes. `alpha`
+  smooths the size on sales days. Each defaults to 0.1.
+- `adida` smooths per-period demand in complete blocks ending on the last
+  released date. `imapa` averages the results for widths 1 through `period`.
+  Set `period` explicitly to control the cost on very sparse series.
+  By default Falak rounds the number of periods per nonzero observation
+  across the full released history. All-zero histories return zero.
+  For these two models and optimized Croston, Falak tries smoothing rates
+  from 0.05 to 1 in steps of 0.05 and breaks ties toward the lowest rate.
+
+## ARIMA with future inputs
+
+Use `forecast.arima` to set the autoregressive, differencing and moving
+average orders explicitly. With a seasonal order, Falak multiplies the
+regular and seasonal lag polynomials. A mean is included for undifferenced
+series by default. Set `constant=True` after first differencing to fit drift.
+
+```python
+from falak_ml import forecast
+
+models = {
+    "weekly": forecast.arima((1, 0, 1), seasonal_order=(0, 1, 0, 7)),
+    "search": forecast.auto_arima(period=7, validation=14),
+}
+print(forecast.predict("examples/daily.csv", models, horizon=7))
+```
+
+Falak differences the target and any `known` regressors together, fits
+coefficients by conditional least squares, and forecasts future innovations
+at zero. Partial correlations constrain the AR and MA polynomials. The
+forecast includes any gap between the last observation and the origin.
+Pass only covariates known in advance, such as a published holiday schedule.
+
+`auto_arima` reserves the last `validation` released observations of each
+series, ranks a small set of models by multi-step MAE, then refits the winner
+on all released observations. Candidates include a random walk with or
+without drift, a mean, AR(1), AR(2), MA(1), ARMA(1,1), ARIMA(0,1,1) and
+ARIMA(1,1,0). Specifying `period` adds seasonal differences with and without
+drift, seasonal AR(1) and seasonal IMA(1,1). Orders requiring more history
+than the selection prefix provides are skipped. Use `forecast.tune` for
+custom order grids and a final holdout.
+
+The search replays publication times at the start of the validation tail.
+If a target was still unpublished then, the training prefix ends before
+that row. Each candidate forecasts across the gap, but only the validation
+tail contributes to its score. Known inputs up to the end of the tail must
+have been published strictly before the inner origin.
+
+With `backtest` or `Predictor`, provide `available_at` for delayed targets
+and `known_at` for regressors. If you call the model directly, attach
+timestamps in the same row order as each frame.
+
+```python
+history = train[["unique_id", "ds", "y", "promo"]].copy()
+history.attrs["forecast_releases"] = tuple(train["available_at"])
+history.attrs["forecast_known_at"] = tuple(train["known_at"])
+inputs = future[["unique_id", "ds", "promo"]].copy()
+inputs.attrs["forecast_known_at"] = tuple(future["known_at"])
+model = forecast.auto_arima(validation=7)
+predictions = model(history, inputs, freq="D")
+```
+
+Without `forecast_releases`, direct calls assume each target was published
+on its observation date. Direct calls with regressors require
+`forecast_known_at`. Supply only future values known at the outer origin.
+If the first future dates bridge a publication gap, set
+`future.attrs["forecast_origin"]` to the first date you will score.
+Otherwise the first future date is the forecast origin.
+
+Models that use the shared dense panel check supplied target releases
+against both the observation date and the forecast origin. Models using
+regressors also check supplied publication times in history and future.
+Target-only models such as drift ignore publication times for unused inputs.
+
+## Automatic smoothing
+
+Try `forecast.auto_ets(period=7)` and `forecast.auto_ces(period=7)` when
+daily sales may have a weekly pattern. Each series gets its own coefficients
+and model structure. The default period of one disables seasonality.
+Seasonal candidates require two complete cycles.
+
+- `forecast.ets("AAA", period=7, damped=True)` fits one structure. The three
+  letters specify error, trend and seasonality in that order. A means
+  additive, M means multiplicative and N disables a trend or season.
+  Multiplicative terms require positive data.
+- `auto_ets` searches these structures, with and without trend damping.
+- `auto_ces` uses [complex exponential smoothing](https://openforecast.org/adam/exponential-smoothing.html)
+  to evolve a level and a second state that can generate nonlinear trends.
+  It compares a nonseasonal model with separate states by seasonal position,
+  a shared level plus additive seasonality, and a pair of interacting
+  complex states for level and season.
+
+The optimizer minimizes conditional Gaussian deviance. For multiplicative
+errors it uses relative innovations and accounts for changing scale in the
+likelihood. The first seasonal cycle initializes the states. Every candidate
+in that comparison skips the same cycle when scoring. Without seasonal
+candidates the first observation initializes the level. The selection
+penalty is `2kn / max(1, n - k - 1)`, where `n` counts scored observations
+and `k` counts estimated coefficients plus the innovation variance.
+
+## Nonparametric forecasts
+
+If a series often takes a small set of values, try sampling past observations.
+For daily data, `period=7` limits Monday forecasts to previous Mondays.
+`window=56` uses only the most recent eight weeks. With no decay each
+eligible day gets the same probability. A positive `decay` multiplies the
+weight at age `a` by `exp(-decay * a)` before normalization.
+
+```python
+from falak_ml import forecast
+
+sales = forecast.prepare("examples/daily.csv")
+training, grid = sales.window(sales.next_date, 14)
+options = dict(period=7, window=56, decay=0.02)
+point = forecast.npts(**options)(training, grid, freq="D")
+sample = forecast.npts_samples(**options, num_samples=500, seed=123)
+paths = sample(training, grid, freq="D")
+print(paths.groupby(["unique_id", "ds"])["prediction"].mean().head())
+```
+
+`npts` propagates the exact weighted mean. `npts_samples` samples whole
+trajectories, so a simulated Monday can be drawn again on later Mondays
+of the same trajectory. Use `quantiles=[0.1, 0.5, 0.9]` for marginal
+quantiles. Sampling is independent across series. To retain cross-series
+dependence, use [joint error resampling](paths.md).

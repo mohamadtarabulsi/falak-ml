@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Supplies released features to compatible models in a comparison."""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pandas as pd
+
+from falak_ml.forecast import _ragged
+from falak_ml.forecast import _shared
+from falak_ml.forecast import panel
+from falak_ml.forecast.data import read_data
+from falak_ml.forecast.panel import _RESERVED, _series_ids, _timestamps
+
+_KEYS = ["unique_id", "ds"]
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
+class _WithRoles(panel.Panel):
+    """Looks up observed features only after the runner selects a prefix."""
+
+    past: tuple[str, ...]
+    static: tuple[str, ...]
+    categorical: tuple[str, ...]
+    indexed: pd.DataFrame = dataclasses.field(repr=False)
+
+    def window(
+        self, origin, horizon, *, max_history=None, include_releases=False
+    ):
+        """Attaches an immutable payload without changing baseline columns."""
+        history, future = super().window(
+            origin, horizon, max_history=max_history, include_releases=True
+        )
+        keys = pd.MultiIndex.from_frame(history[_KEYS])
+        observed = self.indexed.loc[keys].reset_index(drop=True)
+        source = pd.concat([history, observed], axis=1)
+        if self.known:
+            source["known_at"] = history.attrs["forecast_known_at"]
+        checked, schema = _ragged.checked_history(
+            source,
+            self.freq,
+            tuple(sorted(self.known)),
+            self.static,
+            self.categorical,
+            self.past,
+        )
+        columns = tuple(
+            (name, _shared.Shared(checked[name])) for name in observed
+        )
+        history.attrs["forecast_inputs"] = _shared.Shared((schema, columns))
+        if not include_releases:
+            history.attrs.pop("forecast_known_at", None)
+            history.attrs.pop("forecast_releases", None)
+        return history, future
+
+
+def prepare(
+    data, freq, known, past, static, categorical, *, allow_unequal_starts=False
+) -> panel.Panel:
+    """Separates observations from covariates required across the horizon."""
+    past, static, categorical = map(_ragged.names, (past, static, categorical))
+    names = past + static + categorical
+    if not names:
+        return panel.prepare(
+            data,
+            freq=freq,
+            known=known,
+            allow_unequal_starts=allow_unequal_starts,
+        )
+    source = read_data(data).reset_index(drop=True)
+    base = panel.prepare(
+        source,
+        freq=freq,
+        known=known,
+        allow_unequal_starts=allow_unequal_starts,
+    )
+    if any(
+        not isinstance(name, str)
+        or not name.strip()
+        or name in _RESERVED
+        or name.endswith("_at")
+        or name in base.known
+        for name in names
+    ) or len(set(names)) != len(names):
+        raise ValueError("Expected distinct names for each feature role")
+    missing = set(names).difference(source)
+    if missing:
+        raise ValueError(f"Missing observed columns: {sorted(missing)}")
+    indexed = source[list(names)].copy()
+    indexed["unique_id"] = _series_ids(source)
+    indexed["ds"] = _timestamps(source["ds"])
+    return _WithRoles(
+        base.dates,
+        base.next_date,
+        base.freq,
+        base.known,
+        base.all_rows,
+        past,
+        static,
+        categorical,
+        indexed.set_index(_KEYS),
+        _common_start=base._common_start,  # pylint: disable=protected-access
+    )
+
+
+def attach(history, fields=None) -> tuple[pd.DataFrame, _ragged.Schema | None]:
+    """Restores raw labels and numeric inputs in the order of released rows."""
+    payload = history.attrs.get("forecast_inputs")
+    if payload is None:
+        if fields and (fields.static or fields.past or fields.vocabulary):
+            raise ValueError(
+                "Use fitted.predict or pass matching past or static features"
+            )
+        return history, fields
+    schema, columns = payload
+    if fields is not None:
+        if (
+            set(fields.past) != set(schema.past)
+            or set(fields.static) != set(schema.static)
+            or set(dict(fields.vocabulary)) != set(dict(schema.vocabulary))
+        ):
+            raise ValueError("Feature roles must match training")
+        schema = fields
+    frame = history.copy()
+    del frame.attrs["forecast_inputs"]
+    for name, values in columns:
+        frame[name] = values
+    return frame, schema

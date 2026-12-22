@@ -1,0 +1,70 @@
+# Train a neural model with your own PyTorch components
+
+Use `TrainingOptions` to change the optimizer, learning rate scheduler or
+point loss for one call to `fit`, `fit_from_dataset` or `fine_tune`.
+Install [the neural dependencies](neural.md) and run this from the project
+root. The example trains a GRU with momentum, halves the learning rate after
+each epoch and holds out two seven-day blocks for model selection.
+
+```python
+from functools import partial
+
+import torch
+
+from falak_ml import forecast
+
+data = "examples/daily.csv"
+options = forecast.TrainingOptions(
+    optimizer=partial(torch.optim.SGD, momentum=0.7),
+    scheduler=partial(torch.optim.lr_scheduler.StepLR, step_size=1, gamma=0.5),
+    loss=torch.nn.L1Loss(reduction="none"),
+)
+recipe = forecast.neural(
+    "gru", context=14, block_size=7, epochs=4,
+    validation_windows=2, learning_rate=0.01,
+)
+model = recipe.fit(data, training_options=options)
+print(model.training.learning_rates)
+print(model.predict(data, horizon=7))
+```
+
+The four rates are `0.01`, `0.005`, `0.0025` and `0.00125`. The returned
+network uses the epoch with the lowest validation MAE. Try
+`torch.nn.SmoothL1Loss(beta=0.3, reduction="none")` to reduce the influence
+of small errors on the training gradient. The validation metric stays in the
+original target units.
+
+## Choose components independently
+
+* **Optimizer.** Leave the recipe's optimizer at its default. Falak calls
+  `factory(parameters, lr=learning_rate, weight_decay=weight_decay)` for
+  each fit. Return a fresh PyTorch optimizer with one group containing all
+  parameters and the requested learning rate. Closure-based optimizers such
+  as LBFGS are unsupported.
+* **Scheduler.** Leave `lr_schedule=None`. Supply a factory taking the new
+  optimizer and returning a PyTorch `LRScheduler` that steps once between
+  epochs. To respond to validation error, pass
+  `partial(torch.optim.lr_scheduler.ReduceLROnPlateau, mode="min", patience=1)`
+  and set `validation_windows` above zero. Falak passes the latest held-out
+  MAE to that scheduler. Other schedulers receive `step()` without arguments.
+  Choose a schedule that works with epoch steps.
+* **Loss.** Use a point model with `loss=None` and `likelihood=None`.
+  The callable receives normalized predictions and targets with shape
+  `(batch, block_size)`. Return a differentiable, finite floating tensor
+  with the same shape and device. Falak then applies observation and
+  lead weights and reduces the loss. A loss module is copied to the training
+  device and must have no trainable parameters. Probabilistic heads retain
+  their native objectives and can use custom optimizers and schedulers.
+
+## Save or continue training
+
+Use `model.save(path)` or pass `best_checkpoint=path` during
+validation. Load with `forecast.load_neural(path)` for inference. The archive
+contains the base recipe and learned weights. Training callables run in your
+process and stay out of saved files. Keep your options alongside your training
+script and pass them again to `fine_tune` to start a new optimizer from
+these weights. Omitting them uses the base recipe.
+
+Custom training components have no standard recovery format. To save and
+resume training, use the [built-in controls](neural-training.md) or
+[distributed CPU training](neural-gloo.md#resume-training).

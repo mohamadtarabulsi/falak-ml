@@ -1,0 +1,113 @@
+# Forecast with Chronos
+
+Compare a pretrained model against a seasonal baseline without training a
+network. Falak calls Amazon's [Chronos package](https://github.com/amazon-science/chronos-forecasting)
+directly. From a source checkout, install the optional dependencies with
+`python -m pip install -e '.[chronos]'`. The first forecast downloads the
+selected checkpoint from Hugging Face. Later calls with the same forecaster
+reuse its loaded weights.
+
+## Compare median forecasts
+
+This example scores four weekly forecasts, then predicts the next week.
+Replace `sales` with a DataFrame or a CSV path for your own data.
+
+```python
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import prepare, run, seasonal
+from falak_ml.forecast.chronos import chronos_model, chronos_quantiles
+
+days = np.arange(112)
+sales = pd.DataFrame({
+    "unique_id": "store-1",
+    "ds": pd.date_range("2025-01-01", periods=len(days)),
+    "y": 50 + days / 5 + 8 * np.cos(2 * np.pi * days / 7),
+})
+results = run(
+    sales,
+    {"weekly": seasonal(7), "chronos": chronos_model()},
+    horizon=7,
+    windows=4,
+    ensemble=False,
+    select=False,
+)
+print(results.leaderboard)
+print(results.future)
+```
+
+`chronos_model()` returns the median, including for sample-based T5.
+The runner computes any calibrated intervals using historical errors.
+To see the model's own distribution, request quantiles directly.
+
+## Get model quantiles
+
+```python
+panel = prepare(sales)
+origin = panel.next_date
+history, future = panel.window(origin, horizon=7)
+forecast = chronos_quantiles(quantiles=(0.1, 0.5, 0.9))
+rows = forecast(history, future, freq=panel.freq)
+print(rows[rows.ds >= origin].pivot(
+    index=["unique_id", "ds"], columns="quantile", values="prediction"
+))
+```
+
+Each future row produces one prediction per requested probability, in
+the requested order. With delayed publication, `window()` includes rows
+between the last released observation and the forecast origin. Keep them
+during inference, then filter by origin as shown. The total number of
+steps, including this gap, must fit the checkpoint's prediction length.
+History is truncated to the checkpoint's context length.
+
+## Pick a checkpoint
+
+Pass a model ID as the first argument to either factory. The default
+[`autogluon/chronos-2-small`](https://huggingface.co/autogluon/chronos-2-small)
+is a 28M-parameter checkpoint. CPU inference is the default. To run on
+a CUDA device, install a compatible PyTorch build and set `device="cuda"`.
+
+| Family | Supported IDs | Forecast inputs |
+| --- | --- | --- |
+| [Chronos-3](https://huggingface.co/amazon/chronos-3) | `amazon/chronos-3-` followed by `tiny`, `mini`, `small`, `base` or `large`. `amazon/chronos-3` is the base size | Target and optional known features |
+| [Chronos-2](https://huggingface.co/amazon/chronos-2) | `amazon/chronos-2`, `autogluon/chronos-2-small`, `autogluon/chronos-2-synth` | Target and optional known features |
+| [Chronos-Bolt](https://huggingface.co/amazon/chronos-bolt-tiny) | `amazon/chronos-bolt-` followed by `tiny`, `mini`, `small` or `base` | Target only |
+| [Chronos-T5](https://huggingface.co/amazon/chronos-t5-tiny) | `amazon/chronos-t5-` followed by `tiny`, `mini`, `small`, `base` or `large` | Target only |
+
+- For Chronos-2 and Chronos-3, pass `covariates=True` to include numeric
+  features. Use `known=("price",)` in `run` or `prepare` and provide prices
+  through the forecast horizon with `known_at` earlier than every origin
+  where they are used. By default each target is forecast independently.
+  Set `cross_learning=True` to share information across related series
+  within each batch, or `"both"` to average that forecast with the
+  independent one. Covariates count toward `batch_size` (default 32).
+  Batch composition can affect results.
+- For daily or coarser data, Chronos-3 averages in a forecast of the first
+  differences of each trending series, as its own data frame method does.
+- Pass `fast=True` to use 16-bit weights and read each series once instead of
+  also reading it upside down. On processors that run 16-bit weights natively,
+  Chronos-3 takes about a fifth of the time. In 17 public tasks each step changed
+  the average error by at most 0.1%. Other processors keep 32 bits.
+- Chronos-T5 estimates quantiles from `num_samples=100` trajectories with
+  `seed=0`. Keep the seed, batch size, hardware and package versions fixed
+  when comparing runs. Other families estimate quantiles directly and
+  reject levels outside their trained range.
+- Check the model card for training sources before benchmarking on a public
+  dataset. The release rules govern inputs at each origin. They cannot
+  exclude overlap with a checkpoint's original training data.
+
+## Reproduce a run offline
+
+The [checkpoint list](../src/falak_ml/forecast/_chronos_source.py)
+pins an immutable revision for each model. Pass a full 40-character commit
+hash as `revision` to select a different snapshot of the same model. Falak
+requests only configuration files and safetensors weights, without a Hub
+token or remote model code. The listed checkpoint cards declare Apache 2.0.
+Weights are downloaded separately from Falak.
+
+After the initial download set `HF_HUB_OFFLINE=1` to reuse the Hugging Face
+cache. Alternatively, pass a trusted local directory as a `pathlib.Path`,
+for example `chronos_model(Path("models/chronos-2-small"))`. It must contain
+`config.json` and a single `model.safetensors` file for a supported
+architecture. Include the matching `generation_config.json` when provided.

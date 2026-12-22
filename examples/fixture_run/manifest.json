@@ -1,0 +1,34 @@
+{
+  "run_id": "synthetic-coin",
+  "model": "Constant coin predictor",
+  "version": "toy-1",
+  "intended_use": "Exercise the report format on synthetic coin flips.",
+  "methodology": "Predict heads with probability one half on each flip.",
+  "assumptions": "Independent fair flips with heads used to break ties.",
+  "data_source": "Handwritten binary sequence for a unit test.",
+  "training_period": "No fitting required",
+  "validation_period": "Flips 1 through 8",
+  "limitations": "Eight flips cannot establish performance on real data.",
+  "steps": {
+    "Time order": {
+      "status": "passed",
+      "detail": "Two consecutive folds of four flips each."
+    },
+    "Candidate comparison": {
+      "status": "unavailable",
+      "detail": "Only a single constant predictor was supplied."
+    }
+  },
+  "lockbox": {
+    "applied": true,
+    "research_end": "Flip 8",
+    "data_end": "Flip 10",
+    "look_count": 1
+  },
+  "overall_ok": false,
+  "reviewer": null,
+  "review_date": null,
+  "decision": "Example only",
+  "monitoring": "Check the proportion of heads in new synthetic batches.",
+  "remediation": "Add competing predictors before comparing candidates."
+}

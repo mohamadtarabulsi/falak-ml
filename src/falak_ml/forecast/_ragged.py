@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Checks release times and calendars for unequal training histories."""
+
+from collections import abc
+import dataclasses
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import _calendar_errors
+from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _sample_weights
+from falak_ml.forecast import data as inputs
+from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
+
+_KEYS = ["unique_id", "ds"]
+Vocabulary = tuple[tuple[str, tuple[str | int, ...]], ...]
+
+
+def names(columns: abc.Sequence[str]) -> tuple[str, ...]:
+    """Normalizes a group of feature names without splitting a single name."""
+    if isinstance(columns, str) or not isinstance(columns, abc.Sequence):
+        raise TypeError("Expected a sequence of column names")
+    return tuple(columns)
+
+
+def _labels(frame: pd.DataFrame, name: str) -> pd.Series:
+    """Reads a categorical field without conflating text and integer keys."""
+    if not isinstance(name, str) or name not in frame:
+        raise ValueError(f"Expected a distinct categorical column {name}")
+    values = frame[name].astype(object)
+    kind = pd.api.types.infer_dtype(values)
+    if (
+        kind not in ("string", "integer")
+        or values.isna().any()
+        or kind == "string"
+        and any(not v.strip() for v in values.unique())
+    ):
+        raise ValueError(
+            f"Expected complete string or integer categories for {name}"
+        )
+    return values
+
+
+def vocabulary(frame: pd.DataFrame, columns: abc.Sequence[str]) -> Vocabulary:
+    """Freezes the sorted levels observed in the original training data."""
+    return tuple(
+        (name, tuple(sorted(_labels(frame, name).unique())))
+        for name in names(columns)
+    )
+
+
+@dataclasses.dataclass(frozen=True)
+class Schema:
+    """Identifies features by the time at which their values become known."""
+
+    freq: str
+    known: tuple[str, ...]
+    static: tuple[str, ...]
+    past: tuple[str, ...]
+    vocabulary: Vocabulary
+    known_by_horizon: horizon_features.Plan = ()
+
+    def fixed(self, frame: pd.DataFrame) -> np.ndarray:
+        """Expands static labels into one column per fitted category per ID."""
+        parts = [frame[list(self.static)].to_numpy(dtype=float)]
+        for name, levels in self.vocabulary:
+            codes = frame[name].to_numpy(dtype=int)
+            parts.append(codes[:, None] == np.arange(len(levels)))
+        return np.column_stack(parts)
+
+    def history(self, data: inputs.DataSource) -> pd.DataFrame:
+        """Accepts different starts on one uninterrupted calendar per ID."""
+        source = inputs.read_data(data).reset_index(drop=True)
+        fixed = self.static + tuple(key for key, _ in self.vocabulary)
+        for key, levels in self.vocabulary:
+            labels = _labels(source, key)
+            codes = pd.Categorical(labels, categories=levels).codes
+            if (codes < 0).any():
+                raise ValueError(
+                    f"Static feature {key} has an unknown category"
+                )
+            source[key] = codes
+        frame = _normalize(source, self.known, observed=fixed + self.past)
+        if frame["y"].isna().any():
+            raise _calendar_errors.blank(frame)
+        # Sort integer IDs once and reuse their counts to check every calendar.
+        # Each row's distance from the group end indexes the same date grid.
+        codes, _ = pd.factorize(frame["unique_id"], sort=True)
+        lengths = np.bincount(codes)
+        order = np.lexsort((frame["ds"].to_numpy(), codes))
+        index = np.arange(len(frame))
+        if not np.array_equal(order, index):
+            frame = frame.take(order)
+        count = int(lengths.max())
+        dates = _calendar(frame["ds"].min(), count + 1, self.freq)
+        ends = np.repeat(lengths.cumsum(), lengths)
+        if not np.array_equal(frame["ds"], dates[index - ends - 1]):
+            raise _calendar_errors.uneven(frame)
+        if self.known and (frame["known_at"] >= dates[-1]).any():
+            raise ValueError("known_at must be strictly before origin")
+        if "available_at" in source:
+            releases = _timestamps(source.loc[frame.index, "available_at"])
+            if (releases < frame["ds"]).any() or (releases >= dates[-1]).any():
+                raise ValueError("Expected ds <= available_at < origin")
+            frame["available_at"] = releases
+        if (
+            fixed
+            and (
+                frame.groupby("unique_id", sort=False)[list(fixed)]
+                .nunique()
+                .to_numpy()
+                != 1
+            ).any()
+        ):
+            raise ValueError("Static features must be constant within each ID")
+        return frame.reset_index(drop=True)
+
+    def future(
+        self,
+        data: inputs.DataSource,
+        expected: pd.DataFrame,
+        origin: pd.Timestamp,
+        leads: abc.Sequence[int] = (),
+    ) -> pd.DataFrame:
+        """Checks keys and feature availability before forecasting."""
+        source = inputs.read_data(data).reset_index(drop=True)
+        if "y" in source:
+            raise ValueError("Expected distinct future columns without y")
+        if self.known_by_horizon:
+            frame = horizon_features.future(
+                source, expected, self.known, self.known_by_horizon, leads
+            )
+        else:
+            frame = _normalize(source.assign(y=0.0), self.known)
+        frame = frame.sort_values(_KEYS, ignore_index=True)
+        if not frame[_KEYS].equals(expected):
+            raise ValueError("Expected exactly one row per future ID and date")
+        if self.known and (frame["known_at"] >= origin).any():
+            raise ValueError("known_at must be strictly before origin")
+        return frame
+
+    def keys(
+        self, data: inputs.DataSource, expected: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Finds absent dates before the user supplies any feature columns."""
+        source = inputs.read_data(data).reset_index(drop=True)
+        if source.empty:
+            return expected
+        frame = _normalize(source.assign(y=0.0), ())
+        supplied = pd.MultiIndex.from_frame(frame[_KEYS])
+        required = pd.MultiIndex.from_frame(expected)
+        if not supplied.is_unique or not supplied.isin(required).all():
+            raise ValueError("Duplicate or unexpected future keys")
+        return expected.loc[~required.isin(supplied)].reset_index(drop=True)
+
+
+def checked_history(
+    data, freq, known, static, categorical, past, *, sample_weight=None
+):
+    """Checks per-ID grids and annotates each row with its next issue date."""
+    source = inputs.read_data(data).reset_index(drop=True)
+    labels = vocabulary(source, categorical)
+    schema = Schema(
+        freq,
+        names(known),
+        names(static),
+        names(past),
+        labels,
+    )
+    fixed = schema.static + tuple(name for name, _ in labels)
+    numeric = source.copy()
+    for name, levels in labels:
+        numeric[name] = pd.Categorical(source[name], categories=levels).codes
+    frame = _normalize(numeric, schema.known, observed=fixed + schema.past)
+    if frame["y"].isna().any():
+        raise _calendar_errors.blank(frame)
+    for name, _ in labels:
+        frame[name] = source[name]
+    frame = frame.sort_values(_KEYS)
+    grouped = frame.groupby("unique_id", sort=False)
+    if fixed and (grouped[list(fixed)].nunique().to_numpy() != 1).any():
+        raise ValueError("Static features must be constant within each ID")
+    starts = []
+    for key, rows in grouped:
+        dates = _calendar(rows["ds"].iloc[0], len(rows) + 1, freq)
+        if not np.array_equal(rows["ds"], dates[:-1]):
+            raise _calendar_errors.broken(key, rows["ds"], dates)
+        starts.append(dates[1:].to_numpy())
+    frame["origin"] = np.concatenate(starts)
+    frame["n_train"] = grouped.cumcount() + 1
+    if "available_at" in source:
+        frame["available_at"] = _timestamps(source["available_at"])
+        if (frame["available_at"] < frame["ds"]).any():
+            raise ValueError("Expected ds <= available_at")
+    else:
+        frame["available_at"] = frame["origin"] - pd.Timedelta(1, "ns")
+    # A late release blocks the rest of that ID's history until it arrives.
+    frame["released_at"] = grouped["available_at"].cummax()
+    frame = _sample_weights.align(
+        source,
+        frame,
+        sample_weight,
+        features=schema.known + schema.past + fixed,
+    )
+    return frame.reset_index(drop=True), schema

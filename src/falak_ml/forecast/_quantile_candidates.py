@@ -1,0 +1,307 @@
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
+# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Adapted from AutoGluon 1.6.4, timeseries/trainer/trainer.py
+# (TimeSeriesTrainer.get_model_pred_dict). Modified for a single blend layer,
+# staged failures and removal of incomplete candidate grids.
+"""Joint rolling evaluation of paths, native quantiles and calibrated points."""
+
+from collections import abc
+
+import pandas as pd
+
+from falak_ml.forecast import _candidate_errors as errors
+from falak_ml.forecast import _count_distributions
+from falak_ml.forecast import _observed
+from falak_ml.forecast import _predictor_calibration as calibration
+from falak_ml.forecast import _predictor_presets
+from falak_ml.forecast import _pretrained_presets as pretrained
+from falak_ml.forecast import _local_distributions
+from falak_ml.forecast import _statistical_distributions as statistical
+from falak_ml.forecast import _validation
+from falak_ml.forecast.baseline_quantiles import baseline_quantiles
+from falak_ml.forecast._quantile_inputs import Calibrated, Training
+from falak_ml.forecast import runner
+from falak_ml.forecast import _distributions
+from falak_ml.forecast import _output
+from falak_ml.forecast.forest_distribution import forest_quantiles
+from falak_ml.forecast.forest_distribution import forest_samples
+from falak_ml.forecast.joint import sample_quantiles
+from falak_ml.forecast.probabilistic import probabilistic
+from falak_ml.forecast.probabilistic import quantile_regression
+from falak_ml.forecast.smoothing_distribution import auto_ets_samples
+from falak_ml.forecast.theta_distribution import theta_quantiles
+
+BLEND = "quantile_ensemble"
+
+
+def required(models, requested):
+    """Resolves overlapping blend dependencies once in training order.
+
+    Adapted from AutoGluon 1.6.4 TimeSeriesTrainer.get_model_pred_dict.
+    Each blend requires its complete candidate grid at every forecast lead.
+    """
+    model_set = set()
+    for model_name in requested:
+        model_set.update(models if model_name == BLEND else (model_name,))
+    return {k: v for k, v in models.items() if k in model_set}
+
+
+def ordered(rows, requested):
+    """Retains the requested grids in caller order, excluding dependencies."""
+    groups = rows.groupby("model", sort=False)
+    return pd.concat(
+        [groups.get_group(name) for name in requested], ignore_index=True
+    )
+
+
+def _callable(recipe):
+    """Returns the underlying forecast function for lineup checks."""
+    if isinstance(recipe, Training):
+        recipe = recipe.recipe
+    return recipe.model if isinstance(recipe, Calibrated) else recipe
+
+
+def _boosted(levels, strategies=("direct", "stacked")):
+    """Names each quantile regression after its multi-step strategy."""
+    return {
+        strategy: quantile_regression(levels, strategy=strategy)
+        for strategy in strategies
+    }
+
+
+def _forests(levels):
+    """Contrasts leaf quantiles with recursive draws from the leaves."""
+    return {
+        "forest_quantiles": forest_quantiles(levels),
+        "forest_samples": forest_samples(samples=64),
+    }
+
+
+_PRESETS = {
+    "boosted": _boosted,
+    "forest": _forests,
+    "local": _local_distributions.lineup,
+    "statistical": statistical.lineup,
+    "counts": _count_distributions.lineup,
+    "all": lambda levels: (
+        _boosted(levels) | _forests(levels) | _boosted(levels, ("recursive",))
+    ),
+}
+
+
+def _pretrained(preset, levels, options, data):
+    """Compares pinned pretrained weights with models of the target alone."""
+    period = _predictor_presets.season(options["freq"])
+    method = "naive" if period == 1 else "seasonal_naive"
+    season = None if period == 1 else period
+    models = {
+        method: baseline_quantiles(method, period=season, quantiles=levels)
+    }
+    if preset in ("pretrained_ensemble", "best"):
+        models["theta"] = theta_quantiles(
+            period=period, decomposition="additive", quantiles=levels
+        )
+        models["ets"] = auto_ets_samples(period=period, quantiles=levels)
+        models |= _boosted(levels, ("direct",))
+    if preset != "best" or pretrained.available():
+        series = data["unique_id"].nunique() if "unique_id" in data else 1
+        models[pretrained.NAME] = pretrained.model(
+            preset, series, quantiles=levels, covariates=bool(options["known"])
+        )
+    return models
+
+
+def _preset(preset, levels, options, data):
+    """Builds one of the named lineups."""
+    if pretrained.leads(preset):
+        return _pretrained(preset, levels, options, data)
+    if not isinstance(preset, str) or preset not in _PRESETS:
+        names = (*_PRESETS, *pretrained.PRESETS)
+        raise ValueError(f"Expected preset in {names}")
+    return _PRESETS[preset](levels)
+
+
+def lineup(
+    models,
+    levels,
+    preset=None,
+    *,
+    point_models=None,
+    calibration_windows=9,
+    options=None,
+    data=None,
+):
+    """Uses separate and shared lead fits by default."""
+    if models is None:
+        models = _preset(
+            "boosted" if preset is None else preset, levels, options, data
+        )
+    elif preset is not None:
+        raise ValueError("Supply models or a preset, not both")
+    if not isinstance(models, abc.Mapping):
+        raise ValueError("Expected a mapping of probabilistic candidates")
+    recipes = dict(models)
+    windows = _validation.positive(calibration_windows, "calibration_windows")
+    if point_models is not None:
+        points = _output.lineup(point_models)
+        if recipes.keys() & points.keys():
+            raise ValueError(
+                "Use distinct names for point and distribution models"
+            )
+        for name, candidate in points.items():
+            recipes[name] = Calibrated(candidate, windows)
+    _output.lineup({name: _callable(value) for name, value in recipes.items()})
+    if {BLEND, "blend"}.intersection(recipes):
+        raise ValueError("Reserved model name 'quantile_ensemble' or 'blend'")
+    return recipes
+
+
+def _native(source, name, model, levels, options, schema, **schedule):
+    """Converts complete sample paths only after checking their full grid."""
+    frame = probabilistic(source, {name: model}, **options, **schedule)
+    label, values = _distributions.labels(frame)
+    signature = (label, tuple(values))
+    if schema.setdefault(name, signature) != signature:
+        raise ValueError(f"Distribution labels changed for {name!r}")
+    if label == "sample":
+        rows = sample_quantiles(frame, levels)
+    else:
+        if not set(levels).issubset(values):
+            raise ValueError(f"Missing requested quantiles for {name!r}")
+        rows = frame.loc[frame["quantile"].isin(levels)]
+    columns = ["quantile" if c == label else c for c in frame]
+    return rows[columns]
+
+
+def _points(source, name, recipe, levels, options, windows, step):
+    """Calibrates after a warmup period, through the live forecast."""
+    panel = _observed.prepare(
+        source,
+        options["freq"],
+        options["known"],
+        options["past"],
+        options["static"],
+        options["categorical"],
+        allow_unequal_starts=True,
+    )
+    leads = options["horizon"]
+    past, live = runner.evaluate(
+        panel,
+        {name: recipe.model},
+        horizon=leads[-1],
+        windows=recipe.windows + windows,
+        step=step,
+        max_history=options["max_history"],
+        level=None,
+        calibration_window=None,
+        ensemble=False,
+        select=False,
+        live=True,
+    )
+    past = past.loc[past["horizon"].isin(leads)]
+    live = live.loc[live["horizon"].isin(leads)]
+    origins = sorted(past["origin"].unique())
+    results = []
+    # Each origin sees only the already released targets of earlier forecasts.
+    for index in range(recipe.windows, len(origins) + 1):
+        targets = (
+            live
+            if index == len(origins)
+            else past.loc[past["origin"] == origins[index]]
+        )
+        start = origins[index - recipe.windows]
+        cutoff = targets["origin"].iat[0]
+        pool = past.loc[
+            past["origin"].between(start, cutoff, inclusive="left")
+            & (past["available_at"] < cutoff)
+        ]
+        if pool.empty:
+            raise ValueError("No calibration errors released before forecast")
+        rows = calibration.calibrated_quantiles(
+            pool, targets, ("horizon",), levels
+        )
+        columns = [
+            "unique_id",
+            "ds",
+            "reference",
+            "origin",
+            "horizon",
+            "train_end",
+            "n_train",
+            "bridge",
+            "quantile",
+            "prediction",
+            "model",
+        ]
+        if "actual" in rows:
+            columns.extend(["actual", "available_at"])
+        results.append(rows[columns])
+    future = results.pop()
+    history = pd.concat(results, ignore_index=True) if results else None
+    return history, future
+
+
+def run(
+    source,
+    recipes,
+    levels,
+    options,
+    schema,
+    policy,
+    *,
+    failures=None,
+    predict=False,
+    search=None,
+):
+    """Evaluates whole candidates with optional failure isolation.
+
+    Adapted from AutoGluon 1.6.4 Trainer.get_model_pred_dict. Discard failed
+    models from both grids before fitting a blend or ranking any candidates.
+    """
+    kept, past, future = {}, [], []
+    windows = 0 if predict else policy["windows"]
+    step = policy["step"]
+    if search is not None:
+        search.start()
+    for name, candidate in recipes.items():
+        stage = "fit" if windows else "predict"
+        history = None
+        try:
+            recipe, settings = candidate, options
+            if isinstance(candidate, Training):
+                recipe, settings = candidate.bind(source, name, options)
+            args = (source, name, recipe, levels, settings)
+            if isinstance(recipe, Calibrated):
+                history, live = _points(*args, windows, step)
+                schema[name] = ("quantile", levels)
+            else:
+                if windows:
+                    history = _native(*args, schema, windows=windows, step=step)
+                stage = "predict"
+                live = _native(*args, schema)
+        except (ValueError, TypeError, ArithmeticError, RuntimeError) as exc:
+            if failures is None:
+                raise
+            failures[name] = errors.EstimatorFailure(stage, exc).details
+            schema.pop(name, None)
+            if search is not None and search.failed(
+                name, len(kept), len(failures)
+            ):
+                break
+            continue
+        kept[name] = candidate
+        if history is not None:
+            past.append(history)
+        future.append(live)
+        if search is not None and search.finished(
+            name, history, live, len(failures or {})
+        ):
+            break
+    if not kept:
+        if search is not None and search.skipped_models:
+            raise ValueError(
+                f"No candidate succeeded within the time limit: {failures}"
+            )
+        raise ValueError(f"All quantile candidates failed: {failures}")
+    validation = pd.concat(past, ignore_index=True) if windows else None
+    return validation, pd.concat(future, ignore_index=True), kept

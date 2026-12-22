@@ -1,0 +1,386 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Read and align a regular panel using Polars expressions."""
+
+from __future__ import annotations
+
+from collections import abc
+import dataclasses
+import decimal
+import os
+from typing import TYPE_CHECKING
+
+from falak_ml.forecast import (
+    _polars_calendar,
+    polars_alignment,
+    polars_grid,
+    polars_source,
+)
+from falak_ml.forecast.data import _library
+from falak_ml.forecast.panel import _RESERVED
+
+if TYPE_CHECKING:
+    import polars as pl
+
+    Source = pl.DataFrame | pl.LazyFrame | str | os.PathLike
+
+_FORMATS = ("%Y-%m-%d", "%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S%.f", "%+")
+_ISO = (
+    r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}"
+    r"(:[0-5]\d(\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?)?)?$"
+)
+
+
+def _guard_dates(text: pl.Series, message: str) -> None:
+    """Reject dates that can panic older Polars nanosecond parsers."""
+    engine = _library("polars")
+    year = text.str.slice(0, 4).cast(engine.Int32)
+    if ((year < 1677) | (year > 2262)).any():
+        raise ValueError(message)
+    edge = text.filter((year == 1677) | (year == 2262))
+    if edge.is_empty():
+        return
+    expressions = [
+        edge.str.to_datetime(fmt, time_unit="us", time_zone="UTC", strict=False)
+        for fmt in _FORMATS
+    ]
+    micros = engine.select(engine.coalesce(expressions)).to_series()
+    nanos = edge.str.extract(r"\.\d{6}(\d{1,3})", 1).str.pad_end(3, "0")
+    for stamp, extra in zip(micros.cast(engine.Int64), nanos):
+        if stamp is None or abs(stamp * 1000 + int(extra or 0)) >= 2**63:
+            raise ValueError(message)
+
+
+def _timestamps(values: pl.Series) -> pl.Series:
+    """Parse ISO timestamps and check for nanosecond wraparound."""
+    engine = _library("polars")
+    dtype = engine.Datetime("ns")
+    message = f"{values.name} requires ISO timestamps in nanosecond range"
+    if values.dtype == engine.String:
+        if not values.str.contains(_ISO).all():
+            raise ValueError(message)
+        text = values.str.replace(" ", "T")
+        _guard_dates(text, message)
+        expressions = [
+            text.str.to_datetime(
+                fmt, time_unit="ns", time_zone="UTC", strict=False
+            )
+            for fmt in _FORMATS
+        ]
+        stamps = engine.select(engine.coalesce(expressions)).to_series()
+        stamps = stamps.cast(dtype)
+    elif values.dtype.base_type() in (engine.Date, engine.Datetime):
+        stamps = values.cast(dtype)
+        if not stamps.cast(values.dtype).equals(values):
+            raise ValueError(message)
+    elif values.dtype == engine.Null:
+        return values.cast(dtype)
+    else:
+        raise ValueError(message)
+    if (
+        stamps.null_count() != values.null_count()
+        or (stamps.cast(engine.Int64) == -(2**63)).any()
+    ):
+        raise ValueError(message)
+    return stamps.alias(values.name)
+
+
+def _times(values: pl.Series, freq: int | str) -> pl.Series:
+    """Use either UTC datetimes or exact signed integer ticks throughout."""
+    if isinstance(freq, str):
+        return _timestamps(values)
+    engine = _library("polars")
+    message = f"{values.name} requires signed 64-bit integer times"
+    if values.dtype == engine.String:
+        if not values.str.contains(r"^[+-]?[0-9]+$").all():
+            raise ValueError(message)
+    elif not values.dtype.is_integer() and values.dtype != engine.Null:
+        raise ValueError(message)
+    result = values.cast(engine.Int64, strict=False)
+    if values.null_count() != result.null_count():
+        raise ValueError(message)
+    return result
+
+
+def _numbers(values: pl.Series) -> pl.Series:
+    """Accept finite binary64 values, rejecting integer loss or underflow."""
+    engine = _library("polars")
+    message = f"{values.name} requires finite numeric values"
+    if not (
+        values.dtype.is_integer()
+        or values.dtype.is_float()
+        or values.dtype == engine.String
+    ):
+        raise ValueError(message)
+    floats = values.cast(engine.Float64, strict=False)
+    if (
+        floats.null_count() != values.null_count()
+        or not floats.is_finite().all()
+    ):
+        raise ValueError(message)
+    if values.dtype.is_integer() and not floats.cast(
+        values.dtype, strict=False
+    ).equals(values):
+        raise ValueError(f"{values.name} loses precision as float64")
+    if values.dtype == engine.String:
+        check = (floats.abs() >= 2**53) | (
+            (floats == 0) & values.str.contains("[1-9]")
+        )
+        for raw, number in zip(
+            values.filter(check), floats.filter(check), strict=True
+        ):
+            if decimal.Decimal(raw) != number:
+                raise ValueError(f"{values.name} loses precision as float64")
+    return floats
+
+
+def training_weights(values: pl.Series, lead: int) -> pl.Series:
+    """Validate only the weights of rows used to train this lead."""
+    weights = _numbers(values)
+    if weights.null_count() or (weights < 0).any():
+        raise ValueError("sample_weight must be complete and nonnegative")
+    if not (weights > 0).any():
+        raise ValueError(f"No positive sample_weight for lead {lead}")
+    return weights
+
+
+@dataclasses.dataclass(frozen=True)
+class Columns:
+    """Selected exogenous columns and their timing conventions."""
+
+    known: tuple[str, ...] = ()
+    past: tuple[str, ...] = ()
+    static: tuple[str, ...] = ()
+    groups: tuple[str, ...] = ()
+
+    @property
+    def extra(self) -> tuple[str, ...]:
+        """Historical fields preserved alongside the lag state."""
+        return self.past + self.static
+
+
+def columns(
+    known: abc.Sequence[str],
+    past: abc.Sequence[str],
+    static: abc.Sequence[str],
+    features: tuple[str, ...],
+    groups: tuple[str, ...] = (),
+    sample_weight: str | None = None,
+) -> Columns:
+    """Require disjoint user fields that cannot select other columns."""
+    for name, values in (("known", known), ("past", past), ("static", static)):
+        if isinstance(values, str) or not isinstance(values, abc.Sequence):
+            raise ValueError(f"{name} must be a sequence of column names")
+    reserved = _RESERVED.union(features, {"step", "release"})
+    names = (*known, *past, *static, *groups)
+    if sample_weight is not None:
+        names += (sample_weight,)
+    if any(
+        not isinstance(key, str)
+        or not key.strip()
+        or key.endswith("_at")
+        or key in reserved
+        or key == "*"
+        or key.startswith("^")
+        and key.endswith("$")
+        for key in names
+    ) or len(set(names)) != len(names):
+        raise ValueError(
+            "Use distinct known, past, static, groupby and weight names "
+            "without reserved labels or column selectors"
+        )
+    return Columns(tuple(known), tuple(past), tuple(static), groups)
+
+
+def check_groups(frame: pl.DataFrame, fields: Columns) -> pl.DataFrame:
+    """Require one nonempty group and static value per observed series."""
+    engine = _library("polars")
+    observed = frame["y"].is_not_null()
+    for key in fields.groups:
+        values = frame[key]
+        if not (
+            values.dtype.is_integer()
+            or values.dtype.base_type()
+            in (engine.String, engine.Categorical, engine.Enum)
+        ):
+            raise ValueError("Group labels must be strings or integers")
+        labels = values.cast(engine.String)
+        blank = labels.str.strip_chars() == ""
+        if (observed & (labels.is_null() | blank)).any():
+            raise ValueError("Group labels must be present on all observations")
+        frame = frame.with_columns(labels)
+    fixed = fields.static + fields.groups
+    if fixed and observed.any():
+        changed = (
+            frame.filter(observed)
+            .group_by("unique_id")
+            .agg(engine.col(*fixed).n_unique())
+        )
+        if any(changed[key].max() > 1 for key in fixed):
+            raise ValueError(
+                "Each static value or group must be constant per series"
+            )
+    return frame
+
+
+def _history(
+    frame: pl.DataFrame, fields: Columns, freq: str | int
+) -> pl.DataFrame:
+    """Validate label releases and the historical covariate columns."""
+    released = (
+        _times(frame["available_at"], freq)
+        if "available_at" in frame
+        else frame["ds"]
+    )
+    observed = frame["y"].is_not_null()
+    if (observed & (released.is_null() | (released < frame["ds"]))).any():
+        raise ValueError("Need available_at on or after ds for all labels")
+    frame = frame.with_columns(
+        _numbers(frame["y"]),
+        released.alias("available_at"),
+        *(_numbers(frame[key]) for key in fields.extra),
+    )
+    for key in fields.extra:
+        if (observed & frame[key].is_null()).any():
+            raise ValueError(f"Missing past or static values for {key}")
+    return check_groups(frame, fields)
+
+
+def identifiers(frame: pl.DataFrame) -> pl.Series:
+    """Validate series identifiers, assigning a default for one series."""
+    engine = _library("polars")
+    if "unique_id" not in frame:
+        frame = frame.with_columns(unique_id=engine.lit("series"))
+    ids = frame["unique_id"]
+    if ids.null_count() or not (
+        ids.dtype.is_integer()
+        or ids.dtype.base_type()
+        in (engine.String, engine.Categorical, engine.Enum)
+    ):
+        raise ValueError("unique_id requires strings or integers")
+    ids = ids.cast(engine.String)
+    if (
+        not frame["unique_id"].dtype.is_integer()
+        and (ids.str.strip_chars() == "").any()
+    ):
+        raise ValueError("unique_id requires nonempty identifiers")
+    return ids
+
+
+def read(
+    source: Source,
+    fields: Columns,
+    freq: str | int,
+    *,
+    future: bool = False,
+    checkpoint: bool = False,
+    sample_weight: str | None = None,
+    allow_missing: bool = False,
+    empty: bool = False,
+) -> pl.DataFrame:
+    """Read and sort the selected panel columns with normalized types."""
+    engine = _library("polars")
+    known = fields.known
+    selected = ["unique_id", "ds"]
+    if not future:
+        selected.extend(["y", "available_at", *fields.extra, *fields.groups])
+    if known:
+        selected.extend([*known, "known_at"])
+    if sample_weight is not None:
+        selected.append(sample_weight)
+    frame = polars_source.load(source, selected, empty=empty)
+    if allow_missing:
+        frame = frame.with_columns(
+            engine.col(key).cast(engine.Float64)
+            for key in known
+            if frame[key].dtype == engine.Null
+        )
+    if checkpoint and "available_at" not in frame:
+        raise ValueError("Checkpoint requires original available_at")
+    frame = frame.with_columns(
+        identifiers(frame),
+        _times(frame["ds"], freq),
+        *(_numbers(frame[key]) for key in known),
+    )
+    if frame["ds"].null_count():
+        raise ValueError("Missing ds timestamps")
+    if known:
+        frame = frame.with_columns(_times(frame["known_at"], freq))
+        if not allow_missing and any(
+            frame[key].null_count() for key in (*known, "known_at")
+        ):
+            raise ValueError("Missing known or known_at values")
+    if not future:
+        frame = _history(frame, fields, freq)
+    return polars_alignment.ordered(frame)
+
+
+@dataclasses.dataclass(frozen=True)
+class Panel:
+    """Panel with regular steps, staggered starts and a common final date."""
+
+    frame: pl.DataFrame
+    dates: pl.Series
+    count: int
+
+    def instant(self, step: int) -> pl.Expr:
+        """Return a timestamp literal without Python datetime truncation."""
+        engine = _library("polars")
+        tick = self.dates.cast(engine.Int64)[step]
+        return engine.lit(tick, engine.Int64).cast(self.dates.dtype)
+
+
+def _uniform(start: int, length: int, freq: str | int) -> pl.Series:
+    """Construct a grid with equal elapsed time between observations."""
+    engine = _library("polars")
+    stride = _polars_calendar.fixed_stride(freq)
+    last = start + (length - 1) * stride
+    if last >= 2**63 or stride >= 2**63:
+        unit = "nanosecond" if isinstance(freq, str) else "integer"
+        raise ValueError(f"Calendar outside {unit} range")
+    # The last valid timestamp may have no representable exclusive stop.
+    grid = engine.Series("ds", range(start, last, stride), engine.Int64)
+    return grid.append(engine.Series("ds", [last]))
+
+
+def calendar(
+    dates: pl.Series, count: int, horizon: int, freq: str | int
+) -> pl.Series:
+    """Construct a regular grid in UTC or integer ticks."""
+    engine = _library("polars")
+    start = dates.cast(engine.Int64)[0]
+    length = max(len(dates), count + horizon)
+    schedule = _polars_calendar.parse(freq)
+    if schedule is None:
+        grid = _uniform(start, length, freq).cast(dates.dtype)
+    else:
+        ticks = schedule.grid(start, length)
+        grid = engine.Series("ds", ticks, engine.Int64).cast(dates.dtype)
+    if not grid.head(len(dates)).equals(dates):
+        raise ValueError("Expected a regular calendar matching freq")
+    return grid
+
+
+def align(frame: pl.DataFrame, freq: str | int, horizon: int) -> Panel:
+    """Require contiguous series ending together and map releases to steps."""
+    engine = _library("polars")
+    layout = polars_grid.layout(frame)
+    if layout is None:
+        dates = frame["ds"].unique().sort()
+        step = dates.search_sorted(frame["ds"]).cast(engine.Int64)
+        count = polars_alignment.common_end(
+            frame["unique_id"], step, frame["y"].is_not_null(), len(dates)
+        )
+    else:
+        dates, step = layout
+        count = len(dates)
+    grid = calendar(dates, count, horizon, freq)
+    # The same publication delay may cross different numbers of months.
+    uniform = layout is not None and _polars_calendar.parse(freq) is None
+    release = polars_grid.releases(
+        frame, grid, step, count if uniform else None
+    )
+    return Panel(
+        frame.with_columns(step=step, release=release.cast(engine.Int64)),
+        grid,
+        count,
+    )

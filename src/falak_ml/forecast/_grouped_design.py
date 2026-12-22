@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Build decision-time designs from local, static and changing groups."""
+
+from collections import abc
+import dataclasses
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import lag_plan, panel
+from falak_ml.forecast import lag_transforms as lt
+from falak_ml.forecast.data import read_data
+from falak_ml.forecast.lag_group import _members, grouped_lag_features
+from falak_ml.forecast.lags import lag_features
+from falak_ml.forecast.panel import _series_ids, _timestamps
+from falak_ml.forecast.partitioned import (
+    _encode,
+    partitioned_lag_features,
+)
+
+_KEYS = ["unique_id", "ds"]
+
+
+def _columns(names):
+    if (
+        not isinstance(names, abc.Sequence)
+        or isinstance(names, str)
+        or not all(isinstance(name, str) and name.strip() for name in names)
+        or len(names) != len(set(names))
+    ):
+        raise ValueError("Expected distinct column names")
+    return tuple(names)
+
+
+@dataclasses.dataclass(frozen=True)
+class LagGroup:
+    """Choose observations to include in a set of lagged features.
+
+    Attributes:
+        lag_transforms: Map positive ages to Falak lag expressions.
+        partition_by: Changing labels to match at the target date.
+        groupby: Use None for local, () for global or a sequence of static
+            column names for grouped statistics.
+        time_agg: Optional mean, sum, min, max or count within each date.
+    """
+
+    lag_transforms: lt.Requests
+    _: dataclasses.KW_ONLY
+    partition_by: abc.Sequence[str] = ()
+    groupby: abc.Sequence[str] | None = None
+    time_agg: str | None = None
+
+    def __post_init__(self):
+        if not lag_plan.prepare(self.lag_transforms, ()).outputs:
+            raise ValueError("Expected lag_transforms")
+        _columns(self.partition_by)
+        if self.groupby is not None:
+            _columns(self.groupby)
+        elif not self.partition_by and self.time_agg is not None:
+            raise ValueError("time_agg requires grouping or a partition")
+
+
+@dataclasses.dataclass(frozen=True)
+class Config:
+    """Validate the combined roles of all the columns."""
+
+    groups: abc.Sequence[LagGroup]
+    known: abc.Sequence[str]
+    freq: str
+    missing: str
+
+    def __post_init__(self):
+        if (
+            not isinstance(self.groups, abc.Sequence)
+            or not self.groups
+            or not all(isinstance(plan, LagGroup) for plan in self.groups)
+        ):
+            raise ValueError("groups must be a nonempty sequence of LagGroup")
+        if self.missing not in ("raise", "indicator"):
+            raise ValueError("missing must be 'raise' or 'indicator'")
+        if set(self.static).intersection(self.inputs):
+            raise ValueError("Static grouping columns cannot also vary in time")
+
+    @property
+    def static(self):
+        return tuple(
+            dict.fromkeys(k for g in self.groups for k in g.groupby or ())
+        )
+
+    @property
+    def partitions(self):
+        return tuple(
+            dict.fromkeys(k for g in self.groups for k in g.partition_by)
+        )
+
+    @property
+    def inputs(self):
+        return tuple(dict.fromkeys((*_columns(self.known), *self.partitions)))
+
+    def normalize(self, data):
+        """Validate dates and publications but retain original key values."""
+        raw = read_data(data).reset_index(drop=True)
+        encoded = _encode(raw, self.partitions) if self.partitions else raw
+        for name in set(self.known).intersection(self.partitions):
+            encoded[name] = raw[name]
+        batch = panel.prepare(encoded, known=self.inputs, freq=self.freq)
+        rows = batch.all_rows
+        if self.static:
+            _members(raw, rows.unique_id.unique(), self.static)
+        if self.static or self.partitions:
+            ordered = raw.assign(
+                unique_id=_series_ids(raw), ds=_timestamps(raw["ds"])
+            ).sort_values(_KEYS)
+            for name in (*self.static, *self.partitions):
+                rows[name] = ordered[name].to_numpy()
+        if self.known and rows[list(self.known)].isna().any().any():
+            raise ValueError("Known covariates must be complete")
+        return rows, batch.next_date
+
+    def history(self, data):
+        """Reject accidentally supplied future data or absent references."""
+        rows, origin = self.normalize(data)
+        if rows.y.isna().any():
+            raise ValueError("Expected complete historical y")
+        if (
+            rows[rows.available_at < origin].unique_id.nunique()
+            != rows.unique_id.nunique()
+        ):
+            raise ValueError("Each ID needs a released label before the origin")
+        return rows, origin
+
+
+def _fixed(frame, group, freq):
+    if group.groupby is None:
+        features = lag_features(
+            frame, lags=(), lag_transforms=group.lag_transforms, freq=freq
+        )
+    else:
+        features = grouped_lag_features(
+            frame,
+            lag_transforms=group.lag_transforms,
+            groupby=group.groupby,
+            time_agg=group.time_agg,
+            freq=freq,
+        )
+    return features.set_index(_KEYS)
+
+
+def _changing(frame, group, freq, lead):
+    # Shift every input, including explicit Lag and nested expressions.
+    shifted = {
+        age: [lt.Offset(transform, lead - 1) for transform in transforms]
+        for age, transforms in group.lag_transforms.items()
+    }
+    features = partitioned_lag_features(
+        frame,
+        partition_by=group.partition_by,
+        lag_transforms=shifted,
+        groupby=group.groupby,
+        time_agg=group.time_agg,
+        freq=freq,
+        lead=lead,
+    )
+    return features.drop(columns=_KEYS)
+
+
+class Design:
+    """Reuse fixed-group scans across direct leads for the same data."""
+
+    def __init__(self, frame, config):
+        self.rows = frame
+        self.config = config
+        self.fixed = {
+            index: _fixed(frame, group, config.freq)
+            for index, group in enumerate(config.groups)
+            if not group.partition_by
+        }
+
+    def features(self, lead):
+        """Return the design and a mask of rows usable at their origins."""
+        frame = self.rows
+        origins = frame.groupby("unique_id").ds.shift(lead - 1)
+        eligible = origins.notna()
+        if self.config.inputs:
+            eligible &= frame.known_at < origins
+        keys = pd.MultiIndex.from_arrays([frame.unique_id, origins])
+        blocks = [frame[list(self.config.known)]]
+        for index, group in enumerate(self.config.groups):
+            if group.partition_by:
+                block = _changing(frame, group, self.config.freq, lead)
+            else:
+                block = self.fixed[index].reindex(keys).reset_index(drop=True)
+            blocks.append(block)
+        matrix = pd.concat(blocks, axis=1).astype(float)
+        if self.config.missing == "raise":
+            eligible &= matrix.notna().all(axis=1)
+        else:
+            mask = matrix.isna().astype(float).add_suffix("_missing")
+            matrix = pd.concat([matrix.fillna(0), mask], axis=1)
+        if not matrix.columns.is_unique:
+            raise ValueError("Duplicate feature names in groups or known")
+        if np.isinf(matrix.to_numpy()).any():
+            raise ValueError("Expected finite inputs")
+        return matrix, eligible

@@ -1,0 +1,399 @@
+# SPDX-License-Identifier: SUL-1.0
+"""Validates regular panels and slices them at a shared publication cutoff."""
+
+from collections import abc
+import dataclasses
+import datetime
+import re
+
+import numpy as np
+import pandas as pd
+
+from falak_ml.forecast import _frequencies, _validation
+from falak_ml.forecast._panel_numbers import numeric_column as _numbers
+from falak_ml.forecast._shared import Shared
+from falak_ml.forecast.data import DataSource, read_data
+
+_KEYS = ["unique_id", "ds"]
+_RESERVED = frozenset(
+    _KEYS
+    + (
+        "y available_at known_at prediction reference actual model horizon "
+        "origin selected_model lower upper n_calibration train_end "
+        "n_train bridge"
+    ).split()
+)
+
+
+def _timestamps(values: pd.Series) -> pd.Series:
+    """Parses ISO timestamps and removes the zone after conversion to UTC."""
+    message = f"{values.name} requires complete ISO timestamps"
+    typed = pd.api.types.is_datetime64_any_dtype(values)
+    if not typed and not all(
+        isinstance(value, (datetime.date, np.datetime64))
+        or isinstance(value, str)
+        and re.match(r"^\d{4}-?\d{2}-?\d{2}", value)
+        for value in values
+    ):
+        if values.name == "ds" and pd.api.types.is_integer_dtype(values.dtype):
+            message += ". For integer steps pass freq=1 to Predictor "
+            message += "or convert them with forecast.StepIndex"
+        raise ValueError(message)
+    try:
+        # Parsing an existing datetime array can box every timestamp.
+        if isinstance(values.dtype, pd.DatetimeTZDtype):
+            stamps = values.dt.tz_convert(None)
+        elif typed and isinstance(values.dtype, np.dtype):
+            stamps = values
+        else:
+            stamps = pd.to_datetime(values, utc=True, format="ISO8601")
+            stamps = stamps.dt.tz_localize(None)
+        stamps = stamps.dt.as_unit("ns")
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError(message) from error
+    if stamps.isna().any():
+        raise ValueError(message)
+    return stamps
+
+
+def _series_ids(data: pd.DataFrame) -> pd.Series | str:
+    """Prevents missing IDs and collisions when converting IDs to text."""
+    if "unique_id" not in data:
+        return "series"
+    ids = data["unique_id"]
+    if isinstance(ids.dtype, pd.CategoricalDtype):
+        ids = ids.astype(object)
+    kind = pd.api.types.infer_dtype(ids, skipna=False)
+    if kind not in {"string", "integer"} or (
+        isinstance(ids.dtype, pd.api.extensions.ExtensionDtype)
+        and ids.isna().any()
+    ):
+        raise ValueError("unique_id must contain only strings or only integers")
+    text = ids if kind == "string" and ids.dtype == object else ids.astype(str)
+    # Dense blocks need one string check per run of equal labels. Avoid a
+    # full change scan for unsorted or date-major input.
+    labels = text.to_numpy()
+    if len(labels) > 1 and labels[0] == labels[1]:
+        labels = labels[np.r_[True, labels[1:] != labels[:-1]]]
+    if any(
+        not key or key.strip() != key or not key.isprintable()
+        for key in pd.unique(labels)
+    ):
+        raise ValueError("Expected nonempty unique_id without outer whitespace")
+    return text
+
+
+def _calendar(start: pd.Timestamp, count: int, freq: str) -> pd.DatetimeIndex:
+    """Builds a regular UTC calendar without expanding gaps in bad inputs."""
+    if not isinstance(freq, str) or not freq.strip():
+        raise ValueError("freq must be a string. See trading_calendar")
+    if freq.startswith(_frequencies.PREFIX):
+        return _frequencies.rule(freq).window(start, count)
+    try:
+        offset = _frequencies.rule(freq)
+        if offset.n <= 0:
+            raise ValueError("Expected a positive frequency")
+        dates = pd.date_range(start, periods=count, freq=offset).as_unit("ns")
+    except (ValueError, TypeError, OverflowError) as error:
+        raise ValueError(f"Invalid freq or date range for {freq}") from error
+    if len(dates) != count or dates[0] != start:
+        raise ValueError(f"ds must align with freq={freq}")
+    return dates
+
+
+def _ordered_calendar(
+    frame: pd.DataFrame, freq: str
+) -> pd.DatetimeIndex | None:
+    """Recognize dense, ordered blocks without hashing every pair of keys."""
+    ids = frame["unique_id"].to_numpy()
+    times = frame["ds"].to_numpy()
+    # On a common calendar the first date repeats at each block boundary.
+    repeat = times[1:] == times[0]
+    width = int(repeat.argmax()) + 1 if repeat.any() else len(ids)
+    if len(frame) % width:
+        return None
+    blocks = ids.reshape(-1, width)
+    if (
+        not (blocks[:-1, 0] < blocks[1:, 0]).all()
+        or not (blocks == blocks[:, :1]).all()
+    ):
+        return None
+    try:
+        dates = _calendar(frame["ds"].iat[0], width + 1, freq)
+    except ValueError:
+        return None
+    aligned = times.reshape(blocks.shape) == dates[:-1].to_numpy()
+    return dates if aligned.all() else None
+
+
+def _check_rows(
+    frame: pd.DataFrame, freq: str, allow_unequal_starts: bool = False
+) -> pd.DatetimeIndex:
+    """Checks both each series' calendar and alignment across series."""
+    if frame.duplicated(_KEYS).any():
+        raise ValueError("Duplicate (unique_id, ds) observations")
+    dates = pd.DatetimeIndex(frame["ds"].unique()).sort_values()
+    calendar = _calendar(dates[0], len(dates) + 1, freq)
+    if allow_unequal_starts:
+        starts = frame.groupby("unique_id", observed=True)["ds"].min()
+        # Distinct dates from a series' first row to the shared end can
+        # occupy at most this many slots. Equality rules out every gap.
+        expected = (len(dates) - dates.get_indexer(starts)).sum()
+        if not dates.equals(calendar[:-1]) or len(frame) != expected:
+            raise ValueError(
+                f"Each series needs a dense calendar at {freq} and common end"
+            )
+    elif not dates.equals(calendar[:-1]) or frame["unique_id"].nunique() * len(
+        dates
+    ) != len(frame):
+        raise ValueError(
+            f"Every series needs the same dense calendar at {freq}"
+        )
+    return calendar
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
+class Panel:
+    """An aligned UTC panel with labels and optional future covariates.
+
+    Attributes:
+        dates: Observed periods, excluding rows without a label.
+        next_date: The first forecast origin after the observed periods.
+        freq: Pandas frequency string.
+        known: Numeric covariates checked against known_at at every origin.
+    """
+
+    dates: pd.DatetimeIndex
+    next_date: pd.Timestamp
+    freq: str
+    known: tuple[str, ...]
+    _rows: pd.DataFrame = dataclasses.field(repr=False)
+    _common_start: pd.Timestamp | None = dataclasses.field(
+        default=None, repr=False, kw_only=True
+    )
+
+    @property
+    def all_rows(self) -> pd.DataFrame:
+        """Return a copy of all observations and any future covariate rows."""
+        return self._rows.copy()
+
+    @property
+    def frame(self) -> pd.DataFrame:
+        """Returns labeled rows including release times, sorted by ID and ds."""
+        if (
+            self._rows.index.equals(pd.RangeIndex(len(self._rows)))
+            and self._rows["y"].notna().all()
+        ):
+            return self._rows.copy()
+        return self._rows.dropna(subset=["y"], ignore_index=True)
+
+    def window(
+        self,
+        origin: pd.Timestamp,
+        horizon: int,
+        *,
+        max_history: int | None = None,
+        include_releases: bool = False,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Returns training rows and the prediction grid as of origin.
+
+        Args:
+            origin: First scored timestamp in dates or next_date.
+            horizon: Number of scored periods, starting at origin.
+            max_history: Optional limit on retained periods per series.
+            include_releases: Attach training publication times as metadata
+                for estimators with their own validation windows.
+
+        Returns:
+            Two frames ordered by unique_id and ds. History ends before the
+            first unpublished label in any series. Future starts there, so
+            predictions before origin bridge publication delays. Only history
+            includes y. Release times stay out of the feature columns.
+
+        Raises:
+            ValueError: For invalid periods, no published history, missing
+                covariates, or covariates unavailable strictly before origin.
+        """
+        horizon = _validation.positive(horizon, "horizon")
+        if not isinstance(origin, pd.Timestamp) or pd.isna(origin):
+            raise ValueError("origin must be a pandas Timestamp")
+        if origin.tz is not None:
+            origin = origin.tz_convert(None)
+        if origin != self.next_date and origin not in self.dates:
+            raise ValueError("origin must be an observed date or next_date")
+
+        # A late publication in any series truncates every series. Later
+        # publications cannot fill an earlier gap in a regular training grid.
+        rows = self._rows
+        late = rows.loc[rows["available_at"] >= origin, "ds"]
+        stop = origin if late.empty else late.min()
+        count = int(self.dates.searchsorted(stop))
+        if not count or (
+            self._common_start is not None and stop <= self._common_start
+        ):
+            raise ValueError("No common published history before origin")
+        limit = count
+        if max_history is not None:
+            limit = _validation.positive(max_history, "max_history")
+        start = self.dates[max(0, count - limit)]
+        history = rows[(rows["ds"] >= start) & (rows["ds"] < stop)]
+        gap = int(self.dates.searchsorted(origin)) - count
+        dates = _calendar(stop, gap + horizon, self.freq)
+        columns = [*_KEYS, *self.known]
+        if self.known:
+            future = self._covariates(history, dates, origin)
+        else:
+            future = pd.MultiIndex.from_product(
+                [rows["unique_id"].unique(), dates], names=_KEYS
+            ).to_frame(index=False)
+        observed = history[[*_KEYS, "y", *self.known]].reset_index(drop=True)
+        # A model may split this history again for internal validation.
+        # Keep publication dates out of the feature matrix.
+        released = history["available_at"]
+        if include_releases and not released.equals(history["ds"]):
+            observed.attrs["forecast_releases"] = Shared(released)
+        if include_releases and self.known:
+            observed.attrs["forecast_known_at"] = Shared(history["known_at"])
+        requested = future[columns].reset_index(drop=True)
+        if gap:
+            requested.attrs["forecast_origin"] = origin
+        if self._common_start is not None and start < self._common_start:
+            observed.attrs["forecast_unequal_starts"] = True
+        return observed, requested
+
+    def _covariates(
+        self,
+        history: pd.DataFrame,
+        dates: pd.DatetimeIndex,
+        origin: pd.Timestamp,
+    ) -> pd.DataFrame:
+        """Checks availability for all retained rows, including the bridge."""
+        columns = [*_KEYS, *self.known, "known_at"]
+        selected = self._rows["ds"].between(dates[0], dates[-1])
+        future = self._rows.loc[selected, columns]
+        if len(future) != len(dates) * self._rows["unique_id"].nunique():
+            raise ValueError(
+                "Missing known covariates through forecast horizon"
+            )
+        if (history["known_at"] >= origin).any() or (
+            future["known_at"] >= origin
+        ).any():
+            raise ValueError("known_at must be strictly before origin")
+        return future
+
+
+def _normalize(
+    data: pd.DataFrame,
+    known: tuple[str, ...],
+    *,
+    observed: tuple[str, ...] = (),
+) -> pd.DataFrame:
+    """Projects requested columns into a fresh frame with standard dtypes."""
+    if data.empty or not data.columns.is_unique or data.columns.nlevels != 1:
+        raise ValueError("Expected nonempty data with distinct column names")
+    columns_requested = known + observed
+    if any(
+        not isinstance(key, str)
+        or not key.strip()
+        or key in _RESERVED
+        or key.endswith("_at")
+        for key in columns_requested
+    ) or len(columns_requested) != len(set(columns_requested)):
+        raise ValueError("known must contain distinct covariate names")
+    required = {"ds", "y", *columns_requested}
+    if known:
+        required.add("known_at")
+    missing = required.difference(data.columns)
+    if missing:
+        raise ValueError(f"Missing columns: {sorted(missing)}")
+    columns = {
+        "unique_id": _series_ids(data),
+        "ds": _timestamps(data["ds"]),
+        "y": _numbers(data["y"]),
+        **{key: _numbers(data[key]) for key in columns_requested},
+    }
+    if known:
+        columns["known_at"] = _timestamps(data["known_at"])
+    return pd.DataFrame(columns)
+
+
+def prepare(
+    data: DataSource,
+    *,
+    freq: str = "D",
+    known: abc.Sequence[str] = (),
+    allow_unequal_starts: bool = False,
+) -> Panel:
+    """Validates a regular panel before fitting or comparing forecasts.
+
+    Args:
+        data: Any read_data source with ds and y. Optional unique_id
+            identifies series. Blank y is allowed only in a shared future
+            suffix. Optional available_at records label publication, defaulting
+            to one nanosecond before the following period. All timestamps are
+            interpreted in UTC or converted to UTC from their supplied zone.
+        freq: Positive pandas frequency shared by all series.
+        known: Numeric features known in advance. If selected, known_at must
+            give the latest publication time of those features for each row.
+            Names ending in _at are reserved for timestamps.
+        allow_unequal_starts: Permit different first dates. Each series must
+            still cover every period up to the same last observation.
+
+    Returns:
+        A panel sorted by string series ID and naive UTC timestamp.
+
+    Raises:
+        ValueError: For malformed data, invalid frequencies or calendar gaps.
+    """
+    data = read_data(data)
+    if isinstance(known, str) or not isinstance(known, abc.Sequence):
+        raise ValueError("known must be a sequence of column names")
+    known = tuple(known)
+    data = data.copy(deep=False)
+    data.index = pd.RangeIndex(len(data))
+    frame = _normalize(data, known)
+    if not isinstance(allow_unequal_starts, bool):
+        raise TypeError("allow_unequal_starts must be a boolean")
+    calendar = _ordered_calendar(frame, freq)
+    ordered = calendar is not None
+    common_start = None
+    if calendar is None:
+        calendar = _check_rows(frame, freq, allow_unequal_starts)
+        if allow_unequal_starts:
+            common_start = (
+                frame.groupby("unique_id", observed=True)["ds"].min().max()
+            )
+    observed = frame["y"].notna()
+    size = len(calendar) - 1
+    complete = observed.all()
+    if not complete:
+        size = frame.loc[observed, "ds"].nunique()
+        if not size or not observed.equals(frame["ds"] < calendar[size]):
+            raise ValueError("Each series needs a common nonempty prefix of y")
+    if common_start is not None and common_start >= calendar[size]:
+        raise ValueError("Each series needs a nonempty observed history")
+    if ordered and complete and "available_at" not in data:
+        release = calendar[1:] - pd.Timedelta(1, unit="ns")
+        frame["available_at"] = np.tile(release.to_numpy(), len(frame) // size)
+    else:
+        history_dates = frame.loc[observed, "ds"]
+        if "available_at" in data:
+            release = _timestamps(data.loc[observed, "available_at"])
+            if (release < history_dates).any():
+                raise ValueError("available_at cannot precede ds")
+        else:
+            release = calendar[calendar.get_indexer(history_dates) + 1]
+            release = release - pd.Timedelta(1, unit="ns")
+        frame["available_at"] = pd.Series(release, index=history_dates.index)
+    if known:
+        frame = frame[[*_KEYS, "y", "available_at", *known, "known_at"]]
+    if not ordered:
+        frame = frame.sort_values(_KEYS, ignore_index=True)
+    return Panel(
+        calendar[:size],
+        calendar[size],
+        freq,
+        known,
+        frame,
+        _common_start=common_start,
+    )

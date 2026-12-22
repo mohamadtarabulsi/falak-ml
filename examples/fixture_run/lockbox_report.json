@@ -1,0 +1,7 @@
+{
+  "run_id": "synthetic-coin",
+  "portfolio_simulation": {
+    "total_pnl_usd": 0.00,
+    "sharpe_ratio_annualized": null
+  }
+}
