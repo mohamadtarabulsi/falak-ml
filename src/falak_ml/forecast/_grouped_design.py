@@ -130,20 +130,22 @@ class Config:
         return rows, origin
 
 
-def _fixed(frame, group, freq):
+def _fixed(
+    frame: pd.DataFrame,
+    group: LagGroup,
+    freq: str,
+    origin: pd.Timestamp | str | None = None,
+) -> pd.DataFrame:
+    options = {
+        "lag_transforms": group.lag_transforms,
+        "freq": freq,
+        "origin": origin,
+    }
     if group.groupby is None:
-        features = lag_features(
-            frame, lags=(), lag_transforms=group.lag_transforms, freq=freq
-        )
-    else:
-        features = grouped_lag_features(
-            frame,
-            lag_transforms=group.lag_transforms,
-            groupby=group.groupby,
-            time_agg=group.time_agg,
-            freq=freq,
-        )
-    return features.set_index(_KEYS)
+        return lag_features(frame, lags=(), **options)
+    return grouped_lag_features(
+        frame, groupby=group.groupby, time_agg=group.time_agg, **options
+    )
 
 
 def _changing(frame, group, freq, lead):
@@ -171,7 +173,7 @@ class Design:
         self.rows = frame
         self.config = config
         self.fixed = {
-            index: _fixed(frame, group, config.freq)
+            index: _fixed(frame, group, config.freq).set_index(_KEYS)
             for index, group in enumerate(config.groups)
             if not group.partition_by
         }
@@ -202,3 +204,43 @@ class Design:
         if np.isinf(matrix.to_numpy()).any():
             raise ValueError("Expected finite inputs")
         return matrix, eligible
+
+
+def widen(
+    table: pd.DataFrame,
+    data: pd.DataFrame,
+    groups: abc.Sequence[LagGroup],
+    freq: str,
+    origin: pd.Timestamp | str | None,
+) -> pd.DataFrame:
+    """Puts the features of each group beside a table of own lags."""
+    if not isinstance(groups, abc.Sequence) or not all(
+        isinstance(group, LagGroup) for group in groups
+    ):
+        raise ValueError("groups must be a sequence of LagGroup")
+    # Ordered rows let every later call skip its own sort.
+    rows = data.assign(unique_id=_series_ids(data), ds=_timestamps(data["ds"]))
+    rows = rows.sort_values(_KEYS, ignore_index=True)
+    keys = table[_KEYS]
+    columns = dict(table.items())
+    for group in groups:
+        if group.partition_by:
+            part = partitioned_lag_features(
+                rows,
+                partition_by=group.partition_by,
+                lag_transforms=group.lag_transforms,
+                groupby=group.groupby,
+                time_agg=group.time_agg,
+                freq=freq,
+            )
+        else:
+            part = _fixed(rows, group, freq, origin)
+        if not part[_KEYS].equals(keys):
+            # Matching needs the labels of a date, so a table of labels
+            # that are known so far has no row for the next date.
+            part = keys.merge(part, how="left", on=_KEYS)
+        for name, values in part.drop(columns=_KEYS).items():
+            if name in columns:
+                raise ValueError(f"Duplicate lag feature {name}")
+            columns[name] = values
+    return pd.DataFrame(columns, copy=False)

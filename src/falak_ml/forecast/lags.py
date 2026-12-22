@@ -5,7 +5,9 @@ from collections import abc
 from concurrent import futures
 import dataclasses
 import functools
+import importlib
 import os
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -17,6 +19,9 @@ from falak_ml.forecast import columnar_spec, lag_plan, panel
 from falak_ml.forecast import lag_transforms as lt
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.step_index import _accept_steps
+
+if TYPE_CHECKING:
+    from falak_ml.forecast._grouped_design import LagGroup
 
 
 @dataclasses.dataclass(frozen=True)
@@ -248,7 +253,7 @@ def _run(
     """Collect the arrays of independent calculations in request order."""
     columns = {}
     workers = min(threads, len(tasks), os.cpu_count() or 1)
-    if workers == 1:
+    if workers <= 1:
         for task in tasks:
             columns.update(task())
     else:
@@ -316,6 +321,7 @@ def lag_features(
     statistics: abc.Sequence[str] | None = None,
     quantiles: abc.Sequence[float] | None = None,
     offset: int = 1,
+    groups: abc.Sequence["LagGroup"] = (),
     num_threads: int = 1,
     freq: str | int = "D",
     origin: pd.Timestamp | str | int | None = None,
@@ -342,7 +348,9 @@ def lag_features(
         quantiles: Additional linearly interpolated quantiles in (0, 1).
         offset: Age of the newest input to all windows and recursive means,
             in periods or seasonal cycles. Excludes lags and lag_transforms.
-        num_threads: Maximum concurrent feature calculations.
+        groups: LagGroup plans whose columns are added to the same table, for
+            example lags of a region, the whole panel or matching promotions.
+        num_threads: Maximum concurrent calculations of own features.
         freq: Positive pandas frequency shared by all series, or the whole
             number between observations when dates are integers.
         origin: Final feature timestamp as an ISO string, pandas Timestamp or
@@ -351,8 +359,9 @@ def lag_features(
 
     Returns:
         One row per series and time through origin, sorted by unique_id and
-        ds. A feature is NaN until every required input has been published
-        strictly before the row's ds. No target column is returned.
+        ds, then one column per feature. A feature is NaN until every
+        required input has been published strictly before the row's ds.
+        No target column is returned.
 
     Raises:
         ValueError: For invalid panel data, configuration or numeric overflow.
@@ -366,16 +375,22 @@ def lag_features(
         statistics,
         quantiles,
         offset,
-        has_transforms=lag_transforms is not None,
+        has_transforms=lag_transforms is not None or bool(groups),
     )
     plan = lag_plan.prepare(lag_transforms, spec.lags)
     threads = _validation.positive(num_threads, "num_threads")
-    batches, even = _lag_panel.read(read_data(data), freq, origin)
+    data = read_data(data)
+    batches, even = _lag_panel.read(data, freq, origin)
     features = functools.partial(
         _features, spec=spec, plan=plan, threads=threads
     )
-    if not even:
-        return _staggered(batches, features)
-    history = _history(*batches[0])
-    columns = {**history.keys, **features(history)}
-    return pd.DataFrame(columns, copy=False)
+    if even:
+        history = _history(*batches[0])
+        columns = {**history.keys, **features(history)}
+        table = pd.DataFrame(columns, copy=False)
+    else:
+        table = _staggered(batches, features)
+    if not groups:
+        return table
+    design = importlib.import_module("falak_ml.forecast._grouped_design")
+    return design.widen(table, data, groups, freq, origin)

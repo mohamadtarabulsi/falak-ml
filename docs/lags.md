@@ -135,6 +135,50 @@ optional comparison test checks 20 local calculations against MLForecast.
 Falak adds release checks and shares window calculations across offsets
 when they have the same usable inputs.
 
+## Add regional and whole-panel lags
+
+Pass `groups` to put lags of a region, of all series or of matching
+promotions beside a series' own lags. Each `LagGroup` describes one pool.
+One call returns all of them in one table with the keys `unique_id` and `ds`.
+
+```python
+days = pd.date_range("2025-01-01", periods=42)
+shops = pd.concat(
+    pd.DataFrame({
+        "unique_id": f"{region}{shop}",
+        "ds": days,
+        "region": region,
+        "promo": (days.day + shop) % 5 == 0,
+        "known_at": pd.Timestamp("2024-12-01"),
+        "y": 50.0 + 10 * shop + days.dayofweek,
+    })
+    for region in ("north", "south")
+    for shop in range(3)
+)
+week = {1: [lt.RollingSum(7)]}
+table = forecast.lag_features(
+    shops,
+    lags=(1, 7),
+    lag_transforms=week,
+    groups=[
+        forecast.LagGroup(week, groupby=["region"], time_agg="sum"),
+        forecast.LagGroup(week, groupby=(), time_agg="sum"),
+        forecast.LagGroup(week, partition_by=["promo"]),
+    ],
+)
+own = table["rolling_sum_lag1_window_size7"]
+total = table["groupby_region_rolling_sum_lag1_window_size7_time_aggsum"]
+table["share"] = own / total
+print(table.tail(3).T)
+```
+
+`share` is each shop's part of last week's regional sales. `lt.Combine` works
+inside one pool, so divide columns of two pools yourself. The rules for each
+pool are in [shared lags](lag-groups.md) and
+[matching conditions](partitioned.md). Matching needs `known_at` and the
+labels of the date itself. The next date has no labels yet, so its matching
+lags stay `NaN` until you add future rows with a blank `y`.
+
 ## Parallel calculations
 
 Falak computes point lags by slicing a series-by-time array. Rolling,

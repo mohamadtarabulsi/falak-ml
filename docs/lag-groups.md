@@ -26,9 +26,11 @@ print(features.groupby("unique_id").tail(1))
 ```
 
 Both products have the same values on January 5. The previous day's total
-was 13 and the mean over the previous two days was also 13. Merge with
-[local features](lags.md) using `unique_id` and `ds`. The output includes
-the next period by default. Use `origin` to end at an earlier decision.
+was 13 and the mean over the previous two days was also 13. The output
+includes the next period by default. Use `origin` to end at an earlier
+decision. To get these columns beside a product's own lags in one call, pass
+the same settings as `groups` to
+[lag_features](lags.md#add-regional-and-whole-panel-lags).
 
 ## Choose the observation unit
 
