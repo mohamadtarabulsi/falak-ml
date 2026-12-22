@@ -28,6 +28,7 @@ _ISO = (
     r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}"
     r"(:[0-5]\d(\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?)?)?$"
 )
+_NANOSECONDS = {"day": 86_400 * 10**9, "ms": 10**6, "us": 10**3, "ns": 1}
 
 
 def _guard_dates(text: pl.Series, message: str) -> None:
@@ -68,18 +69,19 @@ def _timestamps(values: pl.Series) -> pl.Series:
         ]
         stamps = engine.select(engine.coalesce(expressions)).to_series()
         stamps = stamps.cast(dtype)
+        wrong = stamps.null_count() != values.null_count()
+        wrong |= (stamps.cast(engine.Int64) == -(2**63)).any()
     elif values.dtype.base_type() in (engine.Date, engine.Datetime):
-        stamps = values.cast(dtype)
-        if not stamps.cast(values.dtype).equals(values):
-            raise ValueError(message)
+        unit = _NANOSECONDS[getattr(values.dtype, "time_unit", "day")]
+        ticks = values.to_physical()
+        size = max(-(ticks.min() or 0), ticks.max() or 0)
+        wrong = size * unit >= 2**63
+        stamps = values.cast(dtype, strict=False)
     elif values.dtype == engine.Null:
         return values.cast(dtype)
     else:
         raise ValueError(message)
-    if (
-        stamps.null_count() != values.null_count()
-        or (stamps.cast(engine.Int64) == -(2**63)).any()
-    ):
+    if wrong:
         raise ValueError(message)
     return stamps.alias(values.name)
 
@@ -230,14 +232,12 @@ def _history(
     frame: pl.DataFrame, fields: Columns, freq: str | int
 ) -> pl.DataFrame:
     """Validate label releases and the historical covariate columns."""
-    released = (
-        _times(frame["available_at"], freq)
-        if "available_at" in frame
-        else frame["ds"]
-    )
+    released = frame["ds"]
     observed = frame["y"].is_not_null()
-    if (observed & (released.is_null() | (released < frame["ds"]))).any():
-        raise ValueError("Need available_at on or after ds for all labels")
+    if "available_at" in frame:
+        released = _times(frame["available_at"], freq)
+        if (observed & (released.is_null() | (released < frame["ds"]))).any():
+            raise ValueError("Need available_at on or after ds for all labels")
     frame = frame.with_columns(
         _numbers(frame["y"]),
         released.alias("available_at"),
@@ -262,10 +262,9 @@ def identifiers(frame: pl.DataFrame) -> pl.Series:
     ):
         raise ValueError("unique_id requires strings or integers")
     ids = ids.cast(engine.String)
-    if (
-        not frame["unique_id"].dtype.is_integer()
-        and (ids.str.strip_chars() == "").any()
-    ):
+    # Rows of one series usually follow each other. Check each run once.
+    runs = ids.filter(ids.ne_missing(ids.shift(1)))
+    if (runs.str.strip_chars() == "").any():
         raise ValueError("unique_id requires nonempty identifiers")
     return ids
 

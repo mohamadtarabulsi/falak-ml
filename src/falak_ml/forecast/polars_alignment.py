@@ -17,28 +17,33 @@ if TYPE_CHECKING:
 _KEYS = ["unique_id", "ds"]
 
 
+def _flagged(frame: pl.DataFrame) -> pl.DataFrame:
+    """Tell Polars that the IDs are sorted, so nothing checks them again."""
+    return frame.with_columns(frame["unique_id"].set_sorted())
+
+
 def ordered(frame: pl.DataFrame) -> pl.DataFrame:
     """Order contiguous blocks by the normalized string ID when possible."""
     ids = frame["unique_id"]
     dates = frame["ds"]
-    starts = (ids != ids.shift(1)).fill_null(True)
+    starts = ids.ne_missing(ids.shift(1))
     if (~starts & (dates < dates.shift(1))).any():
-        return frame.sort("unique_id", "ds")
-    if ids.is_sorted():
-        return frame
-    # A panel in ascending integer order need not be in ascending string
-    # order. Sort its runs by ID, falling back for interleaved series.
+        return _flagged(frame.sort("unique_id", "ds"))
     positions = starts.arg_true()
     keys = ids.gather(positions)
+    if keys.is_sorted():
+        return _flagged(frame)
+    # A panel in ascending integer order need not be in ascending string
+    # order. Sort its runs by ID, falling back for interleaved series.
     if keys.n_unique() != len(keys):
-        return frame.sort("unique_id", "ds")
+        return _flagged(frame.sort("unique_id", "ds"))
     order = keys.arg_sort().to_numpy()
     source = positions.to_numpy().astype(np.int64)
     lengths = np.diff(source, append=frame.height)[order]
     destination = lengths.cumsum() - lengths
     offsets = np.repeat(source[order] - destination, lengths)
     offsets += np.arange(frame.height)
-    return frame[offsets]
+    return _flagged(frame[offsets])
 
 
 def common_end(

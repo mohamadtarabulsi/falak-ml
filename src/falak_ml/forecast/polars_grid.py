@@ -19,9 +19,14 @@ def common_length(ids: pl.Series) -> int | None:
     """Return the common block length only for sorted, equal-length IDs."""
     if ids.is_empty() or not ids.is_sorted():
         return None
-    starts = (ids != ids.shift(1)).fill_null(True).arg_true().to_numpy()
-    width, remainder = divmod(len(ids), len(starts))
-    if remainder or not np.array_equal(starts, np.arange(0, len(ids), width)):
+    width = ids.search_sorted(ids[0], side="right")
+    # Sorted blocks with equal ends hold one ID each.
+    first, last = (ids.gather_every(width, row) for row in (0, width - 1))
+    if (
+        len(ids) % width
+        or not first.equals(last)
+        or first.is_duplicated().any()
+    ):
         return None
     return width
 
