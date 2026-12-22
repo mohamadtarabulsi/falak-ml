@@ -209,3 +209,25 @@ def test_a_list_without_any_amount_says_so():
     data = _orders().assign(Sales=np.nan)
     with pytest.raises(ValueError, match="No usable values are left in y"):
         _added(data)
+
+
+def test_a_store_without_any_value_is_named_and_left_out():
+    new = _sales("Harbor").tail(5).assign(Sales=np.nan)
+    data = pd.concat([_sales(), _sales("Dock", 2), new])
+    result = _run(data)
+    assert set(result.forecast["Store"]) == {"Center", "Dock"}
+    note = "Harbor has no value yet, so it has no forecast"
+    assert result.notes == (note,)
+    again = advanced(data, result.settings, keep_ended=True)
+    assert again.notes == (note,)
+    pd.testing.assert_frame_equal(again.forecast, result.forecast)
+
+
+def test_only_a_new_store_may_have_the_latest_days():
+    new = _sales("Harbor", 3).tail(3)
+    data = pd.concat([_sales(late=4), _sales("Dock", 2, late=4), new])
+    result = _run(data)
+    _check(result, {"Center": 1, "Dock": 2})
+    harbor = result.forecast[result.forecast["Store"].eq("Harbor")]
+    assert len(harbor) == 7 and harbor["low"].notna().all()
+    assert "Center and Dock end 4 days" in _doubts(result)

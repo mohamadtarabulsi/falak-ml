@@ -96,7 +96,7 @@ def cut(
 def stopped(
     data: pd.DataFrame, freq: str | int, longest: int, keep: bool
 ) -> tuple[pd.DataFrame, list[str]]:
-    """Finds the series that ended too long ago for a forecast.
+    """Finds the series that ended too long ago or have no value yet.
 
     Args:
         data: Rows sorted by unique_id and ds.
@@ -105,7 +105,7 @@ def stopped(
         keep: Whether models may still learn from the others.
 
     Returns:
-        The rows to use, and one sentence per series that ended.
+        The rows to use, and one sentence per series without a forecast.
     """
     shape = measure(data, freq)
     ended = shape.table[shape.behind > longest]
@@ -113,8 +113,10 @@ def stopped(
         f"{row.Index} stopped on {day(row.last)}, so it has no forecast"
         for row in ended.itertuples()
     ]
-    if not keep:
-        data = data[~data["unique_id"].isin(ended.index)]
+    blank = pd.Index(data["unique_id"].unique()).difference(shape.table.index)
+    notes += [f"{key} has no value yet, so it has no forecast" for key in blank]
+    gone = blank if keep else blank.union(ended.index)
+    data = data[~data["unique_id"].isin(gone)]
     return data.reset_index(drop=True), notes
 
 

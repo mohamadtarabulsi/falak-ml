@@ -60,8 +60,11 @@ def check(fit: fitting.Fit, horizon: int) -> None:
     if fit.short is not None:
         # Short series can join the history when an update trains again.
         history = history[history["unique_id"].isin(table["unique_id"])]
+    # The last dates of a window have no rows if their targets are missing.
+    begin, last = table["origin"].min(), table["origin"].max()
+    dates = history.loc[history["ds"] >= last, "ds"].drop_duplicates()
     expected = history.loc[
-        history["ds"].between(table["origin"].min(), table["ds"].max())
+        history["ds"].between(begin, dates.nsmallest(horizon).max())
     ].reset_index(drop=True)
     if len(expected) % (horizon * history["unique_id"].nunique()):
         raise ValueError("Incomplete calibration windows")

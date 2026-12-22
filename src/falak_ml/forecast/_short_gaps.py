@@ -185,12 +185,14 @@ def complete(data: DataSource, config) -> pd.DataFrame:
     """
     source = read_data(data).reset_index(drop=True)
     frame = _normalize(source, ())
+    # A stored history can end with replacements in every series, if the only
+    # series with later targets was too short to train on.
+    last = frame.loc[frame["y"].notna(), "ds"].max()
     if FILLED in source:
         frame["y"] = frame["y"].mask(source[FILLED].to_numpy(dtype=bool))
     if frame.duplicated(_KEYS).any():
         raise _calendar_errors.repeated(frame)
     observed = frame["y"].notna()
-    last = frame.loc[observed, "ds"].max()
     if (frame["ds"] > last).any():
         raise ValueError(
             f"No series has a target after {last}. Pass later rows to predict"
