@@ -262,9 +262,13 @@
   and `predict(data, model=...)` uses one model. AutoGluon's names for
   arguments, methods and presets now give an error that says what to write
   instead, here and in `Predictor`.
-- The presets have less error on data without inputs known ahead. Their pooled
-  models learn the change since the last season, read values from the same time
-  a week or a year ago, and boosted trees follow the metric that ranks them.
+- Without inputs known ahead, the pooled models of the presets learn the change
+  since the last season and read values from the same time a week or a year ago.
+  Boosted trees follow the metric that ranks them. Compared with 0.7.0, the mean
+  scaled error of `high_quality` falls from 1.21 to 1.17 on daily, 2.48 to 2.06
+  on weekly and 1.15 to 0.89 on hourly M4 series. On daily cash withdrawals it
+  stays about the same. `best` changes little, because it mostly follows its
+  pretrained model.
 - `auto_quantiles` and `Predictor.fit_quantiles` compare a third kind of boosted
   trees, the masked model, which sees the known inputs of each date next to the
   latest values. It can be saved with `data_only=True`, takes series that start
