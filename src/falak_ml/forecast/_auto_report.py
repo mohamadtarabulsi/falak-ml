@@ -230,11 +230,14 @@ def _lean(result) -> list[str]:
 
 
 def _gaps(result) -> list[str]:
-    """Counts the periods without a value, besides closed weekdays."""
-    clean, shut = result.clean, None
-    if result.settings.skip_closed:
-        shut = _auto_dates.closed(clean.data, clean.freq)
-    return _auto_dates.absent(clean, shut)
+    """Names late series and counts the periods without a value."""
+    clean, chosen = result.clean, result.settings
+    shut = _auto_dates.closed(clean.data, clean.freq)
+    late = _auto_dates.late(clean, shut, chosen.max_gap)
+    return [
+        *late,
+        *_auto_dates.absent(clean, shut if chosen.skip_closed else None),
+    ]
 
 
 def _doubts(result) -> list[str]:

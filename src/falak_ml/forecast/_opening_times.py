@@ -121,3 +121,27 @@ def longest(shut: pd.DataFrame) -> int:
     open_at = np.where(twice, 0, np.arange(twice.shape[1]))
     run = np.arange(twice.shape[1]) - np.maximum.accumulate(open_at, axis=1)
     return int(run.max(initial=0))
+
+
+def missed(
+    shut: pd.DataFrame, last, freq: str | int, behind: pd.Series
+) -> pd.Series:
+    """Counts the open periods between the end of each series and the last date.
+
+    Args:
+        shut: Times made by closed.
+        last: Last date of any series.
+        freq: Calendar of the rows.
+        behind: Periods between the end of each series and the last date.
+    """
+    count = behind.max() + 1
+    dates = np.arange(count)
+    if not isinstance(freq, int):
+        offset = _frequencies.rule(freq)
+        dates = pd.date_range(end=last, periods=count, freq=offset)
+    needed = np.zeros((len(behind), count), dtype=int)
+    shut = shut.reindex(behind.index, fill_value=False).to_numpy()
+    # One column per period, from the last date backward.
+    needed[:, 1:] = ~shut[:, place(dates, freq)[:0:-1]]
+    needed = needed.cumsum(axis=1)[np.arange(len(behind)), behind]
+    return pd.Series(needed, behind.index)

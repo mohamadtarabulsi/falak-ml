@@ -89,8 +89,9 @@ sales-forecast/settings.json and pass it to advanced.
 - **Left out** lists columns that did not help or that gave the answer away, and
   weekdays and hours at which a store is closed. `--set skip_closed=false` keeps
   those, with about the value of the last open day.
-- **Please check** lists doubtful or missing values and failed checks. Look at
-  these first. This list and the one above appear only when needed.
+- **Please check** lists doubtful or missing values, stores that end before the
+  others and failed checks. Look at these first. This list and the one above
+  appear only when needed.
 
 ## Open the folder
 

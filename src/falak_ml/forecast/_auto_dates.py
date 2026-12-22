@@ -162,6 +162,35 @@ def absent(clean: cleaning.CleanData, shut: pd.DataFrame | None) -> list[str]:
     ]
 
 
+def late(
+    clean: cleaning.CleanData, shut: pd.DataFrame, longest: int
+) -> list[str]:
+    """Names the series that go on but end before the others.
+
+    Args:
+        clean: Rows and repairs.
+        shut: Times made by closed that need no value.
+        longest: Most missing periods at the end of a series that goes on.
+
+    Returns:
+        One sentence, or none if no value is missing at the end.
+    """
+    freq = clean.freq
+    shape = _auto_history.measure(_reported(clean), freq)
+    behind = shape.behind[shape.behind <= longest]
+    count = opening.missed(shut, shape.last, freq, behind)
+    count = count[count > 0]
+    if count.empty:
+        return []
+    verb = "ends" if len(count) == 1 else "end"
+    verb += " up to" if count.nunique() > 1 else ""
+    return [
+        f"{plain.listed([*count.index])} {verb} {count.max():,} "
+        f"{plain.unit(count.max(), freq)} before the other series. Earlier "
+        "values stand in for what is missing, so add the real ones if you can"
+    ]
+
+
 def ahead(
     source: pd.DataFrame,
     data: pd.DataFrame,
