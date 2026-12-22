@@ -184,6 +184,8 @@ def test_inspect_needs_an_input_that_varies():
         ([0, 1, 2] * 40, "multiclass", (0, 1, 2)),
         ([0, 1, 2] * 5, "regression", ()),
         ([0.5, 1.0, 2.0] * 40, "regression", ()),
+        # One delivery was 7 days late, so the days can't be classes.
+        ([0, 1, 2] * 40 + [7], "regression", ()),
     ],
 )
 def test_task_is_detected(values, task, labels):
@@ -200,7 +202,8 @@ def test_task_is_detected(values, task, labels):
         ([1.0, 2.0], "regression", "accuracy", "Expected metric"),
         ([1.0, np.inf, 2.0], "regression", None, "finite"),
         (list("aabbcc"), "binary", None, "found 3"),
-        (list("aabbc"), None, None, "at least two rows"),
+        (list("aabbc"), None, None, "at least two rows, but 'c' is in one"),
+        ([0, 0, 1], None, None, "at least two rows, but 1 is in one"),
     ],
 )
 def test_answers_reject_bad_input(values, task, metric, message):

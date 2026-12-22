@@ -72,7 +72,9 @@ def _detect(values: pd.Series) -> str:
         return "multiclass"
     numbers = values.to_numpy(dtype=float)
     whole = bool(np.all(numbers == np.round(numbers)))
-    if whole and distinct <= _MOST_CLASSES and distinct < len(values) / 20:
+    few = distinct <= _MOST_CLASSES and distinct < len(values) / 20
+    # A class with one row can't be both learned and tested.
+    if whole and few and values.value_counts().min() > 1:
         return "multiclass"
     return "regression"
 
@@ -118,8 +120,13 @@ class Answers:
         labels = tuple(counts.index.tolist())
         if task == "binary" and len(labels) != 2:
             raise ValueError(f"Expected two classes, found {len(labels)}")
-        if values.value_counts().min() < 2:
-            raise ValueError("Each class needs at least two rows")
+        totals = values.value_counts()
+        once = totals.index[totals < 2].tolist()
+        if once:
+            raise ValueError(
+                f"Each class needs at least two rows, but {once[0]!r} is in "
+                f"one row of {values.name!r} only. Correct or clear that cell"
+            )
         return cls(task, metric, labels, tuple(counts))
 
     @property
