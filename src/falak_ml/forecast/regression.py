@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn import base, linear_model, pipeline, preprocessing
+from sklearn import linear_model, pipeline, preprocessing
 
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _forest_steps
@@ -19,6 +19,7 @@ from falak_ml.forecast import _observed, _pooled
 from falak_ml.forecast import _ragged, _types
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _regression_releases
+from falak_ml.forecast import _regressors
 from falak_ml.forecast import _sample_weights
 from falak_ml.forecast import pooled_features
 from falak_ml.forecast.training_budget import TrainingBudget
@@ -374,10 +375,7 @@ def regression(
         estimator = pipeline.make_pipeline(
             preprocessing.StandardScaler(), linear_model.Ridge()
         )
-    if not isinstance(estimator, base.BaseEstimator) or not base.is_regressor(
-        estimator
-    ):
-        raise ValueError("Expected a scikit-learn regressor instance.")
+    _regressors.check(estimator)
     return _Regression(
         estimator,
         spec,

@@ -61,7 +61,7 @@ def probabilistic(
     """
     if models is None:
         raise ValueError("Provide at least one probabilistic model")
-    lineup = _output.lineup(models)
+    lineup = _output.lineup(models, wrap=False)
     if isinstance(horizon, (bytes, str)):
         raise ValueError("Expected a step count or increasing leads")
     leads = _training_leads(horizon, "direct")

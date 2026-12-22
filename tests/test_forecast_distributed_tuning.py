@@ -162,7 +162,7 @@ def test_unsupported_candidates(tmp_path):
     with pytest.raises(ValueError, match="time_limit"):
         _search(tmp_path, time_limit=1)
     with pytest.raises(TypeError, match="distributed_model"):
-        _search(tmp_path, models={"other": float})
+        _search(tmp_path, models={"other": abs})
     with pytest.raises(TypeError, match="DaskLGBMRegressor"):
         _search(
             tmp_path, models={"bad": distributed_model(client, estimator=1)}

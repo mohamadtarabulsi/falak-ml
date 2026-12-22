@@ -109,7 +109,7 @@ def _proposals(config, families):
         return families.names, families
     if not isinstance(families, abc.Mapping):
         raise TypeError("families must be an auto_search or named callbacks")
-    callbacks = _output.lineup(families)
+    callbacks = _output.lineup(families, wrap=False)
     return tuple(callbacks), callbacks
 
 

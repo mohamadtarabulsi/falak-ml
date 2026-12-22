@@ -55,7 +55,7 @@ def decode(records) -> pd.DataFrame:
 def _common(rows, horizon):
     """Checks that every candidate forecasts exactly the same complete leads."""
     names = rows["model"].unique()
-    _output.lineup(dict.fromkeys(names, str))
+    _output.lineup(dict.fromkeys(names, repr))
     facts = rows.drop(columns=["model", "prediction"])
     expected = facts[rows["model"].eq(names[0])].reset_index(drop=True)
     if len(expected) * len(names) != len(rows):

@@ -108,6 +108,33 @@ For different start dates, static categories or selected leads such as
 history. Its historical release checks match those of `run` and `predict`
 when the bridge is zero.
 
+## Pass a plain scikit-learn regressor
+
+`run()`, `tune()`, `auto_forecast()` and `Predictor` also take the regressor
+itself. `{"ridge": Ridge()}` gives the same forecasts as
+`{"ridge": forecast.regression(Ridge())}`, with the default lags, rolling
+statistics and calendar features. Write `forecast.regression()` to choose the
+features or the strategy. Past-only inputs need this, for example
+`forecast.regression(Ridge(), strategy="stacked")`.
+
+```python
+from sklearn import linear_model
+
+plain = forecast.run(
+    data,
+    {"ridge": linear_model.Ridge(), "forest": ensemble.RandomForestRegressor(20)},
+    horizon=7,
+    windows=2,
+    known=("promo",),
+)
+print(plain.leaderboard[["model", "mae"]])
+```
+
+Pass an object, not the class: `Ridge()`, not `Ridge`. Define your own
+regressor as `class Mine(base.RegressorMixin, base.BaseEstimator)`, in this
+order, with `base` from `sklearn`. Its `__init__` stores each setting unchanged
+under its own name, since Falak trains a fresh copy for every window.
+
 ## Create your own features
 
 ```python

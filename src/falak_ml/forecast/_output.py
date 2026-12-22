@@ -12,28 +12,55 @@ from falak_ml.forecast import _model_output
 from falak_ml.forecast import _validation
 from falak_ml.forecast import baselines
 from falak_ml.forecast import panel
+from falak_ml.forecast.regression import regression
 
 _Models = Forecasters
 _KEYS = ["unique_id", "ds"]
 
 
-def lineup(models: _Models | None) -> dict:
-    """Validates a nonempty mapping of named models."""
+def _recipe(name: str, model: object, wrap: bool) -> abc.Callable:
+    """Returns a model that can be called with history and future rows."""
+    kind = model.__name__ if isinstance(model, type) else type(model).__name__
+    if isinstance(model, type):
+        raise ValueError(
+            f"Model {name!r} is the class {kind}. Pass an object, such as "
+            f"{kind}()"
+        )
+    if callable(model):
+        return model
+    if not wrap or not (hasattr(model, "fit") and hasattr(model, "predict")):
+        raise ValueError(
+            f"Invalid forecaster {name!r}: expected a recipe or a function, "
+            f"not an object of type {kind}"
+        )
+    try:
+        return regression(model)
+    except ValueError as error:
+        raise ValueError(f"Model {name!r}: {error}") from error
+
+
+def lineup(models: _Models | None, *, wrap: bool = True) -> dict:
+    """Validates a nonempty mapping of named models.
+
+    Args:
+        models: Recipes or functions by name, or None for the defaults.
+        wrap: Turn a bare scikit-learn regressor into regression(regressor).
+            Set False where a model has to return a distribution.
+    """
     if models is None:
         return baselines.defaults()
     if not isinstance(models, abc.Mapping) or not models:
         raise ValueError("models must map unique names to forecasters")
-    for name, model in models.items():
+    for name in models:
         if (
             not isinstance(name, str)
             or not name.strip()
             or name.strip() != name
             or not name.isprintable()
             or name in {"auto", "ensemble"}
-            or not callable(model)
         ):
             raise ValueError(f"Invalid forecaster or reserved name: {name!r}")
-    return dict(models)
+    return {name: _recipe(name, model, wrap) for name, model in models.items()}
 
 
 def aligned(

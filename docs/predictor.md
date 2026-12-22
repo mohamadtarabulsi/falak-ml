@@ -105,6 +105,10 @@ scaled for you, and training warns about inputs that
 `predict(model="ridge")` to forecast with one candidate or
 `get_model("ridge")` for a copy of its fitted model.
 
+`models=` maps names to recipes, functions or
+[plain scikit-learn regressors](regression.md#pass-a-plain-scikit-learn-regressor)
+such as `{"forest": RandomForestRegressor()}`.
+
 [Choose an error metric](predictor-objectives.md) to rank and blend with
 MAE, RMSE, sMAPE or WAPE. Each supports direction as a priority or a cost.
 

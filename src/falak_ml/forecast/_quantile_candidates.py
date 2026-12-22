@@ -51,6 +51,18 @@ def _callable(recipe):
     return recipe.model if isinstance(recipe, Calibrated) else recipe
 
 
+def _callables(recipes):
+    """Returns every forecast function, but no plain regressor."""
+    models = {name: _callable(recipe) for name, recipe in recipes.items()}
+    for name, model in models.items():
+        if hasattr(model, "predict") and not callable(model):
+            raise ValueError(
+                f"Model {name!r} is a {type(model).__name__}, which predicts "
+                "one number per date. Pass it in point_models"
+            )
+    return models
+
+
 def lineup(
     models,
     levels,
@@ -85,7 +97,7 @@ def lineup(
             )
         for name, candidate in points.items():
             recipes[name] = Calibrated(candidate, windows)
-    _output.lineup({name: _callable(value) for name, value in recipes.items()})
+    _output.lineup(_callables(recipes), wrap=False)
     if {BLEND, "blend"}.intersection(recipes):
         raise ValueError("Reserved model name 'quantile_ensemble' or 'blend'")
     return recipes

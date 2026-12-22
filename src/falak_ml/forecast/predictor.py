@@ -225,13 +225,13 @@ class Predictor(
         Args:
             data: A frame or file containing ds, y, optional unique_id,
                 declared inputs and their publication times.
-            models: Named regression, neural or local recipes.
+            models: Named regression, neural or local recipes. A plain
+                scikit-learn regressor becomes regression(regressor).
                 Defaults to ridge, extremely randomized trees and naive.
             preset: Candidate set instead of models. Use fast, balanced,
                 comprehensive, neural, medium_quality, high_quality,
                 best_quality, pretrained_fast, pretrained,
-                pretrained_ensemble or best. Short histories limit lag
-                choices.
+                pretrained_ensemble or best. Short histories get fewer lags.
             exclude: Candidate names to omit before training.
             validation_refit: Refit pooled models every origin, once (False),
                 every N origins, or "auto" for the rounded square root of
