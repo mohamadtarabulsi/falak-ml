@@ -18,6 +18,11 @@ _COMMA = (
     r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?|[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?"
 )
 _POINT = r"[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?|[+-]?\d+(?:,\d+)?"
+# Codes that stand beside an amount instead of a sign such as $.
+_CODES = (
+    "usd|eur|euros?|gbp|chf|cad|aud|nzd|sek|nok|dkk|kr|pln|zł|czk|kč|huf|ron|"
+    "try|inr|jpy|cny|sgd|hkd|krw|brl|mxn|zar|aed|sar|ils"
+)
 _THOUSANDS = r"[+-]?[1-9]\d{0,2}(?:\.\d{3})+"
 _DAYS = (
     "%m/%d/%Y",
@@ -77,12 +82,19 @@ def whole(values: pd.Series) -> pd.Series:
     return values.astype("Int64" if len(given) < len(values) else np.int64)
 
 
-def _plain(values: pd.Series) -> pd.Series:
-    """Strips spaces, currency signs and brackets around negative numbers."""
-    text = values.astype(str).str.strip().str.lower()
-    text = text.str.replace(r"[$€£¥₹%\s_'\u00a0]", "", regex=True)
+def bare(text: pd.Series) -> pd.Series:
+    """Strips spaces, currencies and brackets around negative numbers."""
+    text = text.str.lower().str.replace(r"(?:us|r)?\$", "", regex=True)
+    text = text.str.replace(r"[€£¥₹%\s'’\u00a0]", "", regex=True)
     text = text.str.replace(r"^\((.+)\)$", r"-\1", regex=True)
-    return text.str.replace("−", "-")
+    text = text.str.replace("−", "-")
+    text = text.str.replace(rf"^(-?)(?:{_CODES})(\d.*)$", r"\1\2", regex=True)
+    return text.str.replace(rf"^(.*\d)(?:{_CODES})$", r"\1", regex=True)
+
+
+def _plain(values: pd.Series) -> pd.Series:
+    """Writes numbers without the signs that people put beside them."""
+    return bare(values.astype(str).str.strip().str.replace("_", ""))
 
 
 def _grouped(text: pd.Series, given: pd.Series) -> bool:

@@ -64,9 +64,9 @@ small as noise.
 
 1. Each column is read as a number, category, date, text,
    [photo or document](photos-and-documents.md). Columns that are constant,
-   count the rows or differ in every row are left out. Amounts such as `$1,250`
-   or `1.250,50 €` become numbers, and dates may start with the month or the
-   day. `predictor.columns()` lists each choice.
+   count the rows or differ in every row are left out. Amounts such as `$1,250`,
+   `1.250,50 €` or `45 min` become numbers, and dates may start with the month
+   or the day. `predictor.columns()` lists each choice.
 2. A [`LeakageWarning`](input-leaks.md) names any input that nearly gives the
    answer on its own.
 3. Every model trains on four fifths of the rows and predicts the rest, five

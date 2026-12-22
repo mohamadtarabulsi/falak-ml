@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+import re
 
 import pandas as pd
 
@@ -24,7 +25,13 @@ MEDIA = ("image", "document", "text")
 _FILES = ("image", "document")
 BLANK = _media_cells.BLANK
 _SAMPLE = 1000
-_MARKS = r"[\s$€£%]"
+# Words that say no more than a blank among numbers.
+UNKNOWN = {"unknown", "not known", "missing", "pending", "tbd"}
+# A number and one word behind it, such as 118.3 m2 or 45min.
+_WITH_UNIT = r"^([+-]?\d[\d.,'’]*)\s*([^\W\d_][^\s_]*)$"
+# Different numbers and units from which a column of words looks like a mistake.
+_MANY = 20
+_FEW_UNITS = 5
 _PLAIN = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
 _PADDED = r"0\d+"
 
@@ -39,12 +46,14 @@ class Column:
         note: What is worth telling the user.
         swapped: Whether text has the day before the month, or a comma as the
             decimal sign. New rows are read in the same way.
+        unit: Word behind the numbers, which is left out when they are read.
     """
 
     name: str
     role: str
     note: str = ""
     swapped: bool = False
+    unit: str = ""
 
 
 def _trimmed(values: pd.Series) -> pd.Series:
@@ -120,8 +129,7 @@ def read_numbers(
         return values.astype(float)
     if decimal_comma is None:
         decimal_comma = _messy_text.decimal_comma(values)
-    plain = _trimmed(values).str.replace(_MARKS, "", regex=True)
-    plain = plain.str.replace(r"^\((.+)\)$", r"-\1", regex=True)
+    plain = _messy_text.bare(_trimmed(values))
     if decimal_comma:
         plain = plain.str.replace(".", "").str.replace(",", ".")
     plain = plain.str.replace(",", "")
@@ -181,11 +189,55 @@ def _sentences(given: pd.Series) -> bool:
     return given.str.count(r"\s+").mean() >= 3
 
 
+def unit(given: pd.Series) -> str:
+    """Returns the most common word behind numbers, such as kg, if any."""
+    words = given.str.extract(_WITH_UNIT)[1].mode()
+    return "" if words.empty else str(words.iat[0])
+
+
+def without(values: pd.Series, word: str) -> pd.Series:
+    """Removes the unit behind the numbers of a column."""
+    if not word or pd.api.types.is_numeric_dtype(values):
+        return values
+    text = values.astype("string").str.strip()
+    return text.str.replace(rf"\s*{re.escape(word)}$", "", regex=True)
+
+
+def _amounts(name: str, filled: pd.Series) -> Column | None:
+    """Recognizes numbers in text, also with a unit or some unknown ones."""
+    unknown = filled.str.lower().isin(UNKNOWN)
+    note = "was stored as text"
+    if unknown.any():
+        word = filled[unknown].iloc[0]
+        note += f", words such as {word} count as blank"
+    filled = filled.mask(unknown)
+    for word in dict.fromkeys(["", unit(filled.dropna())]):
+        numbers = without(filled, word)
+        if not _padded(numbers) and _parsed(numbers, read_numbers):
+            behind = f", {word} stands behind the numbers" if word else ""
+            return Column(name, "number", note + behind, unit=word)
+    return None
+
+
+def _mixed(given: pd.Series) -> str:
+    """Says if most cells of a column of words are many different numbers."""
+    parts = given.str.extract(_WITH_UNIT)
+    numbers = given
+    if parts[1].nunique() <= _FEW_UNITS:
+        numbers = parts[0].fillna(given)
+    found = read_numbers(numbers)
+    if found.notna().mean() <= 0.5 or found.nunique() <= _MANY:
+        return ""
+    word = given[read_numbers(given).isna()].iloc[0]
+    return f"holds many numbers, but also words such as {word!r}"
+
+
 def _words(name: str, values: pd.Series) -> Column:
     """Tells numbers, dates, categories, sentences and row IDs apart."""
     filled = plain_text(values)
-    if not _padded(filled) and _parsed(filled, read_numbers):
-        return Column(name, "number", "was stored as text")
+    amounts = _amounts(name, filled)
+    if amounts:
+        return amounts
     if _parsed(filled, read_dates):
         return Column(name, "date", "was stored as text")
     given = filled.dropna()
@@ -193,8 +245,9 @@ def _words(name: str, values: pd.Series) -> Column:
     if _sentences(given) and distinct > len(given) / 4:
         return Column(name, "text")
     if distinct > 20 and distinct > 0.95 * len(given):
-        return Column(name, "ignored", "has a different value in every row")
-    return Column(name, "category")
+        note = _mixed(given) or "has a different value in every row"
+        return Column(name, "ignored", note)
+    return Column(name, "category", _mixed(given))
 
 
 def _role(name: str, values: pd.Series, files: bool) -> Column:
@@ -215,11 +268,19 @@ def _role(name: str, values: pd.Series, files: bool) -> Column:
     return _words(name, values)
 
 
+def _chosen(name: str, role: str, values: pd.Series) -> Column:
+    """Reads a column as the user wants, also numbers with a unit."""
+    word = unit(plain_text(values).dropna()) if role == "number" else ""
+    return Column(name, role, "set by you", unit=word)
+
+
 def _noticed(item: Column, values: pd.Series) -> Column:
     """Keeps the order of day and month, or the decimal sign, of text."""
     if item.role == "date" and _messy_text.day_first(values):
         note = "the day comes before the month"
-    elif item.role == "number" and _messy_text.decimal_comma(values):
+    elif item.role == "number" and _messy_text.decimal_comma(
+        without(values, item.unit)
+    ):
         note = "a comma is the decimal sign and a point separates thousands"
     else:
         return item
@@ -246,7 +307,7 @@ def inspect(
     columns = []
     for name in frame.columns:
         if name in chosen:
-            item = Column(name, chosen[name], "set by you")
+            item = _chosen(name, chosen[name], frame[name])
         else:
             item = _role(name, frame[name], files)
         columns.append(_noticed(item, frame[name]))
@@ -259,4 +320,4 @@ def read(item: Column, values: pd.Series) -> pd.Series:
     """Reads a column of numbers or dates like the training rows."""
     if item.role == "date":
         return read_dates(values, item.swapped)
-    return read_numbers(values, item.swapped)
+    return read_numbers(without(values, item.unit), item.swapped)
