@@ -1,15 +1,40 @@
 # SPDX-License-Identifier: SUL-1.0
 """Compares the rows to predict with the rows that have an answer."""
 
+from collections import abc
+
 import pandas as pd
 
 from falak_ml.assistant import _words
 from falak_ml.forecast import _messy_text
+from falak_ml.tables import _columns
 
 # Share of blank rows to predict from which an input counts as missing there.
 _BLANK = 0.9
 # Chance below which so many blanks are no accident.
 _ACCIDENT = 0.01
+
+
+def renamed(rows: pd.DataFrame, names: abc.Iterable[str]) -> pd.DataFrame:
+    """Gives new rows the names of another table, without regard to case."""
+    names = list(names)
+    found = {_words.match(name, rows): name for name in names}
+    return rows.rename(
+        columns={old: name for old, name in found.items() if old not in names}
+    )
+
+
+def check_names(
+    rows: pd.DataFrame, columns: abc.Iterable[_columns.Column]
+) -> None:
+    """Stops if an input is missing in the rows to predict."""
+    needed = [item.name for item in columns if item.role != "ignored"]
+    missing = [name for name in needed if name not in rows]
+    if missing:
+        raise ValueError(
+            f"The rows to predict lack {missing}. They have {list(rows)}. "
+            f"Correct the names, or run again with {missing} in ignore"
+        )
 
 
 def _later(name: str, known: pd.Series, rows: pd.Series) -> str | None:
@@ -28,15 +53,17 @@ def _later(name: str, known: pd.Series, rows: pd.Series) -> str | None:
 
 
 def doubts(
-    known: pd.DataFrame, rows: pd.DataFrame, columns: pd.DataFrame
+    known: pd.DataFrame,
+    rows: pd.DataFrame,
+    columns: abc.Iterable[_columns.Column],
 ) -> list[str]:
     """Lists the inputs for which the score says little about new rows.
 
     Args:
         known: Rows with an answer.
         rows: Rows to predict, at least one.
-        columns: Name and role of each input.
+        columns: How each input was read.
     """
-    used = columns.loc[columns["role"] != "ignored", "name"]
+    used = [item.name for item in columns if item.role != "ignored"]
     found = [_later(name, known[name], rows[name]) for name in used]
     return [note for note in found if note]

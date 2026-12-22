@@ -23,8 +23,6 @@ def apart(
     Returns:
         Both kinds of rows, and a note on marks such as ? for no answer.
     """
-    if target not in frame:
-        raise ValueError(f"No column {target!r} in {list(frame)}")
     text = frame[target].astype(str).str.strip().mask(frame[target].isna(), "")
     # Beside +, as in the result of a blood test, - is an answer.
     marks = _OPEN.difference("-–—") if text.eq("+").any() else _OPEN

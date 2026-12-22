@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml import tables
 from tests import prediction_work
 
 
@@ -52,3 +53,71 @@ def test_an_input_known_only_later_is_named(tmp_path):
     frame.loc[161:, "Late"] = "no"
     frame.loc[160, "Days"] = np.nan
     assert not _checks(prediction_work.predict(tmp_path, frame, "Late"))
+
+
+def _split(frame):
+    """Returns the rows with an answer, and the others without the column."""
+    return frame[:160], frame[160:].drop(columns="Late")
+
+
+def _missed(monkeypatch):
+    """Stops the test if any model is trained."""
+
+    def fit(*_, **__):
+        raise AssertionError("trained too early")
+
+    monkeypatch.setattr(tables.TablePredictor, "fit", fit)
+
+
+def test_names_may_differ_in_case_and_spaces(tmp_path):
+    frame = _deliveries()
+    known, new = _split(frame)
+    renamed = new.rename(columns={"Days": "days ", "Distance": "DISTANCE"})
+    guesses = [
+        prediction_work.saved(
+            prediction_work.predict(tmp_path, known, "Late", new=rows)
+        )
+        for rows in (new, renamed[["days ", "DISTANCE"]])
+    ]
+    pd.testing.assert_frame_equal(guesses[0], guesses[1][list(guesses[0])])
+
+
+def test_a_missing_column_is_named_before_training(tmp_path, monkeypatch):
+    known, new = _split(_deliveries())
+    known = known.assign(Reason="late", Row=range(160))
+    _missed(monkeypatch)
+    match = (
+        r"The rows to predict lack \['Days'\]. They have "
+        r"\['Distance', 'Note'\]. Correct the names, or run again with "
+        r"\['Days'\] in ignore"
+    )
+    rows = new.drop(columns="Days").assign(Note="hi")
+    with pytest.raises(ValueError, match=match):
+        prediction_work.predict(tmp_path, known, "Late", new=rows)
+
+
+def test_a_missing_column_that_says_nothing_is_fine(tmp_path):
+    """Row numbers and columns named in ignore are no inputs."""
+    known, new = _split(_deliveries())
+    known = known.assign(Reason=known["Late"], Row=range(160))
+    found = prediction_work.predict(
+        tmp_path, known, "Late", new=new, ignore=["reason"]
+    )
+    assert len(prediction_work.saved(found)) == 40
+
+
+@pytest.mark.parametrize("option", ["ignore", "group", "time"])
+def test_a_wrong_name_is_shown_beside_the_right_ones(tmp_path, option):
+    given = {option: ["Refunds"] if option == "ignore" else "Refunds"}
+    match = r"No column 'Refunds' in \['Distance', 'Days', 'Late'\]"
+    with pytest.raises(ValueError, match=match):
+        prediction_work.predict(tmp_path, _deliveries(), "Late", **given)
+
+
+def test_columns_that_are_no_inputs_may_be_ignored(tmp_path):
+    frame = _deliveries().assign(Truck=np.arange(200) // 4)
+    found = prediction_work.predict(
+        tmp_path, frame, "Late", group="Truck", ignore=["truck", "late", "Days"]
+    )
+    rows = found["from_file"]["importance"]["rows"]
+    assert [row[0] for row in rows] == ["Distance"]

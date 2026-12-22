@@ -13,6 +13,7 @@ from falak_ml.assistant import _open_rows
 from falak_ml.assistant import _outcomes
 from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
+from falak_ml.tables import _columns
 
 FILES = {
     "predictions.csv": "the rows without an answer, with their predictions",
@@ -51,6 +52,37 @@ _ONE = (
 )
 
 
+def _column(name: str, frame: pd.DataFrame) -> str:
+    """Finds a column by the way its name was shown."""
+    found = _words.match(name, frame)
+    if found not in frame:
+        raise ValueError(f"No column {name!r} in {list(frame)}")
+    return found
+
+
+def _named(
+    frame: pd.DataFrame, apart: abc.Iterable[str | None], ignore: list[str]
+) -> tuple[list[str | None], dict[str, str]]:
+    """Finds the columns that the user named, and leaves out those to ignore.
+
+    Args:
+        frame: Table with an answer in some rows.
+        apart: Target, group and time. The first two are never inputs.
+        ignore: Columns to leave out.
+    """
+    found = [name and _column(name, frame) for name in apart]
+    unused = [_column(name, frame) for name in ignore]
+    return found, {n: "ignored" for n in unused if n not in found[:2]}
+
+
+def _inputs(
+    known: pd.DataFrame, apart: abc.Iterable[str | None], roles: dict[str, str]
+) -> tuple[_columns.Column, ...]:
+    """Decides how to read each input, as the training will do."""
+    inputs = known.drop(columns=[name for name in apart if name])
+    return _columns.inspect(_columns.convert(inputs), roles, files=True)
+
+
 def _new(
     source: str, sheet: str | None, frame: pd.DataFrame, target: str
 ) -> pd.DataFrame:
@@ -64,6 +96,7 @@ def _new(
             f"new_rows and new_sheet to fill the blanks in {target!r}, or name "
             f"another table{other}"
         )
+    rows = _open_rows.renamed(rows, frame)
     return rows.drop(columns=target, errors="ignore")
 
 
@@ -183,13 +216,15 @@ def predict(
 ) -> dict:
     """Learns a column from the filled rows and predicts the blank ones."""
     frame = _files.read(source, sheet)
-    target, group, time = (
-        name and _words.match(name, frame) for name in (target, group, time)
+    (target, group, time), roles = _named(
+        frame, (target, group, time), ignore or []
     )
     known, waiting, marks = _outcomes.apart(frame, target)
     if new_rows or new_sheet:
         waiting = _new(new_rows or source, new_sheet, frame, target)
     known[target], task, forms = _outcomes.typed(known[target])
+    columns = _inputs(known, (target, group), roles)
+    _open_rows.check_names(waiting, columns)
     said("Testing models on rows they have not seen")
     predictor = tables.TablePredictor(
         target,
@@ -197,7 +232,7 @@ def predict(
         group=group,
         time=time,
         metric=metric,
-        roles={_words.match(name, frame): "ignored" for name in ignore or ()},
+        roles=roles,
         # A cell can name a photo or a document anywhere on this computer.
         media=tables.MediaSettings(
             folder=pathlib.Path(source).parent, only_in=folders
@@ -212,7 +247,7 @@ def predict(
     words, doubts = None, []
     if len(waiting):
         frames["predictions.csv"], words = _answer(predictor, waiting, target)
-        doubts = _open_rows.doubts(known, waiting, predictor.columns())
+        doubts = _open_rows.doubts(known, waiting, columns)
     report = _report(predictor, doubts, [marks, *forms])
     done = _files.save(
         folder, lambda path: _write(path, predictor, report, frames), said

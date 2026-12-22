@@ -73,7 +73,8 @@ def check(inputs, target, answers, name: str) -> None:
     warnings.warn(
         f"{listed} almost gives away {name!r} without any other input. An "
         "input that is only known after the answer makes every score too "
-        'good. Leave such inputs out by giving them the role "ignored".',
+        "good. Leave such inputs out. An assistant can name them in ignore. "
+        'In Python, give them the role "ignored".',
         _input_leaks.LeakageWarning,
         stacklevel=4,
     )
