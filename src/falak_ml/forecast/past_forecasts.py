@@ -189,7 +189,7 @@ def one_table(frame, chosen, notes):
     notes.append(_told(found, "the table"))
     written = _past_columns.written((frame, found))
     table = _past_rows.read_forecasts(frame, found, notes, written)
-    return table, _past_rows.outcomes(table), found.level
+    return table, _past_rows.outcomes(table), found
 
 
 def _sides(frame, other, chosen):
@@ -224,7 +224,7 @@ def _two_tables(frame, other, chosen, notes, combine):
     table = _past_rows.read_forecasts(frame, found, notes, written)
     known = _past_rows.read_actuals(other, truth, notes, written)
     _past_combine.check_split(known, split, combine)
-    return table, known, found.level
+    return table, known, found
 
 
 def _loaded(data: DataSource) -> pd.DataFrame:
@@ -318,7 +318,9 @@ def check_forecasts(
     else:
         other = _loaded(actuals)
         table, known, found = _two_tables(frame, other, chosen, notes, combine)
-        known = _past_combine.fit(table, known, freq, combine, notes)
+        known, freq = _past_combine.fit(
+            table, known, found.names["date"], freq, combine, notes
+        )
         known = _past_rows.outcomes(known)
     past = _past_rows.prepare(
         table,
@@ -326,7 +328,7 @@ def check_forecasts(
         ahead=lead,
         freq=freq,
         season=season,
-        level=found if level is None else level,
+        level=found.level if level is None else level,
         notes=notes,
     )
     return _result(past, price)

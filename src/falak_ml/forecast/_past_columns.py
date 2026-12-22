@@ -39,7 +39,7 @@ _PATTERNS = {
     "date": (
         r"ds|date|day|week|month|quarter|period|time|timestamp|datetime"
         r"|(?:target|demand|sales|due|delivery|for) date"
-        r"|(?:week|month|period|date)"
+        r"|(?:week|month|quarter|period|date)"
         r" (?:start|starting|end|ending|of|for|commencing|beginning|date)"
     ),
     "item": rf"(?:{_THING})(?: id| code| number| no| nr| name)?",

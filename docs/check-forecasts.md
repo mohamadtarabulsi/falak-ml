@@ -77,6 +77,7 @@ Name a column yourself when a note is wrong.
 | `lower`, `upper`, `level` | A range and the share of outcomes it should hold |
 | `price` | The value of one unit, to rank errors by money |
 | `combine` | How to turn daily actuals into one for each week or month |
+| `freq` | What each date stands for: `"D"` for a day, `"W-MON"` for the week from a Monday, `"MS"` for a month. Only needed if an error asks for it |
 
 Weekly forecasts can be checked against daily sales with `combine="sum"`, or
 `--combine sum` in the command. The same option adds up sales that are split
@@ -87,7 +88,8 @@ further than the forecasts, for example by product.
 - A week or month between the first and the last sale of an item counts as zero
   if the file has no row for it, since most files list only what was sold.
 
-Notes at the end of the report say how often that happened.
+Notes at the end of the report say how often that happened. A total is never
+compared with a single day: without `combine`, the check stops and says so.
 
 To compare forecasters, name a `model` column or pass several columns, such as
 `forecast=["Team", "System"]`. They are ranked on the targets that all of them

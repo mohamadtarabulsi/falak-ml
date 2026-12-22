@@ -111,10 +111,10 @@ def test_weeks_against_days_need_a_choice():
         check_forecasts(weeks, _sales(), combine="add")
     with pytest.raises(ValueError, match="second table"):
         check_forecasts(weeks.assign(Actual=1.0), combine="sum")
-    with pytest.raises(ValueError, match="Pass freq"):
-        check_forecasts(
-            weeks[weeks["Week"] < "2025-07-08"], _sales(), combine="sum"
-        )
+    move = pd.to_timedelta(weeks["Week"].dt.day % 3, unit="D")
+    odd = weeks.assign(Week=weeks["Week"] + move)
+    with pytest.raises(ValueError, match="Pass freq.* follow no calendar"):
+        check_forecasts(odd, _sales(), combine="sum")
 
 
 def test_the_command_can_combine(tmp_path, capsys):

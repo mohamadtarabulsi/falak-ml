@@ -4,24 +4,14 @@
 import numpy as np
 import pandas as pd
 
-from falak_ml.forecast import _calendar_guess
 from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _past_calendar
 from falak_ml.forecast import _past_coverage
+from falak_ml.forecast import _past_detail
 from falak_ml.forecast._past_words import plural
 
 METHODS = ("sum", "mean", "last", "first", "min", "max")
 _DAY = pd.Timedelta(1, "D")
-
-
-def _calendar(rows: pd.DataFrame) -> str | None:
-    """Names the calendar of the dates, if they follow one."""
-    keys = rows[["item", "ds"]].dropna().drop_duplicates()
-    keys = keys.sort_values(["item", "ds"])
-    try:
-        return _calendar_guess.usual(keys["ds"], pd.factorize(keys["item"])[0])
-    except ValueError:
-        return None
 
 
 def check_split(
@@ -46,33 +36,6 @@ def check_split(
             f'{text}combine="{combine}" would keep only one of them. Add up '
             "the actuals of each date first"
         )
-
-
-def _advise(known: pd.DataFrame, freq: str | None, given: bool) -> None:
-    """Stops if the periods of forecasts and outcomes differ in length."""
-    own = _calendar(known)
-    if freq is None or own is None:
-        return
-    ratio = _frequencies.spacing(freq) / _frequencies.spacing(own)
-    if ratio < 2 and (given or ratio > 0.5):
-        return
-    each, short = (
-        _past_calendar.unit(_frequencies.rule(name)) for name in (freq, own)
-    )
-    text = (
-        f"The forecasts have one row per {each} and the actuals one per "
-        f"{short}. "
-    )
-    if ratio < 2:
-        raise ValueError(
-            f"{text}Add up the forecasts of each {short} first. Pass "
-            f'freq="{freq}" if each actual is only for the {each} of its date'
-        )
-    raise ValueError(
-        f'{text}Pass combine="sum" to add the actuals up, as for sales, or '
-        f'combine="mean", "last" or "first". Pass freq="{own}" if each '
-        f"forecast is only for the {short} of its date"
-    )
 
 
 def _reduce(known: pd.DataFrame, way: str) -> pd.DataFrame:
@@ -150,32 +113,42 @@ def _combined(forecasts, known, freq: str, way: str, notes) -> pd.DataFrame:
 def fit(
     forecasts: pd.DataFrame,
     known: pd.DataFrame,
+    name: str,
     freq: str | None,
     combine: str | None,
     notes: list[str],
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, str | None]:
     """Gives every period of the forecasts one outcome.
 
     Args:
         forecasts: Columns item and ds of every forecast.
         known: Outcomes with item, ds and actual.
+        name: Column with the dates of the forecasts.
         freq: Calendar given by the user, or None for that of the forecasts.
         combine: How to turn several outcomes into one, or None to stop if
             that is needed.
         notes: Receives a sentence about what was combined.
 
     Returns:
-        The outcomes with the dates of the forecasts. Periods that the outcomes
-        of an item cover only in part are left out. A sum is zero for a period
-        between two others in which the item has no outcome.
+        The outcomes with the dates of the forecasts, and the calendar if it
+        is certain. Periods that the outcomes of an item cover only in part
+        are left out. A sum is zero for a period between two others in which
+        the item has no outcome.
     """
-    given, freq = freq is not None, freq or _calendar(forecasts)
-    known = known.dropna(subset="ds")
-    if combine is None:
-        _advise(known.dropna(subset="actual"), freq, given)
-        return known
-    if combine not in METHODS:
+    if combine is not None and combine not in METHODS:
         raise ValueError(f"combine accepts {METHODS}, not {combine!r}")
-    if freq is None or known["actual"].isna().all():
-        raise ValueError("Pass freq, since the forecasts follow no calendar")
-    return _combined(forecasts, known, freq, combine, notes)
+    given, known = freq is not None, known.dropna(subset="ds")
+    filled = known.dropna(subset="actual")
+    freq = freq or _past_detail.single(forecasts, filled, name, notes)
+    own = freq or _past_detail.calendar(forecasts)
+    _past_detail.check(forecasts, filled, own, given=given, combine=combine)
+    if combine is None:
+        if own is not None and _frequencies.spacing(own) >= _DAY:
+            known = known.assign(ds=known["ds"].dt.normalize())
+        return known, freq
+    if own is None or filled.empty:
+        raise ValueError(
+            'Pass freq, such as "W-MON" or "MS", since the dates of the '
+            "forecasts follow no calendar"
+        )
+    return _combined(forecasts, known, own, combine, notes), freq
