@@ -188,6 +188,12 @@ def test_damaged_archive(tmp_path, monkeypatch):
                 bundle.writestr(name, content)
         with pytest.raises(ValueError, match="Invalid staggered"):
             forecast.StaggeredPredictor.load(path)
+    block = bytearray(path.read_bytes())
+    # One wrong byte asks for ZIP version 8.4 to unpack the last entry.
+    block[block.rindex(b"PK\x01\x02") + 6] = 84
+    path.write_bytes(block)
+    with pytest.raises(ValueError, match="Invalid staggered"):
+        forecast.StaggeredPredictor.load(path)
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
         bundle.writestr("manifest.json", b"{}")
     with pytest.raises(ValueError, match="compression"):

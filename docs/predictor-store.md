@@ -3,7 +3,9 @@
 Use `PredictorStore` to inspect a [saved predictor](predictor.md) or serve
 one of its candidates without loading every estimator into memory. It reads
 the same archive as `Predictor.load`. Use the latter to update or refit the
-predictor.
+predictor. A predictor with a model from your own code is saved
+[with Python objects](persistence.md#save-any-model), and only
+`Predictor.load(path, trusted=True)` opens that file.
 
 ```python
 from pathlib import Path

@@ -11,6 +11,7 @@ import zipfile
 
 import pandas as pd
 
+from falak_ml.forecast import _bundles
 from falak_ml.forecast.predictor import Predictor
 
 _LIMIT = 1 << 30
@@ -98,7 +99,7 @@ def load(path, panels, *, checkpoints=()):
     if Path(path).stat().st_size > _LIMIT:
         raise ValueError("Staggered predictor exceeds 1 GiB")
     try:
-        with zipfile.ZipFile(path) as bundle:
+        with _bundles.Bundle(path) as bundle:
             return _restore(bundle, panels, tuple(checkpoints))
     except (
         AttributeError,

@@ -18,6 +18,7 @@ from falak_ml.forecast import _predictor_reports
 from falak_ml.forecast import _predictor_summary as summary
 from falak_ml.forecast import _predictor_transfer as transfer
 from falak_ml.forecast import _short_series
+from falak_ml.forecast import objects
 from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast.panel import _calendar
 
@@ -113,6 +114,13 @@ class PredictorStore(_predictor_reports.Reports):
         checkpoints: abc.Collection[Checkpoint] = (),
     ):
         """Opens an existing archive with optional local checkpoints."""
+        if objects.stored(path):
+            raise ValueError(
+                f"{os.path.basename(path)} stores Python objects. "
+                "PredictorStore only opens files with numbers and settings. "
+                "If you trust whoever wrote this one, use "
+                "Predictor.load(path, trusted=True)"
+            )
         with contextlib.ExitStack() as stack, archive.checked():
             bundle = stack.enter_context(archive.open_bundle(path))
             candidates = _Candidates(bundle, tuple(checkpoints))

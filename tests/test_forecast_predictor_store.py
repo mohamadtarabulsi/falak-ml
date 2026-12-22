@@ -12,7 +12,7 @@ from falak_ml import forecast
 from falak_ml.forecast.predictor_store import PredictorStore
 from tests import test_forecast_t0
 
-pytest.importorskip("sklearn")
+dummy = pytest.importorskip("sklearn.dummy")
 
 
 def _data():
@@ -141,6 +141,41 @@ def test_bad_payload_isolated_and_cache_atomic(archive, tmp_path):
         assert store.persisted_models == ("ridge",)
     with pytest.raises(ValueError):
         forecast.Predictor.load(bad)
+
+
+@pytest.mark.parametrize("opener", (PredictorStore, forecast.Predictor.load))
+@pytest.mark.parametrize(
+    "record, field, value",
+    [
+        # The first entry asks for ZIP version 8.4 to unpack it.
+        (b"PK\x01\x02", 6, 84),
+        # The directory seems to start far behind the end of the file.
+        (b"PK\x05\x06", 19, 64),
+    ],
+)
+def test_damage_that_zipfile_reports_in_its_own_way(
+    archive, tmp_path, opener, record, field, value
+):
+    """One wrong byte must never look like a missing feature or a bad disk."""
+    block = bytearray(archive.read_bytes())
+    block[block.rindex(record) + field] = value
+    bad = tmp_path / "bad.fv"
+    bad.write_bytes(block)
+    with pytest.raises(ValueError, match="Invalid predictor archive"):
+        opener(bad)
+
+
+def test_file_with_python_objects_names_the_way_to_open_it(tmp_path):
+    """A custom model saves, but only Predictor.load can open the file."""
+    model = forecast.regression(dummy.DummyRegressor(), scale=False)
+    fitted = forecast.Predictor(2).fit_single(_data(), model)
+    path = tmp_path / "mine.falak"
+    fitted.save(path)
+    advice = r"mine\.falak .*Predictor\.load\(path, trusted=True\)"
+    with pytest.raises(ValueError, match=advice):
+        PredictorStore(path)
+    loaded = forecast.Predictor.load(path, trusted=True)
+    pd.testing.assert_frame_equal(loaded.predict(), fitted.predict())
 
 
 @pytest.mark.parametrize("name", ("ridge", "ensemble", "", 0))

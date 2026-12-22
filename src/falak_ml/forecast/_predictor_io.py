@@ -33,6 +33,7 @@ from falak_ml.forecast import _row_loss
 from falak_ml.forecast import _short_gaps, _short_series
 from falak_ml.forecast import _validation
 from falak_ml.forecast import persistence, step_index
+from falak_ml.forecast._bundles import Bundle, checked
 from falak_ml.forecast._predictor_local import LocalMember, training_inputs
 from falak_ml.forecast._predictor_neural import NeuralMember
 from falak_ml.forecast.neural import load_neural
@@ -337,7 +338,7 @@ def backup(bundle, data, config, checkpoints=()) -> fitting.Fit | None:
     """Reads the model for missing inputs, which has an archive of its own."""
     if not data.get("backup"):
         return None
-    with zipfile.ZipFile(io.BytesIO(bundle.read("backup"))) as nested:
+    with Bundle(io.BytesIO(bundle.read("backup"))) as nested:
         settings, fit = _restore(nested, checkpoints)
     if settings != _backup_model.reduced(config):
         raise ValueError("Predictor and its backup have different settings")
@@ -363,29 +364,12 @@ def _restore(
 
 
 @contextlib.contextmanager
-def checked():
-    """Translates errors decoding archive data into a consistent ValueError."""
-    try:
-        yield
-    except (
-        AttributeError,
-        KeyError,
-        IndexError,
-        ValueError,
-        TypeError,
-        OverflowError,
-        zipfile.BadZipFile,
-    ) as exc:
-        raise ValueError(f"Invalid predictor archive ({exc})") from exc
-
-
-@contextlib.contextmanager
 def open_bundle(path):
     """Bounds the size of the open file before reading the ZIP directory."""
     with Path(path).open("rb") as stream:
         if os.fstat(stream.fileno()).st_size > _LIMIT:
             raise ValueError("Predictor archive exceeds 1 GiB")
-        with zipfile.ZipFile(stream) as bundle:
+        with Bundle(stream) as bundle:
             yield bundle
 
 

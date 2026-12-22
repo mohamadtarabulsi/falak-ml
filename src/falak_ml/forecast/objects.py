@@ -8,6 +8,7 @@ when it is opened and therefore loads only with trusted=True.
 
 from collections import abc
 import contextlib
+import errno
 import hashlib
 import importlib.metadata
 import json
@@ -57,6 +58,15 @@ def _versions() -> dict[str, str]:
     }
 
 
+def _require_folder(path: str | Path) -> None:
+    """Names the missing folder instead of a temporary file inside it."""
+    folder = Path(path).parent
+    if not folder.is_dir():
+        raise FileNotFoundError(
+            errno.ENOENT, "No such folder. Create it before saving", str(folder)
+        )
+
+
 @writes
 def save_object(value: Any, path: str | os.PathLike[str]) -> None:
     """Saves any Python object, including your own classes and functions.
@@ -73,6 +83,7 @@ def save_object(value: Any, path: str | os.PathLike[str]) -> None:
             open file or a database connection.
         OSError: If writing or replacing the file fails.
     """
+    _require_folder(path)
     try:
         payload = cloudpickle.dumps(value)
     except (AttributeError, pickle.PicklingError) as error:
@@ -169,6 +180,7 @@ def fallback(
     value: Any, path: str | os.PathLike[str], data_only: bool
 ) -> abc.Iterator[None]:
     """Saves the whole object if the block cannot describe it as data."""
+    _require_folder(path)
     try:
         yield
     except (AttributeError, OverflowError, TypeError, ValueError):

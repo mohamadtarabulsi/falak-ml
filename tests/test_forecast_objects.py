@@ -179,6 +179,26 @@ def test_unpicklable_object_keeps_the_old_file(tmp_path):
         forecast.Predictor.load(tmp_path / "missing", trusted=True)
 
 
+def test_missing_folder_is_named_before_any_work(tmp_path, monkeypatch):
+    """The message shows the folder to create and no temporary file."""
+    model = forecast.regression()
+    fitted = forecast.fit_regression(_data(), model, horizon=2)
+    predictor = forecast.Predictor(2).fit_single(_data(), model)
+    folder = tmp_path / "new"
+    # Large models take minutes to write, so the check has to come first.
+    monkeypatch.setattr(objects.json, "dumps", None)
+    for save in (
+        predictor.save,
+        functools.partial(predictor.save, data_only=True),
+        functools.partial(forecast.save_regression, fitted),
+        functools.partial(forecast.save_object, fitted),
+    ):
+        with pytest.raises(FileNotFoundError, match="Create it") as error:
+            save(folder / "model.falak")
+        assert error.value.filename == str(folder)
+    assert not folder.exists()
+
+
 def test_reject_wrong_and_damaged_files(tmp_path, monkeypatch):
     path = tmp_path / "model"
     forecast.save_object([1, 2], path)

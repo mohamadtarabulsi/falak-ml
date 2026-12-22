@@ -12,6 +12,8 @@ import numpy as np
 from numpy.lib import format as npy
 import pandas as pd
 
+from falak_ml.forecast import _bundles
+
 _LARGE = 20_000
 # The second format also has entries with arrays, after the models.
 FORMAT = "falak.predictor.1"
@@ -143,7 +145,7 @@ def check(bundle: zipfile.ZipFile) -> None:
 
 def _read(bundle: zipfile.ZipFile, entry: str, columns: list) -> dict:
     """Restores the columns of one table without executing any code."""
-    with bundle.open(entry) as stream, zipfile.ZipFile(stream) as nested:
+    with bundle.open(entry) as stream, _bundles.Bundle(stream) as nested:
         check(nested)
         parts: list[dict] = [{} for _ in columns]
         for name in nested.namelist():
