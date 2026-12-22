@@ -5,7 +5,8 @@
 - [Forecast a spreadsheet with one command](docs/auto.md): `falak-ml auto
   sales.csv --horizon "4 weeks"`, or `forecast.auto` in Python. It finds the
   columns, repairs the rows, tests the models on past dates and gives the reason
-  for every choice. While it runs, it names each model it tested and the time. [`advanced`](docs/advanced.md) leaves every choice to you.
+  for every choice. While it runs, it names each model it tested and the time.
+  [`advanced`](docs/advanced.md) leaves every choice to you.
 - [Judge data before training](docs/can-it-be-predicted.md) with
   `forecast.can_predict` or `falak-ml can-predict`: how much a forecast can gain
   over repeating old values, which series are noise, and how long training takes.
@@ -43,6 +44,8 @@
   two customers can buy the same thing on the same day.
 - A saved `Predictor` with `max_gap` opens again if one series was blank on
   every validation date.
+- `falak-ml` without a command shows where to start, `falak-ml --version` and
+  `falak_ml.__version__` name the installed version.
 - The rules that every forecast must keep are now tested on random tables: later
   data never changes a forecast, ranges never cross, cleaning leaves your table
   alone, and a saved model repeats its forecast.

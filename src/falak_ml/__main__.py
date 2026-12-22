@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 # Python requires this module name for package execution with -m.
 # pylint: disable=invalid-name
-"""Train a model on chronological observations or predict on later rows."""
+"""Forecast and predict from a table, and check what a model is worth."""
 
 from __future__ import annotations
 
@@ -335,6 +335,9 @@ def main() -> None:
     """
     parser = _arguments.build_parser(__doc__)
     args = parser.parse_args()
+    if args.command is None:
+        parser.print_help()
+        return
     modules = {"forecast-panel": "forecast.cli"}
     for name, module in _commands.MODULES.items():
         modules[name] = f"_commands.{module}"

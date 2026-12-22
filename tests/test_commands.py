@@ -6,6 +6,7 @@ import sys
 
 import pytest
 
+import falak_ml
 from falak_ml import _arguments
 from falak_ml import _commands
 
@@ -34,6 +35,19 @@ def test_every_command_is_listed_with_its_purpose():
     overview = _arguments.build_parser(None).format_help()
     for name in _commands.MODULES:
         assert name in overview
+
+
+def test_program_without_a_command_shows_where_to_start(tmp_path):
+    result = _run(folder=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "falak-ml auto sales.csv --horizon 14" in result.stdout
+    # Automatic mode comes before the commands that need more knowledge.
+    assert result.stdout.index("    auto ") < result.stdout.index("    train ")
+
+
+def test_version_names_the_program(tmp_path):
+    result = _run("--version", folder=tmp_path)
+    assert result.stdout == f"falak-ml {falak_ml.__version__}\n"
 
 
 @pytest.mark.parametrize("name", _commands.MODULES)

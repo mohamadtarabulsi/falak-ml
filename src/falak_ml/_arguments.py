@@ -5,15 +5,41 @@ import argparse
 import importlib
 import pathlib
 
+import falak_ml
 from falak_ml import _commands
+
+_FIRST = """\
+New here? Start with your own file:
+  falak-ml can-predict sales.csv --horizon 14
+  falak-ml auto sales.csv --horizon 14
+
+Every command explains itself, such as falak-ml auto --help.
+Guides: https://github.com/mohamadtarabulsi/falak-ml/tree/main/docs
+"""
 
 
 def build_parser(description: str | None) -> argparse.ArgumentParser:
     """Returns the argument parser with all supported subcommands."""
     parser = argparse.ArgumentParser(
-        description=description, allow_abbrev=False
+        prog="falak-ml",
+        description=description,
+        epilog=_FIRST,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
     )
-    commands = parser.add_subparsers(required=True, dest="command")
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"falak-ml {falak_ml.__version__}",
+    )
+    commands = parser.add_subparsers(
+        title="commands", dest="command", metavar="COMMAND"
+    )
+    for name, module in _commands.MODULES.items():
+        command = importlib.import_module(f"falak_ml._commands.{module}")
+        command.add_arguments(
+            commands.add_parser(name, help=command.HELP, allow_abbrev=False)
+        )
     train = commands.add_parser(
         "train", help="Evaluate on expanding windows", allow_abbrev=False
     )
@@ -171,11 +197,6 @@ def build_parser(description: str | None) -> argparse.ArgumentParser:
             allow_abbrev=False,
         )
     )
-    for name, module in _commands.MODULES.items():
-        command = importlib.import_module(f"falak_ml._commands.{module}")
-        command.add_arguments(
-            commands.add_parser(name, help=command.HELP, allow_abbrev=False)
-        )
     return parser
 
 
