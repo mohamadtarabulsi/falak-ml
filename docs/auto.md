@@ -114,7 +114,8 @@ Airport 2026-07-02     114.3 105.6 122.7
 
 `print(result)` shows the report, `result.choices` lists every setting with its
 reason, and `result.save("my-forecast")` writes the folder. Pass
-`progress=False` to hide the messages about the running step.
+`progress=False` to hide the messages about the running step, or a function
+to receive them.
 
 ## Change one choice
 

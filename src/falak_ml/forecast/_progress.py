@@ -33,8 +33,12 @@ def _writer(write: abc.Callable[[str], None] | None) -> abc.Iterator[None]:
         _WRITE.reset(token)
 
 
-def shown(wanted: bool = True) -> contextlib.AbstractContextManager[None]:
-    """Writes the messages of the block to stderr, or none of them."""
+def shown(
+    wanted: bool | abc.Callable[[str], None] = True,
+) -> contextlib.AbstractContextManager[None]:
+    """Sends the messages of the block to stderr, a function or nowhere."""
+    if callable(wanted):
+        return _writer(wanted)
     return _writer(_to_stderr if wanted else None)
 
 

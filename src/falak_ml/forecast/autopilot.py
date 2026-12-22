@@ -118,7 +118,7 @@ def auto(
     quality: str = "balanced",
     pretrained: bool | None = None,
     change: abc.Mapping[str, Any] | None = None,
-    progress: bool = True,
+    progress: bool | abc.Callable[[str], None] = True,
 ) -> AutoResult:
     """Forecasts a table and makes every choice on its own.
 
@@ -142,7 +142,8 @@ def auto(
             if the chronos extra is installed.
         change: Settings to use in place of the automatic choice, such as
             {"combine": "mean", "level": 0.9}.
-        progress: Whether to tell on stderr what is running.
+        progress: Whether to tell on stderr what is running, or a function
+            that takes each message.
 
     Returns:
         The forecast, a report, and all settings to repeat or edit the run.
@@ -206,7 +207,7 @@ def advanced(
     data: DataSource,
     settings: Settings | abc.Mapping[str, Any] | str | os.PathLike[str],
     *,
-    progress: bool = True,
+    progress: bool | abc.Callable[[str], None] = True,
     **change: Any,
 ) -> AutoResult:
     """Forecasts a table with settings that are all yours.
@@ -217,7 +218,8 @@ def advanced(
     Args:
         data: File or table in any form that read_data accepts.
         settings: Settings, a mapping, or a file written by Settings.save.
-        progress: Whether to tell on stderr what is running.
+        progress: Whether to tell on stderr what is running, or a function
+            that takes each message.
         **change: Settings that replace those in the first argument.
 
     Returns:

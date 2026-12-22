@@ -66,6 +66,17 @@ def test_progress_can_be_silent_and_changes_nothing(sales, capsys):
     pd.testing.assert_frame_equal(again.forecast, loud.forecast)
 
 
+def test_a_function_can_receive_the_messages(sales, capsys):
+    heard = []
+    quiet = _auto(sales, progress=heard.append)
+    assert heard[:2] == ["Reading the table", "Testing 2 models on past dates"]
+    assert heard[2].startswith("  1 of 2  ridge, ")
+    heard.clear()
+    forecast.advanced(sales, quiet.settings, progress=heard.append)
+    assert heard[-1] == "Checking the result"
+    assert capsys.readouterr().err == ""
+
+
 def test_predictor_stays_silent(sales, capsys):
     data = sales.rename(columns={"date": "ds", "sales": "y"})
     forecast.Predictor(7).fit(data.assign(unique_id="a"), preset="fast")
