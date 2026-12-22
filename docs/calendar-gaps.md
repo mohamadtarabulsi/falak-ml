@@ -99,9 +99,10 @@ from an earlier season.
 - Set `freq` to a shared pandas frequency such as `"h"`, `"D"`, `"W-SUN"` or
   `"MS"`. Timestamps use UTC. For unrelated calendars or different forecast
   start dates, use [independent runs](independent.md).
-- The first retained date is the latest first observation across series.
-  Earlier real observations can still supply a fill in the same series.
-  Each series must have at least one observed target.
+- The first retained date is the latest first observation across series, so
+  one late starter shortens all of them. Earlier real observations can still
+  supply a fill in the same series. `Predictor(max_gap=...)` keeps the rows
+  before that date. Each series must have at least one observed target.
 - History ends at the last observed target across all series. Later blank
   rows supply future features. To include days when every series missed a
   report, set `end="2025-01-07"` in both calls and choose a suitable gap limit.

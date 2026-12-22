@@ -42,7 +42,7 @@ def test_names_the_first_missing_date():
     data = _history().drop(index=[75, 80])
     message = _message(data)
     assert "for west. No row for 2025-01-16" in message
-    assert "forecast.prepare_gaps" in message
+    assert "forecast.prepare_gaps, which drops the rows before" in message
     gaps = forecast.inspect_gaps(data, freq="D")
     assert gaps["ds"].min() == pd.Timestamp("2025-01-16")
 

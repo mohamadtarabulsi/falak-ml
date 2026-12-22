@@ -5,6 +5,10 @@ import numpy as np
 import pandas as pd
 
 _KEYS = ["unique_id", "ds"]
+_PREPARE = (
+    "forecast.prepare_gaps, which drops the rows before the latest first "
+    "date of any series"
+)
 
 
 def _inferred(dates: pd.Series) -> str | None:
@@ -65,7 +69,7 @@ def broken(key: object, dates: pd.Series, grid: pd.DatetimeIndex) -> ValueError:
     return ValueError(
         f"{message}. No row for {first}. List every gap with "
         "forecast.inspect_gaps. Fill short ones with Predictor(max_gap=...) "
-        "or forecast.prepare_gaps"
+        f"or {_PREPARE}"
     )
 
 
@@ -89,8 +93,7 @@ def blank(frame: pd.DataFrame) -> ValueError:
     return ValueError(
         "Expected observed targets throughout history. "
         f"{key} has no y at {date}. See "
-        "forecast.inspect_gaps, Predictor(max_gap=...) and "
-        "forecast.prepare_gaps"
+        f"forecast.inspect_gaps, Predictor(max_gap=...) and {_PREPARE}"
     )
 
 
