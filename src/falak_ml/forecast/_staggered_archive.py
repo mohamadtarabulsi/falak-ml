@@ -4,6 +4,7 @@
 # Unpacking must verify the predictor settings and training histories.
 # pylint: disable=protected-access
 
+import dataclasses
 import json
 from pathlib import Path
 import tempfile
@@ -36,12 +37,19 @@ def save(path, groups, pool):
         target.replace(path)
 
 
+def _settings(predictor):
+    """Drops the scales of mase and rmsse, which each group measures itself."""
+    config = predictor._config
+    objective = dataclasses.replace(config.objective, scales=None)
+    return dataclasses.replace(config, objective=objective)
+
+
 def _check(groups, pool, panels):
     """Rebuilds the prefix selection from each target's original history."""
-    config = next(iter(groups.values()))._config
+    config = _settings(next(iter(groups.values())))
     histories = []
     for ids, predictor in groups.items():
-        if predictor._config != config:
+        if _settings(predictor) != config:
             raise ValueError("Inconsistent predictor settings")
         history = predictor._state.history
         histories.append(history.loc[history["unique_id"].isin(ids)])

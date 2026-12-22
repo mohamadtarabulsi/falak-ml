@@ -86,7 +86,9 @@ the constructor to train each group solely on series with matching ends.
 `leaderboard()` and `validation_predictions()` include the evidence used
 for each fit. Compare models within the same `issue_at`. Time limits and
 patience apply separately to each fit. A named model must have finished
-training in every group to forecast the whole panel.
+training in every group to forecast the whole panel. With `metric="mase"`
+or `"rmsse"`, each fit measures the seasonal change of a series up to its
+own issue date.
 
 For known future inputs, start with `make_future_dataframe()`, fill in
 the required columns and pass the table to `predict`. Only the target

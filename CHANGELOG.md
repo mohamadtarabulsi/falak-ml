@@ -161,6 +161,8 @@
   itself and names the predictor each one needs.
 - Opening a file saved by a later version now says which version it needs.
 - Importing a part of Falak ML without pandas now gives the install command.
+- `StaggeredPredictor` files ranked by `mase` or `rmsse` open again, also those
+  saved earlier.
 
 ## 0.7.0
 

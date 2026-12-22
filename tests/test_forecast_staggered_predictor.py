@@ -225,6 +225,29 @@ def test_rejects_mixed_settings(tmp_path):
         forecast.StaggeredPredictor.load(path)
 
 
+@pytest.mark.parametrize("metric", ["mase", "rmsse"])
+def test_reopens_with_the_scales_of_each_group(tmp_path, metric):
+    fit = _fit(_data(), metric=metric, calibration_windows=2)
+    path = tmp_path / "scaled"
+    fit.save(path, data_only=True)
+    restored = forecast.StaggeredPredictor.load(path)
+    pd.testing.assert_frame_equal(restored.leaderboard(), fit.leaderboard())
+    ranges = [
+        predictor.predict_intervals(level=0.5, by=())
+        for predictor in (fit, restored)
+    ]
+    pd.testing.assert_frame_equal(*ranges)
+    # The later group holds only the series that ran for five more days.
+    alone = forecast.Predictor(2, metric=metric).fit(
+        _data().query("unique_id == 33"),
+        {"r": forecast.regression(strategy="stacked")},
+        windows=1,
+        calibration_windows=2,
+    )
+    score = restored.leaderboard().groupby("issue_at")[metric].first()
+    assert score.iloc[1] == alone.leaderboard()[metric].iloc[0]
+
+
 @pytest.mark.parametrize("network", [False, True])
 def test_forecast_only_active_ids_for_each_member(tmp_path, network):
     models = {
