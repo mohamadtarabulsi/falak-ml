@@ -26,7 +26,7 @@ Type a number, or press Enter for 1:
 The likeliest question comes first, so pressing Enter is enough. You don't need
 to rename columns, choose models or read another guide.
 
-This needs version 0.7.1 or later. [Install or update it](install.md) with
+This needs version 0.8.0 or later. [Install or update it](install.md) with
 `python -m pip install --upgrade "falak-ml[forecast,excel]"`.
 
 ## Pick the column to predict
