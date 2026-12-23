@@ -237,6 +237,9 @@
   functions average the forecasts from the whole history, its last 512 rows and
   its last 256 rows. The absolute error falls by 2% to 8% on seven public
   datasets. `point="mean"` and `average=False` give the forecasts of before.
+- The guide to TiDE has [settings for many hourly
+  series](docs/neural-dense.md#settings-for-many-hourly-series). On 207 hourly M4
+  series they lower the scaled error from 0.96 to 0.74.
 
 ## 0.7.0
 
