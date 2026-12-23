@@ -942,7 +942,7 @@
  "neural-dense": [
   "Configure TiDE and TSMixer",
   "TiDE encodes all the lags together and decodes each lead with its own known inputs. TSMixer alternates between mixing lags and mixing features. Try both on the same holdout to learn which pattern fits the series.",
-  "TiDE. TSMixer. dense architecture"
+  "TiDE. TSMixer. Settings for many hourly series. dense architecture"
  ],
  "neural-distribution": [
   "Inspect raw paths, adjusted paths and the calibration history",
@@ -1117,7 +1117,7 @@
  "patchtstfm": [
   "Forecast with IBM Granite PatchTST-FM",
   "Install with python -m pip install \"falak-ml[patchtstfm]\" from a checkout. IBM's R1 checkpoint forecasts each target independently. Use a CSV with unique_id, ds and y on a complete daily grid. Leave additional features out of known.",
-  "Compare the mean against a weekly baseline. Checkpoint and verification. PatchTSTFM. finetune_patchtstfm. patchtstfm_model"
+  "Compare the median against a weekly baseline. After a sudden jump. Accuracy. Checkpoint and verification. PatchTSTFM. finetune_patchtstfm. patchtstfm_model"
  ],
  "paths": [
   "Simulate forecast paths",

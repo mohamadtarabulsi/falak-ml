@@ -355,6 +355,16 @@
   `balanced`, at about the same error. One model per kind learns from every row
   instead of averaging five folds where time is left, trees use every processor,
   and dates and names are read faster. A tenth of `time_limit` is kept for that.
+- `patchtstfm_model` returns the median instead of the mean, and both PatchTST-FM
+  functions average the forecasts from the whole history, its last 512 rows and
+  its last 256 rows. The absolute error falls by 2% to 8% on seven public
+  datasets. `point="mean"` and `average=False` give the forecasts of before.
+- PatchTST-FM no longer pulls a forecast back to the old level [after a sudden
+  jump](docs/patchtstfm.md#after-a-sudden-jump). On 139 daily series the error
+  in the months after a jump falls by about half.
+- The guide to TiDE has [settings for many hourly
+  series](docs/neural-dense.md#settings-for-many-hourly-series). On 207 hourly M4
+  series they lower the scaled error from 0.96 to 0.74.
 
 ## 0.7.0
 

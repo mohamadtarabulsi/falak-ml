@@ -50,7 +50,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`forecast_with_short_items`](../../src/falak_ml/forecast/short_items.py#L71) | Fits a pooled regression and keeps items with too little history. |
 | [`grid`](../../src/falak_ml/forecast/tuning.py#L83) | Builds a named model for each combination of factory arguments. |
 | [`GroupedPanel`](../../src/falak_ml/forecast/grouped_panel.py#L108) | Grouped observations returned by read_grouped. |
-| [`hub_model`](../../src/falak_ml/forecast/hub.py#L152) | Selects a published pretrained model for a predictor or comparison. |
+| [`hub_model`](../../src/falak_ml/forecast/hub.py#L153) | Selects a published pretrained model for a predictor or comparison. |
 | [`incremental_regression`](../../src/falak_ml/forecast/partial_updates.py#L295) | Copies fitted state to support partial updates and new series. |
 | [`IncrementalRegression`](../../src/falak_ml/forecast/partial_updates.py#L126) | Tracks a lag state and forecast origin per ID with shared fixed weights. |
 | [`layered_ensemble`](../../src/falak_ml/forecast/layered_points.py#L225) | Learns a two-stage point ensemble with a held-out leaderboard. |
