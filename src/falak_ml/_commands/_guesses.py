@@ -57,6 +57,8 @@ _OTHERS = {
 _SOFT = {"answer": {"income", "state"}, "time": {"age"}}
 _MONEY = {"spend", "spent", "cost", "costs", "budget", "investment", "mdsp"}
 _PAIRED = ("treated", "event")
+# In 70 public tables, the right column is among the first three in 50.
+_GUESSES = 3
 # More kinds of text than this are names, not answers.
 _MOST_KINDS = 30
 
@@ -203,6 +205,21 @@ def _points(frame: pd.DataFrame, name: str) -> float:
     return 2 * level + _two(frame[name]) + last + asked + 0.5 * (known > 1)
 
 
+def _ranked(frame: pd.DataFrame) -> dict[str, float]:
+    """Scores the columns that can be an answer, best first."""
+    names = [name for name in frame if _fits(frame[name], "answer")]
+    # The later of two equal columns wins.
+    points = {name: _points(frame, name) for name in names[::-1]}
+    order = sorted(points, key=points.__getitem__, reverse=True)
+    return {name: points[name] for name in order}
+
+
+def guesses(frame: pd.DataFrame, but: abc.Container = ()) -> tuple[str, ...]:
+    """Lists the best guesses at the column to predict, best first."""
+    names = [str(name) for name in _ranked(frame) if name not in but]
+    return tuple(names[:_GUESSES])
+
+
 def answer(frame: pd.DataFrame) -> tuple[str, bool]:
     """Guesses which column people want to predict.
 
@@ -210,16 +227,11 @@ def answer(frame: pd.DataFrame) -> tuple[str, bool]:
         The column, or an empty text, and whether its name or its two values
         support the guess. The place in the table alone doesn't.
     """
-    names = [name for name in frame if _fits(frame[name], "answer")]
-    if not names:
-        return "", False
-    # The later of two equal columns wins.
-    points = {name: _points(frame, name) for name in names[::-1]}
-    best = max(points, key=points.__getitem__)
-    if not points[best]:
+    best, points = next(iter(_ranked(frame).items()), ("", 0))
+    if not points:
         return "", False
     # A place or a pair of values alone would score less.
-    return str(best), points[best] >= 2.5
+    return str(best), points >= 2.5
 
 
 def models(frame: pd.DataFrame) -> tuple[str, str] | None:

@@ -11,6 +11,7 @@ from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_history
 from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_inputs
+from falak_ml.forecast import _auto_network
 from falak_ml.forecast import _auto_openings
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles as roles
@@ -203,6 +204,19 @@ def declare(settings: Settings) -> predictors.Predictor:
     )
 
 
+def _named(name: str, history: pd.DataFrame, settings: Settings):
+    """Builds a model by name. The network gets a size that fits the table."""
+    if name != _auto_network.NAME:
+        return model(name)
+    tests = settings.windows + settings.calibration_windows
+    return model(
+        name,
+        **_auto_network.options(
+            history, settings.horizon, settings.freq, tests
+        ),
+    )
+
+
 def _lineup(predictor, history, settings: Settings, schedule: dict) -> dict:
     """Adds the models named by the user to those of the preset."""
     named, preset = settings.models, settings.preset
@@ -211,7 +225,7 @@ def _lineup(predictor, history, settings: Settings, schedule: dict) -> dict:
     )
     models = dict(ready) if preset else {}
     for name in named:
-        models[name] = ready[name] if name in ready else model(name)
+        models[name] = ready.get(name) or _named(name, history, settings)
     led = pretrained.leads(preset) and pretrained.NAME in models
     return {
         "models": models,

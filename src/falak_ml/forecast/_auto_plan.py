@@ -12,6 +12,7 @@ from falak_ml.forecast import _auto_dates
 from falak_ml.forecast import _auto_history
 from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_inputs
+from falak_ml.forecast import _auto_network
 from falak_ml.forecast import _auto_openings
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles
@@ -356,6 +357,22 @@ def preset_for(quality: str, count: int, published: bool) -> tuple[str, str]:
     return preset, reason
 
 
+def _network(plan: Plan, data: pd.DataFrame) -> None:
+    """Adds a new neural network to the comparison if the table is large."""
+    values = plan.values
+    horizon = _auto_horizon.count(values["horizon"], values["freq"])
+    repeats = values["windows"] + values["calibration_windows"]
+    if values["models"] or not _auto_network.worthwhile(
+        data, horizon, values["freq"], repeats, values["preset"]
+    ):
+        return
+    plan.put(
+        "models",
+        [_auto_network.NAME],
+        "enough rows to also train a new neural network",
+    )
+
+
 def models(
     plan: Plan, data: pd.DataFrame, quality: str, published: bool
 ) -> dict[str, str]:
@@ -368,6 +385,7 @@ def models(
     plan.put("preset", *preset_for(quality, count, published))
     plan.put("weights", {}, "the best mix on past dates is used")
     _goal(plan, data.dropna(subset="y"))
+    _network(plan, data)
     plan.put("level", LEVEL, "holds 8 of 10 outcomes")
     plan.put("time_limit", None, "no limit")
     full = quality == CHECKED

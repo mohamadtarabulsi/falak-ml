@@ -9,6 +9,10 @@
   It picks the question an expert would pick on 52 of 58 tables that no rule was
   written for, and on 116 of the 123 that we looked at.
   Blank cells in ordinary columns no longer come before the main question.
+  For a prediction it [shows its three best
+  guesses](docs/start.md#pick-the-column-to-predict) at the column you mean.
+- [`falak-ml auto`](docs/auto.md#change-one-choice) also trains a new neural
+  network if a table has 40,000 rows or more and PyTorch is installed.
 - [Every decision with its reason](docs/start.md#see-why-it-chose-what-it-chose):
   results hold `decisions.csv`, which lists what was chosen, by whom, why, and
   what else fitted.

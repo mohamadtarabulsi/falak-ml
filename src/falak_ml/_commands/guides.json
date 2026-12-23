@@ -1037,7 +1037,7 @@
  "neural": [
   "Train once and forecast with new observations",
   "Install falak-ml[forecast]. Install the PyTorch build for your hardware separately. For a CPU environment use python -m pip install torch --index-url https://download.pytorch.org/whl/cpu.",
-  "Choose a device and stop on validation error. Resume an interrupted fit. How the forecasts work. Control the training budget and loss. Refresh the forecast before the end of each block. Sample a point forecast with Monte Carlo dropout. Estimate the probability of an increase. Train directly for quantiles. Choose a distribution for the target. Calibrate paths on earlier forecast windows. Attention and temporal fusion networks. Install PyTorch. Linear, mixer and residual architectures. Networks. Neural forecasting. Neural forecasts. Neural network. Neural networks. PyTorch and the forecast extra. PyTorch installed. Recurrent, convolutional and dense networks. Train once and forecast. a rolling backtest. averaged weights. averages. decoder dropout. how to install it. install\nPyTorch. installing PyTorch. loaded network. network. neural dependencies. neural fit. neural forecasting. neural guide. neural installation. neural installation guide. neural installation instructions. neural model. neural networks. neural setup. neural training. ordinary forecast workflow. predict_quantiles. rank calibration. the neural dependencies. the neural setup. training"
+  "Choose a device and stop on validation error. Resume an interrupted fit. How the forecasts work. Control the training budget and loss. Refresh the forecast before the end of each block. Sample a point forecast with Monte Carlo dropout. Estimate the probability of an increase. Train directly for quantiles. Choose a distribution for the target. Calibrate paths on earlier forecast windows. Attention and temporal fusion networks. Install PyTorch. Linear, mixer and residual architectures. Networks. Neural forecasting. Neural forecasts. Neural network. Neural networks. PyTorch and the forecast extra. PyTorch installed. Recurrent, convolutional and dense networks. Train once and forecast. a rolling backtest. averaged weights. averages. decoder dropout. how to install it. install\nPyTorch. installing PyTorch. loaded network. network. neural\nnetwork. neural dependencies. neural fit. neural forecasting. neural guide. neural installation. neural installation guide. neural installation instructions. neural model. neural networks. neural setup. neural training. ordinary forecast workflow. predict_quantiles. rank calibration. the neural dependencies. the neural setup. training"
  ],
  "neuralforecast-models": [
   "Train a NeuralForecast architecture",
@@ -1702,7 +1702,7 @@
  "start": [
   "Put in your data and get a finished model",
   "Give Falak ML a table. It works out what the table can answer, and does the rest by itself.",
-  "What happens after you press Enter. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
+  "Pick the column to predict. What happens after you press Enter. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
  ],
  "state-space": [
   "State-space forecasts for related series",

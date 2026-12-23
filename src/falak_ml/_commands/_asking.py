@@ -13,12 +13,14 @@ class Blank:
         kind: column, file, text or names. Names are several of the options.
         default: Answer if the user presses Enter, or nothing.
         options: Possible names. For a column, those of the table.
+        likely: Best guesses, which the user can pick by number.
     """
 
     prompt: str
     kind: str = "column"
     default: str = ""
     options: tuple[str, ...] = ()
+    likely: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)

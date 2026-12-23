@@ -89,7 +89,8 @@ def _parts(question: _asking.Question, filled: list[list[str]]):
 def _answered(blank: _asking.Blank, values: list[str]) -> Decision:
     agreed = values == [blank.default]
     reason = "you agreed with the suggestion" if agreed else "you chose it"
-    instead = "" if agreed else blank.default
+    guesses = blank.likely or (blank.default,)
+    instead = ", ".join(name for name in guesses if name not in values)
     return Decision(blank.prompt, ", ".join(values), YOU, reason, instead)
 
 
