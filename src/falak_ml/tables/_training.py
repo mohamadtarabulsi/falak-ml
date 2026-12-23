@@ -285,12 +285,18 @@ class Table:
         predictions: dict[str, np.ndarray] = {}
         seconds: dict[str, float] = {}
         failures: dict[str, str] = {}
+        savings = None
+        if not self.ordered and not any(map(_last_fits.reads, lineup.values())):
+            savings = _last_fits.Savings(len(folds), jobs, budget)
         for waiting, (name, model) in zip(
             reversed(range(len(lineup))), lineup.items()
         ):
             began = time.perf_counter()
             # The guess that everything is compared with comes first.
             limit = budget.share(waiting) if predictions else math.inf
+            if savings and isinstance(model, _boosters.Booster):
+                # Others can't end sooner, so less time would leave them out.
+                limit = savings.limit(limit)
             if limit <= 0:
                 failures[name] = "skipped after the time limit"
                 continue
@@ -303,10 +309,14 @@ class Table:
                 part.models[name] = one
             predictions[name] = np.concatenate(found)
             seconds[name] = time.perf_counter() - began
+            if savings:
+                savings.add(seconds[name])
             if self._needs_every_row(fitted[-1]):
                 # Pretrained models read one fold after the other.
                 width = 1 if _last_fits.reads(model) else jobs
                 budget.hold(_last_fits.once(len(fitted), width, seconds[name]))
+        if savings:
+            savings.spend()
         return _collect(folds, predictions, parts, seconds, failures)
 
     def _needs_every_row(self, model: base.BaseEstimator) -> bool:

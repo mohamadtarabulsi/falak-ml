@@ -72,7 +72,7 @@ def _linear(classes: bool) -> base.BaseEstimator:
 
 def _forest(classes: bool, extra: bool = False) -> base.BaseEstimator:
     """Averages deep trees, whose leaves stay small enough for chances."""
-    options = dict(n_estimators=300, n_jobs=1, random_state=0)
+    options = dict(n_estimators=100, n_jobs=1, random_state=0)
     if classes:
         kind = (
             ensemble.ExtraTreesClassifier

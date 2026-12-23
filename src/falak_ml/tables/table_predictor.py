@@ -225,11 +225,7 @@ class TablePredictor(_saved.Saved):
             table, encoded_folds, lineup, n_jobs, budget
         )
         table.plan_ahead(lineup, encoded_folds[-1], budget)
-        held = 0.0
-        if self._time is None:
-            held = _last_fits.reserve(lineup, budget)
         results = table.compare(lineup, encoded_folds, n_jobs, budget)
-        budget.hold(-held)
         self._fit = self._settle(
             table, media, results, rows, keep, n_jobs, budget
         )
@@ -273,6 +269,10 @@ class TablePredictor(_saved.Saved):
         weights = {best: 1.0}
         if best == "ensemble":
             weights = _blend.choose(answers, actual, candidates)
+            if not any(
+                map(_last_fits.reads, results.parts[-1].models.values())
+            ):
+                weights = _blend.lighten(answers, actual, candidates, weights)
         board["weight"] = board["model"].map(weights).fillna(0.0)
         judges = dict(enumerate(results.parts))
         if self._time is not None:

@@ -80,7 +80,8 @@ small as noise.
    out.
 4. Models are mixed by their predictions for rows they haven't seen. The mix is
    kept only if it beats the best single model on rows that didn't choose its
-   weights. `predictor.leaderboard()` shows every score and weight.
+   weights. A slow model that lowers the error by less than 0.1% is left out of
+   it. `predictor.leaderboard()` shows every score and weight.
 5. One model of each chosen kind learns from every row and predicts new ones.
    That is about as good as averaging the models of all five tests, and several
    times faster. The average stays where a time limit allowed fewer than 100
@@ -102,10 +103,11 @@ than 1.65 times its standard error over the rows.
 `fit(data, {"mine": estimator})`.
 
 `time_limit=120` ends training after about two minutes. Each model may use half
-of the time that is left. Boosted trees stop in time and take larger steps if
-there is time for only a few. Other models that would take too long are left
-out, and `report()` says which. Without a limit, every model trains on every
-fold. That can take `best` hours on a large table without a GPU, so set one.
+of the time that is left, including its last training on every row. Boosted
+trees stop in time and take larger steps if there is time for only a few. Other
+models that would take too long are left out, and `report()` says which. Without
+a limit, every model trains on every fold. That can take `best` hours on a large
+table without a GPU, so set one.
 
 `best` needs the `table-models` extra, which installs PyTorch and downloads
 weights from Hugging Face on first use. These models read training rows as

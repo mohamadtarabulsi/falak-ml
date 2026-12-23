@@ -8,6 +8,17 @@ import numpy as np
 from falak_ml.tables import _answers
 
 _STEPS = 25
+# Models of the presets that take most time to predict, slowest first.
+_SLOWEST = (
+    "extra_trees",
+    "forest",
+    "lightgbm",
+    "boosted",
+    "xgboost",
+    "linear",
+)
+# Share of the loss that a quicker mix may add.
+_SLACK = 0.001
 
 
 def mix(
@@ -41,6 +52,34 @@ def choose(
     kept = picked[: int(np.argmin(losses)) + 1]
     names = [name for name in predictions if name in kept]
     return {name: kept.count(name) / len(kept) for name in names}
+
+
+def lighten(
+    answers: _answers.Answers,
+    actual: np.ndarray,
+    predictions: abc.Mapping[str, np.ndarray],
+    weights: dict[str, float],
+) -> dict[str, float]:
+    """Leaves out slow models without which the mix is about as good.
+
+    Args:
+        answers: Meaning of the encoded answers.
+        actual: Encoded answers.
+        predictions: Held-out predictions by model.
+        weights: Share of each model in the best mix.
+
+    Returns:
+        The weights of a mix whose loss is at most 0.1% higher.
+    """
+    best = answers.loss(actual, mix(predictions, weights))
+    most = best + _SLACK * abs(best)
+    for name in _SLOWEST:
+        rest = {key: predictions[key] for key in weights if key != name}
+        if name in weights and rest:
+            fewer = choose(answers, actual, rest)
+            if answers.loss(actual, mix(predictions, fewer)) <= most:
+                weights = fewer
+    return weights
 
 
 def honest(

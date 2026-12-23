@@ -2,6 +2,7 @@
 """Checks that quicker predictions of tables are the same predictions."""
 
 from concurrent import futures
+import math
 import threading
 
 import numpy as np
@@ -17,6 +18,7 @@ from falak_ml import _native
 from falak_ml import tables
 from falak_ml.forecast import _text_style
 from falak_ml.tables import _answers
+from falak_ml.tables import _blend
 from falak_ml.tables import _boosters
 from falak_ml.tables import _budget
 from falak_ml.tables import _columns
@@ -102,19 +104,57 @@ def test_blocks_of_trees_add_up_to_all_of_them(monkeypatch, classes):
     np.testing.assert_allclose(model.predict(inputs), named, rtol=1e-12)
 
 
-@pytest.mark.parametrize("jobs, blocks", [(None, 4), (1, 4), (2, 1)])
-def test_forests_with_their_own_threads_are_left_alone(
-    monkeypatch, jobs, blocks
-):
+def test_lightgbm_reads_a_table_as_numbers_only_once(monkeypatch):
+    if not _native.usable("lightgbm"):
+        pytest.skip("lightgbm isn't installed")
+    inputs, answers = training_data.waves(500)
+    letters = np.array(["a", "b", None, "c"], dtype=object)
+    inputs["letter"] = pd.Categorical(letters[np.arange(500) % 4])
+    inputs.loc[3, "x"] = np.nan
+    inputs["whole"] = np.arange(500)
+    answers = answers + np.arange(500) % 4
+    model = _boosters.Booster("lightgbm", False, trees=30).fit(inputs, answers)
+    ready = model._ready(inputs)
+    expected = model.model_.predict(ready)
+    seen = []
+    trees = type(model.model_.booster_)
+    predict = trees.predict
+    monkeypatch.setattr(
+        trees,
+        "predict",
+        lambda self, rows, **more: seen.append(type(rows))
+        or predict(self, rows, **more),
+    )
+    np.testing.assert_array_equal(model.predict(inputs), expected)
+    # Other names have to be looked up by LightGBM itself.
+    fewer = inputs.assign(
+        letter=inputs["letter"].cat.remove_unused_categories()
+    )
+    fewer["letter"] = fewer["letter"].cat.reorder_categories(["c", "b", "a"])
+    np.testing.assert_array_equal(model.predict(fewer), expected)
+    assert seen == [np.ndarray, pd.DataFrame]
+
+
+@pytest.mark.parametrize("classes", [0, 3])
+def test_forests_add_up_the_same_trees(monkeypatch, classes):
     inputs, answers = _numbers(1000)
+    kinds, kind = _KINDS, ensemble.ExtraTreesRegressor
+    if classes:
+        answers = np.digitize(answers, [0, 1])
+        kinds = _answers.Answers("multiclass", "log_loss", ("a", "b", "c"))
+        kind = ensemble.RandomForestClassifier
     model = pipeline.make_pipeline(
-        preprocessing.StandardScaler(),
-        ensemble.ExtraTreesRegressor(20, n_jobs=jobs, random_state=0),
+        preprocessing.StandardScaler(), kind(20, random_state=0)
     ).fit(inputs, answers)
+    expected = kinds.predict(model, inputs)
     seen = _spy(monkeypatch)
-    found = _serving._predict(model, _KINDS, inputs)
-    assert len(seen) == blocks
-    np.testing.assert_allclose(found[:, 0], model.predict(inputs), rtol=1e-14)
+    found = _serving._predict(model, kinds, inputs)
+    assert [count for count, _ in seen] == [250] * 4
+    np.testing.assert_array_equal(found, expected)
+    alone = _serving._predict(model[-1], kinds, inputs[:9].to_numpy())
+    np.testing.assert_array_equal(
+        alone, kinds.predict(model[-1], inputs[:9].to_numpy())
+    )
 
 
 def test_few_rows_and_other_models_stay_in_one_piece(monkeypatch):
@@ -209,15 +249,46 @@ def test_the_shortest_fits_that_end_in_time_are_chosen(monkeypatch):
     assert names == ["abcd", "abcd", "abd", "ab", "ab", "b", ""]
 
 
-def test_a_tenth_of_the_time_is_kept_unless_a_model_is_pretrained(monkeypatch):
+def test_each_model_saves_the_time_for_its_last_fit(monkeypatch):
     clock = training_data.Clock()
     monkeypatch.setattr(_budget, "time", clock)
-    budget = _budget.Budget(60)
-    assert _last_fits.reserve({"line": linear_model.Ridge()}, budget) == 6
-    assert budget.left() == 54
-    lineup = {"line": linear_model.Ridge(), "x": table_models.TabICL(False)}
-    assert _last_fits.reserve(lineup, budget) == 0
-    assert _last_fits.reserve({}, _budget.Budget(None)) == 0
+    monkeypatch.setattr(_last_fits.joblib, "effective_n_jobs", lambda jobs: 2)
+    budget = _budget.Budget(90)
+    savings = _last_fits.Savings(5, 2, budget)
+    assert savings.limit(math.inf) == math.inf
+    # Two of five folds run at once, and every row takes a quarter longer.
+    # So the last fit takes half as long as all folds.
+    assert savings.limit(30) == pytest.approx(20)
+    savings.add(20)
+    assert budget.left() == pytest.approx(80)
+    # A second one runs beside the first and needs no time of its own.
+    assert savings.limit(16) == pytest.approx(16)
+    savings.add(16)
+    assert budget.left() == pytest.approx(80)
+    # Both processors are busy for 9 of 10 seconds, so a third one adds up.
+    assert savings.limit(24) == pytest.approx(20)
+    savings.add(20)
+    assert budget.left() == pytest.approx(76)
+    savings.spend()
+    assert budget.left() == pytest.approx(90)
+
+
+def test_slow_models_that_hardly_help_leave_the_mix():
+    rng = np.random.default_rng(0)
+    actual = rng.normal(size=2000)
+    noise = rng.normal(size=(3, 2000))
+    found = {
+        "forest": actual + noise[0],
+        "catboost": actual + noise[1],
+        "lightgbm": actual + noise[1] + 0.02 * noise[2],
+    }
+    found = {name: values[:, None] for name, values in found.items()}
+    mixed = {"forest": 0.5, "catboost": 0.3, "lightgbm": 0.2}
+    lighter = _blend.lighten(_KINDS, actual, found, mixed)
+    # The forest makes other errors. LightGBM repeats those of CatBoost.
+    assert set(lighter) == {"forest", "catboost"}
+    alone = {"forest": 1.0}
+    assert _blend.lighten(_KINDS, actual, found, alone) == alone
 
 
 @pytest.mark.parametrize(

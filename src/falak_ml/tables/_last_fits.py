@@ -1,9 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Decides which models train a last time, on every row."""
 
-from collections import abc
-import math
-
 import joblib
 from sklearn import base
 
@@ -14,8 +11,6 @@ from falak_ml.tables import table_models
 
 # Trees from which one model is as good as the average of all folds.
 _FEW = 100
-# Share of the time to set aside, as other models can use up the rest.
-_SHARE = 0.1
 
 
 def reads(model: base.BaseEstimator) -> bool:
@@ -39,13 +34,57 @@ def _few(model: base.BaseEstimator) -> bool:
     return isinstance(model, _boosters.Booster) and model.trained_ < _FEW
 
 
-def reserve(lineup: abc.Mapping, budget: _budget.Budget) -> float:
-    """Sets some time aside for the last fits and returns the seconds."""
-    left = budget.left()
-    if math.isinf(left) or any(map(reads, lineup.values())):
-        return 0.0
-    budget.hold(_SHARE * left)
-    return _SHARE * left
+def _more(folds: int) -> float:
+    """Returns how much longer every row takes than all folds but one."""
+    return folds / max(folds - 1, 1)
+
+
+class Savings:
+    """Lets each model save the time to train once more on every row.
+
+    A model that pays for its own last fit takes no time from those after it.
+    The last fits run side by side, so the longest or their sum counts.
+    """
+
+    def __init__(self, folds: int, jobs: int | None, budget: _budget.Budget):
+        """Starts without any time set aside.
+
+        Args:
+            folds: Folds that each model is trained on.
+            jobs: Models to train at once.
+            budget: Time for all models.
+        """
+        self._width = joblib.effective_n_jobs(jobs)
+        self._rate = _more(folds) * once(folds, jobs, 1.0)
+        self._budget = budget
+        self._needed: list[float] = []
+
+    def _held(self) -> float:
+        """Returns the time that all last fits take so far."""
+        needed = self._needed
+        return max(max(needed, default=0.0), sum(needed) / self._width)
+
+    def limit(self, seconds: float) -> float:
+        """Returns how long the folds may take, so that a last fit follows."""
+        held = self._held()
+        both = seconds + held
+        shared = both - sum(self._needed) / self._width
+        return min(
+            both - max(self._needed, default=0.0),
+            shared / (1 + self._rate / self._width),
+            both / (1 + self._rate),
+        )
+
+    def add(self, seconds: float) -> None:
+        """Sets time aside for a model whose folds took some seconds."""
+        before = self._held()
+        self._needed.append(self._rate * seconds)
+        self._budget.hold(self._held() - before)
+
+    def spend(self) -> None:
+        """Returns all of it, once the last fits start."""
+        self._budget.hold(-self._held())
+        self._needed = []
 
 
 def spare(
@@ -72,8 +111,7 @@ def spare(
     last = parts[-1].models
     if any(map(reads, last.values())):
         return set()
-    # Every row takes longer than those of all folds but one.
-    more = len(parts) / max(len(parts) - 1, 1)
+    more = _more(len(parts))
     needed = {
         name: more * once(len(parts), jobs, seconds[name])
         for name, model in last.items()

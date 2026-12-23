@@ -70,6 +70,31 @@ _TREES = {
 }
 
 
+def _plain(inputs: pd.DataFrame, known: list[list] | None):
+    """Turns a table into numbers once, as LightGBM does for every block.
+
+    Args:
+        inputs: Rows to predict.
+        known: Names of each category that LightGBM saw in training.
+    """
+    words = [
+        name
+        for name in inputs
+        if isinstance(inputs[name].dtype, pd.CategoricalDtype)
+    ]
+    named = [list(inputs[name].cat.categories) for name in words]
+    if named != (known or []):
+        return inputs
+    found = np.empty(inputs.shape)
+    for index, name in enumerate(inputs):
+        values = inputs[name]
+        if name in words:
+            codes = values.cat.codes
+            values = codes.where(codes >= 0)
+        found[:, index] = values.to_numpy(dtype=float, na_value=np.nan)
+    return found
+
+
 def _in_blocks(
     model, inputs: pd.DataFrame, count: int, threads: int
 ) -> np.ndarray:
@@ -89,6 +114,7 @@ def _in_blocks(
     """
     trees = model.booster_
     size = max(_BLOCK // trees.num_model_per_iteration(), 1)
+    inputs = _plain(inputs, trees.pandas_categorical)
     # A model remembers which block it is asked for, so another thread that
     # asks for a different one meanwhile would change the result.
     with _ONE_AT_A_TIME:

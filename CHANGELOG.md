@@ -295,10 +295,12 @@
 - `tune_distributed_frame` and `distributed_model` start each LightGBM training
   on Dask 0.2 s sooner. A search of four settings on two workers takes 4.4 s
   instead of 6.0 s.
-- `TablePredictor` predicts three to five times faster with `fast` and
-  `balanced`, at about the same error. One model per kind learns from every row
-  instead of averaging five folds where time is left, trees use every processor,
-  and dates and names are read faster. A tenth of `time_limit` is kept for that.
+- `TablePredictor` predicts several times faster with `fast` and `balanced`, at
+  about the same error. One model per kind learns from every row instead of
+  averaging five folds, and each saves part of its `time_limit` for that. Trees
+  use every processor, and dates and names are read faster. Forests have 100
+  trees instead of 300, and the mix leaves out slow models that lower the error
+  by less than 0.1%.
 
 ## 0.7.0
 
