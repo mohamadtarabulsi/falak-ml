@@ -3,6 +3,7 @@
 
 import datetime
 import itertools
+import re
 import textwrap
 
 import numpy as np
@@ -66,6 +67,8 @@ _DAYS = (
 _TIMES = ("", " %H:%M", " %H:%M:%S", " %I:%M %p", " %I:%M:%S %p")
 # Share of entries that may be words before a column counts as text.
 _STRAY = 0.02
+# Numbers without any sign beside them, and what pandas writes for a blank.
+_BARE = re.compile(r"(?:[\d.,+-]|(?<=\d)e-(?=\d)|nan)*")
 _MIDNIGHT = r"^(\d{4}-\d{2}-\d{2})[T ]00:00(?::00)?[+-]\d{2}:?\d{2}$"
 
 
@@ -137,8 +140,12 @@ def bare(text: pd.Series) -> pd.Series:
 
 def _plain(values: pd.Series) -> pd.Series:
     """Writes numbers without the signs that people put beside them."""
-    text = values.astype(str).str.strip()
-    return bare(text.str.replace(_text_style.UNDERSCORE, "", regex=True))
+    text = values.astype(str)
+    # Most columns hold bare numbers, and stripping signs takes long.
+    if _BARE.fullmatch("".join(text)):
+        return text
+    text = text.str.strip().str.replace(_text_style.UNDERSCORE, "", regex=True)
+    return bare(text)
 
 
 def _grouped(text: pd.Series, given: pd.Series) -> bool:
@@ -297,6 +304,9 @@ def near(stamps: pd.Series) -> pd.Series:
 def _formats(text: pd.Series) -> list[pd.Series]:
     """Reads every entry with each format that fits the most of them."""
     sample = text.iloc[:50]
+    # Numbers such as 23.45 fit none of the formats, and trying takes long.
+    if sample.str.fullmatch(r"[+-]?\d*\.\d+(e[+-]?\d+)?").all():
+        return []
     fits = {}
     for time, day in itertools.product(_TIMES, _DAYS):
         stamps = pd.to_datetime(sample, format=day + time, errors="coerce")

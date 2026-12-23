@@ -48,13 +48,13 @@ def _run(tmp_path, monkeypatch):
     return run
 
 
-def _number(data: pd.DataFrame, tmp_path, command: str, last=False) -> int:
-    """Finds the first or last place of a command in the menu."""
+def _number(data: pd.DataFrame, tmp_path, command: str) -> int:
+    """Finds the first place of a command in the menu."""
     path = tmp_path / "look.csv"
     data.to_csv(path, index=False)
     questions = _questions.overview(path).questions
     found = [n for n, q in enumerate(questions, 1) if q.command[0] == command]
-    return found[-1 if last else 0]
+    return found[0]
 
 
 def test_choices_made_for_the_user_are_explained(run, tmp_path, capsys):
@@ -89,13 +89,29 @@ def test_answers_that_the_user_typed_are_theirs(run, tmp_path):
     assert (row["reason"], row["instead"]) == ("you chose it", "churned")
 
 
+@pytest.mark.parametrize("name", ["income", "churned"])
+def test_blank_cells_come_first_only_in_the_answer(tmp_path, name):
+    """Incomes are often missing. Unknown churn is what people ask about."""
+    data = _customers(200)
+    data.insert(1, "income", np.arange(200.0))
+    for column in ("calls", "income", name):
+        data[column] = data[column].where(data.index > 9)
+    path = tmp_path / "customers.csv"
+    data.to_csv(path, index=False)
+    commands = [q.command for q in _questions.overview(path).questions]
+    asked = [c[3] for c in commands if c[0] == "table"]
+    assert getattr(asked[0], "default", asked[0]) == "churned"
+    assert commands[0][0] == "table"
+    assert "income" in asked[1:]
+
+
 def test_late_columns_say_who_left_them_out(run, tmp_path):
     """The menu asks about a fee that only customers who left pay."""
     data = _customers(200)
     fee = np.where(data["churned"] == "yes", np.arange(200) + 5.0, np.nan)
     data.insert(1, "closing_fee", fee)
-    # The question before asks what belongs in the blank fees.
-    number = str(_number(data, tmp_path, "table", last=True))
+    # What belongs in the blank fees is a later question.
+    number = str(_number(data, tmp_path, "table"))
     found = run(data, typed=[number, "churned", "n"])
     row = found.loc["Column closing_fee"]
     assert (row["choice"], row["by"]) == ("left out", "you")

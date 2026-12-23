@@ -137,10 +137,12 @@ def _future(plan: _auto_plan.Plan, data: pd.DataFrame, file: str):
     return questions + _dated(data, file, picked)
 
 
-def _gaps(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
-    """Offers to fill in the columns that lack some of their values."""
+def _gaps(
+    frame: pd.DataFrame, file: str, answer: str
+) -> list[_asking.Question]:
+    """Offers to fill in the columns that lack some values, answer first."""
     found = []
-    for name in frame:
+    for name in sorted(frame, key=lambda name: name != answer):
         try:
             count = len(frame) - len(_answers.given(frame[name]))
         except ValueError:
@@ -155,6 +157,20 @@ def _gaps(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
                 )
             )
     return found[:_MOST_GAPS]
+
+
+def _blanks(
+    frame: pd.DataFrame, file: str, answer: str, sure: bool
+) -> tuple[list[_asking.Question], list[_asking.Question]]:
+    """Splits the questions about blank cells into likely and other ones.
+
+    Facts are often missing. People ask about the blank cells of the answer,
+    or of the only column that has some.
+    """
+    gaps = _gaps(frame, file, answer)
+    if gaps and answer in gaps[0].command:
+        return gaps[:1], gaps[1:]
+    return ([], gaps) if sure or len(gaps) > 1 else (gaps, [])
 
 
 def _changed(frame: pd.DataFrame, file: str) -> _asking.Question:
@@ -204,13 +220,12 @@ def _when(frame: pd.DataFrame, file: str) -> _asking.Question:
 
 
 def _others(
-    frame: pd.DataFrame,
+    known: pd.DataFrame,
     file: str,
     date: str | None,
     gaps: list[_asking.Question],
 ) -> _asking.Question:
     """Asks whether one column follows from the others."""
-    known = frame.drop(columns=date) if date else frame
     answer = _guesses.answer(known)[0]
     # A column with blank cells has a question of its own.
     answer = "" if any(answer in gap.command for gap in gaps) else answer
@@ -232,9 +247,10 @@ def _rows(
     frame: pd.DataFrame, file: str, date: str | None = None
 ) -> list[_asking.Question]:
     """Asks about a table with one row per customer, order or machine."""
-    gaps = _gaps(frame, file)
-    predict, when = _others(frame, file, date, gaps), _when(frame, file)
-    sure = _guesses.answer(frame.drop(columns=date) if date else frame)[1]
+    known = frame.drop(columns=date) if date else frame
+    gaps, later = _blanks(frame, file, *_guesses.answer(known))
+    predict, when = _others(known, file, date, gaps), _when(frame, file)
+    sure = _guesses.answer(known)[1]
     alike = []
     if len(frame) >= _FEWEST_ALIKE:
         alike = [
@@ -252,6 +268,7 @@ def _rows(
         questions = [*gaps, changed, when, *alike, predict]
     elif timed:
         questions = [*gaps, changed, when, predict, *alike]
+    questions += later
     questions.append(
         _asking.Question(
             "Is a model that I already have right about these rows?",

@@ -43,10 +43,14 @@ def _any(names: abc.Iterable, known) -> bool:
     return any(_has(name, known) for name in names)
 
 
-def _numbers(frame: pd.DataFrame) -> list[str]:
-    """Lists the columns that hold numbers, also when typed as text."""
-    kept = frame.apply(_column_roles.typed)
-    return [name for name in kept if pd.api.types.is_numeric_dtype(kept[name])]
+def _numbers(frame: pd.DataFrame, *known: tuple[str, ...]) -> list[str]:
+    """Lists the columns with numbers whose name has a word of each list.
+
+    The names are read first, since reading a wide table takes long.
+    """
+    fits = [name for name in frame if all(_has(name, some) for some in known)]
+    kept = {name: _column_roles.typed(frame[name]) for name in fits}
+    return [n for n in kept if pd.api.types.is_numeric_dtype(kept[n])]
 
 
 def results(frame: pd.DataFrame) -> tuple[list[str], bool]:
@@ -55,10 +59,19 @@ def results(frame: pd.DataFrame) -> tuple[list[str], bool]:
     Returns:
         The columns, and whether they hold the value of an account instead.
     """
-    numbers = [n for n in _numbers(frame) if not _has(n, _NEVER)]
-    if found := [name for name in numbers if _has(name, _RESULTS)]:
-        return found, False
-    return [name for name in numbers if _has(name, _LEVELS)][:1], True
+    found, levels = (
+        [name for name in _numbers(frame, known) if not _has(name, _NEVER)]
+        for known in (_RESULTS, _LEVELS)
+    )
+    return (found, False) if found else (levels[:1], True)
+
+
+def _surely(frame: pd.DataFrame, names: list[str], levels: bool) -> bool:
+    """Says whether columns with a fitting name are really about trading."""
+    if levels:
+        return _has(names[0], _ACCOUNTS) and len(frame.columns) < 5
+    known = _any(frame, _MARKET) or _any(names, _SURE)
+    return known and any(_column(frame, name).min() < 0 for name in names)
 
 
 def recognized(frame: pd.DataFrame) -> list[str] | None:
@@ -71,26 +84,17 @@ def recognized(frame: pd.DataFrame) -> list[str] | None:
         The columns, none if the prices of each trade tell its result, or
         None if the table is about something else.
     """
-    if dates(frame) is None:
-        return None
     names, levels = results(frame)
-    if not names:
-        return None if _traded(frame) is None else []
-    if levels:
-        sure = _has(names[0], _ACCOUNTS) and len(frame.columns) < 5
-    else:
-        lost = (_column(frame, name).min() < 0 for name in names)
-        known = _any(frame, _MARKET) or _any(names, _SURE)
-        sure = known and any(lost)
-    return names if sure else None
+    if not names and _traded(frame) is None:
+        return None
+    if dates(frame) is None or names and not _surely(frame, names, levels):
+        return None
+    return names
 
 
 def _price(frame: pd.DataFrame, known: tuple[str, ...]) -> str | None:
     """Finds the price at which a trade began or ended."""
-    return next(
-        (n for n in _numbers(frame) if _has(n, known) and _has(n, ("price",))),
-        None,
-    )
+    return next(iter(_numbers(frame, known, ("price",))), None)
 
 
 def _traded(frame: pd.DataFrame) -> pd.Series | None:
