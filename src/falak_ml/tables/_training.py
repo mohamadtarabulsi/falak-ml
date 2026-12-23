@@ -14,45 +14,20 @@ from sklearn import base
 from sklearn.utils import validation
 
 from falak_ml.tables import _answers
-from falak_ml.tables import _blend
 from falak_ml.tables import _boosters
 from falak_ml.tables import _budget
 from falak_ml.tables import _columns
 from falak_ml.tables import _encoding
 from falak_ml.tables import _examples
 from falak_ml.tables import _folds
+from falak_ml.tables import _last_fits
+from falak_ml.tables import _serving
 from falak_ml.tables import _table_leaks
-from falak_ml.tables import table_models
 
+# Files saved by earlier versions name it here.
+Part = _serving.Part
 # Rows that show how long a model takes.
 _REHEARSAL = 2000
-
-
-@dataclasses.dataclass(frozen=True, eq=False)
-class Part:
-    """An encoder and the models trained on the rows it has seen."""
-
-    encoder: _encoding.Encoder
-    models: dict[str, base.BaseEstimator]
-
-    def keep(self, names: abc.Collection[str]) -> "Part":
-        """Drops the models that aren't named."""
-        kept = {n: model for n, model in self.models.items() if n in names}
-        return Part(self.encoder, kept)
-
-    def predict(
-        self,
-        frame: pd.DataFrame,
-        answers: _answers.Answers,
-        names: abc.Iterable[str],
-    ) -> dict[str, np.ndarray]:
-        """Returns the predictions of the named models that it holds."""
-        inputs = self.encoder.transform(frame)
-        return {
-            name: answers.predict(self.models[name], inputs)
-            for name in names
-            if name in self.models
-        }
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -67,16 +42,18 @@ class Results:
             the first ones.
         seconds: Training and prediction time by model.
         failures: Reason for each model that could not be trained.
+        encoding: Seconds to encode the rows of a fold.
     """
 
     rows: np.ndarray
     folds: np.ndarray
     predictions: dict[str, np.ndarray]
-    parts: list[Part]
+    parts: list[_serving.Part]
     seconds: dict[str, float]
     failures: dict[str, str]
+    encoding: float = 0.0
 
-    def latest(self, actual: np.ndarray) -> dict[int, Part]:
+    def latest(self, actual: np.ndarray) -> dict[int, _serving.Part]:
         """Returns the models tested on the last block of rows in time.
 
         Earlier blocks are added while all answers are the same, since some
@@ -99,14 +76,18 @@ class Results:
 
 def _fit(model, inputs: pd.DataFrame, targets, weights=None):
     """Fits a model, whose last step gets the weights of the rows."""
-    if weights is None:
-        return model.fit(inputs, targets)
-    steps = getattr(model, "steps", None)
-    last = steps[-1][1] if steps else model
-    if not validation.has_fit_parameter(last, "sample_weight"):
-        raise ValueError(f"{type(last).__name__} takes no row weights")
-    prefix = f"{steps[-1][0]}__" if steps else ""
-    return model.fit(inputs, targets, **{f"{prefix}sample_weight": weights})
+    given = {}
+    if weights is not None:
+        steps = getattr(model, "steps", None)
+        last = steps[-1][1] if steps else model
+        if not validation.has_fit_parameter(last, "sample_weight"):
+            raise ValueError(f"{type(last).__name__} takes no row weights")
+        prefix = f"{steps[-1][0]}__" if steps else ""
+        given = {f"{prefix}sample_weight": weights}
+    with warnings.catch_warnings():
+        # Small folds use one quantile per row, which is fine.
+        warnings.filterwarnings("ignore", message="n_quantiles")
+        return model.fit(inputs, targets, **given)
 
 
 def _train(model, answers, fold: _folds.Fold, seconds: float):
@@ -123,10 +104,7 @@ def _train(model, answers, fold: _folds.Fold, seconds: float):
             fold.weights,
         )
         return fitted, None
-    with warnings.catch_warnings():
-        # Small folds use one quantile per row, which is fine.
-        warnings.filterwarnings("ignore", message="n_quantiles")
-        _fit(fitted, fold.inputs, fold.targets, fold.weights)
+    _fit(fitted, fold.inputs, fold.targets, fold.weights)
     return fitted, _answers.known(answers.predict(fitted, fold.held))
 
 
@@ -181,19 +159,11 @@ def _train_folds(model, answers, folds, jobs, seconds: float):
 
 def _score(model, answers, folds, jobs, seconds: float):
     """Returns the trained models and what they predict for each fold."""
-    if isinstance(model, table_models.InContext):
+    if _last_fits.reads(model):
         if folds[-1].weights is not None:
             raise ValueError("pretrained models take no row weights")
         return _examples.read_folds(model, answers, folds, seconds)
     return _train_folds(model, answers, folds, jobs, seconds)
-
-
-def _one_fit(fitted: list, jobs, seconds: float) -> float:
-    """Estimates how long it takes to train a model once more."""
-    width = 1
-    if not isinstance(fitted[-1], table_models.InContext):
-        width = min(joblib.effective_n_jobs(jobs), len(fitted))
-    return seconds * width / len(fitted)
 
 
 def agree_on_trees(answers, fitted: list, folds: list[_folds.Fold]):
@@ -220,7 +190,15 @@ def _collect(folds, predictions, parts, seconds, failures) -> Results:
     gaps = [np.isnan(found[:, 0]) for found in predictions.values()]
     seen = ~np.any(gaps, axis=0) if gaps else np.full(len(rows), True)
     kept = {name: found[seen] for name, found in predictions.items()}
-    return Results(rows[seen], numbers[seen], kept, parts, seconds, failures)
+    return Results(
+        rows[seen],
+        numbers[seen],
+        kept,
+        parts,
+        seconds,
+        failures,
+        folds[-1].seconds,
+    )
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -292,12 +270,7 @@ class Table:
         self, lineup: abc.Mapping, fold: _folds.Fold, budget: _budget.Budget
     ) -> None:
         """Sets time aside to encode the whole table for the last step."""
-        pretrained = [
-            model
-            for model in lineup.values()
-            if isinstance(model, table_models.InContext)
-        ]
-        if self.ordered or pretrained:
+        if self.ordered or any(map(_last_fits.reads, lineup.values())):
             budget.hold(fold.seconds)
 
     def compare(
@@ -308,7 +281,7 @@ class Table:
         budget: _budget.Budget,
     ) -> Results:
         """Trains each model once per fold, skipping models that fail."""
-        parts = [Part(fold.encoder, {}) for fold in folds]
+        parts = [_serving.Part(fold.encoder, {}) for fold in folds]
         predictions: dict[str, np.ndarray] = {}
         seconds: dict[str, float] = {}
         failures: dict[str, str] = {}
@@ -331,45 +304,72 @@ class Table:
             predictions[name] = np.concatenate(found)
             seconds[name] = time.perf_counter() - began
             if self._needs_every_row(fitted[-1]):
-                budget.hold(_one_fit(fitted, jobs, seconds[name]))
+                # Pretrained models read one fold after the other.
+                width = 1 if _last_fits.reads(model) else jobs
+                budget.hold(_last_fits.once(len(fitted), width, seconds[name]))
         return _collect(folds, predictions, parts, seconds, failures)
 
     def _needs_every_row(self, model: base.BaseEstimator) -> bool:
         """Returns whether to train a model again before it is used."""
-        whole = isinstance(model, table_models.InContext) and model.complete_
-        return self.ordered or whole
+        return self.ordered or (_last_fits.reads(model) and model.complete_)
 
-    def refit(self, lineup: abc.Mapping[str, base.BaseEstimator]) -> Part:
-        """Trains the chosen models on every row."""
+    def refit(
+        self,
+        lineup: abc.Mapping[str, base.BaseEstimator],
+        jobs: int | None = 1,
+    ) -> _serving.Part:
+        """Trains the chosen models on every row.
+
+        Args:
+            lineup: Fitted models by name.
+            jobs: Models to train at once.
+        """
         encoder, inputs = self._learn(np.arange(len(self.frame)))
-        models = {}
+        fresh, waiting = {}, []
         for name, fitted in lineup.items():
-            model = base.clone(fitted)
+            fresh[name] = base.clone(fitted)
             if isinstance(fitted, _boosters.Booster):
-                model.trees = fitted.trees_
-            if isinstance(fitted, table_models.InContext):
+                fresh[name].trees = fitted.trees_
+            if _last_fits.reads(fitted):
                 fitted.forget()
-            models[name] = _fit(model, inputs, self.target, self.weights)
-        return Part(encoder, models)
+                fresh[name].fit(inputs, self.target)
+            else:
+                waiting.append(name)
+        width = min(joblib.effective_n_jobs(jobs), max(len(waiting), 1))
+        trained = joblib.Parallel(width)(
+            joblib.delayed(_fit)(fresh[name], inputs, self.target, self.weights)
+            for name in waiting
+        )
+        return _serving.Part(encoder, fresh | dict(zip(waiting, trained)))
 
-    def serve(self, parts: list[Part]) -> list[Part]:
+    def serve(
+        self,
+        parts: list[_serving.Part],
+        jobs: int | None = 1,
+        spare: abc.Collection[str] = (),
+    ) -> list[_serving.Part]:
         """Prepares the models that predict new rows.
 
-        Averaging the models of all folds helps, unless rows are ordered in
-        time. Most of those models saw only early rows, so new ones train on
-        all of them. A pretrained model is used once, as averaging it helps
-        little. It reads every row, unless it had no time for a whole fold.
+        One model that learned from every row is as good as the average of the
+        models of all folds. If rows are ordered in time it is better, as most
+        of those saw only early rows. A pretrained model reads every row,
+        unless it had no time for a whole fold.
+
+        Args:
+            parts: Models of each fold.
+            jobs: Models to train at once.
+            spare: Models that there is time to train on every row.
         """
         last = parts[-1]
         single = {
             name
             for name, model in last.models.items()
-            if isinstance(model, table_models.InContext)
+            if _last_fits.reads(model)
         }
         again = {
             name: model
             for name, model in last.models.items()
-            if self._needs_every_row(model)
+            if name in spare or self._needs_every_row(model)
         }
         served = [
             part.keep(part.models.keys() - again.keys() - single)
@@ -377,20 +377,5 @@ class Table:
         ]
         served.append(last.keep(last.models.keys() - again.keys()))
         if again:
-            served.append(self.refit(again))
+            served.append(self.refit(again, jobs))
         return [part for part in served if part.models]
-
-
-def average(
-    parts: list[Part],
-    frame: pd.DataFrame,
-    answers: _answers.Answers,
-    weights: abc.Mapping[str, float],
-) -> np.ndarray:
-    """Averages each model over the parts that hold it, then mixes them."""
-    found: dict[str, list] = {name: [] for name in weights}
-    for part in parts:
-        for name, values in part.predict(frame, answers, weights).items():
-            found[name].append(values)
-    means = {name: np.mean(values, axis=0) for name, values in found.items()}
-    return _blend.mix(means, weights)

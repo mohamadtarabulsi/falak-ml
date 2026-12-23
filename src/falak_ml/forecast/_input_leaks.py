@@ -10,8 +10,8 @@ import pandas as pd
 
 from falak_ml.forecast import _callers
 from falak_ml.forecast import _leak_formulas
-from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import encoders
+from falak_ml.forecast.calendar_lags import season as cycle
 
 COLUMNS = [
     "input",
@@ -310,7 +310,7 @@ def scan(
     functions = date_functions(models)
     if not (config.known or config.past or functions):
         return pd.DataFrame(columns=COLUMNS)
-    season = presets.season(config.freq)
+    season = cycle(config.freq)
     panel = _Panel(history, {season, 7 * season} if season > 1 else ())
     found = [
         _worst(panel, *values, config.horizon)

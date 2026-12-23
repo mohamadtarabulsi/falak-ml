@@ -298,6 +298,16 @@
   Decide it with `repeat=True` or `repeat=False`.
 - The guides install from PyPI, and say [where to get the files they
   read](docs/install.md#files-that-the-guides-read).
+- `fit_polars`, `polars_cv` and the other Polars functions train faster with less
+  memory. On 1,000 series of 1,000 days, 14 direct ridge models take 1.5 s and
+  200 MiB instead of 3.3 s and 536 MiB. The forecasts are the same.
+- `tune_distributed_frame` and `distributed_model` start each LightGBM training
+  on Dask 0.2 s sooner. A search of four settings on two workers takes 4.4 s
+  instead of 6.0 s.
+- `TablePredictor` predicts three to five times faster with `fast` and
+  `balanced`, at about the same error. One model per kind learns from every row
+  instead of averaging five folds where time is left, trees use every processor,
+  and dates and names are read faster. A tenth of `time_limit` is kept for that.
 
 ## 0.7.0
 

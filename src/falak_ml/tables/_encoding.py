@@ -60,6 +60,20 @@ def _finite(values: pd.Series) -> np.ndarray:
     return np.where(np.isfinite(numbers), numbers, np.nan)
 
 
+def _distinct(values: pd.Series) -> tuple[np.ndarray, pd.Series]:
+    """Returns the place of each cell among the different ones, and these.
+
+    Reading each different name once is much faster. Python takes 1, 1.0 and
+    True for the same cell, though they are written differently, so columns
+    with such a mix keep every cell.
+    """
+    kind = pd.api.types.infer_dtype(values, skipna=True)
+    if kind not in ("string", "integer", "floating", "boolean"):
+        return np.arange(len(values)), values.reset_index(drop=True)
+    places, different = pd.factorize(values, use_na_sentinel=False)
+    return places, pd.Series(different)
+
+
 def _looks(name: str, values: pd.Series) -> dict[str, np.ndarray]:
     """Returns the size and the colors of photos."""
     looks = _media_cells.stacked(values, "looks")
@@ -230,11 +244,12 @@ class Encoder:
 
     def _names(self, name: str, values: pd.Series) -> dict:
         """Returns a category and, if there are many, how it is spelled."""
-        filled = _columns.plain_text(values)
-        found = {str(name): self._category(name, filled)}
+        rows, different = _distinct(values)
+        filled = _columns.plain_text(different)
+        found = {str(name): self._category(name, filled).take(rows)}
         if name in self._spellings:
             places = _patterns.place(self._spellings[name], filled.fillna(""))
-            for index, column in enumerate(places.T, start=1):
+            for index, column in enumerate(places[rows].T, start=1):
                 found[_spelling(name, index)] = column
         return found
 

@@ -18,8 +18,8 @@ from falak_ml.forecast import _chronos_source
 _SIZES = ("small", "medium", "large")
 # TabICL can't remember examples of more classes. Kumo gets very slow.
 _MANY_CLASSES = 10
-# Rows to predict at once, which bounds memory.
-_BATCH = 2000
+# Rows to predict at once. More don't fit the caches of a processor.
+_BATCH = 1000
 
 
 def _import(module: str) -> Any:

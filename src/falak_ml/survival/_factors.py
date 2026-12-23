@@ -11,7 +11,7 @@ import pandas as pd
 from falak_ml.survival import _reading
 from falak_ml.survival import _scores
 from falak_ml.tables import _columns
-from falak_ml.tables import _training
+from falak_ml.tables import _serving
 
 _ROWS = 1000
 _SHUFFLES = 3
@@ -32,7 +32,7 @@ class Judges:
 
     frame: pd.DataFrame
     rows: np.ndarray
-    pairs: list[tuple[_training.Part, np.ndarray]]
+    pairs: list[tuple[_serving.Part, np.ndarray]]
     weights: abc.Mapping[str, float]
 
     @classmethod
@@ -79,7 +79,7 @@ class Judges:
                     for changed, values in changes
                 ]
                 table[name] = pd.concat(pieces, ignore_index=True)
-            found = _training.average([part], table, outcome, self.weights)
+            found = _serving.average([part], table, outcome, self.weights)
             result[:, rows] = found.reshape(len(changes), len(rows), -1)
         return result
 

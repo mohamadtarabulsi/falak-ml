@@ -163,6 +163,7 @@ def fit_polars(
         known_by_horizon=known_by_horizon,
         sample_weight=sample_weight,
         fit_kwargs=fit_kwargs,
+        reuse=False,
     )
     return _polars_starts.deploy(
         design, short, retain=fitted, keep_last_n=keep_last_n

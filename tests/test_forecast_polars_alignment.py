@@ -26,7 +26,7 @@ def _panel():
     ).cast({"ds": pl.Int64})
 
 
-def test_order_and_feature_slots_match_full_sort():
+def test_order_matches_full_sort():
     """Cover interleaving, contiguous runs, ties, and unsorted dates."""
     data = _panel()
     sorted_data = data.sort("unique_id", "ds")
@@ -40,19 +40,45 @@ def test_order_and_feature_slots_match_full_sort():
     ]:
         actual = polars_alignment.ordered(frame)
         testing.assert_frame_equal(actual, sorted_data)
-        history = frame.with_columns(step=pl.col("ds"))
-        instant = pl.lit(20, pl.Int64)
-        slot = (
-            history.select("unique_id")
-            .unique()
-            .with_columns(ds=instant, step=instant)
-        )
-        expected = pl.concat([history, slot], how="diagonal").sort(
-            "unique_id", "step"
-        )
-        testing.assert_frame_equal(
-            polars_alignment.with_slot(history, 20, instant), expected
-        )
+
+
+def test_feature_slots_follow_each_numbered_series():
+    """One empty row ends each series, whose number stands for its ID."""
+    frame = _panel().sort("unique_id", "ds").rename({"ds": "step"})
+    ids = frame["unique_id"].unique().sort()
+    slots = pl.DataFrame({"unique_id": ids}).with_columns(
+        step=pl.lit(20, pl.Int64), y=pl.lit(None, pl.Int64)
+    )
+    expected = pl.concat([frame, slots]).sort("unique_id", "step")
+    actual = polars_alignment.with_slot(frame, 20)
+    assert actual["unique_id"].dtype == pl.UInt32
+    named = actual.with_columns(ids.gather(actual["unique_id"]))
+    testing.assert_frame_equal(named, expected, check_column_order=False)
+    testing.assert_series_equal(polars_alignment.series_names(frame), ids)
+
+
+def test_text_ids_return_by_series_number():
+    """A series that starts later must not lend its ID to another one."""
+    rows = pl.DataFrame({"unique_id": [0, 1, 1], "step": [5, 4, 5]})
+    rows = rows.cast({"unique_id": pl.UInt32}).with_columns(lag1=2.0)
+    ids = pl.Series("unique_id", ["late", "long"])
+    table = polars_alignment.FeatureTable(rows, ids)
+    assert table.at(4).rows() == [("long", 2.0)]
+    assert table.at(5)["unique_id"].to_list() == ["late", "long"]
+
+
+def _training(rows, frame, selected, origin, lead, max_history, required=()):
+    """Join numbered features to targets, as a fit does for each lead."""
+    ids = polars_alignment.series_names(frame)
+    numbers = ids.search_sorted(rows["unique_id"]).cast(pl.UInt32)
+    table = rows.with_columns(numbers.alias("unique_id"))
+    features = polars_alignment.FeatureTable(table, ids)
+    pairs = polars_alignment.pairs(
+        features, frame, origin, max_history, required
+    )
+    return polars_alignment.training(
+        table.clone(), frame, selected, pairs.lead(lead)
+    )
 
 
 @pytest.mark.parametrize("lead", [1, 2, 6])
@@ -66,7 +92,7 @@ def test_training_matches_keyed_join(lead, max_history):
     )
     origin = 18
     start = 0 if max_history is None else origin - max_history
-    features = frame.select("unique_id", "ds", "step")
+    features = frame.select("unique_id", "step", feature="ds")
     expected = (
         features.filter(pl.col("step") >= start)
         .join(
@@ -77,16 +103,11 @@ def test_training_matches_keyed_join(lead, max_history):
         .filter(pl.col("release") <= origin)
         .sort("unique_id", "step")
     )
-    actual = polars_alignment.training(
-        features, frame, ["y", "release"], origin, lead, max_history
-    )
-    testing.assert_frame_equal(actual, expected)
-    for column in ("unique_id", "step"):
-        invalid = features.with_columns(pl.col(column).reverse())
-        with pytest.raises(ValueError, match="misaligned"):
-            polars_alignment.training(
-                invalid, frame, ["y", "release"], origin, lead, max_history
-            )
+    args = (frame, ["y", "release"], origin, lead, max_history)
+    testing.assert_frame_equal(_training(features, *args), expected)
+    invalid = features.with_columns(pl.col("step").reverse())
+    with pytest.raises(ValueError, match="misaligned"):
+        _training(invalid, *args)
 
 
 @pytest.mark.parametrize("lead", [1, 3])
@@ -105,9 +126,9 @@ def test_training_leaves_out_rows_with_missing_features(lead):
         other=pl.when(pl.col("y") % 5 > 0).then(value),
     )
     args = (features, frame, ["y", "release"], 18, lead, None)
-    actual = polars_alignment.training(*args, ("used", "later"))
-    expected = polars_alignment.training(*args).drop_nulls("used")
-    assert actual.height < polars_alignment.training(*args).height
+    actual = _training(*args, ("used", "later"))
+    expected = _training(*args).drop_nulls("used")
+    assert actual.height < _training(*args).height
     assert actual["other"].null_count()
     testing.assert_frame_equal(actual, expected)
 

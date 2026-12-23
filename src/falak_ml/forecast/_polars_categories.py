@@ -58,7 +58,7 @@ def split(
     )
     # pylint: disable=protected-access
     columns = [
-        polars_input.identifiers(raw),
+        polars_input.identifiers(raw)[0],
         polars_input._times(raw["ds"], freq),
         *(_polars_labels.read(raw, key) for key in names),
     ]
@@ -257,7 +257,7 @@ class Folds:
             raise ValueError(f"Missing categorical columns {sorted(missing)}")
         # Sort by parsed timestamps, including offsets in CSV input.
         parsed = self._raw.with_columns(
-            polars_input.identifiers(self._raw),
+            polars_input.identifiers(self._raw)[0],
             polars_input._times(
                 self._raw["ds"], freq
             ),  # pylint: disable=protected-access

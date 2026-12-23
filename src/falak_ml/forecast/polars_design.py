@@ -7,15 +7,15 @@ from collections import abc
 import dataclasses
 from typing import Any, TYPE_CHECKING
 
-import numpy as np
-
 from falak_ml.forecast import (
     _forest_steps,
     _horizon_features,
+    _polars_batches,
     _polars_starts,
-    polars_alignment,
     _pooled,
     _validation,
+    polars_alignment,
+    _polars_complete,
     columnar_spec,
     lag_transforms as lt,
     polars_diagnostics,
@@ -40,7 +40,7 @@ class Design:
     """Release-checked origin features shared across fits and horizons."""
 
     panel: polars_input.Panel
-    features: pl.DataFrame | None
+    features: polars_alignment.FeatureTable | None
     names: tuple[str, ...]
     plan: polars_state.Plan
     models: polars_options.Models
@@ -56,7 +56,7 @@ class Design:
         targets = self.plan.targets
         if self.automatic is None and targets.global_transformer is None:
             return self
-        history = _history(self.plan, self.panel, origin)
+        history = polars_retained.history(self.plan, self.panel, origin)
         if self.automatic is not None:
             lags = targets.select(history, origin, self.automatic)
             targets = dataclasses.replace(targets, differences=lags)
@@ -64,55 +64,6 @@ class Design:
             targets = targets.fit_global(history, origin)
         plan = dataclasses.replace(self.plan, targets=targets)
         return dataclasses.replace(self, plan=plan, automatic=None)
-
-    def _training(self, origin: int, lead: int) -> pl.DataFrame:
-        """Align historical inputs with the lead's released target rows."""
-        engine = _library("polars")
-        known = self.plan.fields.known
-        selected = ["y", "release", *known, *(["known_at"] if known else [])]
-        if self.sample_weight is not None:
-            selected.append(self.sample_weight)
-        rows = polars_alignment.training(
-            self.features,
-            self.panel.frame,
-            selected,
-            origin,
-            lead,
-            self.plan.max_history,
-            self.names,
-        )
-        if known:
-            rows = self.plan.mask(rows, lead=lead)
-            if dict(self.plan.known_by_horizon).get(lead, known):
-                rows = polars_alignment.planned(rows, known, lead)
-        if self.plan.lags.partitions and rows.height:
-            history = _history(self.plan, self.panel, origin)
-            rows = self.plan.lags.match(history, rows).drop_nulls(self.names)
-        if rows.is_empty():
-            raise ValueError(f"No released training examples at lead {lead}")
-        if self.calendar is not None:
-            rows = rows.hstack(self.calendar[rows["step"] + (lead - 1)])
-        if self.sample_weight is not None:
-            rows = rows.with_columns(
-                polars_input.training_weights(rows[self.sample_weight], lead)
-            )
-        if self.plan.strategy == "stacked":
-            rows = rows.with_columns(horizon=engine.lit(lead, engine.Int64))
-        return rows
-
-    def batches(self, origin: int) -> abc.Iterator[tuple[int, pl.DataFrame]]:
-        """Generate direct, pooled multi-lead or one-step training sets."""
-        if self.plan.strategy == "stacked":
-            engine = _library("polars")
-            rows = [
-                self._training(origin, lead)
-                for lead in self.plan.training_leads
-            ]
-            yield 1, engine.concat(rows)
-            return
-        recursive = self.plan.strategy == "recursive"
-        for lead in (1,) if recursive else self.plan.training_leads:
-            yield lead, self._training(origin, lead)
 
     def started(
         self, origin: int, previous: PolarsFitted | None = None
@@ -125,13 +76,12 @@ class Design:
             plan, stats = previous._plan, previous.frozen_scale
         features = self.features
         if features is None:
-            history = _history(plan, self.panel, origin)
+            history = polars_retained.history(plan, self.panel, origin)
             if plan.targets.active:
                 history = _polars_starts.enough(plan.targets, history, stats)
                 history = plan.transform(history, origin, stats)[0]
             columns = [*plan.history, "step", "release"]
-            instant = self.panel.instant(origin)
-            features = plan.features(history.select(columns), origin, instant)
+            features = plan.features(history.select(columns), origin)
         return _polars_starts.ready(self, origin, features)
 
     def at(
@@ -155,25 +105,33 @@ class Design:
         )
         return dataclasses.replace(previous, _state=current)
 
-    def inputs(
-        self, origin: int
-    ) -> tuple[polars_state.State, abc.Iterator[tuple[int, pl.DataFrame]]]:
-        """Prepare prediction state and released training rows as of origin."""
+    def inputs(self, origin: int, *, arrays: bool = False) -> tuple[
+        polars_state.State,
+        abc.Iterator[tuple[int, pl.DataFrame | _pooled.Batch]],
+    ]:
+        """Prepare prediction state and released training rows as of origin.
+
+        With arrays, rows that need no table arrive ready for an estimator.
+        """
         design, transformed = self, None
         if self.plan.targets.active:
-            history = _history(self.plan, self.panel, origin)
+            history = polars_retained.history(self.plan, self.panel, origin)
             transformed = self.plan.transform(history, origin)
             panel = dataclasses.replace(self.panel, frame=transformed[0])
             design = dataclasses.replace(self, panel=panel)
-        if self.features is None:
+        features = self.features
+        if features is None:
             features = _features(self.plan, design.panel, origin)
-            design = dataclasses.replace(design, features=features)
         # Rolling sums must start where they will after saving and opening.
-        issued = design.features if self.plan.width is None else None
+        # Those of complete rows read only the values of their own window.
+        complete = isinstance(features, _polars_complete.Complete)
+        issued = features if complete or self.plan.width is None else None
         state = polars_state.state(
             self.plan, self.panel, origin, issued, transformed
         )
-        return state, design.batches(origin)
+        return state, _polars_batches.batches(
+            design, origin, features, arrays=arrays
+        )
 
     @property
     def feature_names(self) -> tuple[str, ...]:
@@ -199,13 +157,16 @@ class Design:
         if partial:
             design = design.started(origin)
         return design.train(
-            *design.inputs(origin), retain=retain, keep_last_n=keep_last_n
+            # In-sample estimates read the tables again.
+            *design.inputs(origin, arrays=not retain),
+            retain=retain,
+            keep_last_n=keep_last_n,
         )
 
     def train(
         self,
         state: polars_state.State,
-        batches: abc.Iterable[tuple[int, pl.DataFrame]],
+        batches: abc.Iterable[tuple[int, pl.DataFrame | _pooled.Batch]],
         *,
         retain: bool,
         keep_last_n: int | None = None,
@@ -219,7 +180,11 @@ class Design:
         origin, names = state.origin, self.feature_names
         fitted = {name: {} for name in self.models}
         for lead, train in polars_diagnostics.watch(batches, state, self.panel):
-            batch = _batch(train, names, self.sample_weight)
+            batch = train
+            if not isinstance(train, _pooled.Batch):
+                batch = _polars_batches.from_table(
+                    train, names, self.sample_weight
+                )
             batch = dataclasses.replace(
                 batch, same_units=self.plan.lags.same_units
             )
@@ -243,11 +208,13 @@ class Design:
                             stacked=self.plan.strategy == "stacked",
                         )
                     )
+            # The next lead needs the memory of these arrays.
+            batch = None
         values = None
         if retain:
             values = polars_diagnostics.restore(
                 diagnostics,
-                _history(self.plan, self.panel, origin),
+                polars_retained.history(self.plan, self.panel, origin),
                 self.plan,
                 state.inverse,
             )
@@ -262,41 +229,27 @@ class Design:
         )
 
 
-def _batch(
-    rows: pl.DataFrame, names: abc.Sequence[str], weight: str | None
-) -> _pooled.Batch:
-    """Copy the training rows to arrays that an estimator may change."""
-    weights = None
-    if weight is not None:
-        if not np.isfinite(rows[weight].sum()):
-            raise ValueError("Total sample_weight exceeds numeric range")
-        weights = rows[weight].to_numpy(writable=True)
-    features = rows.select(names).to_numpy(order="c", writable=True)
-    targets = rows["y"].to_numpy(writable=True)
-    return _pooled.Batch(features, targets, [], weights)
-
-
-def _history(
-    plan: polars_state.Plan, panel: polars_input.Panel, origin: int
-) -> pl.DataFrame:
-    """Trim all series before lag computation and preserve absolute steps."""
-    engine = _library("polars")
-    start = 0 if plan.max_history is None else max(0, origin - plan.max_history)
-    frame = panel.frame
-    if not start and origin == panel.count and not frame["y"].null_count():
-        return frame
-    step = engine.col("step")
-    return frame.filter((step >= start) & (step < origin))
-
-
 def _features(
     plan: polars_state.Plan, panel: polars_input.Panel, origin: int
-) -> pl.DataFrame:
-    """Build features on the retained target history."""
-    history = _history(plan, panel, origin).select(
-        *plan.history, "step", "release"
-    )
-    return plan.features(history, origin, panel.instant(origin))
+) -> polars_alignment.FeatureTable | _polars_complete.Complete:
+    """Build features for a single origin on the retained target history."""
+    history = polars_retained.history(plan, panel, origin)
+    if history is panel.frame:
+        complete = _polars_complete.build(plan, history, origin)
+        if complete is not None:
+            return complete
+    return plan.features(history, origin)
+
+
+def _shared(
+    plan: polars_state.Plan, panel: polars_input.Panel
+) -> polars_alignment.FeatureTable | None:
+    """Build features for all origins unless they depend on the origin."""
+    limit = plan.max_history
+    if plan.targets.active or (limit is not None and limit < panel.count):
+        return None
+    history = polars_retained.history(plan, panel, panel.count)
+    return plan.features(history, panel.count)
 
 
 def prepare(
@@ -337,8 +290,13 @@ def prepare(
     sample_weight: str | None = None,
     validation_gap: int | None = None,
     fit_kwargs: polars_options.FitOptions | None = None,
+    reuse: bool = True,
 ) -> Design:
-    """Share publication-checked features unless their start date rolls."""
+    """Share publication-checked features unless their start date rolls.
+
+    Set reuse to False for a single origin. The features are then computed
+    with the training rows and freed with them.
+    """
     if max_history is not None:
         max_history = _validation.positive(max_history, "max_history")
     leads = _leads(horizon)
@@ -415,12 +373,8 @@ def prepare(
         1 if validation_gap is not None else plan.horizon,
     )
     features = None
-    if (
-        automatic is None
-        and not targets.active
-        and (max_history is None or max_history >= panel.count)
-    ):
-        features = _features(plan, panel, panel.count)
+    if reuse and automatic is None:
+        features = _shared(plan, panel)
     return Design(
         panel,
         features,

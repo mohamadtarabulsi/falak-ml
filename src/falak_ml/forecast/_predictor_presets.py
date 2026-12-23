@@ -19,7 +19,7 @@ from falak_ml.forecast import _ragged
 from falak_ml.forecast import _target_change
 from falak_ml.forecast import _validation
 from falak_ml.forecast import catalog
-from falak_ml.forecast.calendar_lags import calendar_lags, seasonal_period
+from falak_ml.forecast.calendar_lags import calendar_lags, season
 
 Refit = bool | int | Literal["auto", "preset"]
 
@@ -80,15 +80,6 @@ def cadence(choice, preset, windows, cutoffs):
         total_windows = _origins.distinct(windows, cutoffs)
         return int(round(total_windows**0.5))
     return choice
-
-
-def season(freq):
-    """Returns the steps in one cycle, or 1 for frequencies without one."""
-    try:
-        return seasonal_period(freq)
-    except ValueError:
-        # The panel supports more offset types than the period dictionary.
-        return 1
 
 
 def local_rows(period: int) -> int:

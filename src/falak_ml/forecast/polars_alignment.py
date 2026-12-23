@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections import abc
+import dataclasses
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -17,28 +18,49 @@ if TYPE_CHECKING:
 _KEYS = ["unique_id", "ds"]
 
 
-def ordered(frame: pl.DataFrame) -> pl.DataFrame:
-    """Order contiguous blocks by the normalized string ID when possible."""
+def _flagged(frame: pl.DataFrame) -> pl.DataFrame:
+    """Tell Polars that the IDs are sorted, so nothing checks them again."""
+    return frame.with_columns(frame["unique_id"].set_sorted())
+
+
+def run_starts(ids: pl.Series) -> pl.Series:
+    """Mark each row whose ID differs from the one above."""
+    # An expression reads text twice as fast as two series.
+    key = _library("polars").col("unique_id")
+    changed = key.ne_missing(key.shift(1))
+    return ids.to_frame("unique_id").select(changed).to_series()
+
+
+def ordered(
+    frame: pl.DataFrame, starts: pl.Series | None = None
+) -> pl.DataFrame:
+    """Order contiguous blocks by the normalized string ID when possible.
+
+    Args:
+        frame: Rows with an ID and a date.
+        starts: The result of run_starts, if known.
+    """
     ids = frame["unique_id"]
     dates = frame["ds"]
-    starts = (ids != ids.shift(1)).fill_null(True)
+    if starts is None:
+        starts = run_starts(ids)
     if (~starts & (dates < dates.shift(1))).any():
-        return frame.sort("unique_id", "ds")
-    if ids.is_sorted():
-        return frame
-    # A panel in ascending integer order need not be in ascending string
-    # order. Sort its runs by ID, falling back for interleaved series.
+        return _flagged(frame.sort("unique_id", "ds"))
     positions = starts.arg_true()
     keys = ids.gather(positions)
+    if keys.is_sorted():
+        return _flagged(frame)
+    # A panel in ascending integer order need not be in ascending string
+    # order. Sort its runs by ID, falling back for interleaved series.
     if keys.n_unique() != len(keys):
-        return frame.sort("unique_id", "ds")
+        return _flagged(frame.sort("unique_id", "ds"))
     order = keys.arg_sort().to_numpy()
     source = positions.to_numpy().astype(np.int64)
     lengths = np.diff(source, append=frame.height)[order]
     destination = lengths.cumsum() - lengths
     offsets = np.repeat(source[order] - destination, lengths)
     offsets += np.arange(frame.height)
-    return frame[offsets]
+    return _flagged(frame[offsets])
 
 
 def common_end(
@@ -64,90 +86,176 @@ def common_end(
     return last + 1
 
 
-def with_slot(
-    history: pl.DataFrame, origin: int, instant: pl.Expr
-) -> pl.DataFrame:
-    """Insert one prediction slot per series without re-sorting the panel."""
+def first_rows(steps: np.ndarray) -> np.ndarray:
+    """Find the first row of each series, given consecutive steps per series.
+
+    All series share their last step, so the next one never starts later.
+    """
+    return np.append(0, np.flatnonzero(steps[1:] <= steps[:-1]) + 1)
+
+
+def series_names(frame: pl.DataFrame) -> pl.Series:
+    """List the ID of every series of a sorted panel once."""
+    return frame["unique_id"].gather(first_rows(frame["step"].to_numpy()))
+
+
+def with_slot(history: pl.DataFrame, origin: int) -> pl.DataFrame:
+    """Add one prediction slot per series and number the series.
+
+    The history is sorted by series and step. The numbers replace the text
+    IDs, which are slower to compare and copy.
+    """
     engine = _library("polars")
-    ids = history["unique_id"]
-    steps = history["step"]
-    if (
-        not ids.is_sorted()
-        or ((ids == ids.shift(1)) & (steps < steps.shift(1))).any()
-    ):
-        # Recursive inference appends feedback across IDs at each step.
-        history = history.sort("unique_id", "step")
-        ids = history["unique_id"]
-    ends = (ids != ids.shift(-1)).fill_null(True).arg_true().to_numpy()
-    slot = engine.DataFrame({"unique_id": ids.gather(ends)}).with_columns(
-        ds=instant, step=engine.lit(origin, engine.Int64)
-    )
-    combined = engine.concat([history, slot], how="diagonal")
-    is_slot = np.zeros(combined.height, dtype=bool)
-    is_slot[ends + np.arange(1, len(ends) + 1)] = True
-    order = np.empty(combined.height, dtype=ends.dtype)
-    order[~is_slot] = np.arange(history.height, dtype=ends.dtype)
-    order[is_slot] = np.arange(
-        history.height, combined.height, dtype=ends.dtype
-    )
-    return combined[order]
+    first = first_rows(history["step"].to_numpy())
+    count = len(first)
+    lengths = np.diff(first, append=history.height) + 1
+    series = np.repeat(np.arange(count, dtype=np.uint32), lengths)
+    slots = engine.DataFrame({"step": np.full(count, origin, dtype=np.int64)})
+    order = np.arange(len(series), dtype=np.uint32) - series
+    order[lengths.cumsum() - 1] = np.arange(history.height, len(series))
+    frame = history.drop("unique_id")
+    combined = engine.concat([frame, slots], how="diagonal")[order]
+    return combined.with_columns(unique_id=engine.Series(series).set_sorted())
 
 
-def _narrow(mask: pl.Series, keep: pl.Series) -> pl.Series:
-    """Keep only some of the rows that a mask selects."""
-    chosen = mask.to_numpy(writable=True)
-    chosen[chosen] = keep.to_numpy()
-    return _library("polars").Series(chosen)
+@dataclasses.dataclass(frozen=True)
+class FeatureTable:
+    """Issued features of every series and step in the order of the panel.
+
+    Attributes:
+        rows: The series number as unique_id, the step and one column per
+            feature.
+        ids: The text ID of each series number.
+    """
+
+    rows: pl.DataFrame
+    ids: pl.Series
+
+    def at(self, step: int) -> pl.DataFrame:
+        """Return the features of one step with the text IDs."""
+        rows = self.rows.drop("step")[(self.rows["step"] == step).arg_true()]
+        return rows.with_columns(self.ids.gather(rows["unique_id"]))
+
+    def without(self, names: abc.Collection[str]) -> FeatureTable:
+        """Leave out some series. The others keep their numbers."""
+        kept = (~self.ids.is_in(list(names))).to_numpy()
+        numbers = self.rows["unique_id"].to_numpy()
+        rows = self.rows.filter(kept[numbers])
+        return dataclasses.replace(self, rows=rows)
+
+    def issued(
+        self, origin: int, names: pl.Series, date: object = None
+    ) -> pl.DataFrame:
+        """Ensure every series has usable inputs at a prediction step.
+
+        Args:
+            origin: Step to forecast from.
+            names: ID of every series of the panel.
+            date: Date of the step for the message, if known.
+        """
+        rows = self.at(origin)
+        if rows.drop_nulls().height != len(names):
+            raise short(rows, names, date)
+        return rows
+
+
+@dataclasses.dataclass(frozen=True)
+class Pairs:
+    """Complete feature rows and the panel rows of the same step.
+
+    Attributes:
+        rows: Row numbers in the feature table, or None for all rows in order.
+        origins: Row numbers of the same series and steps in the panel.
+        steps: The step at which each row of features was issued.
+        ready: Whether the target of each panel row was released.
+        origin: First step without a target.
+    """
+
+    rows: np.ndarray | None
+    origins: np.ndarray
+    steps: np.ndarray
+    ready: np.ndarray
+    origin: int
+
+    def lead(self, lead: int) -> Pairs:
+        """Select the pairs whose target at this lead was released.
+
+        The origins become the rows of the targets.
+        """
+        # Steps are consecutive and all series share their last step, so
+        # the target of a later step before the origin is as many rows below.
+        delta = lead - 1
+        chosen = self.steps < self.origin - delta
+        if not self.ready.all():
+            targets = self.origins + delta
+            chosen &= self.ready.take(targets, mode="clip")
+        kept = np.flatnonzero(chosen)
+        if len(kept) == len(chosen):
+            return dataclasses.replace(self, origins=self.origins + delta)
+        rows = kept if self.rows is None else self.rows.take(kept)
+        targets = self.origins.take(kept)
+        targets += delta
+        steps = self.steps.take(kept)
+        return Pairs(rows, targets, steps, self.ready, self.origin)
+
+
+def pairs(
+    features: FeatureTable,
+    frame: pl.DataFrame,
+    origin: int,
+    max_history: int | None,
+    required: abc.Sequence[str] = (),
+) -> Pairs:
+    """Match the features issued before the origin to the rows of the panel.
+
+    Rows need a value for each required name that is in the feature table.
+    """
+    engine = _library("polars")
+    start = 0 if max_history is None else max(0, origin - max_history)
+    issued = (engine.col("step") >= start) & (engine.col("step") < origin)
+    table = features.rows
+    rows, origins = (
+        one.select(issued).to_series().arg_true().to_numpy()
+        for one in (table, frame)
+    )
+    steps = table["step"].to_numpy()[rows]
+    if not np.array_equal(steps, frame["step"].to_numpy()[origins]):
+        raise ValueError("Training features and targets are misaligned")
+    required = [name for name in required if name in table.columns]
+    if required:
+        known = engine.all_horizontal(engine.col(*required).is_not_null())
+        complete = table.select(known).to_series().to_numpy()[rows]
+        rows, origins, steps = (x[complete] for x in (rows, origins, steps))
+    ready = frame.select(
+        (engine.col("release") <= origin) & engine.col("y").is_not_null()
+    )
+    return Pairs(rows, origins, steps, ready.to_series().to_numpy(), origin)
 
 
 def training(
     features: pl.DataFrame,
     frame: pl.DataFrame,
-    selected: list[str],
-    origin: int,
-    lead: int,
-    max_history: int | None,
-    names: abc.Sequence[str] = (),
+    selected: abc.Sequence[str],
+    chosen: Pairs,
 ) -> pl.DataFrame:
-    """Pair issued rows to their targets and check the full key alignment.
+    """Join issued features to the released targets of one lead.
 
-    Rows need a released target and a value for each name in the features.
+    This empties the table of features column by column to save memory.
     """
     engine = _library("polars")
-    start = 0 if max_history is None else max(0, origin - max_history)
-    step = engine.col("step")
-    delta = lead - 1
-    origins = features.select(
-        (step >= start) & (step < origin - delta)
-    ).to_series()
-    due = (step >= start + delta) & (step < origin)
-    if delta:
-        # Drop each series' first delta targets. Steps are consecutive and
-        # all series share their last step, so a row that is delta steps
-        # older belongs to the same series.
-        due &= step - step.shift(delta) == delta
-    due = frame.select(due.fill_null(False)).to_series()
-    ready = frame.select(
-        (engine.col("release") <= origin) & engine.col("y").is_not_null()
+    targets = engine.Series(chosen.origins)
+    names = [name for name in features.columns if name != "unique_id"]
+    values = (features.drop_in_place(name) for name in names)
+    if chosen.rows is not None:
+        rows = engine.Series(chosen.rows)
+        values = (column.gather(rows) for column in values)
+    return engine.DataFrame(
+        [
+            frame["unique_id"].gather(targets),
+            *values,
+            *(frame[name].gather(targets) for name in selected),
+        ]
     )
-    keep = ready.to_series().filter(due)
-    if len(keep) == origins.sum():
-        required = [name for name in names if name in features.columns]
-        if required:
-            known = features.select(
-                engine.all_horizontal(engine.col(*required).is_not_null())
-            )
-            keep &= known.to_series().filter(origins)
-        # Copy the wide tables once, after all conditions are known.
-        rows = features.filter(_narrow(origins, keep))
-        target = frame.select("unique_id", "step", *selected).filter(
-            _narrow(due, keep)
-        )
-        if rows["unique_id"].equals(target["unique_id"]) and (
-            rows["step"] + delta
-        ).equals(target["step"]):
-            return rows.hstack(target.select(selected))
-    raise ValueError("Training features and targets are misaligned")
 
 
 def on_grid(values: pl.DataFrame, grid: pl.DataFrame) -> pl.DataFrame:
@@ -168,12 +276,9 @@ def on_grid(values: pl.DataFrame, grid: pl.DataFrame) -> pl.DataFrame:
     return rows
 
 
-def short(features: pl.DataFrame, origin: int, names: pl.Series) -> ValueError:
+def short(rows: pl.DataFrame, names: pl.Series, date: object) -> ValueError:
     """Name a series whose history can't fill the features of a forecast."""
     engine = _library("polars")
-    rows = features.filter(engine.col("step") == origin)
-    date = rows["ds"].max()
-    rows = rows.drop("ds")
     absent = names.filter(~names.is_in(rows["unique_id"].to_list()))
     late = rows.filter(engine.any_horizontal(engine.all().is_null()))
     if len(absent):

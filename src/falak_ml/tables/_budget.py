@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Divides a time limit among models."""
 
+from collections import abc
 import math
 import time
 
@@ -26,6 +27,21 @@ class Budget:
     def hold(self, seconds: float) -> None:
         """Sets time aside for a step after the last model."""
         self._end -= seconds
+
+    def fitting(self, needed: abc.Mapping[str, float], width: int) -> set[str]:
+        """Names the last fits that end in time, starting with the shortest.
+
+        Args:
+            needed: Seconds that each fit takes.
+            width: Fits that run at once.
+        """
+        left, spent, chosen = self.left(), 0.0, set()
+        for name, seconds in sorted(needed.items(), key=lambda item: item[1]):
+            spent += seconds
+            if max(seconds, spent / width) > left:
+                break
+            chosen.add(name)
+        return chosen
 
     def part(self, share: float) -> "Budget":
         """Starts a smaller budget for a step before the models."""

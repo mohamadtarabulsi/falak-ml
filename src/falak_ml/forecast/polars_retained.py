@@ -12,7 +12,7 @@ from falak_ml.forecast.data import _library
 if TYPE_CHECKING:
     import polars as pl
 
-    from falak_ml.forecast import polars_state
+    from falak_ml.forecast import polars_input, polars_state
 
 
 def validate(plan: polars_state.Plan, keep: int | None) -> int | None:
@@ -46,6 +46,18 @@ def width(plan: polars_state.Plan, keep: int | None) -> int | None:
     if plan.width is None:
         return keep
     return min(keep, plan.width)
+
+
+def history(
+    plan: polars_state.Plan, panel: polars_input.Panel, origin: int
+) -> pl.DataFrame:
+    """Trim all series before lag computation and preserve absolute steps."""
+    start = 0 if plan.max_history is None else max(0, origin - plan.max_history)
+    frame = panel.frame
+    if not start and origin == panel.count and not frame["y"].null_count():
+        return frame
+    step = _library("polars").col("step")
+    return frame.filter((step >= start) & (step < origin))
 
 
 def limit(

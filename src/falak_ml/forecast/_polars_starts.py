@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     import polars as pl
 
     from falak_ml.forecast import _polars_categories
+    from falak_ml.forecast import polars_alignment
     from falak_ml.forecast import polars_design
     from falak_ml.forecast import polars_fitted
     from falak_ml.forecast import polars_input
@@ -46,7 +47,9 @@ def enough(
 
 
 def ready(
-    design: polars_design.Design, origin: int, features: pl.DataFrame
+    design: polars_design.Design,
+    origin: int,
+    features: polars_alignment.FeatureTable,
 ) -> polars_design.Design:
     """Keeps the series with every input that a forecast at origin needs.
 
@@ -54,7 +57,7 @@ def ready(
     inputs is a mistake in the data or the options.
     """
     names = late(design.panel)
-    complete = features.filter(features["step"] == origin).drop_nulls()
+    complete = features.at(origin).drop_nulls()
     short = set(names).difference(complete["unique_id"].to_list())
     if not short:
         return design
@@ -67,7 +70,9 @@ def ready(
         return design
     held = design.features
     return dataclasses.replace(
-        design, panel=panel, features=None if held is None else kept(held)
+        design,
+        panel=panel,
+        features=None if held is None else held.without(short),
     )
 
 

@@ -20,11 +20,13 @@ from falak_ml.tables import _columns
 from falak_ml.tables import _encoding
 from falak_ml.tables import _folds
 from falak_ml.tables import _importance
+from falak_ml.tables import _last_fits
 from falak_ml.tables import _lineup
 from falak_ml.tables import _media_read
 from falak_ml.tables import _media_tables
 from falak_ml.tables import _new_rows
 from falak_ml.tables import _reports
+from falak_ml.tables import _serving
 from falak_ml.tables import _training
 from falak_ml.tables import media_settings
 
@@ -39,8 +41,8 @@ class _State:
 
     answers: _answers.Answers
     columns: tuple[_columns.Column, ...]
-    parts: list[_training.Part]
-    judges: dict[int, _training.Part]
+    parts: list[_serving.Part]
+    judges: dict[int, _serving.Part]
     weights: dict[str, float]
     board: pd.DataFrame
     clear: bool
@@ -223,8 +225,14 @@ class TablePredictor(_saved.Saved):
             table, encoded_folds, lineup, n_jobs, budget
         )
         table.plan_ahead(lineup, encoded_folds[-1], budget)
+        held = 0.0
+        if self._time is None:
+            held = _last_fits.reserve(lineup, budget)
         results = table.compare(lineup, encoded_folds, n_jobs, budget)
-        self._fit = self._settle(table, media, results, rows, keep)
+        budget.hold(-held)
+        self._fit = self._settle(
+            table, media, results, rows, keep, n_jobs, budget
+        )
         return self
 
     def _weights(self, frame: pd.DataFrame) -> np.ndarray | None:
@@ -242,7 +250,9 @@ class TablePredictor(_saved.Saved):
             raise ValueError(f"{name} is 0 in every row")
         return weights
 
-    def _settle(self, table, media, results, rows, keep) -> _State:
+    def _settle(
+        self, table, media, results, rows, keep, jobs, budget
+    ) -> _State:
         """Keeps the mix only if it beats every single model."""
         answers, actual = table.answers, table.target[results.rows]
         candidates = {
@@ -269,7 +279,12 @@ class TablePredictor(_saved.Saved):
             judges = results.latest(actual)
         kept = candidates if keep == "all" else weights
         judges = {fold: part.keep(kept) for fold, part in judges.items()}
-        parts = table.serve(list(judges.values()))
+        chosen, spare = list(judges.values()), set()
+        if self._time is None:
+            spare = _last_fits.spare(
+                chosen, results.seconds, results.encoding, jobs, budget
+            )
+        parts = table.serve(chosen, jobs, spare)
         held = _reports.held(answers, actual, scored[best], results)
         held["row"] = rows[held["row"]]
         return _State(
@@ -326,7 +341,7 @@ class TablePredictor(_saved.Saved):
         if missing:
             raise ValueError(f"Missing columns: {missing}")
         _new_rows.warn(state.columns, rows)
-        return _training.average(
+        return _serving.average(
             state.parts, self._seen(frame, data), state.answers, weights
         )
 
@@ -437,12 +452,7 @@ class TablePredictor(_saved.Saved):
         actual = state.answers.encode(frame[self._target])
         frame = self._seen(frame, data)
         names = state.weights if blend_only else self._kept()
-        found = {
-            name: _training.average(
-                state.parts, frame, state.answers, {name: 1.0}
-            )
-            for name in names
-        }
+        found = _serving.each(state.parts, frame, state.answers, names)
         mix = _blend.mix(found, state.weights)
         if blend_only:
             return actual, {"ensemble": mix}

@@ -2,6 +2,7 @@
 """Compare composed Polars models with independent per-series lag tables."""
 
 import operator
+import statistics
 
 import numpy as np
 import pandas as pd
@@ -9,6 +10,7 @@ import pytest
 from sklearn import base
 
 from falak_ml.forecast import lag_transforms as lt, polars_lags
+from falak_ml.forecast.columnar import polars_features
 from falak_ml.forecast.lags import lag_features
 from falak_ml.forecast.polars_preprocess import preprocess_polars
 from falak_ml.forecast.polars_run import fit_polars, polars_run
@@ -121,6 +123,52 @@ def test_shifts_stop_at_the_start_of_a_series():
     ]
     actual = rows.select("unique_id", "ds", "lag3", "rolling_max_2").rows()
     assert actual == expected
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_complete_windows_need_no_grouping(monkeypatch, late):
+    """Sums, means and deviations equal plain loops over unequal series."""
+    # pylint: disable-next=protected-access
+    monkeypatch.setattr(polars_lags._Windows, "_native", None)
+    data = _data(40)
+    if not late:
+        data = data.with_columns(available_at=pl.col("ds"))
+    rows = preprocess_polars(
+        data,
+        horizon=1,
+        freq=1,
+        lags=(1,),
+        rolling=(6,),
+        seasonal=((3, 4),),
+        statistics=("sum", "mean", "std"),
+        offset=2,
+    ).to_frame()
+    y = {(key, day): value for key, day, value, _ in data.rows()}
+    ready = {(key, day): seen for key, day, _, seen in data.rows()}
+    expected = {}
+    for key, day in y:
+        row = []
+        for period, width in ((1, 6), (3, 4)):
+            days = [day - period * (2 + i) for i in range(width)]
+            if all(ready.get((key, d), day) < day for d in (*days, day - 1)):
+                window = [y[key, d] for d in days]
+                row += [sum(window), sum(window) / width]
+                row.append(statistics.stdev(window))
+        if len(row) == 6:
+            expected[key, day] = row
+    assert list(expected) == rows.select("unique_id", "ds").rows()
+    names = [name for name in rows.columns if name.startswith(("ro", "se"))]
+    np.testing.assert_allclose(
+        rows.select(names), list(expected.values()), rtol=1e-13
+    )
+
+
+def test_overflow_is_an_error_and_not_a_missing_value():
+    """Differences beyond the largest number raise in every window."""
+    days = pd.date_range("2024-01-01", periods=10).to_numpy()
+    data = pl.DataFrame({"ds": days, "y": [1.7e308, -1.7e308] * 5})
+    with pytest.raises(ValueError, match="Nonfinite lag feature"):
+        polars_features(data, lags=(), rolling=(4,), statistics=("std",))
 
 
 def test_release_checks_run_only_for_late_labels(monkeypatch):

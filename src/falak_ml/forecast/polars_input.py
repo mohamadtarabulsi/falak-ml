@@ -30,6 +30,7 @@ _ISO = (
     r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}"
     r"(:[0-5]\d(\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?)?)?$"
 )
+_NANOSECONDS = {"day": 86_400 * 10**9, "ms": 10**6, "us": 10**3, "ns": 1}
 
 
 def _guard_dates(text: pl.Series, message: str) -> None:
@@ -70,18 +71,19 @@ def _timestamps(values: pl.Series) -> pl.Series:
         ]
         stamps = engine.select(engine.coalesce(expressions)).to_series()
         stamps = stamps.cast(dtype)
+        wrong = stamps.null_count() != values.null_count()
+        wrong |= (stamps.cast(engine.Int64) == -(2**63)).any()
     elif values.dtype.base_type() in (engine.Date, engine.Datetime):
-        stamps = values.cast(dtype)
-        if not stamps.cast(values.dtype).equals(values):
-            raise ValueError(message)
+        unit = _NANOSECONDS[getattr(values.dtype, "time_unit", "day")]
+        ticks = values.to_physical()
+        size = max(-(ticks.min() or 0), ticks.max() or 0)
+        wrong = size * unit >= 2**63
+        stamps = values.cast(dtype, strict=False)
     elif values.dtype == engine.Null:
         return values.cast(dtype)
     else:
         raise ValueError(message)
-    if (
-        stamps.null_count() != values.null_count()
-        or (stamps.cast(engine.Int64) == -(2**63)).any()
-    ):
+    if wrong:
         raise ValueError(message)
     return stamps.alias(values.name)
 
@@ -272,14 +274,12 @@ def _history(
     frame: pl.DataFrame, fields: Columns, freq: str | int
 ) -> pl.DataFrame:
     """Validate label releases and the historical covariate columns."""
-    released = (
-        _times(frame["available_at"], freq)
-        if "available_at" in frame
-        else frame["ds"]
-    )
+    released = frame["ds"]
     observed = frame["y"].is_not_null()
-    if (observed & (released.is_null() | (released < frame["ds"]))).any():
-        raise ValueError("Need available_at on or after ds for all labels")
+    if "available_at" in frame:
+        released = _times(frame["available_at"], freq)
+        if (observed & (released.is_null() | (released < frame["ds"]))).any():
+            raise ValueError("Need available_at on or after ds for all labels")
     frame = frame.with_columns(
         _numbers(frame["y"]),
         released.alias("available_at"),
@@ -293,8 +293,11 @@ def _history(
     return check_groups(frame, fields)
 
 
-def identifiers(frame: pl.DataFrame) -> pl.Series:
-    """Validate series identifiers, assigning a default for one series."""
+def identifiers(frame: pl.DataFrame) -> tuple[pl.Series, pl.Series]:
+    """Validate series IDs and mark the first row of each run of one ID.
+
+    A table without IDs is one series.
+    """
     engine = _library("polars")
     if "unique_id" not in frame:
         frame = frame.with_columns(unique_id=engine.lit("series"))
@@ -306,12 +309,10 @@ def identifiers(frame: pl.DataFrame) -> pl.Series:
     ):
         raise ValueError("unique_id requires strings or integers")
     ids = ids.cast(engine.String)
-    if (
-        not frame["unique_id"].dtype.is_integer()
-        and (ids.str.strip_chars() == "").any()
-    ):
+    starts = polars_alignment.run_starts(ids)
+    if (ids.filter(starts).str.strip_chars() == "").any():
         raise ValueError("unique_id requires nonempty identifiers")
-    return ids
+    return ids, starts
 
 
 def read(
@@ -344,7 +345,8 @@ def read(
         )
     if checkpoint and "available_at" not in frame:
         raise ValueError("Checkpoint requires original available_at")
-    frame = frame.with_columns(identifiers(frame), _times(frame["ds"], freq))
+    ids, starts = identifiers(frame)
+    frame = frame.with_columns(ids, _times(frame["ds"], freq))
     if frame["ds"].null_count():
         raise ValueError("Missing ds timestamps")
     frame = frame.with_columns(
@@ -357,7 +359,7 @@ def read(
             frame = _filled(frame, known)
             _polars_errors.complete(frame, known)
         frame = _history(frame, fields, freq)
-    return polars_alignment.ordered(frame)
+    return polars_alignment.ordered(frame, starts)
 
 
 @dataclasses.dataclass(frozen=True)

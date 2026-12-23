@@ -8,6 +8,8 @@ import gc
 import operator
 import os
 import signal
+import subprocess
+import sys
 import threading
 import time
 import types
@@ -113,6 +115,29 @@ def test_sockets_stay_on_their_worker(client):
         assert tasks[job.key].worker_restrictions == {home}
     # Dask learns how long each kind of step takes from its name.
     assert pair.key.startswith("_open-")
+
+
+@pytest.mark.parametrize("count", [1, 3, 9])
+def test_workers_with_later_ranks_start_first(count):
+    """Nobody connects before the others listen, and no wait gets long."""
+    ordered = ranks._Ordered.__new__(ranks._Ordered)
+    ordered._started = 0
+    waits = [ordered._lead({"num_machines": count}) for _ in range(count)]
+    assert waits == sorted(waits, reverse=True) and waits[-1] == 0
+    assert len(set(waits)) == min(count, ranks._LEADS + 1)
+    assert waits[0] <= 0.1
+    assert ordered._lead({"workers": ["a"]}) == 0
+
+
+def test_workers_load_only_what_folds_need():
+    """Every new worker waits for these imports before the first trial."""
+    code = (
+        "import sys, falak_ml.forecast._distributed_folds; "
+        "names = ('catalog', 'neural', 'four_theta'); "
+        "found = [n for n in names if f'falak_ml.forecast.{n}' in sys.modules];"
+        "assert not found, found"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
 
 
 def _stopping(marker, *, early=False):

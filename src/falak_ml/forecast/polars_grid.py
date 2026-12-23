@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Vectorized alignment and point lags for rectangular Polars histories."""
+"""Vectorized alignment of rectangular Polars histories."""
 
 from __future__ import annotations
 
@@ -12,16 +12,19 @@ from falak_ml.forecast.data import _library
 if TYPE_CHECKING:
     import polars as pl
 
-    from falak_ml.forecast.polars_group import Features
-
 
 def common_length(ids: pl.Series) -> int | None:
     """Return the common block length only for sorted, equal-length IDs."""
     if ids.is_empty() or not ids.is_sorted():
         return None
-    starts = (ids != ids.shift(1)).fill_null(True).arg_true().to_numpy()
-    width, remainder = divmod(len(ids), len(starts))
-    if remainder or not np.array_equal(starts, np.arange(0, len(ids), width)):
+    width = ids.search_sorted(ids[0], side="right")
+    # Sorted blocks with equal ends hold one ID each.
+    first, last = (ids.gather_every(width, row) for row in (0, width - 1))
+    if (
+        len(ids) % width
+        or not first.equals(last)
+        or first.is_duplicated().any()
+    ):
         return None
     return width
 
@@ -69,55 +72,3 @@ def releases(
             np.minimum(positions, len(grid), out=positions)
             return engine.Series("release", positions.ravel())
     return grid.search_sorted(released, side="right")
-
-
-def point_lags(
-    history: pl.DataFrame, origin: int, instant: pl.Expr, features: Features
-) -> pl.DataFrame | None:
-    """Shift rectangular rows directly, including a forecast slot per ID."""
-    lags = features.local.spec.lags
-    if not lags or features.names != tuple(f"lag{lag}" for lag in lags):
-        return None
-    width = common_length(history["unique_id"])
-    if (
-        width is None
-        or history["release"].null_count()
-        or history["y"].null_count()
-        or not history["y"].is_finite().all()
-    ):
-        return None
-    engine = _library("polars")
-    steps = np.arange(origin - width, origin, dtype=np.int64)
-    if not np.all(history["step"].to_numpy().reshape(-1, width) == steps):
-        return None
-    dates = history["ds"]
-    ticks = dates.cast(engine.Int64).to_numpy().reshape(-1, width)
-    if not np.all(ticks == ticks[0]):
-        return None
-    count = len(ticks)
-    slot = engine.select(instant.cast(engine.Int64)).item()
-    if slot is None:
-        return None
-    keys = history["unique_id"].gather_every(width)
-    frame = engine.DataFrame(
-        [
-            keys.gather(np.repeat(np.arange(count), width + 1)),
-            engine.Series("ds", np.tile(np.append(ticks[0], slot), count)).cast(
-                dates.dtype
-            ),
-            engine.Series("step", np.tile(np.append(steps, origin), count)),
-        ]
-    )
-    values = history["y"].to_numpy().reshape(-1, width)
-    released = history["release"].to_numpy().reshape(-1, width)
-    columns = []
-    for lag in lags:
-        result = np.full((count, width + 1), np.nan)
-        if lag <= width:
-            length = width + 1 - lag
-            ready = released[:, :length] <= steps[:length] + lag
-            np.copyto(result[:, lag:], values[:, :length], where=ready)
-        columns.append(
-            engine.Series(f"lag{lag}", result.ravel(), nan_to_null=True)
-        )
-    return frame.hstack(columns)

@@ -55,7 +55,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PreparedDistributed`](../../src/falak_ml/forecast/distributed_preprocessing.py#L52) | Caches a single forecast origin's examples on a live Dask cluster. |
 | [`PreparedPolars`](../../src/falak_ml/forecast/polars_preprocess.py#L33) | Training batches and prediction context for one fixed history. |
 | [`preprocess_distributed`](../../src/falak_ml/forecast/distributed_preprocessing.py#L163) | Validates a panel and prepares reusable Dask training matrices. |
-| [`preprocess_polars`](../../src/falak_ml/forecast/polars_preprocess.py#L191) | Cache release-checked training examples for repeated fits. |
+| [`preprocess_polars`](../../src/falak_ml/forecast/polars_preprocess.py#L194) | Cache release-checked training examples for repeated fits. |
 | [`preprocess_ray_ridge`](../../src/falak_ml/forecast/ray_pooled.py#L280) | Prepares distributed ridge features and reusable QR factors on Ray. |
 | [`preprocess_spark_ridge`](../../src/falak_ml/forecast/spark_pooled.py#L323) | Prepares distributed ridge features and reusable QR factors on Spark. |
 | [`ray_backtest`](../../src/falak_ml/forecast/ray_exec.py#L224) | Evaluates historical forecasts independently in Ray worker processes. |
@@ -167,8 +167,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`PreparedDistributed.training_rows`](../../src/falak_ml/forecast/distributed_preprocessing.py#L80) | Counts eligible positive-weight examples for each booster. |
 | [`PreparedPolars.differences`](../../src/falak_ml/forecast/polars_preprocess.py#L41) | Return the fixed or automatically selected sequence of lags. |
 | [`PreparedPolars.feature_names`](../../src/falak_ml/forecast/polars_preprocess.py#L46) | Return estimator input names in design matrix order. |
-| [`PreparedPolars.fit`](../../src/falak_ml/forecast/polars_preprocess.py#L165) | Clone and fit named regressors using the cached training batches. |
-| [`PreparedPolars.fitted_values`](../../src/falak_ml/forecast/polars_preprocess.py#L104) | Replay training predictions from a model fitted on these batches. |
+| [`PreparedPolars.fit`](../../src/falak_ml/forecast/polars_preprocess.py#L168) | Clone and fit named regressors using the cached training batches. |
+| [`PreparedPolars.fitted_values`](../../src/falak_ml/forecast/polars_preprocess.py#L107) | Replay training predictions from a model fitted on these batches. |
 | [`PreparedPolars.frame_regressor`](../../src/falak_ml/forecast/polars_preprocess.py#L66) | Wrap a regressor to fit and predict with named Polars inputs. |
 | [`PreparedPolars.iter_xy`](../../src/falak_ml/forecast/polars_preprocess.py#L56) | Yield (lead, X, y, weights) per estimator, lead None for stacks. |
 | [`PreparedPolars.sample_weight`](../../src/falak_ml/forecast/polars_preprocess.py#L51) | Return the weight column name when weights were requested. |

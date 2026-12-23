@@ -37,7 +37,6 @@ def _history(regular=True, temporal=True):
 
 def _disable(monkeypatch):
     monkeypatch.setattr(polars_grid, "layout", lambda *_: None)
-    monkeypatch.setattr(polars_grid, "point_lags", lambda *_: None)
 
 
 @pytest.mark.parametrize("temporal", [True, False])
