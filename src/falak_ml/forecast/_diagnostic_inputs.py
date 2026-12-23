@@ -9,6 +9,7 @@ from numpy import typing as npt
 import pandas as pd
 
 from falak_ml import _arrays
+from falak_ml.forecast import _frequencies
 
 
 def backend(module: str) -> types.ModuleType:
@@ -31,7 +32,7 @@ def _regular(index: pd.Index) -> bool:
     ):
         return False
     if isinstance(index, (pd.DatetimeIndex, pd.TimedeltaIndex)):
-        return index.freq is not None or pd.infer_freq(index) is not None
+        return index.freq is not None or _frequencies.infer(index) is not None
     if isinstance(index, pd.PeriodIndex):
         return bool(np.all(np.diff(index.asi8) == index.freq.n))
     if index.dtype.kind in "iuf":

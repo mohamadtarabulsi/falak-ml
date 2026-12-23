@@ -17,6 +17,7 @@ from sklearn import pipeline
 
 from falak_ml.effects import _learners
 from falak_ml.effects import _nuisances
+from falak_ml.forecast import _forest_steps
 
 _SMALLEST = 0.05
 
@@ -78,8 +79,11 @@ class Single:
 
     def predict(self, inputs: pd.DataFrame) -> np.ndarray:
         """Switches the treatment on and off."""
-        with_it = self.model_.predict(inputs.assign(treatment=1.0))
-        return with_it - self.model_.predict(inputs.assign(treatment=0.0))
+        without, with_it = (
+            _forest_steps.predict(self.model_, inputs.assign(treatment=value))
+            for value in (0.0, 1.0)
+        )
+        return with_it - without
 
 
 class Two:
@@ -125,7 +129,9 @@ class Cross:
     def predict(self, inputs: pd.DataFrame) -> np.ndarray:
         """Trusts the gaps of the larger group more."""
         chance = self.chance_.predict_proba(inputs)[:, 1]
-        first, second = (model.predict(inputs) for model in self.models_)
+        first, second = (
+            _forest_steps.predict(model, inputs) for model in self.models_
+        )
         return chance * first + (1 - chance) * second
 
 
@@ -169,7 +175,7 @@ class Leftover:
 
     def predict(self, inputs: pd.DataFrame) -> np.ndarray:
         """Returns the effect per row."""
-        return self.model_.predict(inputs)
+        return _forest_steps.predict(self.model_, inputs)
 
 
 class Robust:
@@ -185,7 +191,7 @@ class Robust:
 
     def predict(self, inputs: pd.DataFrame) -> np.ndarray:
         """Returns the effect per row."""
-        return self.model_.predict(inputs)
+        return _forest_steps.predict(self.model_, inputs)
 
 
 class Own:

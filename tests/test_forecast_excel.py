@@ -301,6 +301,27 @@ def test_automatic_result_keeps_its_labels(tmp_path, predictor):
     assert choices[2][0].startswith("model ")
 
 
+def test_total_has_a_range_when_past_dates_miss_a_series(tmp_path):
+    history = _history(60)
+    days = history["ds"].drop_duplicates().to_list()
+    # The last two weeks measure the range. All their days but the last lack
+    # one of the two series.
+    gone = dict(zip(days[-14:], ["large", "small"] * 7))
+    last = history["ds"] == days[-1]
+    history = history[last | (history["ds"].map(gone) != history["unique_id"])]
+    models = {"seasonal": forecast.seasonal(7)}
+    predictor = forecast.Predictor(AHEAD, metric="mae", freq="D", max_gap=1)
+    predictor.fit(history, models, windows=1, calibration_windows=2)
+    path = excel.write_excel(tmp_path / "a.xlsx", predictor)
+    numbers = _rows(openpyxl.load_workbook(path)["Chart data"])
+    assert numbers[0][3:5] == ("Low", "High")
+    total = np.array([row[3:5] for row in numbers[-AHEAD:]])
+    parts = predictor.predict_intervals()[["lower", "upper"]].sum()
+    width = (total[:, 1] - total[:, 0]).sum()
+    # Errors of single series partly cancel out in the total.
+    assert 0 < width < parts["upper"] - parts["lower"]
+
+
 def test_wrong_input_says_what_to_do(tmp_path):
     points = _points()
     with pytest.raises(ValueError, match="ends in .xlsx"):

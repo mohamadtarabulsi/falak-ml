@@ -18,14 +18,14 @@ def _panel(prefix, n_series, n_steps):
     tables = []
     for pos in range(n_series):
         dates = pd.date_range("2025-01-01", periods=n_steps)[pos:]
-        promo = dates.dayofweek == pos
-        signal = np.cos(dates.dayofyear * (pos + 1))
+        promo = dates.day_of_week == pos
+        signal = np.cos(dates.day_of_year * (pos + 1))
         tables.append(
             pd.DataFrame(
                 {
                     "unique_id": f"{prefix}{pos}",
                     "ds": dates,
-                    "y": 100 * pos + signal + promo * 10 + dates.dayofyear,
+                    "y": 100 * pos + signal + promo * 10 + dates.day_of_year,
                     "promo": promo.astype(float),
                     "known_at": dates - pd.Timedelta(7, "D"),
                     "signal": signal,

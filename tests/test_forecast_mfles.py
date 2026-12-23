@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import panel
 from falak_ml.forecast import runner
 from falak_ml.forecast.mfles import auto_mfles
@@ -52,9 +53,121 @@ def test_multiseasonal_reconstruction():
     np.testing.assert_allclose(result.prediction, values[56:])
 
 
-def test_level_updates_include_the_last_observation():
-    """Four updates toward level 2 from 0 with alpha=1/2 yield 1.875."""
-    model = mfles(rounds=1, trend_rate=0, level_rate=1, alpha=0.5)
+@pytest.mark.parametrize(("period", "last"), [(9, 4), (24, 10), (80, 15)])
+def test_harmonics_follow_the_period(period, last):
+    """Without an order the last harmonic depends on the cycle length."""
+    time = np.arange(3 * period + 5)
+    angles = 2 * np.pi * time / period
+    options = {"rounds": 1, "seasonal_rate": 1, "trend_rate": 0}
+    model = mfles((period,), fourier_order=None, level_rate=0, **options)
+    values = np.cos(last * angles) + 7
+    result = model(*_sample(values[:-5], 5), freq="D")
+    np.testing.assert_allclose(result.prediction, values[-5:])
+    if 2 * last < period - 2:
+        values = np.cos((last + 1) * angles) + 7
+        result = model(*_sample(values[:-5], 5), freq="D")
+        np.testing.assert_allclose(result.prediction, 7, atol=1e-9)
+
+
+def test_break_needs_enough_values_on_each_side():
+    """A new slope of the last 12 days is a break or not, by the setting."""
+    time = np.arange(43)
+    values = 5 + 0.2 * time + 1.0 * np.maximum(0, time - 28)
+    data = _sample(values[:40])
+    options = {"changepoints": 40, "level_rate": 0, "trend_rate": 1}
+    short = mfles(segment=12, **options)
+    result = short(*data, freq="D").prediction
+    np.testing.assert_allclose(result, values[40:], atol=0.05)
+    long = mfles(segment=21, **options)
+    line = np.polyval(np.polyfit(time[:40], values[:40], 1), time[40:])
+    np.testing.assert_allclose(long(*data, freq="D").prediction, line)
+    assert _local_recipes.decode(_local_recipes.encode(short)) == short
+
+
+@pytest.mark.parametrize(
+    ("periods", "count", "logged", "still"),
+    [((), 5, 0, 0), ((7,), 6, 3, 0), ((24, 168), 8, 4, 2)],
+)
+def test_settings_compared_by_default(periods, count, logged, still):
+    """Growth in percent needs a season, and a fixed level several seasons."""
+    grid = auto_mfles(periods).grid
+    assert len(set(grid)) == len(grid) == count
+    assert sum(settings.multiplicative for settings in grid) == logged
+    assert sum(settings.level_rate == 0 for settings in grid) == still
+    breaks = [settings.segment for settings in grid if settings.changepoints]
+    assert breaks == ([] if periods else [50])
+
+
+def test_level_waits_until_all_cycles_are_fitted():
+    """A level that moves in the first pass follows the cycle of the third."""
+    time = np.arange(4 * 60 + 30)
+    values = (
+        50
+        + 3 * np.sin(2 * np.pi * time / 6)
+        + 20 * np.sin(2 * np.pi * time / 60)
+    )
+    history = _sample(values[:-30], 30)
+    options = {"rounds": 3, "trend_rate": 0, "seasonal_rate": 1, "alpha": 0.7}
+    early = mfles((4, 6, 60), **options)(*history, freq="D")
+    late = mfles((4, 6, 60), level_after=1, **options)(*history, freq="D")
+    np.testing.assert_allclose(late.prediction, values[-30:], atol=0.01)
+    assert abs(early.prediction - values[-30:]).max() > 1
+
+
+def test_search_finds_daily_and_weekly_cycles():
+    """Hourly demand with quiet weekends and a level that moves slowly."""
+    time = np.arange(24 * 7 * 5)
+    day = 2 * np.pi * time / 24
+    level = 100 + 12 * np.sin(day) + 5 * np.cos(4 * day) + 3 * np.sin(6 * day)
+    level -= 8 * np.isin(time // 24 % 7, [5, 6])
+    level += 6 * np.sin(2 * np.pi * time / 1100)
+    values = level + np.random.default_rng(0).normal(size=len(time))
+    data = _sample(values[:-48], 48)
+    model = auto_mfles((24, 168))
+    error = model(*data, freq="D").prediction - level[-48:]
+    assert np.mean(np.abs(error)) < 2
+    scores = model.selection(*data, freq="D")
+    assert scores.loc[scores.selected, "alpha"].item() == 2 / 25
+
+
+def test_equal_covariates_share_one_effect():
+    """Two copies of a promotion have no unique solution, but one forecast."""
+    promo = np.arange(23) % 4
+    history, future = _sample(5 + 2.0 * promo[:20])
+    model = mfles(rounds=1, trend_rate=0, level_rate=0, exogenous_rate=1)
+    for name in ("promo", "again"):
+        history[name] = promo[:20]
+        future[name] = promo[20:]
+    result = model(history, future, freq="D")
+    np.testing.assert_allclose(result.prediction, 5 + 2.0 * promo[20:])
+
+
+def test_older_saved_search_keeps_its_candidates():
+    """A file without a config entry forecasts with the first six settings."""
+    options = {"periods": [7], "test_size": None, "windows": 2, "step": None}
+    old = {"name": "auto_mfles", "parameters": {**options, "metric": "smape"}}
+    time = np.arange(40)
+    values = 20 + 0.2 * time + 3 * np.sin(2 * np.pi * time / 7)
+    values += 2 * (time % 9 == 4)
+    data = _sample(values)
+    model = _local_recipes.decode(old)
+    assert _local_recipes.encode(model) == old
+    # Forecasts of the first six settings for the same history.
+    expected = [24.952812353670826, 26.139614090993895, 28.23878590168779]
+    np.testing.assert_allclose(model(*data, freq="D").prediction, expected)
+    new = auto_mfles((7,))
+    assert _local_recipes.decode(_local_recipes.encode(new)) == new
+    assert abs(new(*data, freq="D").prediction - expected).max() > 0.1
+
+
+@pytest.mark.parametrize("wait", [0, 3])
+def test_level_updates_include_the_last_observation(wait):
+    """Four updates toward level 2 from 0 with alpha=1/2 yield 1.875.
+
+    Passes that leave the level alone don't use up the round that moves it.
+    """
+    options = {"rounds": 1, "trend_rate": 0, "level_rate": 1, "alpha": 0.5}
+    model = mfles(level_after=wait, **options)
     result = model(*_sample([0] * 8 + [2] * 4), freq="D")
     np.testing.assert_allclose(result.prediction, 1.875)
 
@@ -209,6 +322,9 @@ def test_default_candidates_log_eligibility_and_zero_denominators():
         {"fourier_order": 1.5},
         {"changepoints": -1},
         {"changepoints": True},
+        {"level_after": -1},
+        {"segment": 0},
+        {"level_after": 1.0},
         {"robust": 0},
         {"alpha": 0},
         {"trend_rate": 1.1},

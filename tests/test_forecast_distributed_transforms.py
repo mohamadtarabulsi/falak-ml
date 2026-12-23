@@ -125,7 +125,7 @@ def test_weighted_differences_and_checkpoint(client, tmp_path):
 
 def test_chained_refresh_and_transfer(client, tmp_path):
     data = _data()
-    date = data["ds"].dt.dayofyear
+    date = data["ds"].dt.day_of_year
     history = data.loc[date <= 36]
     first = data.loc[date.between(37, 42)]
     second = data.loc[date > 42]

@@ -153,7 +153,7 @@ def _cleaned(
     needed = [columns[role] for role in ("customer", "item", "time")]
     for name in needed[:2]:
         frame[name] = _labels(frame[name])
-    keep = frame[needed].notna().all(axis=1).to_numpy()
+    keep = frame[needed].notna().all(axis=1).to_numpy(copy=True)
     listed = f"{needed[0]}, {needed[1]} or {needed[2]}"
     if not keep.all():
         notes.append(f"Left out {(~keep).sum():,} rows without a {listed}")

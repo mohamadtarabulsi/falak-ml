@@ -4,10 +4,10 @@
 import numpy as np
 import pandas as pd
 
+from falak_ml.assistant import _copies
 from falak_ml.assistant import _words
 from falak_ml.forecast import _messy_text
 from falak_ml.tables import _columns
-from falak_ml.tables import _media_cells
 from falak_ml.tables import _written
 
 # The word "none" can be an answer, such as a product without a defect.
@@ -20,10 +20,6 @@ _FEWEST = 20
 _MANY = 10
 _YES = {"yes", "y", "true"}
 _NO = {"no", "n", "false"}
-# Share of equal rows that is more than a slip.
-_COPIES = 0.05
-# Share of different values that a column with an amount or a name has.
-_VARIED = 0.9
 
 
 def _text(answers: pd.Series) -> pd.Series:
@@ -38,7 +34,7 @@ def _amounts(names: pd.Series) -> pd.Series | None:
         Numbers, missing for other text and for codes such as 07030, or
         nothing if the answers are words.
     """
-    plain = _written.without(names, _written.unit(names))
+    plain = _written.plain(names)
     found = _columns.read_numbers(plain).mask(names.str.match(r"0\d"))
     many = found.nunique() > _MANY and found.notna().mean() > 0.5
     return found if many else None
@@ -55,29 +51,6 @@ def waits(answers: pd.Series) -> pd.Series:
     return blank
 
 
-def _single(known: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
-    """Keeps one of several equal rows, as an export can repeat them.
-
-    A model would be tested on copies of its training rows, and seem to know
-    the answers. But rows with a few short answers can be equal by chance. So
-    one column has to differ in nearly all of the rows that are left, and
-    these must not be as few as the brands in a list of sales.
-    """
-    if any(_media_cells.holds_objects(known[name]) for name in known):
-        # Lists of files or whole photos can't be compared like this.
-        return known, []
-    copies = known.duplicated()
-    rows = known[~copies]
-    varied = rows.nunique().max() >= _VARIED * len(rows)
-    few = len(rows) < min(100, len(known) / 5)
-    if copies.mean() <= _COPIES or few or not varied:
-        return known, []
-    return rows, [
-        f"{copies.sum():,} of {len(known):,} rows with an answer are exact "
-        "copies of others. The models learned from one row of each"
-    ]
-
-
 def apart(
     frame: pd.DataFrame, target: str
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
@@ -88,7 +61,7 @@ def apart(
         no answer.
     """
     blank = waits(frame[target])
-    known, notes = _single(frame[~blank])
+    known, notes = _copies.single(frame[~blank])
     if len(known) < _FEWEST:
         raise ValueError(
             f"Only {len(known)} different rows have a value in {target!r}. At "
@@ -211,6 +184,19 @@ def typed(answers: pd.Series) -> tuple[pd.Series, str | None, list[str]]:
     return names, None, notes
 
 
+def _outweighs(answers: pd.Series) -> list[str]:
+    """Finds an answer as large as all others together, such as a total."""
+    if not pd.api.types.is_numeric_dtype(answers) or answers.min() < 0:
+        return []
+    top = answers.max()
+    if answers.nunique() <= _MANY or top < 0.99 * (answers.sum() - top):
+        return []
+    return [
+        f"One {answers.name}, {top:,.10g}, is as large as all others "
+        "together. If its row holds a total, remove it and run again"
+    ]
+
+
 def pointed(examples: list[str]) -> str:
     """Says how numbers such as 1.250 were read."""
     listed = ", ".join(examples[:3])
@@ -220,14 +206,29 @@ def pointed(examples: list[str]) -> str:
     )
 
 
-def doubts(given: pd.DataFrame, answers: pd.Series) -> list[str]:
+def _money(name: str, *tables: pd.DataFrame) -> str:
+    """Lists the currencies of a column in several tables."""
+    found = [
+        sign
+        for rows in tables
+        if name in rows
+        for sign in _messy_text.currencies(rows[name])
+    ]
+    return " and ".join(dict.fromkeys(found))
+
+
+def doubts(
+    given: pd.DataFrame, answers: pd.Series, rows: pd.DataFrame
+) -> list[str]:
     """Lists what the user has to check about the way cells were read.
 
     Args:
         given: Rows with an answer as they are in the file.
         answers: The answers as they were read.
+        rows: Rows to predict.
     """
-    found = []
+    found = _outweighs(answers)
+    inputs = rows.drop(columns=answers.name, errors="ignore")
     later = answers[answers.astype(str).str.casefold().isin(_LATER)]
     if len(later):
         words = " or ".join(later.unique())
@@ -238,9 +239,9 @@ def doubts(given: pd.DataFrame, answers: pd.Series) -> list[str]:
     unclear = []
     for name in given:
         shown = _words.plain(name, 60)
-        if example := _messy_text.maybe_thousands(given[name]):
+        if example := _messy_text.maybe_thousands(_written.plain(given[name])):
             unclear.append(f"{example} in {shown}")
-        money = " and ".join(_messy_text.currencies(given[name]))
+        money = _money(name, given, inputs)
         if " and " in money:
             found.append(
                 f"{shown} holds amounts in {money}, which were "

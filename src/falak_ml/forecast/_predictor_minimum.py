@@ -156,6 +156,8 @@ class Requirements:
     preset: str | None
     exclude: object
     on_error: str
+    # A preview keeps three windows, as fit does for models that you pass.
+    preview: bool = False
 
     def _candidates(self, config, prefix, size, spacing):
         """Retries only a history-dependent absence of preset members."""

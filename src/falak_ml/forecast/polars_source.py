@@ -9,15 +9,20 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias
 
+import pandas as pd
+
 from falak_ml.forecast.data import _library, read_data, to_polars
 
 if TYPE_CHECKING:
     import polars as pl
 
-    Source: TypeAlias = pl.DataFrame | pl.LazyFrame | str | os.PathLike[str]
+    Source: TypeAlias = (
+        pl.DataFrame | pl.LazyFrame | pd.DataFrame | str | os.PathLike[str]
+    )
 
 # These formats have no lazy reader and load completely.
 _WHOLE = (".json", ".tsv", ".gz", ".xlsx", ".xlsm")
+_OPTIONAL = {"unique_id", "available_at", "known_at"}
 
 
 def _problem(name: object, reserved: abc.Set[str]) -> str:
@@ -56,6 +61,52 @@ def _ipc(path: str | os.PathLike) -> pl.DataFrame | pl.LazyFrame:
         return engine.read_ipc(file)
 
 
+def _check_index(frame: pd.DataFrame) -> None:
+    """Say how to turn an index with dates or IDs into columns."""
+    keys = {"unique_id", "ds"}.intersection(frame.index.names)
+    if keys := sorted(keys.difference(frame.columns)):
+        raise ValueError(f"The index holds {keys}. Pass data.reset_index()")
+    if "ds" not in frame and isinstance(frame.index, pd.DatetimeIndex):
+        raise ValueError(
+            "The index holds the dates. Pass "
+            "data.rename_axis('ds').reset_index()"
+        )
+
+
+def _table(
+    source: Source, selected: list[str] | None
+) -> pl.DataFrame | pl.LazyFrame:
+    """Convert the requested columns of a pandas table to Polars."""
+    engine = _library("polars")
+    if isinstance(source, (engine.DataFrame, engine.LazyFrame)):
+        return source
+    if not isinstance(source, pd.DataFrame):
+        raise TypeError(
+            "Expected a Polars or pandas table or the path of a file"
+        )
+    frame = read_data(source)
+    _check_index(frame)
+    if selected is not None:
+        frame = frame.loc[:, frame.columns.isin(selected)]
+    for name, dtype in frame.dtypes.items():
+        if isinstance(dtype, pd.PeriodDtype):
+            raise ValueError(
+                f"{name} holds periods. Convert it to dates with "
+                f"data[{name!r}].dt.to_timestamp()"
+            )
+    try:
+        # Arrow alone drops the nanoseconds of timestamps in object columns.
+        # The copy keeps the model apart from later edits to the table. From
+        # pandas 3 on, infer_objects shares the memory.
+        return to_polars(frame.infer_objects().copy())
+    except (TypeError, ValueError) as error:
+        reason = ". ".join(str(part).rstrip(".") for part in error.args)
+        raise ValueError(
+            f"{reason}. Give the column one type, for example with "
+            "data[name].astype('string'), or leave it out"
+        ) from error
+
+
 def load(
     source: Source, selected: list[str] | None = None, *, empty: bool = False
 ) -> pl.DataFrame:
@@ -75,15 +126,12 @@ def load(
             source = to_polars(read_data(source))
         else:
             raise ValueError(f"Unknown table format {suffix!r}")
-    if not isinstance(source, (engine.DataFrame, engine.LazyFrame)):
-        raise TypeError(
-            "Expected Polars data or the path of a table. Convert a pandas "
-            "table with polars.from_pandas first"
-        )
+    else:
+        source = _table(source, selected)
     schema = source.collect_schema()
     if selected is None:
         selected = list(schema)
-    required = set(selected).difference({"unique_id", "available_at"})
+    required = set(selected).difference(_OPTIONAL)
     if missing := required.difference(schema):
         raise ValueError(f"Missing columns {sorted(missing)}")
     frame = source.select([name for name in selected if name in schema])

@@ -61,7 +61,8 @@ only on point losses and raise an error here.
 - Known features go to the network as future inputs, or as past inputs for
   TimeXer. Name constant ones in `static=("area",)`. An architecture that cannot
   read a feature raises an error in place of dropping it.
-- Series can start on different dates. They have to end together.
+- With `Predictor`, series can start on different dates. They have to end
+  together. `run`, `backtest` and `predict` need the same dates in every series.
 - `validation=14` holds out the last 14 steps of each series. Pair it with
   `early_stop_patience_steps`.
 - `device="gpu"` or `"auto"` trains on one GPU.

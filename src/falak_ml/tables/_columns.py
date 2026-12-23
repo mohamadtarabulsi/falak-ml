@@ -32,7 +32,8 @@ UNKNOWN = {"unknown", "not known", "missing", "pending", "tbd"}
 _MANY = 20
 _FEW_UNITS = 5
 _PLAIN = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
-_PADDED = r"0\d+"
+# Codes such as 07030, and telephone numbers.
+_CODES = r"0\d[\d\s]*|\+\d{1,3}(?:\s\d+){3,}"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -75,9 +76,19 @@ def plain_text(values: pd.Series) -> pd.Series:
     return trimmed.str.replace(r"^(-?\d+)\.0+$", r"\1", regex=True)
 
 
+def common(values: pd.Series) -> pd.Series:
+    """Counts equal values from the most to the least frequent.
+
+    Values that occur equally often keep the order in which they appear. The
+    order of value_counts alone depends on the version of pandas.
+    """
+    counts = values.value_counts(sort=False)
+    return counts.sort_values(ascending=False, kind="stable")
+
+
 def _padded(filled: pd.Series) -> bool:
     """Finds codes such as 07030, which lose a digit as numbers."""
-    return bool(filled.str.fullmatch(_PADDED).any())
+    return bool(filled.str.fullmatch(_CODES).any())
 
 
 def _counts(given: pd.Series) -> bool:
@@ -152,13 +163,10 @@ def read_dates(values: pd.Series, day_first: bool | None = None) -> pd.Series:
     else:
         if day_first is None:
             day_first = _messy_text.day_first(values)
-        dates = pd.to_datetime(
-            plain_text(values),
-            errors="coerce",
-            format="mixed",
-            dayfirst=day_first,
-            utc=True,
+        dates = _text_style.to_dates(
+            plain_text(values), day_first, errors="coerce", utc=True
         )
+        dates = _messy_text.near(dates)
     if dates.dt.tz is not None:
         dates = dates.dt.tz_convert("UTC").dt.tz_localize(None)
     return dates
@@ -273,7 +281,7 @@ def _chosen(name: str, role: str, values: pd.Series) -> Column:
 def _shown(item: Column, values: pd.Series) -> bool:
     """Returns whether a column shows how it writes numbers or dates."""
     if item.role == "date":
-        return True
+        return not _text_style.short_dates(values).empty
     if pd.api.types.is_numeric_dtype(values):
         return bool(read_numbers(values).dropna().mod(1).ne(0).any())
     return bool(values.astype(str).str.contains("[.,]").any())
@@ -337,17 +345,18 @@ def inspect(
 def swaps(item: Column, values: pd.Series) -> bool:
     """Tells whether to read a comma as decimal sign, or the day first.
 
-    The text decides if it is clear, such as 37,6, and otherwise the
-     training rows do.
+    The text decides if it is clear, such as 37,6 or 24.03.2025, and otherwise
+    the training rows do.
     """
     if item.role == "date":
-        return bool(item.swapped)
-    if pd.api.types.is_numeric_dtype(values):
+        clear = _text_style.day_first(_text_style.short_dates(values))
+    elif pd.api.types.is_numeric_dtype(values):
         return False
-    values = _written.without(values, item.unit)
-    clear = _text_style.decimal_comma(_messy_text.bare(_trimmed(values)))
-    if clear is None and item.swapped is None:
-        clear = _messy_text.decimal_comma(values)
+    else:
+        values = _written.without(values, item.unit)
+        clear = _text_style.decimal_comma(_messy_text.bare(_trimmed(values)))
+        if clear is None and item.swapped is None:
+            clear = _messy_text.decimal_comma(values)
     return bool(item.swapped if clear is None else clear)
 
 

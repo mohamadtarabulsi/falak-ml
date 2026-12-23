@@ -7,11 +7,22 @@ from collections import abc
 import dataclasses
 from typing import TYPE_CHECKING
 
-from falak_ml.forecast import columnar_spec, lag_plan, polars_windows
+import numpy as np
+
+from falak_ml.forecast import (
+    _window_sums,
+    columnar_spec,
+    lag_plan,
+    polars_windows,
+)
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
     import polars as pl
+
+# Sums and squares of larger targets could overflow.
+_LARGE = 1e150
+_POINT = lag_plan.Window("sum", width=1, minimum=1)
 
 
 def _blocks(frame: pl.DataFrame) -> pl.DataFrame:
@@ -19,12 +30,10 @@ def _blocks(frame: pl.DataFrame) -> pl.DataFrame:
     engine = _library("polars")
     # Rows arrive sorted by series and step. Windows over a sorted integer
     # skip the lookup of every row's label.
-    return frame.select(
-        "step",
-        "release",
-        "y",
-        unique_id=engine.col("unique_id").rle_id().set_sorted(),
-    )
+    key = engine.col("unique_id")
+    if not frame.schema["unique_id"].is_integer():
+        key = key.rle_id()
+    return frame.select("step", "release", "y", unique_id=key.set_sorted())
 
 
 def _on_time(frame: pl.DataFrame) -> bool:
@@ -36,6 +45,24 @@ def _on_time(frame: pl.DataFrame) -> bool:
     slot = release.is_null() & (key != key.shift(-1)).fill_null(True)
     ready = (release == engine.col("step") + 1).fill_null(False)
     return frame.select((ready | slot).all()).item()
+
+
+def _moderate(frame: pl.DataFrame) -> bool:
+    """Whether sums of targets stay far below the largest number."""
+    return bool((frame["y"].abs() < _LARGE).all())
+
+
+def is_regular(frame: pl.DataFrame) -> bool:
+    """Whether a history has moderate targets, each published in one step."""
+    if frame.is_empty() or frame["y"].null_count():
+        return False
+    if frame["release"].null_count():
+        return False
+    y = frame["y"].to_numpy()
+    if not (y.min() > -_LARGE and y.max() < _LARGE):
+        return False
+    following = frame["step"].to_numpy() + 1
+    return np.array_equal(frame["release"].to_numpy(), following)
 
 
 def earlier(values: pl.Expr, age: int) -> pl.Expr:
@@ -103,53 +130,99 @@ class _Windows:
 
     size: int
     on_time: bool
+    moderate: bool
     inputs: dict[str, pl.Expr] = dataclasses.field(default_factory=dict)
+    sums: dict[str, _window_sums.Request] = dataclasses.field(
+        default_factory=dict
+    )
     scores: dict[str, pl.Expr] = dataclasses.field(default_factory=dict)
     outputs: dict[str, pl.Expr] = dataclasses.field(default_factory=dict)
+
+    def _score(self, name: str, spec: lag_plan.Window, value: pl.Expr) -> None:
+        """Evaluate an expression in each seasonal phase of each series."""
+        keys = ["unique_id"]
+        if spec.period > 1:
+            step = _library("polars").col("step")
+            keys.append(f"_phase{spec.period}")
+            self.inputs[keys[1]] = step % min(self.size, spec.period)
+        self.scores[name] = value.over(keys)
+
+    def _native(self, spec: lag_plan.Window, age: int) -> pl.Expr:
+        """Aggregate the window that ends at each row with Polars."""
+        engine = _library("polars")
+        size = self.size
+        if spec.width is None:
+            return _prefix(engine.col("y"), spec, size)
+        width = min(size, spec.width)
+        # Exclude observations that will expire before publication even from
+        # intermediate sums. Their magnitude cannot affect rounding.
+        span = min(size, age + (width - 1) * spec.period)
+        self.inputs[f"_source{span}"] = (
+            engine.when(engine.col("release") <= engine.col("step") + span)
+            .then(engine.col("y"))
+            .otherwise(0.0)
+        )
+        return _fixed(engine.col(f"_source{span}"), spec, width)
+
+    def _latest(self, spec: lag_plan.Window) -> pl.Expr:
+        """Find the last release among the labels of each window."""
+        engine = _library("polars")
+        release = engine.col("release")
+        if spec.width is None:
+            latest = release.cum_max()
+        else:
+            width = min(self.size, spec.width)
+            latest = release.rolling_max(width, min_samples=spec.minimum)
+        name = f"_latest{spec.period}_{spec.width}_{spec.minimum}"
+        self._score(name, spec, latest)
+        return engine.col(name)
+
+    def lag(self, lag: int) -> None:
+        """Shift the targets, masking values that are still unpublished."""
+        name = f"lag{lag}"
+        self.outputs[name] = _lag(self.size, lag)
+        if self.on_time and self.moderate and lag < self.size:
+            self.sums[name] = _POINT, lag
+            self.outputs[name] = _library("polars").col(name)
 
     def add(self, name: str, spec: lag_plan.Window, age: int) -> None:
         """Aggregate in seasonal phases, then shift by age in periods."""
         engine = _library("polars")
-        size = self.size
-        if age + (spec.minimum - 1) * spec.period >= size:
+        if age + (spec.minimum - 1) * spec.period >= self.size:
             self.outputs[name] = engine.lit(None, engine.Float64)
             return
-        step = engine.col("step")
-        release = engine.col("release")
-        keys = ["unique_id"]
-        if spec.period > 1:
-            keys.append(f"_phase{spec.period}")
-            self.inputs[keys[1]] = step % min(size, spec.period)
-        if spec.width is None:
-            latest = release.cum_max()
-            score = _prefix(engine.col("y"), spec, size)
-        else:
-            width = min(size, spec.width)
-            latest = release.rolling_max(width, min_samples=spec.minimum)
-            # Exclude observations that will expire before publication even
-            # from intermediate sums. Their magnitude cannot affect rounding.
-            span = min(size, age + (width - 1) * spec.period)
-            self.inputs[f"_source{span}"] = (
-                engine.when(release <= step + span)
-                .then(engine.col("y"))
-                .otherwise(0.0)
-            )
-            score = _fixed(engine.col(f"_source{span}"), spec, width)
-        self.scores[name] = score.over(keys)
-        value = engine.col(name)
+        ready = engine.lit(True)
         if not self.on_time:
-            check = f"_latest{spec.period}_{spec.width}_{spec.minimum}"
-            self.scores[check] = latest.over(keys)
-            value = engine.when(engine.col(check) <= step + age).then(value)
-        self.outputs[name] = earlier(value, age)
+            ready = self._latest(spec) <= engine.col("step") + age
+        if self.moderate and _window_sums.supports(spec):
+            self.sums[name] = spec, age
+            value = engine.col(name)
+            if not self.on_time:
+                value = engine.when(ready.shift(age)).then(value)
+        else:
+            self._score(name, spec, self._native(spec, age))
+            value = engine.when(ready).then(engine.col(name))
+            value = earlier(value, age)
+        self.outputs[name] = value
 
     def table(self, frame: pl.DataFrame) -> pl.DataFrame:
         """Evaluate the shared columns before the windows that read them."""
+        engine = _library("polars")
         # Older Polars versions reject a window inside another window.
         if self.inputs:
             frame = frame.with_columns(**self.inputs)
         if self.scores:
             frame = frame.with_columns(**self.scores)
+        if self.sums:
+            sums = _window_sums.rolling(
+                frame["y"].to_numpy(),
+                frame["unique_id"].to_numpy(),
+                list(self.sums.values()),
+            )
+            frame = frame.with_columns(
+                engine.Series(name, values, nan_to_null=True)
+                for name, values in zip(self.sums, sums)
+            )
         # The key keeps every row when all outputs are missing constants.
         return frame.select("unique_id", **self.outputs).drop("unique_id")
 
@@ -190,6 +263,12 @@ class Lags:
         return (*names, *self.transforms.outputs)
 
     @property
+    def same_units(self) -> tuple[bool, ...]:
+        """Mark the columns in units of the target, without custom ones."""
+        derived = {*self.transforms.operations, *(c.name for c in self.custom)}
+        return tuple(name not in derived for name in self.names)
+
+    @property
     def points(self) -> tuple[int, ...]:
         """List requested lags and those that only feed a combination."""
         return (*self.spec.lags, *sorted(self.transforms.points))
@@ -213,14 +292,25 @@ class Lags:
             for name, age in names.items():
                 yield window, name, age
 
+    def complete(self) -> list[_window_sums.Request] | None:
+        """Describe every feature as one window that needs all its values."""
+        if self.custom or self.transforms.operations:
+            return None
+        windows = {f"lag{lag}": (_POINT, lag) for lag in self.points}
+        for window, name, age in self.requests():
+            if not _window_sums.supports(window):
+                return None
+            windows[name] = window, age
+        return [windows[name] for name in self.names]
+
     def features(self, frame: pl.DataFrame, size: int) -> pl.DataFrame:
         """Build the visible inputs before row-local combinations."""
         engine = _library("polars")
         transforms = self.transforms
         frame = _blocks(frame)
-        windows = _Windows(size, _on_time(frame))
+        windows = _Windows(size, _on_time(frame), _moderate(frame))
         for lag in self.points:
-            windows.outputs[f"lag{lag}"] = _lag(size, lag)
+            windows.lag(lag)
         for window, name, age in self.requests():
             windows.add(name, window, age)
         values = windows.table(frame)

@@ -122,7 +122,8 @@ that must not matter with `irrelevant`. Pass the rows used for training as
 A check is a function that gets a case with `model`, `data`, `target`,
 `training` and `options`, and returns `checks.passed(text)`,
 `checks.failed(text, next_step)` or `checks.unknown(text, next_step)`. The task
-can be a new word.
+can be a new word. `survival`, `recommend`, `groups` and `effects` are taken by
+the models of Falak ML.
 
 ```python
 import pandas as pd

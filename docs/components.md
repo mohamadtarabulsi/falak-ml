@@ -187,9 +187,11 @@ np.testing.assert_equal(half_days.to_array()[1, :, 0], [5.5, 2.5])
 
 The first south total is labeled January 1. It becomes usable at 06:00
 on January 2, when the second observation arrives. Linear interpolation
-also waits for both inputs. Use the default `pad` to carry the previous
-observation forward. Set `source_freq` for short or irregular inputs
-without release times.
+also waits for both inputs. Pass `method_kwargs={"kind": "nearest"}`,
+`"previous"` or `"next"` to copy one of the two neighbors instead. There are
+no curved kinds such as cubic. Use the default `pad` to carry the previous
+observation forward. Set `source_freq` for short or irregular inputs without
+release times.
 
 `origin`, `offset`, `closed` and `label` control bin boundaries and dates.
 Summaries include partial bins. Empty bins raise an error. For complete

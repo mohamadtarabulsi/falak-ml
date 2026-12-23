@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: SUL-1.0
 """Conditional autoregressive integrated moving averages for regular panels."""
 
-from collections import abc
 import dataclasses
 
 import numpy as np
@@ -10,6 +9,7 @@ from scipy import optimize
 from scipy import signal
 
 from falak_ml.forecast import _local_windows
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
@@ -17,6 +17,43 @@ from falak_ml.forecast import _validation
 Array = features.Array
 Order = tuple[int, int, int]
 Season = tuple[int, int, int, int]
+
+# Regular orders, seasonal orders and whether a constant is fitted.
+_VALIDATED = (
+    ((0, 1, 0), (0, 0, 0), False),
+    ((0, 0, 0), (0, 0, 0), True),
+    ((0, 1, 0), (0, 0, 0), True),
+    ((1, 0, 0), (0, 0, 0), True),
+    ((2, 0, 0), (0, 0, 0), True),
+    ((0, 0, 1), (0, 0, 0), True),
+    ((1, 0, 1), (0, 0, 0), True),
+    ((0, 1, 1), (0, 0, 0), False),
+    ((1, 1, 0), (0, 0, 0), False),
+    ((0, 0, 0), (0, 1, 0), False),
+    ((0, 0, 0), (0, 1, 0), True),
+    ((0, 0, 0), (1, 0, 0), True),
+    ((0, 0, 0), (0, 1, 1), False),
+)
+_COMPARED = (
+    ((0, 1, 0), (0, 0, 0), False),
+    ((0, 0, 0), (0, 0, 0), True),
+    ((0, 1, 0), (0, 0, 0), True),
+    ((1, 0, 0), (0, 0, 0), True),
+    ((2, 0, 0), (0, 0, 0), True),
+    ((1, 0, 1), (0, 0, 0), True),
+    ((0, 1, 1), (0, 0, 0), False),
+    ((0, 1, 1), (0, 0, 0), True),
+    ((1, 1, 1), (0, 0, 0), True),
+    ((0, 1, 2), (0, 0, 0), False),
+    ((2, 1, 2), (0, 0, 0), False),
+    ((0, 0, 0), (0, 1, 0), False),
+    ((0, 0, 0), (0, 1, 0), True),
+    ((0, 1, 0), (0, 1, 1), False),
+    ((0, 1, 1), (0, 1, 1), False),
+    ((1, 0, 0), (0, 1, 1), True),
+    ((0, 1, 1), (1, 0, 0), False),
+    ((0, 1, 1), (1, 0, 1), False),
+)
 
 
 def _orders(values: tuple, limits: tuple) -> tuple:
@@ -153,6 +190,7 @@ class _Conditional:
     ma: Array
     ar: Array
     difference: Array
+    size: int
 
 
 def _estimate(
@@ -180,6 +218,7 @@ def _estimate(
         ma,
         ar,
         difference,
+        sum(spec.order[::2]) + sum(spec.season[:3:2]) + design.shape[1],
     )
 
 
@@ -203,28 +242,64 @@ def _select(
     return min(scores, key=lambda pair: pair[0])[1]
 
 
+def _compare(
+    candidates: tuple[_Specification, ...],
+    series: Array,
+    known: Array,
+    max_iter: int,
+) -> _Conditional:
+    """Fits every candidate once and returns the one with the lowest AICc.
+
+    All error variances cover the same last observations. This makes models
+    with different differences comparable. A candidate that needs over half
+    of the history for its lags is left out.
+    """
+    first, *others = candidates
+    states = [_estimate(first, series, known, max_iter)]
+    for option in others:
+        if 2 * (option.loss + option.burn) <= len(series):
+            states.append(_estimate(option, series, known, max_iter))
+    count = min(len(state.innovations) for state in states)
+    scale = np.max(np.abs(series)) or 1.0
+
+    def criterion(state: _Conditional) -> float:
+        """Treats errors at the level of rounding as equal."""
+        size = state.size + 1
+        if count <= size + 1:
+            return np.inf
+        errors = state.innovations[-count:] / scale
+        variance = max(np.mean(errors**2), np.finfo(float).eps ** 2)
+        return count * (np.log(variance) + 2 * size / (count - size - 1))
+
+    return min(states, key=criterion)
+
+
 def _states(
     history: pd.DataFrame,
     panel: features.Panel,
     candidates: tuple[_Specification, ...],
-    validation: int,
+    validation: int | None,
     max_iter: int,
-) -> abc.Iterator[_Conditional]:
-    """Selects and refits once for each series at this origin."""
+) -> list[_Conditional]:
+    """Selects and fits one model for each series at this origin."""
     groups = _local_windows.folds(
         history, panel, model="ARIMA", minimum=2, width=validation
     )
-    for series, known in zip(panel.targets, panel.known):
-        chosen = candidates[0]
+
+    def estimate(series, known):
+        chosen = candidates
         if validation:
-            chosen = _select(
-                candidates, series, known, next(groups)[0], max_iter
-            )
-        yield _estimate(chosen, series, known, max_iter)
+            window = next(groups)[0]
+            chosen = (_select(candidates, series, known, window, max_iter),)
+        return _compare(chosen, series, known, max_iter)
+
+    return _per_series.each(panel, estimate, panel.targets, panel.known)
 
 
 def _builder(
-    candidates: tuple[_Specification, ...], validation: int, max_iter: int
+    candidates: tuple[_Specification, ...],
+    validation: int | None,
+    max_iter: int,
 ) -> Forecaster:
     """Builds a fresh set of per-series fits at each outer forecast origin."""
     max_iter = _validation.positive(max_iter, "max_iter")
@@ -265,7 +340,7 @@ def arima(
     Returns:
         A point forecaster using all supplied known covariates as regressors.
     """
-    return _builder(_fixed(order, seasonal_order, constant), 0, max_iter)
+    return _builder(_fixed(order, seasonal_order, constant), None, max_iter)
 
 
 def _fixed(
@@ -284,54 +359,44 @@ def _fixed(
 def auto_arima(
     *,
     period: int | None = None,
-    validation: int = 7,
+    validation: int | None = None,
     max_iter: int = 60,
 ) -> Forecaster:
-    """Selects a parsimonious ARIMA by historical multi-step absolute error.
+    """Selects one ARIMA per series from a list of common orders.
 
     Args:
         period: Optional seasonal cycle of at least two observations.
-        validation: Number of released observations to reserve for selection.
+        validation: None fits every candidate to the entire available history
+            and takes the lowest AICc. A number takes the lowest absolute
+            error on so many reserved observations among simpler candidates.
         max_iter: Evaluation budget per fit.
 
     Returns:
-        A forecaster that selects each series independently and refits
-        the winning specification on its entire available history. The
+        A forecaster that selects each series independently. With a number for
+        validation the winner is refitted on the entire available history. The
         validation fit excludes labels released at or after its origin
         and checks availability of every known input. For direct calls with
         regressors, use history.attrs['forecast_known_at'] for release times.
     """
-    validation = _validation.positive(validation, "validation")
-    return _builder(_candidates(period), validation, max_iter)
+    return _builder(*_search(period, validation), max_iter)
 
 
-def _candidates(period: int | None) -> tuple[_Specification, ...]:
-    """Builds the search space shared by all automatic ARIMA forecasts."""
-    candidates = [
-        _Specification(order, (0, 0, 0, 0), intercept)
-        for order, intercept in (
-            ((0, 1, 0), False),
-            ((0, 0, 0), True),
-            ((0, 1, 0), True),
-            ((1, 0, 0), True),
-            ((2, 0, 0), True),
-            ((0, 0, 1), True),
-            ((1, 0, 1), True),
-            ((0, 1, 1), False),
-            ((1, 1, 0), False),
-        )
-    ]
+def _search(
+    period: int | None, validation: int | None
+) -> tuple[tuple[_Specification, ...], int | None]:
+    """Builds the search shared by all automatic ARIMA forecasts."""
+    if validation is not None:
+        validation = _validation.positive(validation, "validation")
     if period is not None:
         period = _validation.positive(period, "period")
         if period < 2:
             raise ValueError("period must be at least two.")
-        candidates.extend(
-            _Specification((0, 0, 0), (*season, period), constant)
-            for season, constant in (
-                ((0, 1, 0), False),
-                ((0, 1, 0), True),
-                ((1, 0, 0), True),
-                ((0, 1, 1), False),
-            )
-        )
-    return tuple(candidates)
+    options = _COMPARED if validation is None else _VALIDATED
+    return (
+        tuple(
+            _Specification(order, (*season, period or 0), constant)
+            for order, season, constant in options
+            if period or not any(season)
+        ),
+        validation,
+    )

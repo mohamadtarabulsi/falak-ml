@@ -59,7 +59,10 @@ def test_summary_measures_members_and_follows_leaderboard(trained, tmp_path):
 
 
 def test_summary_omits_unfinished_models_and_unmeasured_stages():
-    model = forecast.Predictor(2).fit(_history(), windows=1, time_limit=1e-12)
+    with pytest.warns(UserWarning, match="Not tried: naive, seasonal, extra"):
+        model = forecast.Predictor(2).fit(
+            _history(), windows=1, time_limit=1e-12
+        )
     summary = model.fit_summary().set_index("model")
     assert set(summary.index) == {"ridge", "ensemble"}
     assert summary.at["ridge", "weight"] == 1

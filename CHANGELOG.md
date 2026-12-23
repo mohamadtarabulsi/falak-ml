@@ -49,6 +49,291 @@
   rows for a test. That series gets [a forecast without a
   test](docs/staggered-predictor.md) and a warning. The error of
   `Predictor.fit_quantiles` now names the short series and `min_history`.
+- TimesFM 3 now asks for acknowledge_license=True for a local folder too, as it
+  did for the download, because Google's license covers local copies. The
+  TimesFM 3 and TiRex guides say who may use the weights and which model to take
+  for commercial work.
+- The Toto 1, PatchTST-FM, density ratio and transfer interval modules now
+  credit Datadog, IBM and MLForecast in the file, in THIRD_PARTY_NOTICES.md and,
+  for the first three, in the guide.
+- Corrected the license, the copyright year or the statement of changes in 19
+  files with adapted code. The release check now fails if a header has such a
+  mistake.
+- Corrected line links and descriptions of changes in THIRD_PARTY_NOTICES.md.
+  The guides now say which kinds of interpolation resample offers and that a
+  training budget draws rows from the whole history.
+- Polars forecasts no longer depend on the order of the rows. With
+  scale="standard" or Box-Cox, sorted and shuffled copies of the same table
+  could give LightGBM different splits and different forecasts.
+- fit_polars, polars_run, polars_cv, tune_polars, predict and the other Polars
+  functions now accept a pandas DataFrame directly. If dates sit in the index, a
+  column mixes types or dates are periods, the message says what to write.
+- date_features and time_features now take month_start, month_end,
+  quarter_start, quarter_end, year_start, year_end and days_in_month, also under
+  the pandas names such as is_month_end. An unknown name lists the valid ones
+  and says how to add your own function of the date as a known column.
+- The Polars functions now warn once when a series is too short, or published
+  too late, to give a training row. The warning counts these series and names
+  the first five. Forecasts do not change.
+- Three error messages now name the next step: text columns point to
+  categorical, metric="mape" or "rmse" in boosted cross-validation points to
+  series_metric, and models without names get an example of the mapping.
+- An unknown name in forecast.model now gives one short line with the closest
+  Falak call. Names from Darts, StatsForecast, MLForecast, NeuralForecast and
+  AutoGluon lead to the right one.
+- When a local model cannot fit one series, the message now names that series
+  and points to forecast.local_fallback where it helps. local_fallback now also
+  covers models that find no usable fit.
+- Option names of other libraries, such as season_length, K or p, now get an
+  error that names the Falak option. Passing lags=12 or negative lags to
+  regression now shows what to write instead.
+- state_space_arima and sarimax accept a list of lags, for example order=([1,
+  12], 1, 0) for last month and the same month last year.
+- covariate_regression(lags=[1, 7]) now works without a covariate table. Its
+  predict trains every lead on the same rows, like multi_models=True in Darts.
+- The model card command now says which files the run folder must hold when the
+  folder is missing.
+- falak-ml forecast now names the columns it found and says which to rename to
+  ds and y.
+- A file at an http or https address can now be read without the cloud extra.
+- clean_data and the automatic report now point out a single value that is more
+  than 4 times any other value of its series. Nothing is changed.
+- write_excel no longer stops when some series have no value on the past dates.
+- Automatic mode now gives a range on short histories when the table has 50
+  series or more. The report says on how many errors a range rests when they
+  come from a single past date.
+- `auto_mfles` fits several seasons much better: the number of harmonics follows
+  the length of each period, and the level waits until the seasons are fitted.
+  The mean scaled error on half-hourly electricity demand falls from 1.01 to
+  0.29. `mfles` has a new setting `level_after` and accepts
+  `fourier_order=None`, and saved models keep their forecasts.
+- `auto_mfles` compares better settings. On M4 series that weren't used to
+  choose them, its error falls by 22% on yearly, 4 to 6% on quarterly, 3% on
+  monthly and 7 to 10% on daily data. It is now below AutoMFLES of StatsForecast
+  at every frequency. The new setting `segment` of `mfles` is the fewest values
+  on each side of a trend break.
+- `auto_arima` and its quantile and sample versions now fit 18 common models to
+  the whole history and keep the one with the lowest AICc. On 200 random M4
+  series the mean scaled error falls from 1.02 to 0.86 for monthly data and from
+  1.09 to 1.07 for quarterly data. Set `validation` to choose on reserved
+  observations as before; saved models keep their forecasts.
+- `forecast.transform` accepts `scale="mean_abs"`, which divides each series by
+  its mean absolute value and keeps zero at zero. An unknown scale now lists the
+  accepted names.
+- `forecast.masked_tabular` now gives the model the last value before each
+  forecast starts, which cut the MASE by 12 to 24% on daily, weekly and monthly
+  M4 series. Forecasts of new fits change. Pass `latest=False` for the old
+  columns; saved models forecast as before.
+- `forecast.quantile_regression` accepts `strategy="masked"`: each quantile
+  trains like `masked_tabular`, on one row per past date for any number of
+  leads. This keeps training small for long horizons.
+- Chronos functions now say which name to use for AutoGluon's copies, such as
+  `autogluon/chronos-2`, and list the supported names for any other unknown one.
+- `forecast.intermittent_quantiles("zero")` gives a range around a forecast of
+  no demand, based on past sales. An unknown method now lists the ones that
+  work.
+- `forecast.neural` now names the likelihood or the linear model when dropout
+  cannot be used with it.
+- A `Predictor` now names the model that cannot use `sample_weight` or
+  `known_by_horizon`, and the model that cannot be saved with `data_only=True`,
+  and says what to do instead.
+- prophet_samples no longer starts a new Python process for every forecast
+  window, so backtests with Prophet paths are several times faster. The same
+  seed gives the same paths as before, and your own NumPy random numbers stay
+  untouched.
+- Prophet with country= or holidays= now stops with a clear message when the
+  dates have a time zone other than UTC, because Falak reads them in UTC and
+  holidays could land on the wrong day. The message says how to remove the zone.
+- forecast.harmonic and fit_harmonic now try up to 10 frequencies per cycle
+  instead of 3, which lowers the error on hourly and half-hourly data with sharp
+  peaks. Pass max_harmonics=3 for the old behaviour. Saved predictors keep their
+  setting.
+- forecast.tbats and forecast.bats now ignore known inputs instead of stopping
+  the whole comparison, so you can compare them with Prophet on a table with
+  prices or promotions. forecast.adjust_covariates(forecast.tbats(...)) adds the
+  inputs.
+- Two Prophet errors now say what to do: how to write a custom cycle, and which
+  column logistic growth needs.
+- forecast.tbats now uses the much faster engine of StatsForecast when that extra
+  is installed and all periods are whole numbers. engine="tbats" keeps the
+  earlier forecasts, and saved models keep their engine.
+- The guide to Prophet, BATS and TBATS now points to the pages about ranges,
+  inputs, uneven dates and missing days. The promotion example in the StatsForecast guide runs as
+  written.
+- The N4SID guide shows how to fit each series on its own with run_independent
+  and which settings match Darts' KalmanForecaster.
+- A new guide, docs/from-darts.md, names the Falak call for each of the 64 model
+  classes of Darts 0.48.1 and for its common options.
+- A new guide, docs/from-mlforecast.md, names the Falak call for each class, lag
+  transform, target transform and common option of MLForecast 1.1.0.
+- A new guide, docs/from-autogluon.md, names the Falak call for every time
+  series model, ensemble and preset of AutoGluon 1.6.4, for the common arguments
+  and methods, and for the basics of TabularPredictor.
+- `forecast.stack` and the ridge layer of `layered_ensemble` now divide every
+  series by its own past size before the regression and multiply the correction
+  back. Large series no longer decide the correction of small ones, and models
+  saved earlier forecast as before.
+- `CatBoostRegressor`, `CatBoostClassifier` and other models that scikit-learn
+  can clone now work in every recipe that takes an estimator, including
+  `regression`, `stack`, `masked_tabular`, `direction_model` and `hurdle_model`.
+  The guide on global models shows how to use LightGBM, XGBoost or CatBoost.
+- `fit_boosted_regression`, `fit_boosted_cv` and `fit_polars_boosted_cv` have a
+  new argument `params` for any training parameter of the engine, for example
+  `{"num_leaves": 63, "min_data_in_leaf": 20}`. Names that Falak controls, such
+  as the objective or the number of rounds, raise an error that says what to use
+  instead.
+- `boosted_joint`, `boosted_quantiles` and `boosted_samples` accept the same
+  `params`, and their files keep them.
+- `fit_boosted_regression(validation_size=0)` trains exactly `rounds` trees on
+  all rows, native categories included, instead of holding back the newest
+  dates.
+- Predictors saved by 0.6.0 with `local_fallback` around `auto_theta` or
+  `auto_ets` open again.
+- Theta and FourTheta models now use the first and last half cycle when they
+  estimate the season, which helps most with short histories. `legacy=True`
+  keeps the forecasts of version 0.7, and saved predictors load with it by
+  themselves.
+- `forecast.model("theta")` now fits its smoothing rate and looks for a season
+  of up to 24 values, or uses the `period` you give it. `alpha` alone still
+  gives the model of version 0.7, for example `alpha=0.3`.
+- `fft` with `required_matches="auto"` now also finds daily, weekly and yearly
+  cycles on grids such as 2h, 15min or 2D. Before, it silently did nothing
+  there. `legacy=True` keeps the forecasts of version 0.7.
+- `auto_theta`, `fit_theta` and the theta member of `Predictor` now find a clear
+  season in two or three cycles, for example in two years of monthly data.
+  `legacy=True` keeps the test of version 0.7.
+- Forecasts with scikit-learn's boosted trees no longer wait for other programs
+  on a busy computer. On four processors with 30 programs waiting, one took 116
+  s before and 0.09 s now, with the same numbers.
+- Tables of up to 20,000 values are trained on one thread with scikit-learn
+  versions before 1.10 too, which saves minutes on a busy computer.
+- `check_model` loads the tasks survival, recommend, groups and effects by
+  itself and names the predictor each one needs.
+- Opening a file saved by a later version now says which version it needs.
+- Importing a part of Falak ML without pandas now gives the install command.
+- `StaggeredPredictor` files ranked by `mase` or `rmsse` open again, also those
+  saved earlier.
+- `Predictor` with `freq=1` and `mase` or `rmsse` can show its leaderboard,
+  evaluate, and be saved and opened again.
+- `evaluate`, `evaluate_quantiles`, `evaluate_intervals` and
+  `feature_importance` now score the rows that have an outcome and warn how many
+  were left out.
+- The error for a short history now names a number of windows or a `min_history`
+  that works, calibration windows included.
+- One short series no longer leaves a preset with the last value only. Without
+  `windows`, `fit` uses one or two past dates if that keeps more models, and a
+  warning says so.
+- `feature_importance` reports 0 at once for inputs that no model reads.
+- With a time limit, presets start with the quick models, and a warning names
+  the models that were not tried.
+- `StaggeredPredictor` shares its `time_limit` between the end dates instead of
+  giving each one the whole limit.
+- `gru`, `lstm` and `rnn` networks now add a linear map of the past values. On
+  hourly data `rnn` and `lstm` have less error. On monthly and quarterly data
+  `gru` is about the same as before. Saved models keep their network;
+  `linear_skip=False` trains the old one.
+- New rows may write their dates in another style than the known table, such as
+  `10.12.2025` beside real dates.
+- Tables that were pasted twice are noticed also when they hold lists or no
+  order numbers.
+- Predictions for a spreadsheet leave out a total with any usual word in seven
+  languages, also with a note below it. A company called Total stays, and so
+  does a real last row whose number happens to be the sum of the others.
+- A note asks about numbers such as `1.250 kg`, which can mean one or a
+  thousand, and about another currency in the new rows.
+- Each of several long answers has its own column with its chance in
+  `predictions.csv`.
+- Numbers such as `72 °C`, `80 km/h` and `1 250 kg` are read as numbers. Postal
+  codes such as `811 01` stay text.
+- Falak ML runs on pandas 3 as well as pandas 2, from 2.2.1, and on Python 3.15.
+  A model saved with pandas 2 opens with pandas 3. If a file from pandas 3 can't
+  be opened with pandas 2, the error names the versions that open it. The extras
+  `statsforecast`, `toto` and `spark` still install pandas 2.
+- With pandas 3, editing a table after `fit_polars` no longer changes the
+  forecasts of the model.
+- Automatic mode forecasts new opening days right up to a year after a shop
+  began to open on them. Until now, a shop that opened on Sundays 14 weeks ago
+  got Sunday forecasts up to 80% too high.
+- With pandas 3, a table with day-first dates no longer reads `2025-12-10` in
+  new rows as October 12.
+- When days are added up to weeks or longer periods, the last period of a series
+  that ends a few days before the others is left out. Its part total looked like
+  a bad week and could halve the forecast.
+- With a short history, automatic forecasts test a promotion or another input
+  known ahead on three short past periods in place of one long one. They no
+  longer drop it because the best model needs more examples to notice it.
+- `ets` and `auto_ets` start each season at its average over all cycles and let
+  a trend change more slowly, so hourly forecasts no longer explode. A trend
+  starts with the flattest of three lines and has to improve the fit more, the
+  faster it changes. On M4 series that weren't used to choose this, the error of
+  `auto_ets` falls by 18% on yearly, 2% on quarterly, 4 to 8% on monthly and 36
+  to 39% on hourly data, and stays the same on weekly data. Models saved by
+  0.7.0 forecast as before. Pass `legacy=True` for the old start.
+- `auto_ets` picks a structure with multiplicative errors only if they stay
+  below a quarter of the forecast. Values near zero at night no longer spoil the
+  day.
+- `auto_ces` and `auto_ces_samples` start from averaged seasons, search more
+  steadily and no longer drift away on long histories. The error falls by 7 to
+  15% on half-hourly electricity demand, by up to a third on hourly data, by
+  1 to 4% on yearly to monthly data and changes by at most 2% on daily data.
+  Models saved by 0.7.0 forecast as
+  before. Pass `legacy=True` for the old way.
+- `ets` tries again with slower changes when a multiplicative structure reaches
+  zero, instead of stopping the run.
+- `time_limit` in `Predictor.fit` and `tune_predictor` now plans for the whole
+  fit. A model that is still running is dropped, and time is kept for
+  calibration and the final fit. A warning and `failed_models()` name what was
+  left out. A limit of 20 seconds took 52 before and takes 19 now. The final fit
+  can still end a little late: 68 seconds with a limit of 60 on hourly data.
+- A series that repeats every week exactly no longer makes the default ridge
+  model explode. A past average that hardly moves counts as constant.
+- The leak check compares every match with the newest targets that were out by
+  then. An honest old value or average of a very smooth series no longer counts
+  as a leak.
+- `forecast.stack` tests its corrections on earlier dates and uses them only as
+  far as they lowered the error. On 200 hourly M4 series its scaled error falls
+  from 1.61 to 1.16, the error of the best candidate. `fits` shows the choice,
+  and `tested=False` corrects in any case.
+- Known inputs need no `known_at` any more when they were planned ahead, such as
+  holidays or prices. Without it they count as known before the first date of
+  the table. With it, Falak still refuses inputs that came too late.
+- `polars_cv`, `polars_run`, `tune_polars` and `auto_polars` no longer stop at a
+  series that starts late. It stays out of the windows before it has enough
+  history, and a warning names it. `fit_polars(short="skip")` does the same for
+  the final fit.
+- Shared fits on Ray and Spark take `short="skip"` to leave out series with too
+  few rows or an early end, and name them in a warning. `as_of` defaults to the
+  date after the last row.
+- Input columns can hold words and blanks. Each word becomes one input, such as
+  `offer=sale`, and a blank in a past row takes the value before it, with a
+  warning. Blanks in the plan still stop the forecast.
+- `TablePredictor` takes `sample_weight`, your own function as `metric` and
+  `fit(keep="all")`. `evaluate(data)` and `leaderboard(data)` score new rows,
+  and `predict(data, model=...)` uses one model. AutoGluon's names for
+  arguments, methods and presets now give an error that says what to write
+  instead, here and in `Predictor`.
+- Without inputs known ahead, the pooled models of the presets learn the change
+  since the last season and read values from the same time a week or a year ago.
+  Boosted trees follow the metric that ranks them. Compared with 0.7.0, the mean
+  scaled error of `high_quality` falls from 1.21 to 1.17 on daily, 2.48 to 2.06
+  on weekly and 1.15 to 0.89 on hourly M4 series. On daily cash withdrawals it
+  stays about the same. `best` changes little, because it mostly follows its
+  pretrained model.
+  The longer history costs time: a fit on daily series takes 1.2 to 1.4 times as
+  long.
+- `high_quality` can use a pretrained model: `fit(history,
+  preset="high_quality", pretrained=True)` adds Chronos-3 small, with the
+  `chronos` extra and a download of 311 MB. It is the same as
+  `preset="pretrained_ensemble"`. Without the option nothing is downloaded.
+- For weekly data without known inputs, `high_quality`, `best_quality`,
+  `pretrained_ensemble` and `best` also try two tree models that know the time
+  of the year. On weekly cash withdrawals the error fell by 3 to 8% on three of
+  four past dates and rose by 5% on the fourth. Other weekly data changed by
+  less than 2%.
+- `auto_quantiles` and `Predictor.fit_quantiles` compare a third kind of boosted
+  trees, the masked model, which sees the known inputs of each date next to the
+  latest values. It can be saved with `data_only=True`, takes series that start
+  on different dates and reads at most `max_samples` rows.
 - Rows without an answer no longer stop [table predictions](docs/tables.md) or
   count as a class of their own. `TablePredictor.fit` leaves them out and says
   how many. `falak-ml table` predicts them if there is no `--new`.
@@ -62,6 +347,26 @@
   Decide it with `repeat=True` or `repeat=False`.
 - The guides install from PyPI, and say [where to get the files they
   read](docs/install.md#files-that-the-guides-read).
+- `fit_polars`, `polars_cv` and the other Polars functions train faster with less
+  memory. On 1,000 series of 1,000 days, 14 direct ridge models take 1.5 s and
+  200 MiB instead of 3.3 s and 536 MiB. The forecasts are the same.
+- `tune_distributed_frame` and `distributed_model` start each LightGBM training
+  on Dask 0.2 s sooner. A search of four settings on two workers takes 4.4 s
+  instead of 6.0 s.
+- `TablePredictor` predicts three to five times faster with `fast` and
+  `balanced`, at about the same error. One model per kind learns from every row
+  instead of averaging five folds where time is left, trees use every processor,
+  and dates and names are read faster. A tenth of `time_limit` is kept for that.
+- `patchtstfm_model` returns the median instead of the mean, and both PatchTST-FM
+  functions average the forecasts from the whole history, its last 512 rows and
+  its last 256 rows. The absolute error falls by 2% to 8% on seven public
+  datasets. `point="mean"` and `average=False` give the forecasts of before.
+- PatchTST-FM no longer pulls a forecast back to the old level [after a sudden
+  jump](docs/patchtstfm.md#after-a-sudden-jump). On 139 daily series the error
+  in the months after a jump falls by about half.
+- The guide to TiDE has [settings for many hourly
+  series](docs/neural-dense.md#settings-for-many-hourly-series). On 207 hourly M4
+  series they lower the scaled error from 0.96 to 0.74.
 
 ## 0.7.0
 

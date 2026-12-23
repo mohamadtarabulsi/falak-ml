@@ -6,6 +6,7 @@ import copy
 import dataclasses
 from typing import Any
 
+from falak_ml import _other_names
 from falak_ml.forecast import _backup_model, _budget, _ended, _lead_weights
 from falak_ml.forecast import _missing_inputs, _origins, _row_loss
 from falak_ml.forecast import _horizon_features as horizon_features
@@ -25,6 +26,9 @@ from falak_ml.forecast.checkpoints import Checkpoint
 from falak_ml.forecast.data import DataSource
 
 
+@_other_names.explained(
+    _other_names.FORECAST_ARGUMENTS, _other_names.FORECAST_METHODS
+)
 @_integer_steps.supported
 class Predictor(
     _predictor_reports.Reports,
@@ -160,6 +164,7 @@ class Predictor(
         data: DataSource,
         *,
         preset: str | None = None,
+        pretrained: bool = False,
         exclude: abc.Sequence[str] = (),
         tuning_data: DataSource | None = None,
         windows: splits.Windows | tuple[int, ...] = None,
@@ -169,11 +174,12 @@ class Predictor(
     ) -> dict[str, fitting.Recipe]:
         """Builds fresh recipes for the requested history without fitting.
 
-        Arguments match fit. Use the same window and calibration settings
-        to preview the exact lineup. Edit the returned mapping and pass it
-        as models to fit to customize a preset.
+        Arguments match fit. Pass both the same windows and calibration
+        settings to preview the exact lineup. Edit the returned mapping
+        and pass it as models to fit to customize a preset.
         """
-        config = self._config
+        preset = presets.chosen(preset, pretrained)
+        config, data = self._config.worded(data)
         data, tuning_data, _ = _series_split.split(config, data, tuning_data)
         history, windows, step, cutoffs, _ = splits.schedule(
             config,
@@ -183,7 +189,7 @@ class Predictor(
             step,
             cutoffs,
             calibration_windows,
-            minimum.Requirements(None, preset, exclude, "raise"),
+            minimum.Requirements(None, preset, exclude, "raise", True),
         )
         _, candidates = plan.prepare(
             config,
@@ -205,6 +211,7 @@ class Predictor(
         models: abc.Mapping[str, fitting.Recipe] | None = None,
         *,
         preset: str | None = None,
+        pretrained: bool = False,
         exclude: abc.Sequence[str] = (),
         on_error: str = "raise",
         validation_refit: presets.Refit = "preset",
@@ -231,7 +238,11 @@ class Predictor(
             preset: Candidate set instead of models. Use fast, balanced,
                 comprehensive, neural, medium_quality, high_quality,
                 best_quality, pretrained_fast, pretrained,
-                pretrained_ensemble or best. Short histories get fewer lags.
+                pretrained_ensemble or best. Short histories limit lags.
+            pretrained: Let Chronos-3 small lead high_quality, which then
+                equals pretrained_ensemble. It needs the chronos extra and
+                downloads 311 MB once. Without it, high_quality learns from
+                your data alone.
             exclude: Candidate names to omit before training.
             validation_refit: Refit pooled models every origin, once (False),
                 every N origins, or "auto" for the rounded square root of
@@ -242,25 +253,26 @@ class Predictor(
                 refit. Data checks still raise. Defaults to "raise".
             tuning_data: Adjacent labeled suffix for rolling validation.
                 Refit includes this suffix. Replaces windows and cutoffs.
-            windows: Number of validation origins. Defaults to three.
-                A tuple fits successive blends then reserves its last count
-                for evaluation. Requires all candidates and no search budget.
-                "auto", the default for best_quality and best, picks up to
-                five.
+            windows: Number of validation origins. Defaults to three, or
+                fewer for a short series. A tuple fits successive blends then
+                reserves its last count for evaluation. Requires all
+                candidates and no search budget. "auto", the default for
+                best_quality and best, picks up to five.
             cutoffs: First forecast dates for all IDs or a table of unique_id
                 and origin pairs. Replaces windows and step. Each horizon must
                 end before the reserved calibration period.
             step: Distance between adjacent origins, defaulting to horizon.
-            calibration_windows: Number of disjoint horizon blocks reserved
-                after selection to calibrate intervals and quantiles. Each
-                block refits all completed models outside the search budget.
+            calibration_windows: Horizon blocks reserved after selection to
+                calibrate intervals and quantiles. Each refits all models.
             ensemble_size: Maximum greedy blend iterations, or one to deploy
                 a single model.
             prefer: Candidate to keep unless the blend beats it with 90%
                 confidence over at least three dates. Set by pretrained presets.
             weights: Your own blend, such as {"ridge": 0.7, "naive": 0.3}.
                 Every candidate is still scored on past dates.
-            time_limit: Seconds for validation. A running trial can finish.
+            time_limit: Seconds for the whole fit. The first model always
+                finishes. A later one that runs out is in failed_models. With
+                a limit, presets try quick models first.
             patience: Stop after this many trials without improvement.
             keep: "all" trains every candidate for use, and "blend" only
                 those in the blend, which is faster. The leaderboard shows
@@ -269,7 +281,8 @@ class Predictor(
         Returns:
             This predictor. A failed fit preserves any previous fit.
         """
-        config = self._config
+        preset = presets.chosen(preset, pretrained)
+        config, data = self._config.worded(data)
         budget = _budget.Budget(time_limit, patience, config.objective.keys)
         if isinstance(windows, tuple) and (
             budget.limited or on_error != "raise"
@@ -343,11 +356,12 @@ class Predictor(
         Returns:
             This predictor with an empty validation leaderboard.
         """
-        data, _, apart = _series_split.split(self._config, data)
-        history = self._config.normalize(data)
+        config, data = self._config.worded(data)
+        data, _, apart = _series_split.split(config, data)
+        history = config.normalize(data)
         rows = apart.join(history)
-        _input_leaks.check(self._config, rows, {name: model})
-        config = self._config.scaled(rows)
+        _input_leaks.check(config, rows, {name: model})
+        config = config.scaled(rows)
         state = fitting.single(
             config,
             history,

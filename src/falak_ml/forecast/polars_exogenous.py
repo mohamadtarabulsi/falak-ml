@@ -55,7 +55,7 @@ def _inputs(data: Source, freq: str | int) -> tuple[pl.DataFrame, list[str]]:
     if any(frame.null_count().row(0)):
         raise ValueError("Missing covariate, identifier or timestamp")
     frame = frame.with_columns(
-        polars_input.identifiers(frame),
+        polars_input.identifiers(frame)[0],
         *(_times(frame[name], freq) for name in dates),
         *(_numbers(frame[name]) for name in targets),
     )
@@ -210,9 +210,9 @@ def transform_exog_polars(
     """Build exogenous features with explicit release times in Polars.
 
     Args:
-        df: Polars DataFrame, LazyFrame, CSV or Parquet path. Include ds,
-            optional unique_id and numeric measurements. Supply known_at or
-            a more specific <column>_known_at to override release at ds.
+        df: Polars or pandas table, LazyFrame, CSV or Parquet path. Include
+            ds, optional unique_id and numeric measurements. Supply known_at
+            or a more specific <column>_known_at to override release at ds.
         lags: Positive point lags. Use () for window features alone.
         lag_transforms: Per-lag operations on each covariate. Offset and
             Combine use the publication dates of their actual inputs.

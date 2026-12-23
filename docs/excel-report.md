@@ -57,5 +57,6 @@ a range. Map other names with `columns`, and pass past rows for the charts:
 - An existing file of that name is replaced.
 - The range needs a predictor that was fitted with `calibration_windows`.
 - For a table, the range of the total adds up the ranges of all series. That is
-  wider than needed, and the summary says so.
+  wider than needed, and the summary says so. The same holds for `auto` with a
+  very short history.
 - A sheet holds at most 1,048,576 rows. A larger forecast stops with an error.

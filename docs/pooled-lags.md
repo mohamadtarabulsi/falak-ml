@@ -15,7 +15,7 @@ def store(name, days, base):
     return pd.DataFrame({
         "unique_id": name,
         "ds": dates,
-        "y": base + dates.dayofweek + dates.day % 3,
+        "y": base + dates.day_of_week + dates.day % 3,
     })
 
 

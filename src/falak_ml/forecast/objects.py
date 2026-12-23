@@ -11,6 +11,7 @@ import contextlib
 import errno
 import hashlib
 import importlib.metadata
+import io
 import json
 import os
 from pathlib import Path
@@ -23,6 +24,7 @@ from typing import Any
 import warnings
 
 import cloudpickle
+import pandas as pd
 
 from falak_ml.forecast import _limits
 from falak_ml.forecast._remote import reads, writes
@@ -130,6 +132,41 @@ def _unpack(block: bytes) -> tuple[dict, bytes]:
     return metadata, payload
 
 
+def _rebuild(payload: bytes) -> Any:
+    """Opens a pickle, also one that holds an empty date of pandas 2."""
+    try:
+        return pickle.loads(payload)
+    except AttributeError as error:
+        if "nat_unpickle" not in str(error):
+            raise
+        return pd.read_pickle(io.BytesIO(payload))
+
+
+def _opened(payload: bytes, kind: str, saved: str) -> Any:
+    """Opens a pickle, or says which versions can."""
+    advice = f"It opens with the versions that saved it: {saved}."
+    try:
+        return _rebuild(payload)
+    except (AssertionError, NotImplementedError) as error:
+        # pandas 2 gets this far with the dates and categories of pandas 3.
+        raise ValueError(
+            f"Cannot rebuild {kind} with pandas {pd.__version__}. {advice}"
+        ) from error
+    except (AttributeError, TypeError, ValueError, EOFError) as error:
+        raise ValueError(f"Cannot rebuild {kind}: {error}. {advice}") from error
+    except ImportError as error:
+        if str(error.name).startswith("falak_ml"):
+            raise ImportError(
+                f"Cannot rebuild {kind}: {error}. It was saved with {saved}. "
+                "Open it with that version of falak-ml or a later one.",
+                name=error.name,
+            ) from error
+        if error.name is None:
+            # A library is there but has moved. A missing one says so itself.
+            error.add_note(advice)
+        raise
+
+
 @reads
 def load_object(
     path: str | os.PathLike[str],
@@ -168,13 +205,8 @@ def load_object(
             f"{path.name} stores functions compiled by Python {python}. "
             f"Open it with that version instead of {_python()}."
         )
-    try:
-        return pickle.loads(payload)
-    except (AttributeError, TypeError, ValueError, EOFError) as error:
-        saved = ", ".join(f"{k} {v}" for k, v in metadata["versions"].items())
-        raise ValueError(
-            f"Cannot rebuild {kind}: {error}. It was saved with {saved}."
-        ) from error
+    saved = ", ".join(f"{k} {v}" for k, v in metadata["versions"].items())
+    return _opened(payload, kind, saved)
 
 
 @contextlib.contextmanager

@@ -115,6 +115,7 @@ def neural(
     custom_encoder: abc.Callable[[int], Any] | None = None,
     custom_decoder: abc.Callable[[int], Any] | None = None,
     tide: abc.Mapping[str, int | bool] | None = None,
+    linear_skip: bool | None = None,
 ) -> _Neural:
     """Builds a shared neural forecaster for backtest, predict or run.
 
@@ -191,12 +192,9 @@ def neural(
         norm_type: LayerNorm, LayerNormNoBias or RMSNorm for attention models.
         feed_forward: TFT post-attention update. Defaults to a gated network.
         add_relative_index: Give TFT relative historical and future positions.
+        linear_skip: Add a linear map of the past to GRU, LSTM and RNN blocks.
     """
     architecture = settings.beats_kind(architecture, generic_architecture)
-    settings.switch(
-        architecture, "tft", "add_relative_index", add_relative_index
-    )
-    settings.switch(architecture, "tsmixer", "conditional", conditional)
     windows.check_recipe(architecture, calendar, seed, learning_rate)
     context = _validation.positive(context, "context")
     devices, device = _devices.choose(devices, device)
@@ -296,7 +294,9 @@ def neural(
         ),
         settings.tcn_weight_norm(architecture, weight_norm),
         *custom.attention_options(architecture, norm_type, feed_forward),
-        add_relative_index,
+        settings.switch(
+            architecture, "tft", "add_relative_index", add_relative_index
+        ),
         settings.embedding_sizes(architecture, categorical_embedding_sizes),
         settings.embedding_options(
             static_embeddings, categorical_embedding_sizes
@@ -314,7 +314,7 @@ def neural(
             norm_type,
         ),
         _neural_tide_options.check(architecture, tide),
-        conditional,
+        *custom.switches(architecture, conditional, linear_skip),
         devices,
         _validation.flag(mixed_precision, "mixed_precision"),
     )

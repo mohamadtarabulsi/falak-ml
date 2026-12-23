@@ -10,7 +10,6 @@ from typing import Any, TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
-from sklearn import base
 
 from falak_ml.forecast import _fit_costs
 from falak_ml.forecast import _global_design as design
@@ -18,6 +17,7 @@ from falak_ml.forecast import _pooled
 from falak_ml.forecast import _recursive_fitted
 from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _validation
+from falak_ml.forecast import learner_input
 from falak_ml.forecast import polars_options
 from falak_ml.forecast.regression import (
     _checked,
@@ -144,15 +144,11 @@ def train(
     steps: int,
 ) -> dict[str, Training]:
     """Check the complete lineup before materializing any training rows."""
-    if models is None:
-        raise ValueError("models must map names to regressors")
-    lineup = polars_options.resolve_models(models)
+    lineup = polars_options.resolve_models({} if models is None else models)
     options = polars_options.fit_options(lineup, fit_kwargs)
     states = {}
     for name, estimator in lineup.items():
-        if not isinstance(
-            estimator, base.BaseEstimator
-        ) or not base.is_regressor(estimator):
+        if not learner_input.regressor(estimator):
             raise ValueError("Expected a scikit-learn regressor instance.")
         model = dataclasses.replace(recipe, estimator=estimator)
         states[name] = Training(model, options.get(name, {}))

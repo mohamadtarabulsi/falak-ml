@@ -45,7 +45,7 @@ def _calendar(name: str, dates: pd.Series) -> dict[str, np.ndarray]:
         "days": (dates - pd.Timestamp(2000, 1, 1)) / pd.Timedelta(1, "D"),
         "month": dates.dt.month,
         "day": dates.dt.day,
-        "weekday": dates.dt.dayofweek,
+        "weekday": dates.dt.day_of_week,
         "hour": dates.dt.hour,
     }
     return {
@@ -58,6 +58,20 @@ def _finite(values: pd.Series) -> np.ndarray:
     """Returns numbers with NaN for gaps and for infinite values."""
     numbers = values.to_numpy(dtype=float, na_value=np.nan)
     return np.where(np.isfinite(numbers), numbers, np.nan)
+
+
+def _distinct(values: pd.Series) -> tuple[np.ndarray, pd.Series]:
+    """Returns the place of each cell among the different ones, and these.
+
+    Reading each different name once is much faster. Python takes 1, 1.0 and
+    True for the same cell, though they are written differently, so columns
+    with such a mix keep every cell.
+    """
+    kind = pd.api.types.infer_dtype(values, skipna=True)
+    if kind not in ("string", "integer", "floating", "boolean"):
+        return np.arange(len(values)), values.reset_index(drop=True)
+    places, different = pd.factorize(values, use_na_sentinel=False)
+    return places, pd.Series(different)
 
 
 def _looks(name: str, values: pd.Series) -> dict[str, np.ndarray]:
@@ -117,8 +131,8 @@ class Encoder:
         for item in self.columns:
             if item.role == "category":
                 filled = _columns.plain_text(frame[item.name])
-                common = filled.value_counts().index[:_MOST_LEVELS]
-                self._levels[item.name] = [*map(str, common), _OTHER]
+                levels = _columns.common(filled).index[:_MOST_LEVELS]
+                self._levels[item.name] = [*map(str, levels), _OTHER]
 
     def _learn_spellings(self, frame: pd.DataFrame) -> None:
         """Compares the names of columns with more of them than levels.
@@ -230,11 +244,12 @@ class Encoder:
 
     def _names(self, name: str, values: pd.Series) -> dict:
         """Returns a category and, if there are many, how it is spelled."""
-        filled = _columns.plain_text(values)
-        found = {str(name): self._category(name, filled)}
+        rows, different = _distinct(values)
+        filled = _columns.plain_text(different)
+        found = {str(name): self._category(name, filled).take(rows)}
         if name in self._spellings:
             places = _patterns.place(self._spellings[name], filled.fillna(""))
-            for index, column in enumerate(places.T, start=1):
+            for index, column in enumerate(places[rows].T, start=1):
                 found[_spelling(name, index)] = column
         return found
 

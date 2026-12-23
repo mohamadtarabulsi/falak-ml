@@ -21,7 +21,7 @@ def _sales(days: int = 100) -> pd.DataFrame:
     return pd.DataFrame(
         {
             "ds": dates,
-            "y": 50 + 3 * (dates.dayofweek == 5) + noise,
+            "y": 50 + 3 * (dates.day_of_week == 5) + noise,
             "available_at": dates + pd.Timedelta(54, "h"),
         }
     )

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
 """Linear forecasts that learn interactions between aligned components."""
 
 import torch
@@ -6,7 +6,7 @@ from torch import nn
 from torch.nn import functional
 
 # Adapted from Darts 0.48.1 darts/models/forecasting/dlinear.py and nlinear.py,
-# Copyright 2019 Unit8 SA. See THIRD_PARTY_NOTICES.md. Falak uses context
+# Copyright 2019 Unit8 SA. See THIRD_PARTY_NOTICES.md. Changes: context
 # normalization, release masks, joint distribution heads and partial blocks.
 
 

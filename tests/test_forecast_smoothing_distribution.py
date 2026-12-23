@@ -217,7 +217,7 @@ def test_bad_simulation():
 @pytest.mark.parametrize("code", ["AAM", "MAA", "AMN", "AMA", "MMM"])
 def test_path_stops_above_zero(code):
     """A crash keeps a multiplicative path positive for all later dates."""
-    rollout, params, _ = _innovations.ets_candidate(code, 2, False)
+    rollout, params = _innovations.ets_candidate(code, 2, False)[:2]
     crash = -100.0 if code[0] == "A" else -1.0
     shocks = np.array([[0.0, crash], [0.0, crash], [0.0, 0.0], [0.0, 0.0]])
     values = [1, 2, 1, 2]

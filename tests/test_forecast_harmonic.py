@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Tests multi-cycle smoothing against known signals and direct recursions."""
 
+import math
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -33,6 +35,51 @@ def test_cycles_and_shared_harmonics():
     np.testing.assert_allclose(fit.predict(36), values[140:], atol=1e-10)
     np.testing.assert_array_equal(fit.predict(5), fit.predict(36)[:5])
     assert not fit.fitted.flags.writeable
+
+
+def _rush():
+    """Two weeks of hours with a short morning peak, clean and noisy."""
+    hours = np.arange(24 * 14) % 24
+    values = 50 + 20 * np.exp(-(((hours - 8) / 1.5) ** 2))
+    return values, values + np.random.default_rng(4).normal(size=len(hours)) / 2
+
+
+def test_default_follows_a_sharp_peak():
+    """A short daily rush needs more than a few frequencies."""
+    values, noisy = _rush()
+    fit = fit_harmonic(noisy[:-48], [24])
+    assert len(fit.terms) > 3
+    error = np.abs(fit.predict(48) - values[-48:])
+    assert error.max() < 1
+    few = fit_harmonic(noisy[:-48], [24], max_harmonics=3)
+    assert np.abs(few.predict(48) - values[-48:]).max() > 4
+
+
+def test_default_keeps_the_smaller_model():
+    """Ten frequencies also pick up noise that swings for a few steps."""
+    noise = np.random.default_rng(4).normal(size=200)
+    for step in range(2, 200):
+        noise[step] += 0.8 * noise[step - 1] - 0.64 * noise[step - 2]
+    values = 50 + 3 * np.cos(math.tau * np.arange(200) / 40) + noise
+    few, many = (fit_harmonic(values, [40], max_harmonics=n) for n in (3, 10))
+    assert len(few.terms) < len(many.terms) and few.aicc < many.aicc
+    fit = fit_harmonic(values, [40])
+    assert fit.terms == few.terms and fit.aicc == few.aicc
+
+
+@pytest.mark.parametrize("limit", [None, 2])
+def test_saved_limit(tmp_path, limit):
+    """A reopened Predictor searches as many frequencies as before."""
+    _, noisy = _rush()
+    data = pd.DataFrame(
+        {"ds": pd.date_range("2025-01-01", periods=len(noisy), freq="h")}
+    ).assign(y=noisy)
+    recipe = harmonic([24], max_harmonics=limit)
+    fitted = forecast.Predictor(24, freq="h").fit_single(data, recipe)
+    fitted.save(tmp_path / "harmonic")
+    direct = fit_harmonic(noisy, [24], max_harmonics=limit).predict(24)
+    for predictor in (fitted, forecast.Predictor.load(tmp_path / "harmonic")):
+        np.testing.assert_allclose(predictor.predict().prediction, direct)
 
 
 def test_damped_trend_estimates_the_decay():

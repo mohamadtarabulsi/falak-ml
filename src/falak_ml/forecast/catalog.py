@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Named forecast candidates with fresh fits at each origin."""
 
+from collections import abc
+import inspect
 from typing import Any
 
 from sklearn import ensemble
@@ -11,6 +13,7 @@ from sklearn import preprocessing
 from sklearn import svm
 
 from falak_ml.forecast._types import Forecaster
+from falak_ml.forecast import _model_hints
 from falak_ml.forecast import baselines
 from falak_ml.forecast import classical
 from falak_ml.forecast import state_space
@@ -142,6 +145,31 @@ def _estimator(name: str, options: dict[str, Any]) -> Any:
     return constructor(**{**defaults, **options})
 
 
+def _build(name: str, options: dict[str, Any]) -> Forecaster:
+    """Calls the factory of a known model."""
+    if name in _NATIVE:
+        return _NATIVE[name](**options)
+    if name in SPARSE_MODELS:
+        return intermittent(name, **options)
+    if name in statistical.METHODS:
+        return statistical.statistical_model(name, **options)
+    if name in NEURAL_MODELS:
+        return neural_model(name, **options)
+    estimator = _estimator(name, options.pop("estimator_kwargs", {}))
+    if name in {"ridge", "elastic_net", "lasso", "huber", "knn", "svr"}:
+        estimator = pipeline.make_pipeline(
+            preprocessing.StandardScaler(), estimator
+        )
+    return regression(estimator, **options)
+
+
+def _accepted(name: str) -> abc.Container[str]:
+    """Lists the option names of a known model."""
+    if name in statistical.METHODS:
+        return vars(statistical.statistical_model(name))["options"]
+    return inspect.signature(_NATIVE.get(name, regression)).parameters
+
+
 def model(name: str, **kwargs: Any) -> Forecaster:
     """Builds a point forecaster from the named model catalog.
 
@@ -157,20 +185,17 @@ def model(name: str, **kwargs: Any) -> Forecaster:
         ValueError: Unknown model or incompatible configuration.
         TypeError: Unsupported options or invalid argument types.
     """
-    if not isinstance(name, str) or name not in model_names():
-        choices = ", ".join(model_names())
-        raise ValueError(f"Unknown model {name!r}. Choose from {choices}.")
-    if name in _NATIVE:
-        return _NATIVE[name](**kwargs)
-    if name in SPARSE_MODELS:
-        return intermittent(name, **kwargs)
-    if name in statistical.METHODS:
-        return statistical.statistical_model(name, **kwargs)
-    if name in NEURAL_MODELS:
-        return neural_model(name, **kwargs)
-    estimator = _estimator(name, kwargs.pop("estimator_kwargs", {}))
-    if name in {"ridge", "elastic_net", "lasso", "huber", "knn", "svr"}:
-        estimator = pipeline.make_pipeline(
-            preprocessing.StandardScaler(), estimator
+    names = model_names()
+    if not isinstance(name, str) or name not in names:
+        call = isinstance(name, str) and _model_hints.suggest(name, names)
+        hint = f"Try {call}. " if call else ""
+        raise ValueError(
+            f"Unknown model {name!r}. {hint}"
+            "forecast.model_names() lists all names."
         )
-    return regression(estimator, **kwargs)
+    try:
+        return _build(name, kwargs)
+    except TypeError as error:
+        if option := _model_hints.option(kwargs, _accepted(name)):
+            error.args = (f"{error}. Pass {option} instead.",)
+        raise

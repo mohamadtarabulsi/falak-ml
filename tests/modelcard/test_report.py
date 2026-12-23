@@ -67,7 +67,10 @@ def test_missing_inputs(tmp_path: pathlib.Path) -> None:
     assert html.count("<h2>") == 1
     assert html.count("<li>") == 8
     assert "<table>" not in html
-    with pytest.raises(NotADirectoryError):
+    # A wrong folder needs a sentence, not only its name.
+    with pytest.raises(
+        NotADirectoryError, match="No run folder at .*missing.*manifest.json"
+    ):
         modelcard.render_report(tmp_path / "missing")
 
 

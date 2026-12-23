@@ -1,22 +1,28 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Moves files between cloud storage and local paths, and checks them."""
+"""Moves files between web or cloud storage and local paths, and checks them."""
 
 from collections import abc
 import contextlib
 import functools
 import hashlib
+from http import client
 import importlib
 import inspect
 import pathlib
 import re
 import shutil
+import string
 import tempfile
 from typing import Any, ParamSpec, TypeVar
 from urllib import parse
+from urllib import request
 
 _Options = ParamSpec("_Options")
 _Result = TypeVar("_Result")
 _SCHEME = re.compile(r"[a-z][a-z0-9+.-]+://", re.IGNORECASE)
+_WEB = re.compile(r"https?://", re.IGNORECASE)
+# Seconds without any data before a download stops.
+_PATIENCE = 60
 
 
 def is_url(path: Any) -> bool:
@@ -45,13 +51,38 @@ def _name(url: str) -> str:
     return re.sub(r'[<>:"\\|?*\x00-\x1f]', "_", name)
 
 
+def _download(url: str, local: pathlib.Path) -> None:
+    """Saves a file from a web server.
+
+    Raises:
+        OSError: If the server can't be reached, refuses the file or stops
+            before its end.
+    """
+    # Spaces and accents need an escape. Those that are there stay.
+    address = parse.quote(url, safe=string.punctuation)
+    try:
+        with request.urlopen(address, timeout=_PATIENCE) as source:
+            with local.open("wb") as target:
+                shutil.copyfileobj(source, target)
+            if source.length:
+                raise OSError(f"the last {source.length:,} bytes are missing")
+    except (OSError, client.HTTPException) as error:
+        raise OSError(
+            f"Could not download {url}: {error}. Open the address in a "
+            "browser, or save the file and pass its path"
+        ) from error
+
+
 @contextlib.contextmanager
 def reading(url: str) -> abc.Iterator[pathlib.Path]:
     """Yields a temporary local copy of a remote file."""
     with tempfile.TemporaryDirectory() as folder:
         local = pathlib.Path(folder) / _name(url)
-        with _open(url, "rb") as source, local.open("wb") as target:
-            shutil.copyfileobj(source, target)
+        if _WEB.match(url):
+            _download(url, local)
+        else:
+            with _open(url, "rb") as source, local.open("wb") as target:
+                shutil.copyfileobj(source, target)
         yield local
 
 

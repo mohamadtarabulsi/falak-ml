@@ -162,6 +162,17 @@ def _against(gain: float, simple: str) -> list[str]:
     return lines
 
 
+def _added(contents: Contents) -> list[str]:
+    """Says when nothing but the ranges of the series is known."""
+    several = len(contents.labels) > 1
+    if contents.level is not None or not contents.ranged or not several:
+        return []
+    return [
+        "The range of the total adds up the ranges of all series, so it is "
+        "wider than needed."
+    ]
+
+
 def summary(contents: Contents) -> list[str]:
     """Explains the forecast in a few sentences."""
     dates = contents.total["ds"]
@@ -172,7 +183,7 @@ def summary(contents: Contents) -> list[str]:
         _compared(contents),
     ]
     if contents.report:
-        return [*lines, "", *contents.report[2:]]
+        return [*lines, *_added(contents), "", *contents.report[2:]]
     lines += _tested(contents)
     if contents.ranged and contents.level:
         lines.append(
@@ -184,12 +195,7 @@ def summary(contents: Contents) -> list[str]:
             if contents.past is not None
             else "There is no range."
         )
-    if contents.level is None and contents.ranged and count > 1:
-        lines.append(
-            "The range of the total adds up the ranges of all series, so it "
-            "is wider than needed."
-        )
-    return lines
+    return lines + _added(contents)
 
 
 def choices(contents: Contents) -> pd.DataFrame:

@@ -11,6 +11,8 @@ import math
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _frequencies
+
 _KEYS = ["unique_id", "ds"]
 _SHOWN = 3
 _UNITS = (("D", "day"), ("h", "hour"), ("min", "minute"), ("s", "second"))
@@ -227,7 +229,7 @@ def broken(frame: pd.DataFrame, calendar: pd.Index, together: bool) -> str:
             f"{date(calendar[first - 1])}, not {date(dates[first])}."
         )
         if isinstance(dates, pd.DatetimeIndex) and len(dates) > 2:
-            spacing = pd.infer_freq(dates)
+            spacing = _frequencies.infer(dates)
             if spacing is not None:
                 return f"{text} All dates repeat with freq {spacing}."
         return text + _utc(frame[frame["ds"] == dates[first]], frame[:1])

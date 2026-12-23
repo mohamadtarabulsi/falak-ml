@@ -190,7 +190,7 @@ def test_driver_checks_input_before_dispatch(session):
             source.withColumn("unique_id", source.unique_id.cast("double")),
             horizon=1,
         )
-    with pytest.raises(ValueError, match="known_at"):
+    with pytest.raises(ValueError, match="weather"):
         spark.spark_predict(source, horizon=1, known=["weather"])
     with pytest.raises(ValueError, match="sequence"):
         spark.spark_predict(source, horizon=1, known="weather")
@@ -206,7 +206,7 @@ def test_timestamps_follow_the_session_clock(session):
     other.conf.set("spark.sql.session.timeZone", "America/Chicago")
     days = pd.date_range("2025-10-20", "2026-03-20")
     rows = [
-        (uid, day.date(), float(scale * day.dayofweek + i % 11))
+        (uid, day.date(), float(scale * day.day_of_week + i % 11))
         for scale, uid in enumerate("ab", start=1)
         for i, day in enumerate(days)
     ]

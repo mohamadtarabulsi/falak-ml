@@ -8,11 +8,14 @@ import pandas as pd
 from scipy import linalg
 from scipy import special
 
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import kalman_system
 from falak_ml.forecast.kalman_system import KalmanSystem
+
+_stable = _per_series.numerical("Numerically unstable Kalman forecast.")
 
 
 def _noise(values: np.ndarray) -> tuple[float, float]:
@@ -84,6 +87,7 @@ def _predictions(
     return predictions + deviations.T[..., None] * special.ndtri(levels)
 
 
+@_stable
 def _local(
     values: np.ndarray,
     horizon: int,
@@ -120,6 +124,7 @@ def _observation_order(ids, series, width):
     return order
 
 
+@_stable
 def _joint(panel, system, levels, count, rng):
     """Binds observation rows by ID, independently of panel sorting."""
     ids = pd.Index(panel.keys["unique_id"].unique())
@@ -140,19 +145,16 @@ def _model(system, levels, count, seed):
         """Filters only the available history and extrapolates through gaps."""
         panel = features.target_panel(history, future, freq)
         rng = kalman_system.generator(seed)
-        try:
-            with np.errstate(over="raise", invalid="raise", divide="raise"):
-                if system is None:
-                    output = np.stack(
-                        [
-                            _local(values, panel.horizon, levels, count, rng)
-                            for values in panel.targets
-                        ]
-                    )
-                else:
-                    output = _joint(panel, system, levels, count, rng)
-        except (FloatingPointError, np.linalg.LinAlgError) as error:
-            raise ValueError("Numerically unstable Kalman forecast") from error
+        if system is None:
+            output = np.stack(
+                _per_series.each(
+                    panel,
+                    lambda y: _local(y, panel.horizon, levels, count, rng),
+                    panel.targets,
+                )
+            )
+        else:
+            output = _joint(panel, system, levels, count, rng)
         rows = panel.keys.iloc[
             np.repeat(np.arange(len(panel.keys)), output.shape[-1])
         ].copy()

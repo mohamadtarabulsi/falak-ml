@@ -90,8 +90,6 @@ def _drivers(
             result[name] = _Driver(
                 name, clock, _offsets(offsets, past=observed), not observed
             )
-    if not result:
-        raise ValueError("Supply at least one lagged covariate")
     return tuple(result.values())
 
 
@@ -276,8 +274,7 @@ class _CovariateRegression(ForecasterBase):
             for driver in self.drivers
             for offset in driver.offsets
         ]
-        past = max(-offset for _, offset in offsets)
-        width = max(*self.lags, past)
+        width = max((*self.lags, *(-offset for _, offset in offsets)))
         if count < width + grid.horizon:
             raise ValueError("Too little history for requested lags and leads")
         block = grid.horizon if self.horizon else 1
@@ -318,7 +315,7 @@ class _CovariateRegression(ForecasterBase):
 
 
 def covariate_regression(
-    covariates: pd.DataFrame,
+    covariates: pd.DataFrame | None = None,
     *,
     past_lags: _LagMap | None = None,
     future_lags: _LagMap | None = None,
@@ -339,6 +336,7 @@ def covariate_regression(
         covariates: Separate table with ds, optional unique_id and selected
             numeric drivers. Each driver uses its own <name>_known_at column
             when present, then a shared known_at. The table is copied once.
+            Leave it out to use target lags alone.
         past_lags: Observed columns mapped to strictly negative offsets.
             Without a publication column the observation time is ds.
         future_lags: Preannounced columns mapped to signed offsets. Each
@@ -357,11 +355,18 @@ def covariate_regression(
         ValueError: If keys, drivers, lag choices or the estimator are invalid.
         TypeError: If the input table or lag mappings have the wrong type.
     """
+    if covariates is None:
+        covariates = pd.DataFrame({"ds": pd.DatetimeIndex([])})
     if not isinstance(covariates, pd.DataFrame):
         raise TypeError("Expected covariates as a DataFrame")
     if not covariates.columns.is_unique or "ds" not in covariates:
         raise ValueError("Covariates require unique columns including ds")
     drivers = _drivers(covariates, past_lags, future_lags)
+    if not drivers and not covariates.empty:
+        raise ValueError(
+            "Supply at least one lagged covariate, or leave out covariates "
+            "to use target lags alone"
+        )
     learner = regression(estimator, lags=lags, windows=(), ewm=())
     return _CovariateRegression(
         _source(covariates, drivers),

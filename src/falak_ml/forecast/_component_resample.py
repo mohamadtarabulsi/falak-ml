@@ -1,5 +1,8 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
-# Adapted from Darts 0.48.1, darts/timeseries.py (Copyright 2019 Unit8 SA).
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
+# Adapted from Darts 0.48.1, Copyright 2019 Unit8 SA.
+# darts/timeseries.py (TimeSeries.resample) and darts/utils/utils.py
+# Changes: track publication dates for lookups, interpolation and reductions,
+# check the output size and reject empty bins.
 """Reindex observations and paths without advancing their publication dates."""
 
 from typing import Any, Self
@@ -76,14 +79,14 @@ def _offset(freq):
 
 def _grid(dates, freq, capacity, options):
     """Computes bin sizes, guarding against large allocations up front."""
-    if not isinstance(freq, (str, pd.DateOffset)) or (
+    if not isinstance(freq, (str, pd.offsets.BaseOffset)) or (
         isinstance(freq, str) and not freq.strip()
     ):
         raise ValueError("Expected a positive pandas frequency")
     if set(options) - {"origin", "offset", "closed", "label"}:
         raise ValueError("Use origin, offset, closed or label to align bins")
     offset = _offset(freq)
-    if isinstance(offset, pd.offsets.Tick):
+    if isinstance(offset, _frequencies.FIXED):
         span = dates[-1].value - dates[0].value
         if span // offset.nanos + 1 > capacity:
             raise ValueError("Resampling exceeds max_cells")

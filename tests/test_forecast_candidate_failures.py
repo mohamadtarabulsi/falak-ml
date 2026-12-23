@@ -227,9 +227,10 @@ def test_failed_candidate_uses_time_budget_without_counting_as_completed(
     monkeypatch.setattr(_budget, "perf_counter", lambda: next(ticks))
     lineup = _models()
     lineup = {"first": forecast.model("naive"), **lineup}
-    model = forecast.Predictor(2).fit(
-        _history(), lineup, on_error="skip", time_limit=3
-    )
+    with pytest.warns(UserWarning, match="after 4 seconds. Not tried: recent"):
+        model = forecast.Predictor(2).fit(
+            _history(), lineup, on_error="skip", time_limit=3
+        )
     assert model.search_report == _budget.SearchReport(3, 1, 4, "time_limit")
     assert model.model_names == ("first", "ensemble")
     assert model.failed_models()["model"].item() == "large"

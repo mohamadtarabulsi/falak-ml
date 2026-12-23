@@ -16,8 +16,10 @@ from falak_ml.forecast import _distributions
 from falak_ml.forecast import _observed
 from falak_ml.forecast import _output
 from falak_ml.forecast import _pooled
+from falak_ml.forecast import _ragged
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _shared
+from falak_ml.forecast import _zones
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast.regression import _checked
 
@@ -38,7 +40,7 @@ def _design(history: pd.DataFrame, panel: features.Panel) -> np.ndarray:
             observed.sort_values(_KEYS).iloc[:: panel.targets.shape[1]].copy()
         )
         for name, levels in schema.vocabulary:
-            fixed[name] = pd.Categorical(fixed[name], categories=levels).codes
+            fixed[name] = _ragged.coded(fixed[name], levels)
         static = schema.fixed(fixed)
         rows = np.broadcast_to(
             static[:, None], (*values.shape[:2], static.shape[1])
@@ -59,7 +61,7 @@ def _grid(history: pd.DataFrame, panel: features.Panel) -> pd.DataFrame:
         known = dates if panel.known_at is None else panel.known_at
         releases = pd.DatetimeIndex(np.maximum(targets, known)).take(rows.index)
         rows.attrs["forecast_releases"] = _shared.Shared(releases)
-    return rows.reset_index(drop=True)
+    return _zones.noted(rows.reset_index(drop=True), history)
 
 
 def _restore(

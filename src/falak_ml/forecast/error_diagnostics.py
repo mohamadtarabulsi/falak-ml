@@ -32,7 +32,7 @@ def _scheduled(dates: pd.DatetimeIndex, freq: str) -> int:
     start = dates[0]
     _calendar(start, 1, freq)
     offset = _frequencies.rule(freq)
-    if isinstance(offset, pd.offsets.Tick):
+    if isinstance(offset, _frequencies.FIXED):
         distance = int(offset.nanos)
         if any((date.value - start.value) % distance for date in dates):
             raise ValueError("Target dates do not align with freq")

@@ -105,7 +105,7 @@ def test_known_features_across_bridge_and_unlabeled_periods() -> None:
     rows = _rows()
     rows["available_at"] = rows["ds"] + pd.Timedelta(1, unit="D")
     rows.loc[[5, 11], "y"] = np.nan
-    rows["holiday"] = rows["ds"].dt.dayofweek == 6
+    rows["holiday"] = rows["ds"].dt.day_of_week == 6
     rows["holiday"] = rows["holiday"].astype(int)
     data = panel.prepare(rows, known=("promo", "holiday"))
     history, future = data.window(_days()[4], 2)
@@ -225,9 +225,9 @@ def test_invalid_known(known: object) -> None:
         panel.prepare(_rows(), known=known)
 
 
-@pytest.mark.parametrize("field", ["ds", "y", "known_at", "promo"])
+@pytest.mark.parametrize("field", ["ds", "y", "promo"])
 def test_missing_columns(field: str) -> None:
-    """Requires both targets and the selected feature's publication clock."""
+    """Requires the dates, the targets and the selected feature."""
     with pytest.raises(ValueError, match=field):
         panel.prepare(_rows().drop(columns=field), known=["promo"])
 
@@ -406,7 +406,9 @@ def test_random_delays_match_period_scan(freq: str) -> None:
 @pytest.mark.parametrize("zone", [None, "America/New_York", "Asia/Kathmandu"])
 def test_typed_calendar_in_utc(zone: str | None) -> None:
     """UTC hours stay distinct across a repeated local daylight saving hour."""
-    utc = pd.date_range("2024-11-03 04:00", periods=5, freq="h", tz="UTC")
+    utc = pd.date_range(
+        "2024-11-03 04:00", periods=5, freq="h", tz="UTC", unit="ns"
+    )
     dates = utc.tz_convert(zone).as_unit("us")
     source = pd.DataFrame({"ds": dates, "y": range(5)})
     actual = panel.prepare(source, freq="h").frame["ds"]

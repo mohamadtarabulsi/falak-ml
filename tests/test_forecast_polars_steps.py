@@ -71,6 +71,19 @@ def test_plain_lags_are_differences():
     assert fitted.predict().equals(expected)
 
 
+def test_mean_absolute_scale_counts_losses_as_size(tmp_path):
+    """The same scale as a step and as an option, also in a reopened file."""
+    data = _data(end=4).with_columns(y=pl.Series([1, -3, 0, 4]))
+    ones = {"one": DummyRegressor(strategy="constant", constant=1)}
+    for options in ({"target_transforms": ["mean_abs"]}, {"scale": "mean_abs"}):
+        fitted = fit_polars(data, ones, freq=1, horizon=1, lags=(1,), **options)
+        assert fitted.predict()["prediction"].to_list() == [2]
+        path = tmp_path / next(iter(options))
+        fitted.save(path)
+        restored = load_polars(path, trusted=True)
+        assert restored.predict().equals(fitted.predict())
+
+
 def test_update_and_transfer():
     """Keep fitted global parameters while refreshing the anchors."""
     fitted = fit_polars(_data(), _zero(), **_options())

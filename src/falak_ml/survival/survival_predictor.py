@@ -20,7 +20,7 @@ from falak_ml.survival import _survival_reports
 from falak_ml.survival import _wording
 from falak_ml.survival import catalog
 from falak_ml.tables import _columns
-from falak_ml.tables import _training
+from falak_ml.tables import _serving
 
 _BATCH = 10_000
 
@@ -149,7 +149,7 @@ class SurvivalPredictor(_saved.Saved):
         used = [item.name for item in fitted.columns if item.role != "ignored"]
         _reading.require(frame, used)
         outcome = _scores.Outcome(times)
-        return _training.average(
+        return _serving.average(
             fitted.parts, frame, outcome, fitted.weights
         ).astype(float)
 

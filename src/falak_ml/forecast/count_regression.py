@@ -15,6 +15,7 @@ from sklearn import preprocessing
 
 from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _distributions
+from falak_ml.forecast import _forest_steps
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
@@ -49,7 +50,7 @@ class _Rate(base.RegressorMixin, base.BaseEstimator):
         """Returns one Poisson rate per input row."""
         if self.fitted_ is None:
             return np.zeros(len(design))
-        values = np.asarray(self.fitted_.predict(design))
+        values = np.asarray(_forest_steps.predict(self.fitted_, design))
         if (
             values.shape != (len(design),)
             or values.dtype.kind not in "iuf"

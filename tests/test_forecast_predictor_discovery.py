@@ -148,7 +148,6 @@ def test_discovery_keeps_numeric_csv_features_and_checks_calendar(tmp_path):
         ({"static": ("calls",)}, "constant"),
         ({"past": ("calls",)}, "directly"),
         ({"sample_weight": "calls", "known": ("calls",)}, "distinct"),
-        ({"known": ("calls",)}, "known_at"),
     ],
 )
 def test_ambiguous_or_missing_declarations(options, message):

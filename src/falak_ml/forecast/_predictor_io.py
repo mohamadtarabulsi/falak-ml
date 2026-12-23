@@ -56,7 +56,8 @@ def _frame(table: dict) -> pd.DataFrame:
     if frame.empty or frame.columns.has_duplicates:
         raise ValueError("Invalid predictor table")
     for name in table["timestamps"]:
-        frame[name] = pd.to_datetime(frame[name], format="ISO8601")
+        dates = pd.to_datetime(frame[name], format="ISO8601")
+        frame[name] = dates.dt.as_unit("ns")
     return frame
 
 
@@ -118,14 +119,14 @@ def save(path: str | Path, config: fitting.Config, fit: fitting.Fit) -> None:
         with zipfile.ZipFile(target, "w") as bundle:
             large = tables.Writer()
             bundle.writestr("predictor.json", _metadata(config, fit, large))
-            for index, member in enumerate(fit.members.values()):
+            for index, (name, member) in enumerate(fit.members.items()):
                 if isinstance(member, NeuralMember):
                     member.network.save(nested, data_only=True)
                 elif isinstance(member, LocalMember):
-                    nested.write_text(
-                        json.dumps(_local_recipes.encode(member.recipe)),
-                        encoding="utf-8",
+                    data = errors.described(
+                        name, _local_recipes.encode, member.recipe
                     )
+                    nested.write_text(json.dumps(data), encoding="utf-8")
                 else:
                     persistence.save_regression(member, nested, data_only=True)
                 bundle.write(nested, arcname=f"{index}.model")
@@ -231,6 +232,7 @@ def read_manifest(bundle):
         raise ValueError("Unknown or incomplete predictor archive")
     config = _config(data["config"])
     history = config.normalize(_frame(data["history"]))
+    config = _row_loss.completed(config, history)
     origin = _calendar(history["ds"].max(), 2, config.freq)[-1]
     if not isinstance(entries, list) or any(
         not isinstance(row, list)

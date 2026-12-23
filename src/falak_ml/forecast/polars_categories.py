@@ -12,6 +12,7 @@ import numpy as np
 
 from falak_ml.forecast import objects
 from falak_ml.forecast import (
+    _polars_starts,
     _polars_categories_cal,
     _polars_categories_io,
     _validation,
@@ -169,7 +170,10 @@ class CategoricalPolars:
         backtest, last = rolling_predictions(
             folds, windows, step, refit, None, None
         )
-        final = folds.at(folds.panel.count, last if refit is False else None)
+        late = _polars_starts.late(folds.panel)
+        previous = last if refit is False else None
+        final = folds.at(folds.panel.count, previous, partial=bool(late))
+        _polars_starts.announce(late, final)
         assert folds.schema is not None
         if keep_last_n is not None:
             final = dataclasses.replace(final, _keep_last_n=keep_last_n)
@@ -211,7 +215,7 @@ def fit_categorical_polars(
     """Fit Polars regressions with fixed one-hot columns for selected fields.
 
     Args:
-        data: Polars panel, lazy input, CSV or Parquet path.
+        data: Polars or pandas panel, lazy input, CSV or Parquet path.
         models: Named regression estimators. Defaults to ridge.
         horizon: Maximum lead or sparse increasing leads.
         categorical: Fields in known, past or static that hold strings,

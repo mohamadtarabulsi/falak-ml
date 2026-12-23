@@ -28,7 +28,7 @@ def boundaries(
         offset = _frequencies.rule(freq)
         if offset.n <= 0:
             raise ValueError("Expected a positive frequency")
-        if limit is not None and isinstance(offset, pd.offsets.Tick):
+        if limit is not None and isinstance(offset, _frequencies.FIXED):
             if (end.value - start.value) > limit * offset.nanos:
                 raise ValueError("More target periods than source periods")
         dates = pd.date_range(start, end, freq=offset).as_unit("ns")

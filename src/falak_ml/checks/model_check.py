@@ -219,6 +219,7 @@ def check_model(
     table = _loaded(data, falak or _models.forecasts(model), target)
     training = _loaded(training, falak, target)
     task = task or _task(model, table, target)
+    _registry.load([task])
     options = dict(options or {})
     settings = _case.Settings(
         *(_names(group), key, time, _names(irrelevant), level, slowest),

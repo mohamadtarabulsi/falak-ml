@@ -1,11 +1,11 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
 """Selects named neural parameters for a single fine-tuning run."""
 
 # Adapted from Darts 0.48.1 _verify_enable_finetuning and _setup_finetuning
 # in darts/models/forecasting/torch_forecasting_model.py.
 # Copyright 2019 Unit8 SA. License notice in THIRD_PARTY_NOTICES.md.
-# Validate each pattern, match case-sensitively across platforms and bind
-# the resolved parameter names to the checkpoint before training a new copy.
+# Changes: validate each pattern, match case-sensitively across platforms and
+# bind the resolved names to the checkpoint before training a new copy.
 
 import difflib
 import fnmatch

@@ -59,6 +59,7 @@ def _same(left, right):
         {"differences": "kpss", "season_length": "auto", "max_diffs": 1},
         {"boxcox": True, "differences": (7, 1), "scale": "standard"},
         {"boxcox": True, "scale": "minmax"},
+        {"differences": (1,), "scale": "mean_abs"},
         {"global_transformer": preprocessing.StandardScaler(with_mean=False)},
         {"global_transformer": preprocessing.RobustScaler(with_scaling=False)},
         {

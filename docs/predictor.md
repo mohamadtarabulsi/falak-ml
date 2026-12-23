@@ -51,6 +51,8 @@ measurements describe the original search and survive saving and loading.
 They exclude shared preparation and blending. Blank times mark unmeasured
 stages, including those in older archives.
 `evaluate(test)` scores the next horizon and leaves the predictor unchanged.
+Rows with a blank `y` do not count. A warning says how many there are, and
+the column `n` counts the scored rows of each model.
 Call `validation_predictions()` to inspect individual predictions and targets.
 
 ### Read the ensemble's score with care
@@ -111,9 +113,11 @@ print(mine.leaderboard()[["model", "mae"]])
 By default Falak blends ridge, extra trees, the last known value and the value
 one season earlier. It weighs them by their out-of-sample predictions, then
 refits on all training rows. The season follows from `freq`, such as 24 hours
-for `"h"` or 12 months for `"MS"`. Ridge and extra trees also learn from the
-value one season earlier if the first validation date has two full seasons
-before it. On hourly series of the M4 competition, this cut the mean scaled
+for `"h"` or 12 months for `"MS"`. Ridge and extra trees learn from recent
+values and from those near the same time a day, a week or a year ago, as far as
+half of the history reaches. With inputs in `known`, they use fewer of them. They
+also learn from the value one season earlier if the first validation date has
+two full seasons before it. On hourly series of the M4 competition, this cut the mean scaled
 error of 48-hour forecasts from 4.8 to 1.3.
 
 Inputs that run at [different levels](input-levels.md) in each series are
@@ -171,10 +175,10 @@ plan.fit(train, **options)
 | `comprehensive` | Balanced plus gradient boosting, random forest and a separate ridge model per lead |
 | `neural` | Balanced plus DLinear and GRU, each trained for ten epochs with PyTorch |
 | `medium_quality` | Fast plus ETS, Theta, extra trees, histogram boosting and direct ridge |
-| `high_quality` | Medium with automatic ETS, dynamic optimized Theta and direct histogram boosting |
+| `high_quality` | Medium with automatic ETS, dynamic optimized Theta and direct histogram boosting. Weekly data adds two tree models with a calendar |
 | `best_quality` | High with automatic validation windows and refit spacing |
 | `pretrained_fast`, `pretrained` | [Chronos-3](predictor-quality.md#start-with-a-pretrained-model) mini or small, last value and seasonal repeat |
-| `pretrained_ensemble` | High plus Chronos-3 small |
+| `pretrained_ensemble` | High plus Chronos-3 small, the same as `high_quality` with `pretrained=True` |
 | `best` | Best quality plus the largest Chronos-3 your machine can run well |
 
 See [quality presets](predictor-quality.md) for eligibility and costs.
@@ -188,9 +192,10 @@ a staggered group has already dropped an ineligible candidate.
 A pooled model such as ridge or extra trees learns the value itself. That pulls
 every forecast toward the past average, which suits steady demand and fails for
 a series that keeps growing. So with the default candidates, Falak also lets
-each pooled model learn the change since the last known value. It tries that on
-the first validation date and, if the loss is lower there, on every date. The
+each pooled model learn the change since the value one season earlier, or since
+the last value for data without a season. It tries that on the first validation date and, if the loss is lower there, on every date. The
 change is used only when it lowers the loss by at least 3% over all dates.
+If a [time limit](#set-a-time-limit) ends this trial, the model keeps the value.
 `fit_summary()` then names the model with "on changes".
 
 ```python
@@ -208,12 +213,16 @@ Monthly series changed by less than 1%. The other nine sets had no gain on past
 dates, so Falak kept the usual target and the forecasts did not change. The
 extra trials make training take up to twice as long.
 
-Presets don't make this choice. Most include Theta or ETS, which follow a
-trend already, so the gain was below 2%. With `fast` it was larger, but
-monthly series got 2.6% worse. Models that you pass yourself, including the
-result of `candidates()`, also learn the value itself. So do models compared
-with a single window or with separate [blend stages](predictor-stages.md). To
-train your own model on changes from one step to the next, wrap it in
+Presets don't make this choice. Their pooled models always learn the change,
+apart from `direct_hist_boosting`, which keeps the value for demand around a
+steady level. A change over a whole season needs no calendar. Weekly data
+changes from one week to the next, so there `high_quality` also tries
+`extra_trees_calendar` and `hist_boosting_calendar`, which know the time of the
+year. Past dates decide whether they join the blend. With inputs in `known`, all of them learn the value, because a
+promotion explains how much is sold and not the change since a week with another
+promotion. Models that you pass yourself learn the value itself. So do default
+models compared with a single window or with separate
+[blend stages](predictor-stages.md). To train your own model on changes from one step to the next, wrap it in
 [`transform(model, differences=(1,))`](transforms.md).
 
 ## Handle a failed candidate
@@ -244,6 +253,20 @@ candidate succeeds, a check of the shared data fails, the metric or a setting
 raises an error, or a model with a weight fails during calibration or the
 final fit. A predictor that was fitted before then keeps its last state.
 If no candidate succeeds, the error lists each one with its reason.
+
+## Set a time limit
+
+`fit(..., time_limit=60)` aims to end after about 60 seconds. Candidates run in
+order until the time is over. The one that is still running is dropped and
+listed in `failed_models()`. The forecasts equal those of a fit with only the
+finished candidates. `search_report` counts them.
+
+The first candidate always finishes, however long it takes, so put a quick one
+first when you pass `models`. Falak looks at the clock between fits, so one long
+fit can still end late. Reading and checking the data comes on top.
+
+Part of the time is kept back for calibration and the final fit. It is estimated
+from the time that the finished candidates took.
 
 ## Choose how often to retrain
 
@@ -470,8 +493,8 @@ correlations among inputs, so the difference cannot establish causation.
 
 - Pass `model="ridge"` for a named candidate and `features=["promo"]` for
   a subset. The default tests each declared covariate with the ensemble.
-- Like `evaluate`, this requires the complete next observed horizon.
-  Targets enter scoring only. Known features shuffle across series and
+- Like `evaluate`, this takes the rows of the next horizon and leaves out
+  those with a blank `y`. Targets enter scoring only. Known features shuffle across series and
   dates where the lead permits the feature. Each eligible row must have
   been published strictly before the forecast origin.
 - Past features shuffle their last released observations across series.

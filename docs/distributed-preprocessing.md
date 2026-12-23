@@ -32,7 +32,7 @@ from falak_ml import forecast
 def main():
     data = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
     origin = data.ds.max() - pd.Timedelta(6, "D")
-    data["weight"] = 1 + data.ds.dt.weekday.ge(5)
+    data["weight"] = 1 + data.ds.dt.day_of_week.ge(5)
     training = dd.from_pandas(data.loc[data.ds < origin], npartitions=4)
     with Client(n_workers=2, threads_per_worker=1) as client:
         recipe = forecast.distributed_model(

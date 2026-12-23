@@ -34,7 +34,7 @@ def _constant(value, noise=0.0):
 
     def predict(history, future, *, freq):
         assert freq == "D"
-        origin = history["ds"].max().dayofyear
+        origin = history["ds"].max().day_of_year
         return future.assign(prediction=value + noise * (origin % 4 == 0))
 
     return predict

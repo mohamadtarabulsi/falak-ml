@@ -131,6 +131,18 @@ def test_own_estimator_without_a_gpu(engine, name, options):
 
 
 @pytest.mark.skipif(_devices.gpus() > 0, reason="needs a computer without GPU")
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("size", [14, 0])
+def test_boosting_without_a_gpu(engine, size):
+    """A fit on all rows asks for the same GPU as a fit with validation."""
+    pytest.importorskip(engine)
+    with pytest.raises(_tree_devices.GPUError, match="found no NVIDIA GPU"):
+        boosting.fit_boosted_regression(
+            _panel(), engine, validation_size=size, device="cuda"
+        )
+
+
+@pytest.mark.skipif(_devices.gpus() > 0, reason="needs a computer without GPU")
 def test_catboost_without_a_gpu():
     """CatBoost speaks of a driver version, so say what to do."""
     catboost = pytest.importorskip("catboost")

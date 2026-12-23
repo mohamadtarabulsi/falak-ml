@@ -52,6 +52,8 @@ so do slow candidates on small data. `fit_boosted_regression` uses all of them
 once the table has a million cells (rows times columns). Below that, LightGBM
 and XGBoost use one, which takes about a second. Their threads wait for each
 other so often that a second busy program could make them many times slower.
+For the same reason, `hist_boosting` and every other boosted model from
+scikit-learn predict a table below that size on one thread.
 
 To leave processors free, put the call inside
 `with joblib.parallel_config(n_jobs=2):`. The forecasts stay the same.

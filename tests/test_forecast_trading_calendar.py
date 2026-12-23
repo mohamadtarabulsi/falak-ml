@@ -43,7 +43,7 @@ def _bars(days):
         [
             day + pd.Timedelta(14, "h") + slot * pd.Timedelta(30, "min")
             for day in days
-            for slot in range(13 if day.dayofweek < 4 else 7)
+            for slot in range(13 if day.day_of_week < 4 else 7)
         ]
     )
 

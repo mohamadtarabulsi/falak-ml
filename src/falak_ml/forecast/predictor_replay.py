@@ -30,7 +30,7 @@ def _observed(predictor, data, ids):
     if observed["y"].isna().any():
         raise ValueError("Expected observed targets throughout the replay")
     source[observed.columns] = observed
-    source.sort_values(["ds", "unique_id"], inplace=True, ignore_index=True)
+    source = source.sort_values(["ds", "unique_id"], ignore_index=True)
     length = len(source) // len(ids)
     dates = _calendar(predictor.origin, length + 1, predictor._config.freq)
     expected = pd.MultiIndex.from_product((dates[:-1], ids))

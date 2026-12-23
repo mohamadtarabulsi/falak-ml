@@ -23,7 +23,7 @@ def _sales(count=6, days=200, seed=0):
             pd.DataFrame(
                 {
                     "unique_id": f"s{index:02}",
-                    "ds": pd.date_range(_START, periods=days),
+                    "ds": pd.date_range(_START, periods=days, unit="ns"),
                     "y": level * shape * rng.lognormal(0, 0.1, days),
                 }
             )
@@ -57,7 +57,7 @@ def test_spreadsheet():
     pd.testing.assert_frame_equal(source, before)
     assert clean.freq == "D" and clean.longest_gap == 1
     assert len(clean.data) == 89 and clean.data["ds"].is_monotonic_increasing
-    blank = clean.data.loc[clean.data["y"].isna(), "ds"].dt.dayofyear
+    blank = clean.data.loc[clean.data["y"].isna(), "ds"].dt.day_of_year
     assert blank.tolist() == [21, 31, 41]
     changes = clean.changes.set_index("ds")
     assert changes.loc["2025-01-06", "action"] == "removed"

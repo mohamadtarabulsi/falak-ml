@@ -138,7 +138,7 @@ def _regular(days: pd.DatetimeIndex) -> bool:
 def _daily(values: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     """Adds up the trades of each day, with zero on days without any."""
     days = values.groupby(values.index.normalize()).sum()
-    weekend = (days.index.dayofweek >= 5).any()
+    weekend = (days.index.day_of_week >= 5).any()
     calendar = pd.date_range(
         days.index[0], days.index[-1], freq="D" if weekend else "B"
     )

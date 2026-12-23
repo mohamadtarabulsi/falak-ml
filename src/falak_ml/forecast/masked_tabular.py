@@ -12,11 +12,13 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn import base, ensemble
+from sklearn import ensemble
 
 from falak_ml.forecast._types import ForecasterBase
+from falak_ml.forecast import _checkpoint_forecast
 from falak_ml.forecast import _pooled
 from falak_ml.forecast import _regression_features as features
+from falak_ml.forecast import learner_input
 from falak_ml.forecast._validation import positive
 from falak_ml.forecast.regression import _aligned_inputs, _checked
 
@@ -53,7 +55,11 @@ def _lag_design(
 
 
 def _batch(
-    training: _pooled.Training, lags: np.ndarray, horizon: int, seed: int
+    training: _pooled.Training,
+    lags: np.ndarray,
+    horizon: int,
+    seed: int,
+    latest: bool,
 ) -> _pooled.Batch:
     """Builds at most one example per target, with a strict as-of cutoff."""
     size, count = training.targets.shape
@@ -77,6 +83,8 @@ def _batch(
         _lag_design(training.targets, lags, items, target, hidden),
         hidden + 1,
     ]
+    if latest:
+        parts.append(training.targets[items, origin - 1])
     if training.past is not None:
         parts.append(training.past[items, origin - 1])
     if training.static is not None:
@@ -94,29 +102,73 @@ class _MaskedTabular(ForecasterBase):
     lags: tuple[int, ...]
     seed: int
     calendar: bool
+    latest: bool = False  # as in files saved before this option
+    max_samples: int | None = None
+
+    def _block(
+        self, history: pd.DataFrame, future: pd.DataFrame, freq: str
+    ) -> tuple[pd.DataFrame, _pooled.Batch | None, np.ndarray]:
+        """Prepares series of one length: keys, examples and future rows."""
+        panel = features.make_panel(history, future, freq, self.calendar)
+        values = panel.targets
+        size, count = values.shape
+        horizon = panel.horizon
+        training, inputs = _aligned_inputs(
+            history, future, values, values[:, :, None], panel.known
+        )
+        lags = np.asarray(self.lags, dtype=np.int64)
+        batch = None
+        if count > 1:
+            batch = _batch(training, lags, horizon, self.seed, self.latest)
+        items = np.repeat(np.arange(size), horizon)
+        hidden = np.tile(np.arange(horizon), size)
+        parts = [
+            _lag_design(values, lags, items, count + hidden, hidden),
+            hidden + 1,
+        ]
+        if self.latest:
+            parts.append(values[items, -1])
+        design = np.column_stack((*parts, inputs[items, hidden]))
+        return panel.keys, batch, design
 
     def __call__(
         self, history: pd.DataFrame, future: pd.DataFrame, *, freq: str
     ) -> pd.DataFrame:
         """Trains on sampled leads and predicts all future rows at once."""
-        panel = features.make_panel(history, future, freq, self.calendar)
-        values = panel.targets
-        size, count = values.shape
-        horizon = panel.horizon
-        if count < 2:
+        # Series that start on different dates form one even table per length.
+        lengths = history["unique_id"].value_counts()
+        blocks = [
+            self._block(past, grid, freq)
+            for past, grid, _ in _checkpoint_forecast.split(
+                history, future, lengths
+            )
+        ]
+        batches = [batch for _, batch, _ in blocks if batch is not None]
+        if not batches:
             raise ValueError("Need at least two observations per ID.")
-        training, inputs = _aligned_inputs(
-            history, future, values, values[:, :, None], panel.known
-        )
-        lags = np.asarray(self.lags, dtype=np.int64)
-        batch = _batch(training, lags, horizon, self.seed)
-        learner = batch.fit(self.estimator)
-        items = np.repeat(np.arange(size), horizon)
-        hidden = np.tile(np.arange(horizon), size)
-        lagged = _lag_design(values, lags, items, count + hidden, hidden)
-        design = np.column_stack((lagged, hidden + 1, inputs[items, hidden]))
-        panel.keys["prediction"] = _checked(learner, design)
-        return panel.keys.sort_index()
+        examples = np.concatenate([batch.design for batch in batches])
+        targets = np.concatenate([batch.targets for batch in batches])
+        if self.max_samples is not None and len(targets) > self.max_samples:
+            rng = np.random.default_rng(self.seed)
+            rows = rng.choice(len(targets), self.max_samples, replace=False)
+            examples, targets = examples[rows], targets[rows]
+        learner = _pooled.Batch(examples, targets, []).fit(self.estimator)
+        keys = pd.concat([keys for keys, _, _ in blocks])
+        design = np.concatenate([design for _, _, design in blocks])
+        keys["prediction"] = _checked(learner, design)
+        return keys.sort_index()
+
+
+def _positions(lags: abc.Sequence[int]) -> tuple[int, ...]:
+    """Checks the lags before they index an array."""
+    checked = tuple(positive(value, "lag") for value in lags)
+    if (
+        not checked
+        or len(set(checked)) != len(checked)
+        or max(checked) > np.iinfo(np.int64).max
+    ):
+        raise ValueError("Expected distinct positive 64-bit lags.")
+    return checked
 
 
 def masked_tabular(
@@ -125,6 +177,8 @@ def masked_tabular(
     lags: abc.Sequence[int] = (1, 2, 7, 14),
     seed: int = 123,
     calendar: bool = True,
+    latest: bool = True,
+    max_samples: int | None = None,
 ) -> _MaskedTabular:
     """Creates a pooled direct model with randomized lead masking for run().
 
@@ -140,31 +194,31 @@ def masked_tabular(
         lags: Distinct positive target-relative lags in calendar periods.
         seed: Unsigned 32-bit seed for lead sampling and the default forest.
         calendar: Whether to include calendar features for target dates.
+        latest: Whether to include the last value before each forecast
+            starts. It is known at every lead, unlike the shorter lags.
+        max_samples: Most training rows, drawn at random from a longer table.
+            All rows by default.
 
     Returns:
-        A forecaster for run() on series with a common calendar.
+        A forecaster for run() on series that end together.
     """
-    checked = tuple(positive(value, "lag") for value in lags)
-    if (
-        not checked
-        or len(set(checked)) != len(checked)
-        or max(checked) > np.iinfo(np.int64).max
-    ):
-        raise ValueError("Expected distinct positive 64-bit lags.")
+    checked = _positions(lags)
     if (
         not isinstance(seed, (int, np.integer))
         or isinstance(seed, (bool, np.timedelta64))
         or not 0 <= int(seed) < 2**32
     ):
         raise ValueError("seed must be an unsigned 32-bit integer.")
-    if not isinstance(calendar, bool):
-        raise TypeError("calendar must be a boolean.")
+    if not isinstance(calendar, bool) or not isinstance(latest, bool):
+        raise TypeError("calendar and latest must be booleans.")
     if estimator is None:
         estimator = ensemble.RandomForestRegressor(
             n_estimators=100, min_samples_leaf=2, random_state=int(seed)
         )
-    if not isinstance(estimator, base.BaseEstimator) or not base.is_regressor(
-        estimator
-    ):
+    if not learner_input.regressor(estimator):
         raise TypeError("Expected a scikit-learn regressor.")
-    return _MaskedTabular(estimator, checked, int(seed), calendar)
+    if max_samples is not None:
+        max_samples = positive(max_samples, "max_samples")
+    return _MaskedTabular(
+        estimator, checked, int(seed), calendar, latest, max_samples
+    )

@@ -139,7 +139,9 @@ def blocks(
         values = columns.values[rows]
         original = values
         if model.scale:
-            values, center, scale = _pooled.standardize(values)
+            values, center, scale = _pooled.standardize(
+                values, model.change_step
+            )
         else:
             center = np.zeros((len(group), 1))
             scale = np.ones((len(group), 1))
@@ -170,6 +172,7 @@ def blocks(
             weights=(
                 None if columns.weights is None else columns.weights[rows]
             ),
+            same_units=model.spec.same_units,
         )
         yield Block(group, training, original, center, scale)
 

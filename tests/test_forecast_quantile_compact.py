@@ -49,7 +49,7 @@ def test_save_winner_without_nonportable_challenger(tmp_path):
         quantiles=(0.5,),
     )
     path = tmp_path / "compact.falak"
-    with pytest.raises(ValueError, match="requires native"):
+    with pytest.raises(ValueError, match="Model 'unused' cannot"):
         result.save(path, data_only=True)
     compact = result.compact()
     assert compact.model_names == ("local",)

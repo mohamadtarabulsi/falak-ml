@@ -64,8 +64,10 @@ def expected(trained, histories, stops, *, known=True):
 
 def check(actual, target):
     """Compares all keys, issue dates, unscaled predictions and references."""
-    for frame in (actual, target):
-        frame.sort_values(["unique_id", "ds"], inplace=True, ignore_index=True)
+    actual, target = (
+        frame.sort_values(["unique_id", "ds"], ignore_index=True)
+        for frame in (actual, target)
+    )
     pd.testing.assert_frame_equal(
         actual[target.columns], target, check_dtype=False
     )

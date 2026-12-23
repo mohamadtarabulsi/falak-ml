@@ -214,6 +214,8 @@ def test_invalid_cell(change: dict[str, object], message: str) -> None:
         ([{"ds": _day(1)}], r"ds and y, not \['ds'\]"),
         ([{"y": 0}], r"ds and y, not \['y'\]"),
         ([{"Date": _day(1), "Sold": 0}], r"not \['Date', 'Sold'\]\. Rename"),
+        ([{**_rows(1)[0], "Store": 1, "Note": ""}], "column Note, Store. Keep"),
+        ([{**_rows(1)[0], None: ["5"]}], "column without a name. Keep"),
         (_rows(8) + _rows(1), "Duplicate"),
         (_rows(9)[:2] + _rows(9)[3:], "Gap"),
         (_rows(7), "Insufficient"),

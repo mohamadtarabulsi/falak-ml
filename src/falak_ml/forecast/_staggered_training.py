@@ -49,7 +49,7 @@ def prefix(frame, schema, origin, width):
     categorical = [name for name, _ in schema.vocabulary]
     levels = _ragged.vocabulary(history, categorical)
     for key, labels in levels:
-        history[key] = pd.Categorical(history[key], categories=labels).codes
+        history[key] = _ragged.coded(history[key], labels)
     fields = AsOf(
         schema.freq,
         schema.known,

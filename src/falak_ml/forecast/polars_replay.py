@@ -9,7 +9,8 @@ from __future__ import annotations
 import dataclasses
 from typing import TYPE_CHECKING
 
-from falak_ml.forecast import _polars_tail, polars_diagnostics
+from falak_ml.forecast import _forest_steps, _polars_tail
+from falak_ml.forecast import polars_diagnostics
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
@@ -49,7 +50,7 @@ def extend(
                     issued,
                     lead,
                     name,
-                    trained[1].predict(matrix),
+                    _forest_steps.predict(trained[1], matrix),
                     stacked=False,
                 )
                 forecasts.append(diag)

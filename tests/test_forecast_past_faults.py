@@ -13,7 +13,7 @@ _DAY = pd.Timedelta(1, "D")
 def _sales(end: pd.Timestamp, periods=100) -> pd.DataFrame:
     """Returns daily sales that end on a date."""
     dates = pd.date_range(end=end, periods=periods, name="Date")
-    return pd.DataFrame({"Date": dates, "Sales": 100.0 + dates.dayofweek * 5})
+    return pd.DataFrame({"Date": dates, "Sales": 100.0 + dates.day_of_week * 5})
 
 
 def _plan(sales: pd.DataFrame, periods=20) -> pd.DataFrame:

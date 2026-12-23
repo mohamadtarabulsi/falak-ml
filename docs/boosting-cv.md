@@ -30,7 +30,7 @@ days = pd.date_range("2025-01-01", periods=105)
 sales = pd.DataFrame(
     {
         "ds": days,
-        "y": 40 + 12 * (days.dayofweek >= 5) + np.arange(len(days)) % 5,
+        "y": 40 + 12 * (days.day_of_week >= 5) + np.arange(len(days)) % 5,
         "available_at": days + pd.Timedelta(2, "D"),
     }
 )
@@ -123,6 +123,10 @@ the features. The selected engine supplies the estimator. Direct models
 share the stopping round across all leads. Use a direct or stacked model
 for multi-step forecasts with `past` features. More windows and direct
 leads require more memory because the learners advance together.
+
+Set other training parameters by their name in the engine, for example
+`params={"num_leaves": 63, "min_data_in_leaf": 20}`. The guide on one
+validation window lists [what Falak sets](boosting.md#set-the-parameters-of-the-engine).
 
 For schedules and observed labels that change over time, pass
 `categorical_known` and `categorical_past` separately from static

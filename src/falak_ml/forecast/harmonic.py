@@ -9,12 +9,22 @@ import numbers
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import harmonic_states as states
 
 _TRENDS = ("none", "linear", "damped")
+# Few frequencies suit a smooth cycle, many follow a sharp peak.
+_LIMITS = (3, 10)
+
+
+def _limits(max_harmonics):
+    """Give the Fourier orders whose models are compared."""
+    if max_harmonics is None:
+        return _LIMITS
+    return (_validation.positive(max_harmonics, "max_harmonics"),)
 
 
 def _settings(periods, max_harmonics, trend):
@@ -36,10 +46,10 @@ def _settings(periods, max_harmonics, trend):
     cycles = tuple(sorted(map(float, periods)))
     if len(set(cycles)) != len(cycles):
         raise ValueError("periods must be distinct.")
-    limit = _validation.positive(max_harmonics, "max_harmonics")
+    limits = _limits(max_harmonics)
     if not isinstance(trend, str) or trend not in (*_TRENDS, "auto"):
         raise ValueError("trend must be 'none', 'linear', 'damped' or 'auto'.")
-    return cycles, limit, _TRENDS if trend == "auto" else (trend,)
+    return cycles, limits, _TRENDS if trend == "auto" else (trend,)
 
 
 def _frequencies(size, periods, limit):
@@ -98,7 +108,9 @@ def _restore(values, center, scale):
     with np.errstate(over="ignore"):
         restored = center + scale * values
     if not np.isfinite(restored).all():
-        raise ValueError("Harmonic forecast outside the finite number range.")
+        raise _per_series.NoFitError(
+            "Harmonic forecast outside the finite number range."
+        )
     restored.flags.writeable = False
     return restored
 
@@ -143,17 +155,19 @@ class HarmonicFit:
         return _restore(values, self._center, self._scale)
 
 
-def _fit(values, periods, limit, trends):
+def _fit(values, periods, limits, trends):
     """Compare screened and nonseasonal models on the same observations."""
     if len(values) < 8:
         raise ValueError("Need at least eight released periods per series.")
     center = float(values.min() / 2 + values.max() / 2)
     scale = float(np.abs(values - center).max()) or 1.0
     scaled = (values - center) / scale
-    terms = _screen(scaled, periods, limit)
+    subsets = dict.fromkeys(
+        ((), *(_screen(scaled, periods, limit) for limit in limits))
+    )
     candidates = []
     for trend in trends:
-        for subset in ((), terms) if terms else ((),):
+        for subset in subsets:
             model = states.Structure(trend, subset)
             solution = states.solve(scaled, model)
             if solution is not None:
@@ -184,7 +198,7 @@ def fit_harmonic(
     values: abc.Sequence[float] | np.ndarray,
     periods: abc.Sequence[float] = (7.0,),
     *,
-    max_harmonics: int = 3,
+    max_harmonics: int | None = None,
     trend: str = "auto",
 ) -> HarmonicFit:
     """Fit one complete, regularly spaced sequence of released observations.
@@ -192,7 +206,8 @@ def fit_harmonic(
     Args:
         values: At least eight real, finite observations in chronological order.
         periods: Candidate cycle lengths in observations, each at least two.
-        max_harmonics: Largest Fourier order to try for each period.
+        max_harmonics: Largest Fourier order to try for each period. None
+            tries 3 and 10 and keeps the model with the lower corrected AIC.
         trend: One of 'none', 'linear', 'damped', or 'auto' to compare all.
 
     Returns:
@@ -212,7 +227,7 @@ def fit_harmonic(
 def harmonic(
     periods: abc.Sequence[float] = (7.0,),
     *,
-    max_harmonics: int = 3,
+    max_harmonics: int | None = None,
     trend: str = "auto",
 ) -> Forecaster:
     """Build a local multiple-seasonality exponential smoothing model.
@@ -220,7 +235,8 @@ def harmonic(
     Args:
         periods: Candidate cycle lengths in observations. Fractional lengths
             are allowed. Each cycle needs two complete repetitions.
-        max_harmonics: Maximum Fourier order per cycle before selection.
+        max_harmonics: Maximum Fourier order per cycle before selection. None
+            tries 3 and 10 and keeps the better model for each series.
         trend: 'none', 'linear', 'damped' or 'auto' for per-series selection.
 
     Returns:
@@ -235,7 +251,11 @@ def harmonic(
         """Learn from released targets only and project through any gap."""
         panel = features.target_panel(history, future, freq)
         panel.keys["prediction"] = np.stack(
-            [_fit(y, *settings).predict(panel.horizon) for y in panel.targets]
+            _per_series.each(
+                panel,
+                lambda y: _fit(y, *settings).predict(panel.horizon),
+                panel.targets,
+            )
         ).ravel()
         return panel.keys.sort_index()
 

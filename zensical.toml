@@ -73,7 +73,12 @@ nav = [
     { "Predict a column, such as churn or price" = "tables.md" },
     { "Plot a forecast" = "plot-forecast.md" },
     "platform.md",
-    { "Move from another library" = "migration.md" },
+    { "Move from another library" = [
+      "migration.md",
+      { "From Darts" = "from-darts.md" },
+      { "From MLForecast" = "from-mlforecast.md" },
+      { "From AutoGluon" = "from-autogluon.md" },
+    ] },
     { "Check what is covered" = "gaps.md" },
   ] },
   { "Prepare data" = [

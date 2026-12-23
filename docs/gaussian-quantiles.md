@@ -15,7 +15,7 @@ rng = np.random.default_rng(7)
 days = pd.date_range("2025-01-01", periods=100)
 data = pd.DataFrame({
     "ds": days,
-    "y": 100 + (days.weekday < 5) * 25 + rng.normal(0, 4, len(days)),
+    "y": 100 + (days.day_of_week < 5) * 25 + rng.normal(0, 4, len(days)),
 })
 run = forecast.run(
     data, {"ridge": forecast.regression()}, horizon=3, windows=12

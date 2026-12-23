@@ -46,6 +46,30 @@ def test_a_german_file_after_one_from_excel(tmp_path, share):
     assert ("percent signs" in prediction_work.notes(found)) == share
 
 
+def test_days_and_months_of_a_german_file(tmp_path):
+    days = pd.Series(pd.date_range("2025-01-01", periods=360))
+    noise = np.random.default_rng(1).normal(0, 60, 360)
+    cost = days.dt.day_of_year * 2 + noise
+    frame = pd.DataFrame({"Day": days, "Cost": cost})
+    pick = np.random.default_rng(0).permutation(360)
+    known, new = frame.iloc[pick[:300]], frame.iloc[pick[300:]]
+    write = new["Day"].dt.strftime
+    guesses = []
+    for form in ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y"):
+        found = _run(tmp_path, known, pd.DataFrame({"Day": write(form)}))
+        guesses.append(prediction_work.saved(found)["predicted Cost"])
+        assert not prediction_work.checks(found)
+    assert (guesses[0] - new["Cost"].to_numpy()).abs().mean() < 70
+    pd.testing.assert_series_equal(guesses[1], guesses[0])
+    pd.testing.assert_series_equal(guesses[2], guesses[0])
+    # Without a day after the 12th, nobody can tell.
+    early = pd.DataFrame({"Day": ["10/12/2025", "05/04/2025"]})
+    assert prediction_work.checks(_run(tmp_path, known, early)) == (
+        "- 10/12/2025 in Day was read as 12 October 2025. If the day comes "
+        "first, write such dates like 2025-12-10"
+    )
+
+
 @pytest.mark.parametrize(
     "known, named",
     [
@@ -64,4 +88,42 @@ def test_a_point_that_nothing_explains_is_pointed_out(tmp_path, known, named):
         "point. If it separates thousands, remove it"
         if named
         else ""
+    )
+
+
+@pytest.mark.parametrize("unit", ["", " kg", " EUR"])
+def test_thousands_are_asked_about_with_a_unit_too(tmp_path, unit):
+    """All machines weigh more than a ton, so no number shows the thousands."""
+    rng = np.random.default_rng(5)
+    power = rng.uniform(5, 60, 130).round(1)
+    weight = (2000 + 130 * power + rng.normal(0, 150, 130)).round()
+    written = [f"{x:,.0f}{unit}".replace(",", ".") for x in weight]
+    frame = pd.DataFrame({"Power": power, "Weight": written})
+    frame.loc[100:, "Weight"] = ""
+    note = (
+        f"- The point in numbers such as {written[0].split()[0]} in Weight was "
+        "read as a decimal point. If it separates thousands, remove it"
+    )
+    found = prediction_work.predict(tmp_path, frame, "Weight")
+    assert prediction_work.checks(found) == note
+    # It is the same for an input.
+    frame["Weight"] = written
+    frame["Power"] = frame["Power"].astype(object).where(frame.index < 100, "")
+    found = prediction_work.predict(tmp_path, frame, "Power")
+    assert prediction_work.checks(found) == note
+
+
+def test_another_currency_in_the_new_rows_is_pointed_out(tmp_path):
+    rng = np.random.default_rng(5)
+    paid = rng.uniform(5, 60, 130).round()
+    frame = pd.DataFrame({"Paid": [f"€{x:.0f}" for x in paid], "Kind": 1})
+    frame["Fee"] = 3 * paid + rng.normal(0, 9, 130)
+    known, new = frame[:100], frame[100:].drop(columns="Fee")
+    found = prediction_work.predict(tmp_path, known, "Fee", new)
+    assert not prediction_work.checks(found)
+    new["Paid"] = new["Paid"].str.replace("€", "HUF ")
+    found = prediction_work.predict(tmp_path, known, "Fee", new)
+    assert prediction_work.checks(found) == (
+        "- Paid holds amounts in € and HUF, which were read as if they were "
+        "the same. Write all in one currency"
     )

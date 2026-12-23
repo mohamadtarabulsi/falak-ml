@@ -12,24 +12,52 @@ import pandas as pd
 from falak_ml.forecast._types import ForecasterBase
 from falak_ml.forecast import _local_windows
 from falak_ml.forecast import _mfles
+from falak_ml.forecast import _per_series
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _validation
 
 _METRICS = ("smape", "mape", "mae", "mse", "rmse")
 
 
+def _both_scales(*candidates):
+    """Tries every candidate on the original and on the log scale."""
+    return tuple(
+        _mfles.Settings(multiplicative=logged, **settings)
+        for logged in (False, True)
+        for settings in candidates
+    )
+
+
+# Saved forecasts from before the search depended on the periods.
+FIRST_GRID = _both_scales(
+    {"changepoints": 0, "level_rate": 0, "rounds": 4},
+    {},
+    {"trend_rate": 0.2, "alpha": 0.7, "robust": True},
+)
+
+
+def _default_grid(periods):
+    """Compares a slow, a fast and a robust level around a line."""
+    line = {"changepoints": 0, "fourier_order": None, "level_after": 2}
+    levels = (
+        {**line, "alpha": 2 / (min(periods, default=12) + 1)},
+        {**line, "trend_rate": 0.2, "alpha": 0.7},
+        {**line, "robust": True},
+    )
+    if len(periods) > 1:
+        # Several clean cycles, such as those of electricity, may need no level.
+        steady = dict(line, level_after=0, level_rate=0, rounds=4)
+        return _both_scales(steady, *levels)
+    if periods:
+        return _both_scales(*levels)
+    # Without a season, a line on a log scale grows out of hand too often. A
+    # break in the trend needs a long history.
+    extra = {**line, "robust": True, "alpha": 0.7}, {"segment": 50}
+    return tuple(_mfles.Settings(**fields) for fields in (*levels, *extra))
+
+
 def _grid(config):
     """Freezes candidate settings in deterministic tie-breaking order."""
-    if config is None:
-        return tuple(
-            _mfles.Settings(multiplicative=logged, **settings)
-            for logged in (False, True)
-            for settings in (
-                {"changepoints": 0, "level_rate": 0, "rounds": 4},
-                {},
-                {"trend_rate": 0.2, "alpha": 0.7, "robust": True},
-            )
-        )
     fields = {field.name for field in dataclasses.fields(_mfles.Settings)}
     if (
         not isinstance(config, abc.Mapping)
@@ -98,8 +126,33 @@ class _Model(ForecasterBase):
     grid: tuple[_mfles.Settings, ...]
     search: _Search | None = None
 
+    def _rank(self, values, known, windows):
+        """Scores each candidate for one series on every requested window."""
+        results = []
+        for candidate in self.grid:
+            if candidate.multiplicative and values.min() <= 0:
+                continue
+            scores = []
+            for cut, origin, stop in windows:
+                predicted = _mfles.predict(
+                    values[:cut], known[:stop], self.periods, candidate
+                )
+                scores.append(
+                    _score(
+                        values[origin:stop],
+                        predicted[origin - cut :],
+                        self.search.metric,
+                    )
+                )
+            scale = max(scores) or 1.0
+            mean = np.mean(np.asarray(scores) / scale) * scale
+            results.append((candidate, float(mean)))
+        if not results:
+            raise ValueError("Multiplicative MFLES requires positive targets")
+        return results
+
     def _select(self, panel, history, future):
-        """Ranks candidates per series, evaluating every requested window."""
+        """Lists the scores of every series and marks the best candidate."""
         rows = []
         width = self.search.width
         if width is None:
@@ -114,33 +167,10 @@ class _Model(ForecasterBase):
             windows=self.search.windows,
             stride=self.search.stride,
         )
-        for idx, windows in enumerate(groups):
-            values = panel.targets[idx]
-            known = panel.known[idx]
-            uid = panel.keys["unique_id"].iloc[idx * panel.horizon]
-            results = []
-            for candidate in self.grid:
-                if candidate.multiplicative and values.min() <= 0:
-                    continue
-                scores = []
-                for cut, origin, stop in windows:
-                    predicted = _mfles.predict(
-                        values[:cut], known[:stop], self.periods, candidate
-                    )
-                    scores.append(
-                        _score(
-                            values[origin:stop],
-                            predicted[origin - cut :],
-                            self.search.metric,
-                        )
-                    )
-                scale = max(scores) or 1.0
-                mean = np.mean(np.asarray(scores) / scale) * scale
-                results.append((candidate, float(mean)))
-            if not results:
-                raise ValueError(
-                    "Multiplicative MFLES requires positive targets"
-                )
+        ranked = _per_series.each(
+            panel, self._rank, panel.targets, panel.known, groups
+        )
+        for uid, results in zip(panel.keys["unique_id"].unique(), ranked):
             winner = np.argmin([score for _, score in results])
             for position, (candidate, score) in enumerate(results):
                 rows.append((uid, candidate, score, position == winner))
@@ -181,12 +211,13 @@ class _Model(ForecasterBase):
                 )
                 if selected
             ]
-        predictions = [
-            _mfles.predict(values, known, self.periods, candidate)
-            for values, known, candidate in zip(
-                panel.targets, panel.known, settings
-            )
-        ]
+        predictions = _per_series.each(
+            panel,
+            lambda y, x, chosen: _mfles.predict(y, x, self.periods, chosen),
+            panel.targets,
+            panel.known,
+            settings,
+        )
         panel.keys["prediction"] = np.asarray(predictions).ravel()
         return panel.keys.sort_index()
 
@@ -195,7 +226,7 @@ def mfles(
     periods: abc.Sequence[int] = (),
     *,
     rounds: int = 8,
-    fourier_order: int = 3,
+    fourier_order: int | None = 3,
     changepoints: int = 6,
     trend_rate: float = 0.7,
     seasonal_rate: float = 0.8,
@@ -204,6 +235,8 @@ def mfles(
     alpha: float = 0.3,
     multiplicative: bool = False,
     robust: bool = False,
+    level_after: int = 0,
+    segment: int = 3,
 ) -> _Model:
     """Creates a fixed MFLES specification for predict, backtest or run.
 
@@ -212,6 +245,7 @@ def mfles(
             until at least two cycles are present.
         rounds: Number of boosting passes, rotating through seasonal periods.
         fourier_order: Maximum harmonics per cycle up to its Nyquist frequency.
+            None takes 5 below a period of 10, 10 below 70 and 15 from there.
         changepoints: Number of possible trend breaks to compare per round.
             Set to zero for a single line.
         trend_rate: Trend update weight in [0, 1]. Zero skips trend updates.
@@ -221,6 +255,9 @@ def mfles(
         alpha: Smoothing coefficient in (0, 1].
         multiplicative: Fit in log space. Requires strictly positive history.
         robust: Use Huber loss and reweighting for outlying residuals.
+        level_after: Extra passes per period, before all others, that leave
+            the level alone. The seasons then fit first.
+        segment: Fewest observations on each side of a trend break.
 
     Returns:
         A local forecaster that fits each history independently.
@@ -236,6 +273,8 @@ def mfles(
         alpha=alpha,
         multiplicative=multiplicative,
         robust=robust,
+        level_after=level_after,
+        segment=segment,
     )
     return _Model(_mfles.cycles(periods), (settings,))
 
@@ -259,8 +298,11 @@ def auto_mfles(
         step: Distance between inner origins. Defaults to test_size.
         metric: Minimize average window smape, mape, mae, mse or rmse.
         config: Grid of mfles keyword settings mapped to candidate sequences.
-            By default compare linear, piecewise and robust variants, also
-            considering log versions for strictly positive series.
+            By default compare a slow level, a fast level and a robust fit
+            around a line, on a log scale too for strictly positive series.
+            With several periods, also compare the line and the seasons alone.
+            Without periods, compare a fast robust level and trend breaks
+            instead of the log scale.
 
     Returns:
         A reusable model. Its selection method reports inner scores given a
@@ -278,4 +320,6 @@ def auto_mfles(
         None if step is None else _validation.positive(step, "step"),
         metric,
     )
-    return _Model(_mfles.cycles(periods), _grid(config), search)
+    periods = _mfles.cycles(periods)
+    grid = _default_grid(periods) if config is None else _grid(config)
+    return _Model(periods, grid, search)

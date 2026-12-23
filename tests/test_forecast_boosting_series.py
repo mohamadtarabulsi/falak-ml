@@ -176,6 +176,8 @@ def test_callback_alignment_and_defensive_copies(polars, weighted):
         ({"series_metric": "mape", "metric": "smape"}, "either"),
         ({"series_metric": "rmse", "direction": True}, "direction"),
         ({"series_metric": lambda *args: np.inf}, "finite"),
+        ({"metric": "mape"}, "series_metric='mape'"),
+        ({"metric": "rmse"}, "series_metric='rmse'"),
     ],
 )
 def test_reject_invalid_combinations(options, match):

@@ -1,10 +1,14 @@
 # Forecast weekly totals with Holt-Winters
 
 Run `python -m pip install "falak-ml[diagnostics]"` for the statsmodels
-backend. Use `holt_winters` to compare point forecasts and
+backend. Use `forecast.holt_winters` to compare point forecasts and
 `holt_winters_samples` to simulate complete paths. Each path carries the
 changing level, trend and seasonal state forward. Sum by path before taking
 quantiles to estimate the range of a weekly total.
+
+`forecast.model("holt_winters")` is another model. It uses
+[the same smoothing rates](statistical.md#fit-the-smoothing-rates-to-your-data)
+for every series and needs no extra package.
 
 ```python
 import numpy as np

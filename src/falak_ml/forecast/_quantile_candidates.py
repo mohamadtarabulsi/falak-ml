@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # Adapted from AutoGluon 1.6.4, timeseries/trainer/trainer.py
 # (TimeSeriesTrainer.get_model_pred_dict). Modified for a single blend layer,
 # staged failures and removal of incomplete candidate grids.

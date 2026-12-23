@@ -7,10 +7,21 @@ from typing import Any
 import numpy as np
 
 from falak_ml.forecast import _diagnostic_inputs
+from falak_ml.forecast import _per_series
 
 Trend = str | tuple[int, ...]
+Term = int | tuple[int, ...]
 
 _CONTINUATIONS = 2
+
+
+def burn(order: tuple[Term, ...], seasonal: tuple[Term, ...]) -> int:
+    """Counts the values that ARIMA differences and the largest lag use up."""
+    ar, diff, ma, sar, sdiff, sma, period = (
+        max(term) if isinstance(term, tuple) else term
+        for term in (*order, *seasonal)
+    )
+    return diff + sdiff * period + max(ar + period * sar, ma + period * sma)
 
 
 def degrees(trend: Trend) -> tuple[int, ...]:
@@ -79,47 +90,82 @@ def optimize(
     return result
 
 
+def _search(
+    target: np.ndarray,
+    known: np.ndarray | None,
+    *,
+    order: tuple[Term, ...],
+    seasonal: tuple[Term, ...],
+    trend: Trend,
+    regression: bool,
+    maxiter: int,
+    **choices: Any,
+) -> Any:
+    """Maximizes the likelihood of one model specification."""
+    options = dict(exog=known, order=order, trend=trend, **choices)
+    if regression:
+        module = _diagnostic_inputs.backend("statsmodels.tsa.arima.model")
+        model = module.ARIMA(target, seasonal_order=seasonal, **options)
+        return optimize(
+            lambda start, method: model.fit(start, method_kwargs=method),
+            maxiter,
+        )
+    if seasonal:
+        module = _diagnostic_inputs.backend(
+            "statsmodels.tsa.statespace.sarimax"
+        )
+        model = module.SARIMAX(target[:, 0], seasonal_order=seasonal, **options)
+    else:
+        module = _diagnostic_inputs.backend("statsmodels.tsa.statespace.varmax")
+        model = module.VARMAX(target, **options)
+    return optimize(
+        lambda start, method: model.fit(start, disp=False, **method), maxiter
+    )
+
+
+def _chosen(search: abc.Callable[..., Any]) -> Any:
+    """Fits an autoregression with single lags, which needs a second look.
+
+    The backend keeps forecasts from growing without limit by a formula that
+    holds only for lags without gaps. With gaps, its search can end at an
+    explosive model whose likelihood means nothing. The second search starts
+    from an unknown level, so its likelihood holds for every model.
+    """
+    try:
+        result = search()
+        if (
+            result.mle_retvals["converged"]
+            and (np.abs(result.arroots) >= 1).all()
+        ):
+            return result
+    except np.linalg.LinAlgError:
+        pass
+    return search(enforce_stationarity=False)
+
+
 def fit(
     target: np.ndarray,
     known: np.ndarray | None,
     *,
-    order: tuple[int, ...],
-    seasonal: tuple[int, ...],
-    trend: Trend,
-    regression: bool,
-    maxiter: int,
+    order: tuple[Term, ...],
+    seasonal: tuple[Term, ...],
+    **settings: Any,
 ) -> Any:
     """Fits by maximum likelihood with deterministic backend initialization."""
-    options = dict(exog=known, order=order, trend=trend)
-    if regression:
-        module = _diagnostic_inputs.backend("statsmodels.tsa.arima.model")
-        model = module.ARIMA(target, seasonal_order=seasonal, **options)
-        result = optimize(
-            lambda start, method: model.fit(start, method_kwargs=method),
-            maxiter,
-        )
+
+    def search(**choices: Any) -> Any:
+        options = {**settings, **choices}
+        return _search(target, known, order=order, seasonal=seasonal, **options)
+
+    if any(isinstance(terms[0], tuple) for terms in (order, seasonal) if terms):
+        result = _chosen(search)
     else:
-        if seasonal:
-            module = _diagnostic_inputs.backend(
-                "statsmodels.tsa.statespace.sarimax"
-            )
-            model = module.SARIMAX(
-                target[:, 0], seasonal_order=seasonal, **options
-            )
-        else:
-            module = _diagnostic_inputs.backend(
-                "statsmodels.tsa.statespace.varmax"
-            )
-            model = module.VARMAX(target, **options)
-        result = optimize(
-            lambda start, method: model.fit(start, disp=False, **method),
-            maxiter,
-        )
+        result = search()
     if (
         not result.mle_retvals["converged"]
         or not np.isfinite(result.params).all()
     ):
-        raise ValueError(
+        raise _per_series.NoFitError(
             "State-space fit did not converge. Try simpler orders, "
             "rescale the inputs or increase maxiter."
         )

@@ -36,7 +36,7 @@ def dates(ends: pd.Series, horizon: int, freq: str, origin) -> pd.DataFrame:
     first = ends.min()
     offset = _frequencies.rule(freq)
     # Bound the date range even for an erroneous sub-second frequency.
-    if isinstance(offset, pd.offsets.Tick):
+    if isinstance(offset, _frequencies.FIXED):
         gap, phase = divmod(origin.value - first.value, offset.nanos)
         if phase or gap > 1_000_000:
             raise ValueError("Expected aligned dates within bridge limit")

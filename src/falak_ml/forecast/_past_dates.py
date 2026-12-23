@@ -11,6 +11,7 @@ import pandas as pd
 from falak_ml.forecast import _calendar_guess
 from falak_ml.forecast import _column_roles
 from falak_ml.forecast import _messy_text
+from falak_ml.forecast import _text_style
 from falak_ml.forecast._past_words import listed
 from falak_ml.forecast._past_words import plural
 from falak_ml.forecast._past_words import TOTAL
@@ -73,6 +74,7 @@ def _joined(frame: pd.DataFrame, units: dict[str, str]) -> pd.Series:
     if "quarter" in parts:
         parts["month"] = 3 * parts.pop("quarter") - 2
     stamps = pd.to_datetime({"day": 1, **parts}, errors="coerce")
+    stamps = _messy_text.near(stamps)
     if stamps.isna().any():
         row = stamps.index[stamps.isna()][0]
         held = listed(frame.loc[row, list(units.values())])
@@ -168,16 +170,14 @@ def settle(
     given, name = _filled(frame[names["date"]]), names["date"]
     rated = {}
     for day_first in (False, True):
-        stamps = pd.to_datetime(given, format="mixed", dayfirst=day_first)
+        stamps = _text_style.to_dates(given, day_first)
         rated[day_first] = _rate(stamps.dt.normalize(), str(name), others)
     worst, best = sorted(rated.values())
     if worst == best:
         return frame
     read = {}
     for column in _texts(frame, names):
-        stamps = pd.to_datetime(
-            column, format="mixed", dayfirst=rated[True] == best
-        )
+        stamps = _text_style.to_dates(column, rated[True] == best)
         read[column.name] = stamps.reindex(frame.index)
     last = given.index[-1]
     note = f"Read {given[last]} in {name} as {read[name][last]:%Y-%m-%d}"

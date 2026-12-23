@@ -60,7 +60,8 @@ calendar upgrade would improve sales forecasts.
 ## Keep the comparison fair
 
 - Provide every row from `predictor.make_future_dataframe()`, observed
-  targets and any required known inputs. Predictions use the original
+  targets and any required known inputs. Leave `y` blank where the outcome
+  is unknown, so that row is not scored. Predictions use the original
   fitted models. Outcomes enter only when scoring. Each allowed future
   input must have been published strictly before the forecast origin.
   Validation covers the full horizon even for shops left out of a sample.
@@ -76,6 +77,9 @@ calendar upgrade would improve sales forecasts.
   category's entire encoding. With one shop the latter shuffles have no
   effect. The seed makes the sample and draws reproducible across feature
   orderings. Features of equal shape share permutation indices.
+- Models fitted to single series and pretrained models only receive the known
+  inputs. A past, static or categorical input that no voting model receives
+  gets an importance of 0 without a new forecast.
 - `method="replacement"` runs once per input. The training history supplies
   the numeric median or most common category, even on a sampled holdout.
 - Set `time_limit` in seconds to limit work on wide panels. The timer starts

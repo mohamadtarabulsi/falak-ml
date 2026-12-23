@@ -5,21 +5,21 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.tables import _answers
-from falak_ml.tables import _training
+from falak_ml.tables import _serving
 
 
 def _loss(groups, frame, answers, target, weights) -> float:
     """Scores rows with models that have not been trained on them."""
     rows = np.concatenate([rows for _, rows in groups])
     predicted = [
-        _training.average(parts, frame.iloc[rows], answers, weights)
+        _serving.average(parts, frame.iloc[rows], answers, weights)
         for parts, rows in groups
     ]
     return answers.loss(target[rows], np.concatenate(predicted))
 
 
 def rank(
-    groups: list[tuple[list[_training.Part], np.ndarray]],
+    groups: list[tuple[list[_serving.Part], np.ndarray]],
     frame: pd.DataFrame,
     target: np.ndarray,
     answers: _answers.Answers,

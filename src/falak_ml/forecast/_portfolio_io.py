@@ -59,6 +59,8 @@ def _report(data, completed, failed):
         return None
     report = _budget.SearchReport(**data)
     attempts = completed + failed
+    # Even the last trial can run out of time.
+    other = None if report.requested == attempts else "patience"
     if (
         not _integer(report.requested)
         or report.requested < attempts
@@ -66,8 +68,7 @@ def _report(data, completed, failed):
         or report.completed != completed
         or not _finite(report.elapsed)
         or report.elapsed < 0
-        or report.stopped_by not in (None, "patience", "time_limit")
-        or (report.stopped_by is None) != (report.requested == attempts)
+        or report.stopped_by not in ("time_limit", other)
     ):
         raise ValueError("Invalid portfolio search report")
     return report

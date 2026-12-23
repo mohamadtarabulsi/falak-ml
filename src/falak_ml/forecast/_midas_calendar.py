@@ -43,7 +43,7 @@ def _step(freq):
                 # Epoch day zero was a Thursday. The named day starts the week.
                 phase = (offset.weekday - 3) % 7
                 return _Step("ns", 7 * offset.n * _DAY, phase * _DAY)
-            if isinstance(offset, pd.offsets.Tick):
+            if isinstance(offset, _frequencies.FIXED):
                 return _Step("ns", offset.nanos)
     except (ValueError, OverflowError, FutureWarning) as error:
         raise ValueError(f"Invalid frequency {freq!r}") from error

@@ -9,10 +9,12 @@ import numpy as np
 import pandas as pd
 
 from falak_ml import tables
+from falak_ml.assistant import _copies
 from falak_ml.assistant import _files
 from falak_ml.assistant import _open_rows
 from falak_ml.assistant import _outcomes
 from falak_ml.assistant import _texts
+from falak_ml.assistant import _totals
 from falak_ml.assistant import _words
 from falak_ml.tables import _columns
 from falak_ml.tables import _new_rows
@@ -94,7 +96,8 @@ def _new(
     Returns:
         The rows, and notes on how they were read.
     """
-    rows, notes = _open_rows.complete(_files.read(source, sheet))
+    rows = _open_rows.renamed(_files.read(source, sheet), frame)
+    rows, notes = _totals.complete(rows, frame)
     if rows.empty:
         raise ValueError(
             "The table with the rows to predict has no rows. Name another "
@@ -108,7 +111,6 @@ def _new(
             f"new_rows and new_sheet to fill the blanks in {target!r}, or name "
             f"another table{other}"
         )
-    rows = _open_rows.renamed(rows, frame)
     done = 0
     if target in rows:
         done = (~_outcomes.waits(rows[target])).sum()
@@ -121,13 +123,33 @@ def _new(
     return rows, [*notes, note]
 
 
+def _short(labels: abc.Iterable[str]) -> list[str]:
+    """Shortens answers so that each still has a name of its own.
+
+    Long answers that begin alike also keep their ends, and get a number if
+    those are alike too.
+    """
+    names = [_words.plain(label, 60) for label in labels]
+    if len(set(names)) == len(names):
+        return names
+    whole = [_words.plain(label, 10_000) for label in labels]
+    names = [
+        text if len(text) <= 60 else f"{text[:30]}…{text[-29:]}"
+        for text in whole
+    ]
+    return [
+        name if names.count(name) == 1 else f"{name} ({place})"
+        for place, name in enumerate(names, start=1)
+    ]
+
+
 def _chances(
     predictor: tables.TablePredictor, rows: pd.DataFrame, point: pd.Series
 ) -> tuple[dict, tuple[str, str]]:
     """Names each chance by its answer, or says that it is of the prediction."""
     chances = predictor.predict_chances(rows)
     if chances.shape[1] <= _MOST_CHANCES:
-        names = [f"chance of {_words.plain(label, 60)}" for label in chances]
+        names = [f"chance of {name}" for name in _short(chances)]
         return dict(zip(names, chances.to_numpy().T)), _EACH
     # A rare class can be named although another one is likelier.
     places = np.arange(len(rows)), chances.columns.get_indexer(point)
@@ -247,7 +269,7 @@ def predict(
     said: abc.Callable[..., None],
 ) -> dict:
     """Learns a column from the filled rows and predicts the blank ones."""
-    frame, left = _open_rows.complete(_files.read(source, sheet))
+    frame, left = _totals.complete(_files.read(source, sheet))
     (target, group, time), roles = _named(
         frame, (target, group, time), ignore or []
     )
@@ -262,9 +284,10 @@ def predict(
             )
         waiting, more = _new(new_rows or source, new_sheet, frame, target)
         notes += more
+    doubts = _copies.doubt(known)
     given = known.drop(columns=list(roles))
     known[target], task, forms = _outcomes.typed(known[target])
-    doubts = _outcomes.doubts(given, known[target])
+    doubts += _outcomes.doubts(given, known[target], waiting)
     columns = _inputs(known, (target, group), roles)
     _open_rows.check_names(waiting, columns)
     said("Testing models on rows they have not seen")

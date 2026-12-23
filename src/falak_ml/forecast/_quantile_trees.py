@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # Adapted from AutoGluon timeseries/models/ensemble/array_based/regressor/
 # per_quantile_tabular.py. Changes: use released rows, fit weighted corrections
 # to the candidate average and rearrange predictions before returning them.

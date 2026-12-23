@@ -42,7 +42,7 @@ def _checkpoint(folder: pathlib.Path, **updates) -> None:
 @pytest.mark.parametrize(
     "options, message",
     [
-        ({"checkpoint": "unlisted/chronos"}, "official"),
+        ({"checkpoint": "unlisted/chronos"}, "Unknown Chronos model 'unlisted"),
         ({"checkpoint": pathlib.Path("."), "revision": "0" * 40}, "local"),
         ({"revision": "main"}, "commit"),
         ({"quantiles": None}, "required"),
@@ -62,6 +62,20 @@ def test_options(options: dict, message: str) -> None:
     """Invalid configurations fail before imports or network access."""
     with pytest.raises(ValueError, match=message):
         chronos.chronos_quantiles(**options)
+
+
+@pytest.mark.parametrize("name", ["chronos-2", "chronos-bolt-small"])
+def test_copies_by_autogluon_point_to_the_supported_name(name: str) -> None:
+    match = f"Use 'amazon/{name}', the original name"
+    with pytest.raises(ValueError, match=match):
+        chronos.chronos_quantiles(f"autogluon/{name}")
+
+
+def test_unknown_names_list_the_supported_ones() -> None:
+    with pytest.raises(ValueError, match=r"folder as a pathlib\.Path") as error:
+        chronos.chronos_model("models/chronos")
+    names = str(error.value).split("names: ")[1].rstrip(".").split(", ")
+    assert names == list(_chronos_source.REVISIONS)
 
 
 def test_input_boundary() -> None:

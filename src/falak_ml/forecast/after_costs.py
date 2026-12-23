@@ -51,7 +51,7 @@ def _prices(bars):
         raise ValueError("Expected bars with unique_id, ds and open or close")
     dates = bars["ds"]
     if not pd.api.types.is_integer_dtype(dates.dtype):
-        dates = pd.to_datetime(dates)
+        dates = pd.to_datetime(dates).dt.as_unit("ns")
         if dates.dt.tz is not None:
             raise ValueError("Convert ds to dates without a time zone")
     table = pd.DataFrame(

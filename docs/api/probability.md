@@ -7,32 +7,32 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 
 | Name | Purpose |
 | --- | --- |
-| [`adjust_covariates`](../../src/falak_ml/forecast/covariate_adjustment.py#L129) | Forecast residuals after regressing on known and static inputs. |
+| [`adjust_covariates`](../../src/falak_ml/forecast/covariate_adjustment.py#L131) | Forecast residuals after regressing on known and static inputs. |
 | [`aggregate_samples`](../../src/falak_ml/forecast/sample_hierarchy.py#L65) | Sums member values within each sample, origin and lead. |
 | [`arima_quantiles`](../../src/falak_ml/forecast/arima_distribution.py#L161) | Returns marginal Gaussian quantiles for fixed native ARIMA orders. |
 | [`arima_samples`](../../src/falak_ml/forecast/arima_distribution.py#L129) | Builds dependent paths for each series using a fixed ARIMA order. |
 | [`asymmetric_intervals`](../../src/falak_ml/forecast/asymmetric.py#L78) | Estimates two signed residual quantiles from earlier releases. |
-| [`auto_arima_quantiles`](../../src/falak_ml/forecast/arima_distribution.py#L204) | Returns Gaussian quantiles after native auto_arima order selection. |
+| [`auto_arima_quantiles`](../../src/falak_ml/forecast/arima_distribution.py#L203) | Returns Gaussian quantiles after native auto_arima order selection. |
 | [`auto_arima_samples`](../../src/falak_ml/forecast/arima_distribution.py#L182) | Returns paths from a selected and refitted native ARIMA per series. |
-| [`auto_ces_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L133) | Simulates paths through the complex states selected by auto_ces. |
-| [`auto_ets_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L108) | Selects one ETS structure per series then simulates as in ets_samples. |
+| [`auto_ces_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L140) | Simulates paths through the complex states selected by auto_ces. |
+| [`auto_ets_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L114) | Selects one ETS structure per series then simulates as in ets_samples. |
 | [`auto_quantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L177) | Compares native quantiles and sampled paths on rolling origins. |
 | [`AutoQuantiles`](../../src/falak_ml/forecast/auto_quantiles.py#L30) | Quantile selection evidence and recipe for subsequent forecast dates. |
 | [`baseline_quantiles`](../../src/falak_ml/forecast/baseline_quantiles.py#L59) | Build a fast marginal quantile benchmark for each series. |
-| [`boosted_joint`](../../src/falak_ml/forecast/boosted_distribution.py#L185) | Predicts all steps together with a native multi-output booster. |
-| [`boosted_quantiles`](../../src/falak_ml/forecast/boosted_distribution.py#L248) | Learns all quantiles or Gaussian parameters in a single native fit. |
-| [`boosted_samples`](../../src/falak_ml/forecast/boosted_distribution.py#L287) | Draws independent marginal samples using boosted_quantiles options. |
+| [`boosted_joint`](../../src/falak_ml/forecast/boosted_distribution.py#L195) | Predicts all steps together with a native multi-output booster. |
+| [`boosted_quantiles`](../../src/falak_ml/forecast/boosted_distribution.py#L269) | Learns all quantiles or Gaussian parameters in a single native fit. |
+| [`boosted_samples`](../../src/falak_ml/forecast/boosted_distribution.py#L308) | Draws independent marginal samples using boosted_quantiles options. |
 | [`calibrate_classification`](../../src/falak_ml/forecast/classification_calibration.py#L182) | Recalibrates model probabilities from released out-of-sample forecasts. |
-| [`calibrate_joint_intervals`](../../src/falak_ml/forecast/joint_intervals.py#L238) | Calibrates a simultaneous forecast region and draws empirical paths. |
+| [`calibrate_joint_intervals`](../../src/falak_ml/forecast/joint_intervals.py#L240) | Calibrates a simultaneous forecast region and draws empirical paths. |
 | [`ClassificationReplay`](../../src/falak_ml/forecast/classification_calibration.py#L22) | Contains released forecasts and comparable evaluations on those rows. |
-| [`conformalized_quantiles`](../../src/falak_ml/forecast/cqr.py#L140) | Applies split conformalized quantile regression to forecast bands. |
+| [`conformalized_quantiles`](../../src/falak_ml/forecast/cqr.py#L143) | Applies split conformalized quantile regression to forecast bands. |
 | [`direction_probabilities`](../../src/falak_ml/forecast/distribution.py#L82) | Computes down, flat and up frequencies for each set of samples. |
 | [`distribution_scores`](../../src/falak_ml/forecast/distribution.py#L152) | Scores historical forecasts, counting each origin and lead once. |
-| [`estimate_density_ratio`](../../src/falak_ml/forecast/density_ratio.py#L57) | Estimates target-to-source density ratios from covariates alone. |
+| [`estimate_density_ratio`](../../src/falak_ml/forecast/density_ratio.py#L62) | Estimates target-to-source density ratios from covariates alone. |
 | [`ets_samples`](../../src/falak_ml/forecast/smoothing_distribution.py#L71) | Simulates conditional paths from the same fitted state as ets. |
 | [`exceedance_probabilities`](../../src/falak_ml/forecast/exceedance.py#L70) | Estimates strict exceedance probabilities and flags alarms. |
 | [`exceedance_scores`](../../src/falak_ml/forecast/exceedance.py#L135) | Scores threshold decisions against paired published observations. |
-| [`FittedBooster`](../../src/falak_ml/forecast/boosted_distribution.py#L302) | Reuses trained numeric trees with fresh lags and known covariates. |
+| [`FittedBooster`](../../src/falak_ml/forecast/boosted_distribution.py#L323) | Reuses trained numeric trees with fresh lags and known covariates. |
 | [`forest_quantiles`](../../src/falak_ml/forecast/forest_distribution.py#L278) | Estimates conditional quantiles from all labels sharing terminal leaves. |
 | [`forest_samples`](../../src/falak_ml/forecast/forest_distribution.py#L312) | Simulates paths from a one-step quantile regression forest. |
 | [`gaussian_quantiles`](../../src/falak_ml/forecast/gaussian_quantiles.py#L127) | Add validation-based Gaussian quantiles to point forecasts. |
@@ -52,9 +52,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`npts_quantiles`](../../src/falak_ml/forecast/npts_quantiles.py#L111) | Compute seasonal NPTS quantiles without Monte Carlo sampling. |
 | [`paths`](../../src/falak_ml/forecast/paths.py#L117) | Draws future paths by resampling entire historical error vectors. |
 | [`plot_distribution`](../../src/falak_ml/forecast/distribution_plots.py#L52) | Draws one histogram per component with optional exceedance rates. |
-| [`probabilistic`](../../src/falak_ml/forecast/probabilistic.py#L26) | Forecasts samples or quantiles on historical or future dates. |
-| [`quantile_ensemble`](../../src/falak_ml/forecast/stack.py#L293) | Minimizes historical pinball loss with noncrossing quantile forecasts. |
-| [`quantile_regression`](../../src/falak_ml/forecast/probabilistic.py#L125) | Trains direct, stacked or recursive regressors under quantile loss. |
+| [`probabilistic`](../../src/falak_ml/forecast/probabilistic.py#L28) | Forecasts samples or quantiles on historical or future dates. |
+| [`quantile_ensemble`](../../src/falak_ml/forecast/stack.py#L335) | Minimizes historical pinball loss with noncrossing quantile forecasts. |
+| [`quantile_regression`](../../src/falak_ml/forecast/probabilistic.py#L153) | Trains regressors under quantile loss for one or many leads. |
 | [`QuantileSelection`](../../src/falak_ml/forecast/quantile_selection.py#L28) | A refitted winner and the evidence for choosing it. |
 | [`recalibrate_quantiles`](../../src/falak_ml/forecast/recalibration.py#L128) | Corrects each model's forecast quantiles from previously released errors. |
 | [`recalibration_scores`](../../src/falak_ml/forecast/recalibration.py#L192) | Compares raw and corrected quantiles on the same eligible outcomes. |
@@ -63,11 +63,11 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`select_quantiles`](../../src/falak_ml/forecast/quantile_selection.py#L110) | Selects a recipe by quantile loss, breaking ties in input order. |
 | [`simulate_panel`](../../src/falak_ml/forecast/simulation.py#L114) | Simulate correlated series with a known schedule and AR(1) errors. |
 | [`SimulatedPanel`](../../src/falak_ml/forecast/simulation.py#L14) | Model inputs and withheld observations from a panel simulation. |
-| [`Stack`](../../src/falak_ml/forecast/stack.py#L111) | Rolling forecast results with a frozen learner for each group. |
-| [`stack`](../../src/falak_ml/forecast/stack.py#L250) | Learns corrections to the mean of out-of-sample point predictions. |
+| [`Stack`](../../src/falak_ml/forecast/stack.py#L118) | Rolling forecast results with a frozen learner for each group. |
+| [`stack`](../../src/falak_ml/forecast/stack.py#L287) | Learns corrections to the mean of out-of-sample point predictions. |
 | [`statsforecast_samples`](../../src/falak_ml/forecast/marginal_sampling.py#L98) | Sample a StatsForecast estimator's native intervals without residuals. |
-| [`theta_quantiles`](../../src/falak_ml/forecast/theta_distribution.py#L78) | Computes exact conditional Gaussian quantiles for probabilistic. |
-| [`theta_samples`](../../src/falak_ml/forecast/theta_distribution.py#L33) | Simulates full paths for probabilistic, including any reporting gap. |
+| [`theta_quantiles`](../../src/falak_ml/forecast/theta_distribution.py#L81) | Computes exact conditional Gaussian quantiles for probabilistic. |
+| [`theta_samples`](../../src/falak_ml/forecast/theta_distribution.py#L34) | Simulates full paths for probabilistic, including any reporting gap. |
 | [`trajectory_intervals`](../../src/falak_ml/forecast/trajectory.py#L107) | Uses historical maximum errors to calibrate a band for all leads. |
 | [`trajectory_scores`](../../src/falak_ml/forecast/trajectory.py#L190) | Measures simultaneous and marginal coverage on the same trajectories. |
 
@@ -90,14 +90,14 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`AutoQuantiles.timed`](../../src/falak_ml/forecast/_integer_steps.py#L146) | Converts the public tables and every later method call. |
 | [`AutoQuantiles.validation_predictions`](../../src/falak_ml/forecast/_quantile_evidence.py#L28) | Returns released rolling forecasts, including out-of-fold blends. |
 | [`AutoQuantiles.validation_scores`](../../src/falak_ml/forecast/_quantile_evidence.py#L36) | Rescores released validation rows by series, horizon or both. |
-| [`FittedBooster.distribution`](../../src/falak_ml/forecast/boosted_distribution.py#L341) | Returns updated conditional parameters for a marginal booster. |
-| [`FittedBooster.load`](../../src/falak_ml/forecast/boosted_distribution.py#L355) | Restores a model without importing the training engine. |
-| [`FittedBooster.predict`](../../src/falak_ml/forecast/boosted_distribution.py#L328) | Predicts on a complete future grid without refitting. |
-| [`FittedBooster.save`](../../src/falak_ml/forecast/boosted_distribution.py#L349) | Writes a bounded numeric archive without training examples. |
+| [`FittedBooster.distribution`](../../src/falak_ml/forecast/boosted_distribution.py#L362) | Returns updated conditional parameters for a marginal booster. |
+| [`FittedBooster.load`](../../src/falak_ml/forecast/boosted_distribution.py#L376) | Restores a model without importing the training engine. |
+| [`FittedBooster.predict`](../../src/falak_ml/forecast/boosted_distribution.py#L349) | Predicts on a complete future grid without refitting. |
+| [`FittedBooster.save`](../../src/falak_ml/forecast/boosted_distribution.py#L370) | Writes a bounded numeric archive without training examples. |
 | [`JointIntervals.scores`](../../src/falak_ml/forecast/joint_intervals.py#L30) | Compares raw and adjusted bands on identical, fully observed issues. |
 | [`NeuralDistribution.residuals`](../../src/falak_ml/forecast/neural_distribution.py#L37) | Compares historical medians using only outcomes released by as_of. |
 | [`NeuralDistribution.samples`](../../src/falak_ml/forecast/neural_distribution.py#L47) | Returns a combined table ready for distribution_scores. |
 | [`QuantileSelection.load`](../../src/falak_ml/forecast/quantile_selection.py#L63) | Restores a selection and replays its scoring without retraining. |
 | [`QuantileSelection.predict_quantiles`](../../src/falak_ml/forecast/quantile_selection.py#L77) | Forecasts with the original quantiles and calibration groups. |
 | [`QuantileSelection.save`](../../src/falak_ml/forecast/quantile_selection.py#L51) | Stores the selection, including training data and forecast errors. |
-| [`Stack.apply`](../../src/falak_ml/forecast/stack.py#L134) | Uses the final fits on new forecasts at or after cutoff. |
+| [`Stack.apply`](../../src/falak_ml/forecast/stack.py#L146) | Uses the final fits on new forecasts at or after cutoff. |

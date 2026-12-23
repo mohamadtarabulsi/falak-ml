@@ -20,7 +20,7 @@ def sales(items: int = 5, days: int = 160, seed: int = 0) -> pd.DataFrame:
             pd.DataFrame(
                 {
                     "unique_id": f"item {item}",
-                    "ds": pd.date_range("2025-01-01", periods=days),
+                    "ds": pd.date_range("2025-01-01", periods=days, unit="ns"),
                     "y": level * (week + random.normal(0, 0.08, days)),
                 }
             )

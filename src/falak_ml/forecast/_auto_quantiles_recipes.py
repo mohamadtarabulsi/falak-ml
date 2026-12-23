@@ -24,8 +24,10 @@ from falak_ml.forecast import _quantile_candidates as candidates
 from falak_ml.forecast import _local_distributions
 from falak_ml.forecast import _validation
 from falak_ml.forecast import hub
+from falak_ml.forecast import transforms
 from falak_ml.forecast.regression import _Regression
 from falak_ml.forecast._recursive_quantiles import Recursive
+from falak_ml.forecast.masked_tabular import _MaskedTabular
 from falak_ml.forecast.probabilistic import _QuantileRegression
 from falak_ml.forecast.probabilistic import quantile_regression
 
@@ -50,8 +52,81 @@ def _parameters(estimator, supported):
     return estimator.get_params(deep=False)
 
 
+def _common(models):
+    """Describes the features that every quantile level shares."""
+    if not all(isinstance(model, _Regression) for model in models):
+        raise ValueError("Saving requires native quantile or forest recipes")
+    spec = _description(models[0])
+    if any(_description(model) != spec for model in models):
+        raise ValueError("Expected common regression features")
+    return spec
+
+
+def _is_masked(recipe):
+    """Finds masked trees, alone or on values divided by their mean size."""
+    # pylint: disable=protected-access,unidiomatic-typecheck
+    if isinstance(recipe, transforms._Transform):
+        if recipe != transforms.transform(recipe.model, scale="mean_abs"):
+            return False
+        recipe = recipe.model
+    return type(recipe) is _QuantileRegression and all(
+        isinstance(model, _MaskedTabular) for model in recipe.models
+    )
+
+
+def _masked_settings(models):
+    """Describes the lags and leads that every quantile level shares."""
+    names = ("lags", "seed", "calendar", "latest", "max_samples")
+    settings = {name: getattr(models[0], name) for name in names}
+    for model in models:
+        if {name: getattr(model, name) for name in names} != settings:
+            raise ValueError("Expected common masked features")
+    return settings
+
+
+def _encode_masked(recipe):
+    """Describes masked trees and how they scale each series."""
+    # pylint: disable-next=protected-access
+    scaled = isinstance(recipe, transforms._Transform)
+    inner = recipe.model if scaled else recipe
+    return dict(
+        kind="masked",
+        scaled=scaled,
+        spec=_masked_settings(inner.models),
+        levels=inner.levels.tolist(),
+        parameters=[
+            _parameters(model.estimator, _BOOSTERS.values())
+            for model in inner.models
+        ],
+    )
+
+
+def _masked(info, requested):
+    """Restores masked trees after bounding their size."""
+    _fields(info, "kind scaled spec levels parameters")
+    _fields(info["spec"], "lags seed calendar latest max_samples")
+    options = dict(info["spec"], lags=_sequence(info["spec"]["lags"]))
+    if len(options["lags"]) > _MAX_FEATURES or info["scaled"] not in (
+        True,
+        False,
+    ):
+        raise ValueError("Too many features or an invalid scale")
+    levels = _bounded(info["levels"], requested)
+    model = quantile_regression(
+        levels,
+        strategy="masked",
+        estimator_factory=_estimators(info, levels).__getitem__,
+        **options,
+    )
+    if info["scaled"]:
+        model = transforms.transform(model, scale="mean_abs")
+    return model, ("quantile", tuple(levels))
+
+
 def encode(recipe):
     """Keeps every parameter and discards arbitrary estimator factories."""
+    if _is_masked(recipe):
+        return _encode_masked(recipe)
     if isinstance(recipe, candidates.Training):
         return dict(
             encode(recipe.recipe),
@@ -76,12 +151,9 @@ def encode(recipe):
         )
     if type(recipe) in (_QuantileRegression, Recursive):
         models = recipe.models
-        spec = _description(models[0])
-        if any(_description(model) != spec for model in models):
-            raise ValueError("Expected common regression features")
         return dict(
             kind="boosted",
-            spec=spec,
+            spec=_common(models),
             levels=recipe.levels.tolist(),
             parameters=[
                 _parameters(model.estimator, _BOOSTERS.values())
@@ -137,7 +209,20 @@ def _estimator(factory, params):
     return estimator
 
 
-def _boosted(info, levels, options):
+def _bounded(values, requested):
+    """Checks stored levels, which must include the requested ones."""
+    levels = _validation.levels(values)
+    if (
+        levels is None
+        or len(levels) > _MAX_LEVELS
+        or sorted(levels) != list(levels)
+        or not set(requested).issubset(levels)
+    ):
+        raise ValueError("Invalid saved quantile levels")
+    return levels
+
+
+def _estimators(info, levels):
     """Associates each fitted loss with its exact probability."""
     params = _sequence(info["parameters"])
     estimators = {}
@@ -148,6 +233,12 @@ def _boosted(info, levels, options):
         if estimator.loss != "quantile" or settings[name] != level:
             raise ValueError("Expected quantile loss at the declared level")
         estimators[level] = estimator
+    return estimators
+
+
+def _boosted(info, levels, options):
+    """Restores one boosted tree model per level."""
+    estimators = _estimators(info, levels)
     return quantile_regression(
         levels,
         estimator_factory=estimators.__getitem__,
@@ -275,13 +366,7 @@ def _regression_quantiles(info, requested):
     levels = _validation.levels(info["levels"])
     if info["kind"] in _FORESTS and options["strategy"] == "recursive":
         return _forest_paths(info, levels, options)
-    if (
-        levels is None
-        or len(levels) > _MAX_LEVELS
-        or sorted(levels) != list(levels)
-        or not set(requested).issubset(levels)
-    ):
-        raise ValueError("Invalid saved quantile levels")
+    levels = _bounded(levels, requested)
     return _marginal(info, levels, options), ("quantile", tuple(levels))
 
 
@@ -292,6 +377,8 @@ def _decode(info, requested):
         return _calibrated(info), ("quantile", tuple(requested))
     if kind == "hub":
         return _hub(info, requested)
+    if kind == "masked":
+        return _masked(info, requested)
     if kind == "local_distribution":
         return _local_distributions.decode(info, requested)
     if kind == "counts":

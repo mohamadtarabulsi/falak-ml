@@ -53,7 +53,9 @@ def pickup_totals(
     stream: BinaryIO, item: Dataset, columns: tuple[str, ...]
 ) -> pd.DataFrame:
     """Resamples unsorted trip records without retaining individual rows."""
-    dates = pd.date_range(item.start, freq=item.freq, periods=item.periods)
+    dates = pd.date_range(
+        item.start, freq=item.freq, periods=item.periods
+    ).as_unit("ns")
     locations = pd.Index([int(column) for column in columns])
     totals = np.zeros((len(columns), len(dates)), dtype=np.int64)
     with pd.read_csv(

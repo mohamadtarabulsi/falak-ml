@@ -9,6 +9,7 @@ from typing import Any, TYPE_CHECKING
 
 from falak_ml import _arrays
 from falak_ml.forecast import (
+    _forest_steps,
     _polars_bands,
     _polars_calendar,
     _polars_tail,
@@ -161,8 +162,8 @@ class PolarsFitted:
         """Predict selected leads using an optional new covariate plan.
 
         Args:
-            future: CSV, Parquet or Polars data with one row per expected
-                series and timestamp, selected covariates and known_at.
+            future: Polars or pandas table, CSV or Parquet path with one row
+                per series and date, selected covariates and known_at.
                 Omit to use future rows supplied at fit time.
             horizon: Optional lead limit or explicit ordered leads. Recursive
                 models may extend beyond the fitted horizon.
@@ -208,10 +209,9 @@ class PolarsFitted:
                 values = polars_callbacks.inputs(
                     before_predict, rows, self.feature_names
                 )
-                key = lead if strategy == "direct" else 1
-                prediction = _arrays.numeric(
-                    fitted[key].predict(values), (rows.height,), "prediction"
-                )
+                learner = fitted[lead if strategy == "direct" else 1]
+                raw = _forest_steps.predict(learner, values)
+                prediction = _arrays.numeric(raw, (rows.height,), "prediction")
                 feedback = prediction
                 if after_predict is not None:
                     prediction, feedback = path.apply(

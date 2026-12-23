@@ -38,7 +38,7 @@ def _visits(days, shop="Center", size=100, step="1h"):
 
 def _open(data, first=9, last=18, saturday=18, sunday=False):
     """Keeps the rows of the opening hours, given by the hour they start."""
-    hour, day = data["Time"].dt.hour, data["Time"].dt.dayofweek
+    hour, day = data["Time"].dt.hour, data["Time"].dt.day_of_week
     end = np.where(day == 5, saturday, last)
     return data[(hour >= first) & (hour <= end) & (sunday | (day != 6))]
 

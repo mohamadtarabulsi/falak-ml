@@ -17,7 +17,7 @@ import pandas as pd
 from falak_ml import forecast
 
 data = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
-data["cost"] = 1.0 + 2.0 * data.ds.dt.dayofweek.eq(4)
+data["cost"] = 1.0 + 2.0 * data.ds.dt.day_of_week.eq(4)
 east = data.loc[data.unique_id.eq("east"), ["ds", "y", "cost"]]
 recipe = forecast.neural(
     "gru", context=21, block_size=7, epochs=8, validation_windows=2
@@ -56,7 +56,7 @@ weight columns for the two objectives.
 split = data.ds.max() - pd.Timedelta(13, "D")
 train = data.loc[data.ds < split].copy()
 validation = data.loc[data.ds >= split].drop(columns="cost")
-validation["priority"] = 1.0 + validation.ds.dt.dayofweek.ge(5)
+validation["priority"] = 1.0 + validation.ds.dt.day_of_week.ge(5)
 selected = recipe.fit(
     train,
     sample_weight="cost",

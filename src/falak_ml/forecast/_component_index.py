@@ -1,5 +1,7 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
 # Adapted from Darts 0.48.1, darts/timeseries.py (Copyright 2019 Unit8 SA).
+# Changes: resolve irregular UTC observations by position, reject empty
+# splits and slice release dates and fixed attributes with the observations.
 """Resolve observation positions and slice labeled paths with their releases."""
 
 import datetime

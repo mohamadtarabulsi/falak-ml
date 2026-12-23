@@ -3,7 +3,7 @@
 
 from typing import Any
 
-from sklearn import base
+from falak_ml.forecast import learner_input
 
 
 def check(estimator: Any) -> None:
@@ -26,11 +26,9 @@ def check(estimator: Any) -> None:
             "Expected a scikit-learn regressor, such as Ridge(), not an "
             f"object of type {name}"
         )
-    if isinstance(estimator, base.ClassifierMixin):
+    if learner_input.classifier(estimator):
         raise ValueError(f"{name} predicts classes. Pass a regressor")
-    if not isinstance(estimator, base.BaseEstimator) or not base.is_regressor(
-        estimator
-    ):
+    if not learner_input.regressor(estimator):
         raise ValueError(
             f"{name} is not marked as a scikit-learn regressor. Define it as "
             f"class {name}(base.RegressorMixin, base.BaseEstimator), in this "

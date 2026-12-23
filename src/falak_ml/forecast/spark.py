@@ -7,6 +7,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _output
 from falak_ml.forecast._types import Forecasters
@@ -50,7 +51,8 @@ def _names(
     if "available_at" in data.columns:
         names.append("available_at")
     if known:
-        names.extend(["known_at", *known])
+        names.extend(["known_at"] if "known_at" in data.columns else [])
+        names.extend(known)
     if not all(isinstance(name, str) for name in extra):
         raise ValueError("Expected column names for additional inputs")
     names.extend(extra)
@@ -140,7 +142,7 @@ def _result(
                 result.insert(past.columns.get_loc(name), name, past[name])
     for name in ("ds", "origin", "train_end", "available_at"):
         if name in result:
-            result[name] = result[name].dt.as_unit("us", round_ok=False)
+            result[name] = _frequencies.exact(result[name], "us")
     return result
 
 

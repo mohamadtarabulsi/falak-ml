@@ -83,7 +83,7 @@ def restore(meta: dict, freq: str, known: list) -> _ragged.Schema:
 def _encode(frame, schema):
     """Uses the fitted vocabulary even when predicting a subset of IDs."""
     for key, levels in schema.vocabulary:
-        codes = pd.Categorical(frame[key], categories=levels).codes
+        codes = _ragged.coded(frame[key], levels)
         if (codes < 0).any():
             raise ValueError(f"Static feature {key} has an unknown category")
         frame[key] = codes

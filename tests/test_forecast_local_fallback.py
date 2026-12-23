@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Verify fallback boundaries, released local inputs and saved predictors."""
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -96,6 +98,27 @@ def test_lazy_fit_across_predictor_round_trip(tmp_path, caplog):
     assert "constant" in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("name", "added", "before"),
+    [
+        ("auto_theta", ("max_history",), {}),
+        ("auto_ets", ("forms", "max_history"), {"forms": "all"}),
+    ],
+)
+def test_files_of_version_06_open(name, added, before):
+    """The settings of the model inside lack the ones that came later."""
+    recipe = local_fallback(forecast.model(name, **before), period=2)
+    saved = _local_recipes.encode(recipe)
+    old = json.loads(json.dumps(saved))
+    for setting in added:
+        del old["parameters"]["model"]["parameters"][setting]
+    loaded = _local_recipes.decode(old)
+    assert _local_recipes.encode(loaded) == saved
+    pd.testing.assert_frame_equal(
+        loaded(*_window(), freq="D"), recipe(*_window(), freq="D")
+    )
+
+
 def test_invalid_recipe():
     with pytest.raises(TypeError):
         local_fallback(1)
@@ -112,6 +135,10 @@ def test_invalid_recipe():
     data["parameters"]["model"] = data.copy()
     with pytest.raises(ValueError, match="descriptor"):
         _local_recipes.decode(data)
+    for broken in (None, "naive", {}, {"name": "auto_theta"}):
+        data["parameters"]["model"] = broken
+        with pytest.raises(ValueError, match="descriptor"):
+            _local_recipes.decode(data)
 
 
 def test_different_models_in_walk_forward_windows():

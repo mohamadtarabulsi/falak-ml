@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _validation
 from falak_ml.forecast._auto_search import auto_search, FamilySearch
@@ -138,7 +139,7 @@ class _CalendarModel:
             result[column] = (
                 dates.isocalendar().week.to_numpy(dtype=int)
                 if name == "week"
-                else getattr(dates, name)
+                else _frequencies.field(dates, name)
             )
         return result
 

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Checks sampled direct training and full-horizon predictions."""
 
+import pickle
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -76,21 +78,33 @@ def test_direct_inputs_cover_known_lags_only():
     design, labels, inputs = _Probe.calls[-1]
     np.testing.assert_array_equal(labels, history.y.iloc[1:])
     for row, label in zip(design, labels, strict=True):
-        lead = int(row[-1])
+        lead = int(row[-2])
         target = int(label - 100)
         assert 1 <= lead <= min(target, len(future))
         expected = [
             label - lag if lead <= lag <= target else np.nan for lag in lags
         ]
-        np.testing.assert_array_equal(row[:-1], expected)
+        np.testing.assert_array_equal(row[:-2], expected)
+        assert row[-1] == label - lead
     np.testing.assert_array_equal(
         inputs,
         [
-            [107, 106, 104, np.nan, 1],
-            [np.nan, 107, 105, np.nan, 2],
-            [np.nan, np.nan, 106, np.nan, 3],
+            [107, 106, 104, np.nan, 1, 107],
+            [np.nan, 107, 105, np.nan, 2, 107],
+            [np.nan, np.nan, 106, np.nan, 3, 107],
         ],
     )
+
+
+def test_files_from_before_the_latest_value_forecast_the_same():
+    """Old files hold no such setting and were trained without the column."""
+    history, future = _frames()
+    old = masked_tabular(_Probe(1), lags=(4,), calendar=False, latest=False)
+    del old.__dict__["latest"]
+    restored = pickle.loads(pickle.dumps(old))
+    assert restored(history, future, freq="D").prediction.tolist() == [1, 2, 3]
+    design, _, inputs = _Probe.calls[-1]
+    assert design.shape[1] == inputs.shape[1] == 2
 
 
 def test_early_targets_redraw_and_short_histories():
@@ -175,6 +189,7 @@ def test_runner_feature_roles_are_aligned():
         expected = [
             label - 1 if lead == 1 else np.nan,
             lead,
+            label - lead,
             item * 1000 + target - lead,
             10 * item,
             item == 1,
@@ -182,7 +197,8 @@ def test_runner_feature_roles_are_aligned():
             target + 40,
         ]
         np.testing.assert_array_equal(row, expected)
-    np.testing.assert_array_equal(inputs[:, 2], [1029] * 3 + [2029] * 3)
+    np.testing.assert_array_equal(inputs[:, 2], [129] * 3 + [229] * 3)
+    np.testing.assert_array_equal(inputs[:, 3], [1029] * 3 + [2029] * 3)
     np.testing.assert_array_equal(inputs[:, -1], [70, 71, 72] * 2)
     np.testing.assert_array_equal(inputs[::3, 0], [129, 229])
 
@@ -208,7 +224,8 @@ def test_late_releases_use_bridge_as_context():
     result = _run(data, masked_tabular(_Probe(1), lags=(1,), calendar=False))
     _, _, inputs = _Probe.calls[-1]
     np.testing.assert_array_equal(inputs[:, 1], [1, 2, 3, 4, 5] * 2)
-    np.testing.assert_array_equal(inputs[:, 2], [1027] * 5 + [2027] * 5)
+    np.testing.assert_array_equal(inputs[:, 2], [127] * 5 + [227] * 5)
+    np.testing.assert_array_equal(inputs[:, 3], [1027] * 5 + [2027] * 5)
     np.testing.assert_array_equal(result.future.prediction, [3, 4, 5] * 2)
 
 
@@ -224,6 +241,7 @@ def test_late_releases_use_bridge_as_context():
         (dict(seed=2**32), ValueError),
         (dict(seed=1.5), ValueError),
         (dict(calendar="no"), TypeError),
+        (dict(latest=1), TypeError),
         (dict(estimator=linear_model.LogisticRegression()), TypeError),
     ],
 )
@@ -252,3 +270,40 @@ def test_unknown_price_is_refused_for_holdout():
     data.loc[data.ds == "2024-01-29", "known_at"] = pd.Timestamp("2024-01-28")
     with pytest.raises(ValueError, match="known|published|available"):
         _run(data, masked_tabular())
+
+
+def test_series_that_start_later_keep_all_their_rows():
+    """A series on its own learns the same as next to an even one."""
+    history, future = _frames(count=12)
+    short = history.assign(unique_id="short").iloc[4:]
+    model = masked_tabular(_Seen(), lags=(1, 2))
+    both = pd.concat([history, short], ignore_index=True)
+    grid = pd.concat(
+        [future, future.assign(unique_id="short")], ignore_index=True
+    )
+    rows = model(both, grid, freq="D")
+    assert len(rows) == len(grid)
+    # Each date after the first of a series gives one example.
+    assert rows["prediction"].eq(11 + 7).all()
+
+
+def test_max_samples_limits_the_training_rows():
+    history, future = _frames(count=12)
+    model = masked_tabular(_Seen(), lags=(1, 2), max_samples=5)
+    assert model(history, future, freq="D")["prediction"].eq(5).all()
+    with pytest.raises(ValueError, match="max_samples"):
+        masked_tabular(max_samples=0)
+
+
+class _Seen(base.RegressorMixin, base.BaseEstimator):
+    """Predicts how many rows it was trained on."""
+
+    def fit(self, design, targets):
+        """Counts the rows."""
+        assert len(design) == len(targets)
+        self.rows_ = len(targets)
+        return self
+
+    def predict(self, design):
+        """Repeats the count."""
+        return np.full(len(design), float(self.rows_))

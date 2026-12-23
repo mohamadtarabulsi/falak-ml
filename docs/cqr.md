@@ -23,7 +23,7 @@ from falak_ml import forecast
 
 dates = pd.date_range("2024-01-01", periods=200)
 rng = np.random.default_rng(2026)
-mean = np.where(dates.dayofweek >= 5, 150, 80)
+mean = np.where(dates.day_of_week >= 5, 150, 80)
 data = pd.DataFrame({"ds": dates, "y": rng.poisson(mean)})
 
 

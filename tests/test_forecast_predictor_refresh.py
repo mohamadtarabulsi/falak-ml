@@ -17,7 +17,7 @@ def _data(start, rows):
         {
             "ds": dates,
             "available_at": dates,
-            "y": np.sin(dates.dayofyear / 4) + dates.dayofyear / 10,
+            "y": np.sin(dates.day_of_year / 4) + dates.day_of_year / 10,
         }
     )
 
@@ -114,7 +114,7 @@ def _panel(dates):
             dates.assign(
                 unique_id=name,
                 store=name,
-                promo=dates.ds.dt.dayofweek + i,
+                promo=dates.ds.dt.day_of_week + i,
                 known_at=dates.ds - pd.Timedelta(5, "D"),
                 signal=dates.y + i,
                 wt=1 + i,

@@ -68,27 +68,28 @@ class Inverse:
         return table.with_columns(prediction=engine.Series(values.ravel()))
 
 
+def _per_series(frame: pl.DataFrame, **values: pl.Expr) -> pl.DataFrame:
+    """Aggregate each series alike, whatever the order of the input rows."""
+    # Unsorted groups or split columns could change the last digit.
+    rows = frame.sort("unique_id", maintain_order=True).rechunk()
+    return rows.group_by("unique_id").agg(**values).sort("unique_id")
+
+
 def _stats(frame: pl.DataFrame, scale: str | bool) -> pl.DataFrame:
     """Compute a separate location and spread from each non-null history."""
     engine = _library("polars")
     y = engine.col("y")
+    center, spread = engine.lit(0.0), engine.lit(1.0)
     if scale == "robust":
         center = y.median()
         spread = y.quantile(0.75, "linear") - y.quantile(0.25, "linear")
     elif scale == "minmax":
         center, spread = y.min(), y.max() - y.min()
+    elif scale == "mean_abs":
+        spread = y.abs().mean()
     elif scale:
         center, spread = y.mean(), y.std(ddof=0)
-    else:
-        center, spread = engine.lit(0.0), engine.lit(1.0)
-    # Unsorted groups or split columns could change the last digit.
-    stats = (
-        frame.sort("unique_id", maintain_order=True)
-        .rechunk()
-        .group_by("unique_id")
-        .agg(center=center, spread=spread)
-        .sort("unique_id")
-    )
+    stats = _per_series(frame, center=center, spread=spread)
     if stats.drop_nulls().height != stats.height:
         raise ValueError("Need released targets for scaling")
     if not all(
@@ -248,7 +249,8 @@ class Targets:
             season = 1
         engine = _library("polars")
         y = engine.col("y")
-        votes = frame.group_by("unique_id").agg(
+        votes = _per_series(
+            frame,
             level=y.var(ddof=0),
             first=y.diff(1).var(ddof=0),
             season=y.diff(season).var(ddof=0),

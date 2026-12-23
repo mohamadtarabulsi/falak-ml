@@ -61,12 +61,15 @@ and reserve later dates for a final comparison.
 | --- | --- | --- |
 | `direct` (default) | One per step | Learns a separate distribution for each lead from a fixed history. |
 | `stacked` | One | Pools all steps and includes the lead number as a feature. |
+| `masked` | One | Trains [`masked_tabular`](masked-tabular.md) at each level, with one randomly drawn lead per past date. |
 | `recursive` | One | Learns a one-step distribution and simulates forward, updating each path's lags, rolling features and exponential averages. |
 
 The default estimator is a gradient-boosted tree regressor with pinball
 loss. A custom factory takes a probability and returns a cloneable
-scikit-learn regressor trained for that quantile. Predictions at each step
-are sorted to prevent crossing.
+scikit-learn regressor trained for that quantile. With `masked` some lags
+are missing, so the default is `HistGradientBoostingRegressor` and your own
+regressor must accept missing features too. Predictions at each step are
+sorted to prevent crossing.
 
 Recursive forecasts require two or more levels. The first step from
 the last published target uses the fitted quantiles directly. Later steps
@@ -104,6 +107,56 @@ rows = forecast.probabilistic(
 )
 print(forecast.distribution_scores(rows)[["model", "quantile", "pinball"]])
 ```
+
+## Predict many leads for many series
+
+`stacked` trains on one row per date and lead. For 48 hourly leads that is
+48 times the history. `masked` trains on one row per date for any number of
+leads. Its options are those of
+[`masked_tabular`](masked-tabular.md#forecast-series-of-different-sizes).
+Combine it with `scale="mean_abs"` when series differ in size. Series may
+start on different dates but must end together. `max_samples` limits the training
+rows of a long table. This example needs
+`python -m pip install "falak-ml[forecast]" "lightgbm>=4.6,<5"`.
+
+```python
+from lightgbm import LGBMRegressor
+
+from falak_ml import forecast
+
+
+def boosted(level):
+    return LGBMRegressor(
+        objective="quantile", alpha=level, learning_rate=0.05, verbose=-1
+    )
+
+
+model = forecast.transform(
+    forecast.quantile_regression(
+        (0.1, 0.5, 0.9),
+        estimator_factory=boosted,
+        strategy="masked",
+        lags=(1, 2, 7, 14, 28),
+    ),
+    scale="mean_abs",
+)
+rows = forecast.probabilistic(
+    "examples/daily.csv", {"masked": model}, horizon=14, windows=4
+)
+scores = forecast.distribution_scores(rows)
+print(scores[["quantile", "n", "pinball", "coverage"]].round(2))
+```
+
+```text
+   quantile    n  pinball  coverage
+0       0.1  112     0.91      0.07
+1       0.5  112     2.30      0.28
+2       0.9  112     1.27      0.77
+```
+
+Here 70% of the later sales fell between the 0.1 and 0.9 quantiles, not the
+80% that you would expect. [Conformal calibration](cqr.md) widens such ranges
+with errors from past dates.
 
 ## Account for publication delays
 

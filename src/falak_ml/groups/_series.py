@@ -36,7 +36,7 @@ def _cycles(rows: pd.DataFrame) -> list[tuple[list[str], pd.Series]]:
     if step <= 0.5 and span >= 2:
         found.append((HOURS, dates.dt.hour))
     if step <= 1.5 and span >= 14:
-        found.append((DAYS, dates.dt.dayofweek))
+        found.append((DAYS, dates.dt.day_of_week))
     if step <= 32 and span >= 0.95 * _YEAR:
         found.append((MONTHS, dates.dt.month - 1))
     return found

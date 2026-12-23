@@ -16,7 +16,7 @@ from falak_ml import forecast
 
 rng = np.random.default_rng(7)
 dates = pd.date_range("2025-01-01", periods=98)
-shared = rng.integers(-10, 11, len(dates)) + 20 * (dates.dayofweek >= 5)
+shared = rng.integers(-10, 11, len(dates)) + 20 * (dates.day_of_week >= 5)
 sales = pd.DataFrame(
     {
         "unique_id": np.repeat(["north", "south"], len(dates)),

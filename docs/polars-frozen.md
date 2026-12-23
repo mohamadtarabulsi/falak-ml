@@ -50,6 +50,7 @@ and spread depend on the chosen method.
 | `"standard"` or `True` | Mean | Population standard deviation |
 | `"robust"` | Median | Interquartile range |
 | `"minmax"` | Minimum | Maximum minus minimum |
+| `"mean_abs"` | Zero | Mean absolute value |
 
 Zero spread becomes one. New values can exceed the original range.
 `sample_weight` affects the estimator fit only. Set an explicit scaling

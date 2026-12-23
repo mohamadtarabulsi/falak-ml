@@ -71,21 +71,38 @@ def test_documentation_links() -> None:
 
 
 def test_installation_extras() -> None:
-    """Check optional dependency names in project installation examples."""
+    """Check optional dependency names in commands and in sentences."""
     with (_ROOT / "pyproject.toml").open("rb") as metadata:
         extras = tomllib.load(metadata)["project"]["optional-dependencies"]
     pages = [_ROOT / "README.md", *(_ROOT / "docs").rglob("*.md")]
     for page in pages:
         examples = page.read_text(encoding="utf-8")
         for match in re.finditer(
-            r"(?<![\w-])(?:\.|falak-ml)\[([\w,-]+)\]", examples
+            r"(?<![\w-])(?:\.|falak-ml)\[([\w,-]+)\]|`([\w-]+)`\s+extra\b",
+            examples,
         ):
-            missing = set(match[1].split(",")).difference(extras)
+            names = match[1] or match[2]
+            missing = set(names.split(",")).difference(extras)
             assert not missing, f"{page.name} lists unknown extras {missing}"
     guide = (_ROOT / "docs" / "install.md").read_text(encoding="utf-8")
     table = guide.partition("## Choose extras")[2]
     for extra in set(extras).difference(("audit", "test", "train")):
         assert f"`{extra}`" in table, f"install.md doesn't mention {extra}"
+
+
+def test_guides_install_this_version() -> None:
+    """A guide that pins another version fails here at the next release."""
+    with (_ROOT / "pyproject.toml").open("rb") as metadata:
+        version = tomllib.load(metadata)["project"]["version"]
+    pages = [_ROOT / "README.md", *(_ROOT / "docs").rglob("*.md")]
+    pin = r"(?:falak-ml(?:\[[\w,-]+\])?==|gh release download v)([\w.]+)"
+    pinned = [
+        (page.name, found)
+        for page in pages
+        for found in re.findall(pin, page.read_text(encoding="utf-8"))
+    ]
+    assert len(pinned) >= 3
+    assert [x for x in pinned if x[1] != version] == []
 
 
 def test_install_guide_is_what_runs_on_windows_and_macos() -> None:

@@ -20,7 +20,7 @@ panel = pd.DataFrame({
     "unique_id": np.repeat(["north", "south"], len(days)),
     "ds": np.tile(days, 2),
 })
-panel["y"] = 100 + panel.ds.dt.dayofweek + 20 * (panel.unique_id == "north")
+panel["y"] = 100 + panel.ds.dt.day_of_week + 20 * (panel.unique_id == "north")
 panel["available_at"] = panel.ds + pd.Timedelta(18, "h")
 spike = (panel.unique_id == "south") & (panel.ds == days[75])
 panel.loc[spike, "y"] += 80

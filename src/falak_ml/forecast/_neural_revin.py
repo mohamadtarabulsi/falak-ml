@@ -5,8 +5,8 @@
 # in darts/models/components/layer_norm_variants.py.
 # Copyright 2019 Unit8 SA. License notice in THIRD_PARTY_NOTICES.md.
 # Copyright (c) 2020 Phil Wang.
-# Statistics stay local to each call. The inverse handles a direct [B,H] output
-# and uses the same positive scale as the forward transform.
+# Changes: statistics stay local to each call. The inverse handles a direct
+# [B,H] output and uses the same positive scale as the forward transform.
 
 import torch
 from torch import nn

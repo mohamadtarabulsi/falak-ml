@@ -7,7 +7,7 @@ compares models on past dates, mixes the best and explains the result.
 ## Install it
 
 New to Python? [Follow the steps for Windows, macOS or Linux](install.md). If you
-already use Python 3.11 to 3.14, type this in a terminal:
+already use Python 3.11 to 3.15, type this in a terminal:
 
 ```sh
 python -m pip install "falak-ml[forecast,excel]"
@@ -33,7 +33,7 @@ days = pd.date_range("2026-01-01", periods=187)
 tables = []
 for store, size in {"Airport": 80, "Downtown": 200}.items():
     promo = rng.random(len(days)) < 0.15
-    level = size * (1 + 0.3 * (days.dayofweek >= 5) + 0.4 * promo)
+    level = size * (1 + 0.3 * (days.day_of_week >= 5) + 0.4 * promo)
     sales = (level + rng.normal(0, size / 15, len(days))).round()
     tables.append(pd.DataFrame({
         "Date": days,
@@ -109,6 +109,11 @@ sales-forecast/settings.json and pass it to advanced.
 
 About 8 of 10 real values should land between `low` and `high`. An existing
 folder is never replaced. Pass a new name with `--output`.
+
+On a short history the range can rest on a single past date. The report then
+says so, and how many errors that date gave. If something unusual hits all
+series at once, fewer values land inside. A very short history gets a range
+only with 50 series or more. With fewer, `low` and `high` stay blank.
 
 ## Do the same from Python
 

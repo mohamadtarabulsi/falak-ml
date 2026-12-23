@@ -16,10 +16,10 @@ def _shops(weeks):
     """Sales with Sundays only in the last weeks, the truth, and the start."""
     dates = pd.date_range("2025-01-01", periods=307)
     truth = pd.DataFrame({"Date": dates, "Store": "A"})
-    truth["Sales"] = 100 * _WEEK[dates.dayofweek]
+    truth["Sales"] = 100 * _WEEK[dates.day_of_week]
     noise = np.random.default_rng(1).normal(1, 0.02, 307)
-    first = dates[(dates.dayofweek == 6) & (dates < dates[300])][-weeks]
-    kept = (dates.dayofweek < 6) | (dates >= first)
+    first = dates[(dates.day_of_week == 6) & (dates < dates[300])][-weeks]
+    kept = (dates.day_of_week < 6) | (dates >= first)
     rows = truth.assign(Sales=truth["Sales"] * noise)[:300][kept[:300]]
     return rows, truth[300:], first
 
@@ -45,8 +45,10 @@ def _rows(keep, freq="D", periods=300, name="A"):
     return pd.DataFrame({"unique_id": name, "ds": dates[keep(dates)], "y": 1.0})
 
 
-def test_new_sundays_do_not_spoil_the_forecast():
-    rows, truth, first = _shops(6)
+@pytest.mark.parametrize("weeks", [6, 16, 30])
+def test_new_sundays_do_not_spoil_the_forecast(weeks):
+    """The weeks before them still count long after the change."""
+    rows, truth, first = _shops(weeks)
     result = _run(rows)
     errors = result.forecast.merge(truth, on=["Date", "Store"])
     errors = errors["forecast"] / errors["Sales"] - 1
@@ -94,8 +96,8 @@ def test_only_the_shops_that_changed_are_shortened():
     rows, _, first = _shops(6)
     dates = pd.date_range("2025-01-01", periods=300)
     always = pd.DataFrame({"Date": dates, "Store": "C"})
-    always["Sales"] = 500 * _WEEK[dates.dayofweek] * np.linspace(1, 1.1, 300)
-    never = always[always["Date"].dt.dayofweek < 6].assign(Store="D")
+    always["Sales"] = 500 * _WEEK[dates.day_of_week] * np.linspace(1, 1.1, 300)
+    never = always[always["Date"].dt.day_of_week < 6].assign(Store="D")
     changed = pd.concat([rows, rows.assign(Store="B")])
     result = _run(pd.concat([changed, always, never]))
     start = result.prepared.history.groupby("unique_id")["ds"].min()
@@ -105,7 +107,7 @@ def test_only_the_shops_that_changed_are_shortened():
     # Sundays are asked for where they are open now, and known by their level.
     asked = result.forecast.groupby("Store")["Date"].size()
     assert asked.tolist() == [7, 7, 7, 6]
-    sunday = result.forecast[result.forecast["Date"].dt.dayofweek == 6]
+    sunday = result.forecast[result.forecast["Date"].dt.day_of_week == 6]
     np.testing.assert_allclose(
         sunday["forecast"], [70, 70, 500 * 0.7 * 1.1], rtol=0.1
     )
@@ -120,7 +122,7 @@ def test_only_the_shops_that_changed_are_shortened():
 @pytest.mark.parametrize("freq", ["D", "h"])
 def test_new_weekdays_are_named(freq):
     rows = _rows(
-        lambda d: ((d.dayofweek < 5) | (d >= "2025-09-20"))
+        lambda d: ((d.day_of_week < 5) | (d >= "2025-09-20"))
         & ((d.hour > 8) & (d.hour < 18) | (freq == "D")),
         freq,
         300 if freq == "D" else 300 * 24,
@@ -138,12 +140,10 @@ def test_new_weekdays_are_named(freq):
 @pytest.mark.parametrize(
     "keep",
     [
-        lambda d: d.dayofweek < 7,
-        lambda d: d.dayofweek < 6,
+        lambda d: d.day_of_week < 7,
+        lambda d: d.day_of_week < 6,
         # One Sunday before a holiday is no habit.
-        lambda d: (d.dayofweek < 6) | (d == "2025-10-05"),
-        # Open for longer than habits are looked at.
-        lambda d: (d.dayofweek < 6) | (d >= "2025-07-01"),
+        lambda d: (d.day_of_week < 6) | (d == "2025-10-05"),
         # Two Sundays were closed for repairs.
         lambda d: ~d.isin(pd.to_datetime(["2025-09-07", "2025-09-14"])),
     ],
@@ -154,11 +154,20 @@ def test_other_calendars_keep_all_rows(keep):
 
 
 @pytest.mark.parametrize(
+    "start, kept", [("2025-07-01", False), ("2025-05-01", True)]
+)
+def test_a_change_more_than_a_year_ago_keeps_all_rows(start, kept):
+    """A model has seen enough Sundays by then to know them."""
+    rows = _rows(lambda d: (d.day_of_week < 6) | (d >= start), periods=500)
+    assert (openings.cut(rows, "D", 7)[0] is rows) == kept
+
+
+@pytest.mark.parametrize(
     "months, periods", [((4, 5, 6), 850), ((12,), 1106)], ids=["spring", "end"]
 )
 def test_weekdays_that_come_back_every_year_keep_all_rows(months, periods):
     rows = _rows(
-        lambda dates: (dates.dayofweek < 6) | np.isin(dates.month, months),
+        lambda dates: (dates.day_of_week < 6) | np.isin(dates.month, months),
         periods=periods,
     )
     kept, notes, doubts = openings.cut(rows, "D", 7)
@@ -206,3 +215,34 @@ def test_products_that_sell_now_and_then_keep_nearly_all_rows():
     )
     rows = rows.reset_index(drop=True)
     assert len(openings.cut(rows, "D", 7)[0]) > 0.97 * len(rows)
+
+
+def _promoted(seed, weeks=10, periods=360):
+    """A month of plans after sales of three shops with new Sundays."""
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range("2025-01-01", periods=periods)
+    ahead = dates[-31]
+    tables = []
+    for size, name in enumerate("ABC", 1):
+        promo = np.repeat(rng.random(periods // 3) < 0.15, 3)
+        sales = 100 * size * _WEEK[dates.day_of_week] * (1 + 0.5 * promo)
+        table = pd.DataFrame({"Date": dates, "Store": name, "Promo": promo})
+        table["Sales"] = sales * rng.normal(1, 0.05, periods)
+        tables.append(table)
+    rows = pd.concat(tables).astype({"Promo": int})
+    since = ahead - pd.Timedelta(7 * weeks, "D")
+    rows = rows[(rows["Date"].dt.day_of_week < 6) | (rows["Date"] >= since)]
+    late = rows["Date"] >= ahead
+    return rows.assign(Sales=rows["Sales"].mask(late)), rows[late]
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_promotions_count_after_a_change(seed):
+    """Few weeks are left, so a month ahead has a single test date."""
+    rows, truth = _promoted(seed)
+    result = auto(rows, "31 days", quality="fast", pretrained=False)
+    assert result.settings.windows == 1
+    assert result.settings.known == ["Promo"]
+    both = result.forecast.merge(truth, on=["Date", "Store"])
+    both = both[both["Promo"].eq(1)]
+    assert abs(both["forecast"].sum() / both["Sales"].sum() - 1) < 0.25

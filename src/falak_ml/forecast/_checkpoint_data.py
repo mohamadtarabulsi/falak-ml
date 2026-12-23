@@ -124,8 +124,8 @@ def _check_spacing(seen: pd.DataFrame, freq: str) -> None:
     _calendar(start, 2, freq)
     offset = _frequencies.rule(freq)
     count = seen["ds"].nunique()
-    if isinstance(offset, pd.offsets.Tick) and (
-        end - start >= 2 * count * offset
+    if isinstance(offset, _frequencies.FIXED) and (
+        end.value - start.value >= 2 * count * offset.nanos
     ):
         raise _sparse(seen, freq)
     dates = pd.date_range(start, end, freq=offset).as_unit("ns")

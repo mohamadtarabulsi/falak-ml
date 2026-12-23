@@ -17,9 +17,11 @@ from falak_ml.forecast import _blends_grid
 from falak_ml.forecast import _distributions
 from falak_ml.forecast import _pooled_quantiles
 from falak_ml.forecast import _quantile_trees
+from falak_ml.forecast import _sized
+from falak_ml.forecast import _stack_choice
 from falak_ml.forecast import _validation
-from falak_ml.forecast import automatic
 from falak_ml.forecast import distribution
+from falak_ml.forecast import learner_input
 from falak_ml.forecast import ranking
 from falak_ml.forecast import runner
 from falak_ml.forecast import stack_quantiles
@@ -30,15 +32,12 @@ _TREES = {
 }
 _Fit: TypeAlias = (
     base.BaseEstimator
+    | _sized.Sized
     | np.ndarray
     | _quantile_trees.QuantileTrees
     | _pooled_quantiles.PooledQuantiles
     | None
 )
-
-
-def _center(points: np.ndarray) -> np.ndarray:
-    return automatic.weighted_average(points, np.ones(points.shape[1]))
 
 
 def fit_learner(
@@ -68,8 +67,11 @@ def fit_learner(
                 return stack_quantiles.fit(
                     points, actual, levels, sample_weight
                 )
-            inputs = points - rows["reference"].to_numpy()[:, None]
-            return base.clone(estimator).fit(inputs, actual - _center(points))
+            reference = rows["reference"].to_numpy()
+            changes = points - reference[:, None]
+            errors = actual - _stack_choice.center(points)
+            ids = rows["unique_id"].to_numpy()
+            return _sized.fit(estimator, changes, errors, ids, reference)
     except FloatingPointError as error:
         raise ValueError("Stack training exceeds float64") from error
 
@@ -85,13 +87,18 @@ def predict_learner(
         return fitted.predict(
             points, panel.rows["reference"].to_numpy()[positions]
         )
-    center = _center(points)
+    center = _stack_choice.center(points)
     if fitted is None:
         return center
-    reference = panel.rows["reference"].to_numpy()[positions]
+    rows = panel.rows.iloc[positions]
     try:
         with np.errstate(over="raise", invalid="raise"):
-            correction = fitted.predict(points - reference[:, None])
+            changes = points - rows["reference"].to_numpy()[:, None]
+            if isinstance(fitted, _sized.Sized):
+                ids = rows["unique_id"].to_numpy()
+                return center + fitted.predict(changes, ids)
+            # Fits from older files saw every series in its own units.
+            correction = fitted.predict(changes)
             return center + _arrays.numeric(
                 correction, center.shape, "correction"
             )
@@ -118,6 +125,8 @@ class Stack:
         leaderboard: Historical scores for the ensemble and each candidate.
         fits: Counts of released target rows and cold-start flags by group
             and origin. Linear quantile fits include each candidate's weight.
+            For points, plain names the best of the mean and the candidates,
+            and share says how far the forecast moved to the corrected one.
         cutoff: Earliest origin for applying the final learners.
     """
 
@@ -130,6 +139,9 @@ class Stack:
     _names: tuple[str, ...] = dataclasses.field(repr=False)
     _levels: tuple[float, ...] = dataclasses.field(repr=False)
     _final: dict = dataclasses.field(repr=False)
+    _mix: _stack_choice.Mix = dataclasses.field(
+        default=_stack_choice.Mix(), repr=False
+    )
 
     def apply(
         self, future: pd.DataFrame, *others: pd.DataFrame
@@ -161,7 +173,17 @@ class Stack:
             predictions[positions] = predict_learner(
                 panel, positions, self._final[key]
             )
+        if not self._levels:
+            predictions = self._mix.forecast(panel, predictions)
         return _output(panel.rows, self._levels, predictions)
+
+
+def _groups(by: abc.Sequence[str]) -> tuple[str, ...]:
+    """Checks the columns whose groups get a fit of their own."""
+    dimensions = _blends_grid.labels(by, "by")
+    if not set(dimensions).issubset({"unique_id", "horizon"}):
+        raise ValueError("Group by unique_id, horizon or both")
+    return dimensions
 
 
 def _walk(
@@ -173,11 +195,14 @@ def _walk(
     evidence: stack_quantiles.Evidence | None = None,
     estimator: base.BaseEstimator | None = None,
     method: str = "linear",
+    tested: bool = False,
 ) -> Stack:
-    """Updates fits only when the set of released observations changes."""
-    dimensions = _blends_grid.labels(by, "by")
-    if not set(dimensions).issubset({"unique_id", "horizon"}):
-        raise ValueError("Group by unique_id, horizon or both")
+    """Updates fits only when the set of released observations changes.
+
+    With tested, forecasts come from the fits only where these did better than
+    the candidates at earlier origins.
+    """
+    dimensions = _groups(by)
     minimum = _validation.positive(minimum, "min_samples")
     label = "quantile_ensemble" if levels else "stack"
     if label in panel.names:
@@ -185,6 +210,7 @@ def _walk(
     predictions = np.empty(panel.points.shape[:-1])
     records = []
     final = {}
+    learned = np.zeros(len(panel.rows), dtype=bool)
     for key, date, block, released, changed in _blends_grid.updates(
         panel.rows, dimensions
     ):
@@ -205,6 +231,7 @@ def _walk(
                 method,
             )
         predictions[block] = predict_learner(panel, block, final[key])
+        learned[block] = stop >= minimum
         details = (date, *key, stop, stop < minimum)
         if levels and method == "linear":
             records.extend(
@@ -214,6 +241,11 @@ def _walk(
         else:
             records.append(details)
 
+    mixes = {}
+    if tested:
+        predictions, mixes = _stack_choice.apply(
+            _stack_choice.Record(panel, predictions, learned, minimum)
+        )
     rows = _output(panel.rows, levels, predictions)
     known = rows["actual"].notna()
     backtest = rows[known].reset_index(drop=True)
@@ -228,16 +260,21 @@ def _walk(
         board = distribution.distribution_scores(scored)
     else:
         board = ranking.rank(scored)
+    fits = pd.DataFrame(records, columns=columns)
+    for name in ("plain", "share") if mixes else ():
+        fits[name] = [getattr(mixes[date], name) for date in fits["origin"]]
+    origin = future["origin"].iat[0]
     return Stack(
         backtest=backtest,
         future=future,
         leaderboard=board,
-        fits=pd.DataFrame(records, columns=columns),
-        cutoff=future["origin"].iat[0],
+        fits=fits,
+        cutoff=origin,
         _by=dimensions,
         _names=panel.names,
         _levels=levels,
         _final=final,
+        _mix=mixes.get(origin, _stack_choice.Mix()),
     )
 
 
@@ -254,6 +291,7 @@ def stack(
     by: abc.Sequence[str] = ("horizon",),
     min_samples: int = 8,
     candidates: abc.Sequence[str] | None = None,
+    tested: bool = True,
 ) -> Stack:
     """Learns corrections to the mean of out-of-sample point predictions.
 
@@ -263,10 +301,16 @@ def stack(
         estimator: Cloneable regressor, defaulting to standardized ridge.
             Features are each model's predicted change from the reference.
             The response is the actual minus the mean candidate prediction.
+            Both are divided by the size of their series, measured on the
+            released rows, so that large and small series count alike.
         by: Subset of ("unique_id", "horizon"). Use () for a shared learner.
         min_samples: Released forecast rows required per group before fitting.
         candidates: Model names in feature order. Defaults to alphabetical
             order excluding "auto", "ensemble" and "vote".
+        tested: Whether to use the corrections only as far as they lowered
+            the error at earlier origins. Without such evidence the forecast
+            is the mean or the one candidate that did best so far. Pass False
+            to correct the mean in any case.
 
     Returns:
         A Stack with rolling scores, final forecasts and a frozen apply().
@@ -278,16 +322,14 @@ def stack(
         estimator = pipeline.make_pipeline(
             preprocessing.StandardScaler(), linear_model.Ridge(solver="svd")
         )
-    if not isinstance(estimator, base.BaseEstimator) or not base.is_regressor(
-        estimator
-    ):
+    if not learner_input.regressor(estimator):
         raise ValueError("Expected a scikit-learn regressor")
     panel = _blends_grid.align(
         tuple(item.future for item in runs),
         _names(candidates),
         tuple(item.backtest for item in runs),
     )
-    return _walk(panel, by, min_samples, estimator=estimator)
+    return _walk(panel, by, min_samples, estimator=estimator, tested=tested)
 
 
 def quantile_ensemble(

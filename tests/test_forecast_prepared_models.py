@@ -146,6 +146,7 @@ def test_fit_options_cannot_override_alignment(options):
         {},
         {" ": linear_model.Ridge()},
         {"label": tree.DecisionTreeClassifier()},
+        linear_model.Ridge(),
     ],
 )
 def test_invalid_models(models):

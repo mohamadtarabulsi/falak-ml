@@ -12,6 +12,7 @@ from sklearn import preprocessing
 
 from falak_ml.forecast import _count_forecasts as counts
 from falak_ml.forecast import _hurdle_law as law
+from falak_ml.forecast import classifier_validation
 from falak_ml.forecast.count_regression import _model
 
 
@@ -27,11 +28,7 @@ def _recipe(
             preprocessing.StandardScaler(),
             linear_model.LogisticRegression(max_iter=300),
         )
-    if (
-        not isinstance(occurrence, base.BaseEstimator)
-        or not base.is_classifier(occurrence)
-        or not callable(getattr(occurrence, "predict_proba", None))
-    ):
+    if not classifier_validation.supported(occurrence):
         raise ValueError("Expected a classifier with predict_proba")
     dispersion = counts.validate_dispersion(dispersion)
     model = _model(size, "direct", options)

@@ -2,6 +2,7 @@
 """What the report of an automatic forecast says about its numbers."""
 
 import dataclasses
+import re
 
 import numpy as np
 import pandas as pd
@@ -9,7 +10,9 @@ import pytest
 
 from falak_ml.assistant import _look
 from falak_ml.forecast import _auto_report
+from falak_ml.forecast import advanced
 from falak_ml.forecast import auto
+from falak_ml.forecast import write_excel
 
 
 def _run(data, horizon, target=None, **change):
@@ -140,7 +143,7 @@ def _around(level, season=0, noise=10, seed=0, days=300, stores=2):
     """Noise around a level, with a weekly pattern of the given size."""
     rng = np.random.default_rng(seed)
     dates = pd.date_range("2026-01-01", periods=days)
-    week = season * np.sin(dates.dayofweek * 2 * np.pi / 7)
+    week = season * np.sin(dates.day_of_week * 2 * np.pi / 7)
     parts = [
         pd.DataFrame(
             {
@@ -206,3 +209,82 @@ def test_a_forecast_worse_than_the_average_says_so():
         "That is the same as repeating last week. The average of the past "
         f"misses by {less:.0%} less, so use that instead." in _words(result)
     )
+
+
+def test_a_lone_value_is_listed():
+    data = _around(100, season=30)
+    mistake = data["Store"].eq("s1") & data["Date"].eq("2026-03-10")
+    data.loc[mistake, "Sales"] = 1204
+    assert (
+        "s1: 1,204 on 2026-03-10 is more than 4 times any other value. "
+        "Blank it if it is a mistake" in _words(_run(data, 7))
+    )
+
+
+def _section(text, heading):
+    """Returns the bullets below a heading, each on one line."""
+    block = text.partition(f"\n{heading}\n")[2].partition("\n\n")[0]
+    lines = re.sub(r"\n  +", " ", block).splitlines()
+    return [line.removeprefix("- ") for line in lines]
+
+
+def _short(count):
+    """Nine weeks of several stores, and the four weeks after them."""
+    rng = np.random.default_rng(5)
+    dates = pd.date_range("2026-01-05", periods=13, freq="7D")
+    data = pd.DataFrame(
+        {
+            "Week": np.tile(dates, count),
+            "Store": np.repeat([f"s{place:03}" for place in range(count)], 13),
+            "Sales": rng.normal(100, 10, 13 * count),
+        }
+    )
+    old = data["Week"] < dates[9]
+    return data[old], data[~old]
+
+
+def test_many_short_series_get_a_range(tmp_path):
+    past, later = _short(60)
+    result = _run(past, 4, models=["naive"])
+    assert result.settings.calibration_windows == 0
+    line = "The range rests on 240 errors from a single past date."
+    assert _section(str(result), "Please check")[0].startswith(line)
+    table = result.forecast.merge(later, on=["Week", "Store"])
+    assert table["Sales"].between(table["low"], table["high"]).mean() > 0.7
+    # Two weeks differ with a spread of 10 times the root of 2, and 80% of a
+    # normal error is within 1.28 of it. The range is a little wider.
+    width = (table["high"] - table["low"]).mean()
+    assert 1.17 < width / (2 * 1.2816 * 14.142) < 1.34
+    again = advanced(past, result.settings)
+    pd.testing.assert_frame_equal(again.forecast, result.forecast)
+    # Whole numbers as dates and a column that is named low change nothing.
+    count = past["Week"].rank(method="dense").astype(int)
+    table = past.assign(Week=count).rename(columns={"Store": "low"})
+    names = {"target": "Sales", "date": "Week", "series": ["low"]}
+    other = _run(table, 4, **names, models=["naive"])
+    assert _section(str(other), "Please check")[0].startswith(line)
+    np.testing.assert_allclose(
+        other.forecast.iloc[:, -3:], result.forecast.iloc[:, -3:]
+    )
+    openpyxl = pytest.importorskip("openpyxl")
+    book = write_excel(tmp_path / "run.xlsx", result)
+    cells = openpyxl.load_workbook(book)["Summary"]["A"]
+    words = "The range of the total adds up the ranges of all series"
+    assert any(str(cell.value).startswith(words) for cell in cells)
+
+
+def test_short_series_that_grow_say_so():
+    past = _short(60)[0]
+    week = past["Week"].rank(method="dense")
+    result = _run(past.assign(Sales=100 * week), 4, models=["naive"])
+    table = result.forecast
+    assert (table["low"] == table["forecast"]).all()
+    lines = _section(str(result), "Please check")
+    assert lines[1].startswith("240 of 240 past forecasts were too low, by 250")
+
+
+def test_few_short_series_get_no_range():
+    result = _run(_short(20)[0], 4, models=["naive"])
+    assert result.forecast[["low", "high"]].isna().all(axis=None)
+    line = "The history is too short for a range around the forecast"
+    assert _section(str(result), "Please check") == [line]

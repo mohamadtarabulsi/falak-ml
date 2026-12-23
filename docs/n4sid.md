@@ -90,6 +90,46 @@ Gaussian quantiles in `probabilistic`, use
 refit at each issue date. Quantiles alone do not describe dependence
 between dates or groups.
 
+## Fit each series on its own
+
+`n4sid` describes all series of a table with one shared model. That suits
+series that move together, like the two customer groups above. The history it
+needs grows with the number of series. `run_independent` fits one model per
+series instead:
+
+```python
+own = forecast.run_independent(
+    "examples/daily.csv",
+    {
+        "as in Darts": forecast.n4sid(order=2, block_rows=10, center=False),
+        "defaults": forecast.n4sid(order=2),
+    },
+    horizon=7,
+    windows=6,
+    step=7,
+    ensemble=False,
+    select=False,
+)
+print(own.leaderboard[["model", "mae"]].round(2))
+```
+
+```text
+         model   mae
+0  as in Darts  7.59
+1     defaults  8.36
+```
+
+The first model uses the settings of Darts' `KalmanForecaster(dim_x=2)`, whose
+MAE on the same 84 forecasts is 7.35. On three monthly series the two tie, with
+errors of 1.875 and 1.885 times those of a seasonal baseline inside the
+training data. `block_rows` must be larger than `order`, so `dim_x=12` becomes
+`order=12, block_rows=13`.
+
+Compare the choices on your own data. In this table the shared model with the
+same settings does better, with an MAE of 6.83. `center=False` helped on daily
+and monthly series. On eight hourly series the default was better, with 1.85
+against 3.39.
+
 ## Choose the inputs and state dimension
 
 * Use a complete regular grid with one column per series for `fit_n4sid`.

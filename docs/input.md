@@ -4,10 +4,15 @@ The same panel works with `predict`, `run`, `auto_forecast` and `probabilistic`.
 Use a pandas DataFrame or a file with dates in `ds`, numeric observations
 in `y`, and a text `unique_id` for each series. Omit `unique_id` for a single
 series. Use `available_at` for delayed observations. If you supply known future
-features, include `known_at` and their values through the forecast horizon.
-Features and weights are numbers, or `True` and `False`, which count as 1
-and 0. A CSV or
-TSV file passed by its path needs 1 and 0 instead.
+features, include their values through the forecast horizon. Add `known_at`, the
+time at which each row's features were known, if they arrived later than the
+first date of the table. Falak then keeps a backtest from using them too early.
+Without it, they count as planned from the start, as a calendar of holidays
+is. Always add it for forecasts of others, such as the weather: measured
+weather in the past rows would make a backtest look too good.
+Weights are numbers. Features can also be words, which become one input per
+word, or `True` and `False`, which count as 1 and 0. A blank feature in a past
+row takes the value before it, with a warning.
 If the file has typing mistakes, repeated rows or numbers stored as text,
 [clean it first](cleaning.md).
 
@@ -53,6 +58,25 @@ Text can be in any encoding that Excel writes, and its suffix can also end in
 `.gz`. For a workbook with several sheets, pass its name or position, such as
 `forecast.read_data("sales.xlsx", sheet="2025")`.
 Format Excel ID cells as text to keep leading zeros.
+
+## Read a file from the web
+
+An `http://` or `https://` address works like a file path and needs no extra.
+The command `falak-ml auto` takes one too. The address must lead to the file
+itself, not to a page that shows it.
+
+```python
+address = "https://raw.githubusercontent.com/mohamadtarabulsi/falak-ml/main"
+daily = forecast.read_data(f"{address}/examples/daily.csv")
+print(daily.head(3).to_string(index=False))
+```
+
+```text
+unique_id         ds  y
+     east 2025-01-06 47
+     west 2025-01-06 90
+     east 2025-01-07 56
+```
 
 ## Read and save in cloud storage
 

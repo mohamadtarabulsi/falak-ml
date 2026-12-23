@@ -8,18 +8,19 @@ Scikit-learn spends most of that time on scheduling the trees.
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
 from falak_ml.forecast import _processors
 
 _FORESTS = ("ExtraTreesRegressor", "RandomForestRegressor")
 
 
-def predict(model: Any, design: np.ndarray) -> np.ndarray:
+def predict(model: Any, design: np.ndarray | pd.DataFrame) -> np.ndarray:
     """Predicts on one processor, so repeated forecasts are equal.
 
     Args:
         model: Fitted estimator of any kind.
-        design: Rows without column names.
+        design: Rows as an array or a table.
 
     Returns:
         The values of model.predict.
@@ -32,7 +33,7 @@ def predict(model: Any, design: np.ndarray) -> np.ndarray:
             for tree in model.estimators_:
                 total += tree.tree_.predict(rows).ravel()
             return total / len(model.estimators_)
-    with _processors.one():
+    with _processors.one(), _processors.predicting(model, design.size):
         return model.predict(design)
 
 

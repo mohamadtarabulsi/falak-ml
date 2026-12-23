@@ -236,7 +236,7 @@ def _shop(days=100, ahead=7):
         promo = (rng.random(len(dates)) < 0.2).astype(int)
         price = (4 + 2 * rng.random(len(dates))).round(2)
         sales = (
-            size + 90 * promo - 60 * (price - 5) + 30 * (dates.dayofweek > 4)
+            size + 90 * promo - 60 * (price - 5) + 30 * (dates.day_of_week > 4)
         )
         part = {"Date": dates, "Store": store, "Sales": sales.round()}
         part = pd.DataFrame({**part, "Promotion": promo, "Price": price})

@@ -97,8 +97,7 @@ def test_only_required_columns_and_cells_are_checked():
     with pytest.raises(ValueError, match="promotion"):
         fitted.predict(future=grid)
     grid["promotion"] = 40.0
-    with pytest.raises(ValueError, match="known_at"):
-        fitted.predict(future=grid)
+    assert len(fitted.predict(future=grid)) == len(grid)
     grid["known_at"] = fitted.origin
     with pytest.raises(ValueError, match="strictly before"):
         fitted.predict(future=grid)

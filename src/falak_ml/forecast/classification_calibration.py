@@ -175,7 +175,7 @@ def _apply(
     output[[f"prob_{label}" for label in classes]] = matrix
     output["temperature"] = temperatures
     output["n_calibration"] = counts
-    output["calibration_end"] = pd.DatetimeIndex(ends)
+    output["calibration_end"] = pd.DatetimeIndex(ends).as_unit("ns")
     return output
 
 

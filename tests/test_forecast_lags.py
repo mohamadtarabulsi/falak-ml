@@ -13,7 +13,9 @@ def _panel(length=50):
     return pd.DataFrame(
         {
             "unique_id": ["b", "a"] * length,
-            "ds": pd.date_range("2024-01-01", periods=length).repeat(2),
+            "ds": pd.date_range("2024-01-01", periods=length, unit="ns").repeat(
+                2
+            ),
             "y": np.random.default_rng(93).normal(size=2 * length),
         }
     )

@@ -142,11 +142,12 @@ def _search(
                 else errors.capture(validate, lineup)
             )
         except errors.EstimatorFailure as error:
-            if failures is None or replay is not None:
-                raise
-            failures[name] = error.details
-            sampler.record(slot, trial, name)
-            if budget.failed(len(scores), len(failures), trials):
+            # The winner of an earlier search must not fail now.
+            skipped = failures if replay is None else None
+            stop = budget.lost(name, error, skipped, len(scores), trials)
+            if replay is None:
+                sampler.record(slot, trial, name)
+            if stop:
                 break
             continue
         if replay is not None:

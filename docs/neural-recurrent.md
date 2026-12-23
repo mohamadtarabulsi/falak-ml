@@ -65,11 +65,19 @@ print(paths.head())
 
 Direct models combine the last encoded state, a learned embedding for
 the lead and that lead's known inputs. A shared decoder maps this vector
-to the forecast. By default the decoder has one hidden layer of
+to a forecast. By default the decoder has one hidden layer of
 `hidden_size` units with SiLU activation. Set `hidden_fc_sizes` to a
 sequence of up to 32 positive widths and choose `activation` from
 `silu`, `relu`, `gelu`, `tanh` and `sigmoid`. Use `hidden_fc_sizes=[]`
 for a linear output without hidden activation or decoder dropout.
+
+A linear map of the past target values is added to the decoder's output.
+It has a weight for every lead and past value, because the last state of
+a small network can't hold a whole season. On public hourly series it
+lowered the error of `rnn` and `lstm`. Monthly, quarterly, daily and weekly
+series changed little. Saved models keep the network they were trained with.
+Set `linear_skip=False` to train the recurrent part alone, for example to
+resume a training checkpoint from Falak ML 0.7.0 or older.
 
 Autoregressive models train with observed lagged targets and each step's
 known inputs. They project the recurrent output directly to distribution

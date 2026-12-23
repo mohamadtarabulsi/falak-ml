@@ -94,11 +94,10 @@ def _fixed(name: str, options: dict) -> int | None:
         return 1 if options["code"][-1] == "N" else 2 * options["period"]
     if name == "auto_theta":
         return max(4, 2 * options["period"] if options["seasonality"] else 4)
-    if name == "four_theta":
-        period = options["period"] or 1
-        if period > 1 and options["seasonality"] not in (None, "none"):
-            return 2 * period
-        return 1
+    if name in {"four_theta", "theta"} and "period" in options:
+        seasonal = options.get("seasonality", "") not in (None, "none")
+        period = seasonal * (options["period"] or 1)
+        return 2 * period if period > 1 else 1
     if name == "kalman":
         return 1 if "system" in options else 3
     return _MINIMUM.get(name)
@@ -108,9 +107,7 @@ def state(recipe, series: int = 2, known: int = 1) -> int:
     """Counts burn-in, target columns, trend and exogenous terms."""
     width = 1 if recipe.seasonal else series
     if recipe.seasonal:
-        ar, diff, ma = recipe.order
-        sar, sdiff, sma, period = recipe.seasonal
-        burn = diff + sdiff * period + max(ar + period * sar, ma + period * sma)
+        burn = _state_space_fit.burn(recipe.order, recipe.seasonal)
     else:
         burn = max(recipe.order) * width + recipe.difference
     trend = len(_state_space_fit.degrees(recipe.trend))
@@ -136,6 +133,13 @@ def neural(recipe) -> int:
     )
 
 
+def _searched(validation: int | None) -> Requirement:
+    """Adds the observations that an ARIMA search reserves, if any."""
+    if validation is None:
+        return Requirement(3)
+    return Requirement(2, windows=1, width=validation, check_known=True)
+
+
 def resolve(
     name: str, recipe, options: dict, *, series: int = 2, known: int = 0
 ) -> Requirement | None:
@@ -145,9 +149,7 @@ def resolve(
             return Requirement(1)
         return Requirement(1, windows=recipe.windows, step=recipe.step)
     if name == "auto_arima":
-        return Requirement(
-            2, windows=1, width=options["validation"], check_known=True
-        )
+        return _searched(options["validation"])
     if name == "auto_mfles":
         search = recipe.search
         return Requirement(

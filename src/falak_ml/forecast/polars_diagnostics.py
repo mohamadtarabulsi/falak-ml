@@ -4,19 +4,63 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+import warnings
 
 import numpy as np
 
 from falak_ml import _arrays
-from falak_ml.forecast import _polars_steps
+from falak_ml.forecast import _callers, _polars_steps
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
     import polars as pl
 
-    from falak_ml.forecast import polars_state, polars_targets
+    from falak_ml.forecast import (
+        _polars_batches,
+        polars_input,
+        polars_state,
+        polars_targets,
+    )
 
 _PATH = ("model", "unique_id", "origin")
+_NAMED = 5
+
+
+def watch(
+    batches: _polars_batches.Rows,
+    state: polars_state.State,
+    panel: polars_input.Panel,
+) -> _polars_batches.Rows:
+    """Pass batches on. After the final fit, name the series without rows."""
+    ids = state.features.select("unique_id")
+    # Folds of a validation start with little history. They stay silent.
+    absent = ids if state.origin == panel.count else ids.clear()
+    for lead, rows in batches:
+        if absent.height:
+            shown = getattr(rows, "ids", None)
+            if shown is None:
+                shown = rows["unique_id"]
+            absent = absent.join(shown.to_frame(), on="unique_id", how="anti")
+            del shown
+        # Keep no reference, so that training can free the table.
+        batch = [rows]
+        del rows
+        yield lead, batch.pop()
+    count = absent.height
+    if not count:
+        return
+    first = absent["unique_id"].sort().head(_NAMED)
+    names = ", ".join(map(repr, first))
+    if count > _NAMED:
+        names += f" and {count - _NAMED} more"
+    warnings.warn(
+        f"{count} of {ids.height} series gave no training rows: {names}. "
+        "Their history is too short for the lags, windows and differences, "
+        "or their values were published too late. The models forecast them "
+        "with what they learned from the other series. Use shorter lags and "
+        "windows to train on them too.",
+        stacklevel=_callers.depth(),
+    )
 
 
 def collect(

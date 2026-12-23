@@ -71,6 +71,19 @@ obtain review before resuming. See [migration notes](../CHANGELOG.md).
 
 ## Prepare a GitHub release
 
+Change the version in one commit, before the tag:
+
+- `version` in `pyproject.toml`, then run `uv lock`. The checks install with
+  `--locked` and stop if `uv.lock` has another version.
+- `version` in `recipe/recipe.yaml`, for the
+  [conda package](../recipe/README.md#update-the-version).
+- The heading `Unreleased` in `CHANGELOG.md`, which becomes the version.
+- The version in the commands of the [leakage](leakage.md) and
+  [MLForecast and Darts](external-forecasts.md) guides and in the download
+  command below.
+
+`tests/test_documentation.py` names the guides that still have another version.
+
 Once the tag and its checks have been verified, create a draft release
 for the tag. In a separate commit on the default branch, update
 `.github/release.txt` with the tag and its full commit hash, separated

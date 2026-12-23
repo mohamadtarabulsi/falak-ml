@@ -82,7 +82,7 @@ def test_trades_become_days_with_their_profit():
     days = found.days.set_index("date")["profit"]
     assert days["2026-01-02"] == days["2026-03-03"] == 30
     assert days.drop(["2026-01-02", "2026-03-03"]).eq(0).all()
-    assert (days.index.dayofweek < 5).all()
+    assert (days.index.day_of_week < 5).all()
     assert "Without its 5 best periods" in found.report()
 
 

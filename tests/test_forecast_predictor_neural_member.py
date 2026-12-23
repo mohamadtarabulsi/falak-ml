@@ -22,8 +22,8 @@ def _data(end="2025-02-01", lengths=(14, 12), ids=("east", "west")):
                 {
                     "unique_id": name,
                     "ds": dates,
-                    "y": dates.dayofyear * (i + 1.0),
-                    "promo": (dates.dayofweek == 1).astype(float),
+                    "y": dates.day_of_year * (i + 1.0),
+                    "promo": (dates.day_of_week == 1).astype(float),
                     "known_at": "2024-01-01",
                     "speed": dates.day + i,
                     "group": ("urban", "rural")[i],

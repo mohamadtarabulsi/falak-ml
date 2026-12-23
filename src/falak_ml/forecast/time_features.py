@@ -56,6 +56,26 @@ _DEFAULTS = {
     "ns": ("nanosecond", "microsecond", "millisecond", *_SECONDLY),
 }
 
+# First and last days follow the calendar at every frequency. The matching
+# pandas attributes mean business days for an index such as BMS.
+_EDGES = {
+    "month_start": lambda index: index.day == 1,
+    "month_end": lambda index: index.day == index.days_in_month,
+    "quarter_start": lambda index: (index.day == 1) & (index.month % 3 == 1),
+    "quarter_end": lambda index: (index.day == index.days_in_month)
+    & (index.month % 3 == 0),
+    "year_start": lambda index: index.day_of_year == 1,
+    "year_end": lambda index: (index.month == 12) & (index.day == 31),
+}
+
+# These fields have no cycle and keep their units in every encoding.
+_SCALAR = {
+    "year": lambda index: index.year,
+    "weekend": lambda index: index.day_of_week >= 5,
+    "days_in_month": lambda index: index.days_in_month,
+    **_EDGES,
+}
+
 _ALIASES = {
     "quarterofyear": "quarter",
     "monthofyear": "month",
@@ -70,6 +90,12 @@ _ALIASES = {
     "minuteofhour": "minute",
     "secondofminute": "second",
     "utcoffset": "utc_offset",
+    "daysinmonth": "days_in_month",
+    **{
+        prefix + name.replace("_", ""): name
+        for name in _EDGES
+        for prefix in ("", "is")
+    },
 }
 
 # Each periodic field is zero-based. The maximum length fixes the scale for
@@ -79,8 +105,8 @@ _PERIODIC = {
     "month": (lambda index: index.month - 1, 12),
     "week": (lambda index: index.isocalendar().week - 1, 53),
     "day": (lambda index: index.day - 1, 31),
-    "dayofyear": (lambda index: index.dayofyear - 1, 366),
-    "weekday": (lambda index: index.dayofweek, 7),
+    "dayofyear": (lambda index: index.day_of_year - 1, 366),
+    "weekday": (lambda index: index.day_of_week, 7),
     "hour": (lambda index: index.hour, 24),
     "minute": (lambda index: index.minute, 60),
     "second": (lambda index: index.second, 60),
@@ -88,6 +114,11 @@ _PERIODIC = {
     "microsecond": (lambda index: index.microsecond % 1000, 1000),
     "nanosecond": (lambda index: index.nanosecond, 1000),
 }
+_NAMES = (*_PERIODIC, *_SCALAR, "utc_offset")
+_OWN = (
+    "For your own function of the date, add a column with its values, "
+    "list it in known and set known_at to the first ds"
+)
 
 
 def _names(features: abc.Sequence[str] | None, freq: str) -> tuple[str, ...]:
@@ -104,15 +135,15 @@ def _names(features: abc.Sequence[str] | None, freq: str) -> tuple[str, ...]:
     names = []
     for feature in features:
         if not isinstance(feature, str):
-            raise ValueError("Expected calendar feature names")
+            raise ValueError(f"Expected calendar feature names. {_OWN}")
         key = feature.lower().replace("_", "")
         name = _ALIASES.get(key, key)
-        if name not in _PERIODIC and name not in {
-            "year",
-            "weekend",
-            "utc_offset",
-        }:
-            raise ValueError(f"Unknown calendar feature: {feature!r}")
+        if name not in _NAMES:
+            choices = ", ".join(_NAMES)
+            raise ValueError(
+                f"Unknown calendar feature: {feature!r}. "
+                f"Use {choices}. {_OWN}"
+            )
         if name in names:
             raise ValueError(f"Duplicate calendar feature: {name}")
         names.append(name)
@@ -181,12 +212,10 @@ def _encode(
     columns = {}
     for name in names:
         key = f"time_{name}"
-        if name == "weekend":
-            columns[key] = (local.dayofweek >= 5).astype(float)
-        elif name == "utc_offset":
+        if name == "utc_offset":
             columns[key] = delta / np.timedelta64(1, "m")
-        elif name == "year":
-            columns[key] = local.year.astype(float)
+        elif name in _SCALAR:
+            columns[key] = np.asarray(_SCALAR[name](local), dtype=float)
         else:
             extract, maximum = _PERIODIC[name]
             values = np.asarray(extract(local), dtype=float)
@@ -239,10 +268,11 @@ def time_features(
             covariates are retained alongside labels, timestamps and IDs.
         freq: UTC grid frequency. Also selects the default calendar fields.
         features: Ordered field names such as hour, weekday, day, month,
-            week, quarter, year, weekend or utc_offset (minutes).
+            week, quarter, year, weekend, is_month_end, days_in_month or
+            utc_offset (minutes).
         encoding: Use "cyclic" sine/cosine pairs, "continuous" centered values
             or "one_hot" indicators for all zero-based calendar positions.
-            Year, weekend and UTC offset always retain their natural units.
+            Fields without a cycle, such as year or weekend, keep their units.
         timezone: IANA zone for local calendar fields. Naive ds denotes UTC.
         horizon: Minimum positive number of future periods after the last
             label. By default use all supplied rows without adding periods.

@@ -80,7 +80,7 @@ def _dates(
         if parts[unit].isna().all():
             parts[unit] = text.numbers(frame[name])[0]
         _check(frame[name], parts[unit], empty)
-    whole = pd.to_datetime({"day": 1, **parts})
+    whole = pd.to_datetime({"day": 1, **parts}).dt.as_unit("ns")
     return whole, whole
 
 

@@ -195,6 +195,7 @@ def _catboost(library, options, data, likelihood, levels):
         loss_function=loss,
         **options.placement(data.x.size),
     )
+    model.set_params(**options.params or {})
     model.fit(data.x, data.y)
     return model
 
@@ -216,6 +217,7 @@ def _xgboost(library, options, data, likelihood, levels):
         **options.placement(data.x.size),
         **params,
     )
+    model.set_params(**options.params or {})
     model.fit(data.x, data.y)
     # Forecasts come from tables in main memory, also after a GPU fit.
     model.set_params(device="cpu")

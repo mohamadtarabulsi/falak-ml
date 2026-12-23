@@ -95,7 +95,7 @@ def advance(
         for name, member in fit.members.items()
     }
     history = pd.concat([fit.history, new], ignore_index=True)
-    history.sort_values(["unique_id", "ds"], ignore_index=True, inplace=True)
+    history = history.sort_values(["unique_id", "ds"], ignore_index=True)
     fit = dataclasses.replace(
         fit, history=history, members=members, short=short
     )

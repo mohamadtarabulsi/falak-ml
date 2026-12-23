@@ -331,3 +331,58 @@ def test_short_history_and_nonfinite_predictions():
     )
     with pytest.raises(ValueError, match="Rescaled"):
         forecast.probabilistic(_data(), {"one": model}, horizon=1)
+
+
+def _boosted(level):
+    return ensemble.HistGradientBoostingRegressor(
+        loss="quantile", quantile=level, max_iter=15, random_state=0
+    )
+
+
+def test_masked_strategy_trains_masked_tabular_at_every_level():
+    """Later leads miss the short lags, so each level needs the same mask."""
+    wave = 30 + 9 * np.sin(np.arange(60)) + np.arange(60) % 7
+    data = pd.concat(
+        [_data(60).assign(unique_id=k, y=wave * k) for k in (1, 100)]
+    )
+    options = {"lags": (1, 7), "seed": 4, "latest": False}
+    levels = (0.9, 0.2)
+    model = forecast.quantile_regression(
+        levels, estimator_factory=_boosted, strategy="masked", **options
+    )
+    rows = forecast.probabilistic(data, {"m": model}, horizon=9, windows=2)
+    single = {
+        str(q): forecast.masked_tabular(_boosted(q), **options) for q in levels
+    }
+    expected = forecast.backtest(data, single, horizon=9, windows=2)
+    keys = ["unique_id", "ds"]
+    wide = rows.pivot(index=keys, columns="quantile", values="prediction")
+    other = expected.pivot(index=keys, columns="model", values="prediction")
+    np.testing.assert_array_equal(wide, np.sort(other, axis=1))
+
+
+def test_masked_strategy_has_trees_that_read_missing_lags():
+    """Every lead after the first misses the only lag."""
+    model = forecast.quantile_regression(
+        (0.1, 0.9), strategy="masked", lags=[1]
+    )
+    noise = np.random.default_rng(3).normal(size=400)
+    data = _data(400).assign(y=50 + noise)
+    rows = forecast.probabilistic(data, {"m": model}, horizon=20)
+    low, high = (rows[rows["quantile"] == q].prediction for q in (0.1, 0.9))
+    np.testing.assert_allclose(low.mean(), 50 - 1.28, atol=0.5)
+    np.testing.assert_allclose(high.mean(), 50 + 1.28, atol=0.5)
+
+
+@pytest.mark.parametrize(
+    "options,match",
+    [
+        ({"strategy": "mask"}, "'stacked', 'masked' or 'recursive'"),
+        ({"strategy": "masked", "paths": 9}, "Only recursive forecasts"),
+        ({"strategy": "stacked", "seed": 1}, "recursive and masked"),
+        ({"strategy": "direct", "paths": 9}, "Only recursive forecasts"),
+    ],
+)
+def test_strategies_refuse_options_that_they_would_ignore(options, match):
+    with pytest.raises(ValueError, match=match):
+        forecast.quantile_regression(**options)

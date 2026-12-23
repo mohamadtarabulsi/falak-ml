@@ -108,7 +108,7 @@ def test_training_table_is_freed_before_the_estimator(monkeypatch, fitted):
         # On the object itself, isinstance runs code of PyTorch's objects.
         kinds = ((x, type(x)) for x in gc.get_objects())
         tables = [x for x, kind in kinds if issubclass(kind, pl.DataFrame)]
-        rows = [x for x in tables if {"y", "release", "lag1"} <= {*x.columns}]
+        rows = [x for x in tables if {"y", "lag1"} <= {*x.columns}]
         alive.append(bool(rows))
         return original(batch, estimator, **options)
 

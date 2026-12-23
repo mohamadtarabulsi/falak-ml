@@ -187,6 +187,31 @@ def test_roundtrip_and_reuse(tmp_path):
         CategoricalPolars.load(archive)
 
 
+@pytest.mark.parametrize("field", ["known", "past", "static"])
+def test_labels_point_to_categorical(field):
+    """The plain fit names the option, and following it works."""
+    data = _panel().with_columns(y=pl.when(pl.col("ds") < 31).then("y"))
+    options = {"horizon": 1, "freq": 1, "lags": (1, 2), field: ("district",)}
+    for dtype in (pl.String, pl.Categorical):
+        labelled = data.with_columns(pl.col("district").cast(dtype))
+        with pytest.raises(ValueError, match="district .* in categorical too"):
+            fit_polars(labelled, **options)
+    model = fit_categorical_polars(data, categorical=("district",), **options)
+    assert model.predict().height == 1
+
+
+def test_no_advice_on_labels_elsewhere():
+    """Text in y or in the weights and infinite numbers aren't labels."""
+    data = _panel().with_columns(weight=pl.lit("full"), size=np.inf)
+    options = {"horizon": 1, "freq": 1, "lags": (1, 2)}
+    with pytest.raises(ValueError, match="^size .* finite numeric values$"):
+        fit_polars(data, past=("size",), **options)
+    with pytest.raises(ValueError, match="^y requires finite numeric values$"):
+        fit_polars(data.with_columns(y="weight"), **options)
+    with pytest.raises(ValueError, match="^weight .* finite numeric values$"):
+        fit_polars(data, sample_weight="weight", **options)
+
+
 @pytest.mark.parametrize(
     "category",
     [[], ["foo"], ["district", "district"], "district", ["y"], [["district"]]],
@@ -243,8 +268,6 @@ def test_release_boundary_and_cv_archive_validation(tmp_path):
         categorical_polars_cv(history, windows=2, fitted=1, **args)
     with pytest.raises(ValueError, match="gap"):
         categorical_polars_cv(history, windows=2, gap=-1, **args)
-    with pytest.raises(ValueError, match="Missing known_at"):
-        fit_categorical_polars(history.drop("known_at"), **args)
     malformed = tmp_path / "wrong.falak"
     malformed.write_bytes(b"broken")
     with pytest.raises(ValueError, match="archive"):

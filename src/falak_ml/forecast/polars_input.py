@@ -6,10 +6,11 @@ from __future__ import annotations
 from collections import abc
 import dataclasses
 import decimal
-import os
 from typing import TYPE_CHECKING, TypeAlias
+import warnings
 
 from falak_ml.forecast import (
+    _input_cells,
     _polars_calendar,
     _polars_errors,
     polars_alignment,
@@ -22,13 +23,14 @@ from falak_ml.forecast.panel import _RESERVED
 if TYPE_CHECKING:
     import polars as pl
 
-    Source: TypeAlias = pl.DataFrame | pl.LazyFrame | str | os.PathLike[str]
+    Source: TypeAlias = polars_source.Source
 
 _FORMATS = ("%Y-%m-%d", "%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S%.f", "%+")
 _ISO = (
     r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}"
     r"(:[0-5]\d(\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?)?)?$"
 )
+_NANOSECONDS = {"day": 86_400 * 10**9, "ms": 10**6, "us": 10**3, "ns": 1}
 
 
 def _guard_dates(text: pl.Series, message: str) -> None:
@@ -69,18 +71,19 @@ def _timestamps(values: pl.Series) -> pl.Series:
         ]
         stamps = engine.select(engine.coalesce(expressions)).to_series()
         stamps = stamps.cast(dtype)
+        wrong = stamps.null_count() != values.null_count()
+        wrong |= (stamps.cast(engine.Int64) == -(2**63)).any()
     elif values.dtype.base_type() in (engine.Date, engine.Datetime):
-        stamps = values.cast(dtype)
-        if not stamps.cast(values.dtype).equals(values):
-            raise ValueError(message)
+        unit = _NANOSECONDS[getattr(values.dtype, "time_unit", "day")]
+        ticks = values.to_physical()
+        size = max(-(ticks.min() or 0), ticks.max() or 0)
+        wrong = size * unit >= 2**63
+        stamps = values.cast(dtype, strict=False)
     elif values.dtype == engine.Null:
         return values.cast(dtype)
     else:
         raise ValueError(message)
-    if (
-        stamps.null_count() != values.null_count()
-        or (stamps.cast(engine.Int64) == -(2**63)).any()
-    ):
+    if wrong:
         raise ValueError(message)
     return stamps.alias(values.name)
 
@@ -111,10 +114,10 @@ def _exact(texts: pl.Series, floats: pl.Series) -> bool:
     return all(decimal.Decimal(raw) == number for raw, number in pairs)
 
 
-def _numbers(values: pl.Series) -> pl.Series:
+def _numbers(values: pl.Series, hint: str = "") -> pl.Series:
     """Accept finite binary64 values, rejecting integer loss or underflow."""
     engine = _library("polars")
-    message = f"{values.name} requires finite numeric values"
+    message = f"{values.name} requires finite numeric values{hint}"
     values = polars_source.flags(values)
     if values.dtype.is_decimal():
         # Text keeps every digit for the checks below.
@@ -139,6 +142,11 @@ def _numbers(values: pl.Series) -> pl.Series:
     if not exact:
         raise ValueError(f"{values.name} loses precision as float64")
     return floats
+
+
+def _covariate(values: pl.Series) -> pl.Series:
+    """Read numbers and say what to do with a column of labels."""
+    return _numbers(values, _polars_errors.labels(values))
 
 
 def training_weights(values: pl.Series, lead: int) -> pl.Series:
@@ -222,31 +230,74 @@ def check_groups(frame: pl.DataFrame, fields: Columns) -> pl.DataFrame:
     return frame
 
 
+def planned(frame: pl.DataFrame, freq: str | int) -> pl.Series:
+    """Reads known_at, or fills it in where the table leaves it out.
+
+    Inputs without it count as planned ahead: they were known before the first
+    date of the table, so every forecast may use them.
+    """
+    if "known_at" in frame:
+        return _times(frame["known_at"], freq)
+    engine = _library("polars")
+    first = frame["ds"].cast(engine.Int64).min()
+    early = None if first is None else first - 1
+    stamps = engine.Series("known_at", [early], engine.Int64)
+    return stamps.cast(frame["ds"].dtype).new_from_index(0, frame.height)
+
+
+def _filled(frame: pl.DataFrame, names: abc.Iterable[str]) -> pl.DataFrame:
+    """Give a blank past input the value before it in the same series."""
+    engine = _library("polars")
+    past = frame["y"].is_not_null()
+    counts = {key: (frame[key].is_null() & past).sum() for key in names}
+    counts = {key: count for key, count in counts.items() if count}
+    if not counts:
+        return frame
+    frame = polars_alignment.ordered(frame)
+    past = frame["y"].is_not_null()
+    frame = frame.with_columns(
+        engine.when(engine.col("y").is_not_null())
+        .then(engine.col(key).forward_fill().backward_fill().over("unique_id"))
+        .otherwise(engine.col(key))
+        .alias(key)
+        for key in counts
+    )
+    # A column that is blank everywhere has no value to take.
+    left = {key: (frame[key].is_null() & past).sum() for key in counts}
+    counts = {key: n - left[key] for key, n in counts.items() if n > left[key]}
+    if counts:
+        warnings.warn(_input_cells.notice(counts), UserWarning, stacklevel=4)
+    return frame
+
+
 def _history(
     frame: pl.DataFrame, fields: Columns, freq: str | int
 ) -> pl.DataFrame:
     """Validate label releases and the historical covariate columns."""
-    released = (
-        _times(frame["available_at"], freq)
-        if "available_at" in frame
-        else frame["ds"]
-    )
+    released = frame["ds"]
     observed = frame["y"].is_not_null()
-    if (observed & (released.is_null() | (released < frame["ds"]))).any():
-        raise ValueError("Need available_at on or after ds for all labels")
+    if "available_at" in frame:
+        released = _times(frame["available_at"], freq)
+        if (observed & (released.is_null() | (released < frame["ds"]))).any():
+            raise ValueError("Need available_at on or after ds for all labels")
     frame = frame.with_columns(
         _numbers(frame["y"]),
         released.alias("available_at"),
-        *(_numbers(frame[key]) for key in fields.extra),
+        *(_covariate(frame[key]) for key in fields.extra),
     )
+    frame = _filled(frame, fields.extra)
+    observed = frame["y"].is_not_null()
     for key in fields.extra:
         if (observed & frame[key].is_null()).any():
             raise ValueError(f"Missing past or static values for {key}")
     return check_groups(frame, fields)
 
 
-def identifiers(frame: pl.DataFrame) -> pl.Series:
-    """Validate series identifiers, assigning a default for one series."""
+def identifiers(frame: pl.DataFrame) -> tuple[pl.Series, pl.Series]:
+    """Validate series IDs and mark the first row of each run of one ID.
+
+    A table without IDs is one series.
+    """
     engine = _library("polars")
     if "unique_id" not in frame:
         frame = frame.with_columns(unique_id=engine.lit("series"))
@@ -258,12 +309,10 @@ def identifiers(frame: pl.DataFrame) -> pl.Series:
     ):
         raise ValueError("unique_id requires strings or integers")
     ids = ids.cast(engine.String)
-    if (
-        not frame["unique_id"].dtype.is_integer()
-        and (ids.str.strip_chars() == "").any()
-    ):
+    starts = polars_alignment.run_starts(ids)
+    if (ids.filter(starts).str.strip_chars() == "").any():
         raise ValueError("unique_id requires nonempty identifiers")
-    return ids
+    return ids, starts
 
 
 def read(
@@ -296,19 +345,21 @@ def read(
         )
     if checkpoint and "available_at" not in frame:
         raise ValueError("Checkpoint requires original available_at")
-    frame = frame.with_columns(identifiers(frame), _times(frame["ds"], freq))
+    ids, starts = identifiers(frame)
+    frame = frame.with_columns(ids, _times(frame["ds"], freq))
     if frame["ds"].null_count():
         raise ValueError("Missing ds timestamps")
     frame = frame.with_columns(
-        _polars_errors.column(_numbers, frame, key) for key in known
+        _polars_errors.column(_covariate, frame, key) for key in known
     )
     if known:
-        frame = frame.with_columns(_times(frame["known_at"], freq))
+        frame = frame.with_columns(planned(frame, freq))
     if not future:
         if not allow_missing:
+            frame = _filled(frame, known)
             _polars_errors.complete(frame, known)
         frame = _history(frame, fields, freq)
-    return polars_alignment.ordered(frame)
+    return polars_alignment.ordered(frame, starts)
 
 
 @dataclasses.dataclass(frozen=True)

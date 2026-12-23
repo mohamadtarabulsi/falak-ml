@@ -4,6 +4,7 @@
 # Corrupt stored evidence to exercise provenance checks before reuse.
 # pylint: disable=protected-access
 
+import dataclasses
 from pathlib import Path
 
 import pandas as pd
@@ -136,7 +137,7 @@ def test_bad_training_prefix_or_label_prevents_seeding(field):
         LivePredictor(base, seed_validation=True)
 
 
-def test_bad_deployed_panel_or_vote_record_prevents_seeding():
+def test_bad_deployed_panel_or_vote_record_prevents_seeding(monkeypatch):
     base = _base()
     transferred = base.transfer(_series()[:40].assign(unique_id="new"))
     with pytest.raises(ValueError, match="deployed members"):
@@ -145,7 +146,8 @@ def test_bad_deployed_panel_or_vote_record_prevents_seeding():
     validation.loc[validation.model == "ensemble", "prediction"] += 1
     with pytest.raises(ValueError, match="validation blend"):
         LivePredictor(base, seed_validation=True)
-    validation.drop(index=0, inplace=True)
+    seen = dataclasses.replace(base._state, validation=validation.drop(index=0))
+    monkeypatch.setattr(type(base), "_state", seen)
     with pytest.raises(ValueError, match="complete validation"):
         LivePredictor(base, seed_validation=True)
 

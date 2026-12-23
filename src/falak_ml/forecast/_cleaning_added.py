@@ -39,7 +39,9 @@ def fill(work: Work, value: float, freq: str) -> None:
     if known.empty:
         return
     late, end = reports.ends(known, freq), known["ds"].max()
-    last = dense["unique_id"].map(late).fillna(end)
+    # Without any entry, map stops in pandas 3.
+    last = late.reindex(dense["unique_id"]).fillna(end)
+    last = last.set_axis(dense.index)
     dense = dense[dense[ROW].notna() | (dense["ds"] <= last)]
     absent = dense[ROW].isna()
     marked = _marks(frame[frame["ds"] <= end])

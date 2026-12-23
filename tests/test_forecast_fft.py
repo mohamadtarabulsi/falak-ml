@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.forecast import _local_recipes
 
 
 def _predict(values, *, freq="D", h=18, **kwargs):
@@ -77,7 +78,68 @@ def test_auto_is_series_specific():
     )
 
 
-@pytest.mark.parametrize("freq", ["2D", "W-MON", "QS"])
+@pytest.mark.parametrize(
+    ("freq", "period", "fields"),
+    [
+        ("2h", 12, ["hour"]),
+        ("4h", 42, ["weekday", "hour"]),
+        ("5h", 24, ["hour"]),
+        ("8h", 3, ["hour"]),
+        ("12h", 2, ["hour"]),
+        ("15min", 96, ["hour", "minute"]),
+        ("30min", 48, ["hour", "minute"]),
+        ("60min", 24, ["hour"]),
+        ("2D", 7, ["weekday"]),
+        ("3MS", 4, ["month"]),
+    ],
+)
+def test_auto_aligns_longer_steps(freq, period, fields):
+    """The history ends halfway through a known cycle."""
+    size = 5 * period + (period + 1) // 2
+    phase = 2 * np.pi * (np.arange(size + 18) % period + 0.3) / period
+    signal = 9 + 4 * np.sin(phase) + np.cos(2 * phase)
+    options = dict(freq=freq, harmonics=size)
+    auto = _predict(signal[:size], required_matches="auto", **options)
+    np.testing.assert_allclose(auto[0], signal[size:])
+    given = _predict(signal[:size], required_matches=fields, **options)
+    np.testing.assert_array_equal(auto, given)
+    # Version 0.7 repeated the history from its first date.
+    old = _predict(
+        signal[:size], required_matches="auto", legacy=True, **options
+    )
+    np.testing.assert_allclose(old[0], np.resize(signal[:size], 18))
+    assert np.abs(old - auto).max() > 0.5
+
+
+@pytest.mark.parametrize("freq", ["7D", "60D", "365D", "12MS"])
+def test_auto_keeps_all_steps_of_whole_cycles(freq):
+    """Every date has the same phase, so no part of the history has to go."""
+    phase = 2 * np.pi * np.arange(78) / 12
+    signal = 9 + np.arange(78) / 9 + 4 * np.sin(phase)
+    options = dict(freq=freq, harmonics=20)
+    auto = _predict(signal[:60], required_matches="auto", **options)
+    np.testing.assert_array_equal(auto, _predict(signal[:60], **options))
+
+
+def test_files_of_version_06_stay_unaligned():
+    """Their settings lack legacy."""
+    settings = dict(
+        harmonics=20,
+        detrend=False,
+        trend=None,
+        trend_poly_degree=3,
+        required_matches="auto",
+    )
+    saved = {"name": "fft", "parameters": settings}
+    loaded = _local_recipes.decode(saved)
+    assert loaded == forecast.model("fft", legacy=True, **settings)
+    assert _local_recipes.decode(_local_recipes.encode(loaded)) == loaded
+    latest = forecast.model("fft", **settings)
+    assert _local_recipes.decode(_local_recipes.encode(latest)) == latest
+    assert latest != loaded
+
+
+@pytest.mark.parametrize("freq", ["2D", "2h", "30min", "W-MON", "QS"])
 def test_auto_does_not_apply_one_step_periods_to_other_offsets(freq):
     """Calendar heuristics only apply to a matching sampling frequency."""
     data = np.arange(27)
@@ -134,6 +196,11 @@ def test_invalid_specifications(options, message):
     """Rejects invalid fields, inconsistent options and unsupported fits."""
     with pytest.raises(ValueError, match=message):
         _predict(np.arange(5), **options)
+
+
+def test_legacy_must_be_a_boolean():
+    with pytest.raises(TypeError, match="legacy must be a boolean"):
+        _predict(np.arange(9), legacy=1)
 
 
 def test_nonfinite_extrapolation_fails_cleanly():

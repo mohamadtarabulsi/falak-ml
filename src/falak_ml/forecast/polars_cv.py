@@ -12,6 +12,7 @@ import pandas as pd
 
 from falak_ml.forecast import (
     _polars_bands,
+    _polars_starts,
     _validation,
     lag_transforms as lt,
     polars_callbacks,
@@ -105,18 +106,20 @@ def rolling_predictions(
         raise ValueError("Too few timestamps for windows, step and horizon")
     rows = []
     previous = None
+    late = _polars_starts.late(design.panel)
+    partial = bool(late)
     for index, origin in enumerate(range(first, last + 1, step)):
         if interval is not None and index % interval == 0:
             previous = None
         if previous is None and diagnostics is not None:
-            previous = design.fit(origin, retain=True)
+            previous = design.fit(origin, retain=True, partial=partial)
             diagnostics.append(
                 previous.fitted_values().with_columns(
                     fold_origin=design.panel.instant(origin)
                 )
             )
         else:
-            previous = design.at(origin, previous)
+            previous = design.at(origin, previous, partial=partial)
         rows.append(
             previous.predict(
                 before_predict=before_predict, after_predict=after_predict
@@ -131,6 +134,7 @@ def rolling_predictions(
                 engine.col("y").sort_by("step").last().alias("reference")
             )
             rows[-1] = rows[-1].join(references, on="unique_id", how="left")
+    _polars_starts.report(late, rows)
     predictions = released(design.panel, rows)
     if trial_log.active():
         _record(design, predictions)

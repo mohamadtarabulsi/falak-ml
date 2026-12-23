@@ -24,7 +24,7 @@ rng = np.random.default_rng(7)
 history = pd.DataFrame({
     "unique_id": "shop",
     "ds": dates,
-    "y": rng.poisson(np.where(dates.dayofweek >= 5, 7, 3)),
+    "y": rng.poisson(np.where(dates.day_of_week >= 5, 7, 3)),
 })
 
 result = forecast.run(
@@ -123,9 +123,10 @@ must stay within the same range.
 
 These recipes use the [regression](regression.md) lag, rolling, smoothing,
 calendar and transform options. They keep raw target units throughout.
-For a promotion calendar, supply `known=("promo",)` and include promo
-values through the last forecast date. The same rules for release dates,
-past measurements and static labels apply to training and prediction.
+For a promotion calendar, supply `known=("promo",)`, a `known_at` column with
+the date when each promotion was known, and promo values through the last
+forecast date. The same rules for release dates, past measurements and static
+labels apply to training and prediction.
 
 The Poisson law fixes conditional variance equal to the mean. These paths
 omit parameter uncertainty and shared shocks across series. Check

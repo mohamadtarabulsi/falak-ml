@@ -61,6 +61,11 @@ class Features:
             names.append("ewm_mean")
         return tuple(names)
 
+    @property
+    def same_units(self) -> tuple[bool, ...]:
+        """Marks the columns in units of the target, here all of them."""
+        return (True,) * len(self.names)
+
     def history(self, values: _Array) -> _Array:
         """Calculate complete features through the first unseen target date."""
         size, count = values.shape

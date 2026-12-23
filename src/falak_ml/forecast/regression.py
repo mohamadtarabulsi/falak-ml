@@ -130,7 +130,7 @@ def _aligned_inputs(
     past = raw.reshape(size, count, len(schema.past))[:, -origins.shape[1] :]
     fixed = frame.iloc[::count].copy()
     for name, levels in schema.vocabulary:
-        fixed[name] = pd.Categorical(fixed[name], categories=levels).codes
+        fixed[name] = _ragged.coded(fixed[name], levels)
     static = schema.fixed(fixed)
     group = dataclasses.replace(training, past=past, static=static)
     # Hold the last publication fixed through the bridge and future steps.
@@ -165,7 +165,7 @@ def _unequal(model, history, future, freq) -> _Window:
     frame, schema = input_scales.prepare(model, frame, schema)
     future = input_scales.extend(schema, future)
     for name, levels in schema.vocabulary:
-        frame[name] = pd.Categorical(frame[name], categories=levels).codes
+        frame[name] = _ragged.coded(frame[name], levels)
     releases, known_at = _regression_releases.checked(
         history, future, use_known=bool(schema.known)
     )
@@ -224,6 +224,11 @@ class _Regression(_types.ForecasterBase):
     scale_inputs: input_scales.Option = None
     training_budget: TrainingBudget | None = None
 
+    @property
+    def change_step(self) -> int:
+        """Returns the steps that a learned change covers, or 0 for levels."""
+        return getattr(self.estimator, "change_step", 0)
+
     def prepare(
         self, history: pd.DataFrame, future: pd.DataFrame, freq: str
     ) -> _Window:
@@ -237,7 +242,9 @@ class _Regression(_types.ForecasterBase):
         if values.shape[1] < required:
             raise ValueError(f"Need at least {required} observations per ID.")
         if self.scale:
-            values, center, divisor = _pooled.standardize(values)
+            values, center, divisor = _pooled.standardize(
+                values, self.change_step
+            )
         else:
             center = np.zeros((len(values), 1))
             divisor = np.ones((len(values), 1))
@@ -246,8 +253,11 @@ class _Regression(_types.ForecasterBase):
             history, future, values, origins, panel.known
         )
         weights = _sample_weights.grid(history, values.shape)
+        group = dataclasses.replace(
+            group, weights=weights, same_units=self.spec.same_units
+        )
         return _Window(
-            [dataclasses.replace(group, weights=weights)],
+            [group],
             origins[:, -1],
             inputs,
             values[:, -self.spec.width :],

@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: SUL-1.0
 """Predictors that keep short series out of training and still forecast them."""
 
+import functools
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -16,8 +19,8 @@ def _series(name, count, level=10.0):
         {
             "unique_id": name,
             "ds": dates,
-            "y": level + dates.dayofweek.to_numpy() + noise,
-            "price": 1.0 + dates.dayofweek.to_numpy() % 2,
+            "y": level + dates.day_of_week.to_numpy() + noise,
+            "price": 1.0 + dates.day_of_week.to_numpy() % 2,
             "known_at": pd.Timestamp("2023-01-01"),
             "store": "new" if name == "tiny" else "old",
         }
@@ -51,7 +54,7 @@ def _outcomes(predictor):
 def test_long_series_are_unaffected():
     data = _panel()
     predictor = _predictor().fit(data, preset="fast", windows=2)
-    alone = forecast.Predictor(3).fit(
+    alone = _predictor().fit(
         data[data["unique_id"].isin(["long", "other"])],
         preset="fast",
         windows=2,
@@ -220,3 +223,117 @@ def test_gaps_and_integer_steps():
     numbered = forecast.Predictor(3, freq=1, min_history=20)
     numbered.fit(steps, preset="fast", windows=2)
     assert numbered.predict()["ds"].tolist() == [91, 92, 93] * 4
+
+
+def _advice(text):
+    """Reads each alternative of an error as predictor and fit options."""
+    for choice in re.search("Use (.*)", text)[1].split(", or "):
+        found = dict(re.findall(r"(windows|min_history)=(\d+)", choice))
+        least = int(found.pop("min_history", 0))
+        yield least, {name: int(value) for name, value in found.items()}
+
+
+@pytest.mark.parametrize(
+    "sizes, options, message",
+    [
+        ((14, 40), {}, "needs 17, 4 of them for .* Use windows=2, or Pred"),
+        ((14, 15), {}, "needs 17, 4 of them for .* Use windows=2$"),
+        ((16, 40), {"delay": 1}, "needs 18, 5 of them .* Use windows=2, or"),
+        ((14, 40), {"step": 5}, "needs 19, 4 of them .* Use windows=2, or"),
+        ((4, 40), {"windows": 1}, "needs 9, 4 of them .* Use Predictor"),
+        ((4, 40), {"windows": "auto"}, "needs 9, 4 of them .* Use Predictor"),
+        ((4, 15), {}, "needs 17, 4 of them .* Use windows=2 and Predictor"),
+        ((3, 7), {}, "needs 17, 4 of them .* Use a shorter horizon"),
+    ],
+)
+def test_settings_named_for_short_histories_work(sizes, options, message):
+    data = pd.concat([_series("new", sizes[0]), _series("old", sizes[1])])
+    models = {"naive": forecast.model("naive")}
+    options = {"models": models, "calibration_windows": 1} | options
+    delay = pd.Timedelta(options.pop("delay", 0), "D")
+    data["available_at"] = (data["ds"] + delay).clip(upper=data["ds"].max())
+    with pytest.raises(
+        ValueError, match=f"new has {sizes[0]} .*{message}"
+    ) as e:
+        forecast.Predictor(4).fit(data, **options)
+    if "horizon" in message:
+        return
+    for least, changes in _advice(str(e.value)):
+        predictor = forecast.Predictor(4, min_history=least)
+        assert len(predictor.fit(data, **options | changes).predict()) == 8
+
+
+def _launch(rows, count=40, late=False, action="candidates", **options):
+    """Previews or fits a preset for a new product beside an older one."""
+    data = pd.concat([_series("new", rows), _series("old", count)])
+    if late:
+        # The value before the first of three windows arrives a day later.
+        day = pd.Timedelta(1, "D")
+        moved = data["ds"] == data["ds"].max() - 12 * day
+        data["available_at"] = data["ds"].mask(moved, data["ds"] + day)
+    predictor = forecast.Predictor(4, min_history=options.pop("least", 0))
+    return getattr(predictor, action)(data, **options)
+
+
+@pytest.mark.parametrize("rows, windows", [(15, 2), (13, 1)])
+def test_short_series_shortens_validation_and_keeps_the_models(rows, windows):
+    launch = functools.partial(_launch, rows, action="fit", preset="balanced")
+    launch.keywords["exclude"] = ["extra_trees", "hist_boosting"]
+    message = rf"^new has {rows} rows.* 3 windows, so windows={windows} is used"
+    with pytest.warns(UserWarning, match=message) as caught:
+        usual = launch()
+    assert len(caught) == 1 and caught[0].filename == __file__
+    chosen = launch(windows=windows)
+    assert {"auto_theta", "ridge"} <= {*usual.model_names}
+    pd.testing.assert_frame_equal(usual.predict(), chosen.predict())
+    for fit in (usual, chosen):
+        assert fit.validation_predictions()["origin"].nunique() == windows
+
+
+@pytest.mark.parametrize("preset, least", [("medium_quality", 17), (None, 14)])
+def test_named_min_history_keeps_three_windows(preset, least):
+    with pytest.warns(UserWarning, match=rf"min_history={least}\)"):
+        _launch(13, preset=preset)
+    predictor = _launch(13, action="fit", preset="fast", least=least)
+    assert predictor.validation_predictions()["origin"].nunique() == 3
+    predictor = _launch(least, action="fit", preset="fast")
+    assert predictor.validation_predictions()["origin"].nunique() == 3
+
+
+@pytest.mark.parametrize(
+    "rows, options, names, advice",
+    [
+        (13, {"windows": 3}, "ets, .*ridge", "windows=1, or .*=17"),
+        (15, {"windows": 3}, "ets, theta, direct_ridge", "windows=2, or .*=17"),
+        (14, {"windows": 3, "late": True}, "ets, .*ridge", r".*1, .*=\.{3}\)"),
+        (17, {"calibration_windows": 1, "windows": 3}, "ets", ".*1, .*=21"),
+        (13, {"cutoffs": ["2024-03-20"]}, "ets, .*ridge", r"Predictor\(m"),
+        (13, {"windows": (1, 2)}, "ets, .*ridge", r"Predictor\(m"),
+        (13, {"windows": 3, "count": 13}, "ets, .*ridge", "windows=1$"),
+    ],
+)
+def test_warns_about_models_left_out(rows, options, names, advice):
+    options["preset"] = "medium_quality"
+    match = f"^new has {rows} rows.* Left out: {names}.*. Use {advice}"
+    with pytest.warns(UserWarning, match=match) as caught:
+        candidates = _launch(rows, **options)
+    assert len(caught) == 1
+    listed = str(caught[0].message).split("Left out: ")[1].split(". Use")[0]
+    longer = _launch(33, **options | {"count": 40})
+    missing = {*longer} - {*candidates, "seasonal"}
+    assert missing == set(listed.split(", "))
+
+
+def test_previewed_models_can_be_fitted():
+    launch = functools.partial(_launch, 13, preset="medium_quality")
+    with pytest.warns(UserWarning, match="Left out: ets, .*. Use windows=1"):
+        models = launch()
+    predictor = _launch(13, action="fit", models=models)
+    assert predictor.validation_predictions()["origin"].nunique() == 3
+    assert {*predictor.model_names} == {*models, "ensemble"}
+    assert {"ridge", "ets"} <= {*launch(windows=1)}
+
+
+def test_excluded_models_do_not_shorten_validation():
+    predictor = _launch(13, action="fit", preset="fast", exclude=["ridge"])
+    assert predictor.validation_predictions()["origin"].nunique() == 3

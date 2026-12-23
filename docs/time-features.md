@@ -59,6 +59,9 @@ The values of `quarter` always refer to calendar quarters.
 | `week` | `week_of_year`, `iso_week` | ISO week beginning on Monday |
 | `month`, `quarter` | `month_of_year`, `quarter_of_year` | Calendar month or quarter |
 | `weekend` | `is_weekend` | 1 on Saturday or Sunday, otherwise 0 |
+| `month_start`, `quarter_start`, `year_start` | `is_month_start`, ... | 1 on the first calendar day of the period, otherwise 0 |
+| `month_end`, `quarter_end`, `year_end` | `is_month_end`, ... | 1 on the last calendar day of the period, otherwise 0 |
+| `days_in_month` | `daysinmonth` | 28 to 31 |
 | `year`, `utc_offset` | | Calendar year and minutes east of UTC |
 
 - **Cyclic** is the default. Each periodic field produces a sine and cosine
@@ -74,7 +77,10 @@ The values of `quarter` always refer to calendar quarters.
   Set `encoding="one_hot"` for fixed columns such as `time_weekday_0` for
   Monday, even when no Monday appears in the training period.
 
-Year, weekend and UTC offset retain their natural units in all modes.
+The fields from `weekend` to the end of the table have no cycle. They keep one
+column and their natural units in all modes. For your own function of the
+date, add a column and pass it in `known`, as in
+[this example](polars-dates.md#use-your-own-function-of-the-date).
 
 ## Keep publication times intact
 

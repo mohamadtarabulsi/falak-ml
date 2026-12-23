@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0
-"""New rows that write numbers unlike the training table."""
+"""New rows that write numbers and dates unlike the training table."""
 
 import warnings
 
@@ -125,9 +125,56 @@ def test_shares_and_percentages_are_the_same(known, new, wanted):
     np.testing.assert_allclose(_read(known, new), wanted)
 
 
+def _dates(known, new):
+    """Returns how new dates are read beside known ones."""
+    item = _columns.inspect(pd.DataFrame({"it": known}), {"it": "date"})[0]
+    return _columns.read(item, pd.Series(new)).dt.strftime("%m-%d").tolist()
+
+
+_DAYS = pd.to_datetime(["2025-03-24", "2025-12-10", "2025-04-05"])
+
+
+@pytest.mark.parametrize(
+    "known",
+    [
+        _DAYS,
+        _DAYS.strftime("%Y-%m-%d"),
+        _DAYS.strftime("%m/%d/%Y"),
+        _DAYS.strftime("%d.%m.%Y"),
+    ],
+    ids=["real", "ISO", "month first", "day first"],
+)
+@pytest.mark.parametrize(
+    "new, wanted",
+    [
+        (["10.12.2025"], ["12-10"]),
+        (["10/12/2025", "24/03/2025"], ["12-10", "03-24"]),
+        (["12/10/2025", "03/24/2025"], ["12-10", "03-24"]),
+        (["10-12-25 08:30", "24-03-25 09:00"], ["12-10", "03-24"]),
+        (["2025-12-10"], ["12-10"]),
+    ],
+)
+def test_new_dates_show_which_part_is_the_day(known, new, wanted):
+    assert _dates(known, new) == wanted
+
+
+def test_unclear_dates_follow_the_training_rows():
+    new = ["10/12/2025", "05/04/2025"]
+    assert _dates(_DAYS.strftime("%d/%m/%Y"), new) == ["12-10", "04-05"]
+    assert _dates(_DAYS.strftime("%d.%m.%Y"), new) == ["12-10", "04-05"]
+    assert _dates(_DAYS.strftime("%m/%d/%Y"), new) == ["10-12", "05-04"]
+    assert _dates(_DAYS, new) == ["10-12", "05-04"]
+
+
 @pytest.mark.parametrize(
     "known, new, said",
     [
+        (
+            pd.date_range("2025-01-01", periods=60),
+            "10/12/2025",
+            "10/12/2025 in Input was read as 12 October 2025. If the day "
+            "comes first, write such dates like 2025-12-10",
+        ),
         (
             np.arange(60) * 37 % 1250,
             "1.019",
@@ -140,6 +187,8 @@ def test_shares_and_percentages_are_the_same(known, new, wanted):
             "Input has percent signs in one table only. 0.15 in the other "
             "counts as 15%",
         ),
+        (pd.date_range("2025-01-01", periods=60), "10/10/2025", None),
+        (pd.date_range("2025-01-01", periods=60), "10.12.2025", None),
         (np.arange(60) * 37 % 1250, "1019", None),
         (np.arange(60) / 4, "1.019", None),
     ],

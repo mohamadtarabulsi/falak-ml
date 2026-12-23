@@ -42,6 +42,7 @@ def series_ids(data: pd.DataFrame) -> pd.Series | str:
         and ids.isna().any()
     ):
         raise _mixed(ids, kind)
-    text = ids if kind == "string" and ids.dtype == object else ids.astype(str)
+    plain = kind == "string" and ids.dtype == pd.Series([""]).dtype
+    text = ids if plain else ids.astype(str)
     _check(text)
     return text

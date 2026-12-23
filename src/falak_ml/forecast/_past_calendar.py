@@ -62,7 +62,8 @@ def _ends(
     dates: pd.DatetimeIndex, offset, closing: bool | None
 ) -> pd.DatetimeIndex:
     """Finds the last moment of each period from its label."""
-    name = offset.name if not isinstance(offset, pd.offsets.Tick) else ""
+    fixed = isinstance(offset, _frequencies.FIXED)
+    name = "" if fixed else offset.rule_code
     if closing is None or not (name.startswith("W") or _is_long(offset)):
         closing = (
             name in ("B", "C", *_CLOSING)
@@ -83,16 +84,17 @@ def _season(freq: str) -> int:
 
 def _is_long(offset) -> bool:
     """Tells periods of several days or hours, such as two weeks."""
-    return isinstance(offset, pd.offsets.Tick) and offset.n > 1
+    return isinstance(offset, _frequencies.FIXED) and offset.n > 1
 
 
 def unit(offset) -> str:
     """Names one period, where a business month is a month."""
     if _is_long(offset):
         return "period"
-    if isinstance(offset, pd.offsets.Tick):
-        return _UNITS.get(offset.name, "period")
-    found = [_UNITS[key] for key in offset.name.split("-")[0] if key in _UNITS]
+    if isinstance(offset, _frequencies.FIXED):
+        return _UNITS.get(offset.rule_code, "period")
+    letters = offset.rule_code.split("-")[0]
+    found = [_UNITS[letter] for letter in letters if letter in _UNITS]
     return found[0] if found else "day"
 
 

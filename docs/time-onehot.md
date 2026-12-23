@@ -12,7 +12,7 @@ from falak_ml import forecast
 dates = pd.date_range("2024-01-01", periods=60, freq="D")
 orders = pd.DataFrame({
     "ds": dates,
-    "y": 20 + 8 * (dates.weekday == 0) + 12 * (dates.weekday == 5),
+    "y": 20 + 8 * (dates.day_of_week == 0) + 12 * (dates.day_of_week == 5),
 })
 calendar = forecast.time_features(
     orders,
@@ -61,7 +61,8 @@ produce `time_weekday_0` through `time_weekday_6`.
 | `hour`, `minute`, `second` | 0–23, 0–59, 0–59 | Local wall clock |
 | `millisecond`, `microsecond`, `nanosecond` | 0–999 each | Successive groups of three fractional second digits |
 
-`year`, `weekend` and `utc_offset` stay scalar. Set `timezone` for local
+Fields without a cycle, such as `year`, `weekend`, `month_end` and
+`utc_offset`, stay scalar. Set `timezone` for local
 dates and hours. Include `utc_offset` to distinguish repeated hours when
 the clocks turn back. See [local time and publication rules](time-features.md)
 for handling existing covariates and release dates.

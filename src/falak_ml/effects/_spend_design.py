@@ -123,13 +123,13 @@ def _cycles(dates: pd.DatetimeIndex, days: float) -> np.ndarray:
     """Returns yearly waves and, for daily data, one column per weekday."""
     parts = []
     span = (dates[-1] - dates[0]).days
-    year = 2 * np.pi * np.asarray(dates.dayofyear, dtype=float) / 365.25
+    year = 2 * np.pi * np.asarray(dates.day_of_year, dtype=float) / 365.25
     waves = 3 if span >= 500 else 2 if span >= 330 else 0
     for wave in range(1, waves + 1):
         parts += [np.sin(wave * year), np.cos(wave * year)]
     if days < 2:
         parts += [
-            (dates.dayofweek == day).astype(float) - 1 / 7 for day in range(6)
+            (dates.day_of_week == day).astype(float) - 1 / 7 for day in range(6)
         ]
     return np.column_stack(parts) if parts else np.empty((len(dates), 0))
 

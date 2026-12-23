@@ -67,6 +67,8 @@ available at that cutoff. Omit either limit to leave it unbounded.
 - Direct forecasting draws up to the row limit **per lead**. Recursive
   forecasting trains a single one-step model. A stacked model shares one
   limit across all leads.
+- The draw covers the whole history of each series, old and recent rows
+  alike. Pass a shorter history to train on recent rows only.
 - Selection is without replacement. Each estimator needs at least one
   positively weighted example per lead. If a draw misses a lead, a greedy
   pass looks for series that cover the most outstanding leads. Raise the

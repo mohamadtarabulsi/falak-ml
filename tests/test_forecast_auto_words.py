@@ -191,6 +191,8 @@ def test_codes_that_differ_in_case_are_not_merged_in_silence():
     data, promo, _ = _shop()
     data["Shift"] = np.where(promo, "a", "A")
     data.loc[data.index % 4 == 0, "Shift"] = "b"
+    # Shorter shifts sell less, so the column is worth its place.
+    data.loc[data["Shift"].eq("b"), "Sales"] *= 0.6
     text = "Shift holds A / a. Words that differ only in capitals count as one"
     result = _run(data)
     assert text in _said(result)

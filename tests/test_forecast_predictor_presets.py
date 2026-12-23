@@ -47,13 +47,14 @@ def test_presets_roundtrip(preset, choices, tmp_path):
     pd.testing.assert_frame_equal(fit.predict(), restored.predict())
 
 
-@pytest.mark.parametrize(
-    ("length", "expected"),
-    [(7, {"naive"}), (12, {"ridge", "extra_trees", "naive"})],
-)
-def test_defaults_support_short_history(length, expected):
-    fit = forecast.Predictor(3).fit(_history(length), windows=2)
-    assert set(fit.model_names) == expected | {"ensemble"}
+def test_defaults_support_short_history():
+    fit = forecast.Predictor(3).fit(_history(12), windows=2)
+    assert set(fit.model_names) == {"ridge", "extra_trees", "naive", "ensemble"}
+    assert len(fit.predict()) == 3
+    left = "Left out: ridge, extra_trees. Use windows=1$"
+    with pytest.warns(UserWarning, match=left):
+        fit = forecast.Predictor(3).fit(_history(7), windows=2)
+    assert set(fit.model_names) == {"naive", "ensemble"}
     assert len(fit.predict()) == 3
 
 
@@ -68,7 +69,8 @@ def _hours(length, seed=0):
 
 
 @pytest.mark.parametrize(
-    ("length", "expected"), [(54, (1, 2, 7)), (55, (1, 2, 7, 24))]
+    ("length", "expected"),
+    [(54, [*range(1, 8), 23]), (55, [*range(1, 8), 23, 24])],
 )
 def test_defaults_look_back_one_season_after_two_full_ones(length, expected):
     # Two windows of three hours leave 48 or 49 rows for the first model.
@@ -76,7 +78,7 @@ def test_defaults_look_back_one_season_after_two_full_ones(length, expected):
     lineup = forecast.Predictor(3, freq="h").candidates(data, windows=2)
     assert set(lineup) == _FAST | {"extra_trees"}
     for name in ("ridge", "extra_trees"):
-        assert lineup[name].spec.lags == expected
+        assert lineup[name].spec.lags == tuple(expected)
     future = data[["unique_id", "ds"]].tail(3)
     future["ds"] += pd.Timedelta(3, "h")
     repeated = lineup["seasonal"](data, future, freq="h")["prediction"]
@@ -92,7 +94,8 @@ def test_defaults_ignore_a_season_that_the_history_cannot_show():
     )
     lineup = forecast.Predictor(3, freq="W").candidates(weeks, windows=2)
     assert set(lineup) == {"ridge", "extra_trees", "naive"}
-    assert lineup["ridge"].spec.lags == (1, 2, 7)
+    # The model learns from half of the 54 weeks, and lag 52 takes too many.
+    assert lineup["ridge"].spec.lags == (1, 2, 3, 4, 5, 6, 7, 8, 12)
 
 
 def test_calibration_rows_do_not_inflate_usable_history():

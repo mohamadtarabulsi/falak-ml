@@ -48,7 +48,7 @@ def _holdout(fitted, data):
             "Expected every fitted ID from fitted origin through a common end"
         )
     for name, labels in fitted.categories.items():
-        frame[name] = pd.Categorical(frame[name], categories=labels).codes
+        frame[name] = _ragged.coded(frame[name], labels)
     static = schema.fixed(grouped.head(1))
     past = len(fitted._schema.past)
     if not np.array_equal(static, fitted._context.extra[:, past:]):

@@ -11,8 +11,8 @@ import numpy as np
 
 from falak_ml import _native
 from falak_ml.forecast import _boosting_engines as engines
+from falak_ml.forecast import _boosting_params
 from falak_ml.forecast import _global_design as design
-from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import boosting
 from falak_ml.forecast.fitted import FittedRegression, PreparedRegression
 
@@ -50,6 +50,9 @@ class _Tree:
         """Detaches the training matrix once the stopping point is final."""
         if self.columns.engine == "lightgbm":
             self.booster.free_dataset()
+        elif self.columns.engine == "xgboost":
+            # Forecasts come from tables in main memory, also after a GPU fit.
+            self.booster.set_param({"device": "cpu"})
         self.matrix = None
 
 
@@ -58,28 +61,29 @@ def _tree(
 ) -> _Tree:
     """Creates a native booster using only the released training rows."""
     library = _native.load(options.engine)
+    extra = options.params or {}
     if options.engine == "catboost":
         # Continuing a one-tree CatBoost fit resets internal state. Train
         # once and evaluate the same ensemble at each prefix, including
         # when its prior predictions become lags in a recursive forecast.
-        count = _tree_devices.threads("catboost", train.features.size)
+        place = options.placement(train.features.size)
         matrix = library.Pool(
             train.features,
             label=train.target,
             weight=train.weights,
             cat_features=columns.categorical,
-            thread_count=count,
+            thread_count=place["thread_count"],
         )
         booster = library.CatBoostRegressor(
             iterations=int(options.rounds),
             learning_rate=float(options.learning_rate),
             depth=int(options.depth),
             random_seed=int(options.seed),
-            thread_count=count,
             use_best_model=False,
             allow_writing_files=False,
             verbose=False,
-        )
+            **place,
+        ).set_params(**extra)
         return _Tree(booster.fit(matrix), columns)
     params = {
         "max_depth": int(options.depth),
@@ -87,13 +91,15 @@ def _tree(
         "seed": int(options.seed),
     }
     if options.engine == "lightgbm":
+        _boosting_params.spelled(library, extra)
         params.update(
             objective="regression",
             min_data_in_leaf=2,
             num_leaves=min(31, 2 ** int(options.depth)),
             verbosity=-1,
-            **_tree_devices.on_processors("lightgbm", train.features.size),
+            **options.placement(train.features.size),
         )
+        params.update(extra)
         matrix = library.Dataset(
             train.features,
             label=train.target,
@@ -102,16 +108,15 @@ def _tree(
             params=params,
         )
         return _Tree(library.Booster(params=params, train_set=matrix), columns)
-    count = _tree_devices.threads("xgboost", train.features.size)
-    params.update(
-        objective="reg:squarederror", tree_method="hist", nthread=count
-    )
+    place = options.placement(train.features.size)
+    params.update(objective="reg:squarederror", tree_method="hist", **place)
+    params.update(extra)
     matrix = library.DMatrix(
         train.features,
         label=train.target,
         weight=train.weights,
         enable_categorical=True,
-        nthread=count,
+        nthread=place["n_jobs"],
     )
     return _Tree(
         library.Booster(params=params, cache=[matrix]), columns, matrix

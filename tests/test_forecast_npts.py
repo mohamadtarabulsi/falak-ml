@@ -54,7 +54,7 @@ def test_averages_of_equal_prices_are_exact(name, options, step):
         }
     )
     # Models that match weekdays also keep one price for each weekday.
-    rows["y"] += step * rows["ds"].dt.dayofweek
+    rows["y"] += step * rows["ds"].dt.day_of_week
     future = rows["ds"] >= dates[28]
     model = forecast.model(name, **options)
     result = model(rows[~future], rows[future].drop(columns="y"), freq="D")

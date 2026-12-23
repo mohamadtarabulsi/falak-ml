@@ -110,7 +110,7 @@ class StaticEncoder:
             labels = table[key]
             if isinstance(labels.iloc[0], str) != isinstance(levels[0], str):
                 raise ValueError(f"Category type changed for {key}")
-            codes = pd.Categorical(labels, categories=levels).codes
+            codes = _ragged.coded(labels, levels)
             if self.unknown == "error" and (codes < 0).any():
                 raise ValueError(f"Unknown category for {key}")
             parts.append(codes[:, None] == np.arange(len(levels)))

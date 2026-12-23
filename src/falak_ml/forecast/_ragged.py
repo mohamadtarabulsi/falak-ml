@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _calendar_errors
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _plan_rows
@@ -50,6 +51,13 @@ def _labels(frame: pd.DataFrame, name: str) -> pd.Series:
     return values
 
 
+def coded(values: pd.Series, levels: abc.Sequence) -> np.ndarray:
+    """Numbers labels by their place in the levels, or -1 if not listed."""
+    places = pd.Index(levels).get_indexer(values)
+    # One byte per row is enough for most columns.
+    return places.astype(np.min_scalar_type(-len(levels) - 1))
+
+
 def vocabulary(frame: pd.DataFrame, columns: abc.Sequence[str]) -> Vocabulary:
     """Freezes the sorted levels observed in the original training data."""
     return tuple(
@@ -83,13 +91,15 @@ class Schema:
         fixed = self.static + tuple(key for key, _ in self.vocabulary)
         for key, levels in self.vocabulary:
             labels = _labels(source, key)
-            codes = pd.Categorical(labels, categories=levels).codes
-            if (codes < 0).any():
+            places = coded(labels, levels)
+            if (places < 0).any():
                 raise ValueError(
                     f"Static feature {key} has an unknown category"
                 )
-            source[key] = codes
-        frame = _normalize(source, self.known, observed=fixed + self.past)
+            source[key] = places
+        frame = _normalize(
+            source, self.known, observed=fixed + self.past, fill=True
+        )
         if frame["y"].isna().any():
             raise _calendar_errors.blank(frame)
         # Sort integer IDs once and reuse their counts to check every calendar.
@@ -148,6 +158,7 @@ class Schema:
                 source, expected, self.known, self.known_by_horizon, leads
             )
         else:
+            source = _input_cells.derive(source, self.known)
             missing = sorted({*self.known}.difference(source))
             if missing:
                 raise _calendar_errors.unplanned(missing, self.known)
@@ -241,8 +252,10 @@ def checked_history(
     fixed = schema.static + tuple(name for name, _ in labels)
     numeric = source.copy()
     for name, levels in labels:
-        numeric[name] = pd.Categorical(source[name], categories=levels).codes
-    frame = _normalize(numeric, schema.known, observed=fixed + schema.past)
+        numeric[name] = coded(source[name], levels)
+    frame = _normalize(
+        numeric, schema.known, observed=fixed + schema.past, fill=True
+    )
     if frame["y"].isna().any():
         raise _calendar_errors.blank(frame)
     for name, _ in labels:

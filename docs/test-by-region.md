@@ -18,7 +18,7 @@ from falak_ml import effects
 
 rng = np.random.default_rng(0)
 days = pd.date_range("2025-01-01", periods=240)
-common = 5 * np.sin(np.arange(240) / 25) + 4 * (days.dayofweek >= 5)
+common = 5 * np.sin(np.arange(240) / 25) + 4 * (days.day_of_week >= 5)
 wave = rng.normal(size=240).cumsum()
 sales = pd.concat([
     pd.DataFrame({

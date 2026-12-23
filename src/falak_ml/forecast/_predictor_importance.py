@@ -15,6 +15,7 @@ from falak_ml.forecast import _input_scales as input_scales
 from falak_ml.forecast import _predictor_fit as fitting
 from falak_ml.forecast import _ragged
 from falak_ml.forecast._importance_sampling import Options
+from falak_ml.forecast._predictor_local import LocalMember
 from falak_ml.forecast._predictor_local import needs_panel
 from falak_ml.forecast.fitted import FittedRegression
 
@@ -175,6 +176,20 @@ class Experiment:
         objective = self.config.objective
         return float(objective.leaderboard(rows)[objective.keys[0]].iloc[0])
 
+    def _reads(self, fit: fitting.Fit, name: str) -> bool:
+        """Tells whether any of the forecasting models receives an input."""
+        used = fit.counts if self.model == "ensemble" else (self.model,)
+        # Local and pretrained models only receive the known inputs.
+        return name in self.config.known or any(
+            not isinstance(fit.members[key], LocalMember) for key in used
+        )
+
+    def _changed(self, feature, fit, future, actuals, rng, baseline) -> float:
+        """Scores one draw, without a forecast if no model reads the input."""
+        if not self._reads(fit, feature.name):
+            return baseline
+        return self._loss(*feature.perturb(fit, future, rng), actuals)
+
     def _holdout(
         self,
         future: pd.DataFrame | None,
@@ -243,8 +258,9 @@ class Experiment:
         losses = {name: [] for name in requested}
         for _ in range(options.rounds):
             for feature, rng in zip(inputs, shuffles, strict=True):
-                perturbed = feature.perturb(fit, future, rng)
-                losses[feature.name].append(self._loss(*perturbed, actuals))
+                losses[feature.name].append(
+                    self._changed(feature, fit, future, actuals, rng, baseline)
+                )
             if budget.finished(actuals, options.rounds):
                 break
         series = actuals["unique_id"].nunique()

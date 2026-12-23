@@ -50,10 +50,50 @@ Recursive predictions calculate each intervening day's features too.
 
 Periodic fields are `quarter`, `month`, `week`, `day`, `dayofyear`, `weekday`,
 `hour`, `minute`, `second`, `millisecond`, `microsecond` and `nanosecond`.
-Each subsecond field describes three digits. The fields `year`, `weekend` and
-`utc_offset` (minutes) always remain scalar.
+Each subsecond field describes three digits. These fields have no cycle and
+keep one column in every encoding:
+
+- `month_start`, `month_end`, `quarter_start`, `quarter_end`, `year_start` and
+  `year_end` are 1 on the first or last day of the calendar period and 0
+  otherwise. The pandas names, such as `is_month_end`, work too.
+- `days_in_month` is 28 to 31. `weekend` is 1 on Saturday and Sunday.
+- `year` and `utc_offset` (minutes) are plain numbers.
 
 Use `date_timezone="America/New_York"`, for example, to derive local calendar
 values from UTC timestamps. This leaves the forecast grid and publication
 cutoffs in UTC. Include `utc_offset` to distinguish repeated local hours at
 the end of daylight saving time. Integer time axes do not have a calendar.
+
+## Use your own function of the date
+
+Add a column with its values for the past and the days to forecast, and list
+the column in `known`. A rule about dates was never a secret, so set `known_at`
+to the first `ds`. Here a shop sells more every second Friday, on payday.
+
+```python
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+
+def payday(day):
+    """Every second Friday, starting on January 5, 2024."""
+    return int((day - pd.Timestamp("2024-01-05")).days % 14 == 0)
+
+
+dates = pd.date_range("2024-01-01", periods=63)
+shop = pd.DataFrame({"ds": dates, "known_at": dates[0]})
+shop["payday"] = [payday(day) for day in dates]
+shop["y"] = 100.0 + 40 * shop["payday"]
+shop.loc[59:, "y"] = None  # Four days to forecast, February 29 to March 3.
+model = {"linear": LinearRegression()}
+fitted = forecast.fit_polars(shop, model, horizon=4, known=("payday",))
+print(fitted.predict().to_pandas()[["ds", "prediction"]].round(1))
+```
+
+```text
+          ds  prediction
+0 2024-02-29       100.0
+1 2024-03-01       140.0
+2 2024-03-02       100.0
+3 2024-03-03       100.0
+```

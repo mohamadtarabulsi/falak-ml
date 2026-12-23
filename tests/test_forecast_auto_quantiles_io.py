@@ -60,6 +60,33 @@ def _equal(original, restored):
         )
 
 
+@pytest.mark.parametrize("scaled", [False, True])
+def test_masked_models_keep_their_settings(scaled, tmp_path):
+    """Saves numbers and settings only, no Python objects."""
+    model = forecast.quantile_regression(
+        estimator_factory=lambda level: ensemble.HistGradientBoostingRegressor(
+            loss="quantile", quantile=level, max_iter=3, random_state=0
+        ),
+        strategy="masked",
+        lags=(1, 2),
+        max_samples=50,
+    )
+    if scaled:
+        model = forecast.transform(model, scale="mean_abs")
+    result = _forest({"masked": model})
+    path = tmp_path / "sales.falak"
+    result.save(path, data_only=True)
+    _equal(result, forecast.AutoQuantiles.load(path))
+
+
+def test_other_transforms_save_as_python_objects(tmp_path):
+    """The numbers-only format knows one way to scale masked models."""
+    model = forecast.quantile_regression(strategy="masked", lags=(1, 2))
+    result = _forest({"masked": forecast.transform(model, scale="minmax")})
+    with pytest.raises(ValueError, match="Model 'masked' .*trusted=True"):
+        result.save(tmp_path / "sales.falak", data_only=True)
+
+
 def test_delayed_refresh(tmp_path):
     result = _forest()
     path = tmp_path / "sales.falak"
@@ -183,7 +210,7 @@ def test_training_budget_survives_a_file_without_objects(tmp_path):
 def test_presets():
     for preset, expected in (
         ("forest", {"forest_quantiles", "forest_samples"}),
-        ("boosted", {"direct", "stacked"}),
+        ("boosted", {"direct", "stacked", "masked"}),
     ):
         result = forecast.auto_quantiles(
             _data().drop(columns="available_at"),

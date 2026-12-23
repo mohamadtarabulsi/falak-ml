@@ -50,13 +50,13 @@ print(gap, totals.std(), np.sqrt(cov.sum()), np.sqrt(np.trace(cov)))
 ```
 
 The 10th, 50th and 90th percentiles of 3,000 weekly totals were about
-5,529, 13,051 and 20,365 rentals. For a fixed model, the variance of a sum
+5,530, 13,052 and 20,365 rentals. For a fixed model, the variance of a sum
 equals the sum of **all** entries in its covariance matrix.
 
 | Weekly uncertainty estimate | Standard deviation in rentals |
 | --- | ---: |
-| Empirical standard deviation of simulated totals | 5,753 |
-| Conditional standard deviation from the full covariance | 5,682 |
+| Empirical standard deviation of simulated totals | 5,752 |
+| Conditional standard deviation from the full covariance | 5,681 |
 | Using only daily variances and assuming independence | 3,019 |
 
 Slice the covariance **after** propagating the two unseen days. Their
@@ -92,7 +92,7 @@ print(bands.ds.min(), bands.ds.max())
 | Daily 80% interval | Days inside | Coverage | Mean width in rentals |
 | --- | ---: | ---: | ---: |
 | Gaussian | 135 of 182 | 74.2% | 2,483 |
-| Conformalized | 141 of 182 | 77.5% | 3,164 |
+| Conformalized | 141 of 182 | 77.5% | 3,161 |
 
 The correction covered six more days on this split and still fell short
 of 80%. It adjusts daily bounds only. Evaluate weekly totals separately

@@ -16,7 +16,7 @@ check_forecasts = past_forecasts.check_forecasts
 def _sales(end="2025-08-31", closed=()):
     """Daily sales of two shops that can close on some weekdays."""
     dates = pd.date_range("2025-01-01", end)
-    dates = dates[~dates.dayofweek.isin(closed)]
+    dates = dates[~dates.day_of_week.isin(closed)]
     random = np.random.default_rng(1)
     parts = [
         pd.DataFrame(

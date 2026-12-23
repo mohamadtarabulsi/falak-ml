@@ -37,6 +37,11 @@ most of the weight, collect more overlapping observations or calibrate
 directly on the new stores. A classifier can detect a changed mix of stores
 without detecting a change in how sales respond to floor area.
 
+The function adapts
+[MLForecast's `estimate_density_ratio`](https://github.com/Nixtla/mlforecast/blob/a1609efddf8cf1a83510a50cd5487b66f32271c6/mlforecast/conformal_prediction.py#L646-L738).
+Falak also fits the standardizer inside each split, corrects for the sizes of
+the two panels and returns the estimates of both.
+
 See [Conformal Prediction Under Covariate Shift](https://arxiv.org/abs/1904.06019)
 for the weighting argument. Estimated ratios, trimming and dependence
 between forecast errors affect calibration. Check coverage on later dates.

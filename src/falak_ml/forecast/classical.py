@@ -1,5 +1,7 @@
-# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0 AND MIT
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
 # Adapted from Darts 0.48.1, Prophet.predict_raw (Copyright 2019 Unit8 SA).
+# Changes: report components for each series, check dates and finite values
+# and restore the supplied row order.
 """Fits the original Prophet, BATS and TBATS estimators per series."""
 
 from collections import abc
@@ -12,22 +14,27 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _frequencies
+from falak_ml.forecast import _per_series
+from falak_ml.forecast import _prophet_checks as checks
 from falak_ml.forecast import _prophet_draws
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _sample_panel
+from falak_ml.forecast import _tbats_search
 from falak_ml.forecast._types import ExplainedForecaster, Forecaster
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _zones
 
 
 def _provider(name: str):
     """Import an estimator only when a forecast actually needs it."""
+    extra = name.partition(".")[0]
     try:
         return importlib.import_module(name)
     except ModuleNotFoundError as error:
-        if error.name != name:
+        if error.name not in (name, extra):
             raise
         raise ImportError(
-            f"Install falak-ml[{name}] to use this model."
+            f"Install falak-ml[{extra}] to use this model."
         ) from error
 
 
@@ -192,7 +199,7 @@ def prophet_samples(
 
     Returns:
         A path or quantile forecaster for probabilistic and backtests.
-        One child interpreter per panel isolates Prophet's global RNG.
+        Equal seeds repeat the paths and leave NumPy's global stream as it was.
         Call components(history, future, freq=...) on the forecaster for
         deterministic contributions without simulating paths.
     """
@@ -202,21 +209,6 @@ def prophet_samples(
     return _prophet_pipeline(
         country, seasonalities, regressors, seed, options, sampling
     )
-
-
-def _seasons(seasonalities):
-    """Copies the user's seasons after checking their required fields."""
-    if (
-        not isinstance(seasonalities, abc.Sequence)
-        or isinstance(seasonalities, str)
-        or any(
-            not isinstance(item, abc.Mapping)
-            or not {"name", "period", "fourier_order"}.issubset(item)
-            for item in seasonalities
-        )
-    ):
-        raise ValueError("Expected named seasonalities.")
-    return copy.deepcopy(tuple(seasonalities))
 
 
 def _provider_settings(options, sampling):
@@ -244,27 +236,6 @@ def _known_columns(history, future, freq):
     return panel, columns
 
 
-def _conditions(panel, columns, seasons, terms):
-    """Finds the columns that switch seasons on and checks their values."""
-    conditions = {
-        season["condition_name"]
-        for season in seasons
-        if season.get("condition_name") is not None
-    }
-    if missing := (conditions | terms.keys()).difference(columns):
-        raise ValueError(f"Missing known Prophet columns {sorted(missing)}.")
-    for name in conditions:
-        if not np.isin(panel.known[:, :, columns.index(name)], (0, 1)).all():
-            raise ValueError(f"Expected binary condition column {name!r}.")
-    return conditions
-
-
-def _check_growth(settings, columns):
-    logistic = settings.get("growth") == "logistic"
-    if logistic != ("cap" in columns) or ("floor" in columns and not logistic):
-        raise ValueError("Use cap and optional floor for logistic growth.")
-
-
 def _prophet_pipeline(
     country, seasonalities, regressors, seed, options, sampling
 ):
@@ -274,38 +245,35 @@ def _prophet_pipeline(
         not isinstance(country, str) or not country.strip()
     ):
         raise ValueError("country must be a nonempty holiday country code.")
-    seasons = _seasons(seasonalities)
+    seasons = checks.copied_seasons(seasonalities)
     terms = _terms(regressors, seasons)
     settings = _provider_settings(options, sampling)
+    local_days = country is not None or settings.get("holidays") is not None
 
     def forecast(history, future, *, freq, _report=False):
         """Fit on released observations and predict the full future grid."""
         panel, columns = _known_columns(history, future, freq)
-        conditions = _conditions(panel, columns, seasons, terms)
-        _check_growth(settings, columns)
+        if local_days:
+            _zones.check_local(history)
+        conditions = checks.gates(panel, columns, seasons, terms)
+        checks.check_growth(settings, columns)
         dates = pd.date_range(
             history["ds"].min(),
             periods=panel.known.shape[1],
             freq=_frequencies.rule(freq),
         )
-        predictions = []
-        for target, known in zip(panel.targets, panel.known, strict=True):
+
+        def fit(target, known):
+            """Fit one series on its own calendar and inputs."""
             frame = pd.DataFrame(known.copy(), columns=columns)
             for name in conditions:
                 frame[name] = frame[name].astype(bool)
             frame.insert(0, "ds", dates)
-            predictions.append(
-                _prophet_fit(
-                    frame,
-                    target,
-                    settings,
-                    seasons,
-                    country,
-                    seed,
-                    terms,
-                    _report,
-                )
+            return _prophet_fit(
+                frame, target, settings, seasons, country, seed, terms, _report
             )
+
+        predictions = _per_series.each(panel, fit, panel.targets, panel.known)
         if _report:
             return _component_frame(panel, predictions)
         if sampling is not None:
@@ -318,6 +286,7 @@ def _prophet_pipeline(
         return forecast(history, future, freq=freq, _report=True)
 
     forecast.components = components
+    forecast.local_days = local_days
     return forecast
 
 
@@ -344,7 +313,7 @@ def _periods(periods, family):
     return cycles
 
 
-def _smoothing(family, periods, options):
+def _smoothing(family, periods, options, engine="tbats"):
     """Create one estimator per history to isolate all candidate searches."""
     cycles = _periods(periods, family)
     if "seasonal_periods" in options or "context" in options:
@@ -353,36 +322,57 @@ def _smoothing(family, periods, options):
     settings["n_jobs"] = _validation.positive(
         settings.get("n_jobs", 1), "n_jobs"
     )
+    engine = _tbats_search.choose(engine, cycles, settings)
     settings["seasonal_periods"] = cycles or None
 
     def forecast(history, future, *, freq):
-        """Reject extra features since neither estimator accepts regressors."""
-        panel = features.make_panel(history, future, freq, calendar=False)
-        if panel.known.shape[2]:
-            raise ValueError(f"{family} does not support known regressors.")
+        """Fit the targets only, since neither estimator accepts regressors."""
+        panel = features.target_panel(history, future, freq)
         if panel.targets.shape[1] < 2:
             raise ValueError(f"{family} needs at least two observations.")
-        estimator = getattr(_provider("tbats"), family)
-        predictions = []
-        for target in panel.targets:
-            model = estimator(**settings).fit(target.copy())
-            predictions.append(model.forecast(steps=panel.horizon))
-        return _results(panel, predictions)
+        fast = engine == "statsforecast"
+        provider = _provider("statsforecast.models" if fast else "tbats")
+
+        def fit(target):
+            """Search the model structure of one series."""
+            if fast:
+                return _tbats_search.predict(
+                    provider, target, panel.horizon, settings
+                )
+            model = getattr(provider, family)(**settings).fit(target.copy())
+            return model.forecast(steps=panel.horizon)
+
+        return _results(panel, _per_series.each(panel, fit, panel.targets))
 
     return forecast
 
 
-def tbats(periods: abc.Sequence[float] = (), **options: Any) -> Forecaster:
-    """Build a trigonometric seasonal forecaster from the tbats package.
+def tbats(
+    periods: abc.Sequence[float] = (),
+    *,
+    engine: str = "auto",
+    **options: Any,
+) -> Forecaster:
+    """Build a trigonometric seasonal forecaster.
 
     Args:
         periods: Seasonal cycle lengths in observations, possibly fractional.
-        **options: TBATS constructor options. The default uses one worker.
+        engine: "statsforecast" is over ten times faster and needs whole
+            periods. "tbats" takes fractions such as 365.25 and all options of
+            the tbats package. "auto" picks StatsForecast if it is installed
+            and can fit these settings. Saved models keep the choice.
+        **options: Constructor options of the tbats package. Both engines take
+            use_box_cox, box_cox_bounds, use_trend, use_damped_trend and
+            use_arma_errors. The default uses one worker.
 
     Returns:
         A per-series point forecaster with optional ARMA errors and Box-Cox.
+        It ignores known inputs. Use adjust_covariates to include them.
+
+    Raises:
+        ValueError: The engine is unknown or can't fit these settings.
     """
-    return _smoothing("TBATS", periods, options)
+    return _smoothing("TBATS", periods, options, engine)
 
 
 def bats(periods: abc.Sequence[int] = (), **options: Any) -> Forecaster:
@@ -394,5 +384,6 @@ def bats(periods: abc.Sequence[int] = (), **options: Any) -> Forecaster:
 
     Returns:
         A per-series point forecaster with optional ARMA errors and Box-Cox.
+        It ignores known inputs. Use adjust_covariates to include them.
     """
     return _smoothing("BATS", periods, options)

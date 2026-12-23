@@ -88,6 +88,9 @@ with tempfile.TemporaryDirectory() as directory:
   `freq` and end exactly one step before the first forecast timestamp
   `as_of`. Pass released history only. If supplied, `available_at` must
   precede `as_of`. Training respects delayed releases at each lag origin.
+  `as_of` defaults to the date after the last row of all series. With
+  `short="skip"`, series with too few rows for the lags or an earlier end are
+  left out, and a warning names them.
 - Pass numeric covariate names in `known`, `static` or `past`. Known
   inputs require `known_at` and future values in `predict(future=...)`.
   Historical inputs require direct or stacked forecasts beyond one step.

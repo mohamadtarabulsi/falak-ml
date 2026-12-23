@@ -89,7 +89,7 @@ def test_a_week_without_a_sale_counts_as_zero(items, share):
     full, listed = _slow(items, share, seed=4)
     plan = _weekly_plan(items)
     result = check_forecasts(plan, listed, combine="sum")
-    week = full["Date"] - pd.to_timedelta(full["Date"].dt.dayofweek, unit="D")
+    week = full["Date"] - pd.to_timedelta(full["Date"].dt.day_of_week, unit="D")
     truth = full.groupby(["SKU", week])["Sold"].sum()
     rows = result.rows
     expected = truth[list(zip(rows["item"], rows["ds"]))].to_numpy()
@@ -135,7 +135,7 @@ def test_a_month_that_is_missing_in_the_file_is_not_zero():
 
 def test_days_on_which_a_shop_is_closed_stay_out_of_the_guess():
     sales = _days()
-    sales = sales[sales["Date"].dt.dayofweek < 6]
+    sales = sales[sales["Date"].dt.day_of_week < 6]
     orders = pd.concat([sales.assign(Sales=1.0), sales.assign(Sales=2.0)])
     plan = sales[sales["Date"] >= "2025-08-01"]
     plan = plan.rename(columns={"Sales": "Forecast"})

@@ -17,7 +17,7 @@ def _calendar():
         {
             "unique_id": "north",
             "ds": dates,
-            "y": 25 + 9 * (dates.dayofweek < 5) + np.arange(90) / 4,
+            "y": 25 + 9 * (dates.day_of_week < 5) + np.arange(90) / 4,
         }
     )
 

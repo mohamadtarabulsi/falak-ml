@@ -91,9 +91,13 @@ with tempfile.TemporaryDirectory() as directory:
   Empty frames are skipped. See the shuffle example below for split data.
 - Each series can start at a different time. Supply contiguous observations
   at `freq` up to one period before `as_of`, the first forecast timestamp.
+  `as_of` defaults to the date after the last row of all series.
   Use `available_at` on all nonempty frames or none. All history must have
   been released strictly before `as_of`. Training also checks whether inputs
   were available at each simulated origin.
+- A series with fewer rows than the lags need, or one that ended before the
+  others, stops the fit. With `short="skip"` the fit goes on without it, and a
+  warning names each series that was left out.
 - Numeric `known` covariates need `known_at` and a future frame at prediction
   time. Pass series constants in `static` and historical features in `past`.
   For multiple steps with `past`, use `strategy="direct"` or `"stacked"`.

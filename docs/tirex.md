@@ -78,10 +78,24 @@ print(predictor.leaderboard())
 
 ## Use the original TiRex
 
-Run `python -m pip install "falak-ml[tirex]"` and review the
-[original weights license](https://huggingface.co/NX-AI/TiRex/blob/43ebaaff068c1390785c387b3e5178df3f4c92ca/LICENSE).
-Use the following only if your use qualifies. This version forecasts
-each series separately and accepts no covariates.
+This version forecasts each series separately and accepts no covariates.
+First check that you may use it. The
+[NXAI Community License](https://huggingface.co/NX-AI/TiRex/blob/43ebaaff068c1390785c387b3e5178df3f4c92ca/LICENSE)
+covers both the weights and the `tirex-ts` package that the extra installs:
+
+- An organization with more than 100 million euros of annual revenue,
+  counting its parent, subsidiaries and affiliates, needs a commercial license
+  from NXAI before it uses TiRex in a commercial product or service.
+- If you offer a product or service that uses TiRex, or pass on the weights or
+  the package, show "Built with technology from NXAI" in a prominent place: a
+  related website, the app, a blog post, the about page or the documentation.
+- If you pass on the weights or the package, also include the license and the
+  notice that it asks for. This covers weights that you trained from TiRex.
+
+TiRex 2 has no such limits. It uses the Apache License 2.0.
+
+If your use qualifies, run `python -m pip install "falak-ml[tirex]"` and set
+`acknowledge_license=True`.
 
 ```python
 from falak_ml.forecast import run, tirex_model

@@ -89,7 +89,10 @@ def read_run(run_dir: pathlib.Path) -> Run:
         ValueError: A file is malformed or the run identifiers disagree.
     """
     if not run_dir.is_dir():
-        raise NotADirectoryError(run_dir)
+        raise NotADirectoryError(
+            f"No run folder at {run_dir}. Pass the folder that holds "
+            "manifest.json and walk_forward_report.json"
+        )
     manifest = _read(run_dir / "manifest.json")
     walk_forward = _read(run_dir / "walk_forward_report.json")
     lockbox = _outcomes(run_dir, manifest)

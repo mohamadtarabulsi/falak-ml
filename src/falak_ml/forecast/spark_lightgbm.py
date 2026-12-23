@@ -15,6 +15,7 @@ from falak_ml.forecast import _pooled_ridge as pooled
 from falak_ml.forecast import _spark_frames as spark_frames
 from falak_ml.forecast import _validation
 from falak_ml.forecast import _worker_lightgbm as lgb
+from falak_ml.forecast import spark_pooled
 from falak_ml.forecast import spark_xgboost
 
 # Reuse the projection, eligibility, numeric examples and portable context.
@@ -85,7 +86,7 @@ def _check_slots(data, workers):
 def fit_spark_lightgbm(
     data: Any,
     *,
-    as_of: Any,
+    as_of: Any = None,
     estimator: Any,
     num_workers: int = 2,
     timeout: int = 300,
@@ -96,6 +97,7 @@ def fit_spark_lightgbm(
     Args:
         data: PySpark DataFrame. Series may span partitions.
         as_of: First forecast timestamp, one step after all histories.
+            Defaults to the date after the last row of all series.
             Releases must strictly precede it.
         estimator: LGBMRegressor with max_depth between 1 and 8. May set
             num_leaves, n_estimators, learning_rate, min_child_samples and
@@ -116,6 +118,7 @@ def fit_spark_lightgbm(
     if "alpha" in options:
         raise ValueError("alpha applies only to ridge")
     recipe = pooled.recipe(as_of=as_of, **options)
+    data, recipe = spark_pooled.settled(data, recipe)
     blocks = spark_xgboost._blocks(data, recipe)
     try:
         _check_slots(data, workers)

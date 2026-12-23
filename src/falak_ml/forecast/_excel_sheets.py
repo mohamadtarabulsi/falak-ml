@@ -6,6 +6,7 @@ import datetime
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _tables
 
 ROWS, COLUMNS = 1_048_576, 16_384
@@ -112,7 +113,7 @@ def _widths(sheet, table: pd.DataFrame) -> None:
         elif pd.api.types.is_numeric_dtype(values):
             longest = 12
         else:
-            longest = max(values.astype(str).str.len(), default=0)
+            longest = max(_messy_text.written(values).str.len(), default=0)
         if not isinstance(name, datetime.datetime):
             longest = max(longest, min(len(str(name)), 16))
         width = min(max(longest + 2, _WIDTHS[0]), _WIDTHS[1])

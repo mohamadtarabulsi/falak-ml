@@ -107,6 +107,7 @@ def prepare(
     options: abc.Mapping[str, Any],
 ) -> GroupsCase:
     """Describes the later items the way it was done in fit."""
+    _registry.expect(model, TASK, "GroupFinder")
     # The model is fitted, and only it knows how to read its columns.
     # pylint: disable-next=protected-access
     fitted, items = model._state, model._read(data)

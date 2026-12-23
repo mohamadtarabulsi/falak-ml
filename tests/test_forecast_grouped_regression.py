@@ -10,7 +10,7 @@ from falak_ml.forecast import grouped_regression as grouped
 from falak_ml.forecast import lag_transforms as lt
 from falak_ml.forecast import scores
 
-_DATE = pd.date_range("2025-01-01", periods=12)
+_DATE = pd.date_range("2025-01-01", periods=12, unit="ns")
 _LOCAL = grouped.LagGroup({1: [lt.Lag(1)]})
 _PROMO = grouped.LagGroup(
     {1: [lt.RollingMean(4, min_samples=1)]}, partition_by=["promo"]
@@ -263,7 +263,7 @@ def test_invalid_inputs_and_unseen_categories():
         reg.predict(future=future.iloc[1:])
     with pytest.raises(ValueError, match="blank"):
         reg.predict(future=future.assign(y=1))
-    with pytest.raises(ValueError, match="known_at"):
+    with pytest.raises(ValueError, match="need the inputs .'promo'"):
         reg.predict()
     with pytest.raises(ValueError, match="Unavailable"):
         reg.predict(future=future.assign(promo="new"))

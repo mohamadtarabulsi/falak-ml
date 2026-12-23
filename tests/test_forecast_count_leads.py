@@ -66,7 +66,7 @@ def test_each_lead_uses_its_own_inputs(name, delay, sample_weight):
     """Lead 1 matches a model with the event, later leads one without it."""
     data = _sales()
     # Validation bridges the days whose counts were reported late.
-    late = data["ds"].ge("2025-02-25") * pd.Timedelta(delay, "D")
+    late = (data["ds"] >= "2025-02-25") * delay * pd.Timedelta(1, "D")
     data["available_at"] = (data["ds"] + late).clip(upper=data["ds"].max())
     options = dict(sample_weight=sample_weight)
     actual = _forecasts(data, name, {2: [], 3: []}, **options)

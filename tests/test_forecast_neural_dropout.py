@@ -32,18 +32,18 @@ def test_invalid_rate(rate):
 
 
 @pytest.mark.parametrize(
-    ("name", "family"),
+    ("name", "family", "message"),
     [
-        ("dlinear", None),
-        ("nlinear", None),
-        ("deepar", None),
-        ("tft", "quantile"),
-        ("gru", "gaussian"),
+        ("dlinear", None, "work with 'dlinear'"),
+        ("nlinear", None, "work with 'nlinear'"),
+        ("deepar", None, "work with likelihood='"),
+        ("tft", "quantile", "work with likelihood='quantile'"),
+        ("gru", "gaussian", "work with likelihood='gaussian'"),
     ],
 )
-def test_unsupported_dropout(name, family):
-    """Rejects incompatible linear heads and trained likelihoods early."""
-    with pytest.raises(ValueError, match="dropout"):
+def test_unsupported_dropout(name, family, message):
+    """Says whether the linear model or the likelihood is in the way."""
+    with pytest.raises(ValueError, match=message):
         forecast.neural(name, likelihood=family, dropout=0.25)
 
 

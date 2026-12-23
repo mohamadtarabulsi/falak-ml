@@ -5,7 +5,7 @@ forecast lead. Use `patchtst` to attend to groups of recent observations.
 For hourly demand, a one-day patch over a seven-day history reduces 168
 observations to 13 tokens when the stride is 12 hours.
 
-Install the [neural extra](neural.md). The example trains both networks
+[Install PyTorch](neural.md) first. The example trains both networks
 on the same hourly data, then checks that reloading a fitted network
 reproduces its sampled paths with a fixed seed.
 

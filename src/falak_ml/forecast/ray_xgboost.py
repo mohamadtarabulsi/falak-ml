@@ -257,7 +257,7 @@ def _fit(ray, assignments, progress, timeout):
 def fit_ray_xgboost(
     shards: abc.Iterable[Any],
     *,
-    as_of: Any,
+    as_of: Any = None,
     estimator: Any,
     num_workers: int = 2,
     max_pending: int = 32,
@@ -274,6 +274,7 @@ def fit_ray_xgboost(
             series on a single shard. Each booster needs at least one nonempty
             training shard per worker.
         as_of: First forecast timestamp, one step after all histories.
+            Defaults to the date after the last row of all series.
             Releases must strictly precede it.
         estimator: XGBRegressor template with optional n_estimators,
             max_depth, learning_rate, min_child_weight, subsample and
@@ -303,6 +304,7 @@ def fit_ray_xgboost(
     recipe = pooled.recipe(as_of=as_of, **options)
     ray = ray_exec._cluster()
     shards = ray_partitions._whole(ray, shards, limit, 4 * workers)
+    shards, recipe = ray_partitions.settled(ray, shards, recipe, limit)
     blocks, state, rows, signatures = _collect(
         ray, shards, recipe, limit, timeout, path is not None
     )

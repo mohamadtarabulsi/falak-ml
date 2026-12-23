@@ -456,4 +456,4 @@ def test_dates_in_another_format_lead_to_clean_data():
     with pytest.raises(ValueError, match="'01/01/2025'. forecast.clean_data"):
         forecast.fit_regression(history.assign(ds=words), horizon=3)
     data = forecast.clean_data(history[["unique_id", "y"]].assign(ds=words))
-    assert data.data["ds"].equals(history["ds"])
+    assert (data.data["ds"] == history["ds"]).all()

@@ -65,7 +65,7 @@ before scoring the requested horizon.
 ## How the screen works
 
 The screen adapts
-[Darts 0.48.1](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/utils/statistics.py#L41-L135).
+[Darts 0.48.1](https://github.com/unit8co/darts/blob/dcdde2414f07f13b3bbb095428d9c6cc41492588/darts/utils/statistics.py#L41-L137).
 It computes autocorrelations from centered observations, dividing each
 lagged product sum by the total sum of squares. A period must be a
 strict positive peak relative to both neighboring lags. Falak checks the

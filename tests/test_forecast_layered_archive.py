@@ -104,16 +104,60 @@ def test_replays_reports_and_predicts_without_refit(
     assert saved.read_bytes() == path.read_bytes()
 
 
+def _read(path):
+    return json.loads(path.read_bytes()[len(_MAGIC) + 32 :])
+
+
+def _write(data, out):
+    blob = json.dumps(data, separators=(",", ":")).encode()
+    out.write_bytes(_MAGIC + hashlib.sha256(blob).digest() + blob)
+
+
 def _mutate(path, changes, out):
     """Simulates a malformed but properly checksummed archive."""
-    data = json.loads(path.read_bytes()[len(_MAGIC) + 32 :])
+    data = _read(path)
     for route, value in changes:
         node = data
         for key in route[:-1]:
             node = node[key]
         node[route[-1]] = value
-    blob = json.dumps(data).encode()
-    out.write_bytes(_MAGIC + hashlib.sha256(blob).digest() + blob)
+    _write(data, out)
+
+
+def test_opens_files_without_series_sizes(snapshots, tmp_path):
+    original, future, path = snapshots[forecast.LayeredEnsemble]
+    data = _read(path)
+    for _, group in data["groups"]:
+        # One series has size one, so its older fit is the same regression.
+        assert group.pop("sizes") == [1.0] and group.pop("unit") > 0
+        assert group.pop("series") == ["series"]
+    older = tmp_path / "older"
+    _write(data, older)
+    restored = forecast.LayeredEnsemble.load(older)
+    changed = future.assign(prediction=future.prediction + 1)
+    pd.testing.assert_frame_equal(
+        restored.apply(changed), original.apply(changed)
+    )
+    again = tmp_path / "again"
+    restored.save(again, data_only=True)
+    assert again.read_bytes() == older.read_bytes()
+
+
+def test_restores_the_size_of_every_series(tmp_path):
+    days = pd.date_range("2025-01-01", periods=40)
+    values = np.arange(40.0) % 5
+    data = pd.concat(
+        pd.DataFrame({"unique_id": name, "ds": days, "y": size * values})
+        for name, size in {"a": 1, "b": 900}.items()
+    )
+    models = {"weekly": forecast.seasonal(7), "last": forecast.seasonal(1)}
+    run = forecast.run(data, models, horizon=2, windows=11, level=None)
+    original = forecast.layered_ensemble(run)
+    original.save(tmp_path / "sizes", data_only=True)
+    restored = forecast.LayeredEnsemble.load(tmp_path / "sizes")
+    pd.testing.assert_frame_equal(restored.backtest, original.backtest)
+    moved = run.future.replace({"unique_id": {"a": "b", "b": "new"}})
+    pd.testing.assert_frame_equal(restored.apply(moved), original.apply(moved))
 
 
 @pytest.mark.parametrize(
@@ -136,6 +180,9 @@ def _mutate(path, changes, out):
         (("groups", 1, 1, "variance", 0), -1),
         (("groups", 1, 1, "count"), True),
         (("groups", 1, 1, "count"), 1),
+        (("groups", 1, 1, "sizes", 0), -1),
+        (("groups", 1, 1, "series"), []),
+        (("groups", 1, 1, "unit"), 0),
         (("panel", "names", 0), "layered"),
         (("panel", "rows"), []),
         (("panel", "rows", 0), []),

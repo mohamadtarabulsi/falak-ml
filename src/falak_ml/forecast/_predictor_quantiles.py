@@ -92,6 +92,8 @@ class Quantiles:
         from falak_ml.forecast.auto_quantiles import compete
 
         config = self._config
+        if not isinstance(data, _quantile_series.Source):
+            config, data = config.worded(data)
         _short_series.reject(self, "fit_quantiles", ("missing_inputs",))
         if rank_by not in ("quantile", "point"):
             raise ValueError("Expected rank_by='quantile' or 'point'")
@@ -127,6 +129,8 @@ class Quantiles:
                     recipe, config.sample_weight, config.known_by_horizon
                 )
                 for name, recipe in recipes.items()
+                # Only your own lineup may name a model without weights.
+                if models is not None or name != "masked"
             }
             preset = point_models = None
         if config.objective.metric in _row_loss.SCALED:

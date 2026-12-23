@@ -16,6 +16,7 @@ from falak_ml.forecast import _layered_archive as archive
 from falak_ml.forecast import objects
 from falak_ml.forecast import _layered_points_io as storage
 from falak_ml.forecast import _objective
+from falak_ml.forecast import _sized
 from falak_ml.forecast import _validation
 from falak_ml.forecast import automatic
 from falak_ml.forecast import runner
@@ -32,7 +33,7 @@ _RESERVED = {"auto", "vote", "ensemble", "layered", *_LEARNERS}
 class _Group:
     """Models and votes retained at the start of the test block."""
 
-    ridge: pipeline.Pipeline
+    ridge: _sized.Sized | pipeline.Pipeline
     first: np.ndarray
     second: np.ndarray
 
@@ -321,7 +322,10 @@ def _evaluate(
             )
         else:
             layer = frozen[key]
-            if layer.ridge[0].n_samples_seen_ != len(train):
+            ridge = layer.ridge
+            if isinstance(ridge, _sized.Sized):
+                ridge = ridge.estimator
+            if ridge[0].n_samples_seen_ != len(train):
                 raise ValueError("Inconsistent training sample count")
             features = layer.transform(panel, positions)
             second = layer.second

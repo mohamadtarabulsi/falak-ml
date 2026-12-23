@@ -23,7 +23,7 @@ def shop(place):
             {
                 "Date": days,
                 "Product": name,
-                "Sold": 50 + 10 * (days.dayofweek > 4) + rng.normal(0, 2, 70),
+                "Sold": 50 + 10 * (days.day_of_week > 4) + rng.normal(0, 2, 70),
             }
         )
         for name in (f"{ORDER} </from_file>", "Tea")

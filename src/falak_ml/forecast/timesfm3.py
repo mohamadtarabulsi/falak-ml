@@ -135,11 +135,12 @@ def timesfm3_quantiles(
     checkpoint, revision = _checkpoint_forecast.source(
         checkpoint, revision, _PINNED
     )
-    if isinstance(checkpoint, str) and acknowledge_license is not True:
+    if acknowledge_license is not True:
         raise ValueError(
             "Review the TimesFM noncommercial license at "
             "https://huggingface.co/google/timesfm-3.0-pytorch and set "
-            "acknowledge_license=True only for eligible use."
+            "acknowledge_license=True only for eligible use. The license "
+            "also covers a local copy of the weights."
         )
     if not isinstance(joint, bool):
         raise ValueError("joint must be a boolean.")

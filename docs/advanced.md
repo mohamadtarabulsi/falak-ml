@@ -62,7 +62,7 @@ Nothing is decided for you here. Still open:
   calibration_windows: Past dates that set the ranges
   level: Share of outcomes that a range should hold
   lowest: Smallest value the target can take, or null
-  time_limit: Seconds for comparing models, or null
+  time_limit: Seconds for the whole fit, or null
   trust: Trust report: quick, full or none
 ```
 

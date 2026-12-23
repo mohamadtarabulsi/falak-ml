@@ -64,7 +64,9 @@ is known before fitting.
 
 `Predictor` checks each model on earlier dates, so a new product with a few
 rows stops the whole fit. Set `min_history` to train and compare models on
-the longer series only. Every series still gets a forecast.
+the longer series only. Every series still gets a forecast. The error names
+a `min_history` or a number of windows that works for your data, including
+the rows that `calibration_windows` takes.
 
 ```python
 from falak_ml import forecast
@@ -76,6 +78,14 @@ ridge = predictor.short_series.query("model == 'ridge'")
 assert ridge["method"].tolist() == ["fitted", "fitted", "baseline"]
 print(predictor.short_series)
 ```
+
+A series can also have enough rows for a last value and too few for the
+other models of a preset. If you leave out `windows`, `fit` then takes one or
+two windows where three would rule out models. A warning names the series, the
+number of windows and a `min_history` that allows all three. If you set
+`windows` or `cutoffs` yourself, the warning lists the models left out.
+`candidates` keeps to three windows and lists them too, so that you can pass
+its models to `fit`.
 
 A fitted model forecasts a short series that covers its lags. A
 [network](neural.md) needs `context` rows. Otherwise a

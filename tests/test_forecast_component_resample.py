@@ -171,6 +171,7 @@ def test_reject_invalid_frequency(freq):
         ("D", "pad", {"unexpected": None}, {}),
         ("D", "pad", {"tolerance": pd.Timedelta(2, "min")}, {}),
         ("D", "interpolate", {"kind": "future"}, {}),
+        ("D", "interpolate", {"kind": "cubic"}, {}),
         ("MS", "interpolate", None, {}),
         ("2D", "count", {"func": np.sum}, {}),
         ("2D", "last", {"func": np.sum}, {}),

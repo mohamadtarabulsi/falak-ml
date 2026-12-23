@@ -50,6 +50,17 @@ ranges = forecast.Predictor(horizon=7).fit_quantiles(
 print(ranges.future)
 ```
 
+`high_quality` itself learns from your data alone and downloads nothing. Add
+`pretrained=True` to let Chronos-3 small take part. That is another way to write
+`preset="pretrained_ensemble"`, so both give the same forecasts:
+
+```python
+plan = forecast.Predictor(horizon=7)
+option = plan.candidates(history, preset="high_quality", pretrained=True)
+assert "chronos" in option
+assert set(option) == set(plan.candidates(history, preset="pretrained_ensemble"))
+```
+
 Known inputs reach the model when you declare them with `known`. The provider
 trained on public datasets, so score it on data of your own.
 
@@ -62,6 +73,10 @@ more expensive local models and a second direct model. Use
 `best_quality` to adjust validation depth and retraining frequency to the
 released history. The names describe the search settings. Check the
 scores on later data to decide which forecast to deploy.
+
+Boosted trees learn from the kind of error that you rank by: with
+`metric="mae"`, `"mase"` or `"wape"` they predict the median instead of the
+mean, so a few very large values pull them less.
 
 ```python
 import pandas as pd
@@ -84,7 +99,7 @@ print(plan.leaderboard())
 | Baselines | Last value and seasonal repeat | Same |
 | ETS | Additive trend | Automatic model selection |
 | Theta | Standard | Dynamic optimized |
-| Pooled regression | Ridge, extra trees and histogram boosting | Same |
+| Pooled regression | Ridge, extra trees and histogram boosting | Same, and both kinds of trees with a calendar for weekly data without known inputs |
 | Separate regressions per lead | Ridge | Ridge and histogram boosting |
 
 A direct model fits one estimator per forecast lead. Falak includes these
@@ -105,7 +120,9 @@ max_history=10_000)` as your own candidate.
 ## Validation schedule
 
 `best_quality` uses [automatic windows](predictor-validation.md) by default.
-The other presets use three. You can override either choice with
+The other presets use three, or fewer if a
+[short series](short-items.md#compare-models-when-some-series-are-short)
+would rule out some of their models. You can override either choice with
 `windows=`, explicit cutoffs or a tuning suffix. For `best_quality`,
 `validation_refit="auto"` is also the default. Five validation dates yield
 an interval of two, so the pooled models train at dates one, three and
@@ -113,12 +130,23 @@ five. All dates use the observations released by then. Each date counts
 once across series. A staggered predictor applies the same rules within
 each group.
 
+## Set a time limit
+
+`fit(history, preset="high_quality", time_limit=120)` starts no further model
+after two minutes of validation. A model that is already running can finish,
+and calibration and the final fits come on top. With a limit, a preset tries
+the models that learn from all series at once and the simple ones first, and
+those that search over many settings in every series last. Your own `models`
+keep your order. A warning names the models that were not tried, and
+`search_report` holds the count. The order of the leaderboard and the result of
+a search that finishes in time stay the same as without a limit.
+
 ## Customize the comparison
 
 The [AutoGluon quality presets](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/configs/predictor_presets.py)
 inspired these choices. Falak uses its own model recipes and validation
 windows. None of the three quality presets downloads weights or requires
-a neural backend. To include a neural model or an explicit checkpoint,
+a neural backend, unless you pass `pretrained=True`. To include a neural model or an explicit checkpoint,
 edit the mapping from `candidates` and pass it as `models` to `fit`.
 With a custom mapping, specify `windows="auto"` and
 `validation_refit="auto"` explicitly to retain the automatic schedule.

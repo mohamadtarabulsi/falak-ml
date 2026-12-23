@@ -158,7 +158,7 @@ class Category:
     def fit(cls, name: str, inputs: pd.DataFrame) -> "Category":
         """Keeps the common levels. A gap counts as a level of its own."""
         values = inputs[name].astype("string").fillna(_MISSING)
-        shares = values.value_counts(normalize=True)
+        shares = _columns.common(values) / len(values)
         levels = pd.Index(shares.index[shares >= _RARE][:_MOST_LEVELS])
         plain = cls(name, levels)
         return cls(name, levels, _size(plain.read(inputs)))

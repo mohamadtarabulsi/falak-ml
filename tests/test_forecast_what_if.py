@@ -224,7 +224,7 @@ def test_warns_when_two_inputs_always_moved_together(panel):
 
 def test_warns_when_an_input_follows_the_calendar(panel):
     history, future = panel
-    sunday = history["ds"].dt.dayofweek == 6
+    sunday = history["ds"].dt.day_of_week == 6
     fitted = forecast.Predictor(AHEAD, known=["promo"]).fit(
         history.assign(promo=sunday.astype(float)).drop(columns="price"),
         {"ridge": _ridge()},

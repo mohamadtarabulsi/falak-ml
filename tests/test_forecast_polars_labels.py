@@ -87,9 +87,7 @@ def test_wrong_columns_are_named():
         _blend(data, categorical=("promo", "promo"))
     with pytest.raises(ValueError, match="max_categories=1 with 2 labels"):
         _blend(data, max_categories=1)
-    with pytest.raises(ValueError, match="Missing known_at. Add the date"):
-        _blend(data.drop("known_at"))
-    with pytest.raises(TypeError, match="polars.from_pandas"):
+    with pytest.raises(TypeError, match="Polars or pandas table"):
         _blend(data.to_dict(as_series=False))
 
 

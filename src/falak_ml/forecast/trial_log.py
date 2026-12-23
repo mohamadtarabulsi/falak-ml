@@ -127,8 +127,9 @@ class TrialLog:
                 dates, values = row["returns"]
                 key = row.get("positions", index)
                 name = row["model"]
+                dates = pd.to_datetime(dates).as_unit("ns")
                 columns[key] = pd.Series(
-                    values, index=pd.to_datetime(dates), name=f"{name} #{index}"
+                    values, index=dates, name=f"{name} #{index}"
                 )
         if not columns:
             raise ValueError("No returns recorded. Call score_after_costs")

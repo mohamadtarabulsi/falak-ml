@@ -198,7 +198,7 @@ def test_the_newest_released_targets_match_a_plain_search():
     known = days - rng.integers(0, 5, 60)
     y = rng.normal(size=60)
     # pylint: disable-next=protected-access
-    newest = _leak_formulas._Series(y, released, 7)._newest(known)
+    newest = _leak_formulas.Series(y, released, 7)._newest(known, 3)
     padded = np.append([np.nan] * 3, y)
     for row, time in enumerate(known):
         last = max(np.flatnonzero(released <= time), default=-1)
@@ -229,6 +229,31 @@ def test_leaks_in_smooth_series_are_found(kind, early, name):
     frame = _smooth(kind, early, _MIXES[name][1])
     found = forecast.Predictor(7, known=["note"]).check_inputs(frame)
     assert found[["match", "series"]].values.tolist() == [["combines", 6]]
+
+
+def _wave(rows: int, period: float, change) -> pd.DataFrame:
+    """Simulates a slow wave with a note that is known a week early."""
+    day = np.arange(rows + 30)
+    noise = np.random.default_rng(rows).normal(0, 1e-4, len(day))
+    y = 100 + 30 * np.sin(2 * np.pi * day / period) + 0.1 * day
+    dates = pd.date_range("2025-01-01", periods=len(day))
+    wave = pd.DataFrame({"ds": dates, "y": y * (1 + noise)})
+    wave["known_at"] = dates - pd.Timedelta(7, "D")
+    return wave.assign(note=change(wave["y"])).iloc[-rows:].dropna()
+
+
+@pytest.mark.parametrize("rows", (36, 40, 43, 60, 90))
+@pytest.mark.parametrize("period", (20, 45, 90))
+def test_an_old_value_of_a_slow_wave_is_fair(rows, period):
+    """The values of last week give nearly all later ones of a wave."""
+    predictor = forecast.Predictor(7, known=["note"])
+    for age in (7, 9):
+        fair = _wave(rows, period, lambda y, age=age: y.shift(age))
+        found = predictor.check_inputs(fair)
+        assert not found["match"].isin(["repeats", "combines"]).any()
+    # The value of the same day still says more than all of last week.
+    leak = _wave(rows, period, lambda y: 2 * y)
+    assert predictor.check_inputs(leak)["match"].tolist() == ["repeats"]
 
 
 def test_an_average_that_ends_a_day_too_late_is_found():
@@ -397,7 +422,7 @@ def test_an_input_that_came_out_last_has_nothing_to_hide():
 
 @pytest.mark.parametrize(
     ("freq", "rows"),
-    (("W-SUN", 24), ("QS", 30), ("D", 36), ("MS", 46), ("h", 70)),
+    (("W-SUN", 30), ("QS", 30), ("D", 36), ("MS", 46), ("h", 70)),
 )
 def test_the_rows_that_the_guide_asks_for(freq, rows):
     rng = np.random.default_rng(8)

@@ -9,7 +9,7 @@ from falak_ml import forecast
 models = {
     "last week": forecast.model("seasonal", period=7),
     "direct ridge": forecast.model("ridge", strategy="direct"),
-    "smoothing": forecast.model("holt_winters", period=7),
+    "smoothing": forecast.model("ets", code="AAA", period=7),
     "trees": forecast.model(
         "forest",
         lags=[1, 7, 14, 21],
@@ -44,6 +44,25 @@ including [custom regressors](regression.md), are listed in the
 Each historical origin gets a fresh fit. Choose multiple candidates
 on the command line by repeating `--model`.
 
+If you know a model from Darts, StatsForecast, MLForecast or AutoGluon, type
+its name there. The error shows the Falak call that comes closest.
+
+```python
+try:
+    forecast.model("ExponentialSmoothing")
+except ValueError as error:
+    print(error)
+```
+
+```text
+Unknown model 'ExponentialSmoothing'. Try forecast.model("ets", code="AAA", period=12). forecast.model_names() lists all names.
+```
+
+Put your own cycle in `period`: 12 for months in a year, 7 for days in a week.
+Other libraries call it `season_length`, `seasonal_periods` or `K`, and take
+`p`, `d` and `q` one by one where Falak takes `order=(p, d, q)`. The error for
+such an option says what to pass instead.
+
 | Names | Method |
 | --- | --- |
 | `seasonal` | Repeat the last `period` observations per series. The default is 7. |
@@ -54,7 +73,7 @@ on the command line by repeating `--model`.
 | `varima` | [Joint autoregression for aligned series](vector.md) |
 | `sarimax`, `state_space_arima` | [State-space models fitted separately for each series](state-space.md) |
 | `varmax`, `state_space_varima` | [Joint dynamics with correlated errors](state-space.md) |
-| `kalman` | [Linear Gaussian dynamics](kalman.md) |
+| `kalman` | [A changing level and slope](kalman.md), or a linear system that you describe. [`forecast.n4sid`](n4sid.md) learns such a system from the data. |
 | `prophet`, `bats`, `tbats` | [Original estimators and optional dependencies](classical.md) |
 | `decomposable` | [Trend changes, calendar effects and regressors](decomposable.md) |
 | `harmonic` | [Multiple seasonal patterns with exponential smoothing](harmonic.md) |
@@ -64,9 +83,9 @@ on the command line by repeating `--model`.
 | `ets`, `auto_ets`, `auto_ces` | [Estimated and automatically selected smoothing models](statistical.md#automatic-smoothing) |
 | `croston`, `croston_sba`, `croston_optimized`, `tsb`, `adida`, `imapa` | [Intermittent demand](statistical.md) |
 | `mean`, `moving_average`, `drift`, `linear_trend`, `seasonal_mean`, `seasonal_trend`, `fft` | [Local levels, trends and cycles](statistical.md) |
-| `auto_theta`, `four_theta` | [Automatic Theta](theta.md) and [FourTheta](four-theta.md) |
+| `auto_theta`, `four_theta`, `theta` | [Automatic Theta](theta.md) and [FourTheta](four-theta.md) |
 | `mfles`, `auto_mfles` | [Multiple seasonalities and model selection](mfles.md) |
-| `ewma`, `holt`, `damped_holt`, `holt_winters`, `theta` | [Exponential smoothing and Theta](statistical.md) |
+| `ewma`, `holt`, `damped_holt`, `holt_winters` | Smoothing with the same rates for every series. [`ets` fits them](statistical.md#fit-the-smoothing-rates-to-your-data). |
 | `poisson`, `hurdle`, `negative_binomial` | [Pooled count forecasts](count-regression.md) for nonnegative integer targets |
 | `demand` | Select levels or weekday patterns for nonnegative daily data |
 | `direction` | [Classify moves](direction-model.md) as up, flat or down at each lead |
@@ -110,5 +129,7 @@ checkpoint when you need to reproduce an earlier forecast.
 | `t0` | [T0](t0.md) |
 | `toto1`, `toto` | [Toto](toto1.md) and [Toto 2](toto.md) |
 
-See [migration](migration.md) for running your existing model beside a
-Falak forecast on the same validation periods.
+Coming from another library? Look up your model names in the pages for
+[Darts](from-darts.md), [MLForecast](from-mlforecast.md) and
+[AutoGluon](from-autogluon.md). See [migration](migration.md) for running your
+existing model beside a Falak forecast on the same validation periods.

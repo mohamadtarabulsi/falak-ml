@@ -5,8 +5,12 @@ import re
 
 import pandas as pd
 
-# A number and one word behind it, such as 118.3 m2 or 45min.
-WITH_UNIT = r"^([+-]?\d[\d.,'’]*)\s*([^\W\d_][^\s_]*)$"
+# A number and one word behind it, such as 118.3 m2, 1 250 kg or 72 °C. Neither
+# 10x20 nor 10h30 is one.
+WITH_UNIT = (
+    r"^([+−-]?(?:\d{1,3}(?:\s\d{3})+(?:[.,]\d+)?|\d[\d.,'’]*))\s*"
+    r"((?![xX×h]\d)[^\W\d_][^\s_]*|[°℃℉][^\s_]*)$"
+)
 
 
 def unit(given: pd.Series) -> str:
@@ -21,6 +25,13 @@ def without(values: pd.Series, word: str) -> pd.Series:
         return values
     text = values.astype("string").str.strip()
     return text.str.replace(rf"\s*{re.escape(word)}$", "", regex=True)
+
+
+def plain(values: pd.Series) -> pd.Series:
+    """Removes the most common unit of a column, if it has one."""
+    if pd.api.types.is_numeric_dtype(values):
+        return values
+    return without(values, unit(values.dropna().astype(str)))
 
 
 def signed(values: pd.Series) -> bool:

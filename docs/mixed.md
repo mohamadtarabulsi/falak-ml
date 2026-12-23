@@ -13,7 +13,7 @@ from falak_ml import forecast
 days = pd.date_range("2023-01-01", "2024-03-31")
 sales = pd.DataFrame({
     "ds": days,
-    "y": 12 + days.dayofweek + 3 * (days.day == 1),
+    "y": 12 + days.day_of_week + 3 * (days.day == 1),
 })
 monthly = forecast.aggregate_periods(sales, freq="D", target_freq="MS")
 result = forecast.mixed_run(

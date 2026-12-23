@@ -3,6 +3,7 @@
 
 import numpy as np
 import pytest
+from sklearn.linear_model import Ridge
 
 from falak_ml import forecast
 from falak_ml.forecast import polars_alignment
@@ -25,7 +26,7 @@ def _panel():
     ).cast({"ds": pl.Int64})
 
 
-def test_order_and_feature_slots_match_full_sort():
+def test_order_matches_full_sort():
     """Cover interleaving, contiguous runs, ties, and unsorted dates."""
     data = _panel()
     sorted_data = data.sort("unique_id", "ds")
@@ -39,19 +40,45 @@ def test_order_and_feature_slots_match_full_sort():
     ]:
         actual = polars_alignment.ordered(frame)
         testing.assert_frame_equal(actual, sorted_data)
-        history = frame.with_columns(step=pl.col("ds"))
-        instant = pl.lit(20, pl.Int64)
-        slot = (
-            history.select("unique_id")
-            .unique()
-            .with_columns(ds=instant, step=instant)
-        )
-        expected = pl.concat([history, slot], how="diagonal").sort(
-            "unique_id", "step"
-        )
-        testing.assert_frame_equal(
-            polars_alignment.with_slot(history, 20, instant), expected
-        )
+
+
+def test_feature_slots_follow_each_numbered_series():
+    """One empty row ends each series, whose number stands for its ID."""
+    frame = _panel().sort("unique_id", "ds").rename({"ds": "step"})
+    ids = frame["unique_id"].unique().sort()
+    slots = pl.DataFrame({"unique_id": ids}).with_columns(
+        step=pl.lit(20, pl.Int64), y=pl.lit(None, pl.Int64)
+    )
+    expected = pl.concat([frame, slots]).sort("unique_id", "step")
+    actual = polars_alignment.with_slot(frame, 20)
+    assert actual["unique_id"].dtype == pl.UInt32
+    named = actual.with_columns(ids.gather(actual["unique_id"]))
+    testing.assert_frame_equal(named, expected, check_column_order=False)
+    testing.assert_series_equal(polars_alignment.series_names(frame), ids)
+
+
+def test_text_ids_return_by_series_number():
+    """A series that starts later must not lend its ID to another one."""
+    rows = pl.DataFrame({"unique_id": [0, 1, 1], "step": [5, 4, 5]})
+    rows = rows.cast({"unique_id": pl.UInt32}).with_columns(lag1=2.0)
+    ids = pl.Series("unique_id", ["late", "long"])
+    table = polars_alignment.FeatureTable(rows, ids)
+    assert table.at(4).rows() == [("long", 2.0)]
+    assert table.at(5)["unique_id"].to_list() == ["late", "long"]
+
+
+def _training(rows, frame, selected, origin, lead, max_history, required=()):
+    """Join numbered features to targets, as a fit does for each lead."""
+    ids = polars_alignment.series_names(frame)
+    numbers = ids.search_sorted(rows["unique_id"]).cast(pl.UInt32)
+    table = rows.with_columns(numbers.alias("unique_id"))
+    features = polars_alignment.FeatureTable(table, ids)
+    pairs = polars_alignment.pairs(
+        features, frame, origin, max_history, required
+    )
+    return polars_alignment.training(
+        table.clone(), frame, selected, pairs.lead(lead)
+    )
 
 
 @pytest.mark.parametrize("lead", [1, 2, 6])
@@ -65,7 +92,7 @@ def test_training_matches_keyed_join(lead, max_history):
     )
     origin = 18
     start = 0 if max_history is None else origin - max_history
-    features = frame.select("unique_id", "ds", "step")
+    features = frame.select("unique_id", "step", feature="ds")
     expected = (
         features.filter(pl.col("step") >= start)
         .join(
@@ -76,16 +103,11 @@ def test_training_matches_keyed_join(lead, max_history):
         .filter(pl.col("release") <= origin)
         .sort("unique_id", "step")
     )
-    actual = polars_alignment.training(
-        features, frame, ["y", "release"], origin, lead, max_history
-    )
-    testing.assert_frame_equal(actual, expected)
-    for column in ("unique_id", "step"):
-        invalid = features.with_columns(pl.col(column).reverse())
-        with pytest.raises(ValueError, match="misaligned"):
-            polars_alignment.training(
-                invalid, frame, ["y", "release"], origin, lead, max_history
-            )
+    args = (frame, ["y", "release"], origin, lead, max_history)
+    testing.assert_frame_equal(_training(features, *args), expected)
+    invalid = features.with_columns(pl.col("step").reverse())
+    with pytest.raises(ValueError, match="misaligned"):
+        _training(invalid, *args)
 
 
 @pytest.mark.parametrize("lead", [1, 3])
@@ -104,9 +126,9 @@ def test_training_leaves_out_rows_with_missing_features(lead):
         other=pl.when(pl.col("y") % 5 > 0).then(value),
     )
     args = (features, frame, ["y", "release"], 18, lead, None)
-    actual = polars_alignment.training(*args, ("used", "later"))
-    expected = polars_alignment.training(*args).drop_nulls("used")
-    assert actual.height < polars_alignment.training(*args).height
+    actual = _training(*args, ("used", "later"))
+    expected = _training(*args).drop_nulls("used")
+    assert actual.height < _training(*args).height
     assert actual["other"].null_count()
     testing.assert_frame_equal(actual, expected)
 
@@ -184,8 +206,8 @@ def test_reusable_design_checks_both_feature_and_label_releases(strategy):
 
 @pytest.mark.parametrize("strategy", ["direct", "stacked", "recursive"])
 @pytest.mark.parametrize("scale", [False, True])
-def test_short_histories_are_named(strategy, scale):
-    """Say which series and feature a forecast lacks, and from which date."""
+def test_late_series_skip_the_windows_before_their_start(strategy, scale):
+    """The other windows and the final forecast still cover them."""
     ages = {"a": 0, "b": 30, "c": 50}
     data = pl.concat(
         pl.DataFrame(
@@ -200,14 +222,90 @@ def test_short_histories_are_named(strategy, scale):
     options = {"freq": 1, "strategy": strategy, "scale": scale}
     options |= {"horizon": 2, "lags": (1, 7), "step": 4}
     for windows, message in {
-        2: "c has no lag7 for the forecast from 54",
-        4: "c has no observations for the forecast from 46",
-        7: "c has no observations for the forecast from 34, and 1 more",
-        9: "b has no observations for the forecast from 26, and 1 more",
+        2: r"c \(1 of 2 windows\)",
+        4: r"c \(3 of 4 windows\)",
+        7: r"b \(1 of 7 windows\), c \(6 of 7 windows\)",
     }.items():
-        with pytest.raises(ValueError, match=f"history for.*{message}"):
-            forecast.polars_run(data, windows=windows, **options)
+        with pytest.warns(UserWarning, match=message):
+            run = forecast.polars_run(data, windows=windows, **options)
+        seen = run.backtest.group_by("unique_id").agg(pl.col("ds").n_unique())
+        assert dict(seen.rows())["c"] == 2
+        assert dict(seen.rows())["a"] == 2 * windows
+        assert run.future.height == 6
     assert forecast.polars_run(data, windows=1, **options).future.height == 6
+
+
+def _shops(newest):
+    """Two old shops and one with only a few days of sales."""
+    ages = {"a": 0, "b": 0, "new": 60 - newest}
+    return pl.concat(
+        pl.DataFrame(
+            {
+                "unique_id": name,
+                "ds": range(start, 60),
+                "y": [float(day * day % 7) for day in range(start, 60)],
+            }
+        )
+        for name, start in ages.items()
+    )
+
+
+def test_a_series_too_short_for_any_forecast_is_named():
+    """fit_polars stops, or goes on without the series if asked to."""
+    options = {"freq": 1, "horizon": 2, "lags": (1, 7)}
+    with pytest.raises(ValueError, match="new has no lag7.*short=.skip"):
+        forecast.fit_polars(_shops(3), **options)
+    with pytest.warns(UserWarning, match="No forecast for.*: new"):
+        fitted = forecast.fit_polars(_shops(3), short="skip", **options)
+    alone = _shops(3).filter(pl.col("unique_id") != "new")
+    expected = forecast.fit_polars(alone, **options).predict()
+    assert fitted.predict().equals(expected)
+    with pytest.raises(ValueError, match="short must be"):
+        forecast.fit_polars(alone, short="drop", **options)
+
+
+@pytest.mark.parametrize("extra", [{}, {"differences": 7}, {"scale": True}])
+@pytest.mark.parametrize("refit", [True, False])
+def test_a_comparison_goes_on_without_a_short_series(extra, refit):
+    """Other series keep the forecasts that they have alone."""
+    options = {"freq": 1, "horizon": 2, "lags": (1, 7), "windows": 4, **extra}
+    alone = _shops(3).filter(pl.col("unique_id") != "new")
+    expected = forecast.polars_cv(alone, refit=refit, **options)
+    with pytest.warns(UserWarning, match=r"new \(4 of 4 windows\)"):
+        actual = forecast.polars_cv(_shops(3), refit=refit, **options)
+    assert actual.equals(expected)
+
+
+def test_a_frozen_scale_covers_the_series_of_its_fit():
+    """A series without a learned scale waits for the next fit."""
+    options = {"freq": 1, "horizon": 2, "lags": (1, 7), "windows": 4}
+    options |= {"scale": True, "freeze_scale": True, "refit": False}
+    with pytest.warns(UserWarning, match=r"new \(4 of 4 windows\)"):
+        rows = forecast.polars_cv(_shops(13), **options)
+    assert rows["unique_id"].unique().sort().to_list() == ["a", "b"]
+
+
+def test_candidates_are_scored_on_the_rows_they_share():
+    """Longer lags leave a late series out of more windows for everyone."""
+    models = {"short": Ridge(), "long": Ridge()}
+    lags = {"short": {"lags": (1,)}, "long": {"lags": (1, 14)}}
+    with pytest.warns(UserWarning, match="Series that start late"):
+        result = forecast.tune_polars(
+            _shops(17),
+            models,
+            configurations=lags,
+            freq=1,
+            horizon=2,
+            windows=5,
+        )
+    assert result.leaderboard["n"].to_list() == [22, 22]
+    keys = ["origin", "unique_id", "ds"]
+    short, long = (
+        result.backtest.filter(pl.col("model") == name).select(keys)
+        for name in models
+    )
+    assert short.equals(long)
+    assert result.fitted.predict()["unique_id"].n_unique() == 3
 
 
 def test_late_values_are_named():

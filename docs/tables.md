@@ -49,7 +49,7 @@ print(predictor.importance(customers).round(3).to_string(index=False))
 ['yes', 'no']
   no  yes
 0.01 0.99
-0.94 0.06
+0.95 0.05
  input  importance  lowest  highest
  calls       0.217   0.189    0.249
 months       0.196   0.162    0.217
@@ -65,10 +65,11 @@ small as noise.
 1. Each column is read as a number, category, date, text,
    [photo or document](photos-and-documents.md). Columns that are constant,
    count the rows or differ in every row are left out. Amounts such as `$1,250`,
-   `1.250,50 €` or `45 min` become numbers, and dates may start with the month
-   or the day. `predictor.columns()` lists each choice. New rows may write them
-   in another way, such as `37,6` after 37.6. A warning names text that can mean
-   two things, such as `1.019`.
+   `1.250,50 €`, `1 250 kg`, `72 °C` or `45 min` become numbers, and dates may
+   start with the month or the day. `predictor.columns()` lists each choice. New
+   rows may write them in another way, such as `37,6` after 37.6 or `24.03.2025`
+   after real dates. A warning names text that can mean two things, such as
+   `10/12/2025` or `1.019`.
    Answers written as `yes`, `Yes` and `Y` count as one, and the report says so.
 2. A [`LeakageWarning`](input-leaks.md) names any input that nearly gives the
    answer on its own. The report also questions [inputs that may be filled in too
@@ -82,6 +83,10 @@ small as noise.
 4. Models are mixed by their predictions for rows they haven't seen. The mix is
    kept only if it beats the best single model on rows that didn't choose its
    weights. `predictor.leaderboard()` shows every score and weight.
+5. One model of each chosen kind learns from every row and predicts new ones.
+   That is about as good as averaging the models of all five tests, and several
+   times faster. The average stays where a time limit allowed fewer than 100
+   trees, and beside pretrained models, which take nearly all of the time.
 
 If nothing beats always guessing the average, the report says not to use the
 model. It says the same if the gain is so small that it can be chance: smaller
@@ -156,13 +161,24 @@ yourself, with `False` for numbers.
 
 - `TablePredictor("price", metric="mae")` ranks models by average error in the
   units of the target. Numbers use `rmse` or `mae`. Classes use `log_loss`,
-  `accuracy`, `balanced_accuracy` or, for two classes, `roc_auc`.
+  `accuracy`, `balanced_accuracy` or, for two classes, `roc_auc`. Or pass your
+  own function of the answers and the predictions that is lower when they are
+  better, such as `metric=lambda y, p: abs(y - p).max()`. For classes it gets the
+  chances, one column per class.
+- `sample_weight="trust"` names a column that says how much each row counts in
+  training, such as 0.5 for rows you trust half as much. Scores count every row
+  once.
 - `group="customer"` keeps all rows of a customer on one side of each split.
   Without it, a model can recognize the customer and look better than it is.
 - `time="signed_on"` tests each model on later rows than it was trained on, then
   trains the chosen ones on every row. The tests start once every class has
   occurred. `importance` then judges the inputs on the latest rows.
 - `roles={"store_id": "category"}` overrides how a column is read.
+
+Two calls score rows that were not in the training table. `evaluate(later)` gives
+every score of the mix, and `leaderboard(later)` compares the models. Train with
+`fit(data, keep="all")` to have all models in it, not only those in the mix, and
+to predict with one of them: `predict(new, model="forest")`.
 
 For numbers, `predict_range(new, level=0.8)` adds a lower and an upper bound. Its
 width comes from errors on unseen rows and is the same for every row.

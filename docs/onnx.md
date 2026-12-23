@@ -58,7 +58,7 @@ from falak_ml import forecast
 
 model = forecast.load_onnx("store.onnx")
 future = model.future_frame(history)
-future["promo"] = (future["ds"].dt.dayofweek == 0).astype(float)
+future["promo"] = (future["ds"].dt.day_of_week == 0).astype(float)
 future["known_at"] = "2024-02-29"
 points = model.predict(history, future=future)
 levels = model.predict_quantiles(history, future=future)

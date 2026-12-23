@@ -19,6 +19,7 @@ from falak_ml.tables import _budget
 from falak_ml.tables import _columns
 from falak_ml.tables import _folds
 from falak_ml.tables import _reports
+from falak_ml.tables import _serving
 from falak_ml.tables import _training
 
 _LEAST = 3
@@ -51,7 +52,7 @@ class Fitted:
 
     clock: _clocks.Clock
     columns: tuple[_columns.Column, ...]
-    parts: list[_training.Part]
+    parts: list[_serving.Part]
     weights: dict[str, float]
     board: pd.DataFrame
     rows: np.ndarray

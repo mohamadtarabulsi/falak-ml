@@ -14,58 +14,33 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from falak_ml.forecast import lag_plan, polars_grid, polars_state
+from falak_ml.forecast import _window_sums, lag_plan, polars_grid
 from falak_ml.forecast.data import _library
 
 if TYPE_CHECKING:
     import polars as pl
 
-    from falak_ml.forecast import polars_group, polars_lags
+    from falak_ml.forecast import polars_group, polars_lags, polars_state
 
 _KEYS = ["unique_id", "ds"]
 
 
-def _add(total: np.ndarray, error: np.ndarray, value: np.ndarray) -> np.ndarray:
-    """Add one row and keep the rounding error for the next addition."""
-    change = np.subtract(value, error, out=error)
-    result = total + change
-    lost = np.subtract(result, total, out=total)
-    np.subtract(lost, change, out=error)
-    return result
-
-
 class _Running:
-    """Continue one statistic from row to row, as Polars 1.44 does."""
+    """Continue a statistic over all rows, as Polars 1.44 does."""
 
     def __init__(self, spec: lag_plan.Window) -> None:
         self._spec = spec
         self._count = 0
         self._sum = self._squares = self._value = 0.0
-        self._errors = None
 
     def read(self, rows: np.ndarray) -> np.ndarray:
         """Add the rows that are new since the last call."""
-        add = self._slide if self._spec.width else self._extend
         for index in range(self._count, len(rows)):
             self._count = index + 1
-            add(rows, index)
+            self._extend(rows, index)
         if self._spec.statistic == "mean" and self._spec.alpha is None:
-            return self._sum / (self._spec.width or self._count)
+            return self._sum / self._count
         return self._sum if self._spec.statistic == "sum" else self._value
-
-    def _slide(self, rows: np.ndarray, index: int) -> None:
-        """Move a compensated sum of the last rows by one row.
-
-        A sum of the last window alone can differ in the last bit.
-        """
-        if self._errors is None:
-            self._sum, *self._errors = np.zeros((3, rows.shape[1]))
-        added, removed = self._errors
-        if index >= self._spec.width:
-            self._sum = _add(
-                self._sum, removed, -rows[index - self._spec.width]
-            )
-        self._sum = _add(self._sum, added, rows[index])
 
     def _extend(self, rows: np.ndarray, index: int) -> None:
         """Add one row to a statistic over all rows."""
@@ -89,37 +64,11 @@ class _Running:
             self._sum = self._sum + row
 
 
-def _moments(rows: abc.Iterable[np.ndarray]) -> tuple[int, np.ndarray, ...]:
-    """Update the count, mean and squared deviations row by row."""
-    count, mean, squares = 0, 0.0, 0.0
-    for row in rows:
-        count += 1
-        change = row - mean
-        mean = mean + change / count
-        squares = squares + (row - mean) * change
-    return count, mean, squares
-
-
-def _spread(rows: np.ndarray, width: int) -> np.ndarray:
-    """Combine two parts of the last window, as Polars 1.44 does."""
-    first = len(rows) - width
-    middle = -(-first // width) * width
-    count, mean, squares = _moments(rows[middle:])
-    if middle > first:
-        others, other_mean, other_squares = _moments(rows[first:middle][::-1])
-        change = other_mean - mean
-        center = mean + change * (others / (count + others))
-        squares = squares + (
-            other_squares + others * (other_mean - center) * change
-        )
-    return np.sqrt(np.maximum(squares / (width - 1), 0.0))
-
-
 def _fixed(rows: np.ndarray, spec: lag_plan.Window) -> np.ndarray:
     """Aggregate a window that depends on its last rows alone."""
     stat, width = spec.statistic, spec.width
-    if stat == "std":
-        return _spread(rows, width)
+    if stat in ("sum", "mean", "std"):
+        return _window_sums.last(rows, spec)
     if stat in ("min", "max"):
         return getattr(rows[-width:], stat)(axis=0)
     place = float(stat[1:]) * (width - 1)
@@ -148,7 +97,7 @@ def _features(
         last = len(tail) - age
         phase = last % window.period
         rows = tail[phase : last + 1 : window.period]
-        if window.width is None or window.statistic in ("mean", "sum"):
+        if window.width is None:
             state = running.setdefault((name, phase), _Running(window))
             columns[name] = state.read(rows)
         else:
@@ -346,10 +295,8 @@ def feedback(
     if width is not None and step >= width:
         history = history.filter(engine.col("step") > step - width)
     history = history.vstack(predicted.select(history.columns))
-    # The synthetic slot uses only step for window membership.
-    slot = engine.lit(None, dtype=history.schema["ds"])
-    features = plan.features(history, step + 1, slot)
+    history = history.sort("unique_id", "step")
+    features = plan.features(history, step + 1)
     if partial:
-        eligible = features.filter(engine.col("step") == step + 1)
-        return history, eligible.drop("step", "ds").drop_nulls()
-    return history, polars_state.issued(features, step + 1, rows["unique_id"])
+        return history, features.at(step + 1).drop_nulls()
+    return history, features.issued(step + 1, rows["unique_id"])

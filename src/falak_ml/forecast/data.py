@@ -51,7 +51,7 @@ def read_data(
     """Loads a table and maps source column names to forecast fields.
 
     Args:
-        data: File path or cloud URL, pandas DataFrame, Arrow Table or
+        data: File path, web or cloud URL, pandas DataFrame, Arrow Table or
             RecordBatch, or Polars DataFrame or LazyFrame. Files can be CSV,
             TSV, JSON, JSON Lines, Excel, Parquet or Arrow IPC. Columnar
             sources use the optional columnar extra. Lazy frames are collected.

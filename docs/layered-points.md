@@ -32,8 +32,9 @@ Each column compares the same forecast dates and series across all models.
 
 1. **Training.** Earlier windows fit a greedy convex blend and a standardized
    ridge correction to the mean forecast. Ridge learns from the differences
-   between each prediction and the last observed target. The mean and median
-   also enter the next stage as fixed alternatives.
+   between each prediction and the last observed target, with every series
+   [divided by its own size](stack.md). The mean and median also enter the
+   next stage as fixed alternatives.
 2. **Selection.** The next three origins choose greedy votes across the base
    candidates and the four first-stage forecasts. The `selection_mae` column
    measures error on this block. For the final `layered` row this is the
@@ -81,8 +82,8 @@ assert restored.apply(run.future).equals(result.future)
 assert restored.leaderboard.equals(result.leaderboard)
 ```
 
-The archive stores the ridge coefficients, scaling statistics, votes,
-grouping rules and forecast tables needed to reproduce the reports. It
+The archive stores the ridge coefficients, scaling statistics, series sizes,
+votes, grouping rules and forecast tables needed to reproduce the reports. It
 omits target values that were still unavailable at the live origin. Treat
 the file as sensitive because it includes released historical outcomes.
 The versioned JSON payload is limited to 64 MiB. Its checksum detects

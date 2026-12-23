@@ -43,7 +43,7 @@ def _stores() -> pd.DataFrame:
         ],
         names=["Store", "Item", "Day"],
     ).to_frame(index=False)
-    late = keys["Day"].dt.dayofweek >= 5
+    late = keys["Day"].dt.day_of_week >= 5
     lift = np.where(late & (keys["Store"] % 2 == 1), 1.8, 1.0)
     return keys.assign(Sales=50 * lift * rng.normal(1, 0.1, len(keys)))
 

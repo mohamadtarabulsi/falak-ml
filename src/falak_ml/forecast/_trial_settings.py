@@ -182,11 +182,25 @@ def describe(value) -> object:
     return _walk(value, ())
 
 
+def kinds(data: pd.DataFrame) -> tuple[str, ...]:
+    """Names column types so that text has one name in every pandas version."""
+    return tuple(
+        "object" if kind == "str" else str(kind) for kind in data.dtypes
+    )
+
+
 def frame(data) -> str:
     """Hashes the values, labels and types of a pandas object."""
     if isinstance(data, pd.Index):
         data = data.to_frame(index=False)
-    hashes = pd.util.hash_pandas_object(data, index=False).to_numpy()
-    columns = data.dtypes if data.ndim == 2 else pd.Series([data.dtype])
-    names = [[str(name), str(kind)] for name, kind in columns.items()]
+    table = data.to_frame(0) if data.ndim == 1 else data.copy(deep=False)
+    for place, kind in enumerate(table.dtypes):
+        if kind.kind in "mM":
+            # The unit of dates depends on where they came from.
+            table.isetitem(place, table.iloc[:, place].dt.as_unit("ns"))
+    values = table[0] if data.ndim == 1 else table
+    hashes = pd.util.hash_pandas_object(values, index=False).to_numpy()
+    names = [
+        [str(name), kind] for name, kind in zip(table.columns, kinds(table))
+    ]
     return _fingerprint.digest([names, _array(hashes)])

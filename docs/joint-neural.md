@@ -54,7 +54,7 @@ times as much as one at the west shop.
 ```python
 first = dates[-4]
 train = data[data.ds < first].copy()
-train["cost"] = np.where(train.ds.dt.dayofweek >= 5, 2.0, 1.0)
+train["cost"] = np.where(train.ds.dt.day_of_week >= 5, 2.0, 1.0)
 check = data[data.ds >= first].copy()
 check["priority"] = np.where(check.unique_id == "east", 3.0, 1.0)
 weighted = recipe.fit(
@@ -334,7 +334,8 @@ lowers the others, so correlations between parts are negative.
 - Provide one future row per target and lead when using known features.
   Without scheduled features, future dates are generated automatically.
 - Choose `gru`, `lstm`, `rnn`, `mlp`, `tcn`, `dlinear` or `nlinear`.
-  For point training use
+  In the first three, all targets share one [linear map of the
+  past](neural-recurrent.md#configure-the-output). For point training use
   `likelihood=None, loss="mse"`. The default Gaussian head produces one
   lower-triangular factor per lead, with positive diagonals and bounded
   off-diagonals. Its parameter count grows quadratically with the number

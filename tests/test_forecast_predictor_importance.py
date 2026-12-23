@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Checks held-out predictor importance against independent perturbations."""
 
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -162,6 +164,41 @@ def test_ensemble_uses_original_votes_and_objective():
     assert report.equals(
         predictor.feature_importance(held_out.assign(size=-1), repeats=2)
     )
+
+
+def test_inputs_that_no_model_reads_need_no_forecast():
+    """Models of single series only receive the known inputs."""
+    train, test = _panel()
+    calls = []
+
+    def promoted(history, future, *, freq):
+        calls.append((len(history), freq))
+        return future[["unique_id", "ds"]].assign(prediction=future.promo * 8)
+
+    models = {
+        "promoted": promoted,
+        "linear": forecast.regression(strategy="direct", scale=False),
+    }
+    predictor = forecast.Predictor(
+        3,
+        known=["promo"],
+        past=["signal"],
+        static=["size"],
+        categorical=["group"],
+    ).fit(train, models, windows=2, weights={"promoted": 1.0})
+    calls.clear()
+    unread = ["signal", "size", "group"]
+    report = predictor.feature_importance(test, repeats=3).set_index("feature")
+    assert len(calls) == 4  # The original forecast and three shuffled plans.
+    assert (report.loc[unread, ["importance", "stddev"]] == 0).all(axis=None)
+    assert (report["repeats"] == 3).all()
+    assert report.loc["promo", "importance"] > 0
+    # A blend with one model that reads these inputs does depend on them.
+    counts = {"promoted": 1, "linear": 1}
+    # pylint: disable-next=protected-access
+    predictor._fit = dataclasses.replace(predictor._fit, counts=counts)
+    report = predictor.feature_importance(test, repeats=3).set_index("feature")
+    assert (report.loc[unread, "importance"] != 0).all()
 
 
 def test_saved_and_updated_state(tmp_path):

@@ -14,7 +14,7 @@ from falak_ml.forecast.partitioned import partitioned_lag_features
 def _events():
     return pd.DataFrame(
         {
-            "ds": pd.date_range("2025-01-01", periods=7),
+            "ds": pd.date_range("2025-01-01", periods=7, unit="ns"),
             "y": [1, 2, 3, 4, 5, 6, None],
             "state": list("abbaaba"),
             "known_at": "2024-12-01",
@@ -80,7 +80,7 @@ def test_keys_match_exactly_and_inputs_are_immutable():
 
 
 def test_decision_precedes_exact_release_and_excludes_unobserved_labels():
-    data = _events().assign(known_at=pd.Timestamp("2024-12-01"))
+    data = _events().assign(known_at=pd.Timestamp("2024-12-01").as_unit("ns"))
     data.loc[6, "known_at"] = data.loc[5, "ds"]
     # At lead two the decision is at date six, exactly on the key release.
     assert np.isnan(_features(data, lt.Lag(2), lead=2).iloc[-1, 0])

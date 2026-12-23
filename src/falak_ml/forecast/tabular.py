@@ -170,7 +170,7 @@ def auto_tabular(
         step: Periods between validation origins.
         calibration_windows: Later disjoint blocks for interval calibration.
         ensemble_size: Maximum greedy selection steps, one for a single model.
-        time_limit: Soft limit on validation time in seconds.
+        time_limit: Seconds for the whole fit, as in Predictor.fit.
         patience: Stop after this many trials without improvement.
         **predictor_options: Remaining Predictor parameters, including freq,
             known, static, categorical, sample_weight, metric, direction and

@@ -34,7 +34,7 @@ def _steps(
     """Count UTC grid steps even for variable-length months and quarters."""
     rule = _frequencies.rule(freq)
     message = f"Expected dates on the fitted {freq} grid"
-    if isinstance(rule, pd.offsets.Tick):
+    if isinstance(rule, _frequencies.FIXED):
         # Python integers avoid overflow across the nanosecond epoch.
         stride = rule.nanos
         values = []

@@ -10,6 +10,7 @@ from falak_ml.forecast import _predictor_presets
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _update_errors
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _zones
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
 
@@ -50,7 +51,9 @@ def _dates(frame: pd.DataFrame, freq: str, max_gap: int) -> pd.DatetimeIndex:
     # The earliest series covers the whole span, so its row count bounds the
     # calendar before a mistyped date can allocate one.
     most = len(rows) * (max_gap + 1)
-    if isinstance(offset, pd.offsets.Tick) and (end - start) >= most * offset:
+    if isinstance(offset, _frequencies.FIXED) and (
+        (end - start).value >= most * offset.nanos
+    ):
         raise ValueError(
             f"{first} has too few rows from {start} to {end} for "
             f"max_gap={max_gap} at freq={freq}"
@@ -233,7 +236,7 @@ def complete(data: DataSource, config) -> pd.DataFrame:
             missing, 0
         )
     result[FILLED] = missing
-    return result
+    return _zones.noted(result, frame)
 
 
 def append(

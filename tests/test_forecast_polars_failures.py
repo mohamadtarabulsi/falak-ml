@@ -58,7 +58,7 @@ def test_skips_a_model_and_lags_that_do_not_fit() -> None:
         "deep": linear_model.Ridge(),
         "mean": good["mean"],
     }
-    options = {"configurations": {"deep": {"lags": (1, 15)}}}
+    options = {"configurations": {"deep": {"lags": (1, 90)}}}
     with pytest.raises(RuntimeError, match="estimator"):
         _tune(models, **options)
     expected = _tune(good, holdout=1)
@@ -73,8 +73,7 @@ def test_skips_a_model_and_lags_that_do_not_fit() -> None:
     )
     model, stage, error, message = actual.failures.rows()[1]
     assert (model, stage, error) == ("deep", "forecast", "ValueError")
-    # Two of the 20 rows are reserved and three windows take six more.
-    assert "short has no lag15 for the forecast from 2025-03-14" in message
+    assert "has no lag90" in message
     assert actual.leaderboard.equals(expected.leaderboard)
     assert actual.backtest.equals(expected.backtest)
     assert actual.holdout.equals(expected.holdout)

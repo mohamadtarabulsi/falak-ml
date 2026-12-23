@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _calendar_errors
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import _validation
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.panel import _calendar, _normalize, _timestamps
@@ -25,7 +26,7 @@ def _dates(
     end = max(stop, frame["ds"].max())
     offset = _calendar(start, 2, freq).freq
     message = "Expanded calendar exceeds max_cells. Check freq and date bounds"
-    if isinstance(offset, pd.offsets.Tick):
+    if isinstance(offset, _frequencies.FIXED):
         # Even a single mistyped date at a subsecond frequency can otherwise
         # allocate a huge array before we have a chance to check its length.
         periods = (end.value - start.value) // offset.nanos + 1

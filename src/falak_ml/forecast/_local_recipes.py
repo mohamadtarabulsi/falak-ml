@@ -37,6 +37,11 @@ _STATE_FACTORIES = {
     "sarimax": state_space.sarimax,
     "state_space_arima": state_space.state_space_arima,
 }
+_FACTORIES = {
+    **_STATE_FACTORIES,
+    "mfles": mfles,
+    "auto_mfles": _recipe_settings.searched_seasons,
+}
 
 
 def _fields(function):
@@ -94,7 +99,7 @@ def _smoothing(method):
 
 def _arima(candidates, max_iter, validation):
     """Distinguishes a single ARIMA specification from the automatic grid."""
-    if validation:
+    if len(candidates) > 1:
         return "auto_arima", {
             "period": candidates[-1].season[-1] or None,
             "max_iter": max_iter,
@@ -144,10 +149,10 @@ def _npts(fields):
 
 
 def _harmonic(fields):
-    periods, maximum, trends = fields["settings"]
+    periods, limits, trends = fields["settings"]
     return dict(
         periods=periods,
-        max_harmonics=maximum,
+        max_harmonics=limits[0] if len(limits) == 1 else None,
         trend=trends[0] if len(trends) == 1 else "auto",
     )
 
@@ -367,10 +372,8 @@ def _build(name, options):
     if name == "pretrained":
         return catalog.pretrained(options["variant"])
     _convert(name, options)
-    if name in _STATE_FACTORIES:
-        return _STATE_FACTORIES[name](**options)
-    if name == "mfles":
-        return mfles(**options)
+    if name in _FACTORIES:
+        return _FACTORIES[name](**options)
     if name not in ALLOWED:
         raise ValueError("Unknown local model")
     return catalog.model(name, **options)
@@ -387,8 +390,8 @@ def decode(descriptor: dict, *, checkpoints=()) -> abc.Callable:
         raise ValueError("Invalid local forecast descriptor")
     if descriptor["name"] in bindings.NAMES:
         return bindings.resolve(descriptor, checkpoints)
-    descriptor = smoothing.upgrade(descriptor)
     try:
+        descriptor = smoothing.upgrade(descriptor)
         recipe = _build(descriptor["name"], descriptor["parameters"].copy())
         if encode(recipe) != descriptor:
             raise ValueError("Noncanonical local forecast descriptor")

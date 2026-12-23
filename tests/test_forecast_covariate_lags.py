@@ -219,3 +219,60 @@ def test_rejects_invalid_direct_calls():
     history.attrs["forecast_releases"] = tuple([future.ds.iloc[0]] * 9)
     with pytest.raises(ValueError, match="Target must be released"):
         model(history, future, freq="D")
+
+
+@pytest.mark.parametrize("delay", [0, 2])
+def test_target_lags_alone_match_a_plain_loop(delay):
+    """Every lead trains on the same origins, up to the last full block."""
+    rng = np.random.default_rng(21)
+    values = rng.normal(size=(2, 60)).cumsum(axis=1)
+    dates = pd.date_range("2024-05-01", periods=60)
+    data = pd.concat(
+        pd.DataFrame({"unique_id": name, "ds": dates, "y": y})
+        for name, y in zip("ab", values, strict=True)
+    )
+    lags, horizon = np.array([1, 2, 4]), 3 + delay
+    model = covariate_regression(
+        lags=lags.tolist(), estimator=linear_model.LinearRegression()
+    )
+    rows = model.predict(data, horizon=3, output_chunk_shift=delay)
+    origins = np.arange(4, 60 - horizon + 1)
+    design = np.concatenate([y[origins[:, None] - lags] for y in values])
+    query = values[:, 60 - lags]
+    expected = [
+        linear_model.LinearRegression()
+        .fit(design, np.concatenate([y[origins + lead] for y in values]))
+        .predict(query)
+        for lead in range(delay, horizon)
+    ]
+    np.testing.assert_allclose(
+        rows["prediction"], np.transpose(expected).ravel()
+    )
+
+
+def test_target_lags_alone_equal_direct_regression_in_a_run():
+    """In a comparison, each lead keeps its newest rows as regression does."""
+    data = _signals(40)[["ds"]].assign(
+        y=np.random.default_rng(8).normal(size=40).cumsum()
+    )
+    models = {
+        "lags": covariate_regression(lags=[1, 3]),
+        "direct": forecast.regression(
+            strategy="direct",
+            lags=[1, 3],
+            windows=(),
+            ewm=(),
+            calendar=False,
+            scale=False,
+        ),
+    }
+    rows = forecast.backtest(data, models, horizon=3, windows=2)
+    wide = rows.pivot(index="ds", columns="model", values="prediction")
+    np.testing.assert_allclose(wide["lags"], wide["direct"])
+
+
+def test_table_without_lags_is_not_ignored():
+    with pytest.raises(ValueError, match="or leave out covariates"):
+        covariate_regression(_signals(), lags=[1])
+    with pytest.raises(ValueError, match="covariate names in data"):
+        covariate_regression(lags=[1], past_lags={"stock": [-1]})

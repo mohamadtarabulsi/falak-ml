@@ -13,6 +13,8 @@ from falak_ml.forecast._cleaning_work import day
 
 # Time without a value on a weekday that shows a change of habits.
 _PAUSE = pd.Timedelta(28, "D")
+# Time in which such a change still spoils a forecast.
+_LATELY = pd.Timedelta(52 * 7, "D")
 # A shortened series must last so many horizons, one of them for a test, and
 # so many weeks.
 _HORIZONS, _WEEKS = 2, 2
@@ -26,12 +28,12 @@ def _since(data: pd.DataFrame) -> pd.DataFrame:
     """
     rows = data.loc[data["y"].notna(), ["unique_id", "ds"]]
     rows = rows.assign(ds=rows["ds"].dt.normalize(), y=1.0).drop_duplicates()
-    rows["weekday"] = rows["ds"].dt.dayofweek
+    rows["weekday"] = rows["ds"].dt.day_of_week
     span = rows.groupby("unique_id")["ds"]
     first, last = span.transform("min"), span.transform("max")
     weekday = rows.groupby(["unique_id", "weekday"])["ds"]
     before = weekday.shift().fillna(first)
-    recent = rows["ds"] > last - opening.RECENT
+    recent = rows["ds"] > last - _LATELY
     # Sundays before Christmas come back every year, so they are not new.
     rare = weekday.cumcount() < weekday.cumcount(ascending=False) + 1
     new = rows[recent & rare & (rows["ds"] - before > _PAUSE)]
@@ -64,7 +66,8 @@ def _words(new: pd.DataFrame) -> list[str]:
 
 def _later(data: pd.DataFrame, start: pd.Series) -> pd.DataFrame:
     """Keeps the rows from the start of each series on."""
-    begin = data["unique_id"].map(start)
+    # Without any entry, map stops in pandas 3.
+    begin = start.reindex(data["unique_id"]).set_axis(data.index)
     kept = begin.isna() | (data["ds"] >= begin)
     return data[kept].reset_index(drop=True)
 

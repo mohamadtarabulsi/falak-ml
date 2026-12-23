@@ -223,3 +223,8 @@ def decode(settings: dict, horizon_weight) -> RowObjective:
     return RowObjective(
         **dict(settings, metric=metric, horizon_weight=horizon_weight)
     )
+
+
+def completed(config, history: pd.DataFrame):
+    """Measures the scales that older files with integer steps lack."""
+    return config if config.objective.scales else config.scaled(history)

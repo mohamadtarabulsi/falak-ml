@@ -12,7 +12,7 @@ def _panel(issues=6):
     """Provides exact signed residuals at increasing scales across a panel."""
     rows = []
     for i, origin in enumerate(
-        pd.date_range("2023-01-01", periods=issues, freq="2D")
+        pd.date_range("2023-01-01", periods=issues, freq="2D", unit="ns")
     ):
         for j, slope in enumerate([1, -1, 0, 0.5]):
             horizon = 1 + j % 2

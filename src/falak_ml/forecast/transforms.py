@@ -63,6 +63,8 @@ def _location(values: np.ndarray, scale: str | bool) -> tuple[float, float]:
         return middle, (upper - lower) or 1.0
     if scale == "minmax":
         return values.min(), np.ptp(values) or 1.0
+    if scale == "mean_abs":
+        return 0.0, np.abs(values).mean() or 1.0
     if scale:
         return values.mean(), values.std() or 1.0
     return 0.0, 1.0
@@ -303,7 +305,8 @@ def transform(
         log1p: Apply log(1+y) before differencing. Requires y above -1.
         scale: True or "standard" for mean and standard deviation, "robust"
             for median and interquartile range, "minmax" for range scaling,
-            or False to leave the transformed target unscaled.
+            "mean_abs" to divide by the mean absolute value, or False to
+            leave the transformed target unscaled.
 
     Returns:
         A reusable forecaster returning predictions in the original units.

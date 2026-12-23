@@ -15,9 +15,9 @@ environment with `uv sync --locked --group benchmarks --extra forecast`.
 
 | Existing workflow | First Falak step |
 | --- | --- |
-| Darts local or global model | Map each series to `unique_id`, `ds` and `y`. Use [components](components.md) for multiple targets and [sample paths](paths.md) for distributions. |
-| MLForecast fit and predict | Recreate the lag matrix with [lag features](lags.md) and compare [pooled regression](global.md) on the same cutoffs. |
-| AutoGluon TimeSeriesPredictor | Choose the horizon, fit a [Predictor](predictor.md) and save it for use on new observations. |
+| Darts | Look up your model and options in [Move from Darts](from-darts.md). Use [components](components.md) for multiple targets and [sample paths](paths.md) for distributions. |
+| MLForecast | Look up your arguments in [Move from MLForecast](from-mlforecast.md) and compare both on the same dates. |
+| AutoGluon | Look up your models and arguments in [Move from AutoGluon](from-autogluon.md), also for `TabularPredictor`. |
 
 For a minimal baseline, install `falak-ml[forecast]`
 and run the following on the included daily data.

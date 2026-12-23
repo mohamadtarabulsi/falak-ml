@@ -56,6 +56,12 @@ def _outcomes(
     ].reset_index(drop=True)
 
 
+def basis(fit: fitting.Fit) -> pd.DataFrame:
+    """Returns past errors of the blend, from the held-out dates if any."""
+    rows = fit.validation if fit.calibration is None else fit.calibration
+    return rows[rows["model"] == "ensemble"]
+
+
 def check(fit: fitting.Fit, horizon: int) -> None:
     """Checks the calibration grid, release cutoffs, outcomes and votes."""
     table = evidence(fit)

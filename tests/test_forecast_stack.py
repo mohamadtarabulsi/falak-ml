@@ -60,7 +60,7 @@ def _example_panel():
 
 
 def test_point_cold_start_per_lead_and_full_rolling_scores(run):
-    result = forecast.stack(run, min_samples=2)
+    result = forecast.stack(run, min_samples=2, tested=False)
     assert isinstance(result, forecast.Stack)
     assert result.backtest.prediction.tolist() == [2] * 4 + [1, 3] * 2
     assert result.future.prediction.tolist() == [1, 3]
@@ -87,6 +87,7 @@ def test_stack_learns_reference_relative_features_from_separate_runs():
         estimator=estimator,
         min_samples=2,
         candidates=["low", "high"],
+        tested=False,
     )
     # Identical raw predictions. Only the reference distinguishes 1 from 3.
     np.testing.assert_allclose(
@@ -105,7 +106,7 @@ def test_point_correction_can_exceed_candidate_range():
     run = forecast.run(
         _data().assign(y=7.0), _POINTS, horizon=1, windows=8, level=None
     )
-    result = forecast.stack(run)
+    result = forecast.stack(run, tested=False)
     assert result.backtest.prediction.eq(2.0).all()
     assert result.future.prediction.tolist() == [7.0]
 

@@ -38,6 +38,18 @@ _TYPES = {
 _FILES = ("config.json", "model.safetensors", "generation_config.json")
 
 
+def _advice(checkpoint) -> str:
+    """Names the ID to use instead of one that Falak does not know."""
+    name = str(checkpoint).removeprefix("autogluon/")
+    if (known := f"amazon/{name}") in REVISIONS:
+        # AutoGluon keeps copies of these files under its own name.
+        return f"Use {known!r}, the original name of these weights."
+    names = ", ".join(REVISIONS)
+    return (
+        f"Pass a folder as a pathlib.Path, or use one of these names: {names}."
+    )
+
+
 def resolve(checkpoint: str | pathlib.Path, revision: str | None) -> str | None:
     """Resolves an official model ID at a fixed revision or an explicit path."""
     if isinstance(checkpoint, pathlib.Path):
@@ -46,7 +58,7 @@ def resolve(checkpoint: str | pathlib.Path, revision: str | None) -> str | None:
         return None
     if not isinstance(checkpoint, str) or checkpoint not in REVISIONS:
         raise ValueError(
-            "Expected an official Chronos model ID or a local pathlib.Path."
+            f"Unknown Chronos model {checkpoint!r}. {_advice(checkpoint)}"
         )
     if revision is None:
         return REVISIONS[checkpoint]

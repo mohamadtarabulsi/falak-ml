@@ -146,7 +146,8 @@ def _apart(known: pd.DataFrame, other: pd.DataFrame, used) -> list[str]:
     rows = known.dropna(subset=["ds", "actual"])
     if rows.duplicated([*keys, "actual"], keep=False).mean() < _ALIKE:
         return []
-    labels = other.loc[rows.index].select_dtypes(["object", "category"])
+    texts = [name for name, kind in other.dtypes.items() if kind.kind == "O"]
+    labels = other.loc[rows.index, texts]
     return [
         name
         for name in labels.columns.difference(used, sort=False)

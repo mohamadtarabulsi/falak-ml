@@ -153,6 +153,10 @@ With several GPUs, `hub_model(..., devices="all")`
 | [Chronos-Bolt](https://huggingface.co/amazon/chronos-bolt-tiny) | `amazon/chronos-bolt-` followed by `tiny`, `mini`, `small` or `base` | No | 64 | 0.1 to 0.9 |
 | [Chronos-T5](https://huggingface.co/amazon/chronos-t5-tiny) | `amazon/chronos-t5-` followed by `tiny`, `mini`, `small`, `base` or `large` | No | 64 | Any, from samples |
 
+AutoGluon keeps copies of the `amazon/` Chronos-2, Bolt and T5 files under its
+own name, such as `autogluon/chronos-2` and `autogluon/chronos-bolt-small`.
+The weights are the same. Use the `amazon/` name here.
+
 - For Chronos-2 and Chronos-3, pass `covariates=True` to include numeric
   features. Use `known=("price",)` in `run` or `prepare` and provide prices
   through the forecast horizon with `known_at` earlier than every origin

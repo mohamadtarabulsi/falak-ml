@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Predict a column of an ordinary table, with or without dates."""
 
+from falak_ml import _installed
 from falak_ml.tables.chances import ChanceCheck
 from falak_ml.tables.chances import check_chances
 from falak_ml.tables.media_settings import media_models

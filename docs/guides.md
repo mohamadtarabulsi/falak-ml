@@ -270,6 +270,9 @@ Use your browser's Find command to search by topic or filename.
 - [Model positive targets with a local Box-Cox power](polars-boxcox.md) · `polars-boxcox.md`
 - [Monitor a fitted model](monitoring.md) · `monitoring.md`
 - [Monitor forecast errors against a fixed history](anomaly_detectors.md) · `anomaly_detectors.md`
+- [Move from AutoGluon to Falak](from-autogluon.md) · `from-autogluon.md`
+- [Move from Darts to Falak](from-darts.md) · `from-darts.md`
+- [Move from MLForecast to Falak](from-mlforecast.md) · `from-mlforecast.md`
 - [Normalize each forecast context separately](neural-revin.md) · `neural-revin.md`
 - [One model trained across workers](forecast-pooled.md) · `forecast-pooled.md`
 - [Open a saved model and use it again](saved-models.md) · `saved-models.md`

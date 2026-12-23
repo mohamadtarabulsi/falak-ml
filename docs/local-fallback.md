@@ -38,11 +38,29 @@ can save the wrapper when its inner recipe is a supported local model.
 
 The fallback repeats the last complete cycle or the last released value
 if a cycle is unavailable. It starts at the first missing date, including
-any gap between the last available target and the issue date. Numerical
-recovery handles `LinAlgError`, `FloatingPointError` and `OverflowError` from
+any gap between the last available target and the issue date. Recovery
+handles `NoFitError`, which Falak's own models raise when they find no usable
+fit, and `LinAlgError`, `FloatingPointError` and `OverflowError` from
 the individual model call. Set `min_history` explicitly for estimators with
 a minimum training length. Input errors, invalid output, missing
 dependencies and other exceptions still stop the run.
+
+Without the wrapper, one series that can't be fitted stops the run. The
+message names it, and mentions `local_fallback` where the wrapper would help.
+Continue with `sales` from above. State-space models need `statsmodels`.
+
+```python
+try:
+    forecast.predict(
+        sales, {"arima": forecast.model("state_space_arima")}, horizon=7
+    )
+except ValueError as error:
+    print(error)
+```
+
+```text
+Series 'closed': Constant target or collinear model inputs. For point forecasts, forecast.local_fallback(model) repeats recent values for such a series.
+```
 
 Use an independent point model for each series. Joint panel models, mixed
 features and sampled outputs need different handling. Calling the wrapper

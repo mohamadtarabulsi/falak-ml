@@ -20,7 +20,7 @@ def _shifted_dates(dates, periods, freq):
     """Moves a validated calendar without generating intervening dates."""
     offset = _frequencies.rule(freq)
     try:
-        if isinstance(offset, pd.offsets.Tick):
+        if isinstance(offset, _frequencies.FIXED):
             # Multiply as Python integers to catch overflow before conversion.
             delta = periods * int(offset.nanos)
             start = pd.Timestamp(dates[0].value + delta, unit="ns")

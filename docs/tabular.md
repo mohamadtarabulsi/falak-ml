@@ -119,9 +119,8 @@ validation predictions. Set `ensemble_size=1` to select a single winner.
 try seeded alternatives for penalties, tree depths and other settings.
 Ordinary least squares has just two intercept choices. Each round visits
 all requested families before moving to the next strategy. `patience` and
-`time_limit` can stop the search between candidates. Inspect
-`predictor.search_report` for the number completed. The time limit excludes
-final refits and calibration.
+[`time_limit`](predictor.md#set-a-time-limit) can stop the search early. Inspect
+`predictor.search_report` for the number completed.
 
 For a custom comparison, build the recipes with
 `forecast.tabular_models(2, families=["ridge", "lasso"], rounds=3)` and

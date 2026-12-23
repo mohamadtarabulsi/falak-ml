@@ -29,7 +29,7 @@ def orders(shop, sku, region, count, base):
             "returns": np.floor(units / 10),
             "sold_at": (days + pd.Timedelta(12, "h")).where(~np.isnan(units)),
             "closed_at": (days + pd.Timedelta(2, "D")).where(~np.isnan(units)),
-            "promotion": (days.dayofweek == 1).astype(int),
+            "promotion": (days.day_of_week == 1).astype(int),
             "known_at": "2024-12-15",
         }
     )

@@ -90,7 +90,7 @@ def test_reduces_features_to_fit_history(strategy, limit):
 def test_known_input_releases_limit_training():
     """Keeps the last two eligible observations even with missing origins."""
     data = _daily(40)
-    data["discount"] = data.ds.dt.weekday
+    data["discount"] = data.ds.dt.day_of_week
     data["known_at"] = data.ds - pd.Timedelta(7, "D")
     data.loc[31:33, "known_at"] = data.ds
     result = forecast.tune(
@@ -267,7 +267,7 @@ def test_replayed_calendar_with_unequal_histories_and_static_features():
     # A caller supplying the same weekday as an explicit known feature
     # should get identical predictions from the pooled regression.
     for frame in (history, future):
-        frame["day"] = frame.ds.dt.weekday
+        frame["day"] = frame.ds.dt.day_of_week
     schema, features = history.attrs["forecast_inputs"]
     assert schema.known == ()
     history.attrs["forecast_inputs"] = (

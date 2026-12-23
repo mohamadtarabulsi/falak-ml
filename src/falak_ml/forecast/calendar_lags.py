@@ -90,7 +90,7 @@ def offset(freq: str) -> tuple[str, int]:
         raise ValueError("freq must be a forward frequency")
     if isinstance(rule, _frequencies.Timeline):
         return rule.grid
-    base_freq = rule.name.split("-")[0]
+    base_freq = rule.rule_code.split("-")[0]
     name = _MAJOR.get(base_freq, base_freq)
     if name not in _PERIODS:
         raise ValueError(f"unsupported frequency {freq!r}")
@@ -110,6 +110,15 @@ def seasonal_period(freq: str) -> int:
     name, multiple = offset(freq)
     period, remainder = divmod(_PERIODS[name], multiple)
     return period if not remainder else 1
+
+
+def season(freq: str) -> int:
+    """Returns the steps in one cycle, or 1 for frequencies without one."""
+    try:
+        return seasonal_period(freq)
+    except ValueError:
+        # The panel supports more offset types than the period dictionary.
+        return 1
 
 
 def _near(middle: int, delta: int) -> range:

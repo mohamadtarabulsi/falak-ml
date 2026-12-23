@@ -190,7 +190,7 @@ def test_incompatible_windows_and_insufficient_history():
         predictor.fit(data[:20], tuning_data=data[20:], windows="auto")
     with pytest.raises(ValueError, match="cutoffs"):
         predictor.candidates(data, windows="auto", cutoffs=[data.ds[20]])
-    with pytest.raises(ValueError, match="Insufficient released"):
+    with pytest.raises(ValueError, match="item has 2 rows"):
         predictor.fit(data[:2], windows="auto")
     with pytest.raises(ValueError, match="complete tuning_data"):
         predictor.fit(data[:27], tuning_data=data[27:], calibration_windows=1)

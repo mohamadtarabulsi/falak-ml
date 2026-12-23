@@ -155,8 +155,8 @@ Each name accepts the options of the linked point forecast factory, except
 
 Most families use the two files above. Chronos also checks
 `generation_config.json` when present and needs a complete model.
-TiRex 1 uses `model.ckpt` and requires explicit license acknowledgment
-and a trusted digest. Review each provider's terms before using its
-weights. Only bind files you trust. File digests detect changes but
-do not establish who created a checkpoint. Keep the files unchanged
-while the predictor is in use.
+TiRex 1 uses `model.ckpt` and needs a trusted digest. TiRex 1 and TimesFM 3
+also need `acknowledge_license=True`, because their licenses limit who may use
+them. Review each provider's terms before using its weights. Only bind files
+you trust. File digests detect changes but do not establish who created a
+checkpoint. Keep the files unchanged while the predictor is in use.

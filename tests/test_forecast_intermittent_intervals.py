@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from falak_ml.forecast import catalog
 from falak_ml.forecast import distribution_scores
 from falak_ml.forecast import intermittent
 from falak_ml.forecast import intermittent_quantiles
@@ -35,6 +36,24 @@ def test_manual_pooled_rank():
     # Fit 2 against [0,5], then 5/2 against [3,7]. Sorted absolute
     # errors are [0.5,2,3,4.5]. At .75 the rank is ceil(.5*5)=3.
     np.testing.assert_allclose(rows.prediction, [2.5, 4.0, 7.0, 10.0, 11.5] * 2)
+
+
+def test_zero_ranges_come_from_past_demand():
+    """Without a demand forecast, every past sale is an error."""
+    model = intermittent_quantiles("zero", quantiles=(0.05, 0.25, 0.5, 0.75))
+    data = _sales([2, 0, 5, 3, 7])
+    rows = probabilistic(data, {"none": model}, horizon=2)
+    # The errors are [3,7] and [0,5]. At .75 the rank is ceil(.5*5)=3.
+    np.testing.assert_array_equal(rows.prediction, [0.0, 0.0, 0.0, 5.0] * 2)
+
+
+def test_catalog_zero_still_takes_negative_targets():
+    """Only the model with ranges needs demand that is never negative."""
+    history, future = _sales([-1, 4, -2]), _future(3, 2)
+    rows = catalog.model("zero")(history, future, freq="D")
+    np.testing.assert_array_equal(rows.prediction, [0.0, 0.0])
+    with pytest.raises(ValueError, match="nonnegative"):
+        intermittent_quantiles("zero")(history, future, freq="D")
 
 
 @pytest.mark.parametrize("max_windows", [1, 5])
@@ -103,6 +122,7 @@ def test_delayed_outer_labels_do_not_change_width_or_lead_alignment():
         ("tsb", {"beta": 0.3}),
         ("adida", {"period": 4}),
         ("imapa", {"period": 3}),
+        ("zero", {}),
     ],
 )
 def test_point_parity_and_unsorted_panel(method, options):
@@ -154,7 +174,7 @@ def test_rolling_evaluation_and_sparse_leads():
         ({"quantiles": [0, 1]}, "quantiles"),
         ({"max_windows": False}, "max_windows"),
         ({"max_windows": 1.5}, "max_windows"),
-        ({"method": "unknown"}, "Unknown"),
+        ({"method": "unknown"}, "'unknown'. Choose one of croston, .*, zero"),
         ({"method": "adida", "period": -1}, "period"),
     ],
 )

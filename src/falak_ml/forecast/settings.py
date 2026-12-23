@@ -122,7 +122,7 @@ class Settings:
     calibration_windows: int = _said("Past dates that set the ranges")
     level: float = _said("Share of outcomes that a range should hold")
     lowest: float | None = _said("Smallest value the target can take, or null")
-    time_limit: float | None = _said("Seconds for comparing models, or null")
+    time_limit: float | None = _said("Seconds for the whole fit, or null")
     trust: str = _said("Trust report: quick, full or none")
 
     def __post_init__(self) -> None:

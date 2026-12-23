@@ -45,7 +45,10 @@ def _load(
     """Push column projection down to lazy scans and normalize key types."""
     engine = _library("polars")
     if not isinstance(data, (engine.DataFrame, engine.LazyFrame)):
-        raise TypeError("Expected a Polars DataFrame or LazyFrame")
+        raise TypeError(
+            "Expected a Polars DataFrame or LazyFrame. Convert a pandas "
+            "table with forecast.to_polars"
+        )
     columns = data.collect_schema()
     if not {"y", "ds"}.issubset(columns):
         raise ValueError("Expected y and ds columns")

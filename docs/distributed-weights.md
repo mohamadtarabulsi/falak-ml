@@ -22,7 +22,7 @@ from falak_ml.forecast import (
 
 def main():
     data = pd.read_csv("examples/daily.csv", parse_dates=["ds"])
-    data["cost"] = data.ds.dt.weekday.ge(5).map({False: 1.0, True: 3.0})
+    data["cost"] = data.ds.dt.day_of_week.ge(5).map({False: 1.0, True: 3.0})
     with Client(n_workers=2, threads_per_worker=1) as client:
         model = distributed_model(
             client,

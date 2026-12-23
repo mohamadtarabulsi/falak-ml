@@ -26,16 +26,6 @@ if TYPE_CHECKING:
     from falak_ml.forecast.polars_fitted import PolarsFitted
 
 
-def _published(frame: pl.DataFrame, freq: str | int) -> pl.Series:
-    if "known_at" not in frame:
-        raise ValueError(
-            "Missing known_at. Add the date on which each planned label was "
-            "published, which must be before its ds"
-        )
-    # pylint: disable-next=protected-access
-    return polars_input._times(frame["known_at"], freq)
-
-
 def split(
     data: polars_input.Source,
     fields: polars_input.Columns,
@@ -68,14 +58,15 @@ def split(
     )
     # pylint: disable=protected-access
     columns = [
-        polars_input.identifiers(raw),
+        polars_input.identifiers(raw)[0],
         polars_input._times(raw["ds"], freq),
         *(_polars_labels.read(raw, key) for key in names),
     ]
+    raw = raw.with_columns(columns)
     if fields.known and not numeric.known:
-        columns.append(_published(raw, freq))
+        raw = raw.with_columns(polars_input.planned(raw, freq))
         names += ("known_at",)
-    return raw.with_columns(columns), numeric, names
+    return raw, numeric, names
 
 
 def attach(
@@ -266,14 +257,14 @@ class Folds:
             raise ValueError(f"Missing categorical columns {sorted(missing)}")
         # Sort by parsed timestamps, including offsets in CSV input.
         parsed = self._raw.with_columns(
-            polars_input.identifiers(self._raw),
+            polars_input.identifiers(self._raw)[0],
             polars_input._times(
                 self._raw["ds"], freq
             ),  # pylint: disable=protected-access
         ).sort("unique_id", "ds")
         columns = [_polars_labels.read(parsed, key) for key in self._keys]
         if set(self._keys).intersection(self._fields.known):
-            columns.append(_published(parsed, freq))
+            columns.append(polars_input.planned(parsed, freq))
         self._samples = self.panel.frame.with_columns(columns)
         for key in self._keys:
             self._roles.complete(self._samples, key)
@@ -321,7 +312,12 @@ class Folds:
         return schema, schema.arguments(self._raw, self._options, self._leads)
 
     def fit(
-        self, origin: int, *, retain: bool, keep_last_n: int | None = None
+        self,
+        origin: int,
+        *,
+        retain: bool,
+        keep_last_n: int | None = None,
+        partial: bool = False,
     ) -> PolarsFitted:
         """Build the ordinary Polars design with this origin's indicators."""
         schema, arguments = self.arguments(origin)
@@ -329,15 +325,24 @@ class Folds:
         bound.apply_defaults()
         params = bound.arguments
         params.pop("fitted")
+        params.pop("short")
         if params.pop("keep_last_n") is not None:
             raise ValueError("keep_last_n only applies to the final fit")
         self._design = polars_design.prepare(**params, validation_gap=self._gap)
-        model = self._design.fit(origin, retain=retain, keep_last_n=keep_last_n)
+        model = self._design.fit(
+            origin, retain=retain, keep_last_n=keep_last_n, partial=partial
+        )
         self.schema = schema
         return model
 
-    def at(self, origin: int, previous: PolarsFitted | None) -> PolarsFitted:
+    def at(
+        self,
+        origin: int,
+        previous: PolarsFitted | None,
+        *,
+        partial: bool = False,
+    ) -> PolarsFitted:
         """Retain the original design and vocabulary between refits."""
         if previous is None or self._design is None:
-            return self.fit(origin, retain=False)
-        return self._design.at(origin, previous)
+            return self.fit(origin, retain=False, partial=partial)
+        return self._design.at(origin, previous, partial=partial)

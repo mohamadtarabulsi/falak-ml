@@ -11,6 +11,7 @@ from falak_ml.forecast import _forest_pack
 from falak_ml.forecast import _input_scales_io as input_scales
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _sklearn_archive
+from falak_ml.forecast import _target_change
 from falak_ml.forecast import pooled_features
 from falak_ml.forecast.regression import _Regression
 
@@ -67,7 +68,7 @@ class Layout:
     engine: str = ""
     compact: bool = False
     sizes: tuple[int, ...] = ()
-    changes: bool = False
+    changes: tuple[int, bool] | None = None
 
     @property
     def _extra(self) -> int:
@@ -81,6 +82,9 @@ class Layout:
         channels, _ = widths(self.model)
         width = channels + self._extra + len(self.schema.known)
         width += int(self.model.strategy == "stacked")
+        if self.changes and self.changes[1]:
+            changes = _target_change.earlier(self.model.spec, self.changes[0])
+            width += len(changes)
         return width + 7 * int(self.model.calendar)
 
     def _trees(self) -> dict[str, tuple[int, ...]]:

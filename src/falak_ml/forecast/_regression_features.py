@@ -4,6 +4,7 @@
 from collections import abc
 import dataclasses
 import numbers
+from typing import Any
 
 import numpy as np
 from numpy import typing as npt
@@ -21,9 +22,9 @@ _KEYS = ["unique_id", "ds"]
 
 def _calendar(dates: pd.DatetimeIndex) -> Array:
     """Encodes periodic calendar features on target dates."""
-    weekday = dates.dayofweek
+    weekday = dates.day_of_week
     fraction = (dates.hour + dates.minute / 60 + dates.second / 3600) / 24
-    year = (dates.dayofyear - 1 + fraction) / (365 + dates.is_leap_year)
+    year = (dates.day_of_year - 1 + fraction) / (365 + dates.is_leap_year)
     cycles = 2 * np.pi * np.column_stack((fraction, weekday / 7, year))
     return np.column_stack((np.sin(cycles), np.cos(cycles), weekday >= 5))
 
@@ -170,7 +171,7 @@ def aligned_panel(
     )
     _check_grid(history, ids, dates[:count])
     _check_grid(future, ids, dates[count:])
-    targets = _numeric(history[["y"]]).reshape(size, count)
+    targets = _numeric(history[["y"]]).reshape(size, count).copy()
     columns = [name for name in future.columns if name not in _KEYS]
     known = np.concatenate(
         (
@@ -276,6 +277,16 @@ class Features:
             (1, *self.lags, *self.windows, *(w for w, _ in self.transforms))
         )
 
+    @property
+    def same_units(self) -> tuple[bool, ...]:
+        """Marks the columns in units of the target. Transforms may differ."""
+        fixed = len(self.lags) + 2 * len(self.windows)
+        return (
+            (True,) * fixed
+            + (False,) * len(self.transforms)
+            + (True,) * len(self.ewm)
+        )
+
     def history(self, values: Array) -> Array:
         """Computes rolling features once for all historical origins."""
         if self.lags and not (self.windows or self.ewm or self.transforms):
@@ -334,15 +345,34 @@ class Features:
         return np.stack([*features, *means], axis=2)
 
 
+def _whole(value: Any) -> bool:
+    """Tells whole numbers from truth values and lengths of time."""
+    return isinstance(value, numbers.Integral) and not isinstance(
+        value, (bool, np.timedelta64)
+    )
+
+
 def length(value: int) -> int:
     """Normalizes integer widths before subtraction or negative indexing."""
-    if (
-        isinstance(value, (bool, np.timedelta64))
-        or not isinstance(value, numbers.Integral)
-        or value <= 0
-    ):
-        raise ValueError("Lags and window lengths must be positive integers.")
+    if not _whole(value) or value <= 0:
+        message = "Lags and window lengths must be positive integers."
+        if _whole(value) and value < 0:
+            message += f" They count back in time: pass {-value}, not {value}."
+        raise ValueError(message)
     return int(value)
+
+
+def periods(values: abc.Iterable[int], name: str) -> tuple[int, ...]:
+    """Normalizes lags or windows, and explains what one number could mean."""
+    if _whole(values):
+        message = f"{name} must be a sequence of positive integers."
+        if values > 0:
+            message += (
+                f" Pass [{values}] for {values} alone, or "
+                f"range(1, {values + 1}) for 1 to {values}."
+            )
+        raise TypeError(message)
+    return tuple(map(length, values))
 
 
 def alpha(value: float) -> float:
@@ -364,8 +394,8 @@ def recipe(
 ) -> Features:
     """Collects the requested target features and rejects an empty set."""
     spec = Features(
-        tuple(map(length, lags)),
-        tuple(map(length, windows)),
+        periods(lags, "lags"),
+        periods(windows, "windows"),
         tuple(map(alpha, ewm)),
         tuple((length(w), fn) for w, fn in (transforms or {}).items()),
     )

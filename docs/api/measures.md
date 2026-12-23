@@ -38,7 +38,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`detection_scores`](../../src/falak_ml/forecast/detection_metrics.py#L64) | Scores each detector and the combined vote against external labels. |
 | [`Detector`](../../src/falak_ml/forecast/detection.py#L54) | Specifies a score and the rule for flagging unusual observations. |
 | [`detrend`](../../src/falak_ml/forecast/diagnostics.py#L105) | Removes the fitted trend by subtraction or multiplicative division. |
-| [`direction_model`](../../src/falak_ml/forecast/direction.py#L107) | Builds direct classifiers for down, flat and up moves. |
+| [`direction_model`](../../src/falak_ml/forecast/direction.py#L109) | Builds direct classifiers for down, flat and up moves. |
 | [`distribution_diagnostics`](../../src/falak_ml/forecast/calibration_metrics.py#L51) | Measures central interval calibration, width and distance to the bounds. |
 | [`ett_benchmark`](../../src/falak_ml/forecast/ett.py#L91) | Loads the Informer calendar splits of an ETT-small dataset. |
 | [`ETTBenchmark`](../../src/falak_ml/forecast/ett.py#L16) | Contains non-overlapping, unscaled electricity transformer records. |
@@ -65,7 +65,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`granger`](../../src/falak_ml/forecast/diagnostics.py#L199) | Tests whether predictor lags improve a linear model of the target. |
 | [`historical_shap_values`](../../src/falak_ml/forecast/historical_shap.py#L103) | Explains forecasts across a holdout without refitting the estimators. |
 | [`interval_scores`](../../src/falak_ml/forecast/wis.py#L56) | Computes the weighted interval score (WIS) at each origin and lead. |
-| [`intervals`](../../src/falak_ml/forecast/scoring.py#L155) | Calibrates symmetric intervals from previously released forecast errors. |
+| [`intervals`](../../src/falak_ml/forecast/scoring.py#L156) | Calibrates symmetric intervals from previously released forecast errors. |
 | [`JointDetector`](../../src/falak_ml/forecast/incidents.py#L85) | A frozen multivariate distance and its held-out calibration scores. |
 | [`ModelTrial`](../../src/falak_ml/forecast/model_trial.py#L19) | Runs a new model beside the live one and says when to switch. |
 | [`neural_shap_values`](../../src/falak_ml/forecast/neural_shap.py#L78) | Attributes a neural point forecast to its observed and planned inputs. |
@@ -95,7 +95,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`sample_nll`](../../src/falak_ml/forecast/anomaly_scoring.py#L54) | Scores each released observation under a fitted forecast distribution. |
 | [`score_after_costs`](../../src/falak_ml/forecast/after_costs.py#L170) | Trades every model's forecasts and subtracts what the trades cost. |
 | [`score_alerts`](../../src/falak_ml/forecast/alerts.py#L133) | Scores only released decisions against independently released labels. |
-| [`scores`](../../src/falak_ml/forecast/scoring.py#L301) | Computes error and interval metrics by model and optional groups. |
+| [`scores`](../../src/falak_ml/forecast/scoring.py#L302) | Computes error and interval metrics by model and optional groups. |
 | [`shap_values`](../../src/falak_ml/forecast/shap_values.py#L165) | Computes interventional Shapley values for fitted point forecasts. |
 | [`Shapley`](../../src/falak_ml/forecast/shapley.py#L24) | Additive forecast breakdown in units of the target. |
 | [`shapley`](../../src/falak_ml/forecast/shapley.py#L174) | Explains individual forecasts using groups of input observations. |
@@ -106,7 +106,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`TrustReport`](../../src/falak_ml/forecast/trust.py#L38) | Results of the checks that a forecast should survive before use. |
 | [`unusual_dates`](../../src/falak_ml/forecast/unusual_dates.py#L85) | Compares each value with the same weekday or month around it. |
 | [`UnusualDates`](../../src/falak_ml/forecast/unusual_dates.py#L20) | Values that differ from what the days around them suggest. |
-| [`validated_classifier`](../../src/falak_ml/forecast/classifier_validation.py#L26) | Reserves the last eligible forecast origins for inner validation. |
+| [`validated_classifier`](../../src/falak_ml/forecast/classifier_validation.py#L27) | Reserves the last eligible forecast origins for inner validation. |
 | [`weighted_scores`](../../src/falak_ml/forecast/weighted.py#L129) | Compares models on paired forecasts from possibly staggered series. |
 | [`what_if`](../../src/falak_ml/forecast/what_if.py#L236) | Compares the forecast for a plan with forecasts for changed plans. |
 | [`WhatIf`](../../src/falak_ml/forecast/what_if.py#L30) | Forecasts for changed inputs next to the forecast for the plan. |
@@ -156,9 +156,9 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StrategyCheck.report`](../../src/falak_ml/forecast/strategy.py#L48) | Explains the result in plain words. |
 | [`TrialLog.add`](../../src/falak_ml/forecast/trial_log.py#L75) | Records something you tried outside the library. |
 | [`TrialLog.count`](../../src/falak_ml/forecast/trial_log.py#L101) | Counts distinct choices that could have been the final one. |
-| [`TrialLog.deflated_sharpe`](../../src/falak_ml/forecast/trial_log.py#L137) | Estimates the chance that returns reflect more than luck. |
-| [`TrialLog.overfitting`](../../src/falak_ml/forecast/trial_log.py#L168) | Estimates how often the best recorded strategy was just lucky. |
-| [`TrialLog.periods_needed`](../../src/falak_ml/forecast/trial_log.py#L149) | Estimates the history needed before deflated_sharpe is convincing. |
+| [`TrialLog.deflated_sharpe`](../../src/falak_ml/forecast/trial_log.py#L138) | Estimates the chance that returns reflect more than luck. |
+| [`TrialLog.overfitting`](../../src/falak_ml/forecast/trial_log.py#L169) | Estimates how often the best recorded strategy was just lucky. |
+| [`TrialLog.periods_needed`](../../src/falak_ml/forecast/trial_log.py#L150) | Estimates the history needed before deflated_sharpe is convincing. |
 | [`TrialLog.returns`](../../src/falak_ml/forecast/trial_log.py#L118) | Aligns the recorded net returns on the dates they share. |
 | [`TrialLog.table`](../../src/falak_ml/forecast/trial_log.py#L95) | Lists the entries in the order they were recorded. |
 | [`TrustReport.failures`](../../src/falak_ml/forecast/trust.py#L49) | Names of the failed checks. |

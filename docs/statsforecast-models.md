@@ -94,23 +94,53 @@ became known. The [panel runner](forecast-panel.md) checks this timestamp
 against every origin and uses `available_at` for delayed targets.
 
 ```python
+import numpy as np
+import pandas as pd
 from statsforecast.models import ARIMA
 
-model = forecast.statsforecast_model(ARIMA(order=(1, 0, 0)), covariates=True)
-promotions = forecast.run(
-    "promotions.csv",
-    {"arima": model},
+t = np.arange(91)
+promotion = (t % 14 < 3).astype(int)
+discount = 0.1 * promotion * (1 + t // 14 % 3)
+noise = np.random.default_rng(1).normal(size=len(t))
+promotions = pd.DataFrame(
+    {
+        "unique_id": "shop",
+        "ds": pd.date_range("2025-01-06", periods=len(t)),
+        "promotion": promotion,
+        "discount": discount,
+        "known_at": pd.Timestamp("2025-01-01"),
+        "y": 40 + 10 * promotion + 50 * discount + noise,
+    }
+)
+promotions.loc[t >= 84, "y"] = np.nan  # the week to forecast
+
+arima = ARIMA(order=(1, 0, 0))
+result = forecast.run(
+    promotions,
+    {
+        "calendar": forecast.statsforecast_model(arima, covariates=True),
+        "targets only": forecast.statsforecast_model(arima),
+    },
     horizon=7,
     windows=3,
     known=("discount", "promotion"),
+    ensemble=False,
+    select=False,
 )
+print(result.leaderboard[["model", "mae"]].round(2))
+#           model   mae
+# 0      calendar  0.75
+# 1  targets only  6.58
 ```
 
+`result.future` holds the forecasts for the seven blank rows.
 Set `covariates=True` on either adapter to pass the known columns as `X`
 and `X_future`. Falak checks the estimator's `uses_exog` flag. TBATS and
-AutoTBATS require the default `covariates=False`. When calling an adapter
-directly, use the frames from `forecast.prepare(...).window(...)` so release
-checks take place before fitting.
+AutoTBATS require the default `covariates=False`. To give them the inputs,
+wrap the adapter in [adjust_covariates](covariate-adjustment.md), which fits a
+regression first. When calling an adapter directly, use the frames from
+`forecast.prepare(...).window(...)` so release checks take place before
+fitting.
 
 ## Choose supported probabilities
 

@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: SUL-1.0
 """Verify Prophet path identity, distribution reductions and RNG isolation."""
 
-import subprocess
+import time
 
+import joblib
 import numpy as np
 import pandas as pd
 import pytest
@@ -10,6 +11,9 @@ import pytest
 from falak_ml import forecast
 from falak_ml.forecast import _prophet_draws
 from falak_ml.forecast import classical
+
+# Prophet 1.6 calls pandas with an argument that pandas 3.1 deprecates.
+pytestmark = pytest.mark.filterwarnings("ignore:The inplace keyword")
 
 
 def _data():
@@ -113,10 +117,39 @@ def test_settings(settings):
         classical.prophet_samples(**settings)
 
 
-def test_failed_worker(monkeypatch):
-    """Give a clear exception if the simulation process exits unexpectedly."""
-    pytest.importorskip("prophet")
-    failure = subprocess.CompletedProcess([], 2, stderr=b"bad request")
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: failure)
-    with pytest.raises(RuntimeError, match="bad request"):
-        _prophet_draws.draw([], 1)
+class _Slow:
+    """Draws in two steps and gives other threads time to interfere."""
+
+    def __init__(self, error=None):
+        self.error = error
+
+    def predictive_samples(self, frame):
+        """Use the global stream like the provider does."""
+        first = np.random.normal(size=(frame, 4))
+        time.sleep(0.02)
+        if self.error:
+            raise self.error
+        return {"yhat": first + np.random.normal(size=(frame, 4))}
+
+
+def test_parallel_threads():
+    """Give each thread the draws of its own seed, whatever else runs."""
+    seeds = range(1, 7)
+    state = np.random.get_state()
+    draws = joblib.Parallel(n_jobs=6, backend="threading")(
+        joblib.delayed(_prophet_draws.draw)([(_Slow(), 3), (_Slow(), 3)], seed)
+        for seed in seeds
+    )
+    np.testing.assert_equal(np.random.get_state(), state)
+    for seed, observed in zip(seeds, draws, strict=True):
+        steps = np.random.RandomState(seed).normal(size=(2, 2, 3, 4))
+        np.testing.assert_array_equal(observed, steps.sum(axis=1))
+
+
+def test_failed_draw():
+    """Restore the caller's stream and free the lock after an error."""
+    state = np.random.get_state()
+    for _ in range(2):
+        with pytest.raises(ValueError, match="bad request"):
+            _prophet_draws.draw([(_Slow(ValueError("bad request")), 3)], 1)
+        np.testing.assert_equal(np.random.get_state(), state)

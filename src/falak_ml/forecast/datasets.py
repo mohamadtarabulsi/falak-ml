@@ -12,7 +12,9 @@ import io
 import os
 import pathlib
 import tempfile
+from typing import Any, IO
 import urllib.request
+import warnings
 import zipfile
 
 import numpy as np
@@ -78,11 +80,18 @@ def _selection(item: Dataset, targets: Sequence[str] | None) -> tuple[str, ...]:
     return columns
 
 
+def _exact(stream: IO[bytes], options: dict[str, Any]) -> pd.DataFrame:
+    """Reads every decimal exactly, as pandas 3 does without being asked."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", ".*float_precision")
+        return pd.read_csv(stream, float_precision="round_trip", **options)
+
+
 def _csv(
     item: Dataset, payload: bytes, columns: tuple[str, ...]
 ) -> pd.DataFrame:
     """Streams a verified archive member and parses only selected signals."""
-    options = {"float_precision": "round_trip"}
+    options = {}
     if item.calendar in ("relative", "documented"):
         options["usecols"] = list(columns)
     elif item.time_column is not None:
@@ -96,8 +105,8 @@ def _csv(
             with archive.open(item.member) as stream:
                 if item.name.startswith("uber_tlc_"):
                     return pickup_totals(stream, item, columns)
-                return pd.read_csv(stream, **options)
-    return pd.read_csv(io.BytesIO(payload), **options)
+                return _exact(stream, options)
+    return _exact(io.BytesIO(payload), options)
 
 
 def _dates(item: Dataset, data: pd.DataFrame) -> pd.DatetimeIndex:

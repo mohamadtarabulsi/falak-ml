@@ -9,7 +9,14 @@ import pandas as pd
 _ACTIVE = contextvars.ContextVar("capture_estimator_errors", default=False)
 _PLACE = contextvars.ContextVar("place_of_candidate", default=None)
 _COLUMNS = ("model", "stage", "error", "message")
-_STAGES = ("fit", "predict", "forecast", "transform", "refit")
+_STAGES = (
+    "fit",
+    "predict",
+    "forecast",
+    "transform",
+    "refit",
+    "validation",
+)
 
 
 class EstimatorFailure(Exception):
@@ -23,6 +30,17 @@ class EstimatorFailure(Exception):
             "message": message,
         }
         super().__init__(message)
+
+
+class Unfinished(EstimatorFailure):
+    """A model that was still in validation when the time was over."""
+
+    def __init__(self, done, total):
+        reason = (
+            f"time_limit was over after {done} of {total} validation steps. "
+            "Allow more time or exclude this model"
+        )
+        super().__init__("validation", TimeoutError(reason))
 
 
 def call(stage, function, *args, **kwargs):
@@ -103,6 +121,17 @@ def nobody(summary, failures):
         stage, error, message = (row[key] for key in _COLUMNS[1:])
         reasons.append(f"{name!r} failed in {stage} with {error}: {message}")
     return ValueError(". ".join([summary, "; ".join(reasons)]))
+
+
+def described(name, encode, recipe):
+    """Writes a recipe as data, or says how else to save the model."""
+    try:
+        return encode(recipe)
+    except ValueError as error:
+        raise ValueError(
+            f"Model {name!r} cannot be saved with data_only=True. Leave that "
+            "out to store Python objects, and open the file with trusted=True"
+        ) from error
 
 
 def report(failures):

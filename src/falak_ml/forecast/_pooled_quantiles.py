@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # Adapted from AutoGluon timeseries/models/ensemble/array_based/regressor/
 # tabular.py. Changes: pool released cells, omit the duplicate median, rescale
 # each row and restore levels after fitting separate histogram regressors.
@@ -8,6 +8,8 @@
 import numpy as np
 import pandas as pd
 from sklearn import ensemble
+
+from falak_ml.forecast import _processors
 
 
 def _get_feature_df(predictions: np.ndarray, levels: tuple) -> pd.DataFrame:
@@ -65,9 +67,10 @@ class PooledQuantiles:
     def predict(self, points, reference):
         """Restores each original scale and rearranges any crossed estimates."""
         inputs, scale = _features(points, reference, self._levels)
-        predictions = np.stack(
-            [model.predict(inputs) for model in self._models], axis=-1
-        )
+        with _processors.predicting(self._models[0], inputs.size):
+            predictions = np.stack(
+                [model.predict(inputs) for model in self._models], axis=-1
+            )
         changes = predictions * (scale * self._target_scale)[:, None]
         with np.errstate(over="raise", invalid="raise"):
             try:

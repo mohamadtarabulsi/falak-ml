@@ -10,7 +10,9 @@ import binascii
 from collections import abc
 import functools
 import importlib
+import re
 from typing import Any
+import warnings
 import zlib
 
 import numpy as np
@@ -19,6 +21,37 @@ import pandas as pd
 PREFIX = "sessions:"
 _DAY = 86_400_000_000_000
 _LIMIT = 1 << 27
+# Steps of a constant length in UTC. A Day stopped being a Tick in pandas 3.
+FIXED = (pd.offsets.Tick, pd.offsets.Day)
+# Names that pandas 3 no longer reads. Models saved earlier can hold them.
+_RENAMED = {
+    "H": "h",
+    "T": "min",
+    "S": "s",
+    "L": "ms",
+    "U": "us",
+    "N": "ns",
+    "BH": "bh",
+    "CBH": "cbh",
+    "SM": "SME",
+    "M": "ME",
+    "BM": "BME",
+    "CBM": "CBME",
+    "Q": "QE",
+    "BQ": "BQE",
+    "A": "YE",
+    "Y": "YE",
+    "BA": "BYE",
+    "BY": "BYE",
+    "AS": "YS",
+    "BAS": "BYS",
+}
+# New names of fields that pandas 3 no longer wants to be called by the old.
+_FIELDS = {
+    "weekday": "day_of_week",
+    "dayofweek": "day_of_week",
+    "dayofyear": "day_of_year",
+}
 
 
 class Timeline(pd.offsets.BaseOffset):
@@ -63,10 +96,16 @@ class Timeline(pd.offsets.BaseOffset):
         return self.stamps[position]
 
     def _apply(self, other):
-        return self._move(pd.Timestamp(other))
+        time = pd.Timestamp(other)
+        # date_range reads the result in the unit of the time it passed.
+        return self._move(time).as_unit(time.unit, round_ok=False)
 
     def _apply_array(self, dtarr):
         return self._move(pd.DatetimeIndex(dtarr)).to_numpy()
+
+    # pandas 3.1 calls the same two methods by these names.
+    _add_datetime = _apply
+    _add_datetime_ndarray = _apply_array
 
     def is_on_offset(self, dt):
         """Returns whether a time is one of the sessions."""
@@ -121,7 +160,7 @@ class Timeline(pd.offsets.BaseOffset):
             _, bars = np.unique(self.stamps.normalize(), return_counts=True)
             return int(np.median(bars))
         if name == "B":
-            return int(self.stamps.dayofweek.nunique())
+            return int(self.stamps.day_of_week.nunique())
         return {"W": 1, "ME": 12, "QE": 4, "YE": 1}[name]
 
 
@@ -174,7 +213,45 @@ def rule(freq) -> pd.offsets.BaseOffset | None:
     """Returns the pandas offset for a frequency or a trading calendar."""
     if isinstance(freq, str) and freq.startswith(PREFIX):
         return _decode(str(freq))
+    if isinstance(freq, str):
+        # Leave anchors alone, such as the month in Q-MAR.
+        name = re.sub(
+            r"(?<![-A-Za-z])[A-Z]+(?![A-Za-z])",
+            lambda old: _RENAMED.get(old[0], old[0]),
+            freq,
+        )
+        if name != freq:
+            advice = f"pandas 3 reads {name!r} instead of {freq!r}"
+            warnings.warn(advice, FutureWarning, stacklevel=2)
+            freq = name
     return pd.tseries.frequencies.to_offset(freq)
+
+
+def infer(dates: pd.DatetimeIndex | pd.TimedeltaIndex) -> str | None:
+    """Names the calendar that pandas recognizes in three or more dates."""
+    with warnings.catch_warnings():
+        # pandas 3 announces that pandas 4 returns an offset, not its name.
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return pd.infer_freq(dates)
+
+
+def field(dates: pd.DatetimeIndex, name: str) -> pd.Index:
+    """Returns one calendar field, such as the weekday, of every date."""
+    return getattr(dates, _FIELDS.get(name, name))
+
+
+def daily(freq: str) -> bool:
+    """Tells whether a frequency is one day, also when written as 24h."""
+    offset = rule(freq)
+    return isinstance(offset, FIXED) and offset.nanos == _DAY
+
+
+def exact(dates: pd.Series, unit: str) -> pd.Series:
+    """Stores dates in another unit such as us, refusing to round them."""
+    result = dates.dt.as_unit(unit)
+    if result.dropna().ne(dates.dropna()).any():
+        raise ValueError(f"Expected dates without fractions of a {unit}")
+    return result
 
 
 def spacing(freq: str) -> pd.Timedelta:

@@ -155,8 +155,8 @@ def test_unordered_known_features_are_restorable(tmp_path):
     rows = pd.concat(
         [_series().iloc[4:], _series("east", 7)], ignore_index=True
     )
-    rows["wind"] = rows.ds.dt.dayofyear * 0.5
-    rows["cost"] = rows.ds.dt.dayofweek + 1
+    rows["wind"] = rows.ds.dt.day_of_year * 0.5
+    rows["cost"] = rows.ds.dt.day_of_week + 1
     rows["known_at"] = rows.ds - pd.Timedelta(5, "D")
     rows["weight"] = rows.cost / 3
     rows["district"] = rows.unique_id

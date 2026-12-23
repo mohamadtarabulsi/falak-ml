@@ -87,8 +87,8 @@ quantiles=(0.1, 0.5, 0.9))` for monthly data on a monthly predictor.
 
 Use `preset="statistical"` to compare ARIMA, AutoARIMA, Theta, a local
 Kalman trend and ETS. Each series gets its own fit at each origin.
-AutoARIMA selects its order on a seven-step validation tail, so even the
-shortest series needs enough older observations for that extra fit.
+AutoARIMA compares its orders on the whole released history, so it reserves
+no observations for that choice.
 
 ```python
 statistical = predictor.fit_quantiles(stores, preset="statistical", windows=2)

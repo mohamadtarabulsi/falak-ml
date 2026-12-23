@@ -20,6 +20,19 @@ if TYPE_CHECKING:
 
 
 _ONE_BASED = ("quarter", "month", "week", "day", "dayofyear")
+# The same fields as in time_features, computed from the local date.
+_DAYS = {
+    "weekend": lambda day: day.dt.weekday() >= 6,
+    "days_in_month": lambda day: day.dt.month_end().dt.day(),
+    "month_start": lambda day: day.dt.day() == 1,
+    "month_end": lambda day: day == day.dt.month_end(),
+    "quarter_start": lambda day: (day.dt.day() == 1)
+    & (day.dt.month() % 3 == 1),
+    "quarter_end": lambda day: (day == day.dt.month_end())
+    & (day.dt.month() % 3 == 0),
+    "year_start": lambda day: day.dt.ordinal_day() == 1,
+    "year_end": lambda day: (day.dt.month() == 12) & (day.dt.day() == 31),
+}
 
 
 def _field(clock: pl.Expr, name: str) -> pl.Expr:
@@ -28,8 +41,8 @@ def _field(clock: pl.Expr, name: str) -> pl.Expr:
     if name == "utc_offset":
         delta = local.base_utc_offset() + local.dst_offset()
         return delta.dt.total_seconds() / 60
-    if name == "weekend":
-        return local.weekday() >= 6
+    if name in _DAYS:
+        return _DAYS[name](local.date())
     if name == "dayofyear":
         return local.date().dt.ordinal_day()
     if name == "weekday":

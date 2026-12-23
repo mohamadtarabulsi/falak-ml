@@ -29,7 +29,7 @@ def _orders() -> pd.DataFrame:
 
 def _weekly(sales: pd.DataFrame, keys=("SKU",)) -> pd.DataFrame:
     """Adds up each week from Monday to Sunday as a perfect forecast."""
-    first = sales["Date"] - pd.to_timedelta(sales["Date"].dt.dayofweek, "D")
+    first = sales["Date"] - pd.to_timedelta(sales["Date"].dt.day_of_week, "D")
     totals = sales.assign(Week=first).groupby([*keys, "Week"])["Units"].sum()
     return totals.rename("Forecast").reset_index()
 

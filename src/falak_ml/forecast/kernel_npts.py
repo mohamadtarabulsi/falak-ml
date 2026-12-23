@@ -49,7 +49,7 @@ def _fields(
         values = np.asarray(calendar(dates))
     else:
         name = _default_calendar(freq) if calendar == "auto" else calendar
-        values = np.asarray(getattr(dates, name))
+        values = np.asarray(_frequencies.field(dates, name))
     if values.ndim == 1:
         values = values[:, None]
     if (

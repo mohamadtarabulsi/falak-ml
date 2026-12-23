@@ -1,4 +1,11 @@
-# SPDX-License-Identifier: SUL-1.0
+# SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
+# Adapted from Datadog Toto 1 (toto-ts 0.2.0), Copyright 2025 Datadog, Inc.
+# This product includes software developed at Datadog
+# (https://www.datadoghq.com/).
+# toto/model/rope.py, scaler.py, attention.py, transformer.py, backbone.py
+# and distribution.py.
+# Changes: plain functions on the checkpoint's tensors, complete histories
+# only, no token cache and sampling with NumPy.
 """Evaluates original Datadog Toto 1 checkpoints with PyTorch operations."""
 
 from collections import abc

@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _plain_words as plain
 from falak_ml.forecast import _predictor_calibration as calibration
 from falak_ml.forecast import _predictor_presets as presets
@@ -128,12 +129,17 @@ def _sums(points: pd.DataFrame) -> pd.DataFrame:
 
 
 def _total(config, fit, points: pd.DataFrame, level: float) -> pd.DataFrame:
-    """Measures the range of the total by the errors of past totals."""
+    """Measures the range of the total by the errors of past totals.
+
+    An outcome can be missing for some series. Each step then uses the past
+    dates that know the most series.
+    """
     errors = fit.calibration
     errors = errors[errors["model"] == "ensemble"]
     keys = ["origin", "ds", "horizon"]
-    whole = errors.groupby(keys)["unique_id"].transform("size")
-    errors = errors[whole == errors["unique_id"].nunique()]
+    known = errors.groupby(keys)["unique_id"].transform("size")
+    most = known.groupby(errors["horizon"]).transform("max")
+    errors = errors[known == most]
     source = errors.groupby(keys, as_index=False).agg(
         actual=("actual", "sum"),
         prediction=("prediction", "sum"),
@@ -246,7 +252,7 @@ def _labels(table: pd.DataFrame, names: list[str]) -> pd.Series:
     """Joins the columns that name a series like the automatic mode does."""
     if not names:
         return pd.Series("series", table.index)
-    parts = [table[name].astype(str).str.strip() for name in names]
+    parts = [_messy_text.written(table[name]).str.strip() for name in names]
     return parts[0].str.cat(parts[1:], sep=_JOIN) if parts[1:] else parts[0]
 
 

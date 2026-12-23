@@ -15,11 +15,13 @@ from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _choice
 from falak_ml.forecast import _ended
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _last_fits
 from falak_ml.forecast import _lineup_rows
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _predictor_members
 from falak_ml.forecast import _predictor_plan as plan
+from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _preferred
 from falak_ml.forecast import _progress
 from falak_ml.forecast import _predictor_stages as layers
@@ -28,10 +30,12 @@ from falak_ml.forecast import _refit_schedule
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _short_series
 from falak_ml.forecast import _target_choice
+from falak_ml.forecast import _timed_search
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import _validation_runs
 from falak_ml.forecast import automatic
+from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast._predictor_local import LocalMember, needs_panel
 from falak_ml.forecast._predictor_neural import NeuralMember
 from falak_ml.forecast.fitted import FittedRegression
@@ -72,6 +76,22 @@ class Config:
             "sample_weight": self.sample_weight,
             "known_by_horizon": dict(self.known_by_horizon),
         }
+
+    def worded(self, data: DataSource) -> tuple["Config", DataSource]:
+        """Loads the data and names one input per word of its text columns."""
+        if not self.known + self.static + self.past:
+            return self, data
+        source = read_data(data)
+        _input_cells.apart(self.categorical, self.known + self.past)
+        names = {
+            role: _input_cells.expand(source, getattr(self, role))
+            for role in ("known", "static", "past", "missing_inputs")
+        }
+        choices = _input_cells.by_lead(source, dict(self.known_by_horizon))
+        config = dataclasses.replace(
+            self, known_by_horizon=tuple(choices.items()), **names
+        )
+        return config, source
 
     def checked(self, data, *, weighted=True):
         """Completes short gaps, then returns valid rows and their schema."""
@@ -219,9 +239,13 @@ def _backtests(
     timings=None,
     stage="validation_seconds",
     refit=True,
+    budget=None,
+    later=0,
 ):
     """Evaluates each recipe using only the releases at each origin."""
-    runs = _validation_runs.Runs(config, history, windows, step, cutoffs, refit)
+    runs = _validation_runs.Runs(
+        config, history, windows, step, cutoffs, refit, budget, later
+    )
     with contextlib.closing(runs):
         return runs.score(lineup, timings, stage)
 
@@ -270,7 +294,14 @@ def compare(
     prefer = _preferred.settle(prefer, candidates, preset, stages, weights)
     timings = {}
     runs = _validation_runs.Runs(
-        config, prefix, windows, step, cutoffs, validation_refit
+        config,
+        prefix,
+        windows,
+        step,
+        cutoffs,
+        validation_refit,
+        budget,
+        calibration_windows,
     )
     validate = functools.partial(runs.score, timings=timings)
     objective = config.objective
@@ -283,15 +314,23 @@ def compare(
             None,
             timings=timings,
             refit=validation_refit,
+            budget=budget,
+            later=calibration_windows,
         )
-        validate = _target_choice.Choice(validate, past, objective, candidates)
+        validate = _target_choice.Choice(
+            validate,
+            past,
+            objective,
+            candidates,
+            1 if config.known else presets.season(config.freq),
+        )
     failures = errors.policy(on_error)
     with contextlib.closing(runs):
         if not budget.limited:
             # Nothing can end this comparison early, so no work is wasted.
             runs.start(candidates)
-        rows = budget.evaluate(
-            candidates, validate, objective.leaderboard, failures=failures
+        rows = _timed_search.evaluate(
+            budget, candidates, validate, objective, failures, models is None
         )
     rows, counts, records = layers.select(rows, size, objective, stages)
     blending = _preferred.Blending(layers.select, combine, objective, size)
@@ -309,7 +348,7 @@ def compare(
         budget.report,
         calibration_windows,
         timings,
-        failures,
+        budget.failures(failures),
         ended,
     )
     return dataclasses.replace(state, stages=records, choice=choice)

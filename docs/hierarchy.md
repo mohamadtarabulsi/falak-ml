@@ -20,7 +20,7 @@ dates = pd.date_range("2025-01-01", periods=42)
 stores = {"harbor": 45, "park": 30, "campus": 20}
 sales = pd.DataFrame(
     [
-        (store, date, base + date.dayofweek + date.day // 7)
+        (store, date, base + date.day_of_week + date.day // 7)
         for store, base in stores.items()
         for date in dates
     ],

@@ -11,6 +11,7 @@ import pandas as pd
 from falak_ml.forecast import _alike
 from falak_ml.forecast import _horizon_features as horizon_features
 from falak_ml.forecast import _local_recipes
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _model_costs
 from falak_ml.forecast import _observed
 from falak_ml.forecast import _output
@@ -22,6 +23,7 @@ from falak_ml.forecast import _shared
 from falak_ml.forecast import _short_gaps
 from falak_ml.forecast import _side_by_side
 from falak_ml.forecast import _validation
+from falak_ml.forecast import _zones
 from falak_ml.forecast.data import DataSource
 from falak_ml.forecast.demand import _Demand
 from falak_ml.forecast.kalman import _observation_order
@@ -51,6 +53,7 @@ def _forecast(
     _sample_weights.mark(observed, history, sample_weight)
     if inputs:
         _observed.carry(observed, history, freq, tuple(known), **inputs)
+    _zones.noted(observed, history)
     grid = requested[_KEYS].copy()
     return _output.aligned(grid, recipe(observed, requested, freq=freq))
 
@@ -148,7 +151,8 @@ class LocalMember:
                 frame.groupby("unique_id").size().min(),
                 self.horizon,
             )
-        if not frame[_KEYS].equals(self.history[_KEYS].reset_index(drop=True)):
+        keys = self.history[_KEYS].reset_index(drop=True)
+        if not _messy_text.same_rows(frame[_KEYS], keys):
             raise ValueError("Expected sorted, normalized local history")
         if not isinstance(self._reserved, frozenset) or any(
             not isinstance(key, str) or not key.strip()

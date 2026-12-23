@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from falak_ml.effects import _place_table
+from falak_ml.forecast import _frequencies
 from falak_ml.forecast import data as sources
 
 _MOST_GAPS = 0.05
@@ -61,7 +62,7 @@ def _dates(values: pd.Series) -> pd.Series:
     """Reads dates stored as text and keeps whole numbers as they are."""
     if pd.api.types.is_integer_dtype(values):
         return values
-    dates = pd.to_datetime(values)
+    dates = pd.to_datetime(values).dt.as_unit("ns")
     if dates.dt.tz is not None:
         dates = dates.dt.tz_localize(None)
     return dates
@@ -133,7 +134,7 @@ def frequency(dates: pd.Index) -> str | int:
         steps = np.unique(np.diff(dates.to_numpy()))
         found = int(steps[0]) if len(steps) == 1 else None
     else:
-        found = pd.infer_freq(dates) if len(dates) > 2 else None
+        found = _frequencies.infer(dates) if len(dates) > 2 else None
     if found is None:
         raise ValueError("The dates have no regular step")
     return found

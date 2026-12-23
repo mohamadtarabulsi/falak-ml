@@ -65,6 +65,8 @@ def _recipe(name):
         ("gru", {"hidden_fc_sizes": [], "activation": "relu"}, "activation"),
         ("gru", {"activation": "unknown"}, "activation"),
         ("tide", {"activation": "relu"}, "activation"),
+        ("gru", {"linear_skip": 1}, "linear_skip must be a bool"),
+        ("mlp", {"linear_skip": True}, "linear_skip requires gru, lstm or rnn"),
     ],
 )
 def test_invalid_options(name, options, field):

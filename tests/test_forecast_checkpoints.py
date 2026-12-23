@@ -70,10 +70,19 @@ def test_license_and_digest(tmp_path):
         "tirex", tmp_path, acknowledge_license=True, sha256=digest
     )
     model.verify()
+    with pytest.raises(ValueError, match="license"):
+        forecast.checkpoint_model("timesfm3", tmp_path)
     joint = forecast.checkpoint_model(
         "timesfm3", tmp_path, acknowledge_license=True, joint=True
     )
     assert _local_recipes.requires_panel(joint)
+    # Archives from before the question store False for a local folder.
+    saved = _local_recipes.encode(joint)
+    saved["parameters"]["options"]["acknowledge_license"] = False
+    assert _local_recipes.decode(saved, checkpoints=[joint]) is joint
+    saved["parameters"]["options"]["joint"] = False
+    with pytest.raises(ValueError, match="matching local"):
+        _local_recipes.decode(saved, checkpoints=[joint])
 
 
 def test_reject_bad_bindings(tmp_path):

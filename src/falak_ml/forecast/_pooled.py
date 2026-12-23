@@ -2,27 +2,44 @@
 """Assembles global regression examples in a single dense training matrix."""
 
 from collections import abc
+import contextlib
 import dataclasses
 import functools
 from typing import Any
 
 import numpy as np
-from sklearn import base, config_context, pipeline, preprocessing
+from sklearn import base, config_context, linear_model
+from sklearn import pipeline, preprocessing
 from sklearn.utils.validation import has_fit_parameter
 
 from falak_ml.forecast import _candidate_errors as errors
 from falak_ml.forecast import _example_share
 from falak_ml.forecast import _horizon_features as horizon_features
+from falak_ml.forecast import _processors
 from falak_ml.forecast import _tree_devices
 from falak_ml.forecast import training_budget
 from falak_ml.forecast._regression_features import Array as _Array
 
+# Largest range of a steady input, as a share of the target's deviation.
+_STEADY = 0.01
 
-def standardize(values: _Array) -> tuple[_Array, _Array, _Array]:
-    """Calculates finite, per-series target statistics from training only."""
+# Changes smaller than this share of the deviation are rounding errors.
+_ROUNDING = 1e-6
+
+
+def standardize(values: _Array, step: int = 0) -> tuple[_Array, _Array, _Array]:
+    """Calculates finite, per-series target statistics from training only.
+
+    With a step, the scale is the deviation of changes over that many periods.
+    A series that changes by the same amount each time keeps its usual scale.
+    """
     with np.errstate(over="ignore", invalid="ignore"):
         center = values.mean(axis=1, keepdims=True)
         scale = values.std(axis=1, keepdims=True)
+        if step:
+            changes = values[:, step:] - values[:, :-step]
+            spread = changes.std(axis=1, keepdims=True)
+            scale = np.where(spread > _ROUNDING * scale, spread, scale)
         scale[scale == 0] = 1
         targets = (values - center) / scale
     if not np.isfinite(scale).all() or not np.isfinite(targets).all():
@@ -54,6 +71,8 @@ class Training:
     )
 
     weights: _Array | None = None
+    # Marks the leading columns of origins measured in units of the target.
+    same_units: tuple[bool, ...] = ()
 
     @property
     def availability_dates(self) -> np.ndarray:
@@ -140,6 +159,24 @@ def _spares_inputs(learner: Any) -> bool:
     return package in {"lightgbm", "xgboost", "catboost"}
 
 
+@contextlib.contextmanager
+def _overwriting(learner: Any):
+    """Lets linear models center arrays in place that nobody reads again.
+
+    Their own copy would take as much memory as the training rows. The
+    setting of the caller returns after the fit.
+    """
+    if type(learner) not in (linear_model.Ridge, linear_model.LinearRegression):
+        yield
+        return
+    setting = learner.copy_X
+    learner.copy_X = False
+    try:
+        yield
+    finally:
+        learner.copy_X = setting
+
+
 def _fit_weights(
     learner: Any, weights: _Array, *, required: bool = True
 ) -> dict[str, _Array]:
@@ -156,6 +193,37 @@ def _fit_weights(
     if required:
         raise ValueError("The final regressor must accept sample_weight")
     return {}
+
+
+def _first_step(learner: Any) -> Any:
+    """Finds the step that reads the inputs inside pipelines and wrappers."""
+    while True:
+        if isinstance(learner, pipeline.Pipeline) and learner.steps:
+            learner = learner.steps[0][1]
+        elif getattr(learner, "estimator", None) is not None:
+            learner = learner.estimator
+        else:
+            return learner
+
+
+def _level_steady_inputs(learner: Any, rows: "Batch", design: _Array) -> None:
+    """Replaces past values that hardly ever move by their average.
+
+    The rolling mean of a series that repeats each week varies by roundoff.
+    Divided by its spread it looks like any other input, and a recursive
+    forecast multiplies its own tiny errors at every step. The limit follows
+    the spread of the target, so inputs in other units don't take part.
+    """
+    scaler = _first_step(learner)
+    if not isinstance(scaler, preprocessing.StandardScaler):
+        return
+    active = slice(None) if rows.weights is None else rows.weights > 0
+    with np.errstate(over="ignore", invalid="ignore"):
+        limit = _STEADY * rows.targets[active].std()
+    for index in np.flatnonzero(rows.same_units):
+        column = design[active, index]
+        if 0 < np.ptp(column) < limit:
+            design[:, index] = column.mean()
 
 
 def _constant_inputs(learner: Any, design: _Array, weights: _Array):
@@ -204,12 +272,16 @@ def learn(
     if options:
         fit = functools.partial(fit, **options)
     if weights is None:
-        errors.call("fit", fit, design, targets)
+        with _processors.training(learner, design.size):
+            errors.call("fit", fit, design, targets)
         return learner
     # Use explicit pipeline step names regardless of global routing.
     params = _fit_weights(learner, weights)
     constants = _constant_inputs(learner, design, weights)
-    with config_context(enable_metadata_routing=False):
+    with (
+        config_context(enable_metadata_routing=False),
+        _processors.training(learner, design.size),
+    ):
         errors.call("fit", fit, design, targets, **params)
     if constants is not None:
         fixed, centers = constants
@@ -225,6 +297,7 @@ class Batch:
     targets: _Array
     segments: list[tuple[int, int, np.ndarray | None, slice]]
     weights: _Array | None = None
+    same_units: tuple[bool, ...] = ()
 
     def fit(
         self,
@@ -238,8 +311,14 @@ class Batch:
         arrays = (self.design, self.targets, self.weights)
         # Some estimators center inputs in place if copy_X=False.
         if preserve and not _spares_inputs(learner):
-            arrays = [None if item is None else item.copy() for item in arrays]
-        return learn(learner, *arrays, fit_kwargs)
+            arrays = [
+                None if item is None else item.copy(order="K")
+                for item in arrays
+            ]
+        _level_steady_inputs(learner, self, arrays[0])
+        # The arrays are copies, or the caller has no use for them anymore.
+        with _overwriting(learner):
+            return learn(learner, *arrays, fit_kwargs)
 
     def weighted(self) -> tuple[_Array, _Array, _Array | None]:
         """Returns only the examples that count, with any weights they have."""
@@ -300,7 +379,7 @@ def batch(
         for lead in leads:
             if lead not in positive:
                 raise ValueError(f"No positive sample_weight for lead {lead}")
-    return Batch(design, targets, segments, weights)
+    return Batch(design, targets, segments, weights, group.same_units)
 
 
 def train(

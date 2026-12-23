@@ -44,7 +44,8 @@ def _local(name: str, recipe: Any) -> dict:
     """Checks the actual serialized local subset accepted by Predictor."""
     supported = _local_recipes.is_local(recipe)
     settings = _local_recipes.encode(recipe)["parameters"] if supported else {}
-    extra = {"bats": "tbats", "tbats": "tbats", "prophet": "prophet"}
+    engine = settings.get("engine", "tbats")
+    extra = {"bats": "tbats", "tbats": engine, "prophet": "prophet"}
     draws = {
         "kalman",
         "kernel_npts",

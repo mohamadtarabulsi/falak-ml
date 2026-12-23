@@ -13,9 +13,9 @@ from falak_ml.forecast import _distributions
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _validation
-from falak_ml.forecast.arima import _candidates
 from falak_ml.forecast.arima import _Conditional
 from falak_ml.forecast.arima import _fixed
+from falak_ml.forecast.arima import _search
 from falak_ml.forecast.arima import _Specification
 from falak_ml.forecast.arima import _states
 from falak_ml.forecast.arima import Order
@@ -69,7 +69,7 @@ class _Output:
 
 def _forecast(
     candidates: tuple[_Specification, ...],
-    validation: int,
+    validation: int | None,
     max_iter: int,
     output: _Output,
 ) -> Forecaster:
@@ -81,8 +81,8 @@ def _forecast(
     ) -> pd.DataFrame:
         """Generates distributions for all steps, including reporting gaps."""
         panel = features.make_panel(history, future, freq, calendar=False)
-        states = _states(history, panel, candidates, validation, max_iter)
         with np.errstate(over="ignore", invalid="ignore"):
+            states = _states(history, panel, candidates, validation, max_iter)
             values = np.concatenate(
                 [output.values(state, i) for i, state in enumerate(states)]
             )
@@ -152,7 +152,7 @@ def arima_samples(
     """
     return _forecast(
         _fixed(order, seasonal_order, constant),
-        0,
+        None,
         max_iter,
         _samples(num_samples, method, seed),
     )
@@ -173,7 +173,7 @@ def arima_quantiles(
     """
     return _forecast(
         _fixed(order, seasonal_order, constant),
-        0,
+        None,
         max_iter,
         _quantiles(quantiles),
     )
@@ -182,7 +182,7 @@ def arima_quantiles(
 def auto_arima_samples(
     *,
     period: int | None = None,
-    validation: int = 7,
+    validation: int | None = None,
     max_iter: int = 60,
     num_samples: int = 100,
     method: str = "gaussian",
@@ -194,8 +194,7 @@ def auto_arima_samples(
     seed arguments follow arima_samples. All paths share the winning order.
     """
     return _forecast(
-        _candidates(period),
-        _validation.positive(validation, "validation"),
+        *_search(period, validation),
         max_iter,
         _samples(num_samples, method, seed),
     )
@@ -204,7 +203,7 @@ def auto_arima_samples(
 def auto_arima_quantiles(
     *,
     period: int | None = None,
-    validation: int = 7,
+    validation: int | None = None,
     max_iter: int = 60,
     quantiles: abc.Sequence[float] = (0.05, 0.5, 0.95),
 ) -> Forecaster:
@@ -214,8 +213,7 @@ def auto_arima_quantiles(
     settings as arima_quantiles. Each series gets its own refitted model.
     """
     return _forecast(
-        _candidates(period),
-        _validation.positive(validation, "validation"),
+        *_search(period, validation),
         max_iter,
         _quantiles(quantiles),
     )

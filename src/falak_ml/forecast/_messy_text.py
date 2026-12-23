@@ -64,14 +64,39 @@ _DAYS = (
     "%b-%y",
     "%Y",
 )
-# Two short numbers and a year, as in 5/4/2025 or 05.04.25 10:30.
-_SHORT_DATE = r"^(\d{1,2})([/.-])(\d{1,2})[/.-](?:\d{4}|\d{2})(?!\d)"
 _TIMES = ("", " %H:%M", " %H:%M:%S", " %I:%M %p", " %I:%M:%S %p")
 # Share of entries that may be words before a column counts as text.
 _STRAY = 0.02
 # Numbers without any sign beside them, and what pandas writes for a blank.
 _BARE = re.compile(r"(?:[\d.,+-]|(?<=\d)e-(?=\d)|nan)*")
 _MIDNIGHT = r"^(\d{4}-\d{2}-\d{2})[T ]00:00(?::00)?[+-]\d{2}:?\d{2}$"
+
+
+def written(values: pd.Series) -> pd.Series:
+    """Writes values as text, and a missing one as nan, NaT or <NA>.
+
+    In pandas 3 astype(str) alone leaves missing values missing, so rows
+    would drop out of groups without a word.
+    """
+    text = values.astype(str)
+    if text.isna().any():
+        text = text.where(text.notna(), values.astype(object).map(str))
+    return text
+
+
+def _untyped(rows: pd.DataFrame) -> pd.DataFrame:
+    """Stores text as object, also in the names of the columns."""
+    text = [isinstance(kind, pd.StringDtype) for kind in rows.dtypes]
+    changed = rows.astype(dict.fromkeys(rows.columns[text], object))
+    return changed.set_axis(changed.columns.astype(object), axis=1)
+
+
+def same_rows(left: pd.DataFrame, right: pd.DataFrame) -> bool:
+    """Compares tables, one of which another version of pandas can have made.
+
+    pandas 2 stores text as object and pandas 3 as str.
+    """
+    return left.equals(right) or _untyped(left).equals(_untyped(right))
 
 
 def is_blank(values: pd.Series) -> pd.Series:
@@ -99,9 +124,14 @@ def whole(values: pd.Series) -> pd.Series:
 
 
 def bare(text: pd.Series) -> pd.Series:
-    """Strips spaces, currencies and brackets around negative numbers."""
+    """Strips currencies, brackets around negative numbers and most spaces.
+
+    A space between digits stays, unless it separates thousands. So 1 250 is
+    a number, but not a postal code such as 811 01 or a telephone number.
+    """
     text = text.str.lower().str.replace(r"(?:us|r)?\$", "", regex=True)
-    text = text.str.replace(r"[€£¥₹%\s'’\u00a0]", "", regex=True)
+    text = text.str.replace(r"[€£¥₹%'’]", "", regex=True)
+    text = text.str.replace(_text_style.SPACES, "", regex=True)
     text = text.str.replace(r"^\((.+)\)$", r"-\1", regex=True)
     text = text.str.replace("−", "-")
     text = text.str.replace(rf"^(-?)(?:{_CODES})(-?\d.*)$", r"\1\2", regex=True)
@@ -112,9 +142,10 @@ def _plain(values: pd.Series) -> pd.Series:
     """Writes numbers without the signs that people put beside them."""
     text = values.astype(str)
     # Most columns hold bare numbers, and stripping signs takes long.
-    if _BARE.fullmatch("".join(text)):
+    if _BARE.fullmatch("".join(text.fillna("nan"))):
         return text
-    return bare(text.str.strip().str.replace("_", ""))
+    text = text.str.strip().str.replace(_text_style.UNDERSCORE, "", regex=True)
+    return bare(text)
 
 
 def _grouped(text: pd.Series, given: pd.Series) -> bool:
@@ -246,23 +277,28 @@ def day_first(values: pd.Series) -> bool:
     A number above 12 settles it. Without any, the order that gives the more
     regular calendar wins, and the month comes first if both are regular.
     """
-    if pd.api.types.is_datetime64_any_dtype(values):
+    found = _text_style.short_dates(values)
+    if found.empty:
         return False
-    unique = pd.Series(values.dropna().astype(str).str.strip().unique())
-    parts = unique.str.extract(_SHORT_DATE)
-    known = parts[0].notna()
-    if not known.any():
-        return False
-    first, second = (parts.loc[known, name].astype(int) for name in (0, 2))
-    if (parts.loc[known, 1] == ".").all():
-        return True
-    if (first > 12).any() or (second > 12).any():
-        return bool((first > 12).sum() > (second > 12).sum())
+    order = _text_style.day_first(found)
+    if order is not None:
+        return order
     month, day = (
-        _spread(pd.to_datetime(unique[known], format="mixed", dayfirst=order))
-        for order in (False, True)
+        _spread(
+            pd.to_datetime(
+                found["date"], format="mixed", dayfirst=first, errors="coerce"
+            )
+        )
+        for first in (False, True)
     )
     return day < month
+
+
+def near(stamps: pd.Series) -> pd.Series:
+    """Leaves out years such as 1067, which only pandas 3 can hold."""
+    zone = stamps.dt.tz
+    first, last = pd.Timestamp("1678", tz=zone), pd.Timestamp("2262", tz=zone)
+    return stamps.where(stamps.between(first, last, inclusive="left"))
 
 
 def _formats(text: pd.Series) -> list[pd.Series]:
@@ -277,7 +313,7 @@ def _formats(text: pd.Series) -> list[pd.Series]:
         fits[day + time] = stamps.count()
     most = max(1, *fits.values())
     return [
-        pd.to_datetime(text, format=form, errors="coerce")
+        near(pd.to_datetime(text, format=form, errors="coerce"))
         for form, count in fits.items()
         if count == most
     ]
@@ -382,7 +418,7 @@ def dates(values: pd.Series) -> tuple[pd.Series, str | None]:
         ValueError: If no single format reads every entry.
     """
     if pd.api.types.is_datetime64_any_dtype(values):
-        return values, None
+        return pd.to_datetime(values).dt.as_unit("ns"), None
     text = _entries(values)
     given = text[~is_blank(values)]
     unique = pd.Series(given.unique())
@@ -418,4 +454,6 @@ def local_days(values: pd.Series) -> pd.Series | None:
         return days if (days == days.dt.normalize()).all() else None
     text = values.astype(str).str.strip()
     days = text.str.extract(_MIDNIGHT, expand=False)
-    return None if days.isna().any() else pd.to_datetime(days)
+    if days.isna().any():
+        return None
+    return pd.to_datetime(days).dt.as_unit("ns")

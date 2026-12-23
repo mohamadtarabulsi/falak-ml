@@ -14,6 +14,7 @@ from falak_ml.checks import _case
 from falak_ml.checks import _models
 from falak_ml.checks import _registry
 from falak_ml.forecast import _calendar_guess
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _past_words
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import panel as panels
@@ -88,7 +89,7 @@ class ForecastCase(_case.Case):
             freq=self.plan.freq,
         )
         found = found.assign(
-            unique_id=found["unique_id"].astype(str),
+            unique_id=_messy_text.written(found["unique_id"]),
             ds=pd.to_datetime(found["ds"]).dt.as_unit("ns"),
         )
         names = ["prediction", "lower", "upper"]
@@ -98,7 +99,8 @@ class ForecastCase(_case.Case):
                 "Expected one row per item and date with a column prediction. "
                 f"The model returned {list(found.columns)}"
             )
-        keys = future[_KEYS].assign(unique_id=future["unique_id"].astype(str))
+        keys = future[_KEYS]
+        keys = keys.assign(unique_id=_messy_text.written(keys["unique_id"]))
         joined = keys.merge(found[[*_KEYS, *names]], how="left", on=_KEYS)
         return joined.assign(
             **{
@@ -216,13 +218,13 @@ def _history(data: pd.DataFrame, known: tuple[str, ...]) -> pd.DataFrame:
         raise ValueError(f"No column {columns}")
     items = data["unique_id"] if "unique_id" in data else "item"
     frame = data[["ds", "y", *names]].assign(unique_id=items)
-    frame["ds"] = pd.to_datetime(frame["ds"])
+    frame["ds"] = pd.to_datetime(frame["ds"]).dt.as_unit("ns")
     frame["y"] = pd.to_numeric(frame["y"])
     if known and "known_at" not in frame:
         # Planned inputs count as known from the start unless dated.
         frame["known_at"] = frame["ds"].min() - pd.Timedelta(3660, "D")
     frame = frame.dropna(subset=["y"])
-    frame["unique_id"] = frame["unique_id"].astype(str)
+    frame["unique_id"] = _messy_text.written(frame["unique_id"])
     return frame.sort_values(_KEYS, ignore_index=True)
 
 

@@ -89,6 +89,17 @@ so you can see whether it still falls. Use
 `chronos_model(path, covariates=True)` for a saved median forecaster. Pass
 local checkpoints as `pathlib.Path`.
 
+## Know what to expect
+
+Tuning rarely pays off on ordinary series, so no preset does it. We tuned
+Chronos-3 small on 55 to 100 public series each of daily and weekly data, with
+`lora_rank=8`, `learning_rate=1e-5`, `steps=50` and `batch_size=16`. On later
+dates the error fell by up to 2%, and only one of four data sets gained more
+than chance allows. Training took 20 to 65 seconds on four processors.
+Training all weights with the same settings raised the error by a third or
+more. So start with `lora_rank` and compare on past dates before you keep a
+tuned model.
+
 ## Keep the tuned model in a Predictor
 
 `finetuned_chronos_model` trains again at every forecast. To train once and

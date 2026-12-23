@@ -8,6 +8,7 @@ import dataclasses
 from typing import Any, TYPE_CHECKING
 
 from falak_ml.forecast import (
+    _forest_steps,
     _polars_bands,
     _validation,
     lag_transforms as lt,
@@ -85,9 +86,12 @@ class PreparedPolars:
                 train = train.with_columns(
                     horizon=engine.lit(lead, engine.Int64)
                 )
-            dates = self._design.panel.dates[
-                train["step"] + train["horizon"] - 1
-            ]
+            # The first target after an origin belongs to the origin's date.
+            dates = train["ds"]
+            if lead > 1 or self._design.plan.strategy == "stacked":
+                dates = self._design.panel.dates[
+                    train["step"] + train["horizon"] - 1
+                ]
             rows.append(
                 train.select(
                     "unique_id",
@@ -123,7 +127,7 @@ class PreparedPolars:
             or model._state.features is not self._state.features
         ):
             raise ValueError("Expected a model fitted on this preparation")
-        history = polars_design._history(
+        history = polars_retained.history(
             plan, self._design.panel, self._state.origin
         )
         count = _validation.positive(steps, "steps")
@@ -148,7 +152,9 @@ class PreparedPolars:
                             train,
                             lead,
                             name,
-                            fitted[lead].predict(features.copy()),
+                            _forest_steps.predict(
+                                fitted[lead], features.copy()
+                            ),
                             stacked=plan.strategy == "stacked",
                         )
                     )
@@ -263,6 +269,7 @@ def preprocess_polars(
         date_timezone=date_timezone,
         known_by_horizon=known_by_horizon,
         sample_weight=sample_weight,
+        reuse=False,
     )
     design = design.resolve(design.panel.count)
     state, batches = design.inputs(design.panel.count)

@@ -212,7 +212,7 @@ def _constant(value):
 def test_fills_do_not_update_selector_scores_or_calibration():
     # Scoring the filled zero would break the tie in favor of the wrong model.
     panel = gaps.prepare_gaps(_daily([0, None, 10]), max_gap=1)
-    panel.filled.drop(index=0, inplace=True)
+    panel.filled.pop("ds")
     result = panel.run(
         {"zero": _constant(0), "ten": _constant(10)},
         horizon=1,

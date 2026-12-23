@@ -27,7 +27,7 @@ from falak_ml.forecast.distributed_frame import fit_distributed_frame
 
 def calendar(rows):
     return rows.assign(
-        weekend=(rows.ds.dt.weekday >= 5).astype(int),
+        weekend=(rows.ds.dt.day_of_week >= 5).astype(int),
         known_at="2024-12-31",
     )
 

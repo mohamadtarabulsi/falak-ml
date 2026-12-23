@@ -15,7 +15,9 @@ from falak_ml.forecast import _distributed_xgboost as xgb
 _ATTEMPTS = 3
 _RETURN = 60.0  # Seconds in which a stopped worker is usually replaced.
 _PATROL = 1.0  # Seconds between two looks at the workers during training.
-_PAUSE = 0.02  # Longest delay in seconds until a finished step is noticed.
+_PAUSE = 0.003  # Longest delay in seconds until a finished step is noticed.
+_LISTEN = 0.02  # Seconds that a worker needs to listen for the others.
+_LEADS = 5  # Most of these leads that a worker waits before it connects.
 _GRACE = 10.0  # Seconds for the other workers to notice that one is gone.
 _running = []  # Fits with a LightGBM step in this process.
 
@@ -85,7 +87,7 @@ def _homes(client: Any, parts: list) -> list[str]:
 
 
 def _connected(
-    fit: str, function: abc.Callable, *args: Any, **kwargs: Any
+    fit: str, wait: float, function: abc.Callable, *args: Any, **kwargs: Any
 ) -> Any:
     """Runs a LightGBM step in a thread without connections of its own.
 
@@ -96,6 +98,7 @@ def _connected(
     booster.free_network(types.SimpleNamespace())
     _running.append(fit)
     try:
+        time.sleep(wait)
         return function(*args, **kwargs)
     finally:
         _running.remove(fit)
@@ -120,6 +123,7 @@ class _Ordered:
         self._name = uuid.uuid4().hex
         self._parts = []
         self._places = {}  # Workers by the key of a step that names them.
+        self._started = 0  # Workers that were told to train.
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._client, name)
@@ -160,6 +164,7 @@ class _Ordered:
         job = self._client.submit(
             _connected,
             self._name,
+            self._lead(kwargs),
             function,
             *args,
             key=f"{name}-{uuid.uuid4().hex}",
@@ -167,6 +172,19 @@ class _Ordered:
         )
         self._places[job.key] = kwargs["workers"]
         return job
+
+    def _lead(self, options: dict[str, Any]) -> float:
+        """Lets the workers with later ranks start to listen first.
+
+        Every worker connects to those after it and tries again only after
+        a fifth of a second if one of them doesn't listen yet. LightGBM
+        starts the workers in the order of their ranks.
+        """
+        count = options.get("num_machines")
+        if count is None:
+            return 0.0
+        self._started += 1
+        return _LISTEN * min(count - self._started, _LEADS)
 
     def compute(self, parts: list) -> list:
         """Builds every part on the worker that will train on it."""

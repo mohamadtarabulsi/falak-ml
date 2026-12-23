@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0 AND Apache-2.0
-# Copyright 2018-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # Adapted from AutoGluon 1.6.4 timeseries/utils/features.py. Changes: reserve
 # Falak panel and release keys, static features, row weights and exclusions.
 # Preserve the source order and require complete numeric past observations.
@@ -12,7 +12,7 @@ import pandas as pd
 from falak_ml.forecast import _ragged, _types
 from falak_ml.forecast.data import DataSource, read_data
 from falak_ml.forecast.history import _infer
-from falak_ml.forecast.panel import _normalize, _RESERVED
+from falak_ml.forecast.panel import _normalize, _RESERVED, planned
 
 _FIELDS = frozenset(("ds", "unique_id", "y", "available_at", "known_at"))
 
@@ -49,6 +49,7 @@ def discover(
     source = read_data(data)
     required = ["ds", "y", *names]
     if options.get("known"):
+        source = planned(source)
         required.append("known_at")
     elif "known_at" in source:
         raise ValueError("Declare known columns when supplying known_at")
