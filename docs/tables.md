@@ -81,6 +81,10 @@ small as noise.
 4. Models are mixed by their predictions for rows they haven't seen. The mix is
    kept only if it beats the best single model on rows that didn't choose its
    weights. `predictor.leaderboard()` shows every score and weight.
+5. One model of each chosen kind learns from every row and predicts new ones.
+   That is about as good as averaging the models of all five tests, and several
+   times faster. The average stays where a time limit allowed fewer than 100
+   trees, and beside pretrained models, which take nearly all of the time.
 
 If nothing beats always guessing the average, the report says not to use the
 model. It says the same if the gain is so small that it can be chance: smaller

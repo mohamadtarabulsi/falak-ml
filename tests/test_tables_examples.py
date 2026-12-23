@@ -17,6 +17,7 @@ from falak_ml.tables import _columns
 from falak_ml.tables import _encoding
 from falak_ml.tables import _examples
 from falak_ml.tables import _folds
+from falak_ml.tables import _serving
 from falak_ml.tables import _training
 from falak_ml.tables import table_models
 from tests import training_data
@@ -269,9 +270,9 @@ def test_mixes_average_each_model_over_the_parts_that_hold_it():
         )
 
     parts = [
-        _training.Part(encoder, {"a": constant(1.0)}),
-        _training.Part(encoder, {"a": constant(3.0)}),
-        _training.Part(encoder, {"b": constant(10.0)}),
+        _serving.Part(encoder, {"a": constant(1.0)}),
+        _serving.Part(encoder, {"a": constant(3.0)}),
+        _serving.Part(encoder, {"b": constant(10.0)}),
     ]
-    found = _training.average(parts, frame, kinds, {"a": 0.75, "b": 0.25})
+    found = _serving.average(parts, frame, kinds, {"a": 0.75, "b": 0.25})
     np.testing.assert_allclose(found, [[4.0], [4.0]])
