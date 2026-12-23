@@ -12,6 +12,7 @@ from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _local_recipes
 from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _predictor_validation as splits
+from falak_ml.forecast import _target_change
 from falak_ml.forecast import _trust_checks
 from falak_ml.forecast import trial_log
 from falak_ml.forecast.predictor import Predictor
@@ -142,10 +143,11 @@ def _costs(horizon, options, data, models) -> dict[str, _Cost]:
     }
     for name, model in parted.items():
         # Each part trains like the model that serves all steps at once.
+        kind = type(_target_change.learner(model))
         twin = next(
             costs[key]
             for key, other in shared.items()
-            if type(other.estimator) is type(model.estimator)
+            if isinstance(_target_change.learner(other), kind)
         )
         parts = tuple(horizon * value for value in twin.fit)
         costs[name] = _Cost(parts, twin.ahead, twin.limit)

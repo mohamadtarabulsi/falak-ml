@@ -190,7 +190,7 @@ def test_driver_checks_input_before_dispatch(session):
             source.withColumn("unique_id", source.unique_id.cast("double")),
             horizon=1,
         )
-    with pytest.raises(ValueError, match="known_at"):
+    with pytest.raises(ValueError, match="weather"):
         spark.spark_predict(source, horizon=1, known=["weather"])
     with pytest.raises(ValueError, match="sequence"):
         spark.spark_predict(source, horizon=1, known="weather")

@@ -178,6 +178,14 @@ class Stack:
         return _output(panel.rows, self._levels, predictions)
 
 
+def _groups(by: abc.Sequence[str]) -> tuple[str, ...]:
+    """Checks the columns whose groups get a fit of their own."""
+    dimensions = _blends_grid.labels(by, "by")
+    if not set(dimensions).issubset({"unique_id", "horizon"}):
+        raise ValueError("Group by unique_id, horizon or both")
+    return dimensions
+
+
 def _walk(
     panel: _blends_grid.Panel,
     by: abc.Sequence[str],
@@ -194,9 +202,7 @@ def _walk(
     With tested, forecasts come from the fits only where these did better than
     the candidates at earlier origins.
     """
-    dimensions = _blends_grid.labels(by, "by")
-    if not set(dimensions).issubset({"unique_id", "horizon"}):
-        raise ValueError("Group by unique_id, horizon or both")
+    dimensions = _groups(by)
     minimum = _validation.positive(minimum, "min_samples")
     label = "quantile_ensemble" if levels else "stack"
     if label in panel.names:

@@ -53,7 +53,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`paths`](../../src/falak_ml/forecast/paths.py#L117) | Draws future paths by resampling entire historical error vectors. |
 | [`plot_distribution`](../../src/falak_ml/forecast/distribution_plots.py#L52) | Draws one histogram per component with optional exceedance rates. |
 | [`probabilistic`](../../src/falak_ml/forecast/probabilistic.py#L28) | Forecasts samples or quantiles on historical or future dates. |
-| [`quantile_ensemble`](../../src/falak_ml/forecast/stack.py#L329) | Minimizes historical pinball loss with noncrossing quantile forecasts. |
+| [`quantile_ensemble`](../../src/falak_ml/forecast/stack.py#L335) | Minimizes historical pinball loss with noncrossing quantile forecasts. |
 | [`quantile_regression`](../../src/falak_ml/forecast/probabilistic.py#L153) | Trains regressors under quantile loss for one or many leads. |
 | [`QuantileSelection`](../../src/falak_ml/forecast/quantile_selection.py#L28) | A refitted winner and the evidence for choosing it. |
 | [`recalibrate_quantiles`](../../src/falak_ml/forecast/recalibration.py#L128) | Corrects each model's forecast quantiles from previously released errors. |
@@ -64,7 +64,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`simulate_panel`](../../src/falak_ml/forecast/simulation.py#L114) | Simulate correlated series with a known schedule and AR(1) errors. |
 | [`SimulatedPanel`](../../src/falak_ml/forecast/simulation.py#L14) | Model inputs and withheld observations from a panel simulation. |
 | [`Stack`](../../src/falak_ml/forecast/stack.py#L118) | Rolling forecast results with a frozen learner for each group. |
-| [`stack`](../../src/falak_ml/forecast/stack.py#L281) | Learns corrections to the mean of out-of-sample point predictions. |
+| [`stack`](../../src/falak_ml/forecast/stack.py#L287) | Learns corrections to the mean of out-of-sample point predictions. |
 | [`statsforecast_samples`](../../src/falak_ml/forecast/marginal_sampling.py#L98) | Sample a StatsForecast estimator's native intervals without residuals. |
 | [`theta_quantiles`](../../src/falak_ml/forecast/theta_distribution.py#L81) | Computes exact conditional Gaussian quantiles for probabilistic. |
 | [`theta_samples`](../../src/falak_ml/forecast/theta_distribution.py#L34) | Simulates full paths for probabilistic, including any reporting gap. |

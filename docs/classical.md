@@ -1,8 +1,8 @@
 # Prophet, BATS and TBATS
 
 For the original estimators, run
-`python -m pip install "falak-ml[prophet,tbats]"`. You can install either extra
-separately. The example below tests each model on the same two weeks,
+`python -m pip install "falak-ml[prophet,tbats,statsforecast]"`. You can install
+each extra separately. The example below tests each model on the same two weeks,
 fitting one model per series at each weekly cutoff.
 
 ```python
@@ -44,34 +44,32 @@ print(forecast.scores(rows)[["model", "mae", "rmse"]].round(2))
   on them first. Both use one worker by default. To search over ARMA errors
   and the Box-Cox transform, omit the two `False` settings in the example.
 
-## Start with the fast TBATS
+## Choose the engine for TBATS
 
-`forecast.tbats` calls the tbats package, which searches slowly.
-[StatsForecast](statsforecast-models.md) has its own version with a similar
-error. On monthly, daily and hourly test series, `forecast.tbats` took 20 to
-80 times as long. If every period is a whole number, start with AutoTBATS
-from the `statsforecast` extra:
+`forecast.tbats` works with either of two packages. `engine="auto"`, the
+default, takes the `statsforecast` extra if it is installed and fits your
+settings, and the `tbats` extra otherwise.
+
+| Engine | Use it for |
+| --- | --- |
+| `"statsforecast"` | Whole periods such as `[7]` or `[24, 168]`. It is much faster. |
+| `"tbats"` | Periods such as 365.25, models without a period, and options such as `n_jobs=2`. |
 
 ```python
-from statsforecast.models import AutoTBATS
-
-fast = AutoTBATS(season_length=7, use_arma_errors=False, use_boxcox=False)
-rows = forecast.backtest(
-    "examples/daily.csv",
-    {"AutoTBATS": forecast.statsforecast_model(fast), "TBATS": models["TBATS"]},
-    horizon=7,
-    windows=2,
-)
-print(forecast.scores(rows)[["model", "mae", "rmse"]].round(2))
-#        model   mae  rmse
-# 0  AutoTBATS  3.51  4.29
-# 1      TBATS  3.56  4.36
+fast = forecast.tbats([7], engine="statsforecast")
+original = forecast.tbats([7], engine="tbats")
 ```
 
-Use `forecast.tbats` for periods such as 365.25, which StatsForecast
-rejects, and `forecast.bats` for the model without trigonometric terms.
-Without the two `False` settings, one series of 186 days took 23 seconds in
-`forecast.tbats` and 1.5 in AutoTBATS. `forecast.bats` can take minutes.
+With StatsForecast, Falak first decides whether a Box-Cox transform helps, then
+compares the trends with ARMA errors. AutoTBATS repeats the ARMA search for both
+choices of the transform. On monthly, daily and hourly test series, Falak took
+1.1 to 1.4 seconds per series and Darts' `AutoTBATS` 1.8 to 2.9, with no
+measurable difference in error. The tbats package took 17 to 20 seconds.
+
+The two engines give slightly different forecasts, so a saved model keeps its
+engine. Models saved before this choice existed go on with the tbats package.
+`forecast.bats`, the model without trigonometric terms, always uses that package
+and can take minutes.
 
 ## Get ranges, use more inputs, handle uneven dates
 

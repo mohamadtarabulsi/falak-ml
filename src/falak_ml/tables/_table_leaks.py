@@ -19,7 +19,7 @@ _LEAVES = 64
 _SHARE = 0.02
 
 
-def _codes(values: pd.Series) -> np.ndarray:
+def codes(values: pd.Series) -> np.ndarray:
     """Turns a category into positions and marks gaps outside the range."""
     if isinstance(values.dtype, pd.CategoricalDtype):
         return values.cat.codes.to_numpy(dtype=float)
@@ -44,38 +44,72 @@ def _unexplained(values: np.ndarray, target: np.ndarray, classes: bool):
     return np.mean((found - target) ** 2) / np.var(target)
 
 
-def scan(
-    inputs: pd.DataFrame, target: np.ndarray, answers: _answers.Answers
-) -> pd.DataFrame:
-    """Lists encoded inputs that leave under a fiftieth of the answer open."""
-    chosen = np.arange(len(inputs))
+def _some(target: np.ndarray, answers: _answers.Answers):
+    """Picks rows to judge by, and their answers."""
+    chosen = np.arange(len(target))
     if len(chosen) > _MOST_ROWS:
         chosen = np.random.default_rng(0).permutation(chosen)[:_MOST_ROWS]
     target = target[chosen]
     if not answers.classes:
         # Ranks keep a few huge answers from hiding a copy of the rest.
-        target = stats.rankdata(target)
-    found = []
-    enough = not answers.classes or np.bincount(target).min() >= 3
-    for name in inputs if enough else ():
-        values = _codes(inputs[name].iloc[chosen])
-        share = _unexplained(values, target, answers.classes)
-        if share < _SHARE:
-            found.append({"input": name, "unexplained": float(share)})
+        return chosen, stats.rankdata(target)
+    few = np.bincount(target, minlength=len(answers.labels)).min() < 3
+    return (chosen[:0] if few else chosen), target
+
+
+def left_open(
+    values: pd.Series, target: np.ndarray, answers: _answers.Answers
+) -> float:
+    """Returns the part of the answer that one raw input doesn't explain."""
+    if not pd.api.types.is_numeric_dtype(values):
+        values = values.astype(str).astype("category")
+    chosen, target = _some(target, answers)
+    if chosen.size == 0:
+        return 1.0
+    found = codes(values.iloc[chosen])
+    return float(_unexplained(found, target, answers.classes))
+
+
+def shares(
+    inputs: pd.DataFrame, target: np.ndarray, answers: _answers.Answers
+) -> dict[str, float]:
+    """Returns the part of the answer that each encoded input leaves open."""
+    chosen, target = _some(target, answers)
+    if chosen.size == 0:
+        return {}
+    return {
+        name: float(_unexplained(codes(column), target, answers.classes))
+        for name, column in inputs.iloc[chosen].items()
+    }
+
+
+def scan(
+    inputs: pd.DataFrame, target: np.ndarray, answers: _answers.Answers
+) -> pd.DataFrame:
+    """Lists encoded inputs that leave under a fiftieth of the answer open."""
+    found = [
+        {"input": name, "unexplained": share}
+        for name, share in shares(inputs, target, answers).items()
+        if share < _SHARE
+    ]
     return pd.DataFrame(found, columns=["input", "unexplained"])
 
 
-def check(inputs, target, answers, name: str) -> None:
-    """Warns about inputs that may have been filled in after the answer."""
-    found = scan(inputs, target, answers)
-    if found.empty:
-        return
-    listed = ", ".join(map(repr, found["input"]))
-    warnings.warn(
-        f"{listed} almost gives away {name!r} without any other input. An "
-        "input that is only known after the answer makes every score too "
-        "good. Leave such inputs out. An assistant can name them in ignore. "
-        'In Python, give them the role "ignored".',
-        _input_leaks.LeakageWarning,
-        stacklevel=_callers.depth(),
-    )
+def check(inputs, target, answers, name: str) -> dict[str, float]:
+    """Warns about inputs that may have been filled in after the answer.
+
+    Returns:
+        The part of the answer that each input leaves open on its own.
+    """
+    left = shares(inputs, target, answers)
+    listed = ", ".join(repr(key) for key, part in left.items() if part < _SHARE)
+    if listed:
+        warnings.warn(
+            f"{listed} almost gives away {name!r} without any other input. An "
+            "input that is only known after the answer makes every score too "
+            "good. Leave such inputs out. An assistant can name them in "
+            'ignore. In Python, give them the role "ignored".',
+            _input_leaks.LeakageWarning,
+            stacklevel=_callers.depth(),
+        )
+    return left

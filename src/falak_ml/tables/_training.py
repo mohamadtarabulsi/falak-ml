@@ -258,13 +258,13 @@ class Table:
         tasks = (joblib.delayed(self._fold)(*split) for split in splits)
         return joblib.Parallel(jobs if slow else 1)(tasks)
 
-    def check_leaks(self, fold: _folds.Fold, name: str) -> None:
+    def check_leaks(self, fold: _folds.Fold, name: str) -> dict[str, float]:
         """Warns about inputs that give the answer away on their own."""
         # What a photo shows may well decide the answer.
         for item in self.columns:
             if item.role == "image":
                 fold = fold.without(item.name)
-        _table_leaks.check(fold.inputs, fold.targets, self.answers, name)
+        return _table_leaks.check(fold.inputs, fold.targets, self.answers, name)
 
     def plan_ahead(
         self, lineup: abc.Mapping, fold: _folds.Fold, budget: _budget.Budget

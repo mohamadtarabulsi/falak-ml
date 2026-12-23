@@ -175,10 +175,10 @@ plan.fit(train, **options)
 | `comprehensive` | Balanced plus gradient boosting, random forest and a separate ridge model per lead |
 | `neural` | Balanced plus DLinear and GRU, each trained for ten epochs with PyTorch |
 | `medium_quality` | Fast plus ETS, Theta, extra trees, histogram boosting and direct ridge |
-| `high_quality` | Medium with automatic ETS, dynamic optimized Theta and direct histogram boosting |
+| `high_quality` | Medium with automatic ETS, dynamic optimized Theta and direct histogram boosting. Weekly data adds two tree models with a calendar |
 | `best_quality` | High with automatic validation windows and refit spacing |
 | `pretrained_fast`, `pretrained` | [Chronos-3](predictor-quality.md#start-with-a-pretrained-model) mini or small, last value and seasonal repeat |
-| `pretrained_ensemble` | High plus Chronos-3 small |
+| `pretrained_ensemble` | High plus Chronos-3 small, the same as `high_quality` with `pretrained=True` |
 | `best` | Best quality plus the largest Chronos-3 your machine can run well |
 
 See [quality presets](predictor-quality.md) for eligibility and costs.
@@ -215,7 +215,10 @@ extra trials make training take up to twice as long.
 
 Presets don't make this choice. Their pooled models always learn the change,
 apart from `direct_hist_boosting`, which keeps the value for demand around a
-steady level. With inputs in `known`, all of them learn the value, because a
+steady level. A change over a whole season needs no calendar. Weekly data
+changes from one week to the next, so there `high_quality` also tries
+`extra_trees_calendar` and `hist_boosting_calendar`, which know the time of the
+year. Past dates decide whether they join the blend. With inputs in `known`, all of them learn the value, because a
 promotion explains how much is sold and not the change since a week with another
 promotion. Models that you pass yourself learn the value itself. So do default
 models compared with a single window or with separate

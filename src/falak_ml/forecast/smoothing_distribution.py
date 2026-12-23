@@ -140,6 +140,7 @@ def auto_ets_samples(
 def auto_ces_samples(
     *,
     period: int = 1,
+    legacy: bool = False,
     num_samples: int = 500,
     quantiles: abc.Sequence[float] | None = None,
     seed: int = 0,
@@ -150,4 +151,6 @@ def auto_ces_samples(
     Settings follow ets_samples. Innovations are always additive. Each path
     updates the latent potential along with the level and seasonal states.
     """
-    return _model(_ces_fit(period), method, num_samples, quantiles, seed)
+    return _model(
+        _ces_fit(period, legacy), method, num_samples, quantiles, seed
+    )

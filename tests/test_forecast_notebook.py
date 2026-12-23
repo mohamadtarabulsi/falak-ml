@@ -46,4 +46,5 @@ def test_the_notebook_shows_what_its_code_prints():
     assert len(shown) > 8
     assert _rows(shown) == _near(_rows(lines))
     error = re.search(rf"error was still ({_NUMBER})", "\n".join(sources))[1]
-    assert float(error) == pytest.approx(_rows(lines)[0][1], abs=0.011)
+    blend = next(line for line in lines if "ensemble" in line)
+    assert float(error) == pytest.approx(_rows([blend])[0][1], abs=0.011)

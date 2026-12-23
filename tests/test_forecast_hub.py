@@ -339,3 +339,39 @@ def test_automatic_quantile_windows(size, calibration, windows):
         ensemble=False,
     )
     assert result.validation["origin"].nunique() == windows
+
+
+def test_high_quality_takes_a_pretrained_model_on_request(provider):
+    """The option equals the preset that always includes the model."""
+    data = _rows(a=40, b=30)
+    predictor = forecast.Predictor(2)
+    plain = predictor.candidates(data, preset="high_quality")
+    option = predictor.candidates(data, preset="high_quality", pretrained=True)
+    preset = predictor.candidates(data, preset="pretrained_ensemble")
+    assert "chronos" not in plain
+    assert set(option) == {"chronos", *plain} == set(preset)
+    small = option["chronos"].descriptor()
+    assert small == preset["chronos"].descriptor()
+    assert small["checkpoint"] == "amazon/chronos-3-small"
+    lineup = dict(exclude=sorted({*plain} - {"naive"}), windows=3)
+    fitted = predictor.fit(
+        data, preset="high_quality", pretrained=True, **lineup
+    )
+    assert set(fitted.leaderboard()["model"]) >= {"chronos", "naive"}
+    late = data[(data["unique_id"] == "a") | (data["ds"] < data["ds"].max())]
+    staggered = forecast.StaggeredPredictor(predictor).fit(
+        late, preset="high_quality", pretrained=True, **lineup
+    )
+    assert "chronos" in set(staggered.leaderboard()["model"])
+    assert provider.lengths
+
+
+@pytest.mark.parametrize("preset", [None, "fast", "best", "best_quality"])
+def test_the_pretrained_option_names_its_preset(preset):
+    """Other presets have names of their own for a pretrained model."""
+    data = _rows(a=40, b=30)
+    predictor = forecast.Predictor(2)
+    with pytest.raises(ValueError, match="needs preset='high_quality'"):
+        predictor.candidates(data, preset=preset, pretrained=True)
+    with pytest.raises(ValueError, match="must be True or False"):
+        predictor.fit(data, preset="high_quality", pretrained="chronos")

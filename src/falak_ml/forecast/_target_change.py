@@ -20,6 +20,8 @@ from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast.fitted import FittedRegression
 from falak_ml.forecast.regression import _Regression
 
+_ROWS = 2_048
+
 
 class Change(base.RegressorMixin, base.BaseEstimator):
     """Fits a regressor to the target and past values minus one of them."""
@@ -54,15 +56,20 @@ class Change(base.RegressorMixin, base.BaseEstimator):
 
     def _relative(self, design):
         """Measures past values from the first one, which becomes zero."""
-        design = np.array(design, dtype=float)
-        columns = list(self.columns)
-        last = design[:, columns[0]].copy()
-        design[:, columns] -= last[:, None]
-        if self.pairs:
-            late, early = np.array(self.pairs).T
-            changes = design[:, late] - design[:, early]
-            design = np.concatenate((design, changes), axis=1)
-        return design, last
+        size, width = design.shape
+        last = np.array(design[:, self.columns[0]], dtype=float)
+        moved = np.zeros(width)
+        moved[list(self.columns)] = 1
+        late = [first for first, _ in self.pairs]
+        early = [second for _, second in self.pairs]
+        result = np.empty((size, width + len(late)))
+        # A few rows at a time stay in the fast memory of the processor.
+        for start in range(0, size, _ROWS):
+            rows = slice(start, start + _ROWS)
+            inputs = result[rows, :width]
+            np.subtract(design[rows], last[rows, None] * moved, out=inputs)
+            result[rows, width:] = inputs[:, late] - inputs[:, early]
+        return result, last
 
     def fit(self, design, targets, sample_weight=None):
         """Trains a fresh regressor on the changes."""
@@ -102,6 +109,11 @@ def earlier(spec: features.Features, step: int) -> tuple[tuple[int, int], ...]:
 def applied(model: _Regression) -> bool:
     """Tells whether a model learns changes."""
     return isinstance(model.estimator, Change)
+
+
+def learner(model: _Regression) -> Any:
+    """Returns the estimator that learns the target or its changes."""
+    return model.estimator.estimator if applied(model) else model.estimator
 
 
 def supported(model: Any, step: int = 1) -> bool:

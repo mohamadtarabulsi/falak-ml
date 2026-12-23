@@ -17,6 +17,7 @@ from falak_ml.tables import _answers
 from falak_ml.tables import _blend
 from falak_ml.tables import _budget
 from falak_ml.tables import _columns
+from falak_ml.tables import _doubts
 from falak_ml.tables import _encoding
 from falak_ml.tables import _folds
 from falak_ml.tables import _importance
@@ -25,8 +26,10 @@ from falak_ml.tables import _lineup
 from falak_ml.tables import _media_read
 from falak_ml.tables import _media_tables
 from falak_ml.tables import _new_rows
+from falak_ml.tables import _quick
 from falak_ml.tables import _reports
 from falak_ml.tables import _serving
+from falak_ml.tables import _spellings
 from falak_ml.tables import _training
 from falak_ml.tables import media_settings
 
@@ -50,6 +53,7 @@ class _State:
     failures: dict[str, str]
     unread: pd.DataFrame
     reader: _media_read.Reader | None
+    doubts: tuple[str, ...] = ()
 
 
 def _used(columns: tuple[_columns.Column, ...]) -> list[str]:
@@ -124,9 +128,14 @@ class TablePredictor(_saved.Saved):
         return frame.drop(columns=[name for name in apart if name in frame])
 
     def _read(
-        self, data: sources.DataSource, known=()
-    ) -> tuple[pd.DataFrame, np.ndarray]:
-        """Loads the rows with an answer and says where they were."""
+        self, data: sources.DataSource, known=(), labels=()
+    ) -> tuple[pd.DataFrame, np.ndarray, str]:
+        """Loads the rows with an answer and says where they were.
+
+        Returns:
+            The rows, their positions in the table and a sentence about
+            answers that were written in several ways.
+        """
         frame = sources.read_data(data).reset_index(drop=True)
         frame = _columns.convert(frame, [self._target], known)
         named = [self._target, self._group, self._time]
@@ -134,15 +143,16 @@ class TablePredictor(_saved.Saved):
         if missing:
             raise ValueError(f"Missing columns: {missing}")
         rows = _answers.given(frame[self._target])
-        if len(rows) == len(frame):
-            return frame, rows
-        warnings.warn(
-            f"Left out {len(frame) - len(rows):,} rows without an answer in "
-            f"{self._target!r}",
-            UserWarning,
-            stacklevel=_callers.depth(),
-        )
-        return frame.iloc[rows].reset_index(drop=True), rows
+        if len(rows) < len(frame):
+            warnings.warn(
+                f"Left out {len(frame) - len(rows):,} rows without an answer "
+                f"in {self._target!r}",
+                UserWarning,
+                stacklevel=_callers.depth(),
+            )
+            frame = frame.iloc[rows].reset_index(drop=True)
+        merged, note = _spellings.merge(frame[self._target], labels)
+        return frame.assign(**{self._target: merged}), rows, note
 
     def fit(
         self,
@@ -179,9 +189,11 @@ class TablePredictor(_saved.Saved):
         if keep not in ("blend", "all"):
             raise ValueError(f"keep must be 'blend' or 'all', not {keep!r}")
         budget = _budget.Budget(time_limit)
-        frame, rows = self._read(data)
+        frame, rows, note = self._read(data)
         target = frame[self._target]
-        answers = _answers.Answers.prepare(target, self._task, self._metric)
+        answers = _answers.Answers.prepare(
+            target, self._task, self._metric, note
+        )
         inputs = self._inputs(frame)
         columns = _columns.inspect(inputs, self._roles, files=True)
         minor = _encoding.minor(columns)
@@ -220,14 +232,18 @@ class TablePredictor(_saved.Saved):
             weights=self._weights(frame),
         )
         encoded_folds = table.encode(splits, n_jobs)
-        table.check_leaks(encoded_folds[-1], self._target)
-        table, encoded_folds = _media_tables.useful(
-            table, encoded_folds, lineup, n_jobs, budget
+        table, encoded_folds, doubts = _doubts.review(
+            table,
+            encoded_folds,
+            table.check_leaks(encoded_folds[-1], self._target),
+            self._target,
+            _quick.scorer(table, lineup, n_jobs, budget),
+            budget,
         )
         table.plan_ahead(lineup, encoded_folds[-1], budget)
         results = table.compare(lineup, encoded_folds, n_jobs, budget)
         self._fit = self._settle(
-            table, media, results, rows, keep, n_jobs, budget
+            table, media, results, rows, doubts, keep, n_jobs, budget
         )
         return self
 
@@ -247,7 +263,7 @@ class TablePredictor(_saved.Saved):
         return weights
 
     def _settle(
-        self, table, media, results, rows, keep, jobs, budget
+        self, table, media, results, rows, doubts, keep, jobs, budget
     ) -> _State:
         """Keeps the mix only if it beats every single model."""
         answers, actual = table.answers, table.target[results.rows]
@@ -277,6 +293,9 @@ class TablePredictor(_saved.Saved):
         judges = dict(enumerate(results.parts))
         if self._time is not None:
             judges = results.latest(actual)
+            doubts += _doubts.latest(
+                answers, actual, scored[best], results.folds
+            )
         kept = candidates if keep == "all" else weights
         judges = {fold: part.keep(kept) for fold, part in judges.items()}
         chosen, spare = list(judges.values()), set()
@@ -299,6 +318,7 @@ class TablePredictor(_saved.Saved):
             results.failures,
             media.unread,
             media.reader and media.reader.keep(_used(table.columns)),
+            doubts,
         )
 
     def _seen(self, frame: pd.DataFrame, data) -> pd.DataFrame:
@@ -448,7 +468,7 @@ class TablePredictor(_saved.Saved):
     def _scored(self, data: sources.DataSource, blend_only: bool = False):
         """Predicts rows with known answers with each kept model."""
         state = self._state
-        frame, _ = self._read(data, state.columns)
+        frame, _, _ = self._read(data, state.columns, state.answers.labels)
         actual = state.answers.encode(frame[self._target])
         frame = self._seen(frame, data)
         names = state.weights if blend_only else self._kept()
@@ -501,7 +521,7 @@ class TablePredictor(_saved.Saved):
             are counted as losses by taking them from one.
         """
         state = self._state
-        frame, rows = self._read(data, state.columns)
+        frame, rows, _ = self._read(data, state.columns, state.answers.labels)
         if repeats < 1:
             raise ValueError("Expected at least one shuffle")
         answers = state.answers
@@ -550,11 +570,13 @@ class TablePredictor(_saved.Saved):
             state.clear,
             state.failures,
             state.held,
+            state.doubts,
         )
 
     def _ready(self) -> object:
         state = self._state
         parts = {field.name for field in dataclasses.fields(_State)}
-        if vars(state).keys() != parts:
+        # Files of version 0.7 hold no doubts.
+        if vars(state).keys() | {"doubts"} != parts:
             raise ValueError("Saved by another version of Falak ML. Fit again.")
         return state

@@ -104,6 +104,7 @@ sales-forecast/settings.json and pass it to advanced.
 | `report.txt` | The report above and the [trust report](trust-report.md) |
 | `changes.csv` | Every repaired value, before and after |
 | `settings.json` | Every choice, ready to edit |
+| `decisions.csv` | Every choice with who made it and why |
 | `model.falak` | The trained models, for [`Predictor.load`](predictor.md) |
 
 About 8 of 10 real values should land between `low` and `high`. An existing

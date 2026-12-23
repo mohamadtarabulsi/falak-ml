@@ -1,41 +1,64 @@
 # SPDX-License-Identifier: SUL-1.0
 """Guesses from names and values what each column of a table is for."""
 
+import collections
 from collections import abc
 
 import pandas as pd
 
+from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _column_roles
 
 _WORDS = {
     "answer": (
-        "target label churn churned left cancelled canceled default defaulted "
-        "repaid approved survived fraud sold returned price outcome class y"
+        "target label y class outcome churn churned attrition left exited "
+        "cancelled canceled default defaulted repaid approved survived fraud "
+        "fraudulent sold selling sale returned response converted conversion "
+        "recommended subscribed readmitted failure failed event risk stroke "
+        "disease diagnosis satisfaction satisfied quality rating grade score "
+        "species price rent salary income charges value strength yield delay "
+        "duration trip mpg reported status result late state"
     ),
     "treated": (
-        "treated treatment discount campaign coupon promo promotion offer "
-        "variant exposed emailed mailed voucher program"
+        "treated treatment treat discount campaign coupon promo promotion "
+        "offer variant arm exposed emailed mailed voucher program pilot "
+        "intervention experiment group version email saw received attended"
     ),
     "result": (
-        "sales revenue spend spent amount orders visits profit conversion "
-        "converted bought purchases score outcome result"
+        "sales revenue spend spent amount orders converted conversion "
+        "purchased bought purchases profit outcome result final score visits "
+        "visit growth followup after post signups installs downloads y value "
+        "output retained retention"
     ),
     "time": (
-        "duration tenure lifetime months weeks days hours years age time "
-        "survival"
+        "duration survival lifetime time futime survtime ostime rfstime "
+        "cycles tenure months weeks days hours years month week age"
     ),
     "event": (
-        "event left churn churned cancelled canceled failed failure died death "
-        "happened broke broken stopped"
+        "event left churn churned attrition exited cancelled canceled failed "
+        "failure fail died death dead relapse relapsed arrest happened broke "
+        "broken stopped quit prepaid claimed censored fustat fstat status"
     ),
     "channel": (
-        "tv radio search social display facebook google instagram tiktok "
-        "youtube email print billboard billboards ads newspaper podcast "
-        "affiliate linkedin"
+        "tv radio search social display facebook meta google instagram tiktok "
+        "youtube email print ooh billboard billboards ads newspaper podcast "
+        "affiliate linkedin influencer digital video"
     ),
-    "actual": "actual actuals outcome observed real sales sold demand",
+    "actual": "actual actuals outcome observed real sales sold demand y",
 }
+# Words that a column can share with a role that it doesn't have.
+_OTHERS = {
+    "result": "prior pre before baseline previous last total competitor cost",
+    "time": "lead spent response arrival departure trip avg average",
+    "event": "marital employment",
+    "channel": "sales revenue orders total competitor",
+}
+# Words that say little unless the column is the last one or has two answers.
+_SOFT = {"answer": {"income", "state"}, "time": {"age"}}
+_MONEY = {"spend", "spent", "cost", "costs", "budget", "investment", "mdsp"}
 _PAIRED = ("treated", "event")
+# More kinds of text than this are names, not answers.
+_MOST_KINDS = 30
 
 
 def _numeric(values: pd.Series) -> bool:
@@ -43,8 +66,70 @@ def _numeric(values: pd.Series) -> bool:
     return pd.api.types.is_numeric_dtype(values) and values.nunique() > 2
 
 
+def _two(values: pd.Series) -> bool:
+    """Says whether a column holds two answers, such as yes and no."""
+    kinds = values.dropna().astype(str).str.strip()
+    return kinds[kinds.ne("")].nunique() == 2
+
+
+def _fits(values: pd.Series, role: str) -> bool:
+    """Says whether the values can serve a role."""
+    if role == "answer":
+        if pd.api.types.is_datetime64_any_dtype(values):
+            return False
+        numbers = pd.api.types.is_numeric_dtype(values)
+        return numbers or values.nunique() <= _MOST_KINDS
+    # What was done and what happened are yes or no. The rest are amounts.
+    if role in _PAIRED:
+        return _two(values)
+    return _numeric(values) or (role == "result" and _two(values))
+
+
+def strength(name: str, role: str) -> int:
+    """Returns how much a name says about a role.
+
+    Returns:
+        3 if it is a known word, 2 if it starts or ends with one, 1 if it has
+        one, and 0 if it has none or a word that rules the role out.
+    """
+    known = _WORDS[role].split()
+    words = _column_roles.words(name)
+    if {*words} & {*_OTHERS.get(role, "").split()}:
+        return 0
+    if {*words} & {*known} <= _SOFT.get(role, set()):
+        return int(any(word in known for word in words))
+    if len(words) == 1 and words[0] in known:
+        return 3
+    if words and (words[0] in known or words[-1] in known):
+        return 2
+    return int(any(word in known for word in words))
+
+
+def why(frame: pd.DataFrame, name: str, role: str) -> str:
+    """Explains what speaks for a column in a role."""
+    if name not in frame:
+        return ""
+    reasons = {
+        3: ["its name is a usual one"],
+        2: ["its name begins or ends with a usual word"],
+        1: ["its name holds a usual word"],
+    }.get(strength(name, role), [])
+    if role in ("answer", *_PAIRED) and _two(frame[name]):
+        reasons.append("it has two values")
+    if role in ("answer", "result") and name == frame.columns[-1]:
+        reasons.append("it is the last column")
+    return ", ".join(reasons) or "its values fit"
+
+
+def timed(name: str) -> bool:
+    """Says whether a column was kept to learn when something happens."""
+    known, level = _WORDS["time"].split(), strength(name, "time")
+    asked = {*known[: known.index("tenure")]} & {*_column_roles.words(name)}
+    return level > 2 or (level > 1 and bool(asked))
+
+
 def named(frame: pd.DataFrame, role: str) -> list[str]:
-    """Lists the columns whose name and values fit a role, best word first.
+    """Lists the columns whose name and values fit a role, best name first.
 
     Args:
         frame: Table with one row per date, customer or order.
@@ -53,19 +138,14 @@ def named(frame: pd.DataFrame, role: str) -> list[str]:
     Returns:
         Names of columns, possibly none.
     """
-    order = {word: rank for rank, word in enumerate(_WORDS[role].split())}
+    order = _WORDS[role].split()
     found = {}
     for name in frame:
-        ranks = [order[w] for w in _column_roles.words(str(name)) if w in order]
-        # What was done and what happened are yes or no. The rest are amounts.
-        two = frame[name].dropna().astype(str).str.strip()
-        fits = two[two.ne("")].nunique() == 2
-        if role == "answer":
-            fits = not pd.api.types.is_datetime64_any_dtype(frame[name])
-        elif role not in _PAIRED:
-            fits = _numeric(frame[name])
-        if ranks and fits:
-            found[name] = min(ranks)
+        level = strength(str(name), role)
+        if level and _fits(frame[name], role):
+            words = _column_roles.words(str(name))
+            rank = min(order.index(word) for word in words if word in order)
+            found[name] = (-level, rank)
     return sorted(found, key=found.__getitem__)
 
 
@@ -74,17 +154,72 @@ def first(frame: pd.DataFrame, role: str, but: abc.Container = ()) -> str:
     return next((n for n in named(frame, role) if n not in but), "")
 
 
-def answer(frame: pd.DataFrame) -> str:
+def _paid(frame: pd.DataFrame) -> dict[str, list[str]]:
+    """Returns the words of each column that can hold money spent."""
+    never = {*_OTHERS["channel"].split()}
+    words = {
+        name: _column_roles.words(str(name))
+        for name in frame
+        if _numeric(frame[name])
+    }
+    return {
+        name: found for name, found in words.items() if not never & {*found}
+    }
+
+
+def _alike(words: dict[str, list[str]], known: list[str]) -> list[str]:
+    """Adds the columns that end with a word that two known ones share."""
+    ends = collections.Counter(words[name][-1] for name in known)
+    # A name of one word shares no ending.
+    longer = [name for name, found in words.items() if len(found) > 1]
+    added = {name for name in longer if ends[words[name][-1]] > 1}
+    return [name for name in words if name in added.union(known)]
+
+
+def channels(frame: pd.DataFrame) -> list[str]:
+    """Lists the columns with money spent on advertising.
+
+    Two columns such as tv_spend and radio_spend are enough. A word that two
+    known channels share, as in tv_S and search_S, adds the others with it.
+    """
+    words = _paid(frame)
+    paid = [name for name, found in words.items() if _MONEY & {*found}]
+    if len(paid) > 1:
+        return paid
+    known = named(frame, "channel")
+    return _alike(words, [name for name in known if name in words])
+
+
+def _points(frame: pd.DataFrame, name: str) -> float:
+    """Scores a column as the answer by its name, place and values."""
+    words = _column_roles.words(str(name))
+    level = strength(str(name), "answer")
+    if "y" in words and "x" in frame:
+        return 0
+    known = sum(word in _WORDS["answer"].split() for word in words)
+    asked = words[:1] in (["is"], ["was"], ["did"]) and level > 0
+    # Tables for machine learning usually end with the answer.
+    last = 1.5 * (name == frame.columns[-1])
+    return 2 * level + _two(frame[name]) + last + asked + 0.5 * (known > 1)
+
+
+def answer(frame: pd.DataFrame) -> tuple[str, bool]:
     """Guesses which column people want to predict.
 
-    Tables for machine learning usually end with it, so the last column counts
-    if no name fits, unless every row has its own value there.
+    Returns:
+        The column, or an empty text, and whether its name or its two values
+        support the guess. The place in the table alone doesn't.
     """
-    last = frame.columns[-1]
-    if known := first(frame, "answer"):
-        return known
-    text = not pd.api.types.is_numeric_dtype(frame[last])
-    return "" if text and frame[last].nunique() > len(frame) / 2 else last
+    names = [name for name in frame if _fits(frame[name], "answer")]
+    if not names:
+        return "", False
+    # The later of two equal columns wins.
+    points = {name: _points(frame, name) for name in names[::-1]}
+    best = max(points, key=points.__getitem__)
+    if not points[best]:
+        return "", False
+    # A place or a pair of values alone would score less.
+    return str(best), points[best] >= 2.5
 
 
 def models(frame: pd.DataFrame) -> tuple[str, str] | None:
@@ -107,3 +242,25 @@ def models(frame: pd.DataFrame) -> tuple[str, str] | None:
         for name in numbers
     ]
     return (numbers[0], numbers[1]) if all(near) else None
+
+
+def periods(
+    frame: pd.DataFrame, typed: pd.DataFrame
+) -> tuple[_auto_plan.Plan, pd.DataFrame | None]:
+    """Reads the table as periods, with a guess if the target is unclear.
+
+    Args:
+        frame: Table as it was read.
+        typed: The same table with numbers and dates read from text.
+
+    Returns:
+        The choices, and the rows or None if the table has no periods.
+    """
+    likely = _column_roles.likely(typed)
+    for fixed in ({}, *({"target": name} for name in likely[:1])):
+        plan = _auto_plan.Plan(fixed=fixed)
+        try:
+            return plan, _auto_plan.rows(plan, frame)[0].data
+        except ValueError:
+            continue
+    return plan, None

@@ -6,6 +6,36 @@
   what the table can answer and lets you pick, or press Enter. It then cleans,
   trains, tests, explains and saves by itself. It also opens [saved
   models](docs/saved-models.md).
+  It picks the question an expert would pick on 52 of 58 tables that no rule was
+  written for, and on 116 of the 123 that we looked at.
+  Blank cells in ordinary columns no longer come before the main question.
+- [Every decision with its reason](docs/start.md#see-why-it-chose-what-it-chose):
+  results hold `decisions.csv`, which lists what was chosen, by whom, why, and
+  what else fitted.
+- [Skill or luck](docs/check-strategy.md): `falak-ml check-strategy` judges
+  trades, daily results or the value of an account after everything you tried.
+- [Honest chances](docs/check-chances.md): `falak-ml check-chances` compares
+  prices of prediction markets, scores or forecasts with what happened.
+- [Price risk](docs/price-risk.md): `falak-ml price-risk` tells how rough a price
+  is, how much it loses on bad days and how often that was right before. It also
+  names its calm and rough phases.
+- [Chance to end above a price](docs/level-chance.md): `falak-ml level-chance`
+  answers it, tests the same question on the past, and compares a contract that
+  pays on it with its price and fee.
+- [Prices that move together](docs/prices-together.md): `falak-ml together` tests
+  every pair for a gap that closes again, and tells how much one force moves
+  them all.
+- [Option chains](docs/option-chains.md): `falak-ml options` reads volatility,
+  Greeks, expected moves and quotes that contradict each other from the prices
+  of any vendor. It uses our library Falak Options.
+- [Order books](docs/order-books.md): `falak-ml order-book` measures the spread
+  and the pressure, tests if they tell the next move, and compares that with what
+  it costs to trade.
+- [Table predictions](docs/tables.md#inputs-that-are-known-too-late) question
+  inputs that may only be filled in after the answer, and show the score without
+  them. With `time`, they leave out [inputs that stopped
+  helping](docs/tables.md#inputs-that-stopped-helping). Answers such as yes, Yes
+  and Y count as one.
 - New commands: `clean` repairs a table and lists the changes, `unusual` finds
   [odd days or rows](docs/unusual.md), `use` predicts new rows with a saved
   model, and `find` turns a description into the right command or guide.
@@ -75,6 +105,11 @@
   The mean scaled error on half-hourly electricity demand falls from 1.01 to
   0.29. `mfles` has a new setting `level_after` and accepts
   `fourier_order=None`, and saved models keep their forecasts.
+- `auto_mfles` compares better settings. On M4 series that weren't used to
+  choose them, its error falls by 22% on yearly, 4 to 6% on quarterly, 3% on
+  monthly and 7 to 10% on daily data. It is now below AutoMFLES of StatsForecast
+  at every frequency. The new setting `segment` of `mfles` is the fewest values
+  on each side of a trend break.
 - `auto_arima` and its quantile and sample versions now fit 18 common models to
   the whole history and keep the one with the lowest AICc. On 200 random M4
   series the mean scaled error falls from 1.02 to 0.86 for monthly data and from
@@ -117,9 +152,11 @@
   inputs.
 - Two Prophet errors now say what to do: how to write a custom cycle, and which
   column logistic growth needs.
-- The guide to Prophet, BATS and TBATS now points to the much faster AutoTBATS
-  from StatsForecast and to the pages about ranges, inputs, uneven dates and
-  missing days. The promotion example in the StatsForecast guide runs as
+- forecast.tbats now uses the much faster engine of StatsForecast when that extra
+  is installed and all periods are whole numbers. engine="tbats" keeps the
+  earlier forecasts, and saved models keep their engine.
+- The guide to Prophet, BATS and TBATS now points to the pages about ranges,
+  inputs, uneven dates and missing days. The promotion example in the StatsForecast guide runs as
   written.
 - The N4SID guide shows how to fit each series on its own with run_independent
   and which settings match Darts' KalmanForecaster.
@@ -224,11 +261,21 @@
   known ahead on three short past periods in place of one long one. They no
   longer drop it because the best model needs more examples to notice it.
 - `ets` and `auto_ets` start each season at its average over all cycles and let
-  a trend change more slowly, so hourly forecasts no longer explode. Models
-  saved by 0.7.0 forecast as before. Pass `legacy=True` for the old start.
+  a trend change more slowly, so hourly forecasts no longer explode. A trend
+  starts with the flattest of three lines and has to improve the fit more, the
+  faster it changes. On M4 series that weren't used to choose this, the error of
+  `auto_ets` falls by 18% on yearly, 2% on quarterly, 4 to 8% on monthly and 36
+  to 39% on hourly data, and stays the same on weekly data. Models saved by
+  0.7.0 forecast as before. Pass `legacy=True` for the old start.
 - `auto_ets` picks a structure with multiplicative errors only if they stay
   below a quarter of the forecast. Values near zero at night no longer spoil the
   day.
+- `auto_ces` and `auto_ces_samples` start from averaged seasons, search more
+  steadily and no longer drift away on long histories. The error falls by 7 to
+  15% on half-hourly electricity demand, by up to a third on hourly data, by
+  1 to 4% on yearly to monthly data and changes by at most 2% on daily data.
+  Models saved by 0.7.0 forecast as
+  before. Pass `legacy=True` for the old way.
 - `ets` tries again with slower changes when a multiplicative structure reaches
   zero, instead of stopping the run.
 - `time_limit` in `Predictor.fit` and `tune_predictor` now plans for the whole
@@ -270,8 +317,17 @@
   on weekly and 1.15 to 0.89 on hourly M4 series. On daily cash withdrawals it
   stays about the same. `best` changes little, because it mostly follows its
   pretrained model.
-  The longer history costs time: `medium_quality` takes about twice as long on
-  400 daily series.
+  The longer history costs time: a fit on daily series takes 1.2 to 1.4 times as
+  long.
+- `high_quality` can use a pretrained model: `fit(history,
+  preset="high_quality", pretrained=True)` adds Chronos-3 small, with the
+  `chronos` extra and a download of 311 MB. It is the same as
+  `preset="pretrained_ensemble"`. Without the option nothing is downloaded.
+- For weekly data without known inputs, `high_quality`, `best_quality`,
+  `pretrained_ensemble` and `best` also try two tree models that know the time
+  of the year. On weekly cash withdrawals the error fell by 3 to 8% on three of
+  four past dates and rose by 5% on the fourth. Other weekly data changed by
+  less than 2%.
 - `auto_quantiles` and `Predictor.fit_quantiles` compare a third kind of boosted
   trees, the masked model, which sees the known inputs of each date next to the
   latest values. It can be saved with `data_only=True`, takes series that start
@@ -301,6 +357,16 @@
   use every processor, and dates and names are read faster. Forests have 100
   trees instead of 300, and the mix leaves out slow models that lower the error
   by less than 0.1%.
+- `patchtstfm_model` returns the median instead of the mean, and both PatchTST-FM
+  functions average the forecasts from the whole history, its last 512 rows and
+  its last 256 rows. The absolute error falls by 2% to 8% on seven public
+  datasets. `point="mean"` and `average=False` give the forecasts of before.
+- PatchTST-FM no longer pulls a forecast back to the old level [after a sudden
+  jump](docs/patchtstfm.md#after-a-sudden-jump). On 139 daily series the error
+  in the months after a jump falls by about half.
+- The guide to TiDE has [settings for many hourly
+  series](docs/neural-dense.md#settings-for-many-hourly-series). On 207 hourly M4
+  series they lower the scaled error from 0.96 to 0.74.
 
 ## 0.7.0
 

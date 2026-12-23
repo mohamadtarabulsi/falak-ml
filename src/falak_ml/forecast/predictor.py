@@ -164,6 +164,7 @@ class Predictor(
         data: DataSource,
         *,
         preset: str | None = None,
+        pretrained: bool = False,
         exclude: abc.Sequence[str] = (),
         tuning_data: DataSource | None = None,
         windows: splits.Windows | tuple[int, ...] = None,
@@ -177,6 +178,7 @@ class Predictor(
         settings to preview the exact lineup. Edit the returned mapping
         and pass it as models to fit to customize a preset.
         """
+        preset = presets.chosen(preset, pretrained)
         config, data = self._config.worded(data)
         data, tuning_data, _ = _series_split.split(config, data, tuning_data)
         history, windows, step, cutoffs, _ = splits.schedule(
@@ -209,6 +211,7 @@ class Predictor(
         models: abc.Mapping[str, fitting.Recipe] | None = None,
         *,
         preset: str | None = None,
+        pretrained: bool = False,
         exclude: abc.Sequence[str] = (),
         on_error: str = "raise",
         validation_refit: presets.Refit = "preset",
@@ -236,6 +239,10 @@ class Predictor(
                 comprehensive, neural, medium_quality, high_quality,
                 best_quality, pretrained_fast, pretrained,
                 pretrained_ensemble or best. Short histories limit lags.
+            pretrained: Let Chronos-3 small lead high_quality, which then
+                equals pretrained_ensemble. It needs the chronos extra and
+                downloads 311 MB once. Without it, high_quality learns from
+                your data alone.
             exclude: Candidate names to omit before training.
             validation_refit: Refit pooled models every origin, once (False),
                 every N origins, or "auto" for the rounded square root of
@@ -274,6 +281,7 @@ class Predictor(
         Returns:
             This predictor. A failed fit preserves any previous fit.
         """
+        preset = presets.chosen(preset, pretrained)
         config, data = self._config.worded(data)
         budget = _budget.Budget(time_limit, patience, config.objective.keys)
         if isinstance(windows, tuple) and (

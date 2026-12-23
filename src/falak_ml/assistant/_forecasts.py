@@ -19,6 +19,7 @@ FILES = {
     "report.txt": "the report, and the trust report with every check",
     "settings.json": "every choice, to repeat or edit the run",
     "changes.csv": "each repaired value, before and after",
+    "decisions.csv": "each choice, who made it and why",
     "model.falak": "the trained models, for use in Python",
 }
 _NEXT = (

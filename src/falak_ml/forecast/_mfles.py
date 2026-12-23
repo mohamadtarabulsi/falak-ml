@@ -50,6 +50,7 @@ class Settings:
     multiplicative: bool = False
     robust: bool = False
     level_after: int = 0
+    segment: int = 3
 
     def __post_init__(self):
         """Allows zero shrinkage to disable individual components."""
@@ -58,6 +59,7 @@ class Settings:
             _validation.positive(self.fourier_order, "fourier_order")
         _nonnegative(self.changepoints, "changepoints")
         _nonnegative(self.level_after, "level_after")
+        _validation.positive(self.segment, "segment")
         if not isinstance(self.multiplicative, bool) or not isinstance(
             self.robust, bool
         ):
@@ -93,18 +95,18 @@ def _fourier(time, period, order):
     )
 
 
-def _trends(time, size, changepoints):
+def _trends(time, size, changepoints, segment):
     """Builds a global line and continuous one-break alternatives."""
     trend = time / size
     line = np.column_stack((np.ones(len(time)), trend))
     yield line
-    # Require at least three observations on each side of a break.
-    if size < 6 or not changepoints:
+    # Both sides of a break need at least segment observations.
+    if size < 2 * segment or not changepoints:
         return
-    count = min(changepoints, size - 5)
-    candidates = np.linspace(2, size - 2, count + 2)[1:-1]
+    count = min(changepoints, size - 2 * segment + 1)
+    candidates = np.linspace(segment - 1, size - segment + 1, count + 2)[1:-1]
     for point in np.unique(np.rint(candidates)):
-        knot = np.clip(point, 3, size - 3)
+        knot = np.clip(point, segment, size - segment)
         yield np.column_stack((line, np.maximum(0, trend - knot / size)))
 
 
@@ -169,7 +171,9 @@ def _boost(target, known, periods, settings):
         return fit[size:]
     trends = tuple(
         _solvable(lines, size)
-        for lines in _trends(time, size, settings.changepoints)
+        for lines in _trends(
+            time, size, settings.changepoints, settings.segment
+        )
     )
     seasonal = tuple(
         _solvable(_fourier(time, period, settings.fourier_order), size)

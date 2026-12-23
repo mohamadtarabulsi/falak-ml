@@ -2,7 +2,7 @@
  "adapt": [
   "Fine-tune Chronos on your panel",
   "Compare full and low-rank fine-tuning with pretrained forecasts on the same historical dates. Fit once more on released history when you want to save a model. Install the optional dependencies with python -m pip install \"falak-ml[chronos]\".",
-  "Compare fresh fits at each origin. Save a checkpoint and predict quantiles. Keep the tuned model in a Predictor. Train related series together. Choose a checkpoint on held-out history. Reduce optimizer memory with LoRA. Train with missing targets and different first dates. Train Chronos-3 with a known schedule. Train Chronos-Bolt and Chronos-T5 without features. Sampling and optimization. Training boundaries. Chronos training. Fine-tune Chronos. Train the model further. adaptation. finetune_chronos"
+  "Compare fresh fits at each origin. Save a checkpoint and predict quantiles. Know what to expect. Keep the tuned model in a Predictor. Train related series together. Choose a checkpoint on held-out history. Reduce optimizer memory with LoRA. Train with missing targets and different first dates. Train Chronos-3 with a known schedule. Train Chronos-Bolt and Chronos-T5 without features. Sampling and optimization. Training boundaries. Chronos training. Fine-tune Chronos. Train the model further. adaptation. finetune_chronos"
  ],
  "adjustments": [
   "Change a forecast by hand and see if it helped",
@@ -17,7 +17,7 @@
  "after-costs": [
   "Score forecasts after trading costs",
   "A model that changes its mind every day pays the spread every day. The forecast with the smaller error can be the worse trade. score_after_costs trades each model's forecasts on real prices and subtracts your own costs.",
-  "Compare models on their backtests. When orders fill. Correct for luck. Score after costs. Subtract trading costs. scores after costs. subtract your costs"
+  "Compare models on their backtests. When orders fill. Correct for luck. Score after\n  costs. Score after costs. Subtract trading costs. scores after costs. subtract your costs"
  ],
  "aggregate-baseline": [
   "Build a custom baseline from recent values",
@@ -157,12 +157,22 @@
  "check-a-model": [
   "Check a finished model",
   "from falak_ml import checks",
-  "What you can pass as a model. Pick checks. Add your own check. What to watch out for. Check a finished model. Check a model. Check that it still holds. Pick checks and run them. checks.check_model"
+  "What you can pass as a model. Pick checks. Add your own check. What to watch out for. Check a finished model. Check a model. Check that it still holds. Check the model behind them. Pick checks and run them. checks.check_model"
+ ],
+ "check-chances": [
+  "Find out if stated chances are honest",
+  "If a market, a model or a person says 70%, it should happen seven times in ten. This compares what was said with what happened.",
+  "In Python. How it decides. What it can't see. Are the chances honest?. Check stated chances. Compare them with what happened. Honest prices. check if they are honest"
  ],
  "check-forecasts": [
   "Check past forecasts against what happened",
   "from falak_ml import forecast",
   "Use your own file. What each line checks. Read the tables. What to watch out for. Check past forecasts. Compare them with what happened. Were they any good?. check_forecasts"
+ ],
+ "check-strategy": [
+  "Find out if a trading strategy is skill or luck",
+  "Try enough ideas on old prices and one of them looks brilliant by luck. This tells you how likely that is, from a file with your results.",
+  "What the file can hold. In Python. How it decides. What it can't see. Check a strategy. Give it your trades or daily results. Is it skill or luck?. Skill or luck. Test the\n  trades themselves. skill or\n  luck. skill or luck"
  ],
  "checkpoints": [
   "Use pretrained models in a predictor",
@@ -181,8 +191,8 @@
  ],
  "classical": [
   "Prophet, BATS and TBATS",
-  "For the original estimators, run python -m pip install \"falak-ml[prophet,tbats]\". You can install either extra separately. The example below tests each model on the same two weeks, fitting one model per series at each weekly cutoff.",
-  "Choose the period and inputs. Start with the fast TBATS. Get ranges, use more inputs, handle uneven dates. Original estimators and optional dependencies. Prophet and TBATS"
+  "For the original estimators, run python -m pip install \"falak-ml[prophet,tbats,statsforecast]\". You can install each extra separately. The example below tests each model on the same two weeks, fitting one model per series at each weekly cutoff.",
+  "Choose the period and inputs. Choose the engine for TBATS. Get ranges, use more inputs, handle uneven dates. Original estimators and optional dependencies. Prophet and TBATS"
  ],
  "classification-calibration": [
   "Calibrate probabilities as outcomes arrive",
@@ -547,7 +557,7 @@
  "forecast-exogenous": [
   "Lag a covariate and keep its publication time",
   "Suppose you predict orders two days ahead using traffic counts. A count for Tuesday becomes available at 18:00 UTC on Tuesday. At midnight on Wednesday, Tuesday's count can help predict both Wednesday and Thursday. Wednesday's count is still unknown. A two-day lag works for both leads.",
-  "Forecast two days of orders. Supply your own data. Moving from MLForecast. Choose a different transform for each lag. Record when each value was known. Release times. known ahead. known inputs. record when each value became known. release times. the pandas transformer"
+  "Forecast two days of orders. Supply your own data. Moving from MLForecast. Choose a different transform for each lag. Record when each value was known. Release times. forecast. known ahead. known inputs. record when each value became known. release times. the pandas transformer"
  ],
  "forecast-inputs": [
   "Weight training targets and choose inputs by horizon",
@@ -637,7 +647,7 @@
  "groups": [
   "Find groups of customers, products or series",
   "Use GroupFinder to answer \"Which customers or products behave alike?\". It tries several methods and numbers of groups, tests them on rows they haven't seen, and says so if there are no real groups.",
-  "Start with a table. Read the result. Check the groups later. Group series or purchases. Use the groups in a forecast. From the command line. Models to pick from. How often is it right?. What to watch out for. Find groups. GroupFinder. Which shops or products are alike?"
+  "Start with a table. Read the result. Check the groups later. Group series or purchases. Use the groups in a forecast. From the command line. Models to pick from. How often is it right?. What to watch out for. Find groups. GroupFinder. Which rows are alike?. Which shops or products are alike?"
  ],
  "harmonic": [
   "Exponential smoothing for several seasonal cycles",
@@ -799,6 +809,11 @@
   "Use a short sweep to find a plausible starting rate before training a neural model. Run this example from the repository root with falak-ml[forecast] and PyTorch installed.",
   "Read the curve. choose a learning rate. learning rate sweep. test a range of rates"
  ],
+ "level-chance": [
+  "Find the chance that a price ends above a level",
+  "Will the coin be above 100,000 on Friday? Will the index close above 6,000? This gives the chance, tests the same question on the past, and tells what a contract that pays on it is worth after its fee.",
+  "In Python. How it works. Limits. Ask for the chance. Chance to end above a price. chance to\nend above a level"
+ ],
  "live-predictor": [
   "Adapt a forecast ensemble after deployment",
   "Use LivePredictor to learn from forecasts your application actually issued. It starts with a fitted Predictor and keeps its original votes until complete outcomes arrive. The example changes from alternating demand to steady demand. After the first complete two-day forecast, repeating yesterday beats repeating the last two days.",
@@ -927,7 +942,7 @@
  "neural-dense": [
   "Configure TiDE and TSMixer",
   "TiDE encodes all the lags together and decodes each lead with its own known inputs. TSMixer alternates between mixing lags and mixing features. Try both on the same holdout to learn which pattern fits the series.",
-  "TiDE. TSMixer. dense architecture"
+  "TiDE. TSMixer. Settings for many hourly series. dense architecture"
  ],
  "neural-distribution": [
   "Inspect raw paths, adjusted paths and the calibration history",
@@ -1064,10 +1079,20 @@
   "Start from a clean checkout of the release tag. Use Python 3.11 for the full checks. Repeat the build and tests with Python 3.12 in a separate environment. The lock file pins the audit environment. Installing the library alone lets the package resolver choose compatible dependencies.",
   "Reproduce a release. Approve a use case. Respond to a failure. Prepare a GitHub release. Verify provenance and repeat the build. Publish the verified files to PyPI. Release checks. operations. release checks"
  ],
+ "option-chains": [
+  "Read what option prices expect",
+  "Prices of options say how far the market expects a price to move, how much people pay for insurance against a fall, and which quotes must be wrong.",
+  "In Python. What the numbers mean. Limits. Give it an option chain. Option chains. Read an option chain. Read what option prices expect. What do they expect?. option chains"
+ ],
  "optional-models": [
   "Train an XGBoost, LightGBM or PyTorch classifier",
   "train_optional.py fits a binary classifier on CPU. It evaluates the model on later observations, compares it with the training prevalence, then fits a fresh model on the entire labeled history for future decisions. Models stay in memory and the script prints JSON.",
   "Run an example. Interpret the output. Use your data. How each fit stays separate. Optional models"
+ ],
+ "order-books": [
+  "Know if an order book tells the next move",
+  "An order book lists how much people want to buy and sell at each price. When one side is much larger, the price often moves away from it. This measures how often, and if that is worth more than it costs to trade.",
+  "In Python. What it measures. How it decides. Limits. Do they tell the next move?. Order books. Test an order book. Test it on later updates. order books"
  ],
  "order-plan": [
   "Decide what to order today",
@@ -1092,7 +1117,7 @@
  "patchtstfm": [
   "Forecast with IBM Granite PatchTST-FM",
   "Install with python -m pip install \"falak-ml[patchtstfm]\" from a checkout. IBM's R1 checkpoint forecasts each target independently. Use a CSV with unique_id, ds and y on a complete daily grid. Leave additional features out of known.",
-  "Compare the mean against a weekly baseline. Checkpoint and verification. PatchTSTFM. finetune_patchtstfm. patchtstfm_model"
+  "Compare the median against a weekly baseline. After a sudden jump. Accuracy. Checkpoint and verification. PatchTSTFM. finetune_patchtstfm. patchtstfm_model"
  ],
  "paths": [
   "Simulate forecast paths",
@@ -1404,6 +1429,16 @@
   "models = { \"balanced\": forecast.pretrained(), \"weekly\": forecast.pretrained(\"weekly\"), \"repeat\": forecast.seasonal(7), } run = forecast.run(\"examples/daily.csv\", models, horizon=7, windows=5) print(run.leaderboard) print(run.future)",
   "Save and update a comparison. Offline projections. offline pretrained models. pretrained\nmodels"
  ],
+ "price-risk": [
+  "Measure how much a price can lose",
+  "Nobody can tell if a price rises tomorrow. How far it may move can be told much better, because rough days follow rough days. This says how rough a price is now, how much it loses on bad days, and how often that was right before.",
+  "In Python. How it works. Limits. How much could be lost on a bad day?. Measure its risk. Measure the risk of a price. Measure the risk of each. Price risk. losses on bad days. price risk"
+ ],
+ "prices-together": [
+  "Find prices that move together",
+  "Two shares of the same industry can part for a while and come back together. Many prices can also depend on one force, so that holding several of them helps less than it seems. This measures both.",
+  "In Python. How it tests pairs. What it says about all of them. Limits. Compare prices. Prices that move together. Test every pair. pairs"
+ ],
  "probability": [
   "How likely is an increase?",
   "A point forecast of 102 after observing 100 could mean a near-certain small increase or a long shot at a large one. Sample complete trajectories and count how many finish above, at or below the last published value.",
@@ -1667,7 +1702,7 @@
  "start": [
   "Put in your data and get a finished model",
   "Give Falak ML a table. It works out what the table can answer, and does the rest by itself.",
-  "What happens after you press Enter. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
+  "What happens after you press Enter. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
  ],
  "state-space": [
   "State-space forecasts for related series",
@@ -1692,7 +1727,7 @@
  "statsforecast-models": [
   "Forecast with StatsForecast",
   "Use a configured StatsForecast estimator on each series in a panel. Falak prepares the history available at each forecast date, calls the estimator's one-shot forecast method and scores the returned predictions. From a source checkout, install the optional dependency with python -m pip install \"falak-ml[statsforecast]\".",
-  "Compare weekly demand forecasts. Check interval coverage. Supply a promotion calendar. Choose supported probabilities. AutoMFLES. StatsForecast. StatsForecast models. one-shot statistical models"
+  "Compare weekly demand forecasts. Check interval coverage. Supply a promotion calendar. Choose supported probabilities. AutoCES. AutoMFLES. StatsForecast. StatsForecast models. one-shot statistical models"
  ],
  "step-index": [
   "Forecast on integer steps",
@@ -1717,7 +1752,7 @@
  "tables": [
   "Predict a column of an ordinary table",
   "Use TablePredictor when each row is its own case, such as a customer, a house or a loan. Rows need no dates. To predict future values of a series, use Predictor.",
-  "What happens during training. Choose how long to train. Change what is tested. Can the other columns predict this one?. Predict a column. TablePredictor. Tables without dates. Train on a table. What belongs in the blank cells?. boosted trees and pretrained table models"
+  "What happens during training. Inputs that are known too late. Inputs that stopped helping. Choose how long to train. Change what is tested. Can the other columns predict this one?. Predict a column. TablePredictor. Tables without dates. Train on a table. What belongs in the blank cells?. boosted trees and pretrained table models. table predictions"
  ],
  "tabular-quantiles": [
   "Forecast conditional quantiles with tabular models",
@@ -1852,12 +1887,12 @@
  "trial-log": [
   "Count everything you tried",
   "Test enough ideas on the same prices and one will look brilliant by luck. The Deflated Sharpe ratio corrects for that, but only if you count every idea, including the ones you dropped last month. A TrialLog keeps the count for you in a file.",
-  "What counts as a trial. Read the answers. Entries can't be edited. Log every trial. a count of everything you tried. log every version you tried. trial log"
+  "What counts as a trial. Read the answers. Entries can't be edited. Count everything you tried. Log every trial. a count of everything you tried. counts what you try. log every version you tried. trial log"
  ],
  "trust-report": [
   "Check whether to trust a forecast",
   "A good score can come from a leak, from luck or from a period that won't return. trust_report runs the checks for that on a trained Predictor and gives each one a pass, a fail or not checked, with the next step.",
-  "What each line checks. A trust report. Trust report. trust report. trust_report"
+  "What each line checks. Trust report. a trust report. trust report. trust_report"
  ],
  "tuning-loss": [
   "Select forecasts by the cost of shortages",

@@ -102,6 +102,7 @@ def prepare(
     """Separates observations from covariates required across the horizon."""
     past, static, categorical = map(_ragged.names, (past, static, categorical))
     source = read_data(data).reset_index(drop=True)
+    _input_cells.apart(categorical, (*_ragged.names(known), *past, *static))
     known, past, static = (
         _input_cells.expand(source, names) for names in (known, past, static)
     )

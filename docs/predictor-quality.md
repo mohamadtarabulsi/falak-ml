@@ -50,6 +50,17 @@ ranges = forecast.Predictor(horizon=7).fit_quantiles(
 print(ranges.future)
 ```
 
+`high_quality` itself learns from your data alone and downloads nothing. Add
+`pretrained=True` to let Chronos-3 small take part. That is another way to write
+`preset="pretrained_ensemble"`, so both give the same forecasts:
+
+```python
+plan = forecast.Predictor(horizon=7)
+option = plan.candidates(history, preset="high_quality", pretrained=True)
+assert "chronos" in option
+assert set(option) == set(plan.candidates(history, preset="pretrained_ensemble"))
+```
+
 Known inputs reach the model when you declare them with `known`. The provider
 trained on public datasets, so score it on data of your own.
 
@@ -88,7 +99,7 @@ print(plan.leaderboard())
 | Baselines | Last value and seasonal repeat | Same |
 | ETS | Additive trend | Automatic model selection |
 | Theta | Standard | Dynamic optimized |
-| Pooled regression | Ridge, extra trees and histogram boosting | Same |
+| Pooled regression | Ridge, extra trees and histogram boosting | Same, and both kinds of trees with a calendar for weekly data without known inputs |
 | Separate regressions per lead | Ridge | Ridge and histogram boosting |
 
 A direct model fits one estimator per forecast lead. Falak includes these
@@ -135,7 +146,7 @@ a search that finishes in time stay the same as without a limit.
 The [AutoGluon quality presets](https://github.com/autogluon/autogluon/blob/v1.6.4/timeseries/src/autogluon/timeseries/configs/predictor_presets.py)
 inspired these choices. Falak uses its own model recipes and validation
 windows. None of the three quality presets downloads weights or requires
-a neural backend. To include a neural model or an explicit checkpoint,
+a neural backend, unless you pass `pretrained=True`. To include a neural model or an explicit checkpoint,
 edit the mapping from `candidates` and pass it as `models` to `fit`.
 With a custom mapping, specify `windows="auto"` and
 `validation_refit="auto"` explicitly to retain the automatic schedule.

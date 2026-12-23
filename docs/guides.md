@@ -128,9 +128,13 @@ Use your browser's Find command to search by topic or filename.
 - [Find a repeating cycle](seasonality.md) · `seasonality.md`
 - [Find days and rows that are far from usual](unusual.md) · `unusual.md`
 - [Find groups of customers, products or series](groups.md) · `groups.md`
+- [Find out if a trading strategy is skill or luck](check-strategy.md) · `check-strategy.md`
+- [Find out if stated chances are honest](check-chances.md) · `check-chances.md`
 - [Find out what an action changed](effects.md) · `effects.md`
 - [Find out whether your data can be forecast](can-it-be-predicted.md) · `can-it-be-predicted.md`
 - [Find out why a forecast changed](why-it-changed.md) · `why-it-changed.md`
+- [Find prices that move together](prices-together.md) · `prices-together.md`
+- [Find the chance that a price ends above a level](level-chance.md) · `level-chance.md`
 - [Find the dates behind a score](date_scores.md) · `date_scores.md`
 - [Find which sensor changed](component-detector.md) · `component-detector.md`
 - [Fine-tune a forecasting checkpoint](refine.md) · `refine.md`
@@ -247,6 +251,7 @@ Use your browser's Find command to search by topic or filename.
 - [Keep the ranges of a live forecast honest](ranges-that-adapt.md) · `ranges-that-adapt.md`
 - [Keep the training scale fixed in Polars](polars-frozen.md) · `polars-frozen.md`
 - [Keeping evaluation data separate](algorithms.md) · `algorithms.md`
+- [Know if an order book tells the next move](order-books.md) · `order-books.md`
 - [Label trades by their first exit](trade-labels.md) · `trade-labels.md`
 - [Lag a covariate and keep its publication time](forecast-exogenous.md) · `forecast-exogenous.md`
 - [Lag external measurements in Polars](polars-exogenous.md) · `polars-exogenous.md`
@@ -259,6 +264,7 @@ Use your browser's Find command to search by topic or filename.
 - [Local statistical forecasts](statistical.md) · `statistical.md`
 - [Make forecasts add up](reconciliation.md) · `reconciliation.md`
 - [Measure a change in the mix of series](density-ratio.md) · `density-ratio.md`
+- [Measure how much a price can lose](price-risk.md) · `price-risk.md`
 - [Migrate a forecasting workflow to Falak](migration.md) · `migration.md`
 - [Model changes and forecast levels](transforms.md) · `transforms.md`
 - [Model positive targets with a local Box-Cox power](polars-boxcox.md) · `polars-boxcox.md`
@@ -287,6 +293,7 @@ Use your browser's Find command to search by topic or filename.
 - [Prophet, BATS and TBATS](classical.md) · `classical.md`
 - [Put in your data and get a finished model](start.md) · `start.md`
 - [Rank Polars forecasts by value and direction](polars-ranking.md) · `polars-ranking.md`
+- [Read what option prices expect](option-chains.md) · `option-chains.md`
 - [Recalibrate quantiles at each forecast origin](recalibration.md) · `recalibration.md`
 - [Recommend what each customer should see next](recommend.md) · `recommend.md`
 - [Record and replay a walk-forward evaluation](experiments.md) · `experiments.md`

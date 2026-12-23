@@ -12,7 +12,7 @@ _SIZE = "value|values|qty|quantity|units|sales|demand|volume|amount|orders"
 _GUESS = (
     "forecast|forecasts|fcst|prediction|predictions|predicted|pred|yhat|y hat"
     "|projection|projected|plan|planned|expected|estimate|estimated|budget"
-    "|p50|q50|median"
+    "|p50|q50|median|consensus"
 )
 _TRUTH = "actual|actuals|observed|realized|realised|real|outcome|y true"
 ACTUAL = rf"y|(?:{_TRUTH})(?: (?:{_SIZE}))?|(?:{_SIZE}) (?:{_TRUTH})"
@@ -24,6 +24,11 @@ def plain(name: object) -> str:
     """Writes ForecastQty and forecast_qty as forecast qty."""
     text = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", str(name))
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def is_forecast(name: object) -> bool:
+    """Says whether a name has a word such as forecast or planned."""
+    return _has(_GUESS, name)
 
 
 def _about(name: object) -> set[str]:
@@ -96,13 +101,20 @@ def _rest(rest, part, known) -> list[str]:
     return rest if len(rest) == 1 else []
 
 
+def _alone(free: list[str], part: str) -> list[str]:
+    """Returns the one name with a word such as predicted, or actual."""
+    own = _GUESS if part == "forecast" else _TRUTH
+    named = [name for name in free if _has(own, name)]
+    return named if len(named) == 1 else []
+
+
 def _find(free, found, part, pair) -> list[str]:
     """Lists the columns that fit a part, best first."""
     other = "actual" if part == "forecast" else "forecast"
     known = found[other] if pair is None else [pair.get(other), *found[other]]
     mate = next(filter(None, known), None)
     names = _partners(free + found["price"], found[part], mate, part)
-    names = names or _rest(free, part, known)
+    names = names or _alone(free, part) or _rest(free, part, known)
     if not names and pair is not None and part == "actual":
         # The outcomes have no other number, so the price is what is forecast.
         names = found["price"]

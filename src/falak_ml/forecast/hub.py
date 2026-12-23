@@ -133,6 +133,7 @@ class HubModel(ForecasterBase):
         median, distribution, _ = _FAMILIES[self.name]
         if self.quantiles is None:
             return median(checkpoint, **options)
+        options.pop("point", None)
         return distribution(checkpoint, quantiles=self.quantiles, **options)
 
     def __getstate__(self) -> dict[str, Any]:
@@ -167,7 +168,7 @@ def hub_model(
         name: Model family: chronos, patchtstfm, t0, tirex2, toto or toto1.
         checkpoint: Official model ID, such as "amazon/chronos-3-small".
         quantiles: Probabilities for a quantile recipe. Omit for a point
-            forecast: the median, or the mean from patchtstfm and toto1.
+            forecast: the median, or the mean from toto1.
         devices: "all" splits the series over every NVIDIA GPU, a number over
             that many. Each one holds a copy of the model. device="auto", the
             default for several devices, also accepts computers without a GPU.

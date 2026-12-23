@@ -6,14 +6,18 @@ from __future__ import annotations
 import argparse
 from collections import abc
 import importlib
+import os
 import pathlib
 import shlex
+import subprocess
 import sys
 import typing
 
 from falak_ml import _commands
 
 if typing.TYPE_CHECKING:
+    from falak_ml._commands import _asking
+    from falak_ml._commands import _decisions
     from falak_ml._commands import _questions
 
 HELP = "Say what a file can answer, and answer it (the same as falak-ml FILE)"
@@ -58,7 +62,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def match(text: str, blank: _questions.Blank) -> list[str]:
+def match(text: str, blank: _asking.Blank) -> list[str]:
     """Reads one answer, or returns nothing if it doesn't fit."""
     if blank.kind == "file":
         return [text] if pathlib.Path(text).is_file() else []
@@ -70,7 +74,7 @@ def match(text: str, blank: _questions.Blank) -> list[str]:
     return [] if None in names else names
 
 
-def _asked(blank: _questions.Blank) -> list[str]:
+def _asked(blank: _asking.Blank) -> list[str]:
     """Asks until the answer fits."""
     usual = f" [{blank.default}]" if blank.default else ""
     names = blank.options
@@ -95,15 +99,17 @@ def _number(count: int) -> int:
         print(f"{_AGAIN}1 to {count}")
 
 
-def _written(command: abc.Iterable[str | _questions.Blank]) -> str:
+def _written(command: abc.Iterable[str | _asking.Blank]) -> str:
     """Writes a command to copy, with the unknown parts in capitals."""
     parts = []
     for part in command:
         if isinstance(part, str):
-            parts.append(shlex.quote(part))
+            parts.append(part)
         else:
             parts.append(part.default or part.kind.upper())
-    return " ".join(["falak-ml", *parts])
+    # Windows knows double quotes alone.
+    join = subprocess.list2cmdline if os.name == "nt" else shlex.join
+    return join(["falak-ml", *parts])
 
 
 def _folder(command: list[str], file: pathlib.Path) -> pathlib.Path:
@@ -125,39 +131,103 @@ def run(command: list[str]) -> None:
     importlib.import_module(f"falak_ml._commands.{module}").execute(args)
 
 
-def _trusts() -> bool:
-    """Asks before a file is opened that can run code."""
-    print("Opening a model can run code that its author put inside.")
-    answer = input("Do you trust whoever made this file? [y/N] ")
+def _yes(question: str) -> bool:
+    """Asks something that counts as no unless the user agrees."""
+    answer = input(f"{question} [y/N] ")
     return answer.strip().casefold() in ("y", "yes")
 
 
-def _command(question: _questions.Question, ask: bool) -> list[str]:
+def _trusts() -> bool:
+    """Asks before a file is opened that can run code."""
+    print("Opening a model can run code that its author put inside.")
+    return _yes("Do you trust whoever made this file?")
+
+
+def _filled(question: _asking.Question, ask: bool) -> list[list[str]]:
     """Fills in the blanks, by asking or with the usual answers."""
-    command = []
+    parts = []
     for part in question.command:
         if isinstance(part, str):
-            command.append(part)
+            parts.append([part])
         else:
-            command += _asked(part) if ask else [part.default]
-    return command
+            parts.append(_asked(part) if ask else [part.default])
+    return parts
 
 
-def _choose(args: argparse.Namespace, found: _questions.Overview) -> list[str]:
-    """Asks for whatever is still unknown and returns the command."""
+def _unknown_yet(
+    command: list[str], ask: bool
+) -> tuple[list[str], list[_decisions.Decision]]:
+    """Leaves out columns that are only filled in after the answer.
+
+    Args:
+        command: Arguments of the table command.
+        ask: Whether to ask about each one. Without that, all are left out.
+
+    Returns:
+        Options that leave the columns out, and what was decided.
+    """
+    log = importlib.import_module("falak_ml._commands._decisions")
+    late = importlib.import_module("falak_ml._commands._late_columns")
+    found, target = late.find(command)
+    dropped = []
+    for name, why in found.items():
+        print(f"\n{name} {why}.")
+        if not ask:
+            print("It may only be known afterwards, so it is left out.")
+        elif _yes(f"Do you already know it when you predict {target}?"):
+            continue
+        dropped.append(name)
+    options = ["--ignore", *dropped] if dropped else []
+    return options, log.late(found, dropped, ask)
+
+
+def _choose(
+    args: argparse.Namespace, found: _questions.Overview
+) -> tuple[list[str], list[_decisions.Decision]]:
+    """Asks for whatever is still unknown.
+
+    Returns:
+        The command and what was decided.
+    """
+    log = importlib.import_module("falak_ml._commands._decisions")
     count = len(found.questions)
     number = args.answer or _number(count)
     if not 1 <= number <= count:
         raise ValueError(f"--answer needs a number from 1 to {count}")
     question = found.questions[number - 1]
     # Someone who names the question beforehand doesn't want to be asked.
-    command = _command(question, ask=not (args.answer and question.ready))
+    ask = not (args.answer and question.ready)
+    filled = _filled(question, ask)
+    command = [value for values in filled for value in values]
     if "--trusted" in command and not (args.trusted or _trusts()):
         raise EOFError
+    rows = log.chosen(found.questions, number, filled, ask, found.table)
+    if command[0] == "table":
+        options, late = _unknown_yet(command, ask=args.answer is None)
+        command, rows = [*command, *options], [*rows, *late]
+    return command, rows
+
+
+def _answer(
+    args: argparse.Namespace,
+    command: list[str],
+    rows: list[_decisions.Decision],
+) -> None:
+    """Runs a command and writes down what led to it."""
     if command[0] in _PRINTED:
-        return command
+        print(f"\n{_written(command)}\n")
+        run(command)
+        return
     folder = args.output or _folder(command, args.file)
-    return [*command, "--output", str(folder)]
+    command = [*command, "--output", str(folder)]
+    print(f"\n{_written(command)}\n")
+    log = importlib.import_module("falak_ml._commands._decisions")
+    if reasons := log.lines(rows):
+        print("\n".join(["Decided for you:", *reasons, ""]))
+    run(command)
+    if folder.is_dir():
+        log.save(folder, rows)
+        print(f"Every decision and its reason: {folder / log.NAME}")
 
 
 def execute(args: argparse.Namespace) -> None:
@@ -187,9 +257,8 @@ def execute(args: argparse.Namespace) -> None:
             print(f"  {number}  {_written(question.command)}")
         return
     try:
-        command = _choose(args, found)
+        command, rows = _choose(args, found)
     except (EOFError, KeyboardInterrupt):
         print("\nNothing was changed.")
         return
-    print(f"\n{_written(command)}\n")
-    run(command)
+    _answer(args, command, rows)

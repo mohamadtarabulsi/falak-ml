@@ -14,7 +14,7 @@ def _shops(count: int = 8, days: int = 200) -> pd.DataFrame:
     rng, frames = np.random.default_rng(3), []
     dates = pd.date_range("2026-01-05", periods=days)
     for shop in range(count):
-        usual = np.where(dates.dayofweek >= 5, 60, 30) * (1 + shop / 4)
+        usual = np.where(dates.day_of_week >= 5, 60, 30) * (1 + shop / 4)
         frames.append(
             pd.DataFrame(
                 {"date": dates, "shop": f"shop {shop}", "sales": usual}
@@ -43,7 +43,7 @@ def test_planted_days_are_found():
 def test_busy_weekends_are_usual():
     """The same weekday is the yardstick, not the days next to it."""
     dates = pd.date_range("2026-01-05", periods=140)
-    sales = np.where(dates.dayofweek >= 5, 1000.0, 10.0)
+    sales = np.where(dates.day_of_week >= 5, 1000.0, 10.0)
     sales += np.random.default_rng(0).normal(size=140)
     found = forecast.unusual_dates(pd.DataFrame({"date": dates, "y": sales}))
     assert found.table.empty
