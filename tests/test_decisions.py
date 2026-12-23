@@ -86,7 +86,7 @@ def test_answers_that_the_user_typed_are_theirs(run, tmp_path):
     found = run(data, typed=[number, "sold"])
     row = found.loc["Which column should it predict?"]
     assert (row["choice"], row["by"]) == ("sold", "you")
-    assert (row["reason"], row["instead"]) == ("you chose it", "churned")
+    assert (row["reason"], row["instead"]) == ("you chose it", "churned, calls")
 
 
 @pytest.mark.parametrize("name", ["income", "churned"])

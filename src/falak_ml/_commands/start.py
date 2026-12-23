@@ -62,29 +62,52 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _names(blank: _asking.Blank) -> dict[str, str]:
+    """Lists what the user can type for each option, in lower case."""
+    known = {name.strip().casefold(): name for name in blank.options}
+    numbers = {str(n): name for n, name in enumerate(blank.likely, 1)}
+    # A column that is called 1 goes before the first guess.
+    return {**numbers, **known}
+
+
 def match(text: str, blank: _asking.Blank) -> list[str]:
     """Reads one answer, or returns nothing if it doesn't fit."""
     if blank.kind == "file":
         return [text] if pathlib.Path(text).is_file() else []
     if blank.kind == "text":
         return [text] if text else []
-    known = {name.strip().casefold(): name for name in blank.options}
+    known = _names(blank)
     several = text.split(",") if blank.kind == "names" else [text]
     names = [known.get(part.strip().casefold()) for part in several]
     return [] if None in names else names
 
 
+def _offered(blank: _asking.Blank) -> str:
+    """Shows the best guesses with a number and returns what to type."""
+    print(f"\n{blank.prompt}")
+    for number, name in enumerate(blank.likely, 1):
+        print(f"  {number}  {name}")
+    others = [name for name in blank.options if name not in blank.likely]
+    if others:
+        print("Other columns: " + ", ".join(others))
+    enter = f", or press Enter for {blank.default}" if blank.default else ""
+    return f"Type a number or a name{enter}:"
+
+
 def _asked(blank: _asking.Blank) -> list[str]:
     """Asks until the answer fits."""
     usual = f" [{blank.default}]" if blank.default else ""
+    prompt = f"{blank.prompt}{usual}"
     names = blank.options
     shown = ", ".join(names[:_SHOWN]) + ", ..." * (len(names) > _SHOWN)
-    if blank.kind == "column":
+    if blank.likely:
+        prompt = _offered(blank)
+    elif blank.kind == "column":
         print("Columns: " + ", ".join(names))
     elif blank.kind == "names":
         print(f"One or several of: {shown}")
     while True:
-        text = input(f"{blank.prompt}{usual} ").strip() or blank.default
+        text = input(f"{prompt} ").strip() or blank.default
         if found := match(text, blank):
             return found
         print(_WRONG.get(blank.kind, _AGAIN + shown))

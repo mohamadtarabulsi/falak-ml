@@ -48,6 +48,12 @@ def _blanks(command: abc.Iterable) -> list:
     return [part for part in command if not isinstance(part, str)]
 
 
+def _asked(blank) -> str:
+    """Writes what to ask, with the best guesses."""
+    usual = " or ".join(blank.likely) or blank.default
+    return f"{blank.prompt} ({blank.kind}{usual and f', usually {usual}'})"
+
+
 def offered(source: str) -> dict:
     """Lists what a table can answer.
 
@@ -58,11 +64,7 @@ def offered(source: str) -> dict:
         found, _ = _questions(place)
     rows = []
     for number, entry in enumerate(found, 1):
-        asked = [
-            f"{blank.prompt} ({blank.kind}"
-            + (f", usually {blank.default})" if blank.default else ")")
-            for blank in _blanks(entry.command)
-        ]
+        asked = [_asked(blank) for blank in _blanks(entry.command)]
         rows.append([number, _words.plain(entry.text, 200), "; ".join(asked)])
     table = pd.DataFrame(rows, columns=["question", "text", "ask"])
     return {

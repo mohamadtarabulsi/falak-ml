@@ -226,17 +226,25 @@ def _others(
     gaps: list[_asking.Question],
 ) -> _asking.Question:
     """Asks whether one column follows from the others."""
-    answer = _guesses.answer(known)[0]
+    answer, sure = _guesses.answer(known)
     # A column with blank cells has a question of its own.
-    answer = "" if any(answer in gap.command for gap in gaps) else answer
-    subject = answer or "one of them"
+    asked = {part for gap in gaps for part in gap.command}
+    answer = "" if answer in asked else answer
+    likely = _guesses.guesses(known, asked)
+    # Without a likely answer, name every guess.
+    several = " or ".join(likely) or "one of them"
+    subject = answer if answer and sure else several
     # Dated rows are tested on later dates than the ones they learn from.
     later = ("--time", date) if date else ()
     return _asking.Question(
         f"Can the other columns predict {subject}?",
         (
             *("table", file, "--target"),
-            _asking.Blank("Which column should it predict?", default=answer),
+            _asking.Blank(
+                "Which column should it predict?",
+                default=answer,
+                likely=likely,
+            ),
             *later,
         ),
         "each row is one case with facts about it",

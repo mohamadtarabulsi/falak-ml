@@ -11,6 +11,7 @@ import pytest
 
 from falak_ml import __main__
 from falak_ml import _commands
+from falak_ml._commands import _asking
 from falak_ml._commands import _questions
 from falak_ml._commands import start
 
@@ -202,6 +203,36 @@ def test_other_questions_ask_until_the_answer_fits(
     assert printed.count("Please type one of: 1 to ") == 2
     assert "Please type one of: calls, region, left" in printed
     assert "Predicts which of 2 classes region is: north, south." in printed
+
+
+@pytest.mark.parametrize("typed", ["2", "price", " Price"])
+def test_a_guess_can_be_picked_by_number(typed, tmp_path, monkeypatch, capsys):
+    """An unclear table shows its three best guesses and takes any column."""
+    rng = np.random.default_rng(3)
+    names = ["rooms", "age", "garden", "price", "rent"]
+    path = tmp_path / "houses.csv"
+    houses = pd.DataFrame(rng.normal(50, 9, (90, 5)).round(1), columns=names)
+    houses.to_csv(path, index=False)
+    asked = [q.text for q in _questions.overview(path).questions]
+    number = next(n for n, text in enumerate(asked, 1) if "predict" in text)
+    ran = []
+    monkeypatch.setattr(start, "run", ran.append)
+    _start(monkeypatch, path, typed=[str(number), typed])
+    printed = capsys.readouterr().out
+    guesses = printed.split("Which column should it predict?")[1]
+    first, second, third = guesses.splitlines()[1:4]
+    assert (first, second) == ("  1  rent", "  2  price")
+    assert third.startswith("  3  ")
+    assert "Other columns: " in guesses
+    assert ran[0][2:4] == ["--target", "price"]
+
+
+def test_a_column_called_1_is_not_a_guess_number():
+    """Names of columns go before the numbers of the guesses."""
+    blank = _asking.Blank("Which?", options=("1", "a"), likely=("a", "1"))
+    assert start.match("1", blank) == ["1"]
+    assert start.match("2", blank) == ["1"]
+    assert not start.match("3", blank)
 
 
 def test_an_unclear_column_is_asked_for(tmp_path, monkeypatch):
