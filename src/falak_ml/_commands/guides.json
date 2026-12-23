@@ -487,7 +487,7 @@
  "every-column": [
   "Let it try every column",
   "You don't have to know which column to predict. Falak ML tries them all, trains the three likeliest ones fully and shows every answer.",
-  "How it works. Set a time limit. What the folder holds. In Python. Let it try every column. What can be predicted here?. tries every column"
+  "How it works. Set a time limit. What the folder holds. In Python. Let it try every column. Try every column. What can be predicted here?. tries every column"
  ],
  "excel-report": [
   "Send a forecast as an Excel file",
@@ -1707,7 +1707,7 @@
  "start": [
   "Put in your data and get a finished model",
   "Give Falak ML a table. It works out what the table can answer, and does the rest by itself.",
-  "Pick the column to predict. What happens by itself. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
+  "Pick the column to predict. What happens by itself. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it\nrecognizes"
  ],
  "state-space": [
   "State-space forecasts for related series",

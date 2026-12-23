@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 0.9.0
 
 - [`falak-ml yourfile.csv`](docs/start.md) asks nothing any more. It answers the
   likeliest question right away and offers the others afterwards. `--ask` shows

@@ -47,26 +47,33 @@ One command takes any ordinary table, from sales by day to a list of customers:
 falak-ml churn.csv
 ```
 
+It asks nothing. It answers the likeliest question right away. For a list like
+this one it tries every column, trains the three likeliest ones fully and shows
+how good each answer is:
+
 ```text
-churn.csv: 900 rows and 5 columns.
+left: right in 75% of rows, a simple guess (no) in 66%.
+  Filled in 60 blank cells: left/predictions.csv
+plan: right in 98% of rows, a simple guess (basic) in 47%.
+  Check first: bill does nearly all of the work. Leave it out if you don't know it yet when you predict plan (log loss 0.9944 without it, 0.03778 with it, with quick models).
+bill: off by 1.61 on average, a simple guess (19.6) by 7.1.
+  Check first: plan does nearly all of the work. Leave it out if you don't know it yet when you predict bill (RMSE 8.995 without it, 1.975 with it, with quick models).
 
-What do you want to know?
-  1  What belongs in the 60 blank cells of left?
-  2  When will it happen? left says if it did and tenure the time
-  3  Which rows are alike?
-  4  Which rows are unusual?
-  5  Did a discount, campaign or treatment change something?
-  6  Can the other columns predict plan or tenure or calls?
-  7  Is a model that I already have right about these rows?
-  8  Something else. Describe it and get the command or guide
+Every other column, after a quick look:
+  calls: off by 0.979 on average, a simple guess by 1.26
+  tenure: off by 14.1 on average, a simple guess by 14.8
 
-Type a number, or press Enter for 1:
+Left out as answers:
+  customer_id counts the rows
 ```
 
-Press Enter and it does the rest: it cleans, trains, tests, explains and saves
-the model in a new folder, with the reason for every decision. Later,
-`falak-ml model.falak` predicts new rows with that model or checks if it still
-holds. [See what it recognizes](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/start.md).
+These 900 made-up customers took 17 seconds. A larger table stops after about 5
+minutes unless you allow more. It cleans, trains, tests, explains and saves each
+model in a folder, with the reason for every decision. Then it lists what else
+the file can answer, such as when a customer will leave or which ones are alike.
+Later, `falak-ml model.falak` predicts new rows with that model or checks if it
+still holds. [See what it
+recognizes](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/start.md).
 
 Install it with Python 3.11 or later:
 
@@ -107,6 +114,7 @@ print(result)
 | What will we sell next week? | `falak-ml auto` | [Forecast a spreadsheet](https://mohamadtarabulsi.github.io/falak-ml/auto/) |
 | Can I set everything myself? | `falak-ml advanced` | [Advanced mode](https://mohamadtarabulsi.github.io/falak-ml/advanced/) |
 | How much should I order today? | `falak-ml order-plan` | [Plan orders](https://mohamadtarabulsi.github.io/falak-ml/order-plan/) |
+| What can this table predict at all? | `falak-ml explore` | [Try every column](https://mohamadtarabulsi.github.io/falak-ml/every-column/) |
 | What belongs in the blank cells of this column? | `falak-ml table` | [Predict a column](https://mohamadtarabulsi.github.io/falak-ml/tables/), also from [photos and documents](https://mohamadtarabulsi.github.io/falak-ml/photos-and-documents/) |
 | When will this customer leave or this machine fail? | `falak-ml time-to-event` | [Time until an event](https://mohamadtarabulsi.github.io/falak-ml/survival/) |
 | Did the discount raise sales? | `falak-ml effect` | [Cause and effect](https://mohamadtarabulsi.github.io/falak-ml/effects/) |
