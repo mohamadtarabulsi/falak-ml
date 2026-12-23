@@ -148,6 +148,10 @@ takes less time and `--quality best` looks longer. If the `chronos` extra is
 installed, `auto` downloads a pretrained model. `--no-pretrained`
 (`pretrained=False` in Python) leaves it out.
 
+With 40,000 rows or more and PyTorch installed, `auto` also trains a new [neural
+network](neural.md) and keeps it only if it improves the mix on past dates.
+`--set models=[]` leaves it out and saves a third to half of the time.
+
 ## Run saved settings again
 
 When new rows arrive, repeat the run without choosing again. A horizon such as
