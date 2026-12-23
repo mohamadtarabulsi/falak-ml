@@ -61,7 +61,7 @@ def test_every_report_calls_the_guess_the_same(freq, words):
     assert f"less than repeating {words}." in text
     assert f"Beats repeating {words}: Its mae is" in str(result.trust)
     mixed = result.predictor.weights
-    line = _auto_report._mix(result)  # pylint: disable=protected-access
+    line = _auto_report.mix(result)
     assert ("seasonal" in mixed) == (f"seasonal ({words} again)" in line)
     past = data.assign(Plan=data["Sales"].rolling(3).mean())[3:]
     checked = forecast.check_forecasts(past, forecast="Plan", actual="Sales")

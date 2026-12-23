@@ -6,6 +6,35 @@
   what the table can answer and lets you pick, or press Enter. It then cleans,
   trains, tests, explains and saves by itself. It also opens [saved
   models](docs/saved-models.md).
+  It picks the question an expert would pick on 52 of 58 tables that no rule was
+  written for, and on 116 of the 123 that we looked at.
+- [Every decision with its reason](docs/start.md#see-why-it-chose-what-it-chose):
+  results hold `decisions.csv`, which lists what was chosen, by whom, why, and
+  what else fitted.
+- [Skill or luck](docs/check-strategy.md): `falak-ml check-strategy` judges
+  trades, daily results or the value of an account after everything you tried.
+- [Honest chances](docs/check-chances.md): `falak-ml check-chances` compares
+  prices of prediction markets, scores or forecasts with what happened.
+- [Price risk](docs/price-risk.md): `falak-ml price-risk` tells how rough a price
+  is, how much it loses on bad days and how often that was right before. It also
+  names its calm and rough phases.
+- [Chance to end above a price](docs/level-chance.md): `falak-ml level-chance`
+  answers it, tests the same question on the past, and compares a contract that
+  pays on it with its price and fee.
+- [Prices that move together](docs/prices-together.md): `falak-ml together` tests
+  every pair for a gap that closes again, and tells how much one force moves
+  them all.
+- [Option chains](docs/option-chains.md): `falak-ml options` reads volatility,
+  Greeks, expected moves and quotes that contradict each other from the prices
+  of any vendor. It uses our library Falak Options.
+- [Order books](docs/order-books.md): `falak-ml order-book` measures the spread
+  and the pressure, tests if they tell the next move, and compares that with what
+  it costs to trade.
+- [Table predictions](docs/tables.md#inputs-that-are-known-too-late) question
+  inputs that may only be filled in after the answer, and show the score without
+  them. With `time`, they leave out [inputs that stopped
+  helping](docs/tables.md#inputs-that-stopped-helping). Answers such as yes, Yes
+  and Y count as one.
 - New commands: `clean` repairs a table and lists the changes, `unusual` finds
   [odd days or rows](docs/unusual.md), `use` predicts new rows with a saved
   model, and `find` turns a description into the right command or guide.

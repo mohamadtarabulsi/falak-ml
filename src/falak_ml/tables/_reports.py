@@ -93,6 +93,11 @@ def _written(score: float) -> str:
     return f"{score:,.0f}" if abs(score) >= 1000 else f"{score:.4g}"
 
 
+def named(metric: str, score: float) -> str:
+    """Writes a score with its name, such as log loss 0.53."""
+    return f"{_NAMES[metric]} {_written(score)}"
+
+
 def change(answers: _answers.Answers, without: float, error: float) -> str:
     """Compares the losses of quick models without and with a column."""
     flip = answers.flip
@@ -178,13 +183,19 @@ def _comparison(
     ]
 
 
-def explain(target, answers, columns, table, sure, failures, tested) -> str:
+def explain(
+    target, answers, columns, table, sure, failures, tested, doubts=()
+) -> str:
     """Describes the task, the result and every automatic change."""
     lines = [
         _task(target, answers, tested["actual"]),
+        *([answers.note] if answers.note else []),
         *_comparison(answers, table, sure),
         f"Scores come from {len(tested):,} rows no model was trained on.",
     ]
+    if doubts:
+        lines += ["", "Check this before you use it:"]
+        lines += [f"- {doubt}" for doubt in doubts]
     noted = [item for item in columns if item.note]
     if noted:
         lines += ["", "What was noticed about the columns:"]

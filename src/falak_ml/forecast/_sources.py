@@ -319,6 +319,7 @@ MODULES = {
     "statsforecast_fit": "fit_statsforecast FittedStatsForecast",
     "statsforecast_models": "statsforecast_model statsforecast_quantiles",
     "step_index": "StepIndex",
+    "strategy": "check_strategy StrategyCheck",
     "t0": "t0_model t0_quantiles",
     "tabular": "auto_tabular tabular_models",
     "theta": "auto_theta fit_theta ThetaFit",

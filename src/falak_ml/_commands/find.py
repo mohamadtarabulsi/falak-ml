@@ -26,6 +26,34 @@ QUESTIONS = {
     "clean": ("cleaning", "Repair a messy table with dates"),
     "check-forecasts": ("check-forecasts", "Were old forecasts any good?"),
     "check-model": ("check-a-model", "Can I trust a model I already have?"),
+    "check-strategy": (
+        "check-strategy",
+        "Is a trading strategy skill or luck? Stocks, crypto, options",
+    ),
+    "check-chances": (
+        "check-chances",
+        "Are chances honest? Prediction market prices or scores",
+    ),
+    "price-risk": (
+        "price-risk",
+        "How much could I lose? Volatility, worst days, value at risk",
+    ),
+    "level-chance": (
+        "level-chance",
+        "Will Bitcoin or a stock end above a price? Event contracts",
+    ),
+    "together": (
+        "prices-together",
+        "Which stocks or coins move together? Pairs, correlation",
+    ),
+    "options": (
+        "option-chains",
+        "What do option prices expect? Volatility, Greeks, dealers",
+    ),
+    "order-book": (
+        "order-books",
+        "Do bids and asks tell the next move? Order book, spread",
+    ),
     "model-trial": ("model-trial", "Should a new model replace the old one?"),
     "use": ("saved-models", "Open a saved model and predict new rows"),
     "serve": ("assistant", "Let Claude or ChatGPT do all of this"),

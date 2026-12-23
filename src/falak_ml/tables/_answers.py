@@ -129,6 +129,7 @@ class Answers:
             for regression.
         shares: Share of each class in the training rows.
         own: The user's loss, whose name is then the metric.
+        note: Which spellings of an answer were merged.
     """
 
     task: str
@@ -136,6 +137,7 @@ class Answers:
     labels: tuple = ()
     shares: tuple = ()
     own: typing.Callable[[np.ndarray, np.ndarray], float] | None = None
+    note: str = ""
 
     @classmethod
     def prepare(
@@ -143,6 +145,7 @@ class Answers:
         values: pd.Series,
         task: str | None,
         metric: str | typing.Callable | None,
+        note: str = "",
     ) -> "Answers":
         """Checks the answers and settles the task and score."""
         if values.isna().any():
@@ -170,7 +173,7 @@ class Answers:
                 f"Each class needs at least two rows, but {once[0]!r} is in "
                 f"one row of {values.name!r} only. Correct or clear that cell"
             )
-        return cls(task, metric, labels, tuple(counts), own)
+        return cls(task, metric, labels, tuple(counts), own, note)
 
     @property
     def classes(self) -> bool:

@@ -39,8 +39,23 @@ For a forecast or a prediction, it does all of this without asking:
 4. It tests them on rows or dates they never saw, beside a simple guess.
 5. It writes a report in plain words.
 6. It saves the model with every table in a new folder.
+7. It writes down every decision with its reason.
 
 If the models are no better than the simple guess, the report says so.
+
+## See why it chose what it chose
+
+Before it starts, it names the columns it picked and why. Afterwards the folder
+holds `decisions.csv`, with one row for each decision:
+
+| decision | choice | by | reason | instead |
+| --- | --- | --- | --- | --- |
+| Column to predict | churned | Falak ML | its name is a usual one, it has two values | plan |
+| Column customer_id | left out | Falak ML | counts the rows | |
+| Models used | linear 100% | Falak ML | the lowest error of the models on rows they weren't trained on | ensemble, catboost |
+
+If you typed an answer yourself, the row says so, and `instead` holds what was
+suggested. So a colleague can check a result without asking you.
 
 ## What it recognizes
 
@@ -54,12 +69,24 @@ If the models are no better than the simple guess, the report says so.
 | Who bought what and when | [What should each customer see next?](recommend.md) |
 | Past forecasts beside the outcome | [Were they any good?](check-forecasts.md) |
 | The forecasts of two models | [Is the new one better?](model-trial.md) |
+| Trades, daily results or the value of an account | [Is it skill or luck?](check-strategy.md) |
+| Prices of prediction markets or scores, and what happened | [Are the chances honest?](check-chances.md) |
+| Prices of a share, coin or fund | [How much could be lost on a bad day?](price-risk.md) |
+| Prices of options | [What do they expect?](option-chains.md) |
+| Bids and asks of an order book | [Do they tell the next move?](order-books.md) |
 | Any other table | [Can the other columns predict this one?](tables.md) |
+| Numbers without a likely answer | [Which rows are alike?](groups.md) |
 | A model that Falak ML saved | [What does it predict for new rows?](saved-models.md) |
 
-It goes by the names of the columns and by their values. A guess can be wrong,
-so it prints the command before it starts. Pick another number, or answer with
-the name of another column.
+It goes by the names of the columns and by their values. If it can't tell which
+column matters to you, it asks. A guess can be wrong, so it prints the command
+before it starts. Pick another number, or answer with the name of another column.
+
+We tried it on the column names of 181 tables that people often have, with an
+expert's choices beside them. The first question was the right one on 52 of the
+58 tables that no rule was written for. The
+[list and the test](https://github.com/mohamadtarabulsi/falak-ml/blob/main/benchmarks/auto_choices.py)
+are public.
 
 ## Everything else it can do
 

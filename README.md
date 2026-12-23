@@ -64,8 +64,9 @@ Type a number, or press Enter for 1:
 ```
 
 Press Enter and it does the rest: it cleans, trains, tests, explains and saves
-the model in a new folder. Later, `falak-ml model.falak` predicts new rows with
-that model or checks if it still holds. [See what it recognizes](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/start.md).
+the model in a new folder, with the reason for every decision. Later,
+`falak-ml model.falak` predicts new rows with that model or checks if it still
+holds. [See what it recognizes](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/start.md).
 This command comes to PyPI with version 0.7.1. Until then, install the newest
 code with Python 3.11 or later and Git:
 
@@ -115,6 +116,13 @@ print(result)
 | Were our old forecasts any good? | `falak-ml check-forecasts` | [Check past forecasts](https://mohamadtarabulsi.github.io/falak-ml/check-forecasts/) |
 | Can I trust the model I already have? | `falak-ml check-model` | [Check a model](https://mohamadtarabulsi.github.io/falak-ml/check-a-model/) |
 | Should the new model replace the live one? | `falak-ml model-trial` | [Run a fair trial](https://mohamadtarabulsi.github.io/falak-ml/model-trial/) |
+| Is my trading strategy skill or luck? | `falak-ml check-strategy` | [Check a strategy](https://mohamadtarabulsi.github.io/falak-ml/check-strategy/) |
+| Are these prices, scores or chances honest? | `falak-ml check-chances` | [Check stated chances](https://mohamadtarabulsi.github.io/falak-ml/check-chances/) |
+| How much could I lose with this price? | `falak-ml price-risk` | [Measure the risk of a price](https://mohamadtarabulsi.github.io/falak-ml/price-risk/) |
+| Will this price end above a level? | `falak-ml level-chance` | [Chance to end above a price](https://mohamadtarabulsi.github.io/falak-ml/level-chance/) |
+| Which prices move together, and which pairs belong together? | `falak-ml together` | [Compare prices](https://mohamadtarabulsi.github.io/falak-ml/prices-together/) |
+| What do these option prices expect? | `falak-ml options` | [Read an option chain](https://mohamadtarabulsi.github.io/falak-ml/option-chains/) |
+| Does this order book tell where the price goes next? | `falak-ml order-book` | [Test an order book](https://mohamadtarabulsi.github.io/falak-ml/order-books/) |
 | Which days or customers are far from usual? | `falak-ml unusual` | [Find unusual days and rows](https://mohamadtarabulsi.github.io/falak-ml/unusual/) |
 | Is this file clean? | `falak-ml clean` | [Repair it and list every change](https://mohamadtarabulsi.github.io/falak-ml/cleaning/) |
 | What does my saved model say about new rows? | `falak-ml use` | [Open a saved model](https://mohamadtarabulsi.github.io/falak-ml/saved-models/) |
@@ -131,12 +139,12 @@ same way to save a model. Each one has a list of methods to pick from and takes
 | **Your data** | CSV, Excel, pandas and Polars. [Cleaning](https://mohamadtarabulsi.github.io/falak-ml/cleaning/) with a list of every change, [gaps](https://mohamadtarabulsi.github.io/falak-ml/calendar-gaps/), [days when a product was sold out](https://mohamadtarabulsi.github.io/falak-ml/out-of-stock/) and columns that [give the answer away](https://mohamadtarabulsi.github.io/falak-ml/input-leaks/) |
 | **Forecasts** | [92 models](https://mohamadtarabulsi.github.io/falak-ml/forecast-catalog/) from a seasonal average to pretrained networks. [Holidays and promotions](https://mohamadtarabulsi.github.io/falak-ml/events/), [products with no sales yet](https://mohamadtarabulsi.github.io/falak-ml/new-products/), [rare demand](https://mohamadtarabulsi.github.io/falak-ml/hurdle/), [categories](https://mohamadtarabulsi.github.io/falak-ml/classification/) and [shops that add up to the total](https://mohamadtarabulsi.github.io/falak-ml/reconciliation/) |
 | **Uncertainty** | Ranges that [correct themselves](https://mohamadtarabulsi.github.io/falak-ml/live-predictor/) and [simulated futures](https://mohamadtarabulsi.github.io/falak-ml/paths/), such as total demand over a week |
-| **Reasons** | [A trust report](https://mohamadtarabulsi.github.io/falak-ml/trust-report/), [what-if questions](https://mohamadtarabulsi.github.io/falak-ml/what-if/), [why a forecast changed](https://mohamadtarabulsi.github.io/falak-ml/why-it-changed/) and [an Excel workbook](https://mohamadtarabulsi.github.io/falak-ml/excel-report/) for others |
+| **Reasons** | [Every decision with its reason](https://mohamadtarabulsi.github.io/falak-ml/start/#see-why-it-chose-what-it-chose), [a trust report](https://mohamadtarabulsi.github.io/falak-ml/trust-report/), [what-if questions](https://mohamadtarabulsi.github.io/falak-ml/what-if/), [why a forecast changed](https://mohamadtarabulsi.github.io/falak-ml/why-it-changed/) and [an Excel workbook](https://mohamadtarabulsi.github.io/falak-ml/excel-report/) for others |
 | **Tables** | Numbers, categories, [long texts, photos and documents](https://mohamadtarabulsi.github.io/falak-ml/photos-and-documents/), with [boosted trees and pretrained table models](https://mohamadtarabulsi.github.io/falak-ml/tables/) mixed for you |
 | **Decisions** | [Tests by region](https://mohamadtarabulsi.github.io/falak-ml/test-by-region/), [ad spend](https://mohamadtarabulsi.github.io/falak-ml/marketing-spend/), [whom to offer a coupon](https://mohamadtarabulsi.github.io/falak-ml/whom-to-treat/) and [how much to order](https://mohamadtarabulsi.github.io/falak-ml/order-plan/) |
 | **Every day** | [A backup](https://mohamadtarabulsi.github.io/falak-ml/missing-inputs/) when an input is late, [a log of changes by hand](https://mohamadtarabulsi.github.io/falak-ml/adjustments/), [unusual values](https://mohamadtarabulsi.github.io/falak-ml/anomalies/) and [warnings when the data drifts](https://mohamadtarabulsi.github.io/falak-ml/monitoring/) |
 | **Audits** | [Tests on later dates](https://mohamadtarabulsi.github.io/falak-ml/validation/), [leak scans](https://mohamadtarabulsi.github.io/falak-ml/leakage/) and records that [others can repeat](https://mohamadtarabulsi.github.io/falak-ml/experiments/), also for models built elsewhere |
-| **Trading, if you need it** | [Exchange calendars](https://mohamadtarabulsi.github.io/falak-ml/trading-calendar/), [figures as they were first published](https://mohamadtarabulsi.github.io/falak-ml/published-data/), [scores after costs](https://mohamadtarabulsi.github.io/falak-ml/after-costs/) and [a count of everything you tried](https://mohamadtarabulsi.github.io/falak-ml/trial-log/) |
+| **Trading, if you need it** | [Skill or luck](https://mohamadtarabulsi.github.io/falak-ml/check-strategy/) for stocks, crypto, futures, options and prediction markets, [losses on bad days](https://mohamadtarabulsi.github.io/falak-ml/price-risk/), [pairs](https://mohamadtarabulsi.github.io/falak-ml/prices-together/), [option chains](https://mohamadtarabulsi.github.io/falak-ml/option-chains/), [order books](https://mohamadtarabulsi.github.io/falak-ml/order-books/), [exchange calendars](https://mohamadtarabulsi.github.io/falak-ml/trading-calendar/), [figures as they were first published](https://mohamadtarabulsi.github.io/falak-ml/published-data/), [scores after costs](https://mohamadtarabulsi.github.io/falak-ml/after-costs/) and [a count of everything you tried](https://mohamadtarabulsi.github.io/falak-ml/trial-log/) |
 
 There are more than 350 [guides](https://mohamadtarabulsi.github.io/falak-ml/guides/).
 

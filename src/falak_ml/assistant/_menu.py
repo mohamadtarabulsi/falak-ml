@@ -26,20 +26,21 @@ _TABLES = 3
 _LINES = 5
 
 
-def _questions(place: pathlib.Path) -> list:
-    """Returns the questions of a file without those that open a model."""
+def _questions(place: pathlib.Path) -> tuple[list, pd.DataFrame | None]:
+    """Returns the questions that don't open a model, and the table."""
     # Reading the command line takes long, so it waits until it is needed.
     # pylint: disable-next=import-outside-toplevel
     from falak_ml._commands import _questions as menu
 
-    found = menu.overview(place).questions
+    found = menu.overview(place)
     # A model can run code, and settings have a tool of their own.
-    return [
+    questions = [
         entry
-        for entry in found
+        for entry in found.questions
         if "--trusted" not in entry.command
         and entry.command[0] not in ("find", "advanced")
     ]
+    return questions, found.table
 
 
 def _blanks(command: abc.Iterable) -> list:
@@ -54,7 +55,7 @@ def offered(source: str) -> dict:
         source: Table to look at.
     """
     with _files.local(source) as place:
-        found = _questions(place)
+        found, _ = _questions(place)
     rows = []
     for number, entry in enumerate(found, 1):
         asked = [
@@ -90,18 +91,19 @@ def _given(blank, text: str, allowed: access.Access) -> list[str]:
     return found
 
 
-def _filled(entry, answers: list[str], folders: list[str]) -> list[str]:
-    """Puts the answers into a command."""
+def _filled(entry, answers: list[str], folders: list[str]) -> list[list[str]]:
+    """Puts the answers into the parts of a command."""
     allowed, rest = access.Access(folders), list(answers)
-    command = []
+    parts = []
     for part in entry.command:
         if isinstance(part, str):
-            command.append(part)
+            parts.append([part])
         else:
-            command += _given(part, rest.pop(0) if rest else "", allowed)
+            given = rest.pop(0) if rest else ""
+            parts.append(_given(part, given, allowed))
     if rest:
         raise ValueError(f"This question takes no more answers than {answers}")
-    return command
+    return parts
 
 
 def _shown(folder: str) -> dict:
@@ -138,14 +140,19 @@ def answer(
         said: Receives the current step.
     """
     # pylint: disable-next=import-outside-toplevel
+    from falak_ml._commands import _decisions
+
+    # pylint: disable-next=import-outside-toplevel
     from falak_ml._commands import start
 
     printed = io.StringIO()
     with _files.local(source) as place:
-        found = _questions(place)
+        found, table = _questions(place)
         if not 1 <= question <= len(found):
             raise ValueError(f"question must be from 1 to {len(found)}")
-        command = _filled(found[question - 1], answers, folders)
+        filled = _filled(found[question - 1], answers, folders)
+        command = [value for values in filled for value in values]
+        rows = _decisions.chosen(found, question, filled, True, table)
         said("Working on the answer")
 
         def write(draft: pathlib.Path) -> None:
@@ -154,6 +161,7 @@ def answer(
             if not (report := draft / "report.txt").exists():
                 text = printed.getvalue().replace(str(draft), "this folder")
                 report.write_text(text, encoding="utf-8")
+            _decisions.save(draft, rows)
 
         done = _files.save(folder, write, said)
     files = sorted(path.name for path in pathlib.Path(done).iterdir())

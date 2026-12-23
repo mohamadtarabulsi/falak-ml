@@ -165,7 +165,7 @@ def test_two_programs_can_use_the_same_folder_at_once(shop):
         "sales-forecast-2",
     ]
     for folder in folders:
-        assert len(list(pathlib.Path(folder).iterdir())) == 5
+        assert len(list(pathlib.Path(folder).iterdir())) == 6
 
 
 def _free_port():

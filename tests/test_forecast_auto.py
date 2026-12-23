@@ -297,6 +297,7 @@ def test_report_and_folder(tmp_path):
         "report.txt",
         "settings.json",
         "changes.csv",
+        "decisions.csv",
         "model.falak",
     }
     assert "Trust report" in (folder / "report.txt").read_text("utf-8")

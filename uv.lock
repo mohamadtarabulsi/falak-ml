@@ -1609,6 +1609,14 @@ onnx = [
     { name = "torch", version = "2.16.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(python_full_version < '3.15' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (platform_machine != 'x86_64' and platform_python_implementation != 'PyPy' and sys_platform == 'darwin')" },
     { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(python_full_version >= '3.15' and platform_python_implementation == 'PyPy') or platform_machine == 'x86_64' or sys_platform != 'darwin'" },
 ]
+options = [
+    { name = "cloudpickle" },
+    { name = "falak-options", extra = ["vector"] },
+    { name = "joblib" },
+    { name = "pandas" },
+    { name = "scikit-learn", version = "1.9.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scikit-learn", version = "1.10.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
 patchtstfm = [
     { name = "cloudpickle" },
     { name = "huggingface-hub" },
@@ -1872,6 +1880,7 @@ requires-dist = [
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'mlflow'" },
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'neuralforecast'" },
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'onnx'" },
+    { name = "falak-ml", extras = ["forecast"], marker = "extra == 'options'" },
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'patchtstfm'" },
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'prophet'" },
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'ray'" },
@@ -1894,6 +1903,7 @@ requires-dist = [
     { name = "falak-ml", extras = ["tables"], marker = "extra == 'images'" },
     { name = "falak-ml", extras = ["tables"], marker = "extra == 'table-models'" },
     { name = "falak-ml", extras = ["tables", "excel"], marker = "extra == 'assistant'" },
+    { name = "falak-options", extras = ["vector"], marker = "extra == 'options'", specifier = ">=0.4.1,<1" },
     { name = "fsspec", marker = "extra == 'cloud'", specifier = ">=2024.6" },
     { name = "holidays", marker = "extra == 'holidays'", specifier = ">=0.80,<1" },
     { name = "huggingface-hub", marker = "extra == 'patchtstfm'", specifier = ">=1" },
@@ -1970,7 +1980,7 @@ requires-dist = [
     { name = "transformers", marker = "extra == 'timesfm'", specifier = "==5.27.1" },
     { name = "xarray", marker = "extra == 'xarray'", specifier = ">=2024.1" },
 ]
-provides-extras = ["audit", "train", "forecast", "calendars", "holidays", "prophet", "tbats", "onnx", "diagnostics", "statsforecast", "neuralforecast", "xarray", "timesfm", "timesfm3", "patchtstfm", "t0", "tirex", "tirex2", "chronos", "toto1", "toto", "mlflow", "distributed", "pooled", "tables", "table-models", "recommend", "recommend-order", "images", "documents", "sentences", "cloud", "assistant", "excel", "columnar", "ray", "spark", "platform", "test"]
+provides-extras = ["audit", "train", "forecast", "calendars", "holidays", "prophet", "tbats", "onnx", "diagnostics", "statsforecast", "neuralforecast", "xarray", "timesfm", "timesfm3", "patchtstfm", "t0", "tirex", "tirex2", "chronos", "toto1", "toto", "mlflow", "distributed", "pooled", "tables", "table-models", "options", "recommend", "recommend-order", "images", "documents", "sentences", "cloud", "assistant", "excel", "columnar", "ray", "spark", "platform", "test"]
 
 [package.metadata.requires-dev]
 benchmarks = [
@@ -1987,6 +1997,25 @@ docs = [
     { name = "zensical", specifier = "==0.1.7" },
 ]
 neural = [{ name = "torch", marker = "python_full_version < '3.15' and platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = "==2.16.0+cpu", index = "https://download.pytorch.org/whl/cpu" }]
+
+[[package]]
+name = "falak-options"
+version = "0.4.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "mpmath" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/15/d6/8d5c63b418e70905e9a0a0adb197acfba91d1fd524bc1d09597a4b19bc38/falak_options-0.4.1.tar.gz", hash = "sha256:0729c8d98e10b39ff6084f2b03e7ad451b1002a19d4940f3ada9b3978aa5129b", size = 198671, upload-time = "2026-12-21T05:32:31.778Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/92/8b/77cb1341cce1b9fc14e67c473c12d200585a05b0f06a7f416eb4497aaa3d/falak_options-0.4.1-py3-none-any.whl", hash = "sha256:c0fe42bf7998d9ff9f1ec61aad6bf4b6867948172ab25257e240935c26498b74", size = 183700, upload-time = "2026-12-21T05:32:30.442Z" },
+]
+
+[package.optional-dependencies]
+vector = [
+    { name = "numpy" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
 
 [[package]]
 name = "fastapi"

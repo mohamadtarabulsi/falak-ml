@@ -16,6 +16,7 @@ from falak_ml.tables import _answers
 from falak_ml.tables import _budget
 from falak_ml.tables import _columns
 from falak_ml.tables import _media_tables
+from falak_ml.tables import _quick
 from falak_ml.tables import _training
 from tests import media_data
 
@@ -142,13 +143,13 @@ def test_texts_stay_unless_there_is_time_to_show_that_they_are_useless(
     monkeypatch, limit, errors, role
 ):
     monkeypatch.setattr(
-        _media_tables, "_lowest", lambda *args, **options: errors.pop(0)
+        _quick, "_lowest", lambda *args, **options: errors.pop(0)
     )
     rng = np.random.default_rng(0)
     texts = [" ".join(rng.choice(list("abcdefgh"), 6)) for _ in range(60)]
     frame = pd.DataFrame({"note": texts, "size": rng.normal(size=60)})
     model = media_data.fit(
-        frame.assign(y=frame["size"]),
+        frame.assign(y=rng.normal(size=60)),
         "y",
         tables.MediaSettings(text=None),
         roles={"note": "text"},
@@ -180,7 +181,8 @@ def test_texts_stay_if_quick_models_run_out_of_time(limit, role):
     fold = types.SimpleNamespace(train=rows, test=rows)
     fold.without = lambda name: fold
     budget = _budget.Budget(limit)
-    kept, _ = _media_tables.useful(table, [fold], {"linear": 1}, 1, budget)
+    score = _quick.scorer(table, {"linear": 1}, 1, budget)
+    kept, _ = _media_tables.useful(table, [fold], score, budget)
     assert kept.columns[0].role == role
 
 
