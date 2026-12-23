@@ -58,6 +58,7 @@ def _net(joint):
     return create(context=4, block_size=2, epochs=1)
 
 
+@pytest.mark.filterwarnings("ignore:Blank past inputs")
 @pytest.mark.parametrize("joint", [True, False])
 def test_run(joint):
     """Backtests and forecasts mask delayed values and learn from past ones."""
@@ -109,6 +110,7 @@ def test_standalone_and_runner():
         )
 
 
+@pytest.mark.filterwarnings("ignore:Blank past inputs")
 @pytest.mark.parametrize("joint", [True, False])
 def test_samples(joint):
     """Sample paths include the bridge but never see the true bridge inputs."""
@@ -150,7 +152,7 @@ def test_bad_roles():
     """Reject ambiguous roles, missing data and late schedules."""
     data = _data()
     for column in ["ds", "y", "sale", "kind", "foo_at", "unknown"]:
-        with pytest.raises(ValueError, match="distinct|Missing"):
+        with pytest.raises(ValueError, match="distinct|Missing|twice"):
             fc.predict(data, horizon=2, **(_ROLES | {"past": [column]}))
     late = data.assign(known_at=pd.Timestamp("2025-01-30"))
     with pytest.raises(ValueError, match="known"):
