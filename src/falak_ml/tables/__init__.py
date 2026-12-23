@@ -4,6 +4,7 @@
 from falak_ml import _installed
 from falak_ml.tables.chances import ChanceCheck
 from falak_ml.tables.chances import check_chances
+from falak_ml.tables.every_column import try_columns
 from falak_ml.tables.media_settings import media_models
 from falak_ml.tables.media_settings import MediaSettings
 from falak_ml.tables.table_models import KumoTabular
@@ -23,5 +24,6 @@ __all__ = [
     "UnusualRows",
     "check_chances",
     "media_models",
+    "try_columns",
     "unusual_rows",
 ]

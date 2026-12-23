@@ -579,6 +579,14 @@ class TablePredictor(_saved.Saved):
             state.doubts,
         )
 
+    def beats_guess(self) -> bool:
+        """Says whether the gain over a simple guess is more than chance."""
+        return bool(self._state.clear)
+
+    def doubts(self) -> list[str]:
+        """Lists what to check before the model is used."""
+        return list(getattr(self._state, "doubts", ()))
+
     def _ready(self) -> object:
         state = self._state
         parts = {field.name for field in dataclasses.fields(_State)}

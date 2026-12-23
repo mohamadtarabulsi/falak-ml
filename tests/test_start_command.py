@@ -184,7 +184,7 @@ def test_a_file_alone_is_enough(tmp_path, monkeypatch, capsys):
     """Pressing Enter answers the likeliest question and saves the model."""
     path = tmp_path / "people.csv"
     _people().to_csv(path, index=False)
-    _start(monkeypatch, path, typed=["", ""])
+    _start(monkeypatch, path, "--ask", typed=["", ""])
     printed = capsys.readouterr().out
     assert "90 rows and 3 columns" in printed
     assert "1  Can the other columns predict left?" in printed
@@ -198,7 +198,9 @@ def test_other_questions_ask_until_the_answer_fits(
     """Wrong numbers and names are asked for again, in any case."""
     path = tmp_path / "people.csv"
     _people().to_csv(path, index=False)
-    _start(monkeypatch, path, typed=["9", "one", "1", "colour", "REGION"])
+    _start(
+        monkeypatch, path, "--ask", typed=["9", "one", "1", "colour", "REGION"]
+    )
     printed = capsys.readouterr().out
     assert printed.count("Please type one of: 1 to ") == 2
     assert "Please type one of: calls, region, left" in printed
@@ -217,7 +219,7 @@ def test_a_guess_can_be_picked_by_number(typed, tmp_path, monkeypatch, capsys):
     number = next(n for n, text in enumerate(asked, 1) if "predict" in text)
     ran = []
     monkeypatch.setattr(start, "run", ran.append)
-    _start(monkeypatch, path, typed=[str(number), typed])
+    _start(monkeypatch, path, "--ask", typed=[str(number), typed])
     printed = capsys.readouterr().out
     guesses = printed.split("Which column should it predict?")[1]
     first, second, third = guesses.splitlines()[1:4]
@@ -244,7 +246,7 @@ def test_an_unclear_column_is_asked_for(tmp_path, monkeypatch):
     sales.assign(rain=sales["wind"] / 2).to_csv(path, index=False)
     ran = []
     monkeypatch.setattr(start, "run", ran.append)
-    _start(monkeypatch, path, typed=["1", "RAIN", "7"])
+    _start(monkeypatch, path, "--ask", typed=["1", "RAIN", "7"])
     assert ran[0][2:6] == ["--target", "rain", "--horizon", "7"]
 
 
@@ -262,11 +264,11 @@ def test_nothing_is_trained_without_an_answer(tmp_path, monkeypatch, capsys):
     """A script gets the commands. Someone who leaves gets nothing."""
     path = tmp_path / "sales.csv"
     _sales().to_csv(path, index=False)
-    _start(monkeypatch, path)
+    _start(monkeypatch, path, "--ask")
     printed = capsys.readouterr().out
     assert f"falak-ml auto {path} --horizon 14" in printed
     assert f"falak-ml order-plan {path} --stock FILE --lead-time 7" in printed
-    _start(monkeypatch, path, typed=[])
+    _start(monkeypatch, path, "--ask", typed=[])
     assert "Nothing was changed." in capsys.readouterr().out
     assert [file.name for file in tmp_path.iterdir()] == ["sales.csv"]
 
@@ -284,7 +286,7 @@ def test_places_are_checked_and_split(tmp_path, monkeypatch):
         if "started" in question.text
     )
     typed = [str(number), "shop 9", "SHOP 1, shop 4", "2026-04-01"]
-    _start(monkeypatch, path, typed=typed)
+    _start(monkeypatch, path, "--ask", typed=typed)
     assert ran[0][2:8] == [
         *("--unit", "shop 1", "shop 4", "--start", "2026-04-01", "--output")
     ]
@@ -295,7 +297,12 @@ def test_something_else_finds_the_guide(tmp_path, monkeypatch, capsys):
     path = tmp_path / "people.csv"
     _people().to_csv(path, index=False)
     count = str(len(_questions.overview(path).questions))
-    _start(monkeypatch, path, typed=[count, "", "days when it was sold out"])
+    _start(
+        monkeypatch,
+        path,
+        "--ask",
+        typed=[count, "", "days when it was sold out"],
+    )
     printed = capsys.readouterr().out
     assert "Please type an answer" in printed
     assert "falak-ml/out-of-stock/" in printed
@@ -324,7 +331,7 @@ def test_a_stock_file_that_does_not_exist_is_asked_again(
     )
     ran = []
     monkeypatch.setattr(start, "run", ran.append)
-    _start(monkeypatch, path, typed=["3", "none.csv", str(stock), "2"])
+    _start(monkeypatch, path, "--ask", typed=["3", "none.csv", str(stock), "2"])
     assert "No such file" in capsys.readouterr().out
     assert ran[0][:6] == [
         *("order-plan", str(path), "--stock", str(stock)),

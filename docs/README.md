@@ -41,6 +41,7 @@ or the [leakage notebook](https://colab.research.google.com/github/mohamadtarabu
 | Check a finished model before using it | [Pick checks and run them](check-a-model.md) | [Check for drift](monitoring.md) |
 | Evaluate a model I already have | [Score existing predictions](evaluation.md) | [Inspect errors against released outcomes](explorer.md) |
 | Train a classifier on my own labels | [Train from CSV](quickstart.md#train-from-csv) | [Validate a custom model](validation.md) |
+| See what a table can predict | [Let it try every column](every-column.md) | [Choose the column yourself](tables.md) |
 | Predict a column when rows have no dates | [Train on a table](tables.md) | [Choose how long to train](tables.md#choose-how-long-to-train) |
 | Know when a customer will leave or a machine will fail | [Predict the time until it happens](survival.md) | [Rows still running](survival.md#predict) |
 | Show each customer what to look at next | [Make lists from past orders or clicks](recommend.md) | [Build your own algorithm](build-your-own-algorithm.md) |

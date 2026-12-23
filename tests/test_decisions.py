@@ -38,7 +38,9 @@ def _run(tmp_path, monkeypatch):
         answers = iter(typed)
         monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
         monkeypatch.setattr("builtins.input", lambda _: next(answers))
-        command = ["falak-ml", "data.csv", *arguments, "--output", "done"]
+        ask = ["--ask"] if typed else []
+        command = ["falak-ml", "data.csv", *arguments, *ask]
+        command += ["--output", "done"]
         monkeypatch.setattr("sys.argv", command)
         __main__.main()
         assert not list(answers)

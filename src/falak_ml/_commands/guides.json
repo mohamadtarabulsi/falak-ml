@@ -484,6 +484,11 @@
   "A holiday closure and the rush on the previous day can have different effects. Generate separate indicators for the days before, during, and after an event, then pass them to a model as known future inputs.",
   "Use your own schedule. Add public holidays. Record the actual release. Holidays. Holidays and promotions. event or holiday columns. holidays and scheduled events"
  ],
+ "every-column": [
+  "Let it try every column",
+  "You don't have to know which column to predict. Falak ML tries them all, trains the three likeliest ones fully and shows every answer.",
+  "How it works. Set a time limit. What the folder holds. In Python. Let it try every column. What can be predicted here?. tries every column"
+ ],
  "excel-report": [
   "Send a forecast as an Excel file",
   "rng = np.random.default_rng(0) days = np.arange(120) sales = pd.DataFrame( { \"unique_id\": \"coffee\", \"ds\": pd.date_range(\"2025-01-01\", periods=120), \"y\": 100 + 20 np.sin(2 np.pi days / 7) + rng.normal(0, 3, 120), } ) models = {\"weekly\": forecast.seasonal(7), \"naive\": forecast.model(\"naive\")} predictor = forecast.Predictor(14).fit(sales, models, calibration_windows=4) print(forecast.write_excel(\"coffee.xlsx\", predictor))",
@@ -647,7 +652,7 @@
  "groups": [
   "Find groups of customers, products or series",
   "Use GroupFinder to answer \"Which customers or products behave alike?\". It tries several methods and numbers of groups, tests them on rows they haven't seen, and says so if there are no real groups.",
-  "Start with a table. Read the result. Check the groups later. Group series or purchases. Use the groups in a forecast. From the command line. Models to pick from. How often is it right?. What to watch out for. Find groups. GroupFinder. Which rows are alike?. Which shops or products are alike?"
+  "Start with a table. Read the result. Check the groups later. Group series or purchases. Use the groups in a forecast. From the command line. Models to pick from. How often is it right?. What to watch out for. Find groups. GroupFinder. Which shops or products are alike?"
  ],
  "harmonic": [
   "Exponential smoothing for several seasonal cycles",
@@ -1582,7 +1587,7 @@
  "saved-models": [
   "Open a saved model and use it again",
   "Every command that trains a model saves it as model.falak or under a similar name. Give that file to Falak ML to see what you can do with it.",
-  "Predict new rows. Check whether it is still right. Why it asks whether you trust the file. Open a saved model. Open it and predict new rows. What does it predict for new rows?"
+  "Predict new rows. Check whether it is still right. Why it asks whether you trust the file. Open a saved model. Open it and predict new rows. What does it predict for new rows?. predicts new rows"
  ],
  "schema": [
   "Check each feature before training and prediction",
@@ -1702,7 +1707,7 @@
  "start": [
   "Put in your data and get a finished model",
   "Give Falak ML a table. It works out what the table can answer, and does the rest by itself.",
-  "Pick the column to predict. What happens after you press Enter. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
+  "Pick the column to predict. What happens by itself. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
  ],
  "state-space": [
   "State-space forecasts for related series",
@@ -1752,7 +1757,7 @@
  "tables": [
   "Predict a column of an ordinary table",
   "Use TablePredictor when each row is its own case, such as a customer, a house or a loan. Rows need no dates. To predict future values of a series, use Predictor.",
-  "What happens during training. Inputs that are known too late. Inputs that stopped helping. Choose how long to train. Change what is tested. Can the other columns predict this one?. Predict a column. TablePredictor. Tables without dates. Train on a table. What belongs in the blank cells?. boosted trees and pretrained table models. table predictions"
+  "What happens during training. Inputs that are known too late. Inputs that stopped helping. Choose how long to train. Change what is tested. Choose the column yourself. Predict a column. TablePredictor. Tables without dates. Train on a table. What belongs in the blank cells?. boosted trees and pretrained table models. falak-ml table. table predictions"
  ],
  "tabular-quantiles": [
   "Forecast conditional quantiles with tabular models",

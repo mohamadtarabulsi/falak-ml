@@ -187,6 +187,6 @@ def test_the_menu_asks_about_late_columns(tmp_path, monkeypatch, capsys):
     said = iter(["1", "", "y"])
     monkeypatch.setattr("builtins.input", lambda _: next(said))
     with pytest.warns(UserWarning, match="almost gives away"):
-        run(path, "--output", tmp_path / "two")
+        run(path, "--ask", "--output", tmp_path / "two")
     columns = pd.read_csv(tmp_path / "two" / "columns.csv", index_col="name")
     assert columns.loc["collection_fee", "role"] == "number"

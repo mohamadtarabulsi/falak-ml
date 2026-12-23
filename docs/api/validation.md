@@ -304,6 +304,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`tables.chances.find`](../../src/falak_ml/tables/chances.py#L137) | Finds the column with the chances and the one with what happened. |
 | [`tables.chances.recognized`](../../src/falak_ml/tables/chances.py#L162) | Finds the two columns if a name leaves no doubt about the chances. |
 | [`tables.chances.check_chances`](../../src/falak_ml/tables/chances.py#L197) | Checks whether 70% really means seven times in ten. |
+| [`tables.every_column.try_columns`](../../src/falak_ml/tables/every_column.py#L147) | Predicts every column from the others with one small, quick model. |
 | [`tables.media_settings.MediaModel`](../../src/falak_ml/tables/media_settings.py#L14) | Weights on the Hugging Face Hub, fixed to one revision. |
 | [`tables.media_settings.MediaSettings`](../../src/falak_ml/tables/media_settings.py#L164) | How to read the photo, document and text columns of a table. |
 | [`tables.media_settings.find`](../../src/falak_ml/tables/media_settings.py#L214) | Returns the model behind a name, or nothing for your own function. |
@@ -331,6 +332,8 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`tables.table_predictor.TablePredictor.held_out_predictions`](../../src/falak_ml/tables/table_predictor.py#L505) | Returns the training rows as predicted by models not fit on them. |
 | [`tables.table_predictor.TablePredictor.importance`](../../src/falak_ml/tables/table_predictor.py#L509) | Ranks inputs by how much shuffling each one hurts the score. |
 | [`tables.table_predictor.TablePredictor.report`](../../src/falak_ml/tables/table_predictor.py#L568) | Explains the result in plain sentences. |
+| [`tables.table_predictor.TablePredictor.beats_guess`](../../src/falak_ml/tables/table_predictor.py#L582) | Says whether the gain over a simple guess is more than chance. |
+| [`tables.table_predictor.TablePredictor.doubts`](../../src/falak_ml/tables/table_predictor.py#L586) | Lists what to check before the model is used. |
 | [`tables.unusual_rows.UnusualRows`](../../src/falak_ml/tables/unusual_rows.py#L22) | The rows that differ most from the rest. |
 | [`tables.unusual_rows.UnusualRows.report`](../../src/falak_ml/tables/unusual_rows.py#L34) | Lists the first rows in plain words. |
 | [`tables.unusual_rows.unusual_rows`](../../src/falak_ml/tables/unusual_rows.py#L105) | Ranks rows by how easily they can be told apart from the rest. |

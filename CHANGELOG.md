@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- [`falak-ml yourfile.csv`](docs/start.md) asks nothing any more. It answers the
+  likeliest question right away and offers the others afterwards. `--ask` shows
+  the questions first, as before, and `--minutes` limits the time.
+- [Every column](docs/every-column.md): for a table with one row per customer,
+  order or machine, it tries each column with a quick model, trains the three
+  likeliest ones fully and shows how far off each one was beside a simple guess.
+  `falak-ml explore` and `tables.try_columns` do this on their own.
+- `falak-ml table` takes `--minutes`, too. `TablePredictor` has `beats_guess()`
+  and `doubts()`.
 - A table with codes such as `023e7987739980d2` no longer ends the program.
   pandas reads them as a number with a huge exponent and crashes.
 

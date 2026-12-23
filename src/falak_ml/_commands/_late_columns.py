@@ -3,6 +3,8 @@
 
 import warnings
 
+import pandas as pd
+
 from falak_ml import forecast
 from falak_ml.forecast import _column_roles
 from falak_ml.tables import _answers
@@ -24,6 +26,11 @@ def find(command: list[str]) -> tuple[dict[str, str], str]:
     target = _column_roles.by_name(
         frame, command[command.index("--target") + 1]
     )
+    return among(frame, target), target
+
+
+def among(frame: pd.DataFrame, target: str) -> dict[str, str]:
+    """Finds what may be filled in late in a table that was read."""
     frame = _columns.convert(frame, [target])
     frame = frame.iloc[_answers.given(frame[target])].reset_index(drop=True)
     merged, _ = _spellings.merge(frame[target])
@@ -35,6 +42,6 @@ def find(command: list[str]) -> tuple[dict[str, str], str]:
             columns = _columns.inspect(inputs, {})
     except ValueError:
         # Training explains what is wrong with the table.
-        return {}, target
+        return {}
     codes = answers.encode(merged)
-    return _late.find(inputs, columns, codes, answers, target), target
+    return _late.find(inputs, columns, codes, answers, target)

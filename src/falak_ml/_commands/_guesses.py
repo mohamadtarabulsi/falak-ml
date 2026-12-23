@@ -205,7 +205,7 @@ def _points(frame: pd.DataFrame, name: str) -> float:
     return 2 * level + _two(frame[name]) + last + asked + 0.5 * (known > 1)
 
 
-def _ranked(frame: pd.DataFrame) -> dict[str, float]:
+def ranked(frame: pd.DataFrame) -> dict[str, float]:
     """Scores the columns that can be an answer, best first."""
     names = [name for name in frame if _fits(frame[name], "answer")]
     # The later of two equal columns wins.
@@ -216,7 +216,7 @@ def _ranked(frame: pd.DataFrame) -> dict[str, float]:
 
 def guesses(frame: pd.DataFrame, but: abc.Container = ()) -> tuple[str, ...]:
     """Lists the best guesses at the column to predict, best first."""
-    names = [str(name) for name in _ranked(frame) if name not in but]
+    names = [str(name) for name in ranked(frame) if name not in but]
     return tuple(names[:_GUESSES])
 
 
@@ -227,7 +227,7 @@ def answer(frame: pd.DataFrame) -> tuple[str, bool]:
         The column, or an empty text, and whether its name or its two values
         support the guess. The place in the table alone doesn't.
     """
-    best, points = next(iter(_ranked(frame).items()), ("", 0))
+    best, points = next(iter(ranked(frame).items()), ("", 0))
     if not points:
         return "", False
     # A place or a pair of values alone would score less.

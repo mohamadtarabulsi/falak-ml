@@ -70,6 +70,7 @@ nav = [
     { "Use the command line" = "quickstart.md" },
     { "Load a CSV or Excel file" = "input.md" },
     "datasets.md",
+    { "Let it try every column" = "every-column.md" },
     { "Predict a column, such as churn or price" = "tables.md" },
     { "Plot a forecast" = "plot-forecast.md" },
     "platform.md",

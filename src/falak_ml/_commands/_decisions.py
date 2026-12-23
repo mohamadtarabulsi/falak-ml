@@ -129,6 +129,15 @@ def chosen(
     return rows
 
 
+def unasked(rows: list[Decision]) -> list[Decision]:
+    """Says that Falak ML picked the question, because it is the likeliest."""
+    first = rows[0]
+    _, _, offered = first.reason.partition(". It was offered because ")
+    reason = "it is the likeliest question for such a table"
+    reason += f", as {offered}" if offered else ""
+    return [dataclasses.replace(first, by=US, reason=reason), *rows[1:]]
+
+
 def late(found: abc.Mapping[str, str], dropped: list[str], asked: bool):
     """Explains what happened to columns that may be filled in late."""
     return [

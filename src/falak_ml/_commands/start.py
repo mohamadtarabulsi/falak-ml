@@ -22,10 +22,13 @@ if typing.TYPE_CHECKING:
 
 HELP = "Say what a file can answer, and answer it (the same as falak-ml FILE)"
 
-_ENDINGS = {"auto": "forecast"}
+_ENDINGS = {"auto": "forecast", "explore": "answers"}
 _MODELS = (".falak", ".joblib", ".pkl", ".onnx")
 # These print their answer and write no folder.
 _PRINTED = ("find",)
+# Trying every column takes the place of these questions, or comes after them.
+_REPLACED = ("table", "groups")
+_BEFORE = ("time-to-event", "effect")
 _AGAIN = "Please type one of: "
 _WRONG = {
     "file": "No such file. Type its name, such as stock.csv",
@@ -54,6 +57,17 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         "--trusted",
         action="store_true",
         help="open a saved model without asking whether you trust its author",
+    )
+    parser.add_argument(
+        "--ask",
+        action="store_true",
+        help="show the questions first instead of answering the likeliest one",
+    )
+    parser.add_argument(
+        "--minutes",
+        type=float,
+        help="longest time for a forecast or for predictions (default: 5 for "
+        "predictions)",
     )
     parser.add_argument(
         "--output",
@@ -113,11 +127,13 @@ def _asked(blank: _asking.Blank) -> list[str]:
         print(_WRONG.get(blank.kind, _AGAIN + shown))
 
 
-def _number(count: int) -> int:
-    """Asks for the number of a question."""
+def _number(count: int, usual: int = 1) -> int:
+    """Asks for the number of a question, where 0 stands for none."""
+    enter = f"for {usual}" if usual else "to stop"
     while True:
-        text = input("\nType a number, or press Enter for 1: ").strip() or "1"
-        if text.isdecimal() and 1 <= int(text) <= count:
+        text = input(f"\nType a number, or press Enter {enter}: ").strip()
+        text = text or str(usual)
+        if text.isdecimal() and min(usual, 1) <= int(text) <= count:
             return int(text)
         print(f"{_AGAIN}1 to {count}")
 
@@ -204,31 +220,60 @@ def _unknown_yet(
     return options, log.late(found, dropped, ask)
 
 
-def _choose(
-    args: argparse.Namespace, found: _questions.Overview
+def _likeliest(questions: list[_asking.Question]) -> list[int]:
+    """Picks the questions to answer without asking, if any is ready.
+
+    Nobody can tell from a table which column matters. So instead of one of
+    them, every column is tried.
+    """
+    names = {
+        number: item.command[0]
+        for number, item in enumerate(questions, 1)
+        if item.ready
+    }
+    first = next(iter(names), 0)
+    every = [number for number, name in names.items() if name == "explore"]
+    if every and names[first] in _REPLACED:
+        return every
+    return [first, *every] if names.get(first) in _BEFORE else [first][:first]
+
+
+def _timed(command: list[str], minutes: float | None) -> list[str]:
+    """Returns the options that limit how long a command takes."""
+    if minutes is None:
+        return []
+    if command[0] in ("explore", "table"):
+        return ["--minutes", f"{minutes:g}"]
+    if command[0] == "auto":
+        return ["--set", f"time_limit={60 * minutes:g}"]
+    print("--minutes has no effect here, as this takes no long training.")
+    return []
+
+
+def _chosen(
+    args: argparse.Namespace, found: _questions.Overview, number: int, ask: bool
 ) -> tuple[list[str], list[_decisions.Decision]]:
-    """Asks for whatever is still unknown.
+    """Fills in what a question still leaves open.
+
+    Args:
+        args: Parsed arguments of the command.
+        found: Questions that the file can answer.
+        number: Place of the chosen one, from 1.
+        ask: Whether to ask, instead of using the usual answers.
 
     Returns:
         The command and what was decided.
     """
     log = importlib.import_module("falak_ml._commands._decisions")
-    count = len(found.questions)
-    number = args.answer or _number(count)
-    if not 1 <= number <= count:
-        raise ValueError(f"--answer needs a number from 1 to {count}")
-    question = found.questions[number - 1]
-    # Someone who names the question beforehand doesn't want to be asked.
-    ask = not (args.answer and question.ready)
-    filled = _filled(question, ask)
+    filled = _filled(found.questions[number - 1], ask)
     command = [value for values in filled for value in values]
     if "--trusted" in command and not (args.trusted or _trusts()):
         raise EOFError
     rows = log.chosen(found.questions, number, filled, ask, found.table)
     if command[0] == "table":
-        options, late = _unknown_yet(command, ask=args.answer is None)
+        options, late = _unknown_yet(command, ask=ask)
         command, rows = [*command, *options], [*rows, *late]
-    return command, rows
+    return [*command, *_timed(command, args.minutes)], rows
 
 
 def _answer(
@@ -253,10 +298,92 @@ def _answer(
         print(f"Every decision and its reason: {folder / log.NAME}")
 
 
-def execute(args: argparse.Namespace) -> None:
-    """Describes the file, asks what to find out and does it.
+def _listed(found: _questions.Overview, title: str) -> None:
+    """Prints the questions with their numbers."""
+    print(f"\n{title}")
+    for number, question in enumerate(found.questions, 1):
+        print(f"  {number}  {question.text}")
 
-    Without a terminal it can't ask, so it prints the commands instead.
+
+def _at_once(
+    args: argparse.Namespace, found: _questions.Overview, numbers: list[int]
+) -> None:
+    """Answers the likeliest questions without asking anything.
+
+    Raises:
+        ValueError: If none of them has an answer.
+    """
+    log = importlib.import_module("falak_ml._commands._decisions")
+    failed = []
+    print("\nTo pick a question yourself, stop with Ctrl+C and add --ask.")
+    for number in numbers:
+        print(f"\n{found.questions[number - 1].text}")
+        command, rows = _chosen(args, found, number, False)
+        try:
+            _answer(args, command, log.unasked(rows))
+        except ValueError as error:
+            print(f"This didn't work: {error}")
+            failed.append(error)
+        args.output = None
+    if len(failed) == len(numbers):
+        raise failed[0]
+
+
+def _more(args: argparse.Namespace, found: _questions.Overview) -> None:
+    """Offers all questions again until the user presses Enter."""
+    while True:
+        _listed(found, "What else do you want to know?")
+        if not (number := _number(len(found.questions), 0)):
+            return
+        _answer(args, *_chosen(args, found, number, True))
+
+
+def _asked_for(args: argparse.Namespace, found: _questions.Overview) -> None:
+    """Answers the question that the user picks, now or beforehand."""
+    count = len(found.questions)
+    number = args.answer or _number(count)
+    if not 1 <= number <= count:
+        raise ValueError(f"--answer needs a number from 1 to {count}")
+    # Someone who names the question beforehand doesn't want to be asked.
+    ask = not (args.answer and found.questions[number - 1].ready)
+    _answer(args, *_chosen(args, found, number, ask))
+
+
+def _commands_to_copy(found: _questions.Overview) -> None:
+    """Shows how to get each answer where nobody can be asked."""
+    print("\nThe same as commands:")
+    for number, question in enumerate(found.questions, 1):
+        print(f"  {number}  {_written(question.command)}")
+
+
+def _overview(args: argparse.Namespace) -> _questions.Overview:
+    """Reads the file and prints what it holds."""
+    if not args.file.is_file():
+        raise ValueError(f"No file is named {args.file}")
+    is_model = args.file.suffix.lower() in _MODELS
+    # Opening a model needs the user's trust, and new rows a second file.
+    args.ask = args.ask or is_model
+    module = "_saved" if is_model else "_questions"
+    questions = importlib.import_module(f"falak_ml._commands.{module}")
+    found = questions.overview(args.file)
+    print("\n".join([f"{args.file}: {found.lines[0]}", *found.lines[1:]]))
+    return found
+
+
+def _by_itself(
+    args: argparse.Namespace, found: _questions.Overview, numbers: list[int]
+) -> None:
+    """Answers questions without asking, and then what else is asked."""
+    try:
+        _at_once(args, found, numbers)
+        if sys.stdin.isatty():
+            _more(args, found)
+    except (EOFError, KeyboardInterrupt):
+        print("\nFinished results stay in their folders.")
+
+
+def execute(args: argparse.Namespace) -> None:
+    """Describes the file, answers the likeliest question and offers more.
 
     Args:
         args: Parsed arguments of the command.
@@ -264,24 +391,16 @@ def execute(args: argparse.Namespace) -> None:
     Raises:
         ValueError: If the file is missing or the number doesn't exist.
     """
-    if not args.file.is_file():
-        raise ValueError(f"No file is named {args.file}")
-    is_model = args.file.suffix.lower() in _MODELS
-    module = "_saved" if is_model else "_questions"
-    questions = importlib.import_module(f"falak_ml._commands.{module}")
-    found = questions.overview(args.file)
-    print("\n".join([f"{args.file}: {found.lines[0]}", *found.lines[1:]]))
-    print("\nWhat do you want to know?")
-    for number, question in enumerate(found.questions, 1):
-        print(f"  {number}  {question.text}")
+    found = _overview(args)
+    numbers = _likeliest(found.questions)
+    if numbers and args.answer is None and not args.ask:
+        _by_itself(args, found, numbers)
+        return
+    _listed(found, "What do you want to know?")
     if args.answer is None and not sys.stdin.isatty():
-        print("\nThe same as commands:")
-        for number, question in enumerate(found.questions, 1):
-            print(f"  {number}  {_written(question.command)}")
+        _commands_to_copy(found)
         return
     try:
-        command, rows = _choose(args, found)
+        _asked_for(args, found)
     except (EOFError, KeyboardInterrupt):
         print("\nNothing was changed.")
-        return
-    _answer(args, command, rows)

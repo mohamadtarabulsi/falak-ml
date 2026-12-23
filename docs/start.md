@@ -7,33 +7,49 @@ rest by itself.
 falak-ml churn.csv
 ```
 
-```text
-churn.csv: 900 rows and 5 columns.
+It asks nothing. It answers the likeliest question right away, and if a table has
+one row per customer, order or machine, it [tries every column](every-column.md):
 
-What do you want to know?
+```text
+churn.csv: 900 rows and 6 columns.
+
+What can be predicted here? Tries every column
+
+Trying each of 6 columns with a quick model. All of this takes at most 5 minutes.
+
+Training on left
+left: right in 75% of rows, a simple guess (no) in 66%.
+  Filled in 60 blank cells: left/predictions.csv
+...
+What else do you want to know?
   1  What belongs in the 60 blank cells of left?
   2  When will it happen? left says if it did and tenure the time
   3  Which rows are alike?
   4  Which rows are unusual?
-  5  Did a discount, campaign or treatment change something?
-  6  Can the other columns predict plan or tenure or calls?
-  7  Is a model that I already have right about these rows?
-  8  Something else. Describe it and get the command or guide
+  5  What can be predicted here? Tries every column
+  6  Did a discount, campaign or treatment change something?
+  7  Can the other columns predict bill or calls or tenure?
+  8  Is a model that I already have right about these rows?
+  9  Something else. Describe it and get the command or guide
 
-Type a number, or press Enter for 1:
+Type a number, or press Enter to stop:
 ```
 
-The likeliest question comes first, so pressing Enter is enough. You don't need
-to rename columns, choose models or read another guide.
+Afterwards you can pick any other question by its number. You don't need to
+rename columns, choose models or read another guide.
 
-This needs version 0.8.0 or later. [Install or update it](install.md) with
+A forecast or prediction can take a few minutes. `--minutes 2` sets a limit.
+
+This needs version 0.9.0 or later. Earlier ones show the questions first and
+wait for you, which `--ask` still does. [Install or update it](install.md) with
 `python -m pip install --upgrade "falak-ml[forecast,excel]"`.
 
 ## Pick the column to predict
 
 A table can't say what you want to know. One about homes can predict the rent or
-how long a home stays listed. So a prediction shows the three best guesses
-first. Type a number, the name of any other column, or press Enter:
+how long a home stays listed. So Falak ML tries every column. If you pick the
+question about one column yourself, it shows the three best guesses first. Type a
+number, the name of any other column, or press Enter:
 
 ```text
 Which column should it predict?
@@ -47,7 +63,7 @@ Type a number or a name, or press Enter for rent:
 In 70 public tables whose owners named the answer, the first guess was right in
 40 and one of the three in 50.
 
-## What happens after you press Enter
+## What happens by itself
 
 For a forecast or a prediction, it does all of this without asking:
 
@@ -92,13 +108,12 @@ suggestions. So a colleague can check a result without asking you.
 | Prices of a share, coin or fund | [How much could be lost on a bad day?](price-risk.md) |
 | Prices of options | [What do they expect?](option-chains.md) |
 | Bids and asks of an order book | [Do they tell the next move?](order-books.md) |
-| Any other table | [Can the other columns predict this one?](tables.md) |
-| Numbers without a likely answer | [Which rows are alike?](groups.md) |
+| Any other table | [What can be predicted here?](every-column.md) |
 | A model that Falak ML saved | [What does it predict for new rows?](saved-models.md) |
 
-It goes by the names of the columns and by their values. If it can't tell which
-column matters to you, it asks. A guess can be wrong, so it prints the command
-before it starts. Pick another number, or answer with the name of another column.
+It goes by the names of the columns and by their values. A guess can be wrong, so
+it prints the command before it starts. Afterwards you can pick another number,
+or answer with the name of another column.
 
 We tried it on the column names of 181 tables that people often have, with an
 expert's choices beside them. The first question was the right one on 52 of the
@@ -142,7 +157,7 @@ Name the question to skip the typing, for example in a script:
 falak-ml churn.csv --answer 1 --output results
 ```
 
-Without a terminal and without `--answer`, it trains nothing. It prints the
-command for each question instead. Every command has more options, such as
+With `--ask` and without a terminal, it trains nothing. It prints the command for
+each question instead. Every command has more options, such as
 `falak-ml table --help`, and [advanced mode](advanced.md) leaves each choice of
 a forecast to you.

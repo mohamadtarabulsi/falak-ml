@@ -258,6 +258,7 @@ Use your browser's Find command to search by topic or filename.
 - [Learn forecast weights by series and lead](blends.md) · `blends.md`
 - [Learn from series that stopped](ended-series.md) · `ended-series.md`
 - [Let Claude or ChatGPT run Falak](assistant.md) · `assistant.md`
+- [Let it try every column](every-column.md) · `every-column.md`
 - [Limit history in a fitted regression](keep-last.md) · `keep-last.md`
 - [Limit Polars history after fitting](polars-retention.md) · `polars-retention.md`
 - [Limit the rows used to train a pooled regression](training-budget.md) · `training-budget.md`

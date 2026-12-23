@@ -21,6 +21,7 @@ from falak_ml.tables import _columns
 _AHEAD = {"h": 48, "D": 14, "B": 10, "W": 8, "M": 6, "Q": 4, "Y": 3}
 _FEWEST_ALIKE = 20
 _FEWEST_PLACES = 5
+_FEWEST_TRIED = 30
 _MOST_GAPS = 3
 
 
@@ -173,6 +174,12 @@ def _blanks(
     return ([], gaps) if sure or len(gaps) > 1 else (gaps, [])
 
 
+def unanswered(frame: pd.DataFrame) -> str:
+    """Names the column whose blank cells people want to have filled in."""
+    gaps, _ = _blanks(frame, "", *_guesses.answer(frame))
+    return gaps[0].command[-1] if gaps else ""
+
+
 def _changed(frame: pd.DataFrame, file: str) -> _asking.Question:
     """Asks whether something that was done to some rows had an effect."""
     treated = _guesses.first(frame, "treated")
@@ -251,6 +258,21 @@ def _others(
     )
 
 
+def _every(
+    frame: pd.DataFrame, file: str, date: str | None
+) -> list[_asking.Question]:
+    """Offers to try all columns if there are enough rows to test that."""
+    if len(frame) < _FEWEST_TRIED:
+        return []
+    return [
+        _asking.Question(
+            "What can be predicted here? Tries every column",
+            ("explore", file, *(("--time", date) if date else ())),
+            "each row is one case with facts about it",
+        )
+    ]
+
+
 def _rows(
     frame: pd.DataFrame, file: str, date: str | None = None
 ) -> list[_asking.Question]:
@@ -270,13 +292,14 @@ def _rows(
     # A column called time is there to be asked about. Tenure may not be.
     timed = _guesses.timed(_guesses.first(frame, "time"))
     changed = _changed(frame, file)
+    every = _every(frame, file, date)
     questions = [*gaps, changed, predict, when, *alike]
     if not sure:
         # Without a likely answer, the rows themselves count.
         questions = [*gaps, changed, when, *alike, predict]
     elif timed:
         questions = [*gaps, changed, when, predict, *alike]
-    questions += later
+    questions += [*every, *later]
     questions.append(
         _asking.Question(
             "Is a model that I already have right about these rows?",

@@ -17,6 +17,10 @@ QUESTIONS = {
     "can-predict": ("can-it-be-predicted", "Can this be forecast at all?"),
     "advanced": ("advanced", "Forecast with settings that you choose"),
     "order-plan": ("order-plan", "How much stock should I order today?"),
+    "explore": (
+        "every-column",
+        "What can this table predict? Tries every column by itself",
+    ),
     "table": ("tables", "Fill blank cells or predict churn, price or risk"),
     "time-to-event": ("survival", "When will a customer leave or it fail?"),
     "effect": ("effects", "Did a discount, campaign or ad spend work?"),
