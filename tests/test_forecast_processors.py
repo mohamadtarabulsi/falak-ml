@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Boosted trees predict small tables without waiting for other threads."""
 
+import pathlib
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -27,9 +29,23 @@ _TAUGHT = []
 
 
 def _threads() -> int:
-    """Returns how many threads scikit-learn's trees may use right now."""
-    pools = threadpoolctl.threadpool_info()
-    return max(p["num_threads"] for p in pools if p["user_api"] == "openmp")
+    """Returns how many threads scikit-learn's trees may use right now.
+
+    LightGBM and PyTorch bring their own thread libraries, which don't matter
+    here. Which of them is loaded depends on the tests that ran before.
+    """
+    pools = [
+        pool
+        for pool in threadpoolctl.threadpool_info()
+        if pool["user_api"] == "openmp"
+    ]
+    own = [
+        pool
+        for pool in pools
+        if {"sklearn", "scikit_learn.libs"}
+        & set(pathlib.Path(pool["filepath"]).parts)
+    ]
+    return max(pool["num_threads"] for pool in own or pools)
 
 
 class _Trained:
