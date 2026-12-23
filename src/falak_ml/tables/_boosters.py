@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: SUL-1.0
 """Fits optional boosting libraries with the same stopping rule."""
 
+import copy
 import math
+import threading
 import time
 import warnings
 
@@ -23,6 +25,7 @@ _TRIALS = (1, 6)
 _MANY_CLASSES = 10
 # Trees of LightGBM that fit the cache of one processor.
 _BLOCK = 512
+_ONE_AT_A_TIME = threading.Lock()
 _OPTIONS = {
     "lightgbm": dict(
         learning_rate=0.03,
@@ -67,7 +70,9 @@ _TREES = {
 }
 
 
-def _in_blocks(model, inputs: pd.DataFrame, count: int) -> np.ndarray:
+def _in_blocks(
+    model, inputs: pd.DataFrame, count: int, threads: int
+) -> np.ndarray:
     """Adds up LightGBM's trees a few hundred at a time.
 
     It sends each row through all trees before the next one. More trees than
@@ -77,22 +82,26 @@ def _in_blocks(model, inputs: pd.DataFrame, count: int) -> np.ndarray:
         model: Fitted LightGBM estimator.
         inputs: Rows to predict.
         count: Rounds of trees to use, with one tree per class in each.
+        threads: Processors that share the rows.
 
     Returns:
         A number per row, or one per row and class before it is a chance.
     """
     trees = model.booster_
     size = max(_BLOCK // trees.num_model_per_iteration(), 1)
-    return sum(
-        trees.predict(
-            inputs,
-            raw_score=True,
-            start_iteration=start,
-            num_iteration=min(size, count - start),
-            num_threads=1,
+    # A model remembers which block it is asked for, so another thread that
+    # asks for a different one meanwhile would change the result.
+    with _ONE_AT_A_TIME:
+        return sum(
+            trees.predict(
+                inputs,
+                raw_score=True,
+                start_iteration=start,
+                num_iteration=min(size, count - start),
+                num_threads=threads,
+            )
+            for start in range(0, count, size)
         )
-        for start in range(0, count, size)
-    )
 
 
 def installed() -> list[str]:
@@ -171,6 +180,9 @@ def _xgboost_stops(end: float) -> dict:
 
 class Booster(base.BaseEstimator):
     """Adds trees until rows left out of training stop improving."""
+
+    # Processors that LightGBM may use to predict.
+    threads = 1
 
     def __init__(
         self,
@@ -315,6 +327,17 @@ class Booster(base.BaseEstimator):
         inputs = inputs.set_axis(plain, axis=1)
         return _words(inputs) if self.library == "catboost" else inputs
 
+    def on(self, threads: int) -> "Booster":
+        """Returns the same model with more processors to predict on."""
+        model = copy.copy(self)
+        model.threads = threads
+        return model
+
+    def _raw(self, inputs: pd.DataFrame) -> np.ndarray:
+        """Adds up the chosen trees of LightGBM."""
+        rows = self._ready(inputs)
+        return _in_blocks(self.model_, rows, self._count(), self.threads)
+
     def _count(self) -> int:
         """Returns the chosen trees, of which time may have allowed fewer."""
         return min(self.trees_, self.trained_)
@@ -328,13 +351,13 @@ class Booster(base.BaseEstimator):
         if self.library == "lightgbm":
             if self.classes:
                 return self.classes_[self.predict_proba(inputs).argmax(axis=1)]
-            return _in_blocks(self.model_, self._ready(inputs), self._count())
+            return self._raw(inputs)
         return self.model_.predict(self._ready(inputs), **self._use())
 
     def predict_proba(self, inputs: pd.DataFrame) -> np.ndarray:
         """Returns a chance per class."""
         if self.library == "lightgbm":
-            found = _in_blocks(self.model_, self._ready(inputs), self._count())
+            found = self._raw(inputs)
             if found.ndim == 1:
                 chance = special.expit(found)
                 return np.column_stack([1 - chance, chance])

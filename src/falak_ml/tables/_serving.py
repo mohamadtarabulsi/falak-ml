@@ -45,6 +45,9 @@ def _predict(
     jobs = min(joblib.effective_n_jobs(-1), len(inputs) // _FEWEST)
     if jobs < 2 or not _splits(model):
         return answers.predict(model, inputs)
+    if getattr(model, "library", None) == "lightgbm":
+        # It has threads of its own and can't serve two callers at once.
+        return answers.predict(model.on(jobs), inputs)
     size = math.ceil(len(inputs) / jobs)
     blocks = [
         inputs.iloc[start : start + size]
