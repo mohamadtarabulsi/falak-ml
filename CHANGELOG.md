@@ -75,6 +75,11 @@
   The mean scaled error on half-hourly electricity demand falls from 1.01 to
   0.29. `mfles` has a new setting `level_after` and accepts
   `fourier_order=None`, and saved models keep their forecasts.
+- `auto_mfles` compares better settings. On M4 series that weren't used to
+  choose them, its error falls by 22% on yearly, 4 to 6% on quarterly, 3% on
+  monthly and 7 to 10% on daily data. It is now below AutoMFLES of StatsForecast
+  at every frequency. The new setting `segment` of `mfles` is the fewest values
+  on each side of a trend break.
 - `auto_arima` and its quantile and sample versions now fit 18 common models to
   the whole history and keep the one with the lowest AICc. On 200 random M4
   series the mean scaled error falls from 1.02 to 0.86 for monthly data and from
@@ -117,9 +122,11 @@
   inputs.
 - Two Prophet errors now say what to do: how to write a custom cycle, and which
   column logistic growth needs.
-- The guide to Prophet, BATS and TBATS now points to the much faster AutoTBATS
-  from StatsForecast and to the pages about ranges, inputs, uneven dates and
-  missing days. The promotion example in the StatsForecast guide runs as
+- forecast.tbats now uses the much faster engine of StatsForecast when that extra
+  is installed and all periods are whole numbers. engine="tbats" keeps the
+  earlier forecasts, and saved models keep their engine.
+- The guide to Prophet, BATS and TBATS now points to the pages about ranges,
+  inputs, uneven dates and missing days. The promotion example in the StatsForecast guide runs as
   written.
 - The N4SID guide shows how to fit each series on its own with run_independent
   and which settings match Darts' KalmanForecaster.
@@ -224,11 +231,21 @@
   known ahead on three short past periods in place of one long one. They no
   longer drop it because the best model needs more examples to notice it.
 - `ets` and `auto_ets` start each season at its average over all cycles and let
-  a trend change more slowly, so hourly forecasts no longer explode. Models
-  saved by 0.7.0 forecast as before. Pass `legacy=True` for the old start.
+  a trend change more slowly, so hourly forecasts no longer explode. A trend
+  starts with the flattest of three lines and has to improve the fit more, the
+  faster it changes. On M4 series that weren't used to choose this, the error of
+  `auto_ets` falls by 18% on yearly, 2% on quarterly, 4 to 8% on monthly and 36
+  to 39% on hourly data, and stays the same on weekly data. Models saved by
+  0.7.0 forecast as before. Pass `legacy=True` for the old start.
 - `auto_ets` picks a structure with multiplicative errors only if they stay
   below a quarter of the forecast. Values near zero at night no longer spoil the
   day.
+- `auto_ces` and `auto_ces_samples` start from averaged seasons, search more
+  steadily and no longer drift away on long histories. The error falls by 7 to
+  15% on half-hourly electricity demand, by up to a third on hourly data, by
+  1 to 4% on yearly to monthly data and changes by at most 2% on daily data.
+  Models saved by 0.7.0 forecast as
+  before. Pass `legacy=True` for the old way.
 - `ets` tries again with slower changes when a multiplicative structure reaches
   zero, instead of stopping the run.
 - `time_limit` in `Predictor.fit` and `tune_predictor` now plans for the whole

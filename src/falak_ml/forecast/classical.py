@@ -19,6 +19,7 @@ from falak_ml.forecast import _prophet_checks as checks
 from falak_ml.forecast import _prophet_draws
 from falak_ml.forecast import _regression_features as features
 from falak_ml.forecast import _sample_panel
+from falak_ml.forecast import _tbats_search
 from falak_ml.forecast._types import ExplainedForecaster, Forecaster
 from falak_ml.forecast import _validation
 from falak_ml.forecast import _zones
@@ -26,13 +27,14 @@ from falak_ml.forecast import _zones
 
 def _provider(name: str):
     """Import an estimator only when a forecast actually needs it."""
+    extra = name.partition(".")[0]
     try:
         return importlib.import_module(name)
     except ModuleNotFoundError as error:
-        if error.name != name:
+        if error.name not in (name, extra):
             raise
         raise ImportError(
-            f"Install falak-ml[{name}] to use this model."
+            f"Install falak-ml[{extra}] to use this model."
         ) from error
 
 
@@ -311,7 +313,7 @@ def _periods(periods, family):
     return cycles
 
 
-def _smoothing(family, periods, options):
+def _smoothing(family, periods, options, engine="tbats"):
     """Create one estimator per history to isolate all candidate searches."""
     cycles = _periods(periods, family)
     if "seasonal_periods" in options or "context" in options:
@@ -320,6 +322,7 @@ def _smoothing(family, periods, options):
     settings["n_jobs"] = _validation.positive(
         settings.get("n_jobs", 1), "n_jobs"
     )
+    engine = _tbats_search.choose(engine, cycles, settings)
     settings["seasonal_periods"] = cycles or None
 
     def forecast(history, future, *, freq):
@@ -327,11 +330,16 @@ def _smoothing(family, periods, options):
         panel = features.target_panel(history, future, freq)
         if panel.targets.shape[1] < 2:
             raise ValueError(f"{family} needs at least two observations.")
-        estimator = getattr(_provider("tbats"), family)
+        fast = engine == "statsforecast"
+        provider = _provider("statsforecast.models" if fast else "tbats")
 
         def fit(target):
             """Search the model structure of one series."""
-            model = estimator(**settings).fit(target.copy())
+            if fast:
+                return _tbats_search.predict(
+                    provider, target, panel.horizon, settings
+                )
+            model = getattr(provider, family)(**settings).fit(target.copy())
             return model.forecast(steps=panel.horizon)
 
         return _results(panel, _per_series.each(panel, fit, panel.targets))
@@ -339,18 +347,32 @@ def _smoothing(family, periods, options):
     return forecast
 
 
-def tbats(periods: abc.Sequence[float] = (), **options: Any) -> Forecaster:
-    """Build a trigonometric seasonal forecaster from the tbats package.
+def tbats(
+    periods: abc.Sequence[float] = (),
+    *,
+    engine: str = "auto",
+    **options: Any,
+) -> Forecaster:
+    """Build a trigonometric seasonal forecaster.
 
     Args:
         periods: Seasonal cycle lengths in observations, possibly fractional.
-        **options: TBATS constructor options. The default uses one worker.
+        engine: "statsforecast" is over ten times faster and needs whole
+            periods. "tbats" takes fractions such as 365.25 and all options of
+            the tbats package. "auto" picks StatsForecast if it is installed
+            and can fit these settings. Saved models keep the choice.
+        **options: Constructor options of the tbats package. Both engines take
+            use_box_cox, box_cox_bounds, use_trend, use_damped_trend and
+            use_arma_errors. The default uses one worker.
 
     Returns:
         A per-series point forecaster with optional ARMA errors and Box-Cox.
         It ignores known inputs. Use adjust_covariates to include them.
+
+    Raises:
+        ValueError: The engine is unknown or can't fit these settings.
     """
-    return _smoothing("TBATS", periods, options)
+    return _smoothing("TBATS", periods, options, engine)
 
 
 def bats(periods: abc.Sequence[int] = (), **options: Any) -> Forecaster:

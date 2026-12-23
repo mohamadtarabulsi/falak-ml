@@ -83,7 +83,7 @@ def test_no_smoothing_fit_points_to_the_fallback(monkeypatch, caplog) -> None:
     original = _innovations.ets_candidate
 
     def candidate(*args):
-        rollout, initial, bounds = original(*args)
+        rollout, *settings = original(*args)
 
         def fragile(values, params, horizon, *rest, **options):
             # Only the closed shop reaches its largest value at the start.
@@ -91,7 +91,7 @@ def test_no_smoothing_fit_points_to_the_fallback(monkeypatch, caplog) -> None:
                 raise ValueError("Invalid multiplicative state.")
             return rollout(values, params, horizon, *rest, **options)
 
-        return fragile, initial, bounds
+        return fragile, *settings
 
     monkeypatch.setattr(_innovations, "ets_candidate", candidate)
     broken = np.tile([9.0, 5, 6, 7, 1, 2, 3], _DAYS // 7)
