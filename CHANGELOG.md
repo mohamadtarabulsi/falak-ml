@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.8.1
+
+- `TablePredictor` predicts again with your own random forest or extra trees
+  behind a step that returns a sparse table, such as a one-hot encoder. In 0.8.0
+  it stopped with an error. Saved models of this kind work without a new fit.
+
 ## 0.8.0
 
 - [One command for any table](docs/start.md): `falak-ml yourfile.csv` works out
