@@ -487,7 +487,7 @@
  "every-column": [
   "Let it try every column",
   "You don't have to know which column to predict. Falak ML tries them all, trains the three likeliest ones fully and shows every answer.",
-  "How it works. Set a time limit. What the folder holds. In Python. Let it try every column. Try every column. What can be predicted here?. tries every column"
+  "How it works. Set a time limit. What the folder holds. In Python. Let it try every column. Try every column. What can be predicted here?. tries every\n  column. tries every\ncolumn. tries every column"
  ],
  "excel-report": [
   "Send a forecast as an Excel file",

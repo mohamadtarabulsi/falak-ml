@@ -123,7 +123,8 @@ are public.
 
 The column to predict is harder, because every column can be a fair question. On
 70 other public tables whose owners name the column they meant, it was the first
-guess on 40 and among the three guesses on 50.
+guess on 40 and among the three guesses on 50. That's why Falak ML [tries every
+column](every-column.md): 68 of the 70 reports then had a score for the right one.
 
 ## Everything else it can do
 

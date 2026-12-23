@@ -171,9 +171,10 @@ without a graphics card. In plain words:
   values. Falak's held 88.9% across 28 public datasets, fixed ranges 80.3%.
 - **It works out what your file is for.** For 58 tables it had no rule for, it
   put the question an expert would ask first on 52. Which column you want
-  predicted is harder to guess: on 70 other public tables, the one its owner
-  meant was among its three guesses on 50. You can always [pick
-  another](https://mohamadtarabulsi.github.io/falak-ml/start/#pick-the-column-to-predict).
+  predicted is harder to guess, so it [tries every
+  column](https://mohamadtarabulsi.github.io/falak-ml/every-column/). On 70 other
+  public tables, the one its owner meant was among the three it trained fully on
+  51, and 68 of the reports had a score for it.
 
 ### Forecasts
 
