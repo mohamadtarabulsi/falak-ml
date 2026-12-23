@@ -26,8 +26,8 @@ Type a number, or press Enter for 1:
 The likeliest question comes first, so pressing Enter is enough. You don't need
 to rename columns, choose models or read another guide.
 
-This needs version 0.7.1. Until it is on PyPI,
-[install the newest code from GitHub](install.md#install-from-github).
+This needs version 0.8.0 or later. [Install or update it](install.md) with
+`python -m pip install --upgrade "falak-ml[forecast,excel]"`.
 
 ## Pick the column to predict
 
@@ -105,6 +105,10 @@ expert's choices beside them. The first question was the right one on 52 of the
 58 tables that no rule was written for. The
 [list and the test](https://github.com/mohamadtarabulsi/falak-ml/blob/main/benchmarks/auto_choices.py)
 are public.
+
+The column to predict is harder, because every column can be a fair question. On
+70 other public tables whose owners name the column they meant, it was the first
+guess on 40 and among the three guesses on 50.
 
 ## Everything else it can do
 

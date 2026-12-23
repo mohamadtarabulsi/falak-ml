@@ -17,4 +17,5 @@ include examples/plot_forecast.py examples/first_forecast.py
 include .github/workflows/platforms.yml
 recursive-include benchmarks/results *.csv
 recursive-include assistant *
+recursive-include recipe *
 include .claude-plugin/marketplace.json
