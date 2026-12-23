@@ -120,6 +120,22 @@ def _worst(facts: pd.Series, falls: pd.DataFrame) -> list[str]:
     ]
 
 
+def _phase(facts: pd.Series, phases: pd.DataFrame, unit: str) -> list[str]:
+    """Describes the phase of today and how long such phases last."""
+    if phases.empty:
+        return []
+    now = phases.iloc[-1]
+    kind, start = now["phase"], pd.Timestamp(now["from"]).date()
+    calm, rough = facts["calm_lasts"], facts["rough_lasts"]
+    share = phases.groupby("phase")["steps"].sum() / phases["steps"].sum()
+    steps, part = _count(int(now["steps"]), unit), share.get("rough", 0)
+    return [
+        f"- It has been {kind} since {start}, for {steps}. Calm phases last "
+        f"{calm:,.0f} {unit}s on average and rough ones {rough:,.0f}. "
+        f"{part:.0%} of the past was rough.",
+    ]
+
+
 def _line(facts: pd.Series, rows: pd.DataFrame, unit: str) -> str:
     """Describes one of many prices."""
     parts = [
@@ -154,6 +170,7 @@ def report(
     prices: pd.DataFrame,
     ahead: pd.DataFrame,
     falls: pd.DataFrame,
+    phases: pd.DataFrame,
     notes: tuple[str, ...],
 ) -> str:
     """Writes the report.
@@ -162,6 +179,7 @@ def report(
         prices: Facts per price.
         ahead: Losses per price and distance.
         falls: Deepest falls per price, the deepest first.
+        phases: Calm and rough phases per price.
         notes: What was left out or looked odd.
     """
     lines = []
@@ -172,6 +190,7 @@ def report(
             unit, name = _unit(facts["step_days"]), facts["name"]
             lines += [
                 *_now(facts, unit),
+                *_phase(facts, phases[phases["name"] == name], unit),
                 *_coming(ahead[ahead["name"] == name], unit),
                 *_past(facts, unit),
                 *_worst(facts, falls[falls["name"] == name]),

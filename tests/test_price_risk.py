@@ -10,6 +10,7 @@ import pytest
 from falak_ml import __main__
 from falak_ml import markets
 from falak_ml._commands import _questions
+from falak_ml.markets import _phases
 from falak_ml.markets import _risk_tests
 from falak_ml.markets import _rough_days
 
@@ -121,6 +122,40 @@ def test_the_falls_are_worked_out_by_hand():
     assert (second["back"] - second["from"]).days == 3
     assert "It hasn't come back since." in found.report()
     assert "below its highest" in found.report()
+
+
+def _hidden(seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Makes days of two kinds, of which rough ones are 2.5 times as rough."""
+    rng = np.random.default_rng(seed)
+    rough, state = np.zeros(1500, bool), False
+    for day in range(1500):
+        state = rng.random() < (0.97 if state else 0.01)
+        rough[day] = state
+    return rng.normal(0, np.where(rough, 0.02, 0.008)), rough
+
+
+def test_calm_and_rough_phases_are_found():
+    """Nearly all days get the right state, and the report names today's."""
+    shares = []
+    for seed in range(6):
+        moves, rough = _hidden(seed)
+        states, found = _phases.fit(moves)
+        shares.append((found == rough).mean())
+        assert states.sizes == pytest.approx([0.008, 0.02], rel=0.15)
+    assert np.mean(shares) > 0.94
+    moves, rough = _hidden(0)
+    found = markets.price_risk(_prices(moves))
+    assert found.phases["steps"].sum() == 1500
+    assert found.phases["phase"].iloc[-1] == ("rough" if rough[-1] else "calm")
+    assert "Calm phases last" in found.report()
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_wide_tails_alone_make_no_phases(seed):
+    """Rough days without any order belong to no phase."""
+    rng = np.random.default_rng(seed)
+    assert _phases.fit(rng.standard_t(4, 1500) * 0.01) is None
+    assert _phases.fit(rng.normal(0, 0.01, 1500)) is None
 
 
 def test_highs_and_lows_are_used_where_they_help():

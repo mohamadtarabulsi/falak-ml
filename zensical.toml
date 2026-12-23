@@ -399,6 +399,8 @@ nav = [
     "check-forecasts.md",
     "check-strategy.md",
     "price-risk.md",
+    "level-chance.md",
+    "prices-together.md",
     "option-chains.md",
     "order-books.md",
     "excel-report.md",

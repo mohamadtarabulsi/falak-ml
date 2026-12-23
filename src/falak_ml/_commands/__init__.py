@@ -20,6 +20,8 @@ MODULES = {
     "check-strategy": "check_strategy",
     "check-chances": "check_chances",
     "price-risk": "price_risk",
+    "level-chance": "level_chance",
+    "together": "together",
     "options": "options",
     "order-book": "order_book",
     "model-trial": "model_trial",

@@ -8,7 +8,9 @@ import pandas as pd
 from scipy import stats
 
 from falak_ml.forecast import data as sources
+from falak_ml.markets import _phases
 from falak_ml.markets import _price_columns
+from falak_ml.markets import _price_series
 from falak_ml.markets import _risk_tests
 from falak_ml.markets import _risk_words
 from falak_ml.markets import _rough_days
@@ -16,7 +18,6 @@ from falak_ml.markets import _rough_days
 _AHEAD = (1, 5, 20)
 _PLAYED = 20_000
 _FALLS = (0.05, 0.1, 0.2)
-_FEWEST = 300
 _WORST = 10
 # Usual ratios of a split, and how close a jump has to be to one.
 _SPLITS = (1.5, 2, 3, 4, 5, 8, 10, 15, 20, 25, 50, 100)
@@ -37,6 +38,8 @@ class PriceRisk:
         history: One row per series and step with its move, how rough it was
             expected to be, and the lines for the test.
         falls: Deepest falls from a high, with their dates.
+        phases: Calm and rough phases of the last 2,500 steps, for prices that
+            have them. The last one can still change.
         notes: What was assumed or looked odd.
     """
 
@@ -44,12 +47,13 @@ class PriceRisk:
     ahead: pd.DataFrame
     history: pd.DataFrame
     falls: pd.DataFrame
+    phases: pd.DataFrame
     notes: tuple[str, ...]
 
     def report(self) -> str:
         """Explains the risk in plain sentences."""
         return _risk_words.report(
-            self.prices, self.ahead, self.falls, self.notes
+            self.prices, self.ahead, self.falls, self.phases, self.notes
         )
 
 
@@ -158,6 +162,8 @@ def _one(rows: pd.DataFrame, name: str, ahead: tuple[int, ...], seed: int):
     lines = [f"line_{level:.0%}" for level in _risk_tests.LEVELS]
     history = history.join(test.set_index("place")[lines])
     now = float(np.sqrt(expected[-1]))
+    phases, states = _phases.table(moves, moments[1:])
+    lasts = (np.nan, np.nan) if states is None else 1 / (1 - states.stay)
     facts = {
         "from": moments.iloc[0],
         "to": moments.iloc[-1],
@@ -169,6 +175,8 @@ def _one(rows: pd.DataFrame, name: str, ahead: tuple[int, ...], seed: int):
         "calmer_than": float(np.mean(history["expected"] > now)),
         "below_high": 1 - close.iloc[-1] / close.max(),
         "way": way.name,
+        "calm_lasts": lasts[0],
+        "rough_lasts": lasts[1],
         **_tested(test, moves),
     }
     notes = _splits(moves, expected[:-1], moments[1:].to_numpy(), name)
@@ -177,33 +185,9 @@ def _one(rows: pd.DataFrame, name: str, ahead: tuple[int, ...], seed: int):
         _coming(rule, days, ahead, seed),
         history,
         _falls(close, moments),
+        phases,
         notes,
     )
-
-
-def _series(prices: pd.DataFrame) -> tuple[dict[str, pd.DataFrame], list[str]]:
-    """Splits the table into clean series that are long enough."""
-    good = prices["moment"].notna() & prices.drop(
-        columns=["moment", "name"]
-    ).gt(0).all(axis=1)
-    notes = []
-    if count := int((~good).sum()):
-        notes.append(f"{count:,} rows without a date or a price were left out.")
-    found, short = {}, 0
-    for name, rows in prices[good].groupby("name", sort=False):
-        rows = rows.sort_values("moment", kind="stable")
-        rows = rows.drop_duplicates("moment", keep="last")
-        rows = _price_columns.daily(rows, _FEWEST).reset_index(drop=True)
-        if len(rows) < _FEWEST or rows["close"].nunique() < _FEWEST // 10:
-            short += 1
-            continue
-        found[str(name)] = rows
-    if short:
-        notes.append(
-            f"{short:,} of the prices have fewer than {_FEWEST} steps, or "
-            "hardly change, and were left out."
-        )
-    return found, notes
 
 
 def price_risk(
@@ -232,21 +216,25 @@ def price_risk(
     if not ahead or min(ahead) < 1:
         raise ValueError("ahead needs numbers of steps from 1 on")
     prices = _price_columns.read(sources.read_data(data), price)
-    series, notes = _series(prices)
+    series, notes = _price_series.clean(prices)
     if not series:
-        raise ValueError(f"No price has {_FEWEST} steps. " + " ".join(notes))
-    facts, coming, histories, falls = [], [], [], []
+        raise ValueError(
+            f"No price has {_price_series.FEWEST} steps. " + " ".join(notes)
+        )
+    facts, coming, histories, falls, phases = [], [], [], [], []
     for name, rows in series.items():
         found = _one(rows, name, tuple(sorted(set(ahead))), seed)
         facts.append({"name": name, **found[0]})
         coming += [{"name": name, **row} for row in found[1]]
         histories.append(found[2].assign(name=name))
         falls.append(found[3].assign(name=name))
-        notes += found[4]
+        phases.append(found[4].assign(name=name))
+        notes += found[5]
     return PriceRisk(
         pd.DataFrame(facts),
         pd.DataFrame(coming),
         pd.concat(histories, ignore_index=True),
         pd.concat(falls, ignore_index=True),
+        pd.concat([phases[0], *(p for p in phases[1:] if len(p))]),
         tuple(notes),
     )

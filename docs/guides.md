@@ -133,6 +133,8 @@ Use your browser's Find command to search by topic or filename.
 - [Find out what an action changed](effects.md) · `effects.md`
 - [Find out whether your data can be forecast](can-it-be-predicted.md) · `can-it-be-predicted.md`
 - [Find out why a forecast changed](why-it-changed.md) · `why-it-changed.md`
+- [Find prices that move together](prices-together.md) · `prices-together.md`
+- [Find the chance that a price ends above a level](level-chance.md) · `level-chance.md`
 - [Find the dates behind a score](date_scores.md) · `date_scores.md`
 - [Find which sensor changed](component-detector.md) · `component-detector.md`
 - [Fine-tune a forecasting checkpoint](refine.md) · `refine.md`

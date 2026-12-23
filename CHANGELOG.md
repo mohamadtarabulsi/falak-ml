@@ -13,7 +13,14 @@
 - [Honest chances](docs/check-chances.md): `falak-ml check-chances` compares
   prices of prediction markets, scores or forecasts with what happened.
 - [Price risk](docs/price-risk.md): `falak-ml price-risk` tells how rough a price
-  is, how much it loses on bad days and how often that was right before.
+  is, how much it loses on bad days and how often that was right before. It also names
+  its calm and rough phases.
+- [Chance to end above a price](docs/level-chance.md): `falak-ml level-chance`
+  answers it, tests the same question on the past, and compares a contract that
+  pays on it with its price and fee.
+- [Prices that move together](docs/prices-together.md): `falak-ml together` tests
+  every pair for a gap that closes again, and tells how much one force moves
+  them all.
 - [Option chains](docs/option-chains.md): `falak-ml options` reads volatility,
   Greeks, expected moves and quotes that contradict each other from the prices
   of any vendor. It uses our library Falak Options.

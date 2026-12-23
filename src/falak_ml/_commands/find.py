@@ -38,6 +38,14 @@ QUESTIONS = {
         "price-risk",
         "How much could I lose? Volatility, worst days, value at risk",
     ),
+    "level-chance": (
+        "level-chance",
+        "Will Bitcoin or a stock end above a price? Event contracts",
+    ),
+    "together": (
+        "prices-together",
+        "Which stocks or coins move together? Pairs, correlation",
+    ),
     "options": (
         "option-chains",
         "What do option prices expect? Volatility, Greeks, dealers",

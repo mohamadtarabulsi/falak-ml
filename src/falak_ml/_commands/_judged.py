@@ -99,10 +99,28 @@ def _book(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
 
 def prices(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
     """Recognizes the prices of a market, whose next move can't be known."""
-    if len(frame) < _HISTORY or not _price_columns.recognized(frame):
+    if len(frame) < _HISTORY:
         return []
-    text = "How much could be lost with this price on a bad day?"
-    return [_asking.Question(text, ("price-risk", file))]
+    several = [
+        _asking.Question(
+            "Which of these prices move together? Tests every pair",
+            ("together", file),
+        )
+    ] * _price_columns.several(frame)
+    if not _price_columns.recognized(frame):
+        return several
+    level = _asking.Blank("Which price?", "text")
+    end = _asking.Blank("How many rows of the table ahead?", "text", "1")
+    return [
+        _asking.Question(
+            "How much could be lost with this price on a bad day?",
+            ("price-risk", file),
+        ),
+        _asking.Question(
+            "What is the chance that it ends above a price that I choose?",
+            ("level-chance", file, "--level", level, "--ahead", end),
+        ),
+    ][: 1 if several else 2] + several
 
 
 def questions(

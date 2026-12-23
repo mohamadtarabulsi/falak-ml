@@ -162,7 +162,7 @@
  "check-chances": [
   "Find out if stated chances are honest",
   "If a market, a model or a person says 70%, it should happen seven times in ten. This compares what was said with what happened.",
-  "In Python. How it decides. What it can't see. Are the chances honest?. Check stated chances. Compare them with what happened. Honest prices"
+  "In Python. How it decides. What it can't see. Are the chances honest?. Check stated chances. Compare them with what happened. Honest prices. check if they are honest"
  ],
  "check-forecasts": [
   "Check past forecasts against what happened",
@@ -794,6 +794,11 @@
   "Use a short sweep to find a plausible starting rate before training a neural model. Run this example from the repository root with falak-ml[forecast] and PyTorch installed.",
   "Read the curve. choose a learning rate. learning rate sweep. test a range of rates"
  ],
+ "level-chance": [
+  "Find the chance that a price ends above a level",
+  "Will the coin be above 100,000 on Friday? Will the index close above 6,000? This gives the chance, tests the same question on the past, and tells what a contract that pays on it is worth after its fee.",
+  "In Python. How it works. Limits. Ask for the chance. Chance to end above a price. chance to\nend above a level"
+ ],
  "live-predictor": [
   "Adapt a forecast ensemble after deployment",
   "Use LivePredictor to learn from forecasts your application actually issued. It starts with a fitted Predictor and keeps its original votes until complete outcomes arrive. The example changes from alternating demand to steady demand. After the first complete two-day forecast, repeating yesterday beats repeating the last two days.",
@@ -1412,7 +1417,12 @@
  "price-risk": [
   "Measure how much a price can lose",
   "Nobody can tell if a price rises tomorrow. How far it may move can be told much better, because rough days follow rough days. This says how rough a price is now, how much it loses on bad days, and how often that was right before.",
-  "In Python. How it works. Limits. How much could be lost on a bad day?. Measure its risk. Measure the risk of a price. Price risk"
+  "In Python. How it works. Limits. How much could be lost on a bad day?. Measure its risk. Measure the risk of a price. Measure the risk of each. Price risk. price risk"
+ ],
+ "prices-together": [
+  "Find prices that move together",
+  "Two shares of the same industry can part for a while and come back together. Many prices can also depend on one force, so that holding several of them helps less than it seems. This measures both.",
+  "In Python. How it tests pairs. What it says about all of them. Limits. Compare prices. Prices that move together. Test every pair"
  ],
  "probability": [
   "How likely is an increase?",

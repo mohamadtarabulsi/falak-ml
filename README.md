@@ -118,6 +118,8 @@ print(result)
 | Is my trading strategy skill or luck? | `falak-ml check-strategy` | [Check a strategy](https://mohamadtarabulsi.github.io/falak-ml/check-strategy/) |
 | Are these prices, scores or chances honest? | `falak-ml check-chances` | [Check stated chances](https://mohamadtarabulsi.github.io/falak-ml/check-chances/) |
 | How much could I lose with this price? | `falak-ml price-risk` | [Measure the risk of a price](https://mohamadtarabulsi.github.io/falak-ml/price-risk/) |
+| Will this price end above a level? | `falak-ml level-chance` | [Chance to end above a price](https://mohamadtarabulsi.github.io/falak-ml/level-chance/) |
+| Which prices move together, and which pairs belong together? | `falak-ml together` | [Compare prices](https://mohamadtarabulsi.github.io/falak-ml/prices-together/) |
 | What do these option prices expect? | `falak-ml options` | [Read an option chain](https://mohamadtarabulsi.github.io/falak-ml/option-chains/) |
 | Does this order book tell where the price goes next? | `falak-ml order-book` | [Test an order book](https://mohamadtarabulsi.github.io/falak-ml/order-books/) |
 | Which days or customers are far from usual? | `falak-ml unusual` | [Find unusual days and rows](https://mohamadtarabulsi.github.io/falak-ml/unusual/) |

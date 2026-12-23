@@ -47,7 +47,9 @@ def execute(args: argparse.Namespace) -> None:
         "prices.csv": found.prices,
         "history.csv": found.history,
         "falls.csv": found.falls,
+        "phases.csv": found.phases,
     }
-    files.write(folder, {"report.txt": report, **tables})
+    saved = {name: table for name, table in tables.items() if len(table)}
+    files.write(folder, {"report.txt": report, **saved})
     print(report)
     print(f"\nThe tables are in {folder}")

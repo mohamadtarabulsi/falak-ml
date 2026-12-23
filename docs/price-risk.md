@@ -55,9 +55,12 @@ What this rests on:
 - It doesn't say if the price rises or falls. A price can also do what it never did before.
 ```
 
+To ask about one price instead, such as 100,000 for a coin, use the [chance to
+end above a level](level-chance.md).
+
 `found.ahead` has the losses, `found.history` each day with its lines, and
-`found.falls` the ten deepest falls. Give `ahead` other numbers of days to look
-further.
+`found.falls` the ten deepest falls. `found.phases` lists its calm and rough
+phases. Give `ahead` other numbers of days to look further.
 
 ## How it works
 
@@ -70,7 +73,11 @@ further.
    Beyond the 5% largest, a curve for rare events draws them, so days can be worse
    than any so far ([McNeil and Frey
    2000](https://doi.org/10.1016/S0927-5398(00)00012-8)).
-3. It counts how many losses went past the lines before. Too many or too few are
+3. Two hidden states, calm and rough, split its past into phases ([Hamilton
+   1989](https://doi.org/10.2307/1912559)). They are named only if they fit much
+   better than one kind of day. When a phase began is known only afterwards, and
+   the last one can still change.
+4. It counts how many losses went past the lines before. Too many or too few are
    named in the report.
 
 On the last 1,000 days of the S&P 500, the Nasdaq and the price of oil until 2018,
