@@ -149,15 +149,49 @@ def _weekly(series, length):
     )
 
 
+def test_weekly_presets_also_try_the_time_of_the_year(panel):
+    """The trees with a calendar join the comparison, as past dates decide."""
+    dated = {"extra_trees_calendar", "hist_boosting_calendar"}
+    data = _weekly(3, 60)
+    predictor = forecast.Predictor(4, freq="W-MON")
+    lineup = predictor.candidates(data, preset="high_quality")
+    assert dated <= set(lineup)
+    for name in dated:
+        assert lineup[name].calendar
+        assert not lineup[name.removesuffix("_calendar")].calendar
+        assert _target_change.applied(lineup[name])
+    assert not dated & set(predictor.candidates(data, preset="medium_quality"))
+    daily = forecast.Predictor(2).candidates(panel, preset="high_quality")
+    assert not dated & set(daily)
+    known = forecast.Predictor(4, freq="W-MON", known=("price",))
+    inputs = data.assign(price=1.0)
+    assert not dated & set(known.candidates(inputs, preset="high_quality"))
+    forecast.Predictor(2).fit(panel, preset="high_quality", exclude=[*dated])
+
+
+def test_the_time_of_the_year_finds_a_yearly_peak():
+    """A forecast into the peak of a third year sees it coming."""
+    data = _weekly(20, 154)
+    history = data[data["ds"] < "2024-11-18"]
+    predictor = forecast.Predictor(4, freq="W-MON")
+    lineup = predictor.candidates(history, preset="high_quality")
+    names = ["hist_boosting", "hist_boosting_calendar"]
+    predictor.fit(history, {name: lineup[name] for name in names}, windows=2)
+    actual = data[data["ds"] >= "2024-11-18"]["y"].mean()
+    dated = predictor.predict(model="hist_boosting_calendar")["prediction"]
+    assert abs(dated.mean() - actual) < 8
+
+
 @pytest.mark.parametrize(("length", "light"), [(60, False), (400, True)])
 def test_forests_get_lighter_with_many_rows(length, light):
     """A large table trains each tree on a part of the rows."""
     data = _weekly(60, length)
     predictor = forecast.Predictor(4, freq="W-MON")
     lineup = predictor.candidates(data, preset="high_quality")
-    trees = lineup["extra_trees"].estimator.estimator
-    assert trees.bootstrap is light
-    assert trees.min_samples_leaf == (3 if light else 2)
+    for name in ("extra_trees", "extra_trees_calendar"):
+        trees = lineup[name].estimator.estimator
+        assert trees.bootstrap is light
+        assert trees.min_samples_leaf == (3 if light else 2)
 
 
 def test_models_of_changes_count_as_slow(panel):

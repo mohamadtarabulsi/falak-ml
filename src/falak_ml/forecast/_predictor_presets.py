@@ -196,7 +196,7 @@ def _options(config, limit, period, *, calendar=True):
     )
 
 
-def _changes(config, limit, period, build):
+def _changes(config, limit, period, build, *, calendar=False):
     """Builds a model of the change since the last value or season.
 
     Changes need no calendar, as it repeats in them. Inputs known ahead, such
@@ -204,8 +204,13 @@ def _changes(config, limit, period, build):
     """
     if config.known:
         return build(_options(config, limit, period))
-    model = build(_options(config, limit, period, calendar=False))
+    model = build(_options(config, limit, period, calendar=calendar))
     return _target_change.apply(model, _target_change.reach(model, period))
+
+
+def _weekly(config):
+    """Finds weekly data whose presets drop the calendar."""
+    return config.freq.startswith("W") and not config.known
 
 
 def _boosting(config, strategy, options):
@@ -233,6 +238,16 @@ def _pooled(config, preset, limit, direct_limit, period, stacked):
     choices["hist_boosting"] = build(
         lambda options: _boosting(config, strategy, options)
     )
+    if preset in _HIGH and _weekly(config):
+        # Weeks change from one to the next, not over a season, so the time of
+        # the year can explain them. Past dates show whether it does.
+        dated = functools.partial(build, calendar=True)
+        choices["extra_trees_calendar"] = dated(
+            lambda options: config.defaults(**options)["extra_trees"]
+        )
+        choices["hist_boosting_calendar"] = dated(
+            lambda options: _boosting(config, strategy, options)
+        )
     if preset == "comprehensive":
         for name in ("boosting", "random_forest"):
             slow = functools.partial(_lineup_rows.slow, name, strategy=strategy)
@@ -383,6 +398,8 @@ def names(preset):
                 "dynamic_theta",
                 "direct_ridge",
                 "direct_hist_boosting",
+                "extra_trees_calendar",
+                "hist_boosting_calendar",
             )
         )
     else:

@@ -99,7 +99,7 @@ print(plan.leaderboard())
 | Baselines | Last value and seasonal repeat | Same |
 | ETS | Additive trend | Automatic model selection |
 | Theta | Standard | Dynamic optimized |
-| Pooled regression | Ridge, extra trees and histogram boosting | Same |
+| Pooled regression | Ridge, extra trees and histogram boosting | Same, and both kinds of trees with a calendar for weekly data without known inputs |
 | Separate regressions per lead | Ridge | Ridge and histogram boosting |
 
 A direct model fits one estimator per forecast lead. Falak includes these

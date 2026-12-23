@@ -276,6 +276,11 @@
   preset="high_quality", pretrained=True)` adds Chronos-3 small, with the
   `chronos` extra and a download of 311 MB. It is the same as
   `preset="pretrained_ensemble"`. Without the option nothing is downloaded.
+- For weekly data without known inputs, `high_quality`, `best_quality`,
+  `pretrained_ensemble` and `best` also try two tree models that know the time
+  of the year. On weekly cash withdrawals the error fell by 3 to 8% on three of
+  four past dates and rose by 5% on the fourth. Other weekly data changed by
+  less than 2%.
 - `auto_quantiles` and `Predictor.fit_quantiles` compare a third kind of boosted
   trees, the masked model, which sees the known inputs of each date next to the
   latest values. It can be saved with `data_only=True`, takes series that start
