@@ -187,10 +187,25 @@ def test_boosters_share_the_time_that_is_left_and_are_never_given_up(
         "quick": training_data.Slow(0),
         "trees": _Grower("lightgbm", False),
     }
-    results = table.compare(lineup, folds, 1, _budget.Budget(54.7))
+    # A quarter more than 54.7 seconds leaves time for a last fit.
+    results = table.compare(lineup, folds, 1, _budget.Budget(1.25 * 54.7))
     # Two trials take 4.7 seconds. Every fold then runs a second late.
     assert _Grower.given == [10, 9.75, 9.416667, 8.916667, 7.916667]
     assert list(results.predictions) == ["quick", "trees"]
+
+
+def test_models_that_cannot_hurry_keep_their_whole_share(clock):
+    training_data.Slow.clock = clock
+    table, folds = training_data.table(100)
+    lineup = {
+        "quick": training_data.Slow(0),
+        "slow": training_data.Slow(5.9),
+        "last": training_data.Slow(1),
+    }
+    # It may use 30 of the 60 seconds and needs 29.5. A model that saves time
+    # for a last fit would have only 24.
+    results = table.compare(lineup, folds, 1, _budget.Budget(60))
+    assert not results.failures
 
 
 def test_slow_models_are_given_up_after_one_fold(clock):

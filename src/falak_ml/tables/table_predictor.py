@@ -61,6 +61,15 @@ def _used(columns: tuple[_columns.Column, ...]) -> list[str]:
     return [item.name for item in columns if item.role != "ignored"]
 
 
+def _mixed(answers, actual, candidates: dict, last) -> dict[str, float]:
+    """Weighs the models, without slow ones that hardly lower the error."""
+    weights = _blend.choose(answers, actual, candidates)
+    # Beside a pretrained model, no other model is slow.
+    if any(map(_last_fits.reads, last.models.values())):
+        return weights
+    return _blend.lighten(answers, actual, candidates, weights)
+
+
 @_other_names.explained(
     _other_names.TABLE_ARGUMENTS, _other_names.TABLE_METHODS
 )
@@ -241,11 +250,7 @@ class TablePredictor(_saved.Saved):
             budget,
         )
         table.plan_ahead(lineup, encoded_folds[-1], budget)
-        held = 0.0
-        if self._time is None:
-            held = _last_fits.reserve(lineup, budget)
         results = table.compare(lineup, encoded_folds, n_jobs, budget)
-        budget.hold(-held)
         self._fit = self._settle(
             table, media, results, rows, doubts, keep, n_jobs, budget
         )
@@ -288,7 +293,7 @@ class TablePredictor(_saved.Saved):
         best = board.loc[board["model"] != "average", "model"].iat[0]
         weights = {best: 1.0}
         if best == "ensemble":
-            weights = _blend.choose(answers, actual, candidates)
+            weights = _mixed(answers, actual, candidates, results.parts[-1])
         board["weight"] = board["model"].map(weights).fillna(0.0)
         judges = dict(enumerate(results.parts))
         if self._time is not None:

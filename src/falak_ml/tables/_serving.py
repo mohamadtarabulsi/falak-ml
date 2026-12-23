@@ -27,31 +27,52 @@ _FORESTS = (
 _FEWEST = 50
 
 
-def _splits(model: base.BaseEstimator) -> bool:
-    """Returns whether threads can share the rows without changing a digit."""
+class _Forest:
+    """Adds up the trees of a forest in their order.
+
+    Scikit-learn starts a task for each tree, which takes longer than the tree
+    needs for a few hundred rows. The result is the same to the last digit.
+    """
+
+    def __init__(self, forest):
+        self._trees = [tree.tree_ for tree in forest.estimators_]
+        self.classes_ = getattr(forest, "classes_", None)
+
+    def predict_proba(self, inputs: np.ndarray) -> np.ndarray:
+        """Returns the average of all trees, with a column per class."""
+        total = sum(tree.predict(inputs) for tree in self._trees)
+        return total / len(self._trees)
+
+    def predict(self, inputs: np.ndarray) -> np.ndarray:
+        """Returns a number per row."""
+        return self.predict_proba(inputs)[:, 0]
+
+
+def _unpacked(model: base.BaseEstimator, inputs: pd.DataFrame):
+    """Prepares the inputs of a forest only once for all trees."""
     steps = getattr(model, "steps", None)
     last = steps[-1][1] if steps else model
-    # Forests with their own threads add up trees in a changing order.
-    alone = getattr(last, "n_jobs", None) in (None, 1)
-    return isinstance(last, _boosters.Booster) or (
-        type(last) in _FORESTS and alone
-    )
+    if type(last) not in _FORESTS:
+        return model, inputs
+    if steps and len(steps) > 1:
+        inputs = model[:-1].transform(inputs)
+    return _Forest(last), np.asarray(inputs, dtype=np.float32)
 
 
 def _predict(
     model: base.BaseEstimator, answers: _answers.Answers, inputs: pd.DataFrame
 ) -> np.ndarray:
     """Gives each processor a block of rows, if the model is made of trees."""
+    model, inputs = _unpacked(model, inputs)
     jobs = min(joblib.effective_n_jobs(-1), len(inputs) // _FEWEST)
-    if jobs < 2 or not _splits(model):
+    if jobs < 2 or not isinstance(model, (_Forest, _boosters.Booster)):
         return answers.predict(model, inputs)
     if getattr(model, "library", None) == "lightgbm":
         # It has threads of its own and can't serve two callers at once.
         return answers.predict(model.on(jobs), inputs)
     size = math.ceil(len(inputs) / jobs)
     blocks = [
-        inputs.iloc[start : start + size]
-        for start in range(0, len(inputs), size)
+        inputs[start : start + size] for start in range(0, len(inputs), size)
     ]
     with futures.ThreadPoolExecutor(jobs) as pool:
         found = pool.map(lambda rows: answers.predict(model, rows), blocks)

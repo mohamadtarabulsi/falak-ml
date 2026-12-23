@@ -201,6 +201,20 @@ def _collect(folds, predictions, parts, seconds, failures) -> Results:
     )
 
 
+def _shortened(
+    limit: float,
+    model: base.BaseEstimator,
+    savings: _last_fits.Savings | None,
+) -> float:
+    """Leaves time for a last fit to the models that can stop early.
+
+    Others can't end sooner, so less time would leave them out.
+    """
+    if savings and isinstance(model, _boosters.Booster):
+        return savings.limit(limit)
+    return limit
+
+
 @dataclasses.dataclass(frozen=True, eq=False)
 class Table:
     """Inputs with encoded answers, ready to train models on any rows.
@@ -273,6 +287,25 @@ class Table:
         if self.ordered or any(map(_last_fits.reads, lineup.values())):
             budget.hold(fold.seconds)
 
+    def _savings(
+        self,
+        lineup: abc.Mapping,
+        folds: list[_folds.Fold],
+        jobs: int | None,
+        budget: _budget.Budget,
+    ) -> _last_fits.Savings | None:
+        """Saves time for last fits, unless order or examples rule them out."""
+        if self.ordered or any(map(_last_fits.reads, lineup.values())):
+            return None
+        return _last_fits.Savings(len(folds), jobs, budget)
+
+    def _reserve(self, fitted: list, model, jobs, seconds, budget) -> None:
+        """Keeps time for a model that has to read every row at the end."""
+        if self._needs_every_row(fitted[-1]):
+            # Pretrained models read one fold after the other.
+            width = 1 if _last_fits.reads(model) else jobs
+            budget.hold(_last_fits.once(len(fitted), width, seconds))
+
     def compare(
         self,
         lineup: abc.Mapping[str, base.BaseEstimator],
@@ -285,12 +318,14 @@ class Table:
         predictions: dict[str, np.ndarray] = {}
         seconds: dict[str, float] = {}
         failures: dict[str, str] = {}
+        savings = self._savings(lineup, folds, jobs, budget)
         for waiting, (name, model) in zip(
             reversed(range(len(lineup))), lineup.items()
         ):
             began = time.perf_counter()
             # The guess that everything is compared with comes first.
             limit = budget.share(waiting) if predictions else math.inf
+            limit = _shortened(limit, model, savings)
             if limit <= 0:
                 failures[name] = "skipped after the time limit"
                 continue
@@ -303,10 +338,11 @@ class Table:
                 part.models[name] = one
             predictions[name] = np.concatenate(found)
             seconds[name] = time.perf_counter() - began
-            if self._needs_every_row(fitted[-1]):
-                # Pretrained models read one fold after the other.
-                width = 1 if _last_fits.reads(model) else jobs
-                budget.hold(_last_fits.once(len(fitted), width, seconds[name]))
+            if savings:
+                savings.add(seconds[name])
+            self._reserve(fitted, model, jobs, seconds[name], budget)
+        if savings:
+            savings.spend()
         return _collect(folds, predictions, parts, seconds, failures)
 
     def _needs_every_row(self, model: base.BaseEstimator) -> bool:
