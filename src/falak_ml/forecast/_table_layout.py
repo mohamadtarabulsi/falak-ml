@@ -39,7 +39,7 @@ def check_header(frame: pd.DataFrame) -> None:
     names = []
     for _, row in frame[:_ABOVE].iterrows():
         cells = row[~text.is_blank(row)]
-        entries = cells[pd.to_numeric(cells, errors="coerce").isna()]
+        entries = cells[text.plain_numbers(cells).isna()]
         if 1 < len(cells) == len(text.undated(entries)):
             names = [repr(str(cell)) for cell in cells]
     if names:

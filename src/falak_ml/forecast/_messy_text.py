@@ -69,6 +69,8 @@ _TIMES = ("", " %H:%M", " %H:%M:%S", " %I:%M %p", " %I:%M:%S %p")
 _STRAY = 0.02
 # Numbers without any sign beside them, and what pandas writes for a blank.
 _BARE = re.compile(r"(?:[\d.,+-]|(?<=\d)e-(?=\d)|nan)*")
+# pandas crashes on exponents from 2 ** 31 up, as in the code 02e7987739980d2.
+_HUGE = r"e\+?\d{10}"
 _MIDNIGHT = r"^(\d{4}-\d{2}-\d{2})[T ]00:00(?::00)?[+-]\d{2}:?\d{2}$"
 
 
@@ -121,6 +123,14 @@ def whole(values: pd.Series) -> pd.Series:
     if (given % 1 != 0).any() or given.abs().max() >= 2**63:
         return values
     return values.astype("Int64" if len(given) < len(values) else np.int64)
+
+
+def plain_numbers(values: pd.Series) -> pd.Series:
+    """Reads numbers without signs around them, leaving other text missing."""
+    if not pd.api.types.is_numeric_dtype(values):
+        huge = values.astype(str).str.contains(_HUGE, case=False)
+        values = values.mask(huge.fillna(False).astype(bool))
+    return pd.to_numeric(values, errors="coerce")
 
 
 def bare(text: pd.Series) -> pd.Series:

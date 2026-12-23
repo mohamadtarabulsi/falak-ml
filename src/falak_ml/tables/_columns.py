@@ -147,7 +147,7 @@ def read_numbers(
     if decimal_comma:
         plain = plain.str.replace(".", "").str.replace(",", ".")
     plain = plain.str.replace(",", "")
-    return pd.to_numeric(plain, errors="coerce").astype(float)
+    return _messy_text.plain_numbers(plain).astype(float)
 
 
 def read_dates(values: pd.Series, day_first: bool | None = None) -> pd.Series:

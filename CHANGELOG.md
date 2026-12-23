@@ -1,5 +1,10 @@
 # Release notes
 
+## Unreleased
+
+- A table with codes such as `023e7987739980d2` no longer ends the program.
+  pandas reads them as a number with a huge exponent and crashes.
+
 ## 0.8.1
 
 - `TablePredictor` predicts again with your own random forest or extra trees

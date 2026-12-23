@@ -8,6 +8,8 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
+
 _MOST = 50
 
 
@@ -28,7 +30,7 @@ def _words(values: pd.Series) -> list[str] | None:
     words = [cell for cell in kept if isinstance(cell, str)]
     if not words or len(words) < len(kept):
         return None
-    numbers = pd.to_numeric(pd.Series(kept, dtype=object), errors="coerce")
+    numbers = _messy_text.plain_numbers(pd.Series(kept, dtype=object))
     if numbers.notna().any():
         return None
     return sorted({cell.strip() for cell in words})

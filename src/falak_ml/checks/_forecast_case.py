@@ -104,7 +104,7 @@ class ForecastCase(_case.Case):
         joined = keys.merge(found[[*_KEYS, *names]], how="left", on=_KEYS)
         return joined.assign(
             **{
-                name: pd.to_numeric(joined[name], errors="coerce").astype(float)
+                name: _messy_text.plain_numbers(joined[name]).astype(float)
                 for name in names
             }
         )

@@ -70,7 +70,7 @@ def dates(values: pd.Series, day_first: bool | None = None) -> pd.Series:
 
 def numbers(values: pd.Series) -> np.ndarray:
     """Reads finite times that aren't negative."""
-    found = pd.to_numeric(values, errors="coerce").to_numpy(float)
+    found = _messy_text.plain_numbers(values).to_numpy(float)
     refuse(~np.isfinite(found), f"with no number in {values.name!r}")
     refuse(found < 0, f"with a time below zero in {values.name!r}")
     return found

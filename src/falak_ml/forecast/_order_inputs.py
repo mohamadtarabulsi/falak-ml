@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast.data import read_data
 from falak_ml.forecast.panel import _series_ids
 
@@ -128,7 +129,7 @@ class Items:
                     f"Pass {name}, or add a column {name} to the stock table"
                 )
             return np.full(len(self), float(default))
-        numbers = pd.to_numeric(self._listed(value), errors="coerce")
+        numbers = _messy_text.plain_numbers(self._listed(value))
         numbers = numbers.astype(float)
         if default is not None and np.isinf(default):
             numbers = numbers.fillna(default)
@@ -142,7 +143,7 @@ class Items:
 
     def stock(self) -> np.ndarray:
         """Returns the units on hand, with zero for negative book stock."""
-        units = pd.to_numeric(self.table["on_hand"], errors="coerce")
+        units = _messy_text.plain_numbers(self.table["on_hand"])
         if units.isna().any():
             wrong = _shown(units.index[units.isna()])
             raise ValueError(f"on_hand is not a number for {wrong}")
@@ -190,7 +191,7 @@ class LeadTimes:
                 "A table of lead times needs lead_time in days, or ordered "
                 "and received with dates"
             )
-        days = pd.to_numeric(frame["lead_time"], errors="coerce").dropna()
+        days = _messy_text.plain_numbers(frame["lead_time"]).dropna()
         everything = days.to_numpy(dtype=float)
         own = {}
         if "unique_id" in frame:
@@ -266,7 +267,7 @@ def deliveries(on_order, items: Items, dates: pd.Index) -> np.ndarray:
     when = frame["ds"]
     if isinstance(dates, pd.DatetimeIndex):
         when = pd.to_datetime(when)
-    units = pd.to_numeric(frame["quantity"], errors="coerce").to_numpy(float)
+    units = _messy_text.plain_numbers(frame["quantity"]).to_numpy(float)
     if when.isna().any() or not (units >= 0).all():
         raise ValueError("Each delivery needs a date and a quantity")
     place = dates.searchsorted(when, side="left")

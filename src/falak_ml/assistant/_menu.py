@@ -118,7 +118,8 @@ def _shown(folder: str) -> dict:
     tables = sorted(place.glob("*.csv"), key=lambda path: path.stat().st_size)
     for path in tables[:_TABLES]:
         with contextlib.suppress(pd.errors.EmptyDataError):
-            parts[path.name] = _texts.table(pd.read_csv(path), _LINES)
+            table = pd.read_csv(path, float_precision="round_trip")
+            parts[path.name] = _texts.table(table, _LINES)
     return parts
 
 

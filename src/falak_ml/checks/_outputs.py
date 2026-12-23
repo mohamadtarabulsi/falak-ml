@@ -6,6 +6,8 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
+
 _SUM = 1e-3
 
 
@@ -49,7 +51,7 @@ class Outputs:
 def _numbers(values) -> np.ndarray:
     """Reads answers as floats, leaving anything else missing."""
     series = pd.Series(np.asarray(values).ravel())
-    return pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
+    return _messy_text.plain_numbers(series).to_numpy(dtype=float)
 
 
 def _named(values, labels: tuple) -> Outputs:

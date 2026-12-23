@@ -88,7 +88,8 @@ def _loaded(
     frame = sources.read_data(data).reset_index(drop=True)
     if path and not plain and str(data).lower().endswith(_TEXT_FILES):
         # Finds the separator and encoding first, then types as pandas does.
-        return pd.read_csv(io.StringIO(frame.to_csv(index=False)))
+        typed = io.StringIO(frame.to_csv(index=False))
+        return pd.read_csv(typed, float_precision="round_trip")
     if not path and not plain:
         return frame
     # Falak reads text in memory and in files alike.

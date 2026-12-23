@@ -11,6 +11,7 @@ from sklearn import base
 
 from falak_ml import _other_names
 from falak_ml.forecast import _callers
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _saved
 from falak_ml.forecast import data as sources
 from falak_ml.tables import _answers
@@ -263,7 +264,7 @@ class TablePredictor(_saved.Saved):
             return None
         if name not in frame:
             raise ValueError(f"Missing columns: {[name]}")
-        weights = pd.to_numeric(frame[name], errors="coerce")
+        weights = _messy_text.plain_numbers(frame[name])
         weights = weights.to_numpy(dtype=float, na_value=np.nan)
         if not (np.isfinite(weights) & (weights >= 0)).all():
             raise ValueError(f"{name} needs a number from 0 up in every row")

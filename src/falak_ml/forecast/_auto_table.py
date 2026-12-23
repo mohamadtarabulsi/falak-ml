@@ -76,7 +76,7 @@ def _dates(
         return values, read
     parts = {}
     for unit, name in zip(("year", "month", "day"), names):
-        parts[unit] = pd.to_numeric(frame[name], errors="coerce")
+        parts[unit] = text.plain_numbers(frame[name])
         if parts[unit].isna().all():
             parts[unit] = text.numbers(frame[name])[0]
         _check(frame[name], parts[unit], empty)

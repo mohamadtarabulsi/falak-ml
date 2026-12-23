@@ -16,6 +16,7 @@ from falak_ml.forecast import _auto_network
 from falak_ml.forecast import _auto_openings
 from falak_ml.forecast import _auto_table
 from falak_ml.forecast import _column_roles
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _predictor_presets
 from falak_ml.forecast import cleaning
 from falak_ml.forecast._cleaning_work import day
@@ -94,7 +95,7 @@ def combination(target: list[str], table: pd.DataFrame) -> tuple[str, str]:
         return "sum", "the rows of a period are counted"
     if found & _ADDED:
         return "sum", "several rows share a date, and amounts add up"
-    values = pd.to_numeric(table["y"], errors="coerce").dropna()
+    values = _messy_text.plain_numbers(table["y"]).dropna()
     if len(values) and (values >= 0).all() and (values % 1 == 0).all():
         return "sum", "several rows share a date, and counts add up"
     return "mean", "several rows share a date, and this is not an amount"
