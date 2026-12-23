@@ -5,7 +5,7 @@
 # and normalization.py (RevIN).
 # Changes: plain functions on the checkpoint's tensors, for complete histories
 # and the layout of the R1 checkpoint only. Forecasts of long histories are
-# averaged with forecasts of their latest rows.
+# averaged with forecasts of their latest rows, and jumps are removed first.
 """Runs IBM Granite PatchTST-FM R1 checkpoints with PyTorch operations."""
 
 from collections import abc
@@ -18,9 +18,11 @@ import pathlib
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
 from falak_ml.forecast._types import Forecaster
 from falak_ml.forecast import _checkpoint_forecast
+from falak_ml.forecast import _level_jumps
 from falak_ml.forecast import _pretrained_inputs
 from falak_ml.forecast import _validation
 
@@ -220,6 +222,23 @@ def _load(
     return model
 
 
+def _same_level(panel: _pretrained_inputs.Inputs) -> np.ndarray:
+    """Moves rows before a sudden jump to the level after it.
+
+    The old level would pull the forecast back for months.
+    """
+    dates = panel.keys["ds"].iloc[: min(2, panel.horizon)]
+    first = 1
+    if len(dates) == 2 and pd.api.types.is_datetime64_any_dtype(dates):
+        first = math.ceil(pd.Timedelta(1, "D") / dates.diff().iloc[1])
+    values = panel.targets * panel.scale + panel.center
+    moved = _level_jumps.leveled(values, first)
+    # Histories without a jump keep every bit.
+    return np.where(
+        moved == values, panel.targets, (moved - panel.center) / panel.scale
+    )
+
+
 def _infer(
     model: _Transformer,
     panel: _pretrained_inputs.Inputs,
@@ -237,15 +256,16 @@ def _infer(
             f"PatchTST-FM is trained on {len(grid)} quantiles from {grid[0]} "
             f"to {grid[-1]}. Choose only those."
         )
+    targets = _same_level(panel) if average else panel.targets
     with model.torch.inference_mode():
         batches = [
             model.run(
-                panel.targets[start : start + batch_size],
+                targets[start : start + batch_size],
                 panel.horizon,
                 mean,
                 average,
             )
-            for start in range(0, len(panel.targets), batch_size)
+            for start in range(0, len(targets), batch_size)
         ]
     values = np.concatenate(batches)
     return values if mean else values[..., [grid.index(q) for q in levels]]
@@ -296,8 +316,9 @@ def patchtstfm_model(
         point: "median" for the lowest absolute error, or "mean" for the
             lowest squared error, with constant tails of the distribution.
         average: Read the latest 512 and 256 rows of a longer history once
-            more on their own and average the forecasts. False reads each
-            history once, as IBM's package does, which takes less time.
+            more on their own and average the forecasts. Rows before a sudden
+            jump move to the level after it. False reads each history once
+            and unchanged, as IBM's package does, which takes less time.
     """
     if point not in ("median", "mean"):
         raise ValueError("point must be 'median' or 'mean'.")
@@ -325,7 +346,8 @@ def patchtstfm_quantiles(
         device: Either "cpu" or "cuda".
         batch_size: Series to forecast at once.
         average: Average the quantiles with those of the latest 512 and 256
-            rows alone. False reads each history once.
+            rows alone, and move rows before a sudden jump to the level after
+            it. False reads each history once and unchanged.
     """
     return _predictor(
         checkpoint, revision, device, batch_size, quantiles, False, average

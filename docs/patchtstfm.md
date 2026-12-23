@@ -45,16 +45,34 @@ the two shorter histories grow to four and two horizons. Pass `average=False`
 to read each history once, as IBM's package does. That takes about half as
 long for histories of 1,000 rows.
 
+## After a sudden jump
+
+A price list changes, a shop doubles its size or a counter is replaced, and
+the series goes on at another level. The old rows would pull the forecast back
+to the old level for months. Falak therefore moves the rows before such a jump
+to the new level, by a factor if the usual movements grew with the level and
+otherwise by the difference. A jump needs a gap between the latest 8 to 256
+rows and the range of the 256 rows before that is wider than both ranges. For
+data within the day the new level must have lasted one day, since a shorter
+change may be an outage. `average=False` leaves this out too.
+
+On 139 daily M4 series that chose nothing, the error 8 to 250 days after a
+jump fell from 5.8 to 2.8 times the usual daily change. On monthly data it
+fell from 7.1 to 6.0. A series that falls back to its old level after the
+forecast starts gets a worse forecast than before.
+
+## Accuracy
+
 The average was chosen on every other series of M4, NN5, electricity and
 pedestrian data and then measured on the remaining ones. The table has the
 mean absolute scaled error there (lower is better):
 
-| Data | Series | Mean of one reading | Median of the average |
+| Data | Series | Mean of one reading | Falak's default |
 | --- | --- | --- | --- |
 | M4 hourly, 48 steps | 207 | 0.780 | 0.724 |
-| M4 daily, 14 steps | 50 | 1.203 | 1.150 |
+| M4 daily, 14 steps | 50 | 1.203 | 1.144 |
 | M4 weekly, 13 steps | 100 | 0.388 | 0.361 |
-| M4 monthly, 18 steps | 200 | 1.053 | 1.028 |
+| M4 monthly, 18 steps | 200 | 1.053 | 1.033 |
 | NN5 daily, 14 steps | 55 | 0.577 | 0.559 |
 | Electricity hourly, 48 steps | 60 | 1.182 | 1.100 |
 | Pedestrians hourly, 48 steps | 32 | 0.437 | 0.403 |

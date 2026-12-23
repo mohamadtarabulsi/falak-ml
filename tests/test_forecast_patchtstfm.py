@@ -144,6 +144,28 @@ def test_average(checkpoint: pathlib.Path) -> None:
         patchtstfm.patchtstfm_model(checkpoint, average=1)
 
 
+def test_jump(checkpoint: pathlib.Path) -> None:
+    """Reads the rows before a sudden jump at the level after it."""
+    history, future = _panel(200, 12)
+    level = 10 + history["y"]
+    jumped = history.assign(y=level.where(history.index < 185, 5 * level))
+    aligned = history.assign(y=5 * level)
+    point = patchtstfm.patchtstfm_model(checkpoint)
+    actual = point(jumped, future, freq="D").prediction
+    expected = point(aligned, future, freq="D").prediction
+    np.testing.assert_allclose(actual, expected, rtol=0.02)
+    single = patchtstfm.patchtstfm_model(checkpoint, average=False)
+    raw = single(jumped, future, freq="D").prediction
+    assert abs(raw - expected).max() > 5
+    # Fifteen hours at a new level may still be an outage.
+    for frame in (jumped, future):
+        start = frame["ds"] - pd.Timestamp("2025")
+        frame["ds"] = pd.Timestamp("2025") + start / 24
+    pd.testing.assert_series_equal(
+        point(jumped, future, freq="h").prediction, raw
+    )
+
+
 def test_cutoff(checkpoint: pathlib.Path) -> None:
     """Drops old history before normalization when the horizon grows."""
     history, future = _panel(28, 10)

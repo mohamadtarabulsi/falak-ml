@@ -87,8 +87,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`neuralforecast_quantiles`](../../src/falak_ml/forecast/neuralforecast_models.py#L245) | Trains a NeuralForecast architecture on the pinball loss. |
 | [`npts`](../../src/falak_ml/forecast/npts.py#L45) | Builds a nonparametric forecaster with an exact conditional mean. |
 | [`npts_samples`](../../src/falak_ml/forecast/npts.py#L101) | Builds a sampler with the same seasonal weighting as npts. |
-| [`patchtstfm_model`](../../src/falak_ml/forecast/patchtstfm.py#L280) | Returns point forecasts of IBM's PatchTST-FM. |
-| [`patchtstfm_quantiles`](../../src/falak_ml/forecast/patchtstfm.py#L310) | Returns native quantiles from PatchTST-FM's trained distribution. |
+| [`patchtstfm_model`](../../src/falak_ml/forecast/patchtstfm.py#L300) | Returns point forecasts of IBM's PatchTST-FM. |
+| [`patchtstfm_quantiles`](../../src/falak_ml/forecast/patchtstfm.py#L331) | Returns native quantiles from PatchTST-FM's trained distribution. |
 | [`poisson_model`](../../src/falak_ml/forecast/count_regression.py#L175) | Fits a pooled conditional mean for nonnegative integer targets. |
 | [`poisson_quantiles`](../../src/falak_ml/forecast/count_regression.py#L197) | Inverts the Poisson CDF at each lead's fitted conditional mean. |
 | [`poisson_samples`](../../src/falak_ml/forecast/count_regression.py#L223) | Simulates recursive paths with independent Poisson innovations. |
