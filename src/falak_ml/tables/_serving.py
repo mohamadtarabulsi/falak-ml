@@ -24,7 +24,7 @@ _FORESTS = (
     ensemble.RandomForestRegressor,
 )
 # Starting a thread takes longer than trees need for fewer rows than this.
-_FEWEST = 200
+_FEWEST = 50
 
 
 def _splits(model: base.BaseEstimator) -> bool:

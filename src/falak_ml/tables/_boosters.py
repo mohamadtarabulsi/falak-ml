@@ -7,6 +7,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
+from scipy import special
 from sklearn import base
 
 from falak_ml import _native
@@ -20,6 +21,8 @@ _LARGEST_STEP = 0.3
 _TRIALS = (1, 6)
 # Trees are added for each class, so many classes leave time for few of them.
 _MANY_CLASSES = 10
+# Trees of LightGBM that fit the cache of one processor.
+_BLOCK = 512
 _OPTIONS = {
     "lightgbm": dict(
         learning_rate=0.03,
@@ -59,10 +62,37 @@ _CLASSES = {
 }
 # Each library names the number of trees to predict with differently.
 _TREES = {
-    "lightgbm": lambda count: {"num_iteration": count},
     "xgboost": lambda count: {"iteration_range": (0, count)},
     "catboost": lambda count: {"ntree_end": count},
 }
+
+
+def _in_blocks(model, inputs: pd.DataFrame, count: int) -> np.ndarray:
+    """Adds up LightGBM's trees a few hundred at a time.
+
+    It sends each row through all trees before the next one. More trees than
+    fit the cache of a processor make that up to three times slower.
+
+    Args:
+        model: Fitted LightGBM estimator.
+        inputs: Rows to predict.
+        count: Rounds of trees to use, with one tree per class in each.
+
+    Returns:
+        A number per row, or one per row and class before it is a chance.
+    """
+    trees = model.booster_
+    size = max(_BLOCK // trees.num_model_per_iteration(), 1)
+    return sum(
+        trees.predict(
+            inputs,
+            raw_score=True,
+            start_iteration=start,
+            num_iteration=min(size, count - start),
+            num_threads=1,
+        )
+        for start in range(0, count, size)
+    )
 
 
 def installed() -> list[str]:
@@ -285,14 +315,28 @@ class Booster(base.BaseEstimator):
         inputs = inputs.set_axis(plain, axis=1)
         return _words(inputs) if self.library == "catboost" else inputs
 
+    def _count(self) -> int:
+        """Returns the chosen trees, of which time may have allowed fewer."""
+        return min(self.trees_, self.trained_)
+
     def _use(self) -> dict:
-        """Asks for the chosen trees, of which time may have allowed fewer."""
-        return _TREES[self.library](min(self.trees_, self.trained_))
+        """Asks a library for the chosen trees."""
+        return _TREES[self.library](self._count())
 
     def predict(self, inputs: pd.DataFrame) -> np.ndarray:
         """Returns numbers or the likeliest class."""
+        if self.library == "lightgbm":
+            if self.classes:
+                return self.classes_[self.predict_proba(inputs).argmax(axis=1)]
+            return _in_blocks(self.model_, self._ready(inputs), self._count())
         return self.model_.predict(self._ready(inputs), **self._use())
 
     def predict_proba(self, inputs: pd.DataFrame) -> np.ndarray:
         """Returns a chance per class."""
+        if self.library == "lightgbm":
+            found = _in_blocks(self.model_, self._ready(inputs), self._count())
+            if found.ndim == 1:
+                chance = special.expit(found)
+                return np.column_stack([1 - chance, chance])
+            return special.softmax(found, axis=1)
         return self.model_.predict_proba(self._ready(inputs), **self._use())

@@ -253,6 +253,12 @@
   and `predict(data, model=...)` uses one model. AutoGluon's names for
   arguments, methods and presets now give an error that says what to write
   instead, here and in `Predictor`.
+- `fit_polars`, `polars_cv` and the other Polars functions train faster with less
+  memory. On 1,000 series of 1,000 days, 14 direct ridge models take 1.5 s and
+  200 MiB instead of 3.3 s and 536 MiB. The forecasts are the same.
+- `tune_distributed_frame` and `distributed_model` start each LightGBM training
+  on Dask 0.2 s sooner. A search of four settings on two workers takes 4.4 s
+  instead of 6.0 s.
 
 ## 0.7.0
 

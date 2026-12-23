@@ -18,6 +18,8 @@ from falak_ml.forecast import _text_style
 from falak_ml.tables import _answers
 from falak_ml.tables import _boosters
 from falak_ml.tables import _budget
+from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _last_fits
 from falak_ml.tables import _serving
 from falak_ml.tables import table_models
@@ -57,6 +59,27 @@ def test_threads_share_the_rows_of_trees(library, monkeypatch):
     np.testing.assert_array_equal(found[:, 0], model.predict(inputs))
 
 
+@pytest.mark.parametrize("classes", [0, 2, 3])
+def test_blocks_of_trees_add_up_to_all_of_them(monkeypatch, classes):
+    if not _native.usable("lightgbm"):
+        pytest.skip("lightgbm isn't installed")
+    inputs, answers = training_data.waves(500)
+    if classes:
+        answers = np.digitize(answers, [0, 1][: classes - 1]) + 5
+    model = _boosters.Booster("lightgbm", classes > 0, trees=50)
+    model.fit(inputs, answers)
+    model.trees_ = 47
+    monkeypatch.setattr(_boosters, "_BLOCK", 10)
+    kind = "predict_proba" if classes else "predict"
+    expected = getattr(model.model_, kind)(
+        model._ready(inputs), num_iteration=47
+    )
+    found = getattr(model, kind)(inputs)
+    np.testing.assert_allclose(found, expected, rtol=1e-12)
+    named = model.model_.predict(model._ready(inputs), num_iteration=47)
+    np.testing.assert_allclose(model.predict(inputs), named, rtol=1e-12)
+
+
 @pytest.mark.parametrize("jobs, blocks", [(None, 4), (1, 4), (2, 1)])
 def test_forests_with_their_own_threads_are_left_alone(
     monkeypatch, jobs, blocks
@@ -78,9 +101,9 @@ def test_few_rows_and_other_models_stay_in_one_piece(monkeypatch):
     trees.fit(inputs, answers)
     line = linear_model.LinearRegression().fit(inputs, answers)
     seen = _spy(monkeypatch)
-    _serving._predict(trees, _KINDS, inputs[:399])
+    _serving._predict(trees, _KINDS, inputs[:99])
     _serving._predict(line, _KINDS, inputs)
-    assert seen == [(399, threading.get_ident()), (1000, threading.get_ident())]
+    assert seen == [(99, threading.get_ident()), (1000, threading.get_ident())]
 
 
 def test_models_learn_from_every_row_a_last_time():
@@ -162,6 +185,38 @@ def test_the_shortest_fits_that_end_in_time_are_chosen(monkeypatch):
         for limit in (None, 16, 15, 10, 9, 7, 3)
     ]
     assert names == ["abcd", "abcd", "abd", "ab", "ab", "b", ""]
+
+
+def test_a_tenth_of_the_time_is_kept_unless_a_model_is_pretrained(monkeypatch):
+    clock = training_data.Clock()
+    monkeypatch.setattr(_budget, "time", clock)
+    budget = _budget.Budget(60)
+    assert _last_fits.reserve({"line": linear_model.Ridge()}, budget) == 6
+    assert budget.left() == 54
+    lineup = {"line": linear_model.Ridge(), "x": table_models.TabICL(False)}
+    assert _last_fits.reserve(lineup, budget) == 0
+    assert _last_fits.reserve({}, _budget.Budget(None)) == 0
+
+
+@pytest.mark.parametrize(
+    "cells",
+    [
+        ["a", "b", None, "a", " b ", "n/a", "A"],
+        [1, True, 1.0, "1", None, False, 0],
+        [3.0, 4.0, np.nan, 3.0, 4.0, 3.0, 3.0],
+        [3.5, 4.0, np.nan, 3.5, 4.0, 3.0, 3.0],
+        [True, False, True, True, False, True, True],
+    ],
+)
+def test_names_that_repeat_are_read_like_single_ones(cells):
+    values = pd.Series(cells, index=range(10, 17), name="x")
+    column = _columns.Column("x", "category")
+    encoder = _encoding.Encoder((column,)).fit(values.to_frame())
+    found = encoder.transform(values.to_frame())["x"]
+    filled = _columns.plain_text(values)
+    expected = encoder._category("x", filled)
+    assert found.tolist() == list(expected)
+    assert found.cat.categories.tolist() == expected.categories.tolist()
 
 
 @pytest.mark.parametrize("first", [False, True])
