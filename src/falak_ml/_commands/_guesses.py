@@ -105,6 +105,22 @@ def strength(name: str, role: str) -> int:
     return int(any(word in known for word in words))
 
 
+def why(frame: pd.DataFrame, name: str, role: str) -> str:
+    """Explains what speaks for a column in a role."""
+    if name not in frame:
+        return ""
+    reasons = {
+        3: ["its name is a usual one"],
+        2: ["its name begins or ends with a usual word"],
+        1: ["its name holds a usual word"],
+    }.get(strength(name, role), [])
+    if role in ("answer", *_PAIRED) and _two(frame[name]):
+        reasons.append("it has two values")
+    if role in ("answer", "result") and name == frame.columns[-1]:
+        reasons.append("it is the last column")
+    return ", ".join(reasons) or "its values fit"
+
+
 def timed(name: str) -> bool:
     """Says whether a column was kept to learn when something happens."""
     known, level = _WORDS["time"].split(), strength(name, "time")

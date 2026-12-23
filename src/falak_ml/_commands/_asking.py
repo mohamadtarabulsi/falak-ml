@@ -28,10 +28,12 @@ class Question:
     Attributes:
         text: The question in the user's words.
         command: Arguments of the program, with a Blank for each unknown.
+        why: What in the table led to the question.
     """
 
     text: str
     command: tuple[str | Blank, ...]
+    why: str = ""
 
     @property
     def ready(self) -> bool:

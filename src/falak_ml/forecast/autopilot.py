@@ -9,6 +9,7 @@ from typing import Any
 
 import pandas as pd
 
+from falak_ml.forecast import _auto_decisions
 from falak_ml.forecast import _auto_engine as engine
 from falak_ml.forecast import _auto_horizon
 from falak_ml.forecast import _auto_plan
@@ -68,7 +69,7 @@ class AutoResult:
 
         Returns:
             The folder, which holds forecast.csv, report.txt, settings.json,
-            changes.csv and model.falak.
+            changes.csv, decisions.csv and model.falak.
         """
         folder = pathlib.Path(folder)
         folder.mkdir(parents=True)
@@ -76,6 +77,7 @@ class AutoResult:
         for name, table in (
             ("forecast.csv", self.forecast),
             ("changes.csv", self.clean.changes),
+            ("decisions.csv", _auto_decisions.table(self)),
         ):
             table.to_csv(folder / name, index=False, mode="x")
         self.settings.save(folder / "settings.json")

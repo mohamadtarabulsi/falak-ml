@@ -130,7 +130,7 @@ def _accuracy(result) -> list[str]:
     return _wrap(text + _pattern(_averaged(rows, state.history), squared))
 
 
-def _mix(result) -> str:
+def mix(result) -> str:
     """Names the deployed models with their shares."""
     weights = sorted(
         result.predictor.weights.items(), key=lambda pair: -pair[1]
@@ -183,7 +183,7 @@ def _choices(result) -> list[str]:
         reason = reasons["level"]
         text = f"Range: for about {level(chosen)} of the real values"
         lines.append(f"{text} ({reason})")
-    lines.append(_mix(result))
+    lines.append(mix(result))
     return lines
 
 

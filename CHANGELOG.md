@@ -8,13 +8,16 @@
   models](docs/saved-models.md).
   It picks the question an expert would pick on 52 of 58 tables that no rule was
   written for, and on 116 of the 123 that we looked at.
+- [Every decision with its reason](docs/start.md#see-why-it-chose-what-it-chose):
+  results hold `decisions.csv`, which lists what was chosen, by whom, why, and
+  what else fitted.
 - [Skill or luck](docs/check-strategy.md): `falak-ml check-strategy` judges
   trades, daily results or the value of an account after everything you tried.
 - [Honest chances](docs/check-chances.md): `falak-ml check-chances` compares
   prices of prediction markets, scores or forecasts with what happened.
 - [Price risk](docs/price-risk.md): `falak-ml price-risk` tells how rough a price
-  is, how much it loses on bad days and how often that was right before. It also names
-  its calm and rough phases.
+  is, how much it loses on bad days and how often that was right before. It also
+  names its calm and rough phases.
 - [Chance to end above a price](docs/level-chance.md): `falak-ml level-chance`
   answers it, tests the same question on the past, and compares a contract that
   pays on it with its price and fee.

@@ -1687,7 +1687,7 @@
  "start": [
   "Put in your data and get a finished model",
   "Give Falak ML a table. It works out what the table can answer, and does the rest by itself.",
-  "What happens after you press Enter. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
+  "What happens after you press Enter. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it recognizes"
  ],
  "state-space": [
   "State-space forecasts for related series",

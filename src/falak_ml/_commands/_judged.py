@@ -31,7 +31,9 @@ def _forecasts(
     if any(map(_past_subject.is_forecast, names)):
         return [
             _asking.Question(
-                "Were these forecasts any good?", ("check-forecasts", file)
+                "Were these forecasts any good?",
+                ("check-forecasts", file),
+                "it has forecasts beside what happened",
             )
         ]
     if (pair := _guesses.models(typed)) is None:
@@ -44,6 +46,7 @@ def _forecasts(
                 *("model-trial", file, "--live", live, "--new", new),
                 *("--actual", _guesses.first(typed, "actual")),
             ),
+            "it has two forecasts beside what happened",
         )
     ]
 
@@ -58,7 +61,11 @@ def _strategy(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
     text = "Are these strategies" if count > 1 else "Is this strategy"
     tried = _asking.Blank("How many ideas did you try?", "text", str(count))
     return [
-        _asking.Question(f"{text} skill or luck?", (*command, "--tried", tried))
+        _asking.Question(
+            f"{text} skill or luck?",
+            (*command, "--tried", tried),
+            "it has trades, returns or the value of an account",
+        )
     ]
 
 
@@ -74,6 +81,7 @@ def _chances(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
                 *("check-chances", file, "--chance", chance),
                 *("--outcome", outcome),
             ),
+            f"{chance} holds chances and {outcome} says what happened",
         )
     ]
 
@@ -86,7 +94,13 @@ def _options(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
     if not {"moment", "traded"} & _chain_columns.names(frame).keys():
         day = _asking.Blank("When were these prices quoted?", "text", "")
         command = (*command, "--on", day)
-    return [_asking.Question("What do these option prices expect?", command)]
+    return [
+        _asking.Question(
+            "What do these option prices expect?",
+            command,
+            "it has strikes, expiry dates and prices",
+        )
+    ]
 
 
 def _book(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
@@ -94,7 +108,8 @@ def _book(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
     if not _book_columns.recognized(frame):
         return []
     text = "Does this order book tell where the price goes next?"
-    return [_asking.Question(text, ("order-book", file))]
+    why = "it has the best bids and asks with their sizes"
+    return [_asking.Question(text, ("order-book", file), why)]
 
 
 def prices(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
@@ -105,6 +120,7 @@ def prices(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
         _asking.Question(
             "Which of these prices move together? Tests every pair",
             ("together", file),
+            "it has the prices of several things",
         )
     ] * _price_columns.several(frame)
     if not _price_columns.recognized(frame):
@@ -115,10 +131,12 @@ def prices(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
         _asking.Question(
             "How much could be lost with this price on a bad day?",
             ("price-risk", file),
+            "it has market prices over time",
         ),
         _asking.Question(
             "What is the chance that it ends above a price that I choose?",
             ("level-chance", file, "--level", level, "--ahead", end),
+            "it has market prices over time",
         ),
     ][: 1 if several else 2] + several
 

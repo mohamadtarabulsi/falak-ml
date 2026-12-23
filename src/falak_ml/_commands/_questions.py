@@ -30,6 +30,7 @@ class Overview:
 
     lines: list[str]
     questions: list[_asking.Question]
+    table: pd.DataFrame | None = None
 
 
 ELSE = _asking.Question(
@@ -110,6 +111,7 @@ def _future(plan: _auto_plan.Plan, data: pd.DataFrame, file: str):
         _asking.Question(
             f"What comes next? Forecasts {subject}, such as {period} ahead",
             ("auto", file, *picked, "--horizon", horizon),
+            f"it has a value per date, and enough of them to test {period}",
         ),
         _asking.Question(
             "Is a forecast worth it? Answers in seconds, before training",
@@ -149,6 +151,7 @@ def _gaps(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
                 _asking.Question(
                     f"What belongs in the {count:,} {words} of {name}?",
                     ("table", file, "--target", str(name)),
+                    "the rows with a value can teach the others",
                 )
             )
     return found[:_MOST_GAPS]
@@ -166,6 +169,7 @@ def _changed(frame: pd.DataFrame, file: str) -> _asking.Question:
         return _asking.Question(
             f"Did {treated} change {result}?",
             ("effect", file, "--treatment", treated, "--outcome", result),
+            f"{treated} says who got something and {result} what came of it",
         )
     return _asking.Question(
         "Did a discount, campaign or treatment change something?",
@@ -186,6 +190,7 @@ def _when(frame: pd.DataFrame, file: str) -> _asking.Question:
         return _asking.Question(
             f"When will it happen? {event} says if it did and {time} the time",
             ("time-to-event", file, "--duration", time, "--event", event),
+            "it has a time for every row and says if it happened",
         )
     return _asking.Question(
         "When will it happen, such as a customer leaving?",
@@ -219,6 +224,7 @@ def _others(
             _asking.Blank("Which column should it predict?", default=answer),
             *later,
         ),
+        "each row is one case with facts about it",
     )
 
 
@@ -269,6 +275,7 @@ def _spend(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
         _asking.Question(
             f"What did {_plain_words.listed(channels)} add to {sales}?",
             ("effect", file, "--spend", *channels, "--sales", sales),
+            "it has the money spent on several channels beside the sales",
         )
     ]
 
@@ -281,7 +288,9 @@ def _bought(frame: pd.DataFrame, file: str) -> list[_asking.Question]:
         return []
     return [
         _asking.Question(
-            "What should each customer see next?", ("recommend", file)
+            "What should each customer see next?",
+            ("recommend", file),
+            "each row says who bought or saw what",
         )
     ]
 
@@ -329,4 +338,5 @@ def overview(path: pathlib.Path) -> Overview:
         date = plan.values.get("date") if future else None
         questions += [*_rows(typed, file, date), *future]
     names = tuple(str(name) for name in frame)
-    return Overview(lines, [_named(q, names) for q in [*questions, ELSE]])
+    questions = [_named(question, names) for question in [*questions, ELSE]]
+    return Overview(lines, questions, typed)

@@ -28,7 +28,7 @@ RESULTS = (
     "replay.csv strategies.csv days.csv chances.csv "
     "contracts.csv expiries.csv strikes.csv updates.csv signals.csv "
     "risk.csv prices.csv history.csv falls.csv levels.csv "
-    "phases.csv pairs.csv likeness.csv together.csv"
+    "phases.csv pairs.csv likeness.csv together.csv decisions.csv"
 ).split()
 # Anybody can have a report.txt. Beside it, a run writes one of these.
 _SIGNS = (

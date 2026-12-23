@@ -39,8 +39,23 @@ For a forecast or a prediction, it does all of this without asking:
 4. It tests them on rows or dates they never saw, beside a simple guess.
 5. It writes a report in plain words.
 6. It saves the model with every table in a new folder.
+7. It writes down every decision with its reason.
 
 If the models are no better than the simple guess, the report says so.
+
+## See why it chose what it chose
+
+Before it starts, it names the columns it picked and why. Afterwards the folder
+holds `decisions.csv`, with one row for each decision:
+
+| decision | choice | by | reason | instead |
+| --- | --- | --- | --- | --- |
+| Column to predict | churned | Falak ML | its name is a usual one, it has two values | plan |
+| Column customer_id | left out | Falak ML | counts the rows | |
+| Models used | linear 100% | Falak ML | the lowest error of the models on rows they weren't trained on | ensemble, catboost |
+
+If you typed an answer yourself, the row says so, and `instead` holds what was
+suggested. So a colleague can check a result without asking you.
 
 ## What it recognizes
 
