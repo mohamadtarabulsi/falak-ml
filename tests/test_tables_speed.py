@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Checks that quicker predictions of tables are the same predictions."""
 
+from concurrent import futures
 import threading
 
 import numpy as np
@@ -53,10 +54,31 @@ def test_threads_share_the_rows_of_trees(library, monkeypatch):
         pytest.skip(f"{library} isn't installed")
     inputs, answers = _numbers(1001)
     model = _boosters.Booster(library, False, trees=20).fit(inputs, answers)
+    expected = model.predict(inputs)
     seen = _spy(monkeypatch)
     found = _serving._predict(model, _KINDS, inputs)
-    assert sorted(count for count, _ in seen) == [248, 251, 251, 251]
-    np.testing.assert_array_equal(found[:, 0], model.predict(inputs))
+    counts = [1001] if library == "lightgbm" else [248, 251, 251, 251]
+    assert sorted(count for count, _ in seen) == counts
+    np.testing.assert_array_equal(found[:, 0], expected)
+
+
+@pytest.mark.parametrize("library", _boosters.NAMES)
+def test_threads_get_the_right_answers_from_a_large_model(library, monkeypatch):
+    if not _native.usable(library):
+        pytest.skip(f"{library} isn't installed")
+    inputs, answers = _numbers(2000)
+    # LightGBM adds up so many trees in three blocks.
+    model = _boosters.Booster(library, False, trees=1200).fit(inputs, answers)
+    expected = model.predict(inputs)
+    monkeypatch.setattr(_serving.joblib, "effective_n_jobs", lambda jobs: 4)
+    alone = _serving._predict(model, _KINDS, inputs)
+    np.testing.assert_array_equal(alone[:, 0], expected)
+    with futures.ThreadPoolExecutor(4) as pool:
+        found = pool.map(
+            lambda _: _serving._predict(model, _KINDS, inputs), range(8)
+        )
+        for values in found:
+            np.testing.assert_array_equal(values[:, 0], expected)
 
 
 @pytest.mark.parametrize("classes", [0, 2, 3])
