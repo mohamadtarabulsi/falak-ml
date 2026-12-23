@@ -140,7 +140,9 @@ of the time that is left, including its last training on every row. Boosted
 trees stop in time and take larger steps if there is time for only a few. Other
 models that would take too long are left out, and `report()` says which. Without
 a limit, every model trains on every fold. That can take `best` hours on a large
-table without a GPU, so set one.
+table without a GPU, so set one. If the leaderboard gets clearly better with
+twice the time, the limit was too short: on a made-up table of 20,000 rows and
+four classes, 25 seconds gave a 17% higher log loss than 60.
 
 `best` needs the `table-models` extra, which installs PyTorch and downloads
 weights from Hugging Face on first use. These models read training rows as

@@ -201,6 +201,16 @@ def _collect(folds, predictions, parts, seconds, failures) -> Results:
     )
 
 
+def _less(
+    savings: _last_fits.Savings | None, model: base.BaseEstimator, limit: float
+) -> float:
+    """Shortens the time for a model that can end sooner than planned."""
+    if savings and isinstance(model, _boosters.Booster):
+        return savings.limit(limit)
+    # Others would be left out with less time.
+    return limit
+
+
 @dataclasses.dataclass(frozen=True, eq=False)
 class Table:
     """Inputs with encoded answers, ready to train models on any rows.
@@ -270,8 +280,13 @@ class Table:
         self, lineup: abc.Mapping, fold: _folds.Fold, budget: _budget.Budget
     ) -> None:
         """Sets time aside to encode the whole table for the last step."""
-        if self.ordered or any(map(_last_fits.reads, lineup.values())):
+        if not self._averages_folds(lineup):
             budget.hold(fold.seconds)
+
+    def _averages_folds(self, lineup: abc.Mapping) -> bool:
+        """Returns whether the folds serve if no time is left for a last fit."""
+        reads = any(map(_last_fits.reads, lineup.values()))
+        return not self.ordered and not reads
 
     def compare(
         self,
@@ -286,7 +301,7 @@ class Table:
         seconds: dict[str, float] = {}
         failures: dict[str, str] = {}
         savings = None
-        if not self.ordered and not any(map(_last_fits.reads, lineup.values())):
+        if self._averages_folds(lineup):
             savings = _last_fits.Savings(len(folds), jobs, budget)
         for waiting, (name, model) in zip(
             reversed(range(len(lineup))), lineup.items()
@@ -294,9 +309,7 @@ class Table:
             began = time.perf_counter()
             # The guess that everything is compared with comes first.
             limit = budget.share(waiting) if predictions else math.inf
-            if savings and isinstance(model, _boosters.Booster):
-                # Others can't end sooner, so less time would leave them out.
-                limit = savings.limit(limit)
+            limit = _less(savings, model, limit)
             if limit <= 0:
                 failures[name] = "skipped after the time limit"
                 continue

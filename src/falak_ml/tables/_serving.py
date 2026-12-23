@@ -9,6 +9,7 @@ import math
 import joblib
 import numpy as np
 import pandas as pd
+from scipy import sparse
 from sklearn import base
 from sklearn import ensemble
 
@@ -48,15 +49,35 @@ class _Forest:
         return self.predict_proba(inputs)[:, 0]
 
 
+def _numbers(inputs) -> np.ndarray | None:
+    """Returns the numbers as trees read them, or None if any is missing.
+
+    Forests of the user can also read sparse tables and gaps, or refuse them.
+    Scikit-learn knows which.
+    """
+    if sparse.issparse(inputs):
+        return None
+    try:
+        with np.errstate(over="ignore"):
+            found = np.asarray(inputs, dtype=np.float32)
+    except (TypeError, ValueError):
+        return None
+    return found if np.isfinite(found).all() else None
+
+
 def _unpacked(model: base.BaseEstimator, inputs: pd.DataFrame):
     """Prepares the inputs of a forest only once for all trees."""
     steps = getattr(model, "steps", None)
     last = steps[-1][1] if steps else model
     if type(last) not in _FORESTS:
         return model, inputs
+    ready = inputs
     if steps and len(steps) > 1:
-        inputs = model[:-1].transform(inputs)
-    return _Forest(last), np.asarray(inputs, dtype=np.float32)
+        ready = model[:-1].transform(inputs)
+    numbers = _numbers(ready)
+    if numbers is None:
+        return model, inputs
+    return _Forest(last), numbers
 
 
 def _predict(

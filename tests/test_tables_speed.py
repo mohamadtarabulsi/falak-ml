@@ -157,6 +157,23 @@ def test_forests_add_up_the_same_trees(monkeypatch, classes):
     )
 
 
+@pytest.mark.parametrize("gap", [False, True])
+def test_forests_that_need_more_than_numbers_predict_themselves(gap):
+    """Words as a sparse table, and gaps, which some trees refuse."""
+    inputs, answers = _numbers(300)
+    if gap:
+        inputs = inputs.mask(inputs > 1)
+        step = preprocessing.FunctionTransformer()
+    else:
+        step = preprocessing.OneHotEncoder(handle_unknown="ignore")
+        inputs = inputs.round()
+    model = pipeline.make_pipeline(
+        step, ensemble.RandomForestRegressor(5, random_state=0)
+    ).fit(inputs, answers)
+    found = _serving._predict(model, _KINDS, inputs)
+    np.testing.assert_array_equal(found, _KINDS.predict(model, inputs))
+
+
 def test_few_rows_and_other_models_stay_in_one_piece(monkeypatch):
     inputs, answers = _numbers(1000)
     trees = _boosters.Booster(_boosters.installed()[0], False, trees=5)
