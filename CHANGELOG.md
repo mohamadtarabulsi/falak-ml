@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 0.7.1
 
 - [One command for any table](docs/start.md): `falak-ml yourfile.csv` works out
   what the table can answer and lets you pick, or press Enter. It then cleans,

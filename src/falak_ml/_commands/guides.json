@@ -532,7 +532,7 @@
  "forecast-benchmark": [
   "Compare forecasts with AutoGluon",
   "Predictor and AutoGluon TimeSeries 1.6.4 forecast the same rows in 43 tasks from fev-bench, a benchmark made by the authors of AutoGluon. The tasks use 39 public datasets, because some forecast two different columns of one dataset. The benchmark's own code scored both. We fixed the list of tasks before the first result: every one whose first test has fewer than 50,000 rows. We never changed Falak ML to do better on them.",
-  "Where the lead comes from. Where Falak ML loses. Every task. How the comparison works. Forecasts against AutoGluon. See every\ndataset, and the three that Falak\nlost"
+  "Where the lead comes from. Where Falak ML loses. Every task. How the comparison works. Forecasts against AutoGluon. See every test, and the three\nthat Falak lost"
  ],
  "forecast-bikes": [
   "Forecasting daily bike rentals with Falak, Darts and MLForecast",
@@ -712,7 +712,7 @@
  "install": [
   "Install Falak ML",
   "New to Python? Pick your system below and copy each line into the terminal. You don't need to install Python first. The first step installs uv, a free tool that downloads the right Python and keeps Falak ML apart from everything else on your computer.",
-  "Windows. macOS. Linux. Make your first forecast. If something goes wrong. The terminal doesn't know uv or falak-ml. No such file or directory. Building or compiling a package. Use it in your own Python code. Update or remove it. I already use Python. Install from GitHub. Files that the guides read. Choose extras. Python 3.15. pandas 2 or pandas 3. Follow the steps. Follow the steps for Windows, macOS or Linux. Install the forecasting extra. Install uv. Installation"
+  "Windows. macOS. Linux. Make your first forecast. If something goes wrong. The terminal doesn't know uv or falak-ml. No such file or directory. Building or compiling a package. Use it in your own Python code. Update or remove it. I already use Python. Install from GitHub. Files that the guides read. Choose extras. Python 3.15. pandas 2 or pandas 3. Follow the steps. Follow the steps for Windows, macOS or\nLinux. Follow the steps for Windows, macOS or Linux. Install or update it. Install the forecasting extra. Install uv. Installation"
  ],
  "intermittent-intervals": [
   "Forecast a range for intermittent demand",
@@ -877,7 +877,7 @@
  "migration": [
   "Migrate a forecasting workflow to Falak",
   "Start with the series, dates and forecasts from one production run. Match the training cutoff, forecast horizon and feature release times. Compare new forecasts against the saved values before changing model settings.",
-  "Choose a starting point. Find a Darts TimeSeries operation. Choose the matching workflow. Check the result before switching. Find each function of Darts, MLForecast and\n  AutoGluon. Migration guide. migration. migration guide. the migration guide"
+  "Choose a starting point. Find a Darts TimeSeries operation. Choose the matching workflow. Check the result before switching. Migration guide. migration. migration guide. the migration guide"
  ],
  "missing-inputs": [
   "Keep forecasting when an input is missing",
@@ -1747,7 +1747,7 @@
  "tables-benchmark": [
   "Compare table predictions with AutoGluon",
   "TablePredictor and AutoGluon Tabular 1.6.4 trained on the same rows of 24 public tables. Each run had two minutes and the same two processor cores, without a graphics card. Each table was split once, so small differences can be chance. These are the runs we made while improving TablePredictor. The finished code has not been run again on all 24 tables.",
-  "Every table. Where Falak ML is worse. How the comparison works. Run it again. Tables against AutoGluon. comparison on 24 public tables. look at each one"
+  "Every table. Where Falak ML is worse. How the comparison works. Run it again. Look at each\ntable. Tables against AutoGluon. comparison on 24 public tables"
  ],
  "tables": [
   "Predict a column of an ordinary table",

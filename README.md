@@ -56,7 +56,7 @@ What do you want to know?
   3  Which rows are alike?
   4  Which rows are unusual?
   5  Did a discount, campaign or treatment change something?
-  6  Can the other columns predict one of them?
+  6  Can the other columns predict plan or tenure or calls?
   7  Is a model that I already have right about these rows?
   8  Something else. Describe it and get the command or guide
 
@@ -67,20 +67,19 @@ Press Enter and it does the rest: it cleans, trains, tests, explains and saves
 the model in a new folder, with the reason for every decision. Later,
 `falak-ml model.falak` predicts new rows with that model or checks if it still
 holds. [See what it recognizes](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/start.md).
-This command comes to PyPI with version 0.7.1. Until then, install the newest
-code with Python 3.11 or later and Git:
 
-```sh
-python -m pip install "falak-ml[forecast,excel] @ git+https://github.com/mohamadtarabulsi/falak-ml.git"
-```
-
-## Your first forecast
-
-You need Python 3.11 or later. New to Python?
-[Follow the steps for Windows, macOS or Linux](https://mohamadtarabulsi.github.io/falak-ml/install/).
+Install it with Python 3.11 or later:
 
 ```sh
 python -m pip install "falak-ml[forecast,excel]"
+```
+
+New to Python? [Follow the steps for Windows, macOS or
+Linux](https://mohamadtarabulsi.github.io/falak-ml/install/).
+
+## Your first forecast
+
+```sh
 falak-ml can-predict sales.csv --horizon "2 weeks"
 falak-ml auto sales.csv --horizon "2 weeks"
 ```
@@ -150,18 +149,55 @@ There are more than 350 [guides](https://mohamadtarabulsi.github.io/falak-ml/gui
 
 ## Results
 
-| Forecasts in 43 public tasks | Elo | Lowest error |
+We ran Falak ML against the libraries people use today, on ordinary computers
+without a graphics card. In plain words:
+
+- **Its forecasts were the most accurate in 40 of 43 public tests** against
+  AutoGluon, Amazon's library for the same job. Its error was 15% lower on
+  average than that of AutoGluon's better setting.
+- **Its table predictions beat all three AutoGluon settings on 22 of 23 public
+  tables.** Each learned one column and filled it in for rows it had never seen.
+- **It learns from 100,000 products in 43 seconds.** MLForecast is about as fast
+  but needs twice the memory. Darts takes five times as long.
+- **Its ranges mean what they say.** A 90% range should hold nine of ten later
+  values. Falak's held 88.9% across 28 public datasets, fixed ranges 80.3%.
+- **It works out what your file is for.** For 58 tables it had no rule for, it
+  put the question an expert would ask first on 52. Which column you want
+  predicted is harder to guess: on 70 other public tables, the one its owner
+  meant was among its three guesses on 50. You can always [pick
+  another](https://mohamadtarabulsi.github.io/falak-ml/start/#pick-the-column-to-predict).
+
+### Forecasts
+
+| 43 public tests | Elo | Most accurate in |
 | --- | ---: | ---: |
 | **Falak ML** `best` | **1,315** | **40** |
 | AutoGluon `best_quality` | 883 | 2 |
 | AutoGluon `high_quality` | 803 | 1 |
 
-A gap of 400 Elo points means ten tasks won for each one lost. The average
-error was 15% lower than that of the better AutoGluon preset. Most of the lead
-comes from Chronos-3, a newer pretrained model than the one AutoGluon uses.
-AutoGluon's `extreme` preset needs a graphics card and wasn't tested. [See every
-dataset, and the three that Falak
-lost](https://mohamadtarabulsi.github.io/falak-ml/forecast-benchmark/).
+Elo is the rating chess players have. A gap of 400 points means ten tests won
+for each one lost. Most of the lead comes from Chronos-3, a newer pretrained
+model than the one AutoGluon uses. AutoGluon's `extreme` preset needs a graphics
+card and wasn't tested. This was version 0.7.0. [See every test, and the three
+that Falak lost](https://mohamadtarabulsi.github.io/falak-ml/forecast-benchmark/).
+
+### Tables
+
+| 24 public tables, two minutes each | Elo | Most accurate on |
+| --- | ---: | ---: |
+| **Falak ML** `best` | **1,445** | **21** |
+| Falak ML `balanced` | 954 | 2 |
+| AutoGluon `medium` | 912 | 0 |
+| AutoGluon `best` | 891 | 0 |
+| AutoGluon `high` | 797 | 1 |
+
+AutoGluon didn't finish one table, so that one isn't counted as a win. Seven
+leads are about 1% or less, and we improved Falak on half of these tables, so
+expect smaller gains on yours. `balanced` predicts 12,900 rows a second and
+AutoGluon's `medium` 7,600, but `best` is slower than both. [Look at each
+table](https://mohamadtarabulsi.github.io/falak-ml/tables-benchmark/).
+
+### Speed and memory
 
 | Train one model on 100,000 products | Time | Memory |
 | --- | ---: | ---: |
@@ -169,17 +205,9 @@ lost](https://mohamadtarabulsi.github.io/falak-ml/forecast-benchmark/).
 | MLForecast | 48 s | 5.2 GB |
 | Darts | 213 s | 3.7 GB |
 
-Times within a third of each other are a tie. On a few hundred products
-MLForecast needs about 1 second where Falak needs 2. [See how we measured, and
-where Falak is slower](https://mohamadtarabulsi.github.io/falak-ml/speed-and-memory/).
-
-- **Tables.** With two minutes for each of 24 public tables and no graphics
-  card, the `best` setting had a lower error than AutoGluon's on 22 of the 23
-  that both finished, seven of them by about 1% or less. AutoGluon didn't finish
-  the other one. We improved Falak on half of these tables, so
-  [look at each one](https://mohamadtarabulsi.github.io/falak-ml/tables-benchmark/).
-- **Ranges.** On 28 public datasets, 90% ranges that correct themselves held
-  88.9% of the later values. Fixed ranges held 80.3%.
+The products are made up, so anyone can repeat it. Times within a third of each
+other are a tie. On a few hundred products MLForecast needs about 1 second where
+Falak needs 2. [See how we measured, and where Falak is slower](https://mohamadtarabulsi.github.io/falak-ml/speed-and-memory/).
 
 ## Ask Claude or ChatGPT to run it
 
@@ -193,8 +221,11 @@ coupon work?" and it runs the analysis on your file. [Connect it](https://mohama
   and [warns about columns that give the answer away](https://mohamadtarabulsi.github.io/falak-ml/input-leaks/).
 - **Many series.** Work in pandas or [Polars](https://mohamadtarabulsi.github.io/falak-ml/polars-run/), on
   [several GPUs](https://mohamadtarabulsi.github.io/falak-ml/neural-panel/) or on [Dask, Ray and Spark](https://mohamadtarabulsi.github.io/falak-ml/forecast-pooled/).
-- **Moving over?** [Find each function of Darts, MLForecast and
-  AutoGluon](https://mohamadtarabulsi.github.io/falak-ml/migration/) and its name in Falak.
+- **Moving over?** Look up the Falak name of each function of
+  [Darts](https://mohamadtarabulsi.github.io/falak-ml/from-darts/), [MLForecast](https://mohamadtarabulsi.github.io/falak-ml/from-mlforecast/) and
+  [AutoGluon](https://mohamadtarabulsi.github.io/falak-ml/from-autogluon/).
+- **Your setup.** Windows, macOS and Linux, Python 3.11 or later, and pandas 2
+  or 3.
 
 ## Roadmap
 

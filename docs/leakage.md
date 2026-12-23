@@ -88,7 +88,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: python -m pip install falak-ml==0.7.0
+      - run: python -m pip install falak-ml==0.7.1
       - run: falak-ml scan examples/observations.csv --features signal activity
 ```
 
