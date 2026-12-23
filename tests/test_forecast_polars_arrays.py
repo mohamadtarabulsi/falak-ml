@@ -210,12 +210,17 @@ def test_irregular_panels_use_the_table(monkeypatch, change):
     assert built in ([], [None])
 
 
+def _tables():
+    """Lists tables by type, since isinstance() makes PyTorch objects warn."""
+    found = gc.get_objects()
+    return [x for x in found if issubclass(type(x), pl.DataFrame)]
+
+
 @pytest.mark.parametrize("weighted", [False, True])
 def test_features_are_freed_before_the_estimator(monkeypatch, weighted):
     """Only later leads still need features beside the arrays."""
     data = _panel().with_columns(weight=1.0)
-    others = [x for x in gc.get_objects() if isinstance(x, pl.DataFrame)]
-    others = {id(x): x for x in others}
+    others = {id(x): x for x in _tables()}
     matrices, alive = [], []
     fit, complete = _pooled.Batch.fit, _window_sums.complete
 
@@ -225,9 +230,8 @@ def test_features_are_freed_before_the_estimator(monkeypatch, weighted):
         return results
 
     def check(batch, estimator, **options):
-        tables = [x for x in gc.get_objects() if isinstance(x, pl.DataFrame)]
         # Prediction only needs one row per series.
-        large = [x for x in tables if "lag1" in x and x.height > 5]
+        large = [x for x in _tables() if "lag1" in x and x.height > 5]
         table = any(id(x) not in others for x in large)
         alive.append((table, matrices[0]() is not None))
         return fit(batch, estimator, **options)

@@ -129,7 +129,7 @@ def test_amounts_stay_above_zero_unless_one_is_below(tmp_path, lowest):
     """A straight line through skewed amounts starts below zero."""
     rng = np.random.default_rng(7)
     count = rng.integers(1, 60, 300)
-    paid = (count * rng.lognormal(1.5, 0.8, 300)).round(2) + lowest
+    paid = (count**2 / 40 * rng.lognormal(1.5, 0.8, 300)).round(2) + lowest
     frame = pd.DataFrame({"Count": count, "Paid": paid})
     frame.loc[200:, "Paid"] = np.nan
     table = prediction_work.saved(
