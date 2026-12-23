@@ -165,7 +165,7 @@ These are the closest calls, not copies. Compare them on your own data.
 | `TabularEnsemble` | `forecast.quantile_ensemble(past, future, by=(), method="pooled")` | The model that mixes is fixed. |
 | `PerQuantileTabularEnsemble` | `forecast.quantile_ensemble(past, future, method="boosted")` | The model that mixes is fixed. |
 | `MedianEnsemble` | None | Take the median of `fitted.predict(model=name)` over the names in `fitted.leaderboard()`. |
-| `medium_quality`, `high_quality`, `best_quality` | `forecast.Predictor(7).fit(train, preset="medium_quality")` | The same three names, but without networks and pretrained models |
+| `medium_quality`, `high_quality`, `best_quality` | `forecast.Predictor(7).fit(train, preset="medium_quality")` | The same three names, but without networks and pretrained models. `preset="high_quality", pretrained=True` adds Chronos-3, which is closest to `high_quality` in AutoGluon. |
 | `chronos2`, `chronos2_small`, `bolt_tiny`, `bolt_mini`, `bolt_small`, `bolt_base` | [Chronos](chronos.md) | `forecast.chronos_model()` is `chronos2_small`, and `forecast.chronos_model("amazon/chronos-bolt-tiny")` is `bolt_tiny`. |
 | `chronos2_ensemble`, `experimental_quality` | None | [Train the model further](adapt.md) and pass both versions in `models`. |
 

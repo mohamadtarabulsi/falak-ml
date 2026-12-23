@@ -178,7 +178,7 @@ plan.fit(train, **options)
 | `high_quality` | Medium with automatic ETS, dynamic optimized Theta and direct histogram boosting |
 | `best_quality` | High with automatic validation windows and refit spacing |
 | `pretrained_fast`, `pretrained` | [Chronos-3](predictor-quality.md#start-with-a-pretrained-model) mini or small, last value and seasonal repeat |
-| `pretrained_ensemble` | High plus Chronos-3 small |
+| `pretrained_ensemble` | High plus Chronos-3 small, the same as `high_quality` with `pretrained=True` |
 | `best` | Best quality plus the largest Chronos-3 your machine can run well |
 
 See [quality presets](predictor-quality.md) for eligibility and costs.

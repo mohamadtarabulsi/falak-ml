@@ -272,6 +272,10 @@
   pretrained model.
   The longer history costs time: `medium_quality` takes about twice as long on
   400 daily series.
+- `high_quality` can use a pretrained model: `fit(history,
+  preset="high_quality", pretrained=True)` adds Chronos-3 small, with the
+  `chronos` extra and a download of 311 MB. It is the same as
+  `preset="pretrained_ensemble"`. Without the option nothing is downloaded.
 - `auto_quantiles` and `Predictor.fit_quantiles` compare a third kind of boosted
   trees, the masked model, which sees the known inputs of each date next to the
   latest values. It can be saved with `data_only=True`, takes series that start

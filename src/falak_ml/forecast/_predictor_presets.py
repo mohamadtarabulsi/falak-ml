@@ -54,6 +54,20 @@ class NoAvailableModels(ValueError):
     """No candidate remains at these origins after applying history limits."""
 
 
+def chosen(preset, option):
+    """Names the lineup of a preset with or without a pretrained model."""
+    if not isinstance(option, bool):
+        raise ValueError("pretrained must be True or False")
+    if not option:
+        return preset
+    if preset != "high_quality":
+        raise ValueError(
+            "pretrained=True needs preset='high_quality'. The presets "
+            "pretrained_fast, pretrained and best include such a model already"
+        )
+    return "pretrained_ensemble"
+
+
 def cadence(choice, preset, windows, cutoffs):
     """Converts automatic cadence to a number of distinct forecast dates."""
     if not isinstance(choice, str):
@@ -327,7 +341,7 @@ def recipes(config, history, windows, step, cutoffs, preset, *, later=()):
     choices = _lineup(config, minimum, multi, preset)
     if not choices or preset == "neural" and "gru" not in choices:
         raise NoAvailableModels("Insufficient released history for preset")
-    return choices
+    return _lineup_rows.lighten(choices, len(history), season(config.freq))
 
 
 def absent(config, preset, models):
