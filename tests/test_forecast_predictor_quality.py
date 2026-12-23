@@ -8,6 +8,8 @@ import pandas as pd
 import pytest
 
 from falak_ml import forecast
+from falak_ml.forecast import _fit_costs
+from falak_ml.forecast import _target_change
 
 pytest.importorskip("sklearn")
 
@@ -131,3 +133,48 @@ def test_short_series_constrain_local_models_and_leads(panel):
         "ensemble",
     }
     assert fitted.validation_predictions().origin.nunique() == 1
+
+
+def _weekly(series, length):
+    """Sales that rise in the same weeks of every year."""
+    dates = pd.date_range("2022-01-03", periods=length, freq="W-MON")
+    peak = 30.0 * np.isin(dates.isocalendar().week, range(47, 52))
+    noise = np.random.default_rng(5).normal(size=(series, length))
+    return pd.DataFrame(
+        {
+            "unique_id": np.repeat([f"s{i}" for i in range(series)], length),
+            "ds": np.tile(dates, series),
+            "y": (100 + peak + noise).ravel(),
+        }
+    )
+
+
+@pytest.mark.parametrize(("length", "light"), [(60, False), (400, True)])
+def test_forests_get_lighter_with_many_rows(length, light):
+    """A large table trains each tree on a part of the rows."""
+    data = _weekly(60, length)
+    predictor = forecast.Predictor(4, freq="W-MON")
+    lineup = predictor.candidates(data, preset="high_quality")
+    trees = lineup["extra_trees"].estimator.estimator
+    assert trees.bootstrap is light
+    assert trees.min_samples_leaf == (3 if light else 2)
+
+
+def test_models_of_changes_count_as_slow(panel):
+    """Boosted trees that learn changes still train in other processes."""
+    lineup = forecast.Predictor(2).candidates(panel, preset="high_quality")
+    model = lineup["hist_boosting"].estimator
+    assert isinstance(model, _target_change.Change)
+    assert _fit_costs.one_fit(model) == _fit_costs.one_fit(model.estimator) > 0
+    assert _fit_costs.one_fit(lineup["ridge"].estimator) == 0
+
+
+def test_hourly_data_keeps_its_full_forest():
+    """An hourly pattern has more to learn than a part of the rows shows."""
+    data = _weekly(60, 400).assign(
+        ds=np.tile(pd.date_range("2025-01-01", periods=400, freq="h"), 60)
+    )
+    lineup = forecast.Predictor(4, freq="h").candidates(
+        data, preset="high_quality"
+    )
+    assert not lineup["extra_trees"].estimator.estimator.bootstrap

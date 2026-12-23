@@ -270,8 +270,8 @@
   on weekly and 1.15 to 0.89 on hourly M4 series. On daily cash withdrawals it
   stays about the same. `best` changes little, because it mostly follows its
   pretrained model.
-  The longer history costs time: `medium_quality` takes about twice as long on
-  400 daily series.
+  The longer history costs time: a fit on daily series takes 1.2 to 1.4 times as
+  long.
 - `high_quality` can use a pretrained model: `fit(history,
   preset="high_quality", pretrained=True)` adds Chronos-3 small, with the
   `chronos` extra and a download of 311 MB. It is the same as

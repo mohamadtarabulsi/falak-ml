@@ -10,6 +10,8 @@ from typing import Any
 # all processors busy by itself.
 ROWS = 200_000
 _LIBRARIES = frozenset(("sklearn", "lightgbm", "xgboost", "catboost"))
+# The wrapper of _target_change, which trains one estimator on other targets.
+_CHANGES = "Change"
 _THREADS = ("n_jobs", "num_threads", "thread_count", "nthread")
 _FITS = {
     "HistGradientBoostingRegressor": 0.2,
@@ -30,6 +32,8 @@ def one_fit(learner: Any) -> float:
         Zero for an estimator that is quick, was told to use several
         processors, or comes from the user, whose code stays in one process.
     """
+    if type(learner).__name__ == _CHANGES:
+        learner = learner.estimator
     kind = type(learner)
     if kind.__module__.partition(".")[0] not in _LIBRARIES:
         return 0.0
