@@ -23,7 +23,7 @@ from falak_ml import forecast
 
 rng = np.random.default_rng(0)
 days = pd.date_range("2026-01-05", periods=200)
-usual = np.where(days.dayofweek >= 5, 60, 30)
+usual = np.where(days.day_of_week >= 5, 60, 30)
 data = pd.DataFrame({"date": days, "sales": rng.poisson(usual)})
 data.loc[50, "sales"] = 300  # One zero too many.
 data.loc[120, "sales"] = 0  # The shop was closed.
