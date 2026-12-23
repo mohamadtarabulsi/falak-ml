@@ -47,8 +47,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`kalman_filter`](../../src/falak_ml/forecast/filtering.py#L205) | Projects a forward filter or a backward smoother into signal space. |
 | [`lag_features`](../../src/falak_ml/forecast/lags.py#L311) | Build one-step features from strictly earlier published observations. |
 | [`lag_regression`](../../src/falak_ml/forecast/pooled_lags.py#L14) | Build a pooled regression model with the transforms from lag_features. |
-| [`list_datasets`](../../src/falak_ml/forecast/datasets.py#L28) | Lists the bundled catalog without reading a cache or using the network. |
-| [`load_dataset`](../../src/falak_ml/forecast/datasets.py#L203) | Loads one verified dataset and preserves its full observation calendar. |
+| [`list_datasets`](../../src/falak_ml/forecast/datasets.py#L27) | Lists the bundled catalog without reading a cache or using the network. |
+| [`load_dataset`](../../src/falak_ml/forecast/datasets.py#L195) | Loads one verified dataset and preserves its full observation calendar. |
 | [`lookup_lag_features`](../../src/falak_ml/forecast/lookup.py#L101) | Finds prior targets with the same event keys within each series. |
 | [`lookup_regression`](../../src/falak_ml/forecast/lookup.py#L239) | Creates a forecaster using released targets from matching events. |
 | [`MIDAS`](../../src/falak_ml/forecast/midas.py#L60) | Stacks higher-frequency values as separate low-frequency components. |

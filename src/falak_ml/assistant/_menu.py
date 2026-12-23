@@ -12,6 +12,7 @@ from falak_ml.assistant import _files
 from falak_ml.assistant import _texts
 from falak_ml.assistant import _words
 from falak_ml.assistant import access
+from falak_ml.forecast import _exact_csv
 
 _NEXT = (
     "Choose the question that fits what the user wants and call "
@@ -118,7 +119,7 @@ def _shown(folder: str) -> dict:
     tables = sorted(place.glob("*.csv"), key=lambda path: path.stat().st_size)
     for path in tables[:_TABLES]:
         with contextlib.suppress(pd.errors.EmptyDataError):
-            table = pd.read_csv(path, float_precision="round_trip")
+            table = _exact_csv.read(path)
             parts[path.name] = _texts.table(table, _LINES)
     return parts
 

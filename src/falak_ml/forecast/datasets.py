@@ -12,14 +12,13 @@ import io
 import os
 import pathlib
 import tempfile
-from typing import Any, IO
 import urllib.request
-import warnings
 import zipfile
 
 import numpy as np
 import pandas as pd
 
+from falak_ml.forecast import _exact_csv
 from falak_ml.forecast._dataset_spec import Dataset
 from falak_ml.forecast._datasets import CATALOG
 from falak_ml.forecast._pickup_datasets import pickup_totals
@@ -80,13 +79,6 @@ def _selection(item: Dataset, targets: Sequence[str] | None) -> tuple[str, ...]:
     return columns
 
 
-def _exact(stream: IO[bytes], options: dict[str, Any]) -> pd.DataFrame:
-    """Reads every decimal exactly, as pandas 3 does without being asked."""
-    with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", ".*float_precision")
-        return pd.read_csv(stream, float_precision="round_trip", **options)
-
-
 def _csv(
     item: Dataset, payload: bytes, columns: tuple[str, ...]
 ) -> pd.DataFrame:
@@ -105,8 +97,8 @@ def _csv(
             with archive.open(item.member) as stream:
                 if item.name.startswith("uber_tlc_"):
                     return pickup_totals(stream, item, columns)
-                return _exact(stream, options)
-    return _exact(io.BytesIO(payload), options)
+                return _exact_csv.read(stream, **options)
+    return _exact_csv.read(io.BytesIO(payload), **options)
 
 
 def _dates(item: Dataset, data: pd.DataFrame) -> pd.DatetimeIndex:

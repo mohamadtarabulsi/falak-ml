@@ -17,6 +17,7 @@ from falak_ml.checks import _change_checks
 from falak_ml.checks import _forecast_case
 from falak_ml.checks import _models
 from falak_ml.checks import _registry
+from falak_ml.forecast import _exact_csv
 from falak_ml.forecast import data as sources
 from falak_ml.forecast import trust
 from falak_ml.tables import _answers
@@ -89,7 +90,7 @@ def _loaded(
     if path and not plain and str(data).lower().endswith(_TEXT_FILES):
         # Finds the separator and encoding first, then types as pandas does.
         typed = io.StringIO(frame.to_csv(index=False))
-        return pd.read_csv(typed, float_precision="round_trip")
+        return _exact_csv.read(typed)
     if not path and not plain:
         return frame
     # Falak reads text in memory and in files alike.

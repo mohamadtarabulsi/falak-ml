@@ -287,12 +287,12 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 
 | Name | Purpose |
 | --- | --- |
-| [`checks.model_check.ModelCheck`](../../src/falak_ml/checks/model_check.py#L32) | Results of the checks on one model. |
-| [`checks.model_check.ModelCheck.failures`](../../src/falak_ml/checks/model_check.py#L45) | Names of the failed checks. |
-| [`checks.model_check.ModelCheck.passed`](../../src/falak_ml/checks/model_check.py#L51) | Whether no check failed and at least one passed. |
-| [`checks.model_check.ModelCheck.report`](../../src/falak_ml/checks/model_check.py#L56) | Writes every finding in plain words, failures first. |
-| [`checks.model_check.ModelCheck.save`](../../src/falak_ml/checks/model_check.py#L67) | Writes report.txt and checks.csv into a new folder. |
-| [`checks.model_check.check_model`](../../src/falak_ml/checks/model_check.py#L152) | Runs checks on a finished model and never trains or changes it. |
+| [`checks.model_check.ModelCheck`](../../src/falak_ml/checks/model_check.py#L33) | Results of the checks on one model. |
+| [`checks.model_check.ModelCheck.failures`](../../src/falak_ml/checks/model_check.py#L46) | Names of the failed checks. |
+| [`checks.model_check.ModelCheck.passed`](../../src/falak_ml/checks/model_check.py#L52) | Whether no check failed and at least one passed. |
+| [`checks.model_check.ModelCheck.report`](../../src/falak_ml/checks/model_check.py#L57) | Writes every finding in plain words, failures first. |
+| [`checks.model_check.ModelCheck.save`](../../src/falak_ml/checks/model_check.py#L68) | Writes report.txt and checks.csv into a new folder. |
+| [`checks.model_check.check_model`](../../src/falak_ml/checks/model_check.py#L153) | Runs checks on a finished model and never trains or changes it. |
 
 ## Tables without dates
 
