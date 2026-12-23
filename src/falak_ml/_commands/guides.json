@@ -2,7 +2,7 @@
  "adapt": [
   "Fine-tune Chronos on your panel",
   "Compare full and low-rank fine-tuning with pretrained forecasts on the same historical dates. Fit once more on released history when you want to save a model. Install the optional dependencies with python -m pip install \"falak-ml[chronos]\".",
-  "Compare fresh fits at each origin. Save a checkpoint and predict quantiles. Keep the tuned model in a Predictor. Train related series together. Choose a checkpoint on held-out history. Reduce optimizer memory with LoRA. Train with missing targets and different first dates. Train Chronos-3 with a known schedule. Train Chronos-Bolt and Chronos-T5 without features. Sampling and optimization. Training boundaries. Chronos training. Fine-tune Chronos. Train the model further. adaptation. finetune_chronos"
+  "Compare fresh fits at each origin. Save a checkpoint and predict quantiles. Know what to expect. Keep the tuned model in a Predictor. Train related series together. Choose a checkpoint on held-out history. Reduce optimizer memory with LoRA. Train with missing targets and different first dates. Train Chronos-3 with a known schedule. Train Chronos-Bolt and Chronos-T5 without features. Sampling and optimization. Training boundaries. Chronos training. Fine-tune Chronos. Train the model further. adaptation. finetune_chronos"
  ],
  "adjustments": [
   "Change a forecast by hand and see if it helped",
