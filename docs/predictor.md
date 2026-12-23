@@ -113,9 +113,11 @@ print(mine.leaderboard()[["model", "mae"]])
 By default Falak blends ridge, extra trees, the last known value and the value
 one season earlier. It weighs them by their out-of-sample predictions, then
 refits on all training rows. The season follows from `freq`, such as 24 hours
-for `"h"` or 12 months for `"MS"`. Ridge and extra trees also learn from the
-value one season earlier if the first validation date has two full seasons
-before it. On hourly series of the M4 competition, this cut the mean scaled
+for `"h"` or 12 months for `"MS"`. Ridge and extra trees learn from recent
+values and from those near the same time a day, a week or a year ago, as far as
+half of the history reaches. With inputs in `known`, they use fewer of them. They
+also learn from the value one season earlier if the first validation date has
+two full seasons before it. On hourly series of the M4 competition, this cut the mean scaled
 error of 48-hour forecasts from 4.8 to 1.3.
 
 Inputs that run at [different levels](input-levels.md) in each series are
@@ -190,8 +192,8 @@ a staggered group has already dropped an ineligible candidate.
 A pooled model such as ridge or extra trees learns the value itself. That pulls
 every forecast toward the past average, which suits steady demand and fails for
 a series that keeps growing. So with the default candidates, Falak also lets
-each pooled model learn the change since the last known value. It tries that on
-the first validation date and, if the loss is lower there, on every date. The
+each pooled model learn the change since the value one season earlier, or since
+the last value for data without a season. It tries that on the first validation date and, if the loss is lower there, on every date. The
 change is used only when it lowers the loss by at least 3% over all dates.
 If a [time limit](#set-a-time-limit) ends this trial, the model keeps the value.
 `fit_summary()` then names the model with "on changes".
@@ -211,12 +213,13 @@ Monthly series changed by less than 1%. The other nine sets had no gain on past
 dates, so Falak kept the usual target and the forecasts did not change. The
 extra trials make training take up to twice as long.
 
-Presets don't make this choice. Most include Theta or ETS, which follow a
-trend already, so the gain was below 2%. With `fast` it was larger, but
-monthly series got 2.6% worse. Models that you pass yourself, including the
-result of `candidates()`, also learn the value itself. So do models compared
-with a single window or with separate [blend stages](predictor-stages.md). To
-train your own model on changes from one step to the next, wrap it in
+Presets don't make this choice. Their pooled models always learn the change,
+apart from `direct_hist_boosting`, which keeps the value for demand around a
+steady level. With inputs in `known`, all of them learn the value, because a
+promotion explains how much is sold and not the change since a week with another
+promotion. Models that you pass yourself learn the value itself. So do default
+models compared with a single window or with separate
+[blend stages](predictor-stages.md). To train your own model on changes from one step to the next, wrap it in
 [`transform(model, differences=(1,))`](transforms.md).
 
 ## Handle a failed candidate

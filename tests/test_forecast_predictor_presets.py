@@ -69,7 +69,8 @@ def _hours(length, seed=0):
 
 
 @pytest.mark.parametrize(
-    ("length", "expected"), [(54, (1, 2, 7)), (55, (1, 2, 7, 24))]
+    ("length", "expected"),
+    [(54, [*range(1, 8), 23]), (55, [*range(1, 8), 23, 24])],
 )
 def test_defaults_look_back_one_season_after_two_full_ones(length, expected):
     # Two windows of three hours leave 48 or 49 rows for the first model.
@@ -77,7 +78,7 @@ def test_defaults_look_back_one_season_after_two_full_ones(length, expected):
     lineup = forecast.Predictor(3, freq="h").candidates(data, windows=2)
     assert set(lineup) == _FAST | {"extra_trees"}
     for name in ("ridge", "extra_trees"):
-        assert lineup[name].spec.lags == expected
+        assert lineup[name].spec.lags == tuple(expected)
     future = data[["unique_id", "ds"]].tail(3)
     future["ds"] += pd.Timedelta(3, "h")
     repeated = lineup["seasonal"](data, future, freq="h")["prediction"]
@@ -93,7 +94,8 @@ def test_defaults_ignore_a_season_that_the_history_cannot_show():
     )
     lineup = forecast.Predictor(3, freq="W").candidates(weeks, windows=2)
     assert set(lineup) == {"ridge", "extra_trees", "naive"}
-    assert lineup["ridge"].spec.lags == (1, 2, 7)
+    # The model learns from half of the 54 weeks, and lag 52 takes too many.
+    assert lineup["ridge"].spec.lags == (1, 2, 3, 4, 5, 6, 7, 8, 12)
 
 
 def test_calibration_rows_do_not_inflate_usable_history():

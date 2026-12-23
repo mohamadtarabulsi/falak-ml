@@ -3,19 +3,20 @@
 Use `auto_quantiles` to compare the forecasts you would have issued at
 earlier dates. It accepts [native quantile regressions](tabular-quantiles.md),
 [forests](forest-distribution.md) and other [probabilistic](probability.md)
-models that return quantiles or samples. Omit `models` to compare a separate
-gradient-boosted model per lead against one that pools all leads.
+models that return quantiles or samples. Omit `models` to compare gradient-boosted
+trees in three ways: a separate model per lead, one that pools all leads and one
+[masked](tabular-quantiles.md#choose-a-strategy) model.
 
 | Preset | Candidates |
 | --- | --- |
-| `"boosted"` (default) | Direct and stacked gradient-boosted quantile regressions |
+| `"boosted"` (default) | Direct, stacked and masked gradient-boosted quantile regressions |
 | `"forest"` | Direct forest quantiles and 64 recursive sample paths |
 | `"all"` | Boosted and forest models plus recursive quantile regression |
 | `"local"` | Naive, seasonal naive, average, seasonal average, NPTS and kernel NPTS |
 | `"statistical"` | ARIMA, AutoARIMA, Theta, local Kalman trends and ETS |
 | `"counts"` | Poisson, hurdle and negative binomial count regressions |
 | `"pretrained_fast"`, `"pretrained"` | [Chronos-3](chronos.md) mini or small without training, plus a seasonal naive baseline |
-| `"pretrained_ensemble"` | Pretrained plus Theta, ETS and a gradient-boosted model per lead, or one for all leads if there are more than 48 |
+| `"pretrained_ensemble"` | Pretrained plus Theta, ETS, the masked model and a gradient-boosted model per lead, or one for all leads if there are more than 48 |
 | `"best"` | The same with [larger weights](predictor-quality.md#start-with-a-pretrained-model), or without Chronos if it isn't installed |
 
 The boosted models use small trees and learn from a sample of long tables: at
@@ -27,6 +28,12 @@ data sets of 7,000 to 16,000 rows, in a ninth of the time. In 18 tests on
 smaller tables, the loss of both strategies fell by 1% to 3%, in a sixth to a
 half of the time. For other trees or more rows, pass your own
 `forecast.quantile_regression` with `estimator_factory` or `training_budget`.
+
+The masked model divides each series by its mean size and sees the last 16
+values, those near the same time a day, a week or a year ago, and the inputs
+known for the date that it forecasts. That helps most with promotions. It reads
+dates of a week or more apart as part of a year only if the history covers one.
+It doesn't know row weights or inputs by lead, so fits with those leave it out.
 
 Presets adapt to short histories. A boosted model or forest looks back up to 7
 periods, or less if the first past date leaves no room for that, and a model

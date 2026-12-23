@@ -1,6 +1,6 @@
 # Diagnose a series before choosing a model
 
-Run `python -m pip install ".[diagnostics]"` for statsmodels and
+Run `python -m pip install "falak-ml[diagnostics]"` for statsmodels and
 Matplotlib. Run this example from the repository root. It uses the bundled
 daily panel to investigate weekly and 30-day variation, then asks whether
 past changes in one series help predict the other.

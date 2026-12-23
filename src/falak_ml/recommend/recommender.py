@@ -40,7 +40,7 @@ class Recommender(_served.Served):
         rating: str | None = None,
         weights: abc.Mapping[str, float] | None = None,
         goal: str | abc.Sequence[str] | None = None,
-        repeat: bool = False,
+        repeat: bool | None = None,
         seed: int = 0,
     ):
         """Names columns that can't be found by their usual names.
@@ -57,7 +57,9 @@ class Recommender(_served.Served):
                 "click": 1, "hide": -20}. Common actions have a default.
             goal: Action to recommend for. By default the one worth most
                 that occurs at least 100 times.
-            repeat: Whether items a customer already bought may be shown.
+            repeat: Whether items a customer already bought may be shown. By
+                default they are if most of the latest choices are items
+                that the same customer chose before, as with food.
             seed: Fixes every random choice.
         """
         super().__init__()
@@ -104,9 +106,11 @@ class Recommender(_served.Served):
         log, about, columns, notes = _events.load(
             events, items, self._chosen, self._weights, self._goal
         )
-        methods = _catalog.chosen(models, self._repeat, log)
         context = _context.Context(log, about, self._seed)
-        trial = _trial.prepare(context, test_share, count, self._repeat)
+        again = _trial.again(context, test_share)
+        repeat = again > 0.5 if self._repeat is None else self._repeat
+        methods = _catalog.chosen(models, repeat, log)
+        trial = _trial.prepare(context, test_share, count, repeat)
         outcome = _trial.compare(trial, methods)
         if isinstance(models, abc.Mapping):
             own = {name for name in models if not isinstance(models[name], str)}
@@ -117,7 +121,7 @@ class Recommender(_served.Served):
             context,
             steps,
             columns,
-            notes,
+            [*notes, *_noted(again, repeat)],
             outcome,
             len(trial.customers),
             count,
@@ -155,6 +159,19 @@ class Recommender(_served.Served):
             "Customers were not shown these lists, so real clicks can differ."
         )
         return "\n".join([*lines, *(f"{note}." for note in state.notes)])
+
+
+def _noted(again: float, repeat: bool) -> list[str]:
+    """Says whether the lists hold what a customer chose before."""
+    if again < 0.05 and not repeat:
+        return []
+    choice = "leave out what a customer already chose"
+    if repeat:
+        choice = "may show what a customer already chose"
+    return [
+        f"The lists {choice}. {again:.0%} of the latest choices were such "
+        f"items. Set repeat={not repeat} to change this"
+    ]
 
 
 _RIVALS = {

@@ -18,6 +18,8 @@ _NAMES = {
 }
 # Parts of the rows that are left out in turn to see how much a gain varies.
 _PARTS = 20
+# Standard errors that chance exceeds once in twenty times.
+_SURE = 1.65
 # Most different numbers, and the lowest one, that may be codes.
 _FEW = 30
 _LOWEST = 100
@@ -58,10 +60,10 @@ def clear(
 ) -> bool:
     """Tells whether a model beats a guess by more than chance does.
 
-    The gain must be larger than its standard error, which is estimated by
-    leaving out a twentieth of the rows at a time (the jackknife). In tables
-    of pure noise, about one model in a hundred gets that far, and the best of
-    several models in about one table of twenty.
+    The gain must be larger than 1.65 times its standard error, which is
+    estimated by leaving out a twentieth of the rows at a time (the
+    jackknife). Of 86 tables of pure noise with 600 rows, the best of all
+    models got that far in one.
 
     Args:
         answers: The task and its score.
@@ -83,7 +85,7 @@ def clear(
     count = len(np.unique(parts))
     gains = [gain(parts != part) for part in range(count)]
     error = math.sqrt((count - 1) * np.var(gains))
-    return bool(gain(parts >= 0) > error)
+    return bool(gain(parts >= 0) > _SURE * error)
 
 
 def _written(score: float) -> str:

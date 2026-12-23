@@ -6,9 +6,9 @@ then pass them to a model as known future inputs.
 
 ## Use your own schedule
 
-Run `python -m pip install ".[forecast]"` to run this example. The schedule is common
-to both the training and forecast dates. The targets stop on July 30, while
-the next promotion is on July 31.
+Run `python -m pip install "falak-ml[forecast]"` to run this example. The
+schedule is common to both the training and forecast dates. The targets stop
+on July 30, while the next promotion is on July 31.
 
 ```python
 import numpy as np
@@ -55,7 +55,7 @@ each store's features before combining rows.
 
 ## Add public holidays
 
-Run `python -m pip install ".[holidays]"` for
+Run `python -m pip install "falak-ml[holidays]"` for
 [public calendars and supported subdivisions](https://holidays.readthedocs.io/).
 Pass `observed=False` to exclude substitute dates where the calendar supports
 this distinction.

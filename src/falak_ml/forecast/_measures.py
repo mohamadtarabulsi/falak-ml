@@ -70,6 +70,7 @@ from falak_ml.forecast.trial_log import TrialLog
 from falak_ml.forecast.weighted import weighted_scores
 from falak_ml.forecast.window_scores import project_window_scores
 from falak_ml.forecast.wis import interval_scores
+from falak_ml.forecast.unusual_dates import unusual_dates, UnusualDates
 from falak_ml.forecast.what_if import Change, what_if, WhatIf
 from falak_ml.forecast.why_changed import explain_change, ForecastChange
 
@@ -99,6 +100,7 @@ __all__ = [
     "Shapley",
     "TrialLog",
     "TrustReport",
+    "UnusualDates",
     "WhatIf",
     "aggregate_alerts",
     "anomalies",
@@ -159,6 +161,7 @@ __all__ = [
     "shapley",
     "stationarity",
     "tolerance_curve",
+    "unusual_dates",
     "validated_classifier",
     "weighted_scores",
     "what_if",

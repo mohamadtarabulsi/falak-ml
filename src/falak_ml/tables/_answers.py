@@ -68,6 +68,16 @@ METRICS = {
 }
 
 
+def given(values: pd.Series) -> np.ndarray:
+    """Finds the rows that hold an answer."""
+    blank = values.isna()
+    if not pd.api.types.is_numeric_dtype(values):
+        blank |= values.astype(str).str.strip().eq("")
+    if blank.all():
+        raise ValueError(f"No row has an answer in {values.name!r}")
+    return np.flatnonzero(~blank)
+
+
 def _detect(values: pd.Series) -> str:
     """Treats words and a few whole numbers as classes."""
     distinct = values.nunique()

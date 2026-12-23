@@ -129,6 +129,8 @@ class Quantiles:
                     recipe, config.sample_weight, config.known_by_horizon
                 )
                 for name, recipe in recipes.items()
+                # Only your own lineup may name a model without weights.
+                if models is not None or name != "masked"
             }
             preset = point_models = None
         if config.objective.metric in _row_loss.SCALED:

@@ -63,6 +63,10 @@ more expensive local models and a second direct model. Use
 released history. The names describe the search settings. Check the
 scores on later data to decide which forecast to deploy.
 
+Boosted trees learn from the kind of error that you rank by: with
+`metric="mae"`, `"mase"` or `"wape"` they predict the median instead of the
+mean, so a few very large values pull them less.
+
 ```python
 import pandas as pd
 from falak_ml import forecast

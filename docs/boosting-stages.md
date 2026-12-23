@@ -5,7 +5,7 @@ Choose the number of trees using that cost, give recent weeks more weight,
 and check validation every four trees. This works with
 [fit_boosted_cv](boosting-cv.md) and
 [fit_polars_boosted_cv](polars-boosting.md). Run
-`python -m pip install ".[forecast]" 'lightgbm>=4.6,<5'`.
+`python -m pip install "falak-ml[forecast]" 'lightgbm>=4.6,<5'`.
 
 ```python
 import numpy as np

@@ -3,9 +3,11 @@
 
 import argparse
 import ast
+import collections
 from collections.abc import Iterator
 import functools
 import inspect
+import json
 from pathlib import Path
 import re
 from typing import Any
@@ -22,6 +24,7 @@ from falak_ml.forecast import (
 
 _ROOT = Path(__file__).resolve().parents[1]
 _DOCS = _ROOT / "docs"
+_SOURCE = _ROOT / "src" / "falak_ml"
 _GROUPS = {
     "inputs": _inputs,
     "learners": _learners,
@@ -239,9 +242,51 @@ def _guides() -> str:
     return "\n".join(lines) + "\n"
 
 
+def _summary(text: str) -> str:
+    """Returns the first paragraph of a guide as plain words."""
+    for part in text.split("\n\n")[1:]:
+        if part[:1] not in ("", "#", "`", "|", "<", "!", "-", ">"):
+            plain = re.sub(r"\[([^]]*)\]\([^)]*\)", r"\1", part)
+            return " ".join(plain.replace("`", "").replace("*", "").split())
+    return ""
+
+
+def _named_links() -> dict[str, set[str]]:
+    """Collects the words of every link by the guide it leads to."""
+    found = collections.defaultdict(set)
+    link = re.compile(
+        r"\[([^]\[]+)\]\((?:https?://[^)\s]*/)?([\w-]+)(?:\.md|/)\)"
+    )
+    for path in [_ROOT / "README.md", *_DOCS.glob("*.md")]:
+        # The list of all guides holds each title once more.
+        if path.name != "guides.md":
+            for words, page in link.findall(path.read_text(encoding="utf-8")):
+                found[page].add(words.replace("`", ""))
+    return found
+
+
+def _index() -> str:
+    """Describes each guide for falak-ml find.
+
+    A page is found by its title, its first paragraph, its headings and the
+    words of the links that lead to it.
+    """
+    pages, links = {}, _named_links()
+    for path in sorted(_DOCS.glob("*.md")):
+        if path.name in ("README.md", "guides.md"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        title = text.splitlines()[0].removeprefix("# ")
+        names = re.findall(r"(?m)^##+ (.+)$", text) + sorted(links[path.stem])
+        more = ". ".join(name.replace("`", "") for name in names)
+        pages[path.stem] = [title, _summary(text), more]
+    return json.dumps(pages, indent=1, ensure_ascii=False) + "\n"
+
+
 def _reference() -> Iterator[tuple[Path, str]]:
     """Builds a page for each group and a hub for the predictor."""
     yield _DOCS / "guides.md", _guides()
+    yield _SOURCE / "_commands" / "guides.json", _index()
     yield _DOCS / "api" / "validation.md", _validation_api()
     names = set(forecast.__all__)
     lines = [

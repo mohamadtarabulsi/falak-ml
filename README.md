@@ -7,7 +7,7 @@
 
 <h1 align="center">Falak ML</h1>
 
-<p align="center"><b>Forecasts and predictions from your own table, tested on dates the model never saw</b></p>
+<p align="center"><b>Put in your data and get a finished machine learning model, tested and explained</b></p>
 
 <p align="center">
   <a href="https://github.com/mohamadtarabulsi/falak-ml/actions/workflows/checks.yml"><img src="https://github.com/mohamadtarabulsi/falak-ml/actions/workflows/checks.yml/badge.svg?branch=main" alt="Checks"></a>
@@ -17,17 +17,61 @@
 
 <p align="center">
   <a href="https://mohamadtarabulsi.github.io/falak-ml/install/">Install</a> ·
-  <a href="#your-first-forecast">First forecast</a> ·
+  <a href="#put-in-your-data">Put in your data</a> ·
   <a href="#what-it-does">What it does</a> ·
   <a href="#results">Results</a> ·
   <a href="https://mohamadtarabulsi.github.io/falak-ml/">Guides</a>
 </p>
 
-Falak ML is a Python library for time series forecasting and automated machine
-learning (AutoML) on tables. Give it a spreadsheet of sales, visits or prices.
-It finds the columns, repairs what it can and lists every change. It tests many
-models on past dates, mixes the best ones and tells you how far off they were.
-Leave every choice to it, or make each one yourself.
+Falak ML is an end-to-end machine learning platform in Python, for time series
+forecasting and automated machine learning (AutoML) on tables. It takes your
+data from the raw file to a model in daily use:
+
+1. **Data.** It finds the columns, repairs what it can and lists every change.
+2. **Checks.** It looks for columns that give the answer away.
+3. **Models.** It trains many kinds and mixes the ones that did best.
+4. **Tests.** It scores them on dates and rows they never saw, beside a simple
+   guess, and tells you how far off they were.
+5. **Reasons.** It explains the result in plain words.
+6. **Daily use.** It saves the model, learns from new data and warns you when
+   that data stops looking like the old.
+
+A beginner can leave every choice to it. A team can make each choice itself,
+check every step and repeat a run later with the same result.
+
+## Put in your data
+
+One command takes any ordinary table, from sales by day to a list of customers:
+
+```sh
+falak-ml churn.csv
+```
+
+```text
+churn.csv: 900 rows and 5 columns.
+
+What do you want to know?
+  1  What belongs in the 60 blank cells of left?
+  2  When will it happen? left says if it did and tenure the time
+  3  Which rows are alike?
+  4  Which rows are unusual?
+  5  Did a discount, campaign or treatment change something?
+  6  Can the other columns predict one of them?
+  7  Is a model that I already have right about these rows?
+  8  Something else. Describe it and get the command or guide
+
+Type a number, or press Enter for 1:
+```
+
+Press Enter and it does the rest: it cleans, trains, tests, explains and saves
+the model in a new folder. Later, `falak-ml model.falak` predicts new rows with
+that model or checks if it still holds. [See what it recognizes](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/start.md).
+This command comes to PyPI with version 0.7.1. Until then, install the newest
+code with Python 3.11 or later and Git:
+
+```sh
+python -m pip install "falak-ml[forecast,excel] @ git+https://github.com/mohamadtarabulsi/falak-ml.git"
+```
 
 ## Your first forecast
 
@@ -71,6 +115,10 @@ print(result)
 | Were our old forecasts any good? | `falak-ml check-forecasts` | [Check past forecasts](https://mohamadtarabulsi.github.io/falak-ml/check-forecasts/) |
 | Can I trust the model I already have? | `falak-ml check-model` | [Check a model](https://mohamadtarabulsi.github.io/falak-ml/check-a-model/) |
 | Should the new model replace the live one? | `falak-ml model-trial` | [Run a fair trial](https://mohamadtarabulsi.github.io/falak-ml/model-trial/) |
+| Which days or customers are far from usual? | `falak-ml unusual` | [Find unusual days and rows](https://mohamadtarabulsi.github.io/falak-ml/unusual/) |
+| Is this file clean? | `falak-ml clean` | [Repair it and list every change](https://mohamadtarabulsi.github.io/falak-ml/cleaning/) |
+| What does my saved model say about new rows? | `falak-ml use` | [Open a saved model](https://mohamadtarabulsi.github.io/falak-ml/saved-models/) |
+| Can it do something else? | `falak-ml find` | Describe it and get the command or guide |
 
 They share the same checks of the data, the same tests on later dates and the
 same way to save a model. Each one has a list of methods to pick from and takes
@@ -118,8 +166,9 @@ MLForecast needs about 1 second where Falak needs 2. [See how we measured, and
 where Falak is slower](https://mohamadtarabulsi.github.io/falak-ml/speed-and-memory/).
 
 - **Tables.** With two minutes for each of 24 public tables and no graphics
-  card, the `best` setting had a lower error than AutoGluon's on 23, seven of
-  them by about 1% or less. We improved Falak on half of these tables, so
+  card, the `best` setting had a lower error than AutoGluon's on 22 of the 23
+  that both finished, seven of them by about 1% or less. AutoGluon didn't finish
+  the other one. We improved Falak on half of these tables, so
   [look at each one](https://mohamadtarabulsi.github.io/falak-ml/tables-benchmark/).
 - **Ranges.** On 28 public datasets, 90% ranges that correct themselves held
   88.9% of the later values. Fixed ranges held 80.3%.
@@ -127,8 +176,8 @@ where Falak is slower](https://mohamadtarabulsi.github.io/falak-ml/speed-and-mem
 ## Ask Claude or ChatGPT to run it
 
 `falak-ml serve` lets Claude Desktop, Claude Code or the ChatGPT desktop app use
-Falak on your computer. Ask "what will Airport sell next week?" and it runs the
-forecast on your file. [Connect it](https://mohamadtarabulsi.github.io/falak-ml/assistant/).
+Falak on your computer. Ask "what will Airport sell next week?" or "did the
+coupon work?" and it runs the analysis on your file. [Connect it](https://mohamadtarabulsi.github.io/falak-ml/assistant/).
 
 ## For people who build models
 

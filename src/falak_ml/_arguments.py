@@ -10,7 +10,9 @@ from falak_ml import _commands
 
 _FIRST = """\
 New here? Start with your own file:
-  falak-ml can-predict sales.csv --horizon 14
+  falak-ml sales.csv
+
+It says what the file can answer and lets you pick. To forecast right away:
   falak-ml auto sales.csv --horizon 14
 
 Every command explains itself, such as falak-ml auto --help.

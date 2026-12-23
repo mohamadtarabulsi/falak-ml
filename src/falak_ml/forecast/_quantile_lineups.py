@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Named lineups of models that forecast ranges."""
 
+import pandas as pd
 from sklearn import ensemble
 
 from falak_ml import _other_names
@@ -16,6 +17,7 @@ from falak_ml.forecast.probabilistic import quantile_regression
 from falak_ml.forecast.smoothing_distribution import auto_ets_samples
 from falak_ml.forecast.theta_distribution import theta_quantiles
 from falak_ml.forecast.training_budget import TrainingBudget
+from falak_ml.forecast.transforms import transform
 
 # Shape of the boosted trees in a preset, and the most rows each model of a
 # strategy learns from. A stacked model shares its rows among all leads.
@@ -25,6 +27,8 @@ _ROWS = {"direct": 20_000, "stacked": 100_000, "recursive": 20_000}
 # Lags and window of a regression where the history is long enough.
 _LAGS = (1, 2, 7)
 _WINDOW = 7
+# Latest values that the masked model sees next to those of past cycles.
+_RECENT = 16
 # Fewest rows for Theta and exponential smoothing.
 _LOCAL = 4
 # Most leads for which the best presets train a model of each one.
@@ -78,6 +82,32 @@ def _boosted(levels, room, strategies=("direct", "stacked")):
     }
 
 
+def _masked(levels, options, data, room):
+    """Trains one row per date, whose lags end where a forecast would start.
+
+    The trees see inputs known ahead next to the sales of the same date. Lags
+    near past cycles take up to half of the history.
+    """
+    dates = pd.Series(pd.to_datetime(data["ds"]).unique()).sort_values()
+    rows = len(dates) if room is None else room.multi_step
+    if rows < 1:
+        return {}
+    lags = {*range(1, _RECENT + 1)}
+    lags |= {*_predictor_presets.cycles(options["freq"], rows // 2)}
+    # Weeks or months of less than a year can't show what a season does.
+    week, year = pd.Timedelta(7, "D"), pd.Timedelta(365, "D")
+    blind = dates.diff().median() >= week and dates.diff().sum() < year
+    model = quantile_regression(
+        levels,
+        strategy="masked",
+        estimator_factory=_small_trees,
+        lags=tuple(sorted(lag for lag in lags if lag <= rows)),
+        calendar=not blind,
+        max_samples=_ROWS["stacked"],
+    )
+    return {"masked": transform(model, scale="mean_abs")}
+
+
 def _forests(levels, room):
     """Contrasts leaf quantiles with recursive draws from the leaves."""
     inputs = _inputs(room)
@@ -93,16 +123,26 @@ def _forests(levels, room):
     return models
 
 
-def _trees(levels, room):
+def _regressions(levels, options, data, room):
+    """Adds the masked model to those that learn one row per lead."""
+    masked = _masked(levels, options, data, room)
+    return _boosted(levels, room) | masked
+
+
+def _trees(levels, options, data, room):
     """Combines every boosted and forest model."""
     return (
-        _boosted(levels, room)
+        _regressions(levels, options, data, room)
         | _forests(levels, room)
         | _boosted(levels, room, ("recursive",))
     )
 
 
-_TREES = {"boosted": _boosted, "forest": _forests, "all": _trees}
+_TREES = {
+    "boosted": _regressions,
+    "forest": lambda levels, options, data, room: _forests(levels, room),
+    "all": _trees,
+}
 _PRESETS = {
     "local": _local_distributions.lineup,
     "statistical": statistical.lineup,
@@ -141,6 +181,7 @@ def _pretrained(preset, levels, options, data, room):
         # A model per lead takes hours for the next 288 periods of five minutes.
         few = max(options["horizon"]) <= _LEADS
         models |= _boosted(levels, room, ("direct" if few else "stacked",))
+        models |= _masked(levels, options, data, room)
     if preset != "best" or pretrained.available():
         series = data["unique_id"].nunique() if "unique_id" in data else 1
         models[pretrained.NAME] = pretrained.model(
@@ -170,7 +211,7 @@ def build(preset, levels, options, data, room):
         raise ValueError(f"Expected preset in {names}.{advice}")
     if preset in _PRESETS:
         return _PRESETS[preset](levels)
-    models = _TREES[preset](levels, room)
+    models = _TREES[preset](levels, options, data, room)
     if not models:
         leads = options["horizon"][-1]
         raise ValueError(

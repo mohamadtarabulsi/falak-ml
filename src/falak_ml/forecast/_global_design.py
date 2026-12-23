@@ -139,7 +139,9 @@ def blocks(
         values = columns.values[rows]
         original = values
         if model.scale:
-            values, center, scale = _pooled.standardize(values)
+            values, center, scale = _pooled.standardize(
+                values, model.change_step
+            )
         else:
             center = np.zeros((len(group), 1))
             scale = np.ones((len(group), 1))

@@ -57,11 +57,9 @@ class SpendEffect(_saved.Saved):
             raise ValueError(f"Expected channel in {self._data.channels}")
         index = self._data.channels.index(channel)
         spend = np.linspace(0, 1.5 * self._data.spend[:, index].max(), 31)
-        added = (
-            self._fit.full[:, [index]]
-            * spend
-            / (spend + self._fit.half[:, [index]])
-        )
+        steady = np.zeros((len(spend), 1, len(self._data.channels)))
+        steady[:, 0, index] = spend
+        added = self._fit.adds(steady)[:, :, index].T
         mean, low, high = _spend_reports.quantiles(
             added, _estimates.check_level(level)
         )

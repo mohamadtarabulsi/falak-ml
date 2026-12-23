@@ -77,7 +77,7 @@ By default the model trains on the original units, so its error is mostly
 that of the largest series. Divide each series by its mean absolute value
 and train on absolute errors. LightGBM is quick and reads missing lags.
 Install it with
-`python -m pip install ".[forecast]" "lightgbm>=4.6,<5"`.
+`python -m pip install "falak-ml[forecast]" "lightgbm>=4.6,<5"`.
 
 ```python
 import lightgbm

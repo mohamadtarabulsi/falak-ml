@@ -87,7 +87,7 @@ def _reach(plan: _auto_plan.Plan, data: pd.DataFrame) -> str:
     return f"The history is long enough for a horizon of up to {days}."
 
 
-def _roles(plan: _auto_plan.Plan) -> list[str]:
+def roles(plan: _auto_plan.Plan) -> list[str]:
     """Says which columns a forecast would use, and why."""
     titles = {
         "date": "Dates",
@@ -122,7 +122,7 @@ def _plan(
     plan = _auto_plan.Plan(fixed=named)
     clean, skipped = _auto_plan.rows(plan, frame)
     count = clean.data["unique_id"].nunique()
-    lines = [*_roles(plan), f"{count:,} series.", *_dates(clean)]
+    lines = [*roles(plan), f"{count:,} series.", *_dates(clean)]
     lines.append(_reach(plan, clean.data))
     counts = clean.changes.groupby("reason", sort=False).size()
     problems = [

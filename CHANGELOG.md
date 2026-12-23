@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- [One command for any table](docs/start.md): `falak-ml yourfile.csv` works out
+  what the table can answer and lets you pick, or press Enter. It then cleans,
+  trains, tests, explains and saves by itself. It also opens [saved
+  models](docs/saved-models.md).
+- New commands: `clean` repairs a table and lists the changes, `unusual` finds
+  [odd days or rows](docs/unusual.md), `use` predicts new rows with a saved
+  model, and `find` turns a description into the right command or guide.
+- [Claude and ChatGPT](docs/assistant.md) can now ask all the questions of the
+  command line, with `list_questions` and `answer_question`.
 - [Forecasts compared with AutoGluon](docs/forecast-benchmark.md) in 43 public
   tasks, with every result.
 - `StaggeredPredictor.fit_quantiles` no longer stops when one series has too few
@@ -67,10 +76,10 @@
   0.29. `mfles` has a new setting `level_after` and accepts
   `fourier_order=None`, and saved models keep their forecasts.
 - `auto_arima` and its quantile and sample versions now fit 18 common models to
-  the whole history and keep the one with the lowest AICc. The mean scaled error
-  on random M4 series falls from 1.12 to 0.95 for monthly and from 1.29 to 1.16
-  for quarterly data. Set `validation` to choose on reserved observations as
-  before; saved models keep their forecasts.
+  the whole history and keep the one with the lowest AICc. On 200 random M4
+  series the mean scaled error falls from 1.02 to 0.86 for monthly data and from
+  1.09 to 1.07 for quarterly data. Set `validation` to choose on reserved
+  observations as before; saved models keep their forecasts.
 - `forecast.transform` accepts `scale="mean_abs"`, which divides each series by
   its mean absolute value and keeps zero at zero. An unknown scale now lists the
   accepted names.
@@ -181,9 +190,9 @@
 - `StaggeredPredictor` shares its `time_limit` between the end dates instead of
   giving each one the whole limit.
 - `gru`, `lstm` and `rnn` networks now add a linear map of the past values. On
-  monthly and quarterly data the error of `gru` fell by 14 to 21%, on hourly
-  data by half or more. Saved models keep their network; `linear_skip=False`
-  trains the old one.
+  hourly data `rnn` and `lstm` have less error. On monthly and quarterly data
+  `gru` is about the same as before. Saved models keep their network;
+  `linear_skip=False` trains the old one.
 - New rows may write their dates in another style than the known table, such as
   `10.12.2025` beside real dates.
 - Tables that were pasted twice are noticed also when they hold lists or no
@@ -222,10 +231,11 @@
   day.
 - `ets` tries again with slower changes when a multiplicative structure reaches
   zero, instead of stopping the run.
-- `time_limit` in `Predictor.fit` and `tune_predictor` now covers the whole fit.
-  A model that is still running is dropped, and time is kept for calibration and
-  the final fit. A warning and `failed_models()` name what was left out. A limit
-  of 20 seconds took 52 before and takes 19 now.
+- `time_limit` in `Predictor.fit` and `tune_predictor` now plans for the whole
+  fit. A model that is still running is dropped, and time is kept for
+  calibration and the final fit. A warning and `failed_models()` name what was
+  left out. A limit of 20 seconds took 52 before and takes 19 now. The final fit
+  can still end a little late: 68 seconds with a limit of 60 on hourly data.
 - A series that repeats every week exactly no longer makes the default ridge
   model explode. A past average that hardly moves counts as constant.
 - The leak check compares every match with the newest targets that were out by
@@ -253,12 +263,42 @@
   and `predict(data, model=...)` uses one model. AutoGluon's names for
   arguments, methods and presets now give an error that says what to write
   instead, here and in `Predictor`.
+- Without inputs known ahead, the pooled models of the presets learn the change
+  since the last season and read values from the same time a week or a year ago.
+  Boosted trees follow the metric that ranks them. Compared with 0.7.0, the mean
+  scaled error of `high_quality` falls from 1.21 to 1.17 on daily, 2.48 to 2.06
+  on weekly and 1.15 to 0.89 on hourly M4 series. On daily cash withdrawals it
+  stays about the same. `best` changes little, because it mostly follows its
+  pretrained model.
+  The longer history costs time: `medium_quality` takes about twice as long on
+  400 daily series.
+- `auto_quantiles` and `Predictor.fit_quantiles` compare a third kind of boosted
+  trees, the masked model, which sees the known inputs of each date next to the
+  latest values. It can be saved with `data_only=True`, takes series that start
+  on different dates and reads at most `max_samples` rows.
+- Rows without an answer no longer stop [table predictions](docs/tables.md) or
+  count as a class of their own. `TablePredictor.fit` leaves them out and says
+  how many. `falak-ml table` predicts them if there is no `--new`.
+- `falak-ml table` no longer calls a model better than a guess when the gain is
+  within what chance does. It now asks for 1.65 standard errors instead of one.
+- [Ad spend](docs/marketing-spend.md) also considers curves that rise steeply
+  with the first bit of spend. For such channels, 87% of the ranges now hold the
+  true return in our simulations. It was 38%. Most ranges are wider than before.
+- [Recommendations](docs/recommend.md) show items a customer already bought if
+  most of the latest purchases are such items. The report says which it is.
+  Decide it with `repeat=True` or `repeat=False`.
+- The guides install from PyPI, and say [where to get the files they
+  read](docs/install.md#files-that-the-guides-read).
 - `fit_polars`, `polars_cv` and the other Polars functions train faster with less
   memory. On 1,000 series of 1,000 days, 14 direct ridge models take 1.5 s and
   200 MiB instead of 3.3 s and 536 MiB. The forecasts are the same.
 - `tune_distributed_frame` and `distributed_model` start each LightGBM training
   on Dask 0.2 s sooner. A search of four settings on two workers takes 4.4 s
   instead of 6.0 s.
+- `TablePredictor` predicts three to five times faster with `fast` and
+  `balanced`, at about the same error. One model per kind learns from every row
+  instead of averaging five folds where time is left, trees use every processor,
+  and dates and names are read faster. A tenth of `time_limit` is kept for that.
 
 ## 0.7.0
 

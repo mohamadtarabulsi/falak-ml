@@ -74,7 +74,7 @@ def _running(predictor, data, times):
     return table[lasting["in_words"] != "has happened"]
 
 
-def _new(predictor, path, times):
+def new_rows(predictor, path, times):
     """Adds the chances since the start to new rows."""
     data = importlib.import_module("falak_ml.forecast").read_data(path)
     chances = predictor.predict_chances(data, times).add_prefix("chance by ")
@@ -108,7 +108,7 @@ def execute(args: argparse.Namespace) -> None:
         "still_running": _running(predictor, data, args.times),
     }
     if args.new:
-        tables["new_rows"] = _new(predictor, args.new, args.times)
+        tables["new_rows"] = new_rows(predictor, args.new, args.times)
     folder.mkdir(parents=True)
     report = predictor.report()
     (folder / "report.txt").write_text(f"{report}\n", encoding="utf-8")

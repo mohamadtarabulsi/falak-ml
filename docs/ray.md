@@ -10,7 +10,7 @@ Install the same package, model dependencies and Python version on the
 driver and all workers.
 
 ```sh
-python -m pip install ".[ray]"
+python -m pip install "falak-ml[ray]"
 ```
 
 ## Run on two local CPUs

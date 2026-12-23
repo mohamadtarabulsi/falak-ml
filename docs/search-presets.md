@@ -2,7 +2,7 @@
 
 ## Give each family a turn
 
-Run `python -m pip install ".[forecast]"` and run this example from
+Run `python -m pip install "falak-ml[forecast]"` and run this example from
 the repository root. It gives each of three families two trials. The winner
 is evaluated at two later origins. Replay uses only the recorded settings
 and the same search definition.

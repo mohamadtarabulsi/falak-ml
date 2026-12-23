@@ -71,9 +71,16 @@ error. We stopped `medium` after 17 minutes, as it had not finished.
 - **Without pretrained models.** `balanced` beats every AutoGluon preset on only
   8 of the 24 tables. Its error is 29% higher on leaves, 18% on ikea and 9% on
   computing.
-- **Speed of predictions.** `best` predicts about 320 rows a second and
-  AutoGluon's `medium` 5,600. The pretrained models read their examples again
-  for each batch. `balanced` leaves them out.
+- **Speed of predictions.** The pretrained models in `best` need 500 to 2,900
+  microseconds per row. That is why `best` predicts far fewer rows a second than
+  AutoGluon. `balanced` leaves them out and has become faster since the table
+  above. On the 23 tables that AutoGluon's `medium` finishes, it now predicts
+  5,150 rows a second instead of 1,370. `medium` predicts 7,250 in the same test.
+  Most of the gap is one table: with the 32 classes of leaves, `balanced` needs
+  4.2 seconds for 381 rows. Without it, `balanced` predicts 8,170 rows a second
+  and `medium` 7,320, but `medium` is still faster on 18 of the 23 tables. The
+  errors of `balanced` stayed the same or fell a little: by 0.2% on average over
+  the 12 tables that were not used to choose the changes.
 
 ## How the comparison works
 

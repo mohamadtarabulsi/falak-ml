@@ -160,10 +160,12 @@ def test_models_outside_the_mix_need_keep_all(table):
         TablePredictor("price").fit(data, _lines(), keep="some")
 
 
-def test_rows_without_an_answer_cannot_be_scored(table):
-    """Leaves one answer out."""
+def test_rows_without_an_answer_are_left_out_of_the_score(table):
+    """Blanks one answer and expects the score of the other rows."""
     data = table[["a", "b", "price"]]
     predictor = TablePredictor("price").fit(data, _lines())
-    data = data.assign(price=data["price"].where(data.index > 0))
-    with pytest.raises(ValueError, match="price is blank in 1 rows. Leave"):
-        predictor.evaluate(data)
+    blank = data.assign(price=data["price"].where(data.index > 0))
+    with pytest.warns(UserWarning, match="Left out 1 rows") as caught:
+        found = predictor.evaluate(blank)
+    assert found == predictor.evaluate(data.iloc[1:])
+    assert caught[0].filename == __file__

@@ -4,7 +4,7 @@ Look up your Darts model or option and copy the line next to it. The names
 are those of Darts 0.48.1.
 
 ```sh
-python -m pip install ".[forecast]"
+python -m pip install "falak-ml[forecast]"
 ```
 
 Run this from the repository root. Some models need one more package. The

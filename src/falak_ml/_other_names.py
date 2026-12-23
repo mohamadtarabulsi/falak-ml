@@ -47,7 +47,7 @@ FORECAST_ARGUMENTS = _SHARED | {
 FORECAST_METHODS = {
     "backtest_predictions": "Call validation_predictions(), or "
     "forecast.replay_predictor(predictor, data) for new rows.",
-    "backtest_targets": "validation_predictions() lists them in y.",
+    "backtest_targets": "validation_predictions() lists them in actual.",
     "export_model": "Call get_model(name).",
     "info": "Call fit_summary().",
     "make_future_data_frame": "Call make_future_dataframe().",

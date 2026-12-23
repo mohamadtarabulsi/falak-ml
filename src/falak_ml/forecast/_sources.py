@@ -337,6 +337,7 @@ MODULES = {
     "trial_log": "TrialLog",
     "trust": "TrustReport",
     "tuning": "grid tune TuningResult",
+    "unusual_dates": "UnusualDates unusual_dates",
     "vector": "varima varima_samples",
     "weighted": "weighted_scores",
     "what_if": "Change what_if WhatIf",

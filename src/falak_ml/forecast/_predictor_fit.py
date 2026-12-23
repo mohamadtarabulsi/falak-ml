@@ -21,6 +21,7 @@ from falak_ml.forecast import _lineup_rows
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _predictor_members
 from falak_ml.forecast import _predictor_plan as plan
+from falak_ml.forecast import _predictor_presets as presets
 from falak_ml.forecast import _preferred
 from falak_ml.forecast import _progress
 from falak_ml.forecast import _predictor_stages as layers
@@ -316,7 +317,13 @@ def compare(
             budget=budget,
             later=calibration_windows,
         )
-        validate = _target_choice.Choice(validate, past, objective, candidates)
+        validate = _target_choice.Choice(
+            validate,
+            past,
+            objective,
+            candidates,
+            1 if config.known else presets.season(config.freq),
+        )
     failures = errors.policy(on_error)
     with contextlib.closing(runs):
         if not budget.limited:

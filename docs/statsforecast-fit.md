@@ -4,7 +4,7 @@ A weekly retraining schedule can still produce fresh forecasts each day.
 `fit_statsforecast` estimates a separate model for each series. Call
 `predict` with the full updated history to move the forecast origin while
 keeping the fitted parameters. Install the optional dependency with
-`python -m pip install -e ".[statsforecast]"` from the checkout.
+`python -m pip install "falak-ml[statsforecast]"`.
 
 ## Train once and evaluate two weeks
 

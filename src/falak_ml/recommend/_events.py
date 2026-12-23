@@ -64,7 +64,7 @@ def _named(frame: pd.DataFrame, chosen: abc.Mapping) -> dict[str, str]:
     return columns
 
 
-def _columns(frame: pd.DataFrame, chosen: abc.Mapping) -> dict[str, str]:
+def find_columns(frame: pd.DataFrame, chosen: abc.Mapping) -> dict[str, str]:
     """Finds the column of each role, keeping the user's choices."""
     columns = _named(frame, chosen)
     free = [name for name in frame.columns if name not in columns.values()]
@@ -79,6 +79,16 @@ def _columns(frame: pd.DataFrame, chosen: abc.Mapping) -> dict[str, str]:
                 f"one of {list(frame.columns)}"
             )
     return columns
+
+
+def customer_column(frame: pd.DataFrame) -> str:
+    """Finds the column with the customers, without the other roles."""
+    if (name := _find(list(frame.columns), "customer")) is None:
+        raise ValueError(
+            "Can't tell which column holds the customers. Pass a table with "
+            f"that column alone, instead of {list(frame.columns)}"
+        )
+    return name
 
 
 def _labels(values: pd.Series) -> pd.Series:
@@ -169,7 +179,7 @@ def read(
     frame, notes = sources.read_data(data), []
     if frame.empty:
         raise ValueError("The table has no rows")
-    columns = _columns(frame, chosen)
+    columns = find_columns(frame, chosen)
     frame, factor = _cleaned(frame, columns, notes)
     days, dated = _log.to_days(frame[columns["time"]])
     # Positions follow time, so the order of the rows can't break ties.

@@ -8,7 +8,7 @@ and stops adding trees when its weighted mean absolute error stops improving.
 Install the forecasting package and one engine. This example uses LightGBM.
 
 ```sh
-python -m pip install ".[forecast]" "lightgbm>=4.6,<5"
+python -m pip install "falak-ml[forecast]" "lightgbm>=4.6,<5"
 ```
 
 For `engine="xgboost"`, install `xgboost>=3,<4`. For `engine="catboost"`,
