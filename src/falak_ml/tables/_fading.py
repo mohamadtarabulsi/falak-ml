@@ -36,8 +36,7 @@ def _numbers(frame: pd.DataFrame) -> np.ndarray:
 def _links(found: np.ndarray, target: np.ndarray) -> np.ndarray:
     """Returns each row's part in the covariance of guess and answer.
 
-    Unlike a score, it stays the same if answers of one kind get more common
-    or if the model is too sure of itself.
+    Unlike a score, it stays the same if the model is too sure of itself.
     """
     if found.ndim == 1:
         found, target = found.reshape(-1, 1), target.reshape(-1, 1)
@@ -49,6 +48,13 @@ def _links(found: np.ndarray, target: np.ndarray) -> np.ndarray:
 
 def _error(links: np.ndarray) -> float:
     return float(links.std(ddof=1) / math.sqrt(len(links)))
+
+
+def _spreads(found: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """Returns how much guesses and answers differ. Zero means not at all."""
+    if found.ndim > 1:
+        target = np.eye(found.shape[1])[target]
+    return np.array([x.var(axis=0).sum() for x in (found, target)])
 
 
 def _drop(before: np.ndarray, after: np.ndarray) -> float:
@@ -81,7 +87,14 @@ def _compare(fold: _folds.Fold, made: list[str], classes: bool) -> float:
         model, train, target, cv=folds, method=method
     )
     after = getattr(model.fit(train, target), method)(_numbers(fold.held[made]))
-    return _drop(_links(before, target), _links(after, checks))
+    was, now = _links(before, target), _links(after, checks)
+    spreads = _spreads(after, checks)
+    if not spreads.all():
+        return 0.0
+    # Inputs or answers that differ less, such as rarer sales, make any link
+    # smaller without ending it.
+    scales = _spreads(before, target) / spreads
+    return min(_drop(was, now * scale) for scale in (1, *scales))
 
 
 def find(fold: _folds.Fold, names: list[str], classes: bool) -> list[str]:

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Tests how table predictions question answers and inputs."""
 
+import types
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -12,6 +14,7 @@ from falak_ml import __main__
 from falak_ml import tables
 from falak_ml.tables import _answers
 from falak_ml.tables import _columns
+from falak_ml.tables import _fading
 from falak_ml.tables import _late
 from falak_ml.tables import _spellings
 
@@ -129,6 +132,30 @@ def test_an_input_that_stopped_helping_is_left_out():
     unordered = tables.TablePredictor("defaulted")
     unordered.fit(data.drop(columns="day"), _MODELS, n_jobs=1)
     assert "ignored" not in unordered.columns()["role"].tolist()
+
+
+@pytest.mark.parametrize("change", ["rarer", "same answer", "narrower"])
+def test_an_input_that_still_helps_is_kept(change):
+    """Rarer answers and inputs that differ less don't end a link."""
+    rng = np.random.default_rng(5)
+    late = np.arange(1500) >= 1200
+    income = rng.normal(size=1500)
+    if change == "narrower":
+        income[late] *= 0.4
+    shift = {"rarer": 3.5, "same answer": 50, "narrower": 0}[change]
+    chance = 1 / (1 + np.exp(np.where(late, shift, 0) - 1.5 * income))
+    answers = (rng.random(1500) < chance).astype(int)
+    fold = types.SimpleNamespace(
+        inputs=pd.DataFrame({"income": income[~late]}),
+        held=pd.DataFrame({"income": income[late]}),
+        targets=answers[~late],
+        checks=answers[late],
+        encoder=types.SimpleNamespace(made={"income": ["income"]}),
+    )
+    assert not _fading.find(fold, ["income"], True)
+    if change == "narrower":
+        fold.checks = rng.permutation(fold.checks)
+        assert _fading.find(fold, ["income"], True) == ["income"]
 
 
 def test_harder_latest_rows_are_pointed_out():

@@ -454,29 +454,35 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 
 | Name | Purpose |
 | --- | --- |
+| [`markets.levels.LevelChance`](../../src/falak_ml/markets/levels.py#L27) | Chance that a price ends above each level, judged on its past. |
+| [`markets.levels.LevelChance.report`](../../src/falak_ml/markets/levels.py#L55) | Explains the chances in plain sentences. |
+| [`markets.levels.level_chance`](../../src/falak_ml/markets/levels.py#L254) | Estimates the chance that a price ends at or above each level. |
 | [`markets.option_chain.OptionChain`](../../src/falak_ml/markets/option_chain.py#L23) | What option prices imply. |
 | [`markets.option_chain.OptionChain.report`](../../src/falak_ml/markets/option_chain.py#L45) | Explains the prices in plain sentences. |
 | [`markets.option_chain.read_options`](../../src/falak_ml/markets/option_chain.py#L260) | Finds the volatility, Greeks and expected moves in option prices. |
 | [`markets.order_book.OrderBook`](../../src/falak_ml/markets/order_book.py#L19) | What the best quotes say about the price. |
 | [`markets.order_book.OrderBook.report`](../../src/falak_ml/markets/order_book.py#L39) | Explains the result in plain sentences. |
 | [`markets.order_book.read_order_book`](../../src/falak_ml/markets/order_book.py#L123) | Tests if the sizes in an order book tell the next move of the price. |
-| [`markets.risk.PriceRisk`](../../src/falak_ml/markets/risk.py#L28) | How far a price may move, and how well that was judged before. |
-| [`markets.risk.PriceRisk.report`](../../src/falak_ml/markets/risk.py#L49) | Explains the risk in plain sentences. |
-| [`markets.risk.price_risk`](../../src/falak_ml/markets/risk.py#L209) | Estimates losses that a price passes rarely, and tests that on its past. |
+| [`markets.risk.PriceRisk`](../../src/falak_ml/markets/risk.py#L29) | How far a price may move, and how well that was judged before. |
+| [`markets.risk.PriceRisk.report`](../../src/falak_ml/markets/risk.py#L53) | Explains the risk in plain sentences. |
+| [`markets.risk.price_risk`](../../src/falak_ml/markets/risk.py#L193) | Estimates losses that a price passes rarely, and tests that on its past. |
+| [`markets.together.PricesTogether`](../../src/falak_ml/markets/together.py#L25) | How several prices move together. |
+| [`markets.together.PricesTogether.report`](../../src/falak_ml/markets/together.py#L50) | Explains the result in plain sentences. |
+| [`markets.together.prices_together`](../../src/falak_ml/markets/together.py#L191) | Compares how several prices move, and tests each pair. |
 
 ## Use by an assistant
 
 | Name | Purpose |
 | --- | --- |
-| [`assistant.access.suffix`](../../src/falak_ml/assistant/access.py#L47) | Returns the ending that tells the format of a file, without .gz. |
-| [`assistant.access.closed`](../../src/falak_ml/assistant/access.py#L55) | Explains that the system does not let Falak open a file. |
-| [`assistant.access.is_result`](../../src/falak_ml/assistant/access.py#L80) | Tells a folder that a run wrote from others that hold a report. |
-| [`assistant.access.Access`](../../src/falak_ml/assistant/access.py#L126) | Folders that a connected program may use. Everything else is refused. |
-| [`assistant.access.Access.path`](../../src/falak_ml/assistant/access.py#L242) | Returns the real location of a path inside the allowed folders. |
-| [`assistant.access.Access.table`](../../src/falak_ml/assistant/access.py#L263) | Returns the file with a table, or its web address. |
-| [`assistant.access.Access.settings`](../../src/falak_ml/assistant/access.py#L292) | Returns a settings file, named itself or by its result folder. |
-| [`assistant.access.Access.results`](../../src/falak_ml/assistant/access.py#L308) | Finds the files of an earlier run by their names. |
-| [`assistant.access.Access.forecast`](../../src/falak_ml/assistant/access.py#L332) | Returns the table with a forecast and, if there are any, settings. |
-| [`assistant.access.Access.new_folder`](../../src/falak_ml/assistant/access.py#L368) | Names the folder for the results of a run. |
+| [`assistant.access.suffix`](../../src/falak_ml/assistant/access.py#L49) | Returns the ending that tells the format of a file, without .gz. |
+| [`assistant.access.closed`](../../src/falak_ml/assistant/access.py#L57) | Explains that the system does not let Falak open a file. |
+| [`assistant.access.is_result`](../../src/falak_ml/assistant/access.py#L82) | Tells a folder that a run wrote from others that hold a report. |
+| [`assistant.access.Access`](../../src/falak_ml/assistant/access.py#L128) | Folders that a connected program may use. Everything else is refused. |
+| [`assistant.access.Access.path`](../../src/falak_ml/assistant/access.py#L244) | Returns the real location of a path inside the allowed folders. |
+| [`assistant.access.Access.table`](../../src/falak_ml/assistant/access.py#L265) | Returns the file with a table, or its web address. |
+| [`assistant.access.Access.settings`](../../src/falak_ml/assistant/access.py#L294) | Returns a settings file, named itself or by its result folder. |
+| [`assistant.access.Access.results`](../../src/falak_ml/assistant/access.py#L310) | Finds the files of an earlier run by their names. |
+| [`assistant.access.Access.forecast`](../../src/falak_ml/assistant/access.py#L334) | Returns the table with a forecast and, if there are any, settings. |
+| [`assistant.access.Access.new_folder`](../../src/falak_ml/assistant/access.py#L370) | Names the folder for the results of a run. |
 | [`assistant.server.create_server`](../../src/falak_ml/assistant/server.py#L91) | Builds the server with all its tools. |
 | [`assistant.server.serve`](../../src/falak_ml/assistant/server.py#L158) | Runs the server until the connected program closes it. |
