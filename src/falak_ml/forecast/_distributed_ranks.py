@@ -2,8 +2,10 @@
 """Gives LightGBM the same row and worker order each time a model is fitted."""
 
 from collections import abc
+import gc
 import importlib
 import time
+import traceback
 import types
 from typing import Any
 import uuid
@@ -86,6 +88,16 @@ def _homes(client: Any, parts: list) -> list[str]:
     ]
 
 
+def _forget(error: Exception) -> None:
+    """Deletes the model of a failed step now, in the thread that made it.
+
+    The error keeps the model alive. When Python deletes it later, LightGBM
+    closes the connections of the thread, which then belong to the next fit.
+    """
+    traceback.clear_frames(error.__traceback__)
+    gc.collect()
+
+
 def _connected(
     fit: str, wait: float, function: abc.Callable, *args: Any, **kwargs: Any
 ) -> Any:
@@ -100,6 +112,9 @@ def _connected(
     try:
         time.sleep(wait)
         return function(*args, **kwargs)
+    except Exception as error:
+        _forget(error)
+        raise
     finally:
         _running.remove(fit)
 

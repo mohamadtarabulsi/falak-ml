@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import types
+import weakref
 
 import numpy as np
 import pandas as pd
@@ -252,6 +253,22 @@ def test_a_worker_without_replacement(workers, monkeypatch, tmp_path):
             assert _fit(client).n_trees == 5
         assert marker.exists()
         assert len(client.nthreads()) == workers - 1
+
+
+def test_a_failed_step_leaves_no_model_behind():
+    """Deleting it later would close the connections of the next fit."""
+    pytest.importorskip("lightgbm")
+    models = []
+
+    def fail():
+        model = threading.Event()  # Any object that can hold itself.
+        model.itself = model
+        models.append(weakref.ref(model))
+        raise ValueError("The other worker is gone")
+
+    with pytest.raises(ValueError, match="is gone") as caught:
+        ranks._connected("fit", 0.0, fail)
+    assert caught.tb and models[0]() is None
 
 
 def _model(fit, addresses):

@@ -13,6 +13,9 @@
   and `doubts()`.
 - A table with codes such as `023e7987739980d2` no longer ends the program.
   pandas reads them as a number with a huge exponent and crashes.
+- Training on several computers no longer fails now and then after one of them
+  stopped. The model that was cut off could close the connections of the next
+  try.
 
 ## 0.8.1
 
