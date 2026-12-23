@@ -112,9 +112,10 @@ def test_the_pressure_is_worked_out_by_hand():
 def test_vendors_write_the_columns_in_their_own_way(names):
     """All of them give the same book."""
     data = _book(0.0, count=20)
+    data["ts"] = data["ts"].astype("datetime64[ns]")
     given = data.rename(columns=dict(zip(data.columns[1:], names)))
     # Seconds since 1970 in billionths, as some vendors write them.
-    given["ts"] = given["ts"].astype("datetime64[ns]").astype("int64")
+    given["ts"] = given["ts"].astype("int64")
     given["bid_ct_00"] = 3
     pd.testing.assert_frame_equal(
         _book_columns.read(given), _book_columns.read(data)

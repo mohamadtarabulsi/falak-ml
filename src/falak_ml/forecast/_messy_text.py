@@ -142,7 +142,7 @@ def _plain(values: pd.Series) -> pd.Series:
     """Writes numbers without the signs that people put beside them."""
     text = values.astype(str)
     # Most columns hold bare numbers, and stripping signs takes long.
-    if _BARE.fullmatch("".join(text)):
+    if _BARE.fullmatch("".join(text.fillna("nan"))):
         return text
     text = text.str.strip().str.replace(_text_style.UNDERSCORE, "", regex=True)
     return bare(text)
