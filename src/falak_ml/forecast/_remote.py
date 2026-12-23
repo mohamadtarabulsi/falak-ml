@@ -14,6 +14,7 @@ import shutil
 import string
 import tempfile
 from typing import Any, ParamSpec, TypeVar
+from urllib import error as url_error
 from urllib import parse
 from urllib import request
 
@@ -67,6 +68,9 @@ def _download(url: str, local: pathlib.Path) -> None:
             if source.length:
                 raise OSError(f"the last {source.length:,} bytes are missing")
     except (OSError, client.HTTPException) as error:
+        if isinstance(error, url_error.HTTPError):
+            # The refusal holds an open file with the page of the server.
+            error.close()
         raise OSError(
             f"Could not download {url}: {error}. Open the address in a "
             "browser, or save the file and pass its path"

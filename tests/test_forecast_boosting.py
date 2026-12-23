@@ -251,7 +251,10 @@ def test_without_validation_all_rows_train_the_given_rounds(engine, tmp_path):
         alone = library.train(params, library.Dataset(table, target), 15)
     elif engine == "xgboost":
         alone = library.XGBRegressor(
-            n_estimators=15, learning_rate=0.05, tree_method="hist"
+            n_estimators=15,
+            learning_rate=0.05,
+            tree_method="hist",
+            enable_categorical=True,
         ).fit(table, target)
     else:
         alone = library.CatBoostRegressor(

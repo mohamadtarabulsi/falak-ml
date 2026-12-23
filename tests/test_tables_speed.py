@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Checks that quicker predictions of tables are the same predictions."""
 
+# pylint: disable=protected-access
+
 from concurrent import futures
 import math
 import threading
@@ -29,6 +31,11 @@ from falak_ml.tables import table_models
 from tests import training_data
 
 _KINDS = _answers.Answers("regression", "rmse")
+
+
+_NEEDS_TREES = pytest.mark.skipif(
+    not _boosters.installed(), reason="needs LightGBM or CatBoost"
+)
 
 
 def _numbers(count: int) -> tuple[pd.DataFrame, np.ndarray]:
@@ -157,6 +164,7 @@ def test_forests_add_up_the_same_trees(monkeypatch, classes):
     )
 
 
+@_NEEDS_TREES
 def test_few_rows_and_other_models_stay_in_one_piece(monkeypatch):
     inputs, answers = _numbers(1000)
     trees = _boosters.Booster(_boosters.installed()[0], False, trees=5)
@@ -192,6 +200,7 @@ def _boosted(trees: int) -> _boosters.Booster:
     return _boosters.Booster(_boosters.installed()[0], False, trees=trees)
 
 
+@_NEEDS_TREES
 def test_only_models_with_many_trees_and_time_learn_from_every_row():
     table, folds = training_data.table(300)
     parts = [_serving.Part(fold.encoder, {}) for fold in folds]
