@@ -17,6 +17,7 @@ from falak_ml.tables import _media_tables
 from falak_ml.tables import _quick
 from falak_ml.tables import _repeats
 from falak_ml.tables import _reports
+from falak_ml.tables import _sums
 from falak_ml.tables import _training
 
 # Errors of quick models without an input and with it, by its name.
@@ -255,4 +256,7 @@ def review(
     if look:
         asked = _strangers(table, some, len(folds), score)
     doubts = _late_inputs(table, some, left, target, score, told, asked)
+    if not table.answers.classes:
+        numbers = table.target.astype(float)
+        doubts += _sums.find(table.frame, table.columns, numbers, target)
     return table, folds, _few(table) + doubts

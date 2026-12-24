@@ -53,6 +53,11 @@ def _fees(data: pd.DataFrame) -> np.ndarray:
         (["Red", "red ", "Red", "blue"], ["Red", "blue"], "red as Red"),
         # Without a yes beside it, n is a grade or a code.
         (["n", "no", "maybe"], ["n", "no", "maybe"], ""),
+        (
+            ["yes", "y", "maybe", "no", "yes"],
+            ["yes", "maybe", "no"],
+            "y as yes",
+        ),
         # Genes are written in this way.
         (["A", "a", "A"], ["A", "a"], ""),
         ([1, 0, 1], [1, 0], ""),

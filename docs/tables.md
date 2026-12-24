@@ -112,9 +112,15 @@ Check this before you use it:
 It asks about an input that is only filled in for one answer, one that sounds
 like the end of the matter and says a lot about the answer, one that does nearly
 all of the work, and a text that removes more than nine tenths of the error,
-such as a note that says "Asked to end the contract". Leave them out with `--ignore collection_fee`, or with
-`roles={"collection_fee": "ignored"}` in Python. `falak-ml loans.csv` asks you
-before it trains.
+such as a note that says "Asked to end the contract". Leave them out with
+`--ignore collection_fee`, or with `roles={"collection_fee": "ignored"}` in
+Python. `falak-ml loans.csv` asks you before it trains.
+
+A total that is the sum of other columns needs no model, and neither does an
+amount that is a price times a number of pieces. The report then says, for
+example, "cost is materials + labor + shipping in nearly every row". Work such a
+column out, or leave out the parts that you don't know yet. This needs version
+0.11 or later.
 
 ## Equal rows and rows about the same customer
 

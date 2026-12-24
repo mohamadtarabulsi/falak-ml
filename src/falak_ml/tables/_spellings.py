@@ -9,6 +9,7 @@ from falak_ml.forecast import _plain_words
 
 YES = frozenset("1 1.0 yes y true t".split())
 NO = frozenset("0 0.0 no n false f".split())
+_SHORT = {"y": "yes", "n": "no"}
 
 
 def _plain(text: str) -> str:
@@ -23,6 +24,9 @@ def _meanings(texts: abc.Iterable[str]) -> dict[str, str]:
     # An n beside other words can be a grade or a code.
     if said <= YES | NO and said & YES and said & NO:
         return {text: str(word in YES) for text, word in plain.items()}
+    # It is a no if both words are written out in other rows.
+    if {"yes", "no"} <= said:
+        return {text: _SHORT.get(word, word) for text, word in plain.items()}
     return plain
 
 

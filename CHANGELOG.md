@@ -14,6 +14,10 @@
 - Table predictions take a number such as -999 or 999999 in the column to
   predict for a missing answer, if several rows hold it and it is far from all
   others. The report names it.
+- The report of a table says if the answer is a sum or a product of other
+  columns, such as total = parts + labor. Before, it only praised the model.
+- An answer that is y or n in some rows and yes or no in others counts as yes or
+  no, even if a third answer such as maybe is there too.
 - `TablePredictor.predict` and `falak-ml table --new` warn if most new cells of
   a column hold a word that no training row had, or text where the training rows
   have numbers. Before, they answered as if nothing was wrong.
