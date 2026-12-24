@@ -182,8 +182,20 @@ def test_failed_models_are_left_out_and_explained():
 def test_time_limit_skips_later_models():
     model = tables.TablePredictor("price")
     chosen = {"first": _Numeric(), "second": _Numeric()}
-    with pytest.raises(ValueError, match="skipped after the time limit"):
-        model.fit(_homes(60), chosen, time_limit=0, n_jobs=1)
+    model.fit(_homes(60), chosen, time_limit=0, n_jobs=1)
+    assert "second" not in set(model.leaderboard()["model"])
+    assert "- second: skipped after the time limit" in model.report()
+
+
+def test_one_model_is_trained_even_if_the_time_is_over():
+    """Reading long texts can take all of it, and a guess alone is no use."""
+    model = tables.TablePredictor("price").fit(
+        _homes(300), preset="fast", time_limit=0, n_jobs=1
+    )
+    board = model.leaderboard()
+    assert set(board["model"]) == {"linear", "average"}
+    error = board.set_index("model").iloc[:, 0]
+    assert error["linear"] < 0.5 * error["average"]
 
 
 def test_unrelated_inputs_are_reported_as_useless():

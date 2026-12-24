@@ -7,6 +7,9 @@
 - Tables with whole numbers of 20 digits or more, such as account numbers or
   amounts of a cryptocurrency, can be read. They ended `falak-ml yourfile.csv`
   and `TablePredictor` with "Integer out of range".
+- If reading long texts takes all of the time, `falak-ml yourfile.csv` and
+  `TablePredictor` still train one linear model and one of boosted trees. Before,
+  a short `--minutes` or `time_limit` could end without any model.
 - `forecast.predict`, `run` and `backtest` name `forecast.Predictor` when they
   refuse series that start on different dates.
 - [Published data](docs/published-data.md) no longer points to ALFRED, whose

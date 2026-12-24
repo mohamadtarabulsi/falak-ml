@@ -28,6 +28,8 @@ from falak_ml.tables import _table_leaks
 Part = _serving.Part
 # Rows that show how long a model takes.
 _REHEARSAL = 2000
+# Seconds that the first model of each kind gets, however late it is.
+_LEAST = 10.0
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -201,18 +203,33 @@ def _collect(folds, predictions, parts, seconds, failures) -> Results:
     )
 
 
-def _shortened(
+def _allowed(
     limit: float,
     model: base.BaseEstimator,
     savings: _last_fits.Savings | None,
+    trained: abc.Mapping[str, base.BaseEstimator],
 ) -> float:
-    """Leaves time for a last fit to the models that can stop early.
+    """Returns how long a model may take for all folds.
 
-    Others can't end sooner, so less time would leave them out.
+    Models that can stop early leave time for a last fit. Others can't end
+    sooner, so less time would leave them out. Reading long texts can take all
+    of the time, so the first model of each kind gets a little anyway.
+
+    Args:
+        limit: Share of the time that is left, in seconds.
+        model: Model to train next.
+        savings: Time set aside for last fits, if there are any.
+        trained: Models that are done, by name.
     """
-    if savings and isinstance(model, _boosters.Booster):
-        return savings.limit(limit)
-    return limit
+    stops = isinstance(model, _boosters.Booster)
+    if savings and stops:
+        limit = savings.limit(limit)
+    kinds = {
+        isinstance(other, _boosters.Booster)
+        for name, other in trained.items()
+        if name != "average"
+    }
+    return limit if stops in kinds else max(limit, _LEAST)
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -325,7 +342,8 @@ class Table:
             began = time.perf_counter()
             # The guess that everything is compared with comes first.
             limit = budget.share(waiting) if predictions else math.inf
-            limit = _shortened(limit, model, savings)
+            trained = {done: lineup[done] for done in predictions}
+            limit = _allowed(limit, model, savings, trained)
             if limit <= 0:
                 failures[name] = "skipped after the time limit"
                 continue
