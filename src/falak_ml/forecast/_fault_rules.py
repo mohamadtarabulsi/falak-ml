@@ -210,6 +210,12 @@ def powers(
     return shifts.fillna(0).to_numpy(), slips, jumps == 1
 
 
+def nines(values: np.ndarray) -> np.ndarray:
+    """Marks numbers such as -99, 999 and 9999.9 that often stand for none."""
+    codes = [10**n - 1 for n in range(3, 10)] + [999.9, 9999.9]
+    return np.isin(np.abs(values), codes) | (values == -99)
+
+
 def missing_codes(
     values: np.ndarray, groups: Groups, slips: np.ndarray
 ) -> np.ndarray:
@@ -217,10 +223,8 @@ def missing_codes(
 
     Slips do not count as part of the range that a code has to leave.
     """
-    size = np.abs(values)
-    nines = np.isin(size, [10**n - 1 for n in range(3, 10)] + [999.9, 9999.9])
-    nines |= values == -99
-    odd = nines | (slips != 0) | ~np.isfinite(values)
+    coded = nines(values)
+    odd = coded | (slips != 0) | ~np.isfinite(values)
     plain = np.where(odd, np.nan, values)
     top, low = groups.highest(plain), -groups.highest(-plain)
     early = groups.place < _WIDTH
@@ -232,7 +236,7 @@ def missing_codes(
         reach = np.maximum(top - low, np.maximum(np.abs(top), np.abs(low)))
         high = values > top + 2 * reach
         outside = high | (values < 0) & ((low >= 0) | (values < low - reach))
-    return np.isinf(values) | (nines & outside)
+    return np.isinf(values) | (coded & outside)
 
 
 def lone(values: np.ndarray, groups: Groups) -> np.ndarray:

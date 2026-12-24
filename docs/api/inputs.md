@@ -59,8 +59,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`prepare_gaps`](../../src/falak_ml/forecast/gaps.py#L219) | Fills targets from earlier observations of the same series and phase. |
 | [`prepare_history`](../../src/falak_ml/forecast/history.py#L93) | Prepares regular histories without imputing or moving releases earlier. |
 | [`PreparedHistory`](../../src/falak_ml/forecast/history.py#L21) | A checked panel and an account of series selection before fitting. |
-| [`read_data`](../../src/falak_ml/forecast/data.py#L45) | Loads a table and maps source column names to forecast fields. |
-| [`read_query`](../../src/falak_ml/forecast/data.py#L86) | Fetches a result set from an open database connection. |
+| [`read_data`](../../src/falak_ml/forecast/data.py#L53) | Loads a table and maps source column names to forecast fields. |
+| [`read_query`](../../src/falak_ml/forecast/data.py#L94) | Fetches a result set from an open database connection. |
 | [`reconcile`](../../src/falak_ml/forecast/hierarchy.py#L178) | Makes predictions at every level agree with component sums. |
 | [`reconcile_bounded`](../../src/falak_ml/forecast/bounded.py#L151) | Adjusts forecasts jointly to satisfy additive identities and limits. |
 | [`reconcile_bounded_samples`](../../src/falak_ml/forecast/bounded.py#L220) | Reconciles each joint draw with the limits in reconcile_bounded. |
@@ -74,8 +74,8 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StepIndex`](../../src/falak_ml/forecast/step_index.py#L50) | Maps integer steps to a synthetic clock, including publication times. |
 | [`time_features`](../../src/falak_ml/forecast/time_features.py#L254) | Build calendar features for all history and future rows. |
 | [`TimeFeatures`](../../src/falak_ml/forecast/time_features.py#L23) | Prepared inputs for forecast.run or forecast.backtest. |
-| [`to_arrow`](../../src/falak_ml/forecast/data.py#L122) | Exports a result table to Arrow without the pandas row index. |
-| [`to_polars`](../../src/falak_ml/forecast/data.py#L139) | Converts a forecast table to a Polars DataFrame. |
+| [`to_arrow`](../../src/falak_ml/forecast/data.py#L130) | Exports a result table to Arrow without the pandas row index. |
+| [`to_polars`](../../src/falak_ml/forecast/data.py#L147) | Converts a forecast table to a Polars DataFrame. |
 | [`trading_calendar`](../../src/falak_ml/forecast/_frequencies.py#L294) | Builds a frequency from the days or bars on which a market trades. |
 | [`TradingCalendar`](../../src/falak_ml/forecast/_frequencies.py#L167) | A frequency string that lists every session of a market. |
 | [`transform`](../../src/falak_ml/forecast/transforms.py#L268) | Fits target transformations on the released history at each origin. |

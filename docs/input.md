@@ -60,6 +60,10 @@ Text can be in any encoding that Excel writes, and its suffix can also end in
 `forecast.read_data("sales.xlsx", sheet="2025")`.
 Format Excel ID cells as text to keep leading zeros.
 
+The first row has to hold the column names. If a title stands above them, or a
+sheet holds several tables below each other, `read_data` stops and names each
+table and its row. Put each one into a sheet or file of its own.
+
 ## Read a file from the web
 
 An `http://` or `https://` address works like a file path and needs no extra.

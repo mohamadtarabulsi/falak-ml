@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: SUL-1.0
 """Codes and numbers that are too long for a computer don't end the program."""
 
+import pathlib
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
 
+import falak_ml
 from falak_ml import tables
 from falak_ml._commands import _questions
 from falak_ml.assistant import _menu
@@ -38,6 +42,18 @@ def test_huge_exponent_is_no_number(dtype):
     np.testing.assert_array_equal(
         found.astype(float), [np.nan, np.nan, np.nan, 2500, np.nan]
     )
+
+
+def test_only_one_function_guesses_whether_text_is_a_number():
+    """pandas alone would end the program, and no test may meet the case."""
+    folder = pathlib.Path(falak_ml.__file__).parent
+    calls = re.compile(r"to_numeric\([^=]*errors=.coerce")
+    found = [
+        path.name
+        for path in folder.rglob("*.py")
+        if calls.search(path.read_text(encoding="utf-8"))
+    ]
+    assert found == ["_messy_text.py"]
 
 
 def test_table_with_such_codes_is_learned(tmp_path):

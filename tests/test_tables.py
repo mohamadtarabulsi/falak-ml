@@ -14,6 +14,7 @@ from sklearn import tree
 from falak_ml import checks
 from falak_ml import tables
 from falak_ml.forecast import _input_leaks
+from falak_ml.tables import _answers
 
 
 def _homes(count: int = 240, seed: int = 0) -> pd.DataFrame:
@@ -363,6 +364,45 @@ def test_rows_without_an_answer_are_left_out():
     with pytest.warns(UserWarning, match="without an answer"):
         found = predictor.importance(gaps)
     pd.testing.assert_frame_equal(found, expected.importance(known))
+
+
+def test_codes_for_a_missing_answer_are_not_learned():
+    """People type -999 or 999999 where nobody knew the price."""
+    homes = _homes()
+    models = {"line": _Numeric()}
+    expected = tables.TablePredictor("price").fit(homes[4:], models)
+    coded = homes.astype({"price": float})
+    coded.loc[:1, "price"], coded.loc[2:3, "price"] = -999, 999999
+    predictor = tables.TablePredictor("price")
+    with pytest.warns(UserWarning, match="Left out 4 rows without an answer"):
+        predictor.fit(coded, models)
+    np.testing.assert_allclose(
+        predictor.predict(homes), expected.predict(homes)
+    )
+    said = "Took -999 and 999999 in price for a missing answer (4 rows)."
+    assert said in predictor.report()
+
+
+@pytest.mark.parametrize(
+    ("values", "found"),
+    [
+        ([1, 2, 2, 999, 999], 2),
+        (["yes", "no", "-999", "-999"], 2),
+        (["A10", "B2", "999", "999"], 0),
+        (["12", "14", "-999", "-999"], 2),
+        # One such number can be a slip or a real value.
+        ([1, 2, 2, 3, 999], 0),
+        # Prices that end in 99 are common.
+        ([250, 799, 999, 999, 120], 0),
+        # Balances can be far below zero.
+        ([-4000, 2500, -999, -999, 80], 0),
+        ([999, 999, 999], 0),
+    ],
+)
+def test_only_far_and_repeated_codes_stand_for_no_answer(values, found):
+    column = pd.Series(values, name="value")
+    assert _answers.coded(column).sum() == found
+    assert len(_answers.given(column)) == len(values) - found
 
 
 @pytest.mark.parametrize("blank", [None, " "])

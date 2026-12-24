@@ -199,6 +199,9 @@ def _train(search: _Search, name: str, minutes: float) -> None:
     log.save(place, [picked, *log.late(found, options.ignore, False)])
     lines = _described(model, place, once, count, len(search.order))
     lines += [f"  Left out {other}: it {found[other]}." for other in found]
+    answers = importlib.import_module("falak_ml.tables._answers")
+    if codes := answers.explained(search.frame[name]):
+        lines.append(f"  {codes}")
     if len(some) < len(search.frame):
         count, whole = f"{len(some):,}", f"{len(search.frame):,}"
         lines.append(f"  Learned from {count} of {whole} rows to save time.")

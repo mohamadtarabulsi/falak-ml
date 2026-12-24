@@ -215,7 +215,9 @@ For numbers, `predict_range(new, level=0.8)` adds a lower and an upper bound. It
 width comes from errors on unseen rows and is the same for every row.
 
 Rows without an answer, with an empty cell in the column to predict, are left
-out of the training, and a warning says how many.
+out of the training, and a warning says how many. A number such as -999 or
+999999 counts as an empty cell too, if several rows hold it and it is far from
+all other answers. The report names it.
 
 The command `falak-ml table train.csv --target price --new new.csv` trains
 on a file and writes the report, every score and the predictions to a new

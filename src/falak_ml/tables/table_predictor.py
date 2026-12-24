@@ -146,7 +146,7 @@ class TablePredictor(_saved.Saved):
 
         Returns:
             The rows, their positions in the table and a sentence about
-            answers that were written in several ways.
+            answers that were written in several ways or as a code.
         """
         frame = sources.read_data(data).reset_index(drop=True)
         frame = _columns.convert(frame, [self._target], known)
@@ -155,6 +155,7 @@ class TablePredictor(_saved.Saved):
         if missing:
             raise ValueError(f"Missing columns: {missing}")
         rows = _answers.given(frame[self._target])
+        codes = _answers.explained(frame[self._target])
         if len(rows) < len(frame):
             warnings.warn(
                 f"Left out {len(frame) - len(rows):,} rows without an answer "
@@ -164,6 +165,7 @@ class TablePredictor(_saved.Saved):
             )
             frame = frame.iloc[rows].reset_index(drop=True)
         merged, note = _spellings.merge(frame[self._target], labels)
+        note = " ".join(part for part in (note, codes) if part)
         return frame.assign(**{self._target: merged}), rows, note
 
     def fit(

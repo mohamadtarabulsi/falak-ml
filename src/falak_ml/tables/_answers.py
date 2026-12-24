@@ -8,10 +8,14 @@ import numpy as np
 import pandas as pd
 from sklearn import metrics
 
+from falak_ml.forecast import _fault_rules
+from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _processors
 
 TASKS = ("binary", "multiclass", "regression")
 _MOST_CLASSES = 10
+# How many times larger than all other answers a code such as 999 has to be.
+_FAR = 5
 
 
 class Metric(typing.NamedTuple):
@@ -68,9 +72,40 @@ METRICS = {
 }
 
 
+def coded(values: pd.Series) -> pd.Series:
+    """Marks numbers such as -999 that several rows hold instead of an answer.
+
+    They only count if they are far from all other answers. A price of 999
+    among prices up to 800 is a price.
+    """
+    numbers = _messy_text.plain_numbers(values).astype(float)
+    nines = _fault_rules.nines(numbers.to_numpy())
+    rest = numbers[~nines].dropna()
+    if rest.empty:  # Beside words, only a negative number is out of place.
+        far = numbers < 0
+    else:
+        top, low = rest.max(), rest.min()
+        reach = max(top - low, abs(top), abs(low))
+        far = (numbers < 0) & ((low >= 0) | (numbers < low - reach))
+        far |= numbers > _FAR * max(top, 0)
+    return nines & far & numbers.duplicated(keep=False)
+
+
+def explained(values: pd.Series) -> str:
+    """Says which numbers count as no answer."""
+    found = values[coded(values)]
+    if found.empty:
+        return ""
+    codes = " and ".join(f"{float(code):.15g}" for code in found.unique())
+    return (
+        f"Took {codes} in {values.name} for a missing answer ({len(found):,} "
+        "rows)."
+    )
+
+
 def given(values: pd.Series) -> np.ndarray:
     """Finds the rows that hold an answer."""
-    blank = values.isna()
+    blank = values.isna() | coded(values)
     if not pd.api.types.is_numeric_dtype(values):
         blank |= values.astype(str).str.strip().eq("")
     if blank.all():
@@ -129,7 +164,8 @@ class Answers:
             for regression.
         shares: Share of each class in the training rows.
         own: The user's loss, whose name is then the metric.
-        note: Which spellings of an answer were merged.
+        note: Which spellings of an answer were merged, and which numbers
+            count as no answer.
     """
 
     task: str
@@ -161,7 +197,7 @@ class Answers:
             numbers = pd.to_numeric(values).to_numpy(dtype=float)
             if not np.isfinite(numbers).all():
                 raise ValueError("Expected finite answers")
-            return cls(task, metric, own=own)
+            return cls(task, metric, own=own, note=note)
         counts = values.value_counts(normalize=True).sort_index()
         labels = tuple(counts.index.tolist())
         if task == "binary" and len(labels) != 2:

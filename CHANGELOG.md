@@ -8,6 +8,12 @@
 - Both commands count how many of the rare answers a model names, such as fraud
   in 1 of 200 rows, and no longer round 99.5% of the rows up to 100%. With
   fewer than ten such rows, the report says that they are too few.
+- A file with several tables below each other, or with a title above the column
+  names, is named as such. Before, its second table became rows of the first
+  one. This holds for every command and for `forecast.read_data`.
+- Table predictions take a number such as -999 or 999999 in the column to
+  predict for a missing answer, if several rows hold it and it is far from all
+  others. The report names it.
 
 ## 0.10.0
 
