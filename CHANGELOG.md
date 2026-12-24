@@ -14,6 +14,12 @@
 - Table predictions take a number such as -999 or 999999 in the column to
   predict for a missing answer, if several rows hold it and it is far from all
   others. The report names it.
+- `TablePredictor.predict` and `falak-ml table --new` warn if most new cells of
+  a column hold a word that no training row had, or text where the training rows
+  have numbers. Before, they answered as if nothing was wrong.
+- If an effect needs to know which of two words means that a row was treated, the
+  message names both. Before, it could suggest the wrong one, such as
+  `treated='no email'`.
 - The report of `falak-ml time-to-event` names columns that may only have been
   filled in afterwards, as `falak-ml table` does. Before, it said nothing about
   a column that agreed with the answer in 97% of the rows.

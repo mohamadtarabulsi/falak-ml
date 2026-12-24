@@ -396,7 +396,8 @@ class TablePredictor(_saved.Saved):
         missing = [name for name in used if name not in frame]
         if missing:
             raise ValueError(f"Missing columns: {missing}")
-        _new_rows.warn(state.columns, rows)
+        encoders = [part.encoder for part in state.parts]
+        _new_rows.warn(state.columns, rows, encoders)
         return _serving.average(
             state.parts, self._seen(frame, data), state.answers, weights
         )

@@ -188,6 +188,20 @@ def test_unclear_dates_follow_the_training_rows():
             "Input has percent signs in one table only. 0.15 in the other "
             "counts as 15%",
         ),
+        (
+            ["north", "south", "west"] * 20,
+            "nroth",
+            "Input holds 'nroth' in the new row, which no training row had. "
+            "Correct the spelling if it is wrong",
+        ),
+        (
+            np.arange(60) * 37 % 1250,
+            "ten",
+            "Input holds 'ten' in the new row, which can't be read as a "
+            "number, so it counts as blank",
+        ),
+        (["north", "south", "west"] * 20, "North", None),
+        (["north", "south", "west"] * 20, None, None),
         (pd.date_range("2025-01-01", periods=60), "10/10/2025", None),
         (pd.date_range("2025-01-01", periods=60), "10.12.2025", None),
         (np.arange(60) * 37 % 1250, "1019", None),
@@ -202,6 +216,31 @@ def test_a_warning_names_new_text_that_leaves_a_doubt(known, new, said):
     found = [str(entry.message) for entry in caught]
     assert found == ([f"Check the new rows. {said}"] if said else [])
     assert all(entry.filename == __file__ for entry in caught)
+
+
+@pytest.mark.parametrize(
+    ("places", "said"),
+    [
+        (["east", "east", "north"], "'east' in 2 of 3 new rows, which no"),
+        (["east", "north", "south", None], None),
+    ],
+)
+def test_a_few_new_words_are_no_mistake(places, said):
+    model = _learned(["north", "south", "west"] * 20, np.arange(60) * 1.5)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model.predict(pd.DataFrame({"Input": places}))
+    found = [str(entry.message) for entry in caught]
+    assert len(found) == bool(said) and all(said in text for text in found)
+
+
+def test_a_new_word_among_very_many_is_no_mistake():
+    """Models only keep the most common ones, so any other may be known."""
+    known = [f"street {number % 400}" for number in range(1200)]
+    model = _learned(known, np.arange(1200) % 7 * 1.5)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        model.predict(pd.DataFrame({"Input": ["street 399", "road"]}))
 
 
 _WAYS = [

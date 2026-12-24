@@ -5,6 +5,7 @@ from collections import abc
 import dataclasses
 import textwrap
 import time
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -14,6 +15,7 @@ from falak_ml.checks import _outputs
 from falak_ml.checks import _registry
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast._past_words import amount, listed, plural
+from falak_ml.tables import _new_rows
 
 _ALONE = 10
 _ROUGH = 50
@@ -275,7 +277,10 @@ def _survives(
             column = column.astype(object)
         changed[name] = column.where(np.zeros(len(rows), dtype=bool), value)
         try:
-            after = case.ask(changed)
+            with warnings.catch_warnings():
+                # Falak ML names the odd value, which is odd on purpose here.
+                warnings.filterwarnings("ignore", _new_rows.CHECK)
+                after = case.ask(changed)
         except Exception as error:  # pylint: disable=broad-exception-caught
             # Every library stops in its own way.
             broken.append(name)

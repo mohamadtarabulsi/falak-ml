@@ -4,12 +4,14 @@
 from collections import abc
 import warnings
 
+import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _callers
 from falak_ml.forecast import _messy_text
 from falak_ml.forecast import _text_style
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _written
 
 # How each warning starts.
@@ -76,20 +78,64 @@ def _point(item: _columns.Column, values: pd.Series, name: str) -> str | None:
     )
 
 
-def warn(columns: abc.Iterable[_columns.Column], rows: pd.DataFrame) -> None:
+def _unused(
+    item: _columns.Column,
+    values: pd.Series,
+    encoders: abc.Collection[_encoding.Encoder],
+) -> str | None:
+    """Says so if most cells of a column mean nothing to the models."""
+    filled = values[~_messy_text.is_blank(values)]
+    if item.role == "category":
+        words = _columns.plain_text(filled)
+        odd = np.ones(len(filled), dtype=bool)
+        for encoder in encoders:
+            odd &= encoder.unknown(item.name, words)
+        why = "which no training row had. Correct the spelling if it is wrong"
+    else:
+        known = filled.astype(str).str.strip().str.lower()
+        filled = filled[~known.isin(_columns.UNKNOWN)]
+        odd = _columns.read(item, filled).isna().to_numpy()
+        why = f"which can't be read as a {item.role}, so it counts as blank"
+    if odd.sum() <= len(filled) / 2:
+        return None
+    rows = f"{odd.sum():,} of {len(values):,} new rows"
+    if len(values) == 1:
+        rows = "the new row"
+    return f"{item.name} holds {str(filled[odd].iloc[0])!r} in {rows}, {why}"
+
+
+def _doubts(
+    item: _columns.Column,
+    values: pd.Series,
+    encoders: abc.Collection[_encoding.Encoder],
+) -> abc.Iterator[str | None]:
+    """Yields what to check about one column."""
+    if item.role in ("number", "date", "category"):
+        yield _unused(item, values, encoders)
+    if item.role in ("number", "date"):
+        yield _point(item, values, item.name)
+        yield date(item, values, item.name)
+        yield percent(item, values, item.name)
+
+
+def warn(
+    columns: abc.Iterable[_columns.Column],
+    rows: pd.DataFrame,
+    encoders: abc.Collection[_encoding.Encoder],
+) -> None:
     """Warns about new rows that leave a doubt.
 
     Args:
         columns: How each input of the training rows was read.
         rows: New rows as they are in the file.
+        encoders: What the models know of the training rows.
     """
     for item in columns:
-        if item.role not in ("number", "date"):
+        if item.role == "ignored":
             continue
-        for find in (_point, date, percent):
-            if found := find(item, rows[item.name], item.name):
-                warnings.warn(
-                    f"{CHECK}. {found}",
-                    UserWarning,
-                    stacklevel=_callers.depth(),
-                )
+        for found in filter(None, _doubts(item, rows[item.name], encoders)):
+            warnings.warn(
+                f"{CHECK}. {found}",
+                UserWarning,
+                stacklevel=_callers.depth(),
+            )

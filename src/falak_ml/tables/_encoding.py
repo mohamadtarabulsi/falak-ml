@@ -300,6 +300,13 @@ class Encoder:
                 found[_spelling(name, index)] = column
         return found
 
+    def unknown(self, name: str, filled: pd.Series) -> np.ndarray:
+        """Finds words that no training row had, unless some were left out."""
+        levels = self._levels.get(name, [])
+        if not 1 < len(levels) <= _MOST_LEVELS:
+            return np.zeros(len(filled), dtype=bool)
+        return self._category(name, filled) == _OTHER
+
     def _category(self, name: str, filled: pd.Series) -> pd.Categorical:
         """Groups rare and new values, keeping missing ones missing.
 
