@@ -56,11 +56,11 @@ def test_every_score_of_classes_can_be_clear(metric):
     actual = values.to_numpy()
     usual = np.tile([0.45, 0.55], (200, 1))
     good = np.where(actual[:, None] == [0, 1], 0.8, 0.2)
-    assert _reports.clear(answers, actual, good, usual)
-    assert not _reports.clear(answers, actual, usual, usual)
+    assert _reports.clear(_reports.gain(answers, actual, good, usual))
+    assert not _reports.clear(_reports.gain(answers, actual, usual, usual))
     # A single row of the other class says little and must not stop the run.
     actual = np.arange(200) // 199
-    assert _reports.clear(answers, actual, good, usual) in (True, False)
+    assert _reports.clear(_reports.gain(answers, actual, good, usual)) in (True, False)
 
 
 def test_large_scores_are_written_in_full():
@@ -106,3 +106,13 @@ def test_numbers_that_may_be_codes_are_pointed_out(values, asked):
     )
     assert (f"Predicts Group as a number. {advice}\n" in report) == asked
     assert ("G110" in report) == asked
+
+
+def test_the_best_of_many_columns_needs_a_larger_gain():
+    """Among a hundred columns of noise, five gain 1.65 standard errors."""
+    gains = np.random.default_rng(0).normal(size=(4000, 20)).max(axis=1)
+    often = np.mean([_reports.clear(gain) for gain in gains])
+    fairly = np.mean([_reports.clear(gain, 20) for gain in gains])
+    assert often > 0.5
+    assert 0.03 < fairly < 0.07
+    assert _reports.clear(np.inf, 1000) and not _reports.clear(-np.inf)

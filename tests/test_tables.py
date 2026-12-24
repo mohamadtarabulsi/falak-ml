@@ -281,6 +281,18 @@ def test_equal_latest_answers_are_judged_with_earlier_ones():
     assert table["calls"] > 0.02 and table["months"] > 0.02
 
 
+def test_files_of_older_versions_say_whether_they_beat_a_guess(tmp_path):
+    """Up to 0.10.0 they hold the verdict, but not how large the gain is."""
+    # pylint: disable=protected-access
+    model = tables.TablePredictor("price")
+    model.fit(_homes(60), {"tree": _tree(3)}, folds=2, n_jobs=1)
+    assert model.beats_guess() and model.beats_guess(tried=3)
+    del vars(model._fit)["gain"]
+    model.save(tmp_path / "old.falak")
+    old = tables.TablePredictor.load(tmp_path / "old.falak", trusted=True)
+    assert old.beats_guess() and old.beats_guess(tried=10**9)
+
+
 def test_saved_predictor_gives_the_same_answers(tmp_path):
     data, path = _homes(60), tmp_path / "prices.joblib"
     model = tables.TablePredictor("price")

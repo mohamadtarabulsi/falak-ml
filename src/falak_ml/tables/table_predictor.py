@@ -56,6 +56,7 @@ class _State:
     unread: pd.DataFrame
     reader: _media_read.Reader | None
     doubts: tuple[str, ...] = ()
+    gain: float | None = None
 
 
 def _used(columns: tuple[_columns.Column, ...]) -> list[str]:
@@ -336,6 +337,7 @@ class TablePredictor(_saved.Saved):
             )
         parts = table.serve(chosen, jobs, spare)
         held = _reports.held(answers, actual, scored[best], results)
+        gain = _reports.gain(answers, actual, scored[best], scored["average"])
         held["row"] = rows[held["row"]]
         return _State(
             answers,
@@ -344,12 +346,13 @@ class TablePredictor(_saved.Saved):
             judges,
             weights,
             board,
-            _reports.clear(answers, actual, scored[best], scored["average"]),
+            _reports.clear(gain),
             held,
             results.failures,
             media.unread,
             media.reader and media.reader.keep(_used(table.columns)),
             doubts,
+            gain,
         )
 
     def _seen(self, frame: pd.DataFrame, data) -> pd.DataFrame:
@@ -604,9 +607,17 @@ class TablePredictor(_saved.Saved):
             state.doubts,
         )
 
-    def beats_guess(self) -> bool:
-        """Says whether the gain over a simple guess is more than chance."""
-        return bool(self._state.clear)
+    def beats_guess(self, tried: int = 1) -> bool:
+        """Says whether the gain over a simple guess is more than chance.
+
+        Args:
+            tried: Number of columns that were tried as the answer before you
+                picked this one. The best of many needs a larger gain.
+        """
+        gain = getattr(self._state, "gain", None)
+        if gain is None:
+            return bool(self._state.clear)
+        return _reports.clear(gain, tried)
 
     def doubts(self) -> list[str]:
         """Lists what to check before the model is used."""
@@ -615,7 +626,7 @@ class TablePredictor(_saved.Saved):
     def _ready(self) -> object:
         state = self._state
         parts = {field.name for field in dataclasses.fields(_State)}
-        # Files of version 0.7 hold no doubts.
-        if vars(state).keys() | {"doubts"} != parts:
+        # Files of version 0.7 hold no doubts, those before 0.11 no gain.
+        if vars(state).keys() | {"doubts", "gain"} != parts:
             raise ValueError("Saved by another version of Falak ML. Fit again.")
         return state

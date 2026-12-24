@@ -84,6 +84,18 @@ minutes mean more rows.
 `falak-ml explore` also takes `--full 5` to train five columns, and
 `--quality fast` for fewer models.
 
+## Luck
+
+The best of many columns looks better than a guess by luck more often than a
+single one. So the gain has to be larger the more columns were tried: 1.6
+standard errors for one column, 2.5 for eight and 3.1 for fifty. Below that, the
+report says "Don't rely on it yet". More rows usually settle it.
+
+We tried this on 32 made-up tables with 200 rows. In 16 of them nothing followed
+from anything: 13 of 48 columns passed the test for a single column, and 3 the
+stricter one. In the others, 30 columns with a real link passed the first test
+and 25 the second.
+
 ## What the folder holds
 
 | File | What it holds |

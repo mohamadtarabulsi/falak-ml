@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from falak_ml.tables import _answers
 
@@ -18,8 +19,8 @@ _NAMES = {
 }
 # Parts of the rows that are left out in turn to see how much a gain varies.
 _PARTS = 20
-# Standard errors that chance exceeds once in twenty times.
-_SURE = 1.65
+# How often chance may pass for a gain.
+_LUCK = 0.05
 # Most different numbers, and the lowest one, that may be codes.
 _FEW = 30
 _LOWEST = 100
@@ -52,27 +53,28 @@ def board(
     return table.drop(columns="loss").reset_index(drop=True)
 
 
-def clear(
+def gain(
     answers: _answers.Answers,
     actual: np.ndarray,
     predicted: np.ndarray,
     usual: np.ndarray,
-) -> bool:
-    """Tells whether a model beats a guess by more than chance does.
+) -> float:
+    """Measures how much better than a guess a model is.
 
-    The gain must be larger than 1.65 times its standard error, which is
-    estimated by leaving out a twentieth of the rows at a time (the
-    jackknife). Of 86 tables of pure noise with 600 rows, the best of all
-    models got that far in one.
+    The standard error comes from leaving out a twentieth of the rows at a time
+    (the jackknife).
 
     Args:
         answers: The task and its score.
         actual: Encoded answers of rows that no model has seen.
         predicted: Predictions of the model for them.
         usual: Predictions that ignore the inputs.
+
+    Returns:
+        The gain in standard errors.
     """
 
-    def gain(rows: np.ndarray) -> float:
+    def saved(rows: np.ndarray) -> float:
         better = answers.loss(actual[rows], predicted[rows])
         return answers.loss(actual[rows], usual[rows]) - better
 
@@ -83,9 +85,26 @@ def clear(
     parts = np.empty(len(actual), dtype=int)
     parts[order] = np.arange(len(actual)) % _PARTS
     count = len(np.unique(parts))
-    gains = [gain(parts != part) for part in range(count)]
-    error = math.sqrt((count - 1) * np.var(gains))
-    return bool(gain(parts >= 0) > _SURE * error)
+    error = math.sqrt(
+        (count - 1) * np.var([saved(parts != part) for part in range(count)])
+    )
+    found = saved(parts >= 0)
+    return found / error if error else math.copysign(math.inf, found or -1)
+
+
+def clear(errors: float, tried: int = 1) -> bool:
+    """Tells whether a gain is larger than chance makes it.
+
+    Chance passes in one of twenty cases. Of 86 tables of pure noise with 600
+    rows, the best of all models did in one. The best of many columns is lucky
+    more often, so each has to pass a test that is stricter by their number
+    (the Bonferroni correction).
+
+    Args:
+        errors: The gain in standard errors.
+        tried: Columns among which this one was picked.
+    """
+    return bool(errors > stats.norm.isf(_LUCK / tried))
 
 
 def _written(score: float) -> str:

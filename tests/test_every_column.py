@@ -4,6 +4,7 @@
 import builtins
 import io
 import sys
+import types
 
 import numpy as np
 import pandas as pd
@@ -238,6 +239,26 @@ def test_one_failed_answer_does_not_stop_the_next(
     broken.add("explore")
     with pytest.raises(SystemExit):
         _run(monkeypatch, path)
+
+
+def test_the_best_of_many_columns_can_be_luck(tmp_path):
+    """The same small gain is fine for one column and unsure among many."""
+    model = types.SimpleNamespace(
+        target="rent",
+        held_out_predictions=lambda: pd.DataFrame(
+            {"actual": [1.0, 2.0, 4.0], "prediction": [1.5, 2.0, 3.0]}
+        ),
+        beats_guess=lambda tried=1: tried < 4,
+        doubts=list,
+        unread_files=pd.DataFrame,
+    )
+    # pylint: disable-next=protected-access
+    alone, many = (explore._described(model, tmp_path, 0, 0, n) for n in (3, 4))
+    assert len(alone) == 1
+    assert many[1:] == [
+        "  Don't rely on it yet. The best of 4 columns can be this much better "
+        "than a guess by luck."
+    ]
 
 
 def test_minutes_limit_a_forecast(tmp_path, monkeypatch):

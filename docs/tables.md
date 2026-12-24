@@ -91,7 +91,9 @@ small as noise.
 
 If nothing beats always guessing the average, the report says not to use the
 model. It says the same if the gain is so small that it can be chance: smaller
-than 1.65 times its standard error over the rows.
+than 1.65 times its standard error over the rows. If you tried several columns
+as the answer and picked the best, say so with `beats_guess(tried=8)`. The best
+of many looks good by luck more often, so it needs a larger gain.
 
 ## Inputs that are known too late
 

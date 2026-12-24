@@ -1,5 +1,11 @@
 # Release notes
 
+## Unreleased
+
+- `falak-ml yourfile.csv` and `falak-ml explore` say "Don't rely on it yet" if
+  the best of the columns they tried can be that much better than a guess by
+  luck. `TablePredictor.beats_guess` takes the number of columns as `tried`.
+
 ## 0.10.0
 
 - [Say what you want to know](docs/your-words.md): `falak-ml customers.csv "who

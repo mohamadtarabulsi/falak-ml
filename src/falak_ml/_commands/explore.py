@@ -127,13 +127,20 @@ def _learnable(frame: pd.DataFrame, name: str, folder: pathlib.Path):
     return rows, int(once.sum())
 
 
-def _described(model, place: pathlib.Path, once: int, count: int) -> list[str]:
+def _described(
+    model, place: pathlib.Path, once: int, count: int, tried: int
+) -> list[str]:
     """Says how a model did and what to know before it is used."""
     every = importlib.import_module("falak_ml._commands._every")
     kind, error, guess, usual = every.scores(model.held_out_predictions())
     lines = [f"{model.target}: {every.sentence(kind, error, guess, usual)}."]
     if not model.beats_guess():
         lines.append("  Don't use it. It is no better than a guess.")
+    elif not model.beats_guess(tried):
+        lines.append(
+            f"  Don't rely on it yet. The best of {tried:,} columns can be this "
+            "much better than a guess by luck."
+        )
     elif error >= guess:
         lines.append(_BETTER[kind])
     lines += [f"  Check first: {doubt}" for doubt in model.doubts()]
@@ -183,7 +190,7 @@ def _train(search: _Search, name: str, minutes: float) -> None:
         "Column to predict", str(name), log.US, reason, instead
     )
     log.save(place, [picked, *log.late(found, options.ignore, False)])
-    lines = _described(model, place, once, count)
+    lines = _described(model, place, once, count, len(search.order))
     lines += [f"  Left out {other}: it {found[other]}." for other in found]
     if len(some) < len(search.frame):
         count, whole = f"{len(some):,}", f"{len(search.frame):,}"
