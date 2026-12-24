@@ -43,7 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.11", "3.12", "3.13", "3.14"]
-        part: [0, 1, 2, 3]
+        part: [0, 1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,17 +57,22 @@ jobs:
           uv sync --locked --all-extras --group neural --group boosters \
             --python "${{ matrix.python }}"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-      - name: Run a quarter of the test files with branch coverage
+      # A computer of GitHub has four processors, so four groups of files run
+      # at a time. Each group takes files from all over the list, because pytest
+      # fails if a missing extra skips a whole group.
+      - name: Run half of the test files with branch coverage
         env:
           COVERAGE_FILE: .coverage.${{ matrix.part }}
         run: |
-          find tests -name 'test_*.py' | sort | awk 'NR % 4 == ${{ matrix.part }}' > files.txt
-          xargs coverage run --branch --source=falak_ml \
-            -m pytest -Werror < files.txt
+          find tests -name 'test_*.py' | sort \
+            | awk 'NR % 2 == ${{ matrix.part }} {print NR % 35, $0}' \
+            | sort -n | cut -d ' ' -f 2 > files.txt
+          xargs -P 4 -n 12 coverage run --parallel-mode --branch \
+            --source=falak_ml -m pytest -q -Werror < files.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.python }}-${{ matrix.part }}
-          path: .coverage.${{ matrix.part }}
+          path: .coverage.${{ matrix.part }}.*
           include-hidden-files: true
           if-no-files-found: error
   coverage:
@@ -88,7 +93,7 @@ jobs:
         with:
           pattern: coverage-${{ matrix.python }}-*
           merge-multiple: true
-      - name: Combine the four parts
+      - name: Combine the parts
         run: |
           python -m pip install uv==0.13.9
           uv sync --locked --extra audit --python "${{ matrix.python }}"

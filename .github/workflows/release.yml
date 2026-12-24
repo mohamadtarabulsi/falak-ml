@@ -12,7 +12,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     env:
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
-      - name: Build and test the installed wheel from the source archive
+      - name: Build the wheel from the source archive
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
@@ -48,10 +48,6 @@ jobs:
           test -f dist/*-"${TAG#v}"-py3-none-any.whl
           uv pip install --offline --no-deps dist/*.whl
           uv pip check
-          mkdir "$RUNNER_TEMP/suite"
-          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/suite" --strip-components=1
-          (cd "$RUNNER_TEMP/suite" && find tests -name 'test_*.py' | sort |
-            xargs -P 4 -n 24 python -m pytest -q -Werror)
           python tools/build_bundle.py dist/*.whl
           (cd dist && sha256sum *.tar.gz *.whl *.mcpb > SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -59,8 +55,41 @@ jobs:
           name: packages
           path: dist/
           if-no-files-found: error
-  attach:
+  suite:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Test the installed wheel with a quarter of the archive's test files
+        run: |
+          python -m pip install uv==0.13.9
+          mkdir "$RUNNER_TEMP/suite"
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/suite" --strip-components=1
+          wheel=$(ls "$PWD"/dist/*.whl)
+          cd "$RUNNER_TEMP/suite"
+          export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/venv"
+          uv sync --locked --all-extras --no-install-project --python 3.11
+          . "$RUNNER_TEMP/venv/bin/activate"
+          uv pip install --offline --no-deps "$wheel"
+          find tests -name 'test_*.py' | sort \
+            | awk 'NR % 4 == ${{ matrix.part }} {print NR % 35, $0}' \
+            | sort -n | cut -d ' ' -f 2 > files.txt
+          xargs -P 4 -n 12 python -m pytest -q -Werror < files.txt
+  attach:
+    needs: [build, suite]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -14,10 +14,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# The running commit finishes and only the newest waiting one follows it.
+# Only the newest commit counts. An older one can wait an hour for a free Mac.
 concurrency:
   group: platforms-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 env:
   OPENBLAS_NUM_THREADS: "1"
   OMP_NUM_THREADS: "1"
@@ -27,12 +27,19 @@ env:
 jobs:
   tests:
     runs-on: ${{ matrix.system }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        system: [windows-latest, macos-latest]
-        part: [0, 1, 2, 3, 4]
+        # GitHub has few free Macs, so one of them runs all files, three
+        # groups at a time.
+        include:
+          - { system: windows-latest, part: 0, parts: 5, groups: 1, files: 200 }
+          - { system: windows-latest, part: 1, parts: 5, groups: 1, files: 200 }
+          - { system: windows-latest, part: 2, parts: 5, groups: 1, files: 200 }
+          - { system: windows-latest, part: 3, parts: 5, groups: 1, files: 200 }
+          - { system: windows-latest, part: 4, parts: 5, groups: 1, files: 200 }
+          - { system: macos-latest, part: 0, parts: 1, groups: 3, files: 24 }
     defaults:
       run:
         shell: bash
@@ -54,11 +61,13 @@ jobs:
             --extra assistant --extra test
       # Files that need another optional package, such as PyTorch, skip
       # themselves.
-      - name: Run a fifth of the test files
+      - name: Run the test files, or a fifth of them
         run: |
           git ls-files 'tests/test_*.py' 'tests/*/test_*.py' \
-            | awk 'NR % 5 == ${{ matrix.part }}' > files.txt
-          xargs uv run --no-sync python -m pytest -Werror --durations=10 < files.txt
+            | awk 'NR % ${{ matrix.parts }} == ${{ matrix.part }} {print NR % 35, $0}' \
+            | sort -n | cut -d ' ' -f 2 > files.txt
+          xargs -P ${{ matrix.groups }} -n ${{ matrix.files }} \
+            uv run --no-sync python -m pytest -q -Werror < files.txt
   guide:
     runs-on: ${{ matrix.system }}
     timeout-minutes: 15
@@ -95,7 +104,7 @@ jobs:
         working-directory: examples
   newest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -120,7 +129,8 @@ jobs:
       - name: Run half of the test files
         run: |
           git ls-files 'tests/test_*.py' 'tests/*/test_*.py' \
-            | awk 'NR % 2 == ${{ matrix.part }}' > files.txt
+            | awk 'NR % 2 == ${{ matrix.part }} {print NR % 35, $0}' \
+            | sort -n | cut -d ' ' -f 2 > files.txt
           pandas="DeprecationWarning:pandas.core.internals.concat"
-          xargs "$RUNNER_TEMP/newest/bin/python" -m pytest -Werror \
+          xargs -P 4 -n 12 "$RUNNER_TEMP/newest/bin/python" -m pytest -q -Werror \
             -W "ignore:The 'generic' unit:$pandas" < files.txt
