@@ -509,6 +509,13 @@ def test_a_larger_model_can_read_the_wish(monkeypatch):
     assert len(found.columns) == 3 and not found.sure
 
 
+def test_an_error_of_the_server_is_read_and_closed(server, monkeypatch):
+    monkeypatch.setenv(_wish_server.ADDRESS, f"{server}wrong")
+    with pytest.raises(OSError, match="answered 404") as caught:
+        _wish_server._answer("Which column?")
+    assert caught.value.__cause__.closed
+
+
 @pytest.mark.parametrize("end", ["wrong", "closed"])
 def test_names_count_if_the_server_is_missing(end, server, monkeypatch, capsys):
     """Someone who forgot to start Ollama still gets an answer."""

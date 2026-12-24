@@ -68,7 +68,8 @@ def _answer(request: str) -> str:
         with urllib.request.urlopen(web, timeout=_SECONDS) as stream:
             found = json.load(stream)["choices"][0]["message"]["content"]
     except urllib.error.HTTPError as error:
-        said = error.read().decode(errors="replace")[:200]
+        with error:
+            said = error.read().decode(errors="replace")[:200]
         raise OSError(f"{address()} answered {error.code}: {said}") from error
     except (ValueError, LookupError, TypeError) as error:
         raise OSError(f"{address()} gave no usable answer") from error
