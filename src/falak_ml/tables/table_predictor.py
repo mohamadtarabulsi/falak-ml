@@ -629,7 +629,7 @@ class TablePredictor(_saved.Saved):
     def _ready(self) -> object:
         state = self._state
         parts = {field.name for field in dataclasses.fields(_State)}
-        # Files of version 0.7 hold no doubts, those before 0.11 no gain.
+        # Files of version 0.7 hold no doubts, those before 0.10 no gain.
         if vars(state).keys() | {"doubts", "gain"} != parts:
             raise ValueError("Saved by another version of Falak ML. Fit again.")
         return state

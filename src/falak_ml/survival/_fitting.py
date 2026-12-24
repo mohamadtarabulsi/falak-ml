@@ -67,7 +67,7 @@ class Fitted:
     failures: dict[str, str]
     ordered: bool
     total: tuple[int, int]
-    # Files of version 0.10 and earlier hold none.
+    # Files of version 0.9 and earlier hold none.
     doubts: tuple[str, ...] = ()
 
     @property

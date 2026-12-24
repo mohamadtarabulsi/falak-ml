@@ -1,38 +1,5 @@
 # Release notes
 
-## Unreleased
-
-- `falak-ml yourfile.csv` and `falak-ml explore` say "Don't rely on it yet" if
-  the best of the columns they tried can be that much better than a guess by
-  luck. `TablePredictor.beats_guess` takes the number of columns as `tried`.
-- Both commands count how many of the rare answers a model names, such as fraud
-  in 1 of 200 rows, and no longer round 99.5% of the rows up to 100%. With
-  fewer than ten such rows, the report says that they are too few.
-- A file with several tables below each other, or with a title above the column
-  names, is named as such. Before, its second table became rows of the first
-  one. This holds for every command and for `forecast.read_data`.
-- Table predictions take a number such as -999 or 999999 in the column to
-  predict for a missing answer, if several rows hold it and it is far from all
-  others. The report names it.
-- The report of a table says if the answer is a sum or a product of other
-  columns, such as total = parts + labor. Before, it only praised the model.
-- An answer that is y or n in some rows and yes or no in others counts as yes or
-  no, even if a third answer such as maybe is there too.
-- `TablePredictor.predict` and `falak-ml table --new` warn if most new cells of
-  a column hold a word that no training row had, or text where the training rows
-  have numbers. Before, they answered as if nothing was wrong.
-- If an effect needs to know which of two words means that a row was treated, the
-  message names both. Before, it could suggest the wrong one, such as
-  `treated='no email'`.
-- The report of `falak-ml time-to-event` names columns that may only have been
-  filled in afterwards, as `falak-ml table` does. Before, it said nothing about
-  a column that agreed with the answer in 97% of the rows.
-- `falak-ml yourfile.csv` stops at a total or a change in how dates are written,
-  and names the row. Before, it took such a sales file for a table without
-  dates. With fewer rows than tests it says that there are too few.
-- The local forecast server reads the rest of a request that it refuses, so
-  that the reason also arrives on Windows.
-
 ## 0.10.0
 
 - [Say what you want to know](docs/your-words.md): `falak-ml customers.csv "who
@@ -83,6 +50,36 @@
   it, which that forecast could not know.
 - [Known forecasting mistakes](docs/gaps.md#we-test-for-these-known-forecasting-mistakes):
   tests repeat six bug reports of MLForecast, Darts and StatsForecast.
+- `falak-ml yourfile.csv` and `falak-ml explore` say "Don't rely on it yet" if
+  the best of the columns they tried can be that much better than a guess by
+  luck. `TablePredictor.beats_guess` takes the number of columns as `tried`.
+- Both commands count how many of the rare answers a model names, such as fraud
+  in 1 of 200 rows, and no longer round 99.5% of the rows up to 100%. With
+  fewer than ten such rows, the report says that they are too few.
+- A file with several tables below each other, or with a title above the column
+  names, is named as such. Before, its second table became rows of the first
+  one. This holds for every command and for `forecast.read_data`.
+- Table predictions take a number such as -999 or 999999 in the column to
+  predict for a missing answer, if several rows hold it and it is far from all
+  others. The report names it.
+- The report of a table says if the answer is a sum or a product of other
+  columns, such as total = parts + labor. Before, it only praised the model.
+- An answer that is y or n in some rows and yes or no in others counts as yes or
+  no, even if a third answer such as maybe is there too.
+- `TablePredictor.predict` and `falak-ml table --new` warn if most new cells of
+  a column hold a word that no training row had, or text where the training rows
+  have numbers. Before, they answered as if nothing was wrong.
+- If an effect needs to know which of two words means that a row was treated, the
+  message names both. Before, it could suggest the wrong one, such as
+  `treated='no email'`.
+- The report of `falak-ml time-to-event` names columns that may only have been
+  filled in afterwards, as `falak-ml table` does. Before, it said nothing about
+  a column that agreed with the answer in 97% of the rows.
+- `falak-ml yourfile.csv` stops at a total or a change in how dates are written,
+  and names the row. Before, it took such a sales file for a table without
+  dates. With fewer rows than tests it says that there are too few.
+- The local forecast server reads the rest of a request that it refuses, so
+  that the reason also arrives on Windows.
 
 ## 0.9.0
 

@@ -136,7 +136,7 @@ To test a finished predictor on rows that came in later, pass both to
 
 - **Columns filled in afterwards.** A reason for leaving, or a total that grows
   with time, gives the answer away. You get a `LeakageWarning`. Since version
-  0.11 the report also names columns that only may have been filled in later,
+  0.10 the report also names columns that only may have been filled in later,
   under "Check this before you use it". Leave such a column out with
   `roles={"reason": "ignored"}`, or with `--ignore reason` in the command.
 - **Files that only list who was still there.** If recording began in 2023, those

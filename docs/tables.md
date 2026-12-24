@@ -120,7 +120,7 @@ A total that is the sum of other columns needs no model, and neither does an
 amount that is a price times a number of pieces. The report then says, for
 example, "cost is materials + labor + shipping in nearly every row". Work such a
 column out, or leave out the parts that you don't know yet. This needs version
-0.11 or later.
+0.10 or later.
 
 ## Equal rows and rows about the same customer
 
