@@ -12,6 +12,7 @@ import pandas as pd
 from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _ragged
 from falak_ml.forecast import _shared
+from falak_ml.forecast import _starts
 from falak_ml.forecast import _versions
 from falak_ml.forecast import panel
 from falak_ml.forecast.data import read_data
@@ -189,7 +190,11 @@ def prepare_versions(
     # Only a table that a panel refuses pays for telling versions apart.
     source, versions = _versions.split(source, known, _ragged.names(past))
     if versions is None:
-        raise refusal
+        with _starts.advice(
+            lambda: prepare(source, freq, *roles, allow_unequal_starts=True),
+            "forecast.Predictor takes",
+        ):
+            raise refusal
     first = prepare(source, freq, *roles)
     rows = first.all_rows
     newest = _versions.actuals(versions, rows.dropna(subset="y"))

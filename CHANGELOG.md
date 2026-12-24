@@ -1,5 +1,10 @@
 # Release notes
 
+## Unreleased
+
+- `forecast.predict`, `run` and `backtest` name `forecast.Predictor` when they
+  refuse series that start on different dates.
+
 ## 0.9.0
 
 - [`falak-ml yourfile.csv`](docs/start.md) asks nothing any more. It answers the

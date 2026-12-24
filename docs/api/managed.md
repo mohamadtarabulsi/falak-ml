@@ -48,7 +48,7 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`FittedRegression`](../../src/falak_ml/forecast/_fitted_model.py#L33) | Forecasts with fixed weights and advances lags as observations arrive. |
 | [`forecast_new_items`](../../src/falak_ml/forecast/new_items.py#L134) | Forecasts new products from how earlier ones started. |
 | [`forecast_with_short_items`](../../src/falak_ml/forecast/short_items.py#L71) | Fits a pooled regression and keeps items with too little history. |
-| [`grid`](../../src/falak_ml/forecast/tuning.py#L83) | Builds a named model for each combination of factory arguments. |
+| [`grid`](../../src/falak_ml/forecast/tuning.py#L84) | Builds a named model for each combination of factory arguments. |
 | [`GroupedPanel`](../../src/falak_ml/forecast/grouped_panel.py#L108) | Grouped observations returned by read_grouped. |
 | [`hub_model`](../../src/falak_ml/forecast/hub.py#L153) | Selects a published pretrained model for a predictor or comparison. |
 | [`incremental_regression`](../../src/falak_ml/forecast/partial_updates.py#L295) | Copies fitted state to support partial updates and new series. |
@@ -106,10 +106,10 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StaggeredPredictor`](../../src/falak_ml/forecast/staggered_predictor.py#L127) | Trains a separate predictor at every distinct final forecast origin. |
 | [`StaggeredQuantiles`](../../src/falak_ml/forecast/staggered_quantiles.py#L130) | Ranges of a StaggeredPredictor, one search for each last date. |
 | [`TrainingBudget`](../../src/falak_ml/forecast/training_budget.py#L17) | Limits the size of each estimator's training design. |
-| [`tune`](../../src/falak_ml/forecast/tuning.py#L213) | Selects a single model, then refits it at each held-out origin. |
+| [`tune`](../../src/falak_ml/forecast/tuning.py#L191) | Selects a single model, then refits it at each held-out origin. |
 | [`tune_portfolio`](../../src/falak_ml/forecast/predictor_portfolio.py#L116) | Tunes separate model families before fitting a validation blend. |
 | [`tune_predictor`](../../src/falak_ml/forecast/predictor_tuning.py#L110) | Tunes recipes using the template's feature roles and loss. |
-| [`TuningResult`](../../src/falak_ml/forecast/tuning.py#L29) | Model selection and performance on later forecast origins. |
+| [`TuningResult`](../../src/falak_ml/forecast/tuning.py#L30) | Model selection and performance on later forecast origins. |
 
 ## Methods and properties
 
@@ -260,4 +260,4 @@ Use `from falak_ml import forecast` and access each name as `forecast.<name>`. S
 | [`StaggeredQuantiles.load`](../../src/falak_ml/forecast/_saved.py#L26) | Opens a saved object of this kind. |
 | [`StaggeredQuantiles.predict_quantiles`](../../src/falak_ml/forecast/staggered_quantiles.py#L154) | Forecasts the periods after the last value of each series. |
 | [`StaggeredQuantiles.save`](../../src/falak_ml/forecast/_saved.py#L21) | Stores this object in one file. |
-| [`TuningResult.best_params`](../../src/falak_ml/forecast/tuning.py#L59) | Returns the winning settings when recorded. |
+| [`TuningResult.best_params`](../../src/falak_ml/forecast/tuning.py#L60) | Returns the winning settings when recorded. |

@@ -14,6 +14,7 @@ from falak_ml.forecast import _lead_weights
 from falak_ml.forecast import _objective
 from falak_ml.forecast import _output
 from falak_ml.forecast import _seasonal_search
+from falak_ml.forecast import _starts
 from falak_ml.forecast import _tuning_loss
 from falak_ml.forecast import _tuning_study
 from falak_ml.forecast import _tuning_trials
@@ -187,29 +188,6 @@ def _check_loss(loss: Any, objective: _objective.Objective) -> None:
         )
 
 
-def _start_apart(data: DataSource, **options: Any) -> bool:
-    """Returns whether different first dates are all that is wrong."""
-    try:
-        panel.prepare(data, allow_unequal_starts=True, **options)
-    except ValueError:
-        return False
-    return True
-
-
-def _prepare(data: DataSource, **options: Any) -> panel.Panel:
-    """Reads a panel, or names the search that takes different starts."""
-    try:
-        return panel.prepare(data, **options)
-    except ValueError as error:
-        if not _start_apart(data, **options):
-            raise
-        reason = str(error).rstrip(".")
-        raise ValueError(
-            f"{reason}. forecast.tune_predictor searches series that start on "
-            "different dates."
-        ) from error
-
-
 def tune(
     data: DataSource,
     models: _types.Forecasters | None = None,
@@ -302,7 +280,12 @@ def tune(
     _tuning_trials.validate_seed(seed)
     _check_source(suggest, models, trials, seed)
     _tuning_trials.validate(suggest, sampler_factory, on_trial)
-    prepared = _prepare(data, freq=freq, known=known)
+    columns = {"freq": freq, "known": known}
+    with _starts.advice(
+        lambda: panel.prepare(data, allow_unequal_starts=True, **columns),
+        "forecast.tune_predictor searches",
+    ):
+        prepared = panel.prepare(data, **columns)
     if loss is not None:
         _check_loss(loss, objective)
         objective = _tuning_loss.FoldLoss(loss, prepared, horizon, max_history)

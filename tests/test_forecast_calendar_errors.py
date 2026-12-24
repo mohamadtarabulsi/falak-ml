@@ -139,3 +139,26 @@ def test_late_values_point_to_delayed_forecasts(call):
     with pytest.raises(ValueError, match="ds <= available_at") as error:
         call(data.assign(available_at=early))
     assert "east has y for 2025-01-05 00:00:00" in str(error.value)
+
+
+@pytest.mark.parametrize("name", ["predict", "run", "backtest"])
+def test_different_first_dates_name_predictor(name):
+    """The advice appears only if other first dates are all that is wrong."""
+    dates = pd.date_range("2025-01-01", periods=40)
+    whole = pd.DataFrame({"unique_id": "a", "ds": dates, "y": range(40)})
+    late = whole.iloc[10:].assign(unique_id="b")
+    call = getattr(forecast, name)
+    options = {} if name == "predict" else {"windows": 2}
+    advice = "forecast.Predictor takes series that start on different dates"
+
+    def refusal(second):
+        data = pd.concat([whole, second])
+        with pytest.raises(ValueError, match="same dense calendar") as caught:
+            call(data, {"n": forecast.model("naive")}, horizon=2, **options)
+        return str(caught.value)
+
+    assert advice in refusal(late)
+    assert "Predictor" not in refusal(late.drop(index=20))
+    data = pd.concat([whole, late])
+    taken = forecast.Predictor(2).fit(data).predict()
+    assert set(taken["unique_id"]) == {"a", "b"}
