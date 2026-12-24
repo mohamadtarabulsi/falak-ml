@@ -4,6 +4,8 @@
 
 - `forecast.predict`, `run` and `backtest` name `forecast.Predictor` when they
   refuse series that start on different dates.
+- [Published data](docs/published-data.md) no longer points to ALFRED, whose
+  terms don't allow use with machine learning.
 
 ## 0.9.0
 

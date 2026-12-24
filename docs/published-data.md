@@ -94,8 +94,11 @@ fills in what is public today.
 - Leave a cell empty when a version did not include that figure. The earlier
   version stays in use.
 
-[ALFRED](https://alfred.stlouisfed.org/) lists every past version of U.S.
-economic data with its publication date.
+The Philadelphia Fed keeps the
+[past versions of major U.S. economic figures](https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/real-time-data-set-for-macroeconomists).
+Read a source's terms first. Those of
+[FRED and ALFRED](https://fred.stlouisfed.org/legal/) don't allow use with
+machine learning.
 
 ## Sales that are corrected later
 
