@@ -389,6 +389,7 @@ def _overview(table: pd.DataFrame, folder) -> _questions.Overview:
 
 def test_a_table_with_photos_has_questions(tmp_path):
     """The first bytes of a photo can't be read as text."""
+    pytest.importorskip("pyarrow")
     table = _people()
     table["photo"] = [b"\xff\xd8\xff\xe0" + bytes([row]) for row in range(90)]
     found = _overview(table, tmp_path)

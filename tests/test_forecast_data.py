@@ -81,6 +81,7 @@ def test_arrow_precision() -> None:
 
 def test_lists_can_be_compared(tmp_path: pathlib.Path) -> None:
     """Cells with lists would take minutes to compare one by one."""
+    pytest.importorskip("pyarrow")
     scores = [[count, 2 * count] for count in range(8)] * 2
     frame = _frame().assign(scores=scores, turns=[{"last": [1]}] * 15 + [None])
     frame["photo"] = [{"bytes": b"cat", "path": "cat.png"}] * 16

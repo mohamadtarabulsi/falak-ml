@@ -57,7 +57,8 @@ def _fixed_lists(frame: pd.DataFrame) -> pd.DataFrame:
     pandas finds equal cells by their hash. Lists have none, so it compares
     each with all others, which takes an hour for 100,000 rows.
     """
-    for name, values in frame.select_dtypes("object").items():
+    # select_dtypes("object") warns with pandas 3, as it adds texts for now.
+    for name, values in frame.loc[:, frame.dtypes == object].items():
         if pd.api.types.infer_dtype(values, skipna=True) == "mixed":
             frame[name] = values.map(_fixed)
     return frame
