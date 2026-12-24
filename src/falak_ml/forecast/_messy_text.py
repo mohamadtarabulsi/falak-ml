@@ -122,6 +122,8 @@ def matches(text: pd.Series, form: str) -> pd.Series:
 
 def is_blank(values: pd.Series) -> pd.Series:
     """Marks entries that hold nothing, or a word for it such as n/a."""
+    if pd.api.types.is_numeric_dtype(values):
+        return values.isna()
     text = values.astype(str)
     distinct = text.dropna().drop_duplicates()
     blank = distinct[distinct.str.strip().str.lower().isin(_BLANK)]

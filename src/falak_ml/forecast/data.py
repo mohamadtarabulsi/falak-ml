@@ -9,6 +9,7 @@ from typing import Any, TypeAlias
 import pandas as pd
 
 from falak_ml.forecast import _remote
+from falak_ml.forecast import _table_layout
 from falak_ml.forecast import _tables
 from falak_ml.forecast import _types
 from falak_ml.forecast._tables import library as _library
@@ -18,15 +19,22 @@ DataSource: TypeAlias = (
 )
 
 
+def _file(path: _types.Path, sheet: str | int) -> pd.DataFrame:
+    """Reads a file, unless it is laid out for people."""
+    frame = _tables.read(pathlib.Path(path), sheet)
+    _table_layout.check_sheet(frame)
+    return frame
+
+
 def _load(data: DataSource, sheet: str | int) -> pd.DataFrame:
     """Converts files and supported in-memory tables into pandas."""
     if isinstance(data, pd.DataFrame):
         return _tables.plain(data)
     if _remote.is_url(data):
         with _remote.reading(data) as path:
-            return _tables.read(path, sheet)
+            return _file(path, sheet)
     if isinstance(data, (str, os.PathLike)):
-        return _tables.read(pathlib.Path(data), sheet)
+        return _file(data, sheet)
     package = type(data).__module__.partition(".")[0]
     if package == "polars":
         polars = _library("polars")
