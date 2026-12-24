@@ -60,18 +60,22 @@ jobs:
       # A computer of GitHub has four processors, so four groups of files run
       # at a time. Each group takes files from all over the list, because pytest
       # fails if a missing extra skips a whole group.
-      - name: Run half of the test files with branch coverage
+      # Only Python 3.14 measures coverage without taking much longer.
+      - name: Run half of the test files, with branch coverage on Python 3.14
         env:
           COVERAGE_FILE: .coverage.${{ matrix.part }}
+          RUN: >-
+            ${{ matrix.python == '3.14' && 'coverage run --parallel-mode
+            --branch --source=falak_ml' || 'python' }}
         run: |
           find tests -name 'test_*.py' | sort \
             | awk 'NR % 2 == ${{ matrix.part }} {print NR % 35, $0}' \
             | sort -n | cut -d ' ' -f 2 > files.txt
-          xargs -P 4 -n 12 coverage run --parallel-mode --branch \
-            --source=falak_ml -m pytest -q -Werror < files.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          xargs -P 4 -n 12 $RUN -m pytest -q -Werror < files.txt
+      - if: matrix.python == '3.14'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-${{ matrix.python }}-${{ matrix.part }}
+          name: coverage-${{ matrix.part }}
           path: .coverage.${{ matrix.part }}.*
           include-hidden-files: true
           if-no-files-found: error
@@ -79,24 +83,21 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      matrix:
-        python: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.14"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: coverage-${{ matrix.python }}-*
+          pattern: coverage-*
           merge-multiple: true
       - name: Combine the parts
         run: |
           python -m pip install uv==0.13.9
-          uv sync --locked --extra audit --python "${{ matrix.python }}"
+          uv sync --locked --extra audit --python 3.14
           .venv/bin/coverage combine
           .venv/bin/coverage report --fail-under=90
   benchmarks:

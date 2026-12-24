@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Only the newest commit counts. An older one can wait an hour for a free Mac.
+# Only the newest commit counts.
 concurrency:
   group: platforms-${{ github.ref }}
   cancel-in-progress: true
@@ -27,19 +27,16 @@ env:
 jobs:
   tests:
     runs-on: ${{ matrix.system }}
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # GitHub has few free Macs, so one of them runs all files, three
-        # groups at a time.
-        include:
-          - { system: windows-latest, part: 0, parts: 5, groups: 1, files: 200 }
-          - { system: windows-latest, part: 1, parts: 5, groups: 1, files: 200 }
-          - { system: windows-latest, part: 2, parts: 5, groups: 1, files: 200 }
-          - { system: windows-latest, part: 3, parts: 5, groups: 1, files: 200 }
-          - { system: windows-latest, part: 4, parts: 5, groups: 1, files: 200 }
-          - { system: macos-latest, part: 0, parts: 1, groups: 3, files: 24 }
+        # GitHub has few free Macs, and a push once waited hours for one. So
+        # Macs run on Mondays and when somebody starts this by hand.
+        system: >-
+          ${{ fromJSON(github.event_name == 'push' && '["windows-latest"]'
+          || '["windows-latest", "macos-latest"]') }}
+        part: [0, 1, 2, 3, 4]
     defaults:
       run:
         shell: bash
@@ -61,28 +58,24 @@ jobs:
             --extra assistant --extra test
       # Files that need another optional package, such as PyTorch, skip
       # themselves.
-      - name: Run the test files, or a fifth of them
+      - name: Run a fifth of the test files
         run: |
           git ls-files 'tests/test_*.py' 'tests/*/test_*.py' \
-            | awk 'NR % ${{ matrix.parts }} == ${{ matrix.part }} {print NR % 35, $0}' \
-            | sort -n | cut -d ' ' -f 2 > files.txt
-          xargs -P ${{ matrix.groups }} -n ${{ matrix.files }} \
-            uv run --no-sync python -m pytest -q -Werror < files.txt
+            | awk 'NR % 5 == ${{ matrix.part }}' > files.txt
+          xargs uv run --no-sync python -m pytest -Werror --durations=10 < files.txt
   guide:
     runs-on: ${{ matrix.system }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - system: windows-latest
-            # The terminal that every Windows computer has.
-            shell: powershell
-          - system: macos-latest
-            shell: bash
+        system: >-
+          ${{ fromJSON(github.event_name == 'push' && '["windows-latest"]'
+          || '["windows-latest", "macos-latest"]') }}
     defaults:
       run:
-        shell: ${{ matrix.shell }}
+        # PowerShell is the terminal that every Windows computer has.
+        shell: ${{ matrix.system == 'windows-latest' && 'powershell' || 'bash' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
