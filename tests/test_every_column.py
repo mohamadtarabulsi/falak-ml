@@ -241,6 +241,22 @@ def test_one_failed_answer_does_not_stop_the_next(
         _run(monkeypatch, path)
 
 
+def test_rare_answers_are_counted_and_not_rounded_away():
+    """Being right in 99.5% of rows is no feat if 99.5% are the same."""
+    held = pd.DataFrame({"actual": ["no"] * 995 + ["yes"] * 5})
+    held = held.assign(
+        prediction=["no"] * 998 + ["yes"] * 2, **{"chance of no": 1}
+    )
+    kind, error, guess, usual = _every.scores(held)
+    said = _every.sentence(kind, error, guess, usual)
+    assert said == "right in 99.7% of rows, a simple guess (no) in 99.5%"
+    assert _every.rare(held, usual) == [
+        "  Of the 5 rows with another answer than no, it names 2."
+    ]
+    assert "right in 100% of rows" in _every.sentence("class", 0, 0.2, "no")
+    assert not _every.rare(held.iloc[960:], usual)
+
+
 def test_the_best_of_many_columns_can_be_luck(tmp_path):
     """The same small gain is fine for one column and unsure among many."""
     model = types.SimpleNamespace(

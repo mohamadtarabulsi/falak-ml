@@ -127,22 +127,29 @@ def _learnable(frame: pd.DataFrame, name: str, folder: pathlib.Path):
     return rows, int(once.sum())
 
 
+def _verdict(model, tried: int, worse: bool, kind: str) -> list[str]:
+    """Says whether a model is any better than a guess."""
+    if not model.beats_guess():
+        return ["  Don't use it. It is no better than a guess."]
+    if not model.beats_guess(tried):
+        return [
+            f"  Don't rely on it yet. The best of {tried:,} columns can be "
+            "this much better than a guess by luck."
+        ]
+    return [_BETTER[kind]] if worse else []
+
+
 def _described(
     model, place: pathlib.Path, once: int, count: int, tried: int
 ) -> list[str]:
     """Says how a model did and what to know before it is used."""
     every = importlib.import_module("falak_ml._commands._every")
-    kind, error, guess, usual = every.scores(model.held_out_predictions())
+    held = model.held_out_predictions()
+    kind, error, guess, usual = every.scores(held)
     lines = [f"{model.target}: {every.sentence(kind, error, guess, usual)}."]
-    if not model.beats_guess():
-        lines.append("  Don't use it. It is no better than a guess.")
-    elif not model.beats_guess(tried):
-        lines.append(
-            f"  Don't rely on it yet. The best of {tried:,} columns can be this "
-            "much better than a guess by luck."
-        )
-    elif error >= guess:
-        lines.append(_BETTER[kind])
+    if kind == "class":
+        lines += every.rare(held, usual)
+    lines += _verdict(model, tried, error >= guess, kind)
     lines += [f"  Check first: {doubt}" for doubt in model.doubts()]
     if once:
         rows = "row with an answer of its own"

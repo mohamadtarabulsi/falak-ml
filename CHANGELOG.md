@@ -5,6 +5,9 @@
 - `falak-ml yourfile.csv` and `falak-ml explore` say "Don't rely on it yet" if
   the best of the columns they tried can be that much better than a guess by
   luck. `TablePredictor.beats_guess` takes the number of columns as `tried`.
+- Both commands count how many of the rare answers a model names, such as fraud
+  in 1 of 200 rows, and no longer round 99.5% of the rows up to 100%. With
+  fewer than ten such rows, the report says that they are too few.
 
 ## 0.10.0
 

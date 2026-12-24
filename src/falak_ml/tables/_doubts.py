@@ -4,6 +4,7 @@
 from collections import abc
 import dataclasses
 
+import numpy as np
 import pandas as pd
 
 from falak_ml.tables import _budget
@@ -25,6 +26,8 @@ _READ = ("number", "category")
 _TELLS = 0.9
 # Part of what models learned that may be lost for new customers.
 _LOST = 0.5
+# Rows with a rare answer that a verdict needs.
+_FEWEST = 10
 # How much worse the latest rows can be predicted without a word about it.
 _WORSE = 1.1
 
@@ -206,6 +209,20 @@ def latest(answers, actual, predicted, folds) -> tuple[str, ...]:
     )
 
 
+def _few(table: _training.Table) -> tuple[str, ...]:
+    """Warns if hardly any row has another answer than the usual one."""
+    if not table.answers.classes:
+        return ()
+    others = len(table.target) - np.bincount(table.target).max()
+    if others >= _FEWEST:
+        return ()
+    usual = table.answers.labels[np.bincount(table.target).argmax()]
+    return (
+        f"Only {others} rows have another answer than {usual}. That is too few "
+        "to tell a link from luck. Collect more of them first.",
+    )
+
+
 def review(
     table: _training.Table,
     folds: list[_folds.Fold],
@@ -238,4 +255,4 @@ def review(
     if look:
         asked = _strangers(table, some, len(folds), score)
     doubts = _late_inputs(table, some, left, target, score, told, asked)
-    return table, folds, doubts
+    return table, folds, _few(table) + doubts

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: SUL-1.0
 """Orders the columns of a table as answers and says how each one did."""
 
+import math
+
 import pandas as pd
 
 from falak_ml._commands import _guesses
@@ -12,6 +14,8 @@ _COPY = 0.99
 _IDENTIFIERS = {"id", "ids", "uuid", "guid"}
 _LAST = -9.0
 _SHOWN = 12
+# Being right in most rows says little if fewer rows have another answer.
+_RARE = 0.1
 
 
 def _place(points: float, name: object, better: float) -> float:
@@ -84,13 +88,39 @@ def scores(held: pd.DataFrame) -> tuple[str, float, float, object]:
     return "number", error, (actual - usual).abs().mean(), usual
 
 
+def _part(share: float) -> str:
+    """Writes a share of the rows, and 100% only for all of them."""
+    if share < 1 and round(share, 2) == 1:
+        return f"{math.floor(1000 * share) / 10:.1f}%"
+    return f"{share:.0%}"
+
+
+def rare(held: pd.DataFrame, usual: object) -> list[str]:
+    """Says how many of the rare answers a model names.
+
+    A model that never expects fraud is right in nearly every row.
+
+    Args:
+        held: Held-out predictions of a TablePredictor.
+        usual: What a simple guess always answers.
+    """
+    rest = held[held["actual"] != usual]
+    if len(rest) > _RARE * len(held):
+        return []
+    named = (rest["actual"] == rest["prediction"]).sum()
+    return [
+        f"  Of the {len(rest):,} rows with another answer than {usual}, it "
+        f"names {named:,}."
+    ]
+
+
 def sentence(kind: str, error: float, guess: float, usual: object = "") -> str:
     """Says how far off a model is, beside a guess that ignores the inputs."""
     always = "a simple guess"
     if kind == "class":
         always += f" ({usual})" if str(usual) else ""
         right, simple = 1 - error, 1 - guess
-        return f"right in {right:.0%} of rows, {always} in {simple:.0%}"
+        return f"right in {_part(right)} of rows, {always} in {_part(simple)}"
     if str(usual):
         always += f" ({_plain_words.number(float(usual))})"
     off, simple = map(_plain_words.number, (error, guess))

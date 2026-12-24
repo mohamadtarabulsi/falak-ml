@@ -210,3 +210,13 @@ def test_the_menu_asks_about_late_columns(tmp_path, monkeypatch, capsys):
         run(path, "--ask", "--output", tmp_path / "two")
     columns = pd.read_csv(tmp_path / "two" / "columns.csv", index_col="name")
     assert columns.loc["collection_fee", "role"] == "number"
+
+
+@pytest.mark.parametrize("count", [9, 10])
+def test_a_handful_of_rare_answers_settles_nothing(count):
+    data = _loans()
+    data["defaulted"] = np.where(np.arange(600) % 60 == 0, "yes", "no")
+    data.loc[data.index[600 - 60 * (10 - count) :], "defaulted"] = "no"
+    model = tables.TablePredictor("defaulted").fit(data, _MODELS, n_jobs=1)
+    said = f"Only {count} rows have another answer than no."
+    assert (said in model.report()) == (count < 10)
