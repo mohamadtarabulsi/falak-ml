@@ -512,7 +512,7 @@ def test_a_larger_model_can_read_the_wish(monkeypatch):
 def test_an_error_of_the_server_is_read_and_closed(server, monkeypatch):
     monkeypatch.setenv(_wish_server.ADDRESS, f"{server}wrong")
     with pytest.raises(OSError, match="answered 404") as caught:
-        _wish_server._answer("Which column?")
+        _wish_server.order("who left", "people.csv", [("left", ["yes"])])
     assert caught.value.__cause__.closed
 
 
