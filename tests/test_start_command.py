@@ -368,6 +368,52 @@ def test_mistakes_are_explained(
     assert message in capsys.readouterr().err
 
 
+def _cells(kind: str) -> pd.DataFrame:
+    """Makes a table in which a few cells stand in the way."""
+    sales = _sales(shops=1)[["Date", "Sales"]]
+    dates = sales["Date"].dt.strftime("%Y-%m-%d")
+    total = pd.DataFrame({"Date": ["Total"], "Sales": sales["Sales"].sum()})
+    mixed = (
+        sales["Date"]
+        .dt.strftime("%d/%m/%Y")
+        .where(sales.index < 80, sales["Date"].dt.strftime("%m/%d/%Y"))
+    )
+    return {
+        "total": pd.concat([sales.assign(Date=dates), total]),
+        "mixed": sales.assign(Date=mixed),
+        "short": pd.DataFrame({"size": [50, 70, 60], "rent": [800, 950, 850]}),
+        "visits": _people().assign(
+            seen=[*(f"2026-01-{day % 9 + 1:02d}" for day in range(88)), *"??"]
+        ),
+    }[kind]
+
+
+@pytest.mark.parametrize(
+    ("kind", "message"),
+    [
+        ("total", "Date holds 'Total' in row 121 below the header"),
+        ("mixed", "Date has dates that are written in different ways"),
+        ("short", "Only 3 rows have an answer. That is too few"),
+    ],
+)
+def test_a_table_that_needs_a_hand_says_where(
+    kind, message, tmp_path, monkeypatch, capsys
+):
+    """These files used to give an answer about something else."""
+    path = tmp_path / "table.csv"
+    _cells(kind).to_csv(path, index=False)
+    with pytest.raises(SystemExit):
+        _start(monkeypatch, path)
+    assert message in capsys.readouterr().err
+
+
+def test_cases_with_an_unknown_date_are_still_cases(tmp_path):
+    path = tmp_path / "visits.csv"
+    _cells("visits").replace("?", "never").to_csv(path, index=False)
+    first = _questions.overview(path).questions[0]
+    assert "predict" in first.text
+
+
 def test_a_guessed_column_is_not_the_choice_of_the_user(tmp_path):
     """Two unknown columns of numbers need a guess, which has its reason."""
     dates = pd.date_range("2025-01-01", periods=120).astype(str)

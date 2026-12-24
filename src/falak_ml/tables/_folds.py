@@ -179,6 +179,9 @@ def split(
         times: Tests use only rows later than the training rows.
         copies: The same number, from 0 up, for equal rows with one answer.
             They stay on one side of each split.
+
+    Raises:
+        ValueError: If there are too few rows, groups or times.
     """
     if times is not None:
         if groups is not None:
@@ -187,6 +190,11 @@ def split(
         return _taught(splits, answers, times.name) if classes else splits
     if groups is not None:
         return _grouped(answers, classes, folds, groups)
+    if len(answers) < folds:
+        raise ValueError(
+            f"Only {len(answers)} rows have an answer. That is too few to "
+            "learn from and test. Collect more of them first"
+        )
     if copies is not None:
         return _copied(answers, classes, folds, copies)
     folds = _count(answers, classes, folds)

@@ -14,6 +14,9 @@
 - Table predictions take a number such as -999 or 999999 in the column to
   predict for a missing answer, if several rows hold it and it is far from all
   others. The report names it.
+- `falak-ml yourfile.csv` stops at a total or a change in how dates are written,
+  and names the row. Before, it took such a sales file for a table without
+  dates. With fewer rows than tests it says that there are too few.
 - The local forecast server reads the rest of a request that it refuses, so
   that the reason also arrives on Windows.
 

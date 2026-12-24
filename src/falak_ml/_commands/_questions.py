@@ -409,6 +409,9 @@ def overview(path: pathlib.Path) -> Overview:
 
     Returns:
         A few lines about the table and the questions.
+
+    Raises:
+        ValueError: If a few cells, such as a total, have no date.
     """
     frame, file = forecast.read_data(path), str(path)
     lines = [f"{len(frame):,} rows and {frame.shape[1]:,} columns."]

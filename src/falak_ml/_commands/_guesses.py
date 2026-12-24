@@ -4,10 +4,13 @@
 import collections
 from collections import abc
 
+import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _column_roles
+from falak_ml.forecast import _messy_text
+from falak_ml.tables import _columns
 from falak_ml.tables import _media_cells
 
 _WORDS = {
@@ -259,18 +262,10 @@ def models(frame: pd.DataFrame) -> tuple[str, str] | None:
     return (numbers[0], numbers[1]) if all(near) else None
 
 
-def periods(
+def _regular(
     frame: pd.DataFrame, typed: pd.DataFrame
 ) -> tuple[_auto_plan.Plan, pd.DataFrame | None]:
-    """Reads the table as periods, with a guess if the target is unclear.
-
-    Args:
-        frame: Table as it was read.
-        typed: The same table with numbers and dates read from text.
-
-    Returns:
-        The choices, and the rows or None if the table has no periods.
-    """
+    """Reads the table as periods, or returns no rows if it has none."""
     likely = _column_roles.likely(typed)
     for fixed in ({}, *({"target": name} for name in likely[:1])):
         plan = _auto_plan.Plan(fixed=fixed)
@@ -282,3 +277,47 @@ def periods(
         plan.reasons |= dict.fromkeys(fixed, "its name and values fit best")
         return plan, rows
     return plan, None
+
+
+def _by_date(frame: pd.DataFrame) -> bool:
+    """Whether a table has one row per date and series."""
+    frame = frame.reset_index(drop=True)
+    plan, rows = _regular(frame, _columns.convert(frame))
+    # Rows that share a date are cases, and those need no date.
+    return rows is not None and plan.values["combine"] is None
+
+
+def _check_dates(frame: pd.DataFrame) -> None:
+    """Raises an error if a few cells hide that a table goes by date."""
+    for name in frame.select_dtypes(exclude="number"):
+        odd = _messy_text.undated(frame[name])
+        filled = (~_messy_text.is_blank(frame[name])).sum()
+        if not 0 < len(odd) < filled / 2:
+            continue
+        rest = frame.drop(index=odd.index)
+        # If the way to write dates changes, only a part of them is regular.
+        blocks = frame.index.isin(odd.index).cumsum()[rest.index]
+        longest = rest[blocks == np.bincount(blocks).argmax()]
+        if _by_date(rest) or _by_date(longest):
+            raise ValueError(_messy_text.no_date(odd))
+
+
+def periods(
+    frame: pd.DataFrame, typed: pd.DataFrame
+) -> tuple[_auto_plan.Plan, pd.DataFrame | None]:
+    """Reads the table as periods, with a guess if the target is unclear.
+
+    Args:
+        frame: Table as it was read.
+        typed: The same table with numbers and dates read from text.
+
+    Returns:
+        The choices, and the rows or None if the table has no periods.
+
+    Raises:
+        ValueError: If only a few cells, such as a total, have no date.
+    """
+    plan, rows = _regular(frame, typed)
+    if rows is None:
+        _check_dates(frame)
+    return plan, rows
