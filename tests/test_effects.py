@@ -223,7 +223,7 @@ def test_messages_say_what_to_do() -> None:
         _fit(data.drop(columns="sales"))
     with pytest.raises(ValueError, match="nothing to compare"):
         _fit(data.assign(discount="yes"))
-    with pytest.raises(ValueError, match="treated='red'"):
+    with pytest.raises(ValueError, match="treated='blue' or treated='red'"):
         _fit(data.replace({"discount": {"yes": "red", "no": "blue"}}))
     with pytest.raises(ValueError, match="Expected models from"):
         _fit(data, ["magic"])

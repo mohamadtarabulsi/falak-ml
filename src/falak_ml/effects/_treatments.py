@@ -57,7 +57,7 @@ def _ordered(name: str, found: list, positive, option: str) -> tuple:
             return found[first], found[1 - first]
     raise ValueError(
         f"{name!r} holds {found[0]!r} and {found[1]!r}. Say which one means "
-        f"yes, for example {option}={found[1]!r}."
+        f"yes, with {option}={found[0]!r} or {option}={found[1]!r}."
     )
 
 
