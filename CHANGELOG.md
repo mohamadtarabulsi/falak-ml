@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 0.10.0
 
 - [Say what you want to know](docs/your-words.md): `falak-ml customers.csv "who
   will leave?"` finds the column that you mean, or the command that answers. A

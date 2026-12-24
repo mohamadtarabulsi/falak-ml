@@ -14,7 +14,7 @@ published Falak ML wheel. The script generates its own data.
 ```sh
 python3.12 -m venv local/venv-forecasts
 . local/venv-forecasts/bin/activate
-python -m pip install "falak-ml[train]==0.9.0" "darts==0.48.1" \
+python -m pip install "falak-ml[train]==0.10.0" "darts==0.48.1" \
     "mlforecast==1.1.0" "scikit-learn==1.9.1" "pandas==2.3.3"
 python benchmarks/external_forecasts.py
 ```

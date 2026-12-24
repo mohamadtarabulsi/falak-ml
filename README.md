@@ -75,10 +75,22 @@ Later, `falak-ml model.falak` predicts new rows with that model or checks if it
 still holds. [See what it
 recognizes](https://github.com/mohamadtarabulsi/falak-ml/blob/main/docs/start.md).
 
+Or say what you want to know, in your own words:
+
+```sh
+falak-ml churn.csv "who will leave?"
+```
+
+A small language model on your computer reads the question and picks the column.
+If it isn't sure, a terminal shows you its three best guesses first. On 256
+questions about public tables that it had never seen, it picked the right column
+or asked in 97%. [See how to
+ask](https://mohamadtarabulsi.github.io/falak-ml/your-words/).
+
 Install it with Python 3.11 or later:
 
 ```sh
-python -m pip install "falak-ml[forecast,excel]"
+python -m pip install "falak-ml[forecast,excel,words]"
 ```
 
 New to Python? [Follow the steps for Windows, macOS or
@@ -112,6 +124,7 @@ print(result)
 | You ask | Command | Guide |
 | --- | --- | --- |
 | What will we sell next week? | `falak-ml auto` | [Forecast a spreadsheet](https://mohamadtarabulsi.github.io/falak-ml/auto/) |
+| Which column answers my question? | `falak-ml yourfile.csv "who will leave?"` | [Ask in your own words](https://mohamadtarabulsi.github.io/falak-ml/your-words/) |
 | Can I set everything myself? | `falak-ml advanced` | [Advanced mode](https://mohamadtarabulsi.github.io/falak-ml/advanced/) |
 | How much should I order today? | `falak-ml order-plan` | [Plan orders](https://mohamadtarabulsi.github.io/falak-ml/order-plan/) |
 | What can this table predict at all? | `falak-ml explore` | [Try every column](https://mohamadtarabulsi.github.io/falak-ml/every-column/) |

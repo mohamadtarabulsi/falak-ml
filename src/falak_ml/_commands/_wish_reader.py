@@ -27,7 +27,7 @@ FOLDER = "FALAK_ML_READER"
 _LIBRARIES = ("onnxruntime", "tokenizers", "huggingface_hub")
 _FILES = ("reader.onnx", "tokenizer.json")
 _REPOSITORY = "mohamadtarabulsi/falak-ml-reader"
-_REVISION = "main"
+_REVISION = "91008e38ff1b52798b1c00b77e2ed1be22aed16f"
 
 # The model learned with these sizes, counted in parts of words.
 _LONGEST = 1024
