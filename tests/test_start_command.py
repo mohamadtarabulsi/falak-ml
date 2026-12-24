@@ -118,6 +118,14 @@ def _table(kind: str) -> pd.DataFrame:
         "rows": pd.DataFrame(
             rng.normal(size=(90, 3)), columns=["fresh", "milk", "frozen"]
         ),
+        "built": pd.DataFrame(
+            {
+                "year": np.repeat([2023, 2024, 2025], 90),
+                "month": np.arange(270) % 12 + 1,
+                "area": rng.uniform(50, 250, 270).round(),
+                "price": rng.uniform(9e4, 5e5, 270).round(),
+            }
+        ),
         "homes": pd.DataFrame(
             {
                 "sold_on": rng.permutation(np.repeat(dates, 3)),
@@ -142,6 +150,7 @@ def _table(kind: str) -> pd.DataFrame:
         ("past", "check-forecasts FILE"),
         ("models", "model-trial FILE --live old --new new --actual actual"),
         ("homes", "table FILE --target price --time sold_on"),
+        ("built", "table FILE --target price"),
         ("web", "auto FILE --horizon 14"),
         ("channels", "effect FILE --spend tv_S ooh_S search_S --sales revenue"),
         ("trial", "effect FILE --treatment test_group --outcome converted"),

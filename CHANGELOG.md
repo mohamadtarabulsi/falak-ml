@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `falak-ml yourfile.csv` no longer ends with an error for a table with one row
+  per case that has a year beside a month. 0.9.0 took the two for one column.
 - `forecast.predict`, `run` and `backtest` name `forecast.Predictor` when they
   refuse series that start on different dates.
 - [Published data](docs/published-data.md) no longer points to ALFRED, whose

@@ -384,6 +384,8 @@ def overview(path: pathlib.Path) -> Overview:
         questions += future
     else:
         date = plan.values.get("date") if future else None
+        # A year beside a month can't order the rows of a table by itself.
+        date = date if isinstance(date, str) else None
         questions += [*_rows(typed, file, date), *future]
     names = tuple(str(name) for name in frame)
     questions = [_named(question, names) for question in [*questions, ELSE]]
