@@ -96,10 +96,11 @@ def check_sheet(frame: pd.DataFrame) -> None:
     if not titled and tables:
         tables.insert(0, f"{_shown(header)} (the first row)")
     if len(tables) > 1:
+        columns = "; ".join(tables)
         raise ValueError(
             f"This sheet holds {len(tables)} tables. Their columns are "
-            f"{'; '.join(tables)}. Put each table into a file or sheet of its "
-            "own, with the column names in the first row"
+            f"{columns}. Put each table into a file or sheet of its own, with "
+            "the column names in the first row"
         )
     if tables:
         check_header(frame)

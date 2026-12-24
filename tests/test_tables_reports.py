@@ -60,7 +60,10 @@ def test_every_score_of_classes_can_be_clear(metric):
     assert not _reports.clear(_reports.gain(answers, actual, usual, usual))
     # A single row of the other class says little and must not stop the run.
     actual = np.arange(200) // 199
-    assert _reports.clear(_reports.gain(answers, actual, good, usual)) in (True, False)
+    assert _reports.clear(_reports.gain(answers, actual, good, usual)) in (
+        True,
+        False,
+    )
 
 
 def test_large_scores_are_written_in_full():
