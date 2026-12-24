@@ -108,8 +108,9 @@ Check this before you use it:
 ```
 
 It asks about an input that is only filled in for one answer, one that sounds
-like the end of the matter and says a lot about the answer, and one that does
-nearly all of the work. Leave them out with `--ignore collection_fee`, or with
+like the end of the matter and says a lot about the answer, one that does nearly
+all of the work, and a text that removes more than nine tenths of the error,
+such as a note that says "Asked to end the contract". Leave them out with `--ignore collection_fee`, or with
 `roles={"collection_fee": "ignored"}` in Python. `falak-ml loans.csv` asks you
 before it trains.
 

@@ -182,7 +182,7 @@ def test_texts_stay_if_quick_models_run_out_of_time(limit, role):
     fold.without = lambda name: fold
     budget = _budget.Budget(limit)
     score = _quick.scorer(table, {"linear": 1}, 1, budget)
-    kept, _ = _media_tables.useful(table, [fold], score, budget)
+    kept, _, _ = _media_tables.useful(table, [fold], score, budget)
     assert kept.columns[0].role == role
 
 

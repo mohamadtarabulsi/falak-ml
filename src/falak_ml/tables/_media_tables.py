@@ -176,7 +176,7 @@ def useful(
     folds: list[_folds.Fold],
     score: _quick.Score,
     budget: _budget.Budget,
-) -> tuple[_training.Table, list[_folds.Fold]]:
+) -> tuple[_training.Table, list[_folds.Fold], dict[str, tuple[float, float]]]:
     """Leaves out texts, documents and photos that don't lower the error.
 
     Quick models are scored on the same held-out rows with and without each
@@ -188,8 +188,12 @@ def useful(
         score: Returns the error of fast models on some folds.
         budget: Time for all models. Columns that a tenth of it is too short
             to judge are kept.
+
+    Returns:
+        The table and folds without the useless columns, and the errors
+        without and with each column that was judged.
     """
-    columns = {item.name: item for item in table.columns}
+    columns, worth = {item.name: item for item in table.columns}, {}
     judged, error = _quick.some(folds, budget), None
     for name, item in columns.items():
         used = sum(other.role != "ignored" for other in columns.values())
@@ -201,9 +205,10 @@ def useful(
         without = None if error is None else score(fewer)
         if without is None:
             break
+        worth[name] = without, error
         columns[name] = _verdict(table.answers, item, without, error)
         if columns[name].role == "ignored":
             judged, error = fewer, without
             folds = _quick.without(folds, name)
     kept = dataclasses.replace(table, columns=tuple(columns.values()))
-    return kept, folds
+    return kept, folds, worth

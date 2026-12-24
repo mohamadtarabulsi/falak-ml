@@ -95,6 +95,8 @@ further than the forecasts, for example by product.
   number.
 - A day, week or month that is not over yet is left out, and so is a value such
   as -999 that stands for a missing one.
+- A last value far below all earlier ones stays, and the report asks about it. A
+  week with two days of sales looks like that, and so does a real collapse.
 - Names such as Week starting and Week ending say which seven days belong to a
   week. Without such a word, weeks named by a Friday, Saturday or Sunday end on
   that day, and the others start on theirs. A note shows the days of one week.

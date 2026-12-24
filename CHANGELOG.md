@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `forecast.clean_data` and `falak-ml yourfile.csv` ask about a last value that
+  is far below all earlier ones, such as a week with two days of sales.
+- Table predictions ask about a text that almost tells the answer, such as a
+  note on why a customer left, and give the score without it.
 - `falak-ml explore --columns` trains the columns that you name. If no column
   can be learned, the error says why for each.
 - `falak-ml yourfile.csv` and `falak-ml explore` keep their time limit on files

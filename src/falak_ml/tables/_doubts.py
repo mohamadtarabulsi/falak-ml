@@ -14,7 +14,11 @@ from falak_ml.tables import _quick
 from falak_ml.tables import _reports
 from falak_ml.tables import _training
 
+# Errors of quick models without an input and with it, by its name.
+_Worth = dict[str, tuple[float, float]]
 _READ = ("number", "category")
+# A text that removes more of the error than this says what happened.
+_TELLS = 0.9
 # How much worse the latest rows can be predicted without a word about it.
 _WORSE = 1.1
 
@@ -33,12 +37,46 @@ def _reasons(
     return found
 
 
+def _count(columns: abc.Iterable[_columns.Column]) -> int:
+    """Counts the inputs that are used."""
+    return sum(item.role != "ignored" for item in columns)
+
+
+def _worth(
+    table: _training.Table,
+    folds: list[_folds.Fold],
+    names: list[str],
+    score: _quick.Score,
+) -> _Worth:
+    """Scores quick models without each of some inputs, and with all."""
+    error = score(folds) if names else None
+    if error is None or _count(table.columns) < 2:
+        return {}
+    found = {name: score(_quick.without(folds, name)) for name in names}
+    return {
+        name: (without, error)
+        for name, without in found.items()
+        if without is not None
+    }
+
+
+def _telling(table: _training.Table, worth: _Worth) -> _Worth:
+    """Picks texts that say what happened, such as the reason for leaving."""
+    texts = {item.name for item in table.columns if item.role == "text"}
+    return {
+        name: (without, error)
+        for name, (without, error) in worth.items()
+        if name in texts and 0 <= error < (1 - _TELLS) * without
+    }
+
+
 def _late_inputs(
     table: _training.Table,
     folds: list[_folds.Fold],
     left: abc.Mapping[str, float],
     target: str,
     score: _quick.Score,
+    told: _Worth,
 ) -> tuple[str, ...]:
     """Says which inputs may be filled in later, and the score without them.
 
@@ -48,22 +86,20 @@ def _late_inputs(
         left: Part of the answer that each input leaves open on its own.
         target: Name of the column to predict.
         score: Returns the error of quick models on some folds.
+        told: Texts that almost tell the answer, with their errors.
     """
-    found = _reasons(table, left, target)
-    used = [item.name for item in table.columns if item.role != "ignored"]
-    if not found:
-        return ()
-    error = score(folds)
+    found = dict.fromkeys(told, "almost tells the answer in words")
+    found |= _reasons(table, left, target)
+    rest = [name for name in found if name not in told]
+    worth = told | _worth(table, folds, rest, score)
     said = []
     for name, why in found.items():
         line = (
             f"{name} {why}. Leave it out if you don't know it yet when you "
             f"predict {target}"
         )
-        fewer = _quick.without(folds, name) if len(used) > 1 else None
-        without = score(fewer) if fewer and error is not None else None
-        if without is not None:
-            change = _reports.change(table.answers, without, error)
+        if name in worth:
+            change = _reports.change(table.answers, *worth[name])
             line += f" ({change}, with quick models)"
         said.append(f"{line}.")
     return tuple(said)
@@ -83,7 +119,7 @@ def _faded(
     names = [item.name for item in table.columns if item.role in _READ]
     gone = _fading.find(folds[-1], names, table.answers.classes)
     for name in gone:
-        used = sum(item.role != "ignored" for item in columns.values())
+        used = _count(columns.values())
         fewer = _quick.without(folds, name)
         error, without = score(folds[-1:]), score(fewer[-1:])
         if used < 2 or error is None or without is None or without >= error:
@@ -137,8 +173,9 @@ def review(
         The table and folds without the useless inputs, and what the user
         should check first.
     """
-    table, folds = _media_tables.useful(table, folds, score, budget)
+    table, folds, worth = _media_tables.useful(table, folds, score, budget)
     if table.ordered:
         table, folds = _faded(table, folds, score)
     some = _quick.some(folds, budget)
-    return table, folds, _late_inputs(table, some, left, target, score)
+    told = _telling(table, worth)
+    return table, folds, _late_inputs(table, some, left, target, score, told)

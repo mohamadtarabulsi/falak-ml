@@ -2,6 +2,7 @@
 """Tests how table predictions question answers and inputs."""
 
 import types
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -97,6 +98,25 @@ def test_an_input_filled_in_for_one_answer_is_questioned():
         clean.leaderboard()["log_loss"].iat[0], abs=1e-3
     )
     assert "Check this" not in clean.report()
+
+
+@pytest.mark.parametrize("told", [1.0, 0.5])
+def test_a_text_that_tells_the_answer_is_questioned(told):
+    """A text that only helps is a usual input, and is no question."""
+    data = _loans()
+    rng = np.random.default_rng(6)
+    late = (data["defaulted"] == "yes").to_numpy()
+    says = np.where(rng.random(600) < told, late, rng.random(600) < 0.5)
+    first = np.where(says, "Sent to the collection office", "Asked for a copy")
+    codes = rng.integers(1000, 90000, 600).astype(str)
+    data["note"] = [f"{x} of the letter, no {y}" for x, y in zip(first, codes)]
+    model = tables.TablePredictor("defaulted")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model.fit(data, _MODELS, n_jobs=1)
+    assert model.columns().set_index("name").loc["note", "role"] == "text"
+    asked = "note almost tells the answer in words" in model.report()
+    assert asked == (told == 1.0)
 
 
 def test_names_and_strength_together_raise_a_question():

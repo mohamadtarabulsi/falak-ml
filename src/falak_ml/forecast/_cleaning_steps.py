@@ -17,6 +17,9 @@ _COMBINE = ("sum", "mean", "last", "first", "min", "max")
 _MOST = 0.02
 # Share of rows that may repeat a label that is meant for one row each.
 _ALIKE = 0.05
+# A last value under this part of all others, after this many, is questioned.
+_FALLEN = 0.7
+_FEWEST = 12
 # What to write when a repair is applied, and when it is not.
 _WORDS = {
     "codes": (
@@ -334,6 +337,37 @@ def finish(work: Work, fix: bool, as_of) -> None:
     frame = work.frame
     ahead = frame["y"].notna() & (frame["ds"] > max(now, period))
     work.doubt(ahead, "{count} value{s} dated after today, from {start} on")
+
+
+def fallen(work: Work) -> None:
+    """Questions a last value that is far below every earlier one.
+
+    A week with two days of sales looks like that, and so does a real collapse.
+    The step down has to be the largest yet. In simulated series without such an
+    end, at most 1 in 200 was questioned.
+    """
+    if isinstance(work.freq, int):
+        return
+    rows = work.frame[work.frame["y"].notna()]
+    groups = rows.groupby("unique_id")["y"]
+    fall = groups.shift() - rows["y"]
+    last = rows.index.isin(groups.tail(1).index)
+    names = rows["unique_id"][~last]
+    earlier = rows["y"][~last].groupby(names)
+    falls = fall[~last].groupby(names).max().clip(lower=0)
+    ends = rows[last].set_index("unique_id")
+    lowest = earlier.min().reindex(ends.index)
+    low = (
+        (earlier.size().reindex(ends.index) >= _FEWEST)
+        & (lowest > 0)
+        & (ends["y"] < _FALLEN * lowest)
+        & (fall[last].to_numpy() > falls.reindex(ends.index))
+    )
+    work.doubt(
+        work.frame.index.isin(rows.index[last][low.to_numpy()]),
+        "the last value, {value:g} on {start}, is far below all earlier ones. "
+        "Leave it out if that period was not complete",
+    )
 
 
 def tidy(work: Work) -> int:

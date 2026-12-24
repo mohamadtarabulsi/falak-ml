@@ -150,6 +150,39 @@ def test_doubtful_values_are_only_reported():
     assert 'Add "zeros" to fix' in str(clean)
 
 
+def _ends(data, change):
+    """Returns the findings about the last value of the first series."""
+    rows = data.index[data["unique_id"] == "s00"][-1:]
+    findings = forecast.clean_data(_plant(data, rows, change)).findings
+    return findings[findings["finding"].str.contains("far below all earlier")]
+
+
+@pytest.mark.parametrize("days", [200, 14])
+def test_a_last_value_far_below_the_others_is_questioned(days):
+    """A week with two days of sales looks like that."""
+    found = _ends(_sales(2, days), lambda y: y * 0.2)
+    assert found["unique_id"].tolist() == ["s00"]
+    assert "Leave it out if" in found["finding"].iat[0]
+
+
+@pytest.mark.parametrize(
+    "days,part,quiet",
+    [
+        # An ordinary end.
+        (200, 1.0, False),
+        # Sales as low as on other days.
+        (200, 0.2, True),
+        # Too few values to know what is usual.
+        (12, 0.2, False),
+    ],
+)
+def test_usual_last_values_are_no_question(days, part, quiet):
+    data = _sales(2, days)
+    if quiet:
+        data = _plant(data, [50, 90], lambda y: y * 0.1)
+    assert _ends(data, lambda y: y * part).empty
+
+
 def test_codes_in_inputs():
     """Points to -999 in a column that a model would learn from."""
     data = _sales(2, 60).assign(heat=20.0, y=1.0)

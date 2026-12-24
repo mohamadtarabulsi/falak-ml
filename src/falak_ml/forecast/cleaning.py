@@ -155,6 +155,7 @@ def clean_data(
     steps.empty_shelves(work)
     steps.judge(work, chosen)
     steps.finish(work, "unfinished" in chosen, as_of)
+    steps.fallen(work)
     steps.sold_out(work)
     gap = steps.tidy(work)
     return CleanData(
