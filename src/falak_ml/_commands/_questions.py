@@ -12,10 +12,12 @@ from falak_ml._commands import _guesses
 from falak_ml._commands import _judged
 from falak_ml.assistant import _look
 from falak_ml.forecast import _auto_plan
+from falak_ml.forecast import _column_roles
 from falak_ml.forecast import _plain_words
 from falak_ml.recommend import _events
 from falak_ml.tables import _answers
 from falak_ml.tables import _columns
+from falak_ml.tables import _media_cells
 
 # How far ahead to look unless the user says so, in periods.
 _AHEAD = {"h": 48, "D": 14, "B": 10, "W": 8, "M": 6, "Q": 4, "Y": 3}
@@ -23,15 +25,26 @@ _FEWEST_ALIKE = 20
 _FEWEST_PLACES = 5
 _FEWEST_TRIED = 30
 _MOST_GAPS = 3
+# More rows than this would take minutes and tell nothing new.
+_ENOUGH_ROWS = 50_000
 
 
 @dataclasses.dataclass(frozen=True)
 class Overview:
-    """What a file holds and what it can answer, the likeliest first."""
+    """What a file holds and what it can answer, the likeliest first.
+
+    Attributes:
+        lines: What to print about the file.
+        questions: What it can answer.
+        table: Its rows with numbers and dates read, or None for a model.
+        periods: What a forecast found out about the table, such as its date
+            and freq, or nothing if it can't be forecast.
+    """
 
     lines: list[str]
     questions: list[_asking.Question]
     table: pd.DataFrame | None = None
+    periods: dict = dataclasses.field(default_factory=dict)
 
 
 ELSE = _asking.Question(
@@ -358,6 +371,36 @@ def _named(
     return dataclasses.replace(question, command=tuple(command))
 
 
+def part(frame: pd.DataFrame) -> pd.DataFrame:
+    """Takes enough rows of a large table to see what it can answer.
+
+    Whole customers or stores stay together, as a few of their dates would
+    look like no calendar at all.
+    """
+    if len(frame) <= _ENOUGH_ROWS:
+        return frame
+    most = len(frame) / _column_roles.FEWEST
+    kinds = {
+        name: frame[name].nunique()
+        for name in frame
+        if _column_roles.is_label(frame[name], str(name))
+    }
+    kinds = {name: count for name, count in kinds.items() if 1 < count <= most}
+    if not kinds:
+        return frame.head(_ENOUGH_ROWS)
+    values = frame[max(kinds, key=kinds.get)]
+    sizes = values.value_counts(sort=False).reindex(values.dropna().unique())
+    kept = sizes.index[sizes.cumsum() <= _ENOUGH_ROWS]
+    # One store alone can have more rows than enough.
+    return frame[values.isin([*kept, sizes.index[0]])].head(_ENOUGH_ROWS)
+
+
+def _plain(frame: pd.DataFrame) -> pd.DataFrame:
+    """Drops photos and lists, whose cells can't be compared."""
+    held = [name for name in frame if _media_cells.holds_objects(frame[name])]
+    return frame.drop(columns=held)
+
+
 def overview(path: pathlib.Path) -> Overview:
     """Reads a table and finds what it can answer.
 
@@ -369,6 +412,8 @@ def overview(path: pathlib.Path) -> Overview:
     """
     frame, file = forecast.read_data(path), str(path)
     lines = [f"{len(frame):,} rows and {frame.shape[1]:,} columns."]
+    names = tuple(str(name) for name in frame)
+    frame = part(_plain(frame))
     typed = _columns.convert(frame)
     questions = [
         *_judged.questions(frame, typed, file),
@@ -387,6 +432,5 @@ def overview(path: pathlib.Path) -> Overview:
         # A year beside a month can't order the rows of a table by itself.
         date = date if isinstance(date, str) else None
         questions += [*_rows(typed, file, date), *future]
-    names = tuple(str(name) for name in frame)
     questions = [_named(question, names) for question in [*questions, ELSE]]
-    return Overview(lines, questions, typed)
+    return Overview(lines, questions, typed, plan.values if future else {})

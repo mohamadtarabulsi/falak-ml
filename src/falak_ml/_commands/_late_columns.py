@@ -12,6 +12,9 @@ from falak_ml.tables import _columns
 from falak_ml.tables import _late
 from falak_ml.tables import _spellings
 
+# What is filled in late shows in this many rows, and more take long to read.
+_MOST_ROWS = 50_000
+
 
 def find(command: list[str]) -> tuple[dict[str, str], str]:
     """Reads the table of a command and finds what may be filled in late.
@@ -31,6 +34,8 @@ def find(command: list[str]) -> tuple[dict[str, str], str]:
 
 def among(frame: pd.DataFrame, target: str) -> dict[str, str]:
     """Finds what may be filled in late in a table that was read."""
+    if len(frame) > _MOST_ROWS:
+        frame = frame.sample(_MOST_ROWS, random_state=0).sort_index()
     frame = _columns.convert(frame, [target])
     frame = frame.iloc[_answers.given(frame[target])].reset_index(drop=True)
     merged, _ = _spellings.merge(frame[target])

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: SUL-1.0
 """Read numbers and dates the way people type them into spreadsheets."""
 
+from collections import abc
 import datetime
 import itertools
 import re
@@ -101,10 +102,30 @@ def same_rows(left: pd.DataFrame, right: pd.DataFrame) -> bool:
     return left.equals(right) or _untyped(left).equals(_untyped(right))
 
 
+def each(text: pd.Series, change: abc.Callable) -> pd.Series:
+    """Rewrites a column of text, working on equal entries only once.
+
+    Args:
+        text: Texts and missing entries.
+        change: Takes a column of different texts and returns it rewritten.
+    """
+    places, distinct = pd.factorize(text)
+    changed = change(pd.Series(distinct, dtype=text.dtype))
+    return changed.reindex(places).set_axis(text.index).rename(text.name)
+
+
+def matches(text: pd.Series, form: str) -> pd.Series:
+    """Marks the texts that have a form, looking at equal ones only once."""
+    distinct = text.dropna().drop_duplicates()
+    return text.isin(distinct[distinct.str.fullmatch(form)])
+
+
 def is_blank(values: pd.Series) -> pd.Series:
     """Marks entries that hold nothing, or a word for it such as n/a."""
-    text = values.astype(str).str.strip().str.lower()
-    return values.isna() | text.isin(_BLANK)
+    text = values.astype(str)
+    distinct = text.dropna().drop_duplicates()
+    blank = distinct[distinct.str.strip().str.lower().isin(_BLANK)]
+    return values.isna() | text.isin(blank)
 
 
 def empty_rows(frame: pd.DataFrame) -> pd.Series:
@@ -154,6 +175,11 @@ def _plain(values: pd.Series) -> pd.Series:
     # Most columns hold bare numbers, and stripping signs takes long.
     if _BARE.fullmatch("".join(text.fillna("nan"))):
         return text
+    return each(text, _stripped)
+
+
+def _stripped(text: pd.Series) -> pd.Series:
+    """Removes spaces around numbers, underscores in them and other signs."""
     text = text.str.strip().str.replace(_text_style.UNDERSCORE, "", regex=True)
     return bare(text)
 
@@ -163,7 +189,7 @@ def _grouped(text: pd.Series, given: pd.Series) -> bool:
 
     With points only, the sign of euros behind the numbers has to say so.
     """
-    long = text.str.fullmatch(_text_style.THOUSANDS)
+    long = matches(text, _text_style.THOUSANDS)
     if not long.any():
         return False
     short = text[~long]
@@ -183,7 +209,7 @@ def _style(text: pd.Series, given: pd.Series) -> str | None:
         text: Plain text of the entries that are not blank.
         given: The same entries as they were written.
     """
-    point, comma = (text.str.fullmatch(form).sum() for form in (_POINT, _COMMA))
+    point, comma = (matches(text, form).sum() for form in (_POINT, _COMMA))
     if point > comma:
         return "a decimal comma, as in 1.234,50"
     if _grouped(text, given):
@@ -245,7 +271,7 @@ def numbers(values: pd.Series) -> tuple[pd.Series, np.ndarray, str | None]:
     blank = (values.isna() | text.isin(_BLANK)).to_numpy()
     style = _style(text[~blank], values[~blank])
     note = style and f"Read {values.name} with {style}"
-    words = ~(text.str.fullmatch(_POINT if style else _COMMA) | blank)
+    words = ~(matches(text, _POINT if style else _COMMA) | blank)
     if style:
         text = text.str.replace(".", "").str.replace(",", ".")
     if words.sum() > _STRAY * len(values):
@@ -263,7 +289,7 @@ def looks_numeric(values: pd.Series) -> bool:
     kind = pd.api.types.infer_dtype(values, skipna=True)
     if kind not in KINDS or pd.api.types.is_numeric_dtype(values):
         return False
-    text = _plain(values.dropna())
+    text = _plain(values.dropna().astype(str).drop_duplicates())
     text = text[~text.isin(_BLANK)]
     if text.empty or text.str.match(r"[+-]?0\d").any():
         return False

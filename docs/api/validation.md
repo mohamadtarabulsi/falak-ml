@@ -304,7 +304,7 @@ Names start at `falak_ml`. For example, import `from falak_ml.cv import walkforw
 | [`tables.chances.find`](../../src/falak_ml/tables/chances.py#L137) | Finds the column with the chances and the one with what happened. |
 | [`tables.chances.recognized`](../../src/falak_ml/tables/chances.py#L162) | Finds the two columns if a name leaves no doubt about the chances. |
 | [`tables.chances.check_chances`](../../src/falak_ml/tables/chances.py#L197) | Checks whether 70% really means seven times in ten. |
-| [`tables.every_column.try_columns`](../../src/falak_ml/tables/every_column.py#L147) | Predicts every column from the others with one small, quick model. |
+| [`tables.every_column.try_columns`](../../src/falak_ml/tables/every_column.py#L151) | Predicts every column from the others with one small, quick model. |
 | [`tables.media_settings.MediaModel`](../../src/falak_ml/tables/media_settings.py#L14) | Weights on the Hugging Face Hub, fixed to one revision. |
 | [`tables.media_settings.MediaSettings`](../../src/falak_ml/tables/media_settings.py#L164) | How to read the photo, document and text columns of a table. |
 | [`tables.media_settings.find`](../../src/falak_ml/tables/media_settings.py#L214) | Returns the model behind a name, or nothing for your own function. |

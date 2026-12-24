@@ -72,6 +72,10 @@ falak-ml churn.csv --minutes 30
 On a table with 31,000 rows, three minutes instead of one brought the average
 error of a price from 7.07 down to 4.62. A simple guess was off by 138.
 
+On a file with hundreds of thousands of rows, a model learns from as many of
+them as the time allows, picked at random. The report says how many, and more
+minutes mean more rows.
+
 `falak-ml explore` also takes `--full 5` to train five columns, and
 `--quality fast` for fewer models.
 

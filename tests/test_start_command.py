@@ -366,3 +366,45 @@ def test_mistakes_are_explained(
     with pytest.raises(SystemExit):
         _start(monkeypatch, *arguments)
     assert message in capsys.readouterr().err
+
+
+def test_a_guessed_column_is_not_the_choice_of_the_user(tmp_path):
+    """Two unknown columns of numbers need a guess, which has its reason."""
+    dates = pd.date_range("2025-01-01", periods=120).astype(str)
+    rng = np.random.default_rng(0)
+    table = {"day": dates, "abc": rng.random(120), "xyz": rng.random(120)}
+    path = tmp_path / "sensors.csv"
+    pd.DataFrame(table).to_csv(path, index=False)
+    lines = "\n".join(_questions.overview(path).lines)
+    assert "Column to forecast: abc (its name and values fit best)" in lines
+    assert "you chose it" not in lines
+
+
+def _overview(table: pd.DataFrame, folder) -> _questions.Overview:
+    """Saves a table and reads what it can answer."""
+    path = folder / "table.parquet"
+    table.to_parquet(path)
+    return _questions.overview(path)
+
+
+def test_a_table_with_photos_has_questions(tmp_path):
+    """The first bytes of a photo can't be read as text."""
+    table = _people()
+    table["photo"] = [b"\xff\xd8\xff\xe0" + bytes([row]) for row in range(90)]
+    found = _overview(table, tmp_path)
+    assert found.lines == ["90 rows and 4 columns."]
+    assert found.questions[0].text == "Can the other columns predict left?"
+    assert "photo" not in found.table
+
+
+@pytest.mark.parametrize("order", [["day", "shop"], ["shop", "day"]])
+def test_a_part_of_a_large_table_keeps_whole_shops(order, monkeypatch):
+    """The first rows alone would hold only one day of most shops."""
+    monkeypatch.setattr(_questions, "_ENOUGH_ROWS", 200)
+    days = pd.date_range("2025-01-01", periods=30)
+    shops = [f"shop {number}" for number in range(100)]
+    rows = pd.MultiIndex.from_product([days, shops], names=["day", "shop"])
+    table = rows.to_frame(index=False).sort_values(order, kind="stable")
+    found = _questions.part(table.assign(sold=1))
+    assert found["shop"].value_counts().tolist() == [30] * 6
+    assert len(_questions.part(table[["day"]])) == 200

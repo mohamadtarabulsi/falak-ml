@@ -41,6 +41,12 @@ _STOCK_WORDS = _STOCK | set(
     "on in is at end of day units qty quantity level left closing available "
     "store shelf".split()
 )
+# A place in the day or week, or a time that passed, isn't a calendar.
+_NO_CALENDAR = re.compile(
+    r"(?:minute|hour|day|week|month) ?of ?(?:the )?"
+    r"(?:hour|day|week|month|quarter|year)\b|"
+    r"\b(?:last|past|previous|since|until|per|in|to|between)\b"
+)
 # The target that counts rows, such as visits or tickets, in place of a column.
 COUNT = "rows"
 _SAMPLE = 200
@@ -149,6 +155,8 @@ def _faults(values: pd.Series) -> tuple[float, float]:
 def _is_step(values: pd.Series, name: str) -> bool:
     """Tells whether whole numbers count periods, as years do."""
     if _rank(name, _DATES) == len(_DATES) or values.nunique() <= 12:
+        return False
+    if _NO_CALENDAR.search(" ".join(words(name))):
         return False
     steps = text.steps(values)
     return _cleaning_work.integers(steps) and steps.isna().mean() <= _FAULTY

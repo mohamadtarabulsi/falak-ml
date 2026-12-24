@@ -18,6 +18,8 @@ _TREES = 40
 _FEWEST_ROWS = 30
 # More kinds of words than this are names, not answers.
 _MOST_KINDS = 30
+# Reading text from this many rows takes about a second.
+_MOST_READ = 50_000
 # Trees tell gaps from every number by this value.
 _GAP = -1e9
 _LARGEST = 1e37
@@ -54,7 +56,7 @@ def _known(values: pd.Series) -> tuple[np.ndarray, pd.Series]:
         usable = np.isfinite(kept.to_numpy(float))
     else:
         # An answer that is there only once can't be both.
-        usable = kept.map(kept.value_counts()).gt(1).to_numpy()
+        usable = kept.duplicated(keep=False).to_numpy()
     return rows[usable], kept[usable]
 
 
@@ -138,6 +140,8 @@ def _some(frame: pd.DataFrame, names: list, rows: int) -> pd.DataFrame:
     """Reads numbers from text and picks rows at random."""
     if missing := [name for name in names if name not in frame]:
         raise ValueError(f"Missing columns: {missing}")
+    if len(frame) > _MOST_READ:
+        frame = frame.sample(_MOST_READ, random_state=0)
     frame = _columns.convert(frame, names)
     if len(frame) > rows:
         frame = frame.sample(rows, random_state=0).reset_index(drop=True)
@@ -173,13 +177,12 @@ def try_columns(
     Raises:
         ValueError: If a column isn't in the table, or no column varies.
     """
-    end = time.monotonic() + seconds
     frame = sources.read_data(data).reset_index(drop=True)
     names = list(frame) if columns is None else list(columns)
     frame = _some(frame, names, rows)
     items = {item.name: item for item in _columns.inspect(frame, {})}
     blocks = _blocks(items.values(), frame)
-    found = []
+    end, found = time.monotonic() + seconds, []
     for name in names:
         if found and time.monotonic() > end:
             found.append(_row(note="not tried, as the time was over"))

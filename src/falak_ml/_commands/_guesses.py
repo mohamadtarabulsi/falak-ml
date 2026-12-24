@@ -8,6 +8,7 @@ import pandas as pd
 
 from falak_ml.forecast import _auto_plan
 from falak_ml.forecast import _column_roles
+from falak_ml.tables import _media_cells
 
 _WORDS = {
     "answer": (
@@ -70,7 +71,9 @@ def _numeric(values: pd.Series) -> bool:
 
 def _two(values: pd.Series) -> bool:
     """Says whether a column holds two answers, such as yes and no."""
-    kinds = values.dropna().astype(str).str.strip()
+    if _media_cells.holds_objects(values):
+        return False
+    kinds = values.dropna().drop_duplicates().astype(str).str.strip()
     return kinds[kinds.ne("")].nunique() == 2
 
 
@@ -272,7 +275,10 @@ def periods(
     for fixed in ({}, *({"target": name} for name in likely[:1])):
         plan = _auto_plan.Plan(fixed=fixed)
         try:
-            return plan, _auto_plan.rows(plan, frame)[0].data
+            rows = _auto_plan.rows(plan, frame)[0].data
         except ValueError:
             continue
+        # The user chose nothing yet.
+        plan.reasons |= dict.fromkeys(fixed, "its name and values fit best")
+        return plan, rows
     return plan, None

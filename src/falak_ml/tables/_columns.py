@@ -3,6 +3,7 @@
 
 from collections import abc
 import dataclasses
+import functools
 
 import pandas as pd
 
@@ -66,7 +67,12 @@ class Column:
 
 def _trimmed(values: pd.Series) -> pd.Series:
     """Trims text and treats placeholders as missing."""
-    trimmed = values.astype("string").str.strip()
+    return _messy_text.each(values.astype("string"), _without_blanks)
+
+
+def _without_blanks(text: pd.Series) -> pd.Series:
+    """Trims different texts and treats placeholders as missing."""
+    trimmed = text.str.strip()
     return trimmed.mask(trimmed.str.lower().isin(BLANK))
 
 
@@ -110,9 +116,10 @@ def _codes(given: pd.Series) -> bool:
 
 def _counts(given: pd.Series) -> bool:
     """Returns whether texts are plain numbers and lose nothing as such."""
-    if given.empty or not given.str.fullmatch(_PLAIN).all():
+    distinct = given.drop_duplicates()
+    if given.empty or not distinct.str.fullmatch(_PLAIN).all():
         return False
-    return not (_codes(given) or _messy_text.decimal_comma(given))
+    return not (_codes(distinct) or _messy_text.decimal_comma(given))
 
 
 def convert(
@@ -160,11 +167,15 @@ def read_numbers(
         return values.astype(float)
     if decimal_comma is None:
         decimal_comma = _messy_text.decimal_comma(values)
-    plain = _messy_text.bare(_trimmed(values))
-    if decimal_comma:
-        plain = plain.str.replace(".", "").str.replace(",", ".")
-    plain = plain.str.replace(",", "")
-    return _messy_text.plain_numbers(plain).astype(float)
+
+    def parse(text: pd.Series) -> pd.Series:
+        plain = _messy_text.bare(text)
+        if decimal_comma:
+            plain = plain.str.replace(".", "").str.replace(",", ".")
+        plain = plain.str.replace(",", "")
+        return _messy_text.plain_numbers(plain).astype(float)
+
+    return _messy_text.each(_trimmed(values), parse)
 
 
 def read_dates(values: pd.Series, day_first: bool | None = None) -> pd.Series:
@@ -180,10 +191,13 @@ def read_dates(values: pd.Series, day_first: bool | None = None) -> pd.Series:
     else:
         if day_first is None:
             day_first = _messy_text.day_first(values)
-        dates = _text_style.to_dates(
-            plain_text(values), day_first, errors="coerce", utc=True
+        parse = functools.partial(
+            _text_style.to_dates,
+            first=day_first,
+            errors="coerce",
+            utc=True,
         )
-        dates = _messy_text.near(dates)
+        dates = _messy_text.near(_messy_text.each(plain_text(values), parse))
     if dates.dt.tz is not None:
         dates = dates.dt.tz_convert("UTC").dt.tz_localize(None)
     return dates
@@ -214,7 +228,8 @@ def _sentences(given: pd.Series) -> bool:
     """Returns whether texts have at least four words on average."""
     if _media_texts.dense(" ".join(given.head(100))):
         return given.str.len().mean() >= 8
-    return given.str.count(r"\s+").mean() >= 3
+    gaps = _messy_text.each(given, lambda text: text.str.count(r"\s+"))
+    return gaps.mean() >= 3
 
 
 def _amounts(name: str, filled: pd.Series) -> Column | None:
@@ -227,19 +242,25 @@ def _amounts(name: str, filled: pd.Series) -> Column | None:
     filled = filled.mask(unknown)
     for word in dict.fromkeys(["", _written.unit(filled.dropna())]):
         numbers = _written.without(filled, word)
-        if not _codes(numbers) and _parsed(numbers, read_numbers):
+        codes = _codes(numbers.drop_duplicates())
+        if not codes and _parsed(numbers, read_numbers):
             behind = f", {word} stands behind the numbers" if word else ""
             return Column(name, "number", note + behind, unit=word)
     return None
 
 
+def _without_few_units(text: pd.Series) -> pd.Series:
+    """Removes the words behind numbers if there are only a few of them."""
+    parts = text.str.extract(_written.WITH_UNIT)
+    few = parts[1].nunique() <= _FEW_UNITS
+    return parts[0].fillna(text) if few else text
+
+
 def _mixed(given: pd.Series) -> str:
     """Says if most cells of a column of words are many different numbers."""
-    parts = given.str.extract(_written.WITH_UNIT)
-    numbers = given
-    if parts[1].nunique() <= _FEW_UNITS:
-        numbers = parts[0].fillna(given)
-    found = read_numbers(numbers)
+    if given.nunique() <= _MANY:
+        return ""
+    found = read_numbers(_messy_text.each(given, _without_few_units))
     words = given[read_numbers(given).isna()]
     # Codes such as 07030 are all numbers, but stay words.
     few = found.notna().mean() <= 0.5 or found.nunique() <= _MANY
@@ -266,13 +287,23 @@ def _words(name: str, values: pd.Series) -> Column:
     return Column(name, "category", _mixed(given))
 
 
+def _loose(values: pd.Series) -> str:
+    """Says which objects stand in the cells instead of text, if any."""
+    if values.dtype != object:
+        return ""
+    if values.map(pd.api.types.is_list_like).any():
+        return "holds lists. Give each of their entries a column of its own"
+    if values.map(type).eq(bytes).any():
+        return "holds files, which weren't opened"
+    return ""
+
+
 def _role(name: str, values: pd.Series, files: bool) -> Column:
     """Chooses the role of one column from its values alone."""
     media = _media_cells.role(values) if files else None
     if media is not None:
         return Column(name, media)
-    if values.dtype == object and values.map(pd.api.types.is_list_like).any():
-        note = "holds lists. Give each of their entries a column of its own"
+    if note := _loose(values):
         return Column(name, "ignored", note)
     if values.nunique(dropna=False) < 2:
         return Column(name, "ignored", "has the same value in every row")

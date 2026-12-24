@@ -629,3 +629,33 @@ def test_rows_without_a_store_belong_to_no_series(kind, blank):
     rows = pd.DataFrame({"unique_id": ids, "ds": days[:2]})
     store = names.restore(rows)["Store"]
     assert _messy_text.is_blank(store).tolist() == [True, False]
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["hour_of_day", "WeekOfYear", "days_since_order", "logins last week"],
+)
+def test_a_time_that_passed_is_no_calendar(name):
+    """Whole numbers count periods only under the name of a period."""
+    table = pd.DataFrame({name: np.arange(60), "sales": np.arange(60) % 7})
+    with pytest.raises(ValueError, match="No column holds dates"):
+        roles.find(table)
+    assert roles.find(table.rename(columns={name: "week"})).date == "week"
+
+
+@pytest.mark.parametrize("kind", ["object", "string"])
+def test_equal_texts_are_read_once(kind):
+    """The result is the same as if every row was read by itself."""
+    text = pd.Series(["1 kg", np.nan, "2 kg", "1 kg", ""], [3, 3, 1, 0, 2])
+    text = text.astype(kind).rename("weight")
+    seen = []
+
+    def shorter(values):
+        seen.extend(values)
+        return values.str.replace(" kg", "")
+
+    found = _messy_text.each(text, shorter)
+    assert seen == ["1 kg", "2 kg", ""]
+    pd.testing.assert_series_equal(
+        found, text.str.replace(" kg", ""), check_dtype=False
+    )

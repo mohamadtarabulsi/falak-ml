@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `falak-ml explore --columns` trains the columns that you name. If no column
+  can be learned, the error says why for each.
+- `falak-ml yourfile.csv` and `falak-ml explore` keep their time limit on files
+  with hundreds of thousands of rows. They read enough rows to choose the
+  question, learn from as many as the time allows and say how many that were.
+  Equal texts are read only once everywhere.
+- Parquet files with photos or categories no longer end those two commands with
+  "can't decode byte" or "Unordered Categoricals".
+- A column such as `hour_of_day` or `days_since_order` isn't taken for the date
+  of each row any more.
 - `falak-ml yourfile.csv` no longer ends with an error for a table with one row
   per case that has a year beside a month. 0.9.0 took the two for one column.
 - Tables with whole numbers of 20 digits or more, such as account numbers or

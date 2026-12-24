@@ -19,8 +19,17 @@ HELP = "Try every column of a table and fully train the likeliest answers"
 # Longest first look, in seconds and as a part of all the time.
 _LOOK = 60.0
 _LOOK_SHARE = 0.2
+# Where a model is worth more than a guess that is off by less on average.
+_BETTER = {
+    "class": "  Its chances still say more than a guess does.",
+    "number": "  It is worse in usual rows, but better in the extreme ones.",
+}
 # Too little time for any model, in minutes.
 _SHORT = 0.03
+# Cells of text that can be read and learned in a minute. Numbers take a tenth.
+_CELLS = 2_000_000
+_FEWEST_ROWS = 10_000
+_REASONS = 3
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -36,6 +45,13 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         default=3,
         metavar="COUNT",
         help="how many columns to train fully (default: 3)",
+    )
+    parser.add_argument(
+        "--columns",
+        nargs="+",
+        default=[],
+        metavar="COLUMN",
+        help="columns to train fully, instead of trying every one",
     )
     parser.add_argument(
         "--minutes",
@@ -81,6 +97,18 @@ def _place(folder: pathlib.Path, name: str) -> pathlib.Path:
     return place
 
 
+def _enough(frame: pd.DataFrame, name: str, minutes: float) -> pd.DataFrame:
+    """Picks as many rows with an answer as can be learned in the time."""
+    numbers = frame.select_dtypes("number").shape[1]
+    cost = frame.shape[1] - 0.9 * numbers
+    most = max(int(_CELLS * minutes / cost), _FEWEST_ROWS)
+    if len(frame) <= most:
+        return frame
+    answers = importlib.import_module("falak_ml.tables._answers")
+    known = frame.iloc[answers.given(frame[name])]
+    return known.sample(min(most, len(known)), random_state=0).sort_index()
+
+
 def _learnable(frame: pd.DataFrame, name: str, folder: pathlib.Path):
     """Clears answers that are there only once, which no model can test.
 
@@ -90,7 +118,7 @@ def _learnable(frame: pd.DataFrame, name: str, folder: pathlib.Path):
     columns = importlib.import_module("falak_ml.tables._columns")
     values = columns.convert(frame[[name]], [name])[name]
     numbers = importlib.import_module("pandas").api.types.is_numeric_dtype
-    once = values.map(values.value_counts()).eq(1)
+    once = values.notna() & ~values.duplicated(keep=False)
     if numbers(values) or not once.any():
         rows, once = frame.copy(deep=False), once[:0]
     else:
@@ -107,7 +135,7 @@ def _described(model, place: pathlib.Path, once: int, count: int) -> list[str]:
     if not model.beats_guess():
         lines.append("  Don't use it. It is no better than a guess.")
     elif error >= guess:
-        lines.append("  Its chances still say more than a guess does.")
+        lines.append(_BETTER[kind])
     lines += [f"  Check first: {doubt}" for doubt in model.doubts()]
     if once:
         rows = "row with an answer of its own"
@@ -130,7 +158,8 @@ def _train(search: _Search, name: str, minutes: float) -> None:
     table = importlib.import_module("falak_ml._commands.table")
     warnings = importlib.import_module("warnings")
     args, place = search.args, _place(search.folder, str(name))
-    rows, once = _learnable(search.frame, name, args.file.parent)
+    some = _enough(search.frame, name, minutes)
+    rows, once = _learnable(some, name, args.file.parent)
     found = late.among(rows, name)
     options = argparse.Namespace(
         file=args.file,
@@ -156,6 +185,9 @@ def _train(search: _Search, name: str, minutes: float) -> None:
     log.save(place, [picked, *log.late(found, options.ignore, False)])
     lines = _described(model, place, once, count)
     lines += [f"  Left out {other}: it {found[other]}." for other in found]
+    if len(some) < len(search.frame):
+        count, whole = f"{len(some):,}", f"{len(search.frame):,}"
+        lines.append(f"  Learned from {count} of {whole} rows to save time.")
     print("\n".join(lines), flush=True)
     search.lines += lines
     kind, error, guess, _ = every.scores(model.held_out_predictions())
@@ -206,34 +238,53 @@ def _saved(search: _Search) -> None:
         "their names and a quick model of every column speak for them",
         ", ".join(instead[:3]),
     )
-    log.save(search.folder, [decision])
+    log.save(search.folder, [] if search.args.columns else [decision])
+
+
+def _likely(args: argparse.Namespace, frame, typed) -> tuple[list, str]:
+    """Lists the columns to try, and the first one if the names tell it."""
+    guesses = importlib.import_module("falak_ml._commands._guesses")
+    questions = importlib.import_module("falak_ml._commands._questions")
+    roles = importlib.import_module("falak_ml.forecast._column_roles")
+    if args.columns:
+        return [roles.by_name(frame, name) for name in args.columns], ""
+    first = questions.unanswered(typed)
+    names = [name for name in (first, *guesses.ranked(typed)) if name != ""]
+    names = list(dict.fromkeys([*names, *frame]))
+    return [name for name in names if name != args.time], first
 
 
 def _looked(args: argparse.Namespace, folder: pathlib.Path) -> _Search:
-    """Tries every column with a quick model and orders them."""
+    """Tries the columns with a quick model and orders them."""
     data = importlib.import_module("falak_ml.forecast.data")
     roles = importlib.import_module("falak_ml.forecast._column_roles")
     every = importlib.import_module("falak_ml._commands._every")
-    questions = importlib.import_module("falak_ml._commands._questions")
     tables = importlib.import_module("falak_ml.tables")
     columns = importlib.import_module("falak_ml.tables._columns")
+    questions = importlib.import_module("falak_ml._commands._questions")
     frame = data.read_data(args.file)
     if args.time:
         args.time = roles.by_name(frame, args.time)
-    typed = columns.convert(frame)
-    first = questions.unanswered(typed)
-    ranked = importlib.import_module("falak_ml._commands._guesses").ranked
-    names = [name for name in (first, *ranked(typed)) if name != ""]
-    names = [name for name in dict.fromkeys([*names, *frame])]
-    names = [name for name in names if name != args.time]
+    typed = columns.convert(questions.part(frame))
+    names, first = _likely(args, frame, typed)
     seconds = min(_LOOK, _LOOK_SHARE * 60 * args.minutes)
-    print(
-        f"Trying each of {len(names):,} columns with a quick model. "
-        f"All of this takes at most {args.minutes:g} minutes."
-    )
+    if not args.columns:
+        print(f"Trying each of {len(names):,} columns with a quick model.")
+    most = "1 minute" if args.minutes == 1 else f"{args.minutes:g} minutes"
+    print(f"All of this takes at most {most}.")
     tried = tables.try_columns(frame, names, seconds=seconds)
     order = every.order(typed, tried, first)
+    if args.columns:
+        args.full = len(names)
+        order = [name for name in dict.fromkeys(names) if name in order]
     return _Search(args, folder, frame, typed, tried, order)
+
+
+def _reasons(tried: pd.DataFrame) -> str:
+    """Says why no column became an answer."""
+    noted = tried[tried["note"].ne("")].head(_REASONS)
+    why = ", ".join(f"{row.column} {row.note}" for row in noted.itertuples())
+    return ": ".join(filter(None, ["No column could be learned", why]))
 
 
 def execute(args: argparse.Namespace) -> None:
@@ -255,7 +306,7 @@ def execute(args: argparse.Namespace) -> None:
     search = _looked(args, folder)
     _train_likeliest(search, end)
     if not search.trained:
-        raise ValueError("No column of this table could be learned")
+        raise ValueError(_reasons(search.tried))
     left = [name for name in search.order if name not in search.trained]
     rest = every.others(search.tried, left)
     print("\n".join(rest))

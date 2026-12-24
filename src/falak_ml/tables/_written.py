@@ -5,6 +5,8 @@ import re
 
 import pandas as pd
 
+from falak_ml.forecast import _messy_text
+
 # A number and one word behind it, such as 118.3 m2, 1 250 kg or 72 °C. Neither
 # 10x20 nor 10h30 is one.
 WITH_UNIT = (
@@ -13,9 +15,14 @@ WITH_UNIT = (
 )
 
 
+def _units(given: pd.Series) -> pd.Series:
+    """Returns the word behind each number, such as kg."""
+    return given.str.extract(WITH_UNIT)[1]
+
+
 def unit(given: pd.Series) -> str:
     """Returns the most common word behind numbers, such as kg, if any."""
-    words = given.str.extract(WITH_UNIT)[1].mode()
+    words = _messy_text.each(given, _units).mode()
     return "" if words.empty else str(words.iat[0])
 
 
@@ -23,8 +30,11 @@ def without(values: pd.Series, word: str) -> pd.Series:
     """Removes the unit behind the numbers of a column."""
     if not word or pd.api.types.is_numeric_dtype(values):
         return values
-    text = values.astype("string").str.strip()
-    return text.str.replace(rf"\s*{re.escape(word)}$", "", regex=True)
+    behind = rf"\s*{re.escape(word)}\s*$"
+    return _messy_text.each(
+        values.astype("string"),
+        lambda text: text.str.replace(behind, "", regex=True).str.strip(),
+    )
 
 
 def plain(values: pd.Series) -> pd.Series:
@@ -38,7 +48,8 @@ def signed(values: pd.Series) -> bool:
     """Returns whether a column has percent signs."""
     if pd.api.types.is_numeric_dtype(values):
         return False
-    return bool(values.astype(str).str.contains("%", regex=False).any())
+    distinct = values.astype(str).drop_duplicates()
+    return bool(distinct.str.contains("%", regex=False).any())
 
 
 def shares(numbers: pd.Series) -> bool:

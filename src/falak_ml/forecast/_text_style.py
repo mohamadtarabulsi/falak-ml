@@ -57,7 +57,8 @@ def short_dates(values: pd.Series) -> pd.DataFrame:
     """Lists the different dates such as 5/4/2025 with their parts."""
     if pd.api.types.is_datetime64_any_dtype(values):
         values = values.iloc[:0]
-    text = values.dropna().astype(str).str.strip().drop_duplicates()
+    text = values.dropna().astype(str).drop_duplicates()
+    text = text.str.strip().drop_duplicates()
     parts = text.str.extract(_SHORT_DATE).dropna()
     return parts.astype({"first": int, "second": int})
 

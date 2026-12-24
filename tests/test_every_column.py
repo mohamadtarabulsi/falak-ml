@@ -13,6 +13,7 @@ from falak_ml import __main__
 from falak_ml import tables
 from falak_ml._commands import _every
 from falak_ml._commands import _questions
+from falak_ml._commands import explore
 from falak_ml._commands import start
 
 
@@ -250,3 +251,58 @@ def test_minutes_limit_a_forecast(tmp_path, monkeypatch):
     _run(monkeypatch, path, "--minutes", 1.5)
     assert ran[0][0] == "auto"
     assert ran[0][ran[0].index("--set") + 1] == "time_limit=90"
+
+
+def test_too_few_answers_are_named(tmp_path):
+    """Someone with seven rows learns why there is no model."""
+    path = tmp_path / "letters.csv"
+    pd.DataFrame(
+        {"sad": range(1, 14, 2), "calm": [1, 5, 2, 8, 3, 9, 4]}
+    ).to_csv(path, index=False)
+    with pytest.raises(
+        ValueError, match="learned: calm has too few answers, sad"
+    ):
+        start.run(["explore", str(path)])
+
+
+def test_a_model_for_extreme_rows_says_so(tmp_path):
+    """The error of a few huge answers can matter more than the usual one."""
+    rng = np.random.default_rng(0)
+    share = rng.random(400)
+    paid = np.where(share > 0.5, rng.random(400) < 0.4, False) * 1000.0
+    path = tmp_path / "claims.csv"
+    pd.DataFrame({"share": share, "paid": paid + rng.random(400)}).to_csv(
+        path, index=False
+    )
+    output = tmp_path / "answers"
+    options = ["--columns", "paid", "--quality", "fast"]
+    start.run(["explore", str(path), *options, "--output", str(output)])
+    report = (output / "report.txt").read_text(encoding="utf-8")
+    assert "worse in usual rows, but better in the extreme ones" in report
+
+
+def test_categories_and_files_are_tried_or_named():
+    """Parquet files hold categories, and photos can't be read as text."""
+    flats = _flats()
+    flats["balcony"] = flats["balcony"].astype("category")
+    photos = [b"\xff\xd8\xff" + bytes([row]) for row in range(240)]
+    found = tables.try_columns(flats.assign(photo=photos))
+    found = found.set_index("column")
+    assert found["kind"]["balcony"] == "class"
+    assert found["note"]["photo"] == "holds files, which weren't opened"
+
+
+def test_a_large_table_is_learned_from_some_rows(tmp_path, monkeypatch):
+    """Every row without an answer is still filled in."""
+    monkeypatch.setattr(explore, "_CELLS", 1)
+    monkeypatch.setattr(explore, "_FEWEST_ROWS", 120)
+    flats = _flats()
+    flats.loc[:29, "rent"] = np.nan
+    path, folder = tmp_path / "flats.csv", tmp_path / "found"
+    flats.to_csv(path, index=False)
+    columns = ("--columns", "rent", "--quality", "fast")
+    _run(monkeypatch, "explore", path, *columns, "--output", folder)
+    report = (folder / "report.txt").read_text(encoding="utf-8")
+    assert "Learned from 120 of 240 rows to save time." in report
+    assert len(pd.read_csv(folder / "rent" / "held_out.csv")) == 120
+    assert len(pd.read_csv(folder / "rent" / "predictions.csv")) == 30
