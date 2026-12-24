@@ -9,6 +9,8 @@
 - A test on past dates refuses an input whose first value came later than the
   date of the forecast. Before, the first value stood in for the blanks before
   it, which that forecast could not know.
+- [Known forecasting mistakes](docs/gaps.md#we-test-for-these-known-forecasting-mistakes):
+  tests repeat six bug reports of MLForecast, Darts and StatsForecast.
 
 ## 0.9.0
 
