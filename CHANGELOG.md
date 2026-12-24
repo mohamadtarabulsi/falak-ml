@@ -12,6 +12,12 @@
   a short `--minutes` or `time_limit` could end without any model.
 - Parquet and JSON files with lists in their cells no longer end with
   "unhashable type" or take hours. `read_data` turns the lists into tuples.
+- New rows can write yes and no in another way than the training table, such as
+  1, t or yes instead of True. `TablePredictor`, `SurvivalPredictor` and
+  `UpliftPredictor` took those for an unknown word and predicted wrongly.
+- A column called `delivery month` keeps its values beside a date column called
+  `delivery`. Before, the month of that date replaced them without a word. The
+  same goes for `days`, `day`, `weekday`, `hour` and `words`.
 - `forecast.predict`, `run` and `backtest` name `forecast.Predictor` when they
   refuse series that start on different dates.
 - [Published data](docs/published-data.md) no longer points to ALFRED, whose

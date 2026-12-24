@@ -3,6 +3,7 @@
 
 from collections import abc
 import copy
+import itertools
 
 import numpy as np
 import pandas as pd
@@ -21,12 +22,41 @@ _HEADS = {
 # Histogram trees accept at most 255 categories including missing ones.
 _MOST_LEVELS = 250
 _OTHER = "(other)"
+# Ways to write yes and no. Excel, databases and Python each use another one.
+_YES = ("true", "yes", "y", "t", "1")
+_NO = ("false", "no", "n", "f", "0")
 # Patterns per column that matter even to models that pay for every column.
 _MAIN_PATTERNS = 10
 
 
 def _spelling(name: str, index: int) -> str:
     return f"{name} spelling {index}"
+
+
+def _unused(name: str, taken: abc.Container[str]) -> str:
+    """Returns the name, or one with a number behind it if it is taken."""
+    counted = (f"{name} ({count})" for count in itertools.count(2))
+    return (
+        name
+        if name not in taken
+        else next(other for other in counted if other not in taken)
+    )
+
+
+def _spelled(levels: list[str]) -> dict[str, str]:
+    """Returns the category for each way to write it, in small letters.
+
+    If two categories say yes and no, all other words for these count, too.
+    """
+    # The most common spelling comes first and wins.
+    alike = {level.casefold(): level for level in reversed(levels)}
+    words = alike.keys() - {_OTHER}
+    pair = [words.intersection(kinds) for kinds in (_YES, _NO)]
+    if len(words) != 2 or not all(pair):
+        return alike
+    for kinds, (word,) in zip((_YES, _NO), pair):
+        alike |= dict.fromkeys(kinds, alike[word])
+    return alike
 
 
 def minor(columns: abc.Iterable[_columns.Column]) -> tuple[str, ...]:
@@ -117,6 +147,8 @@ class Encoder:
         self._heads: dict[str, dict] = {}
         self._spellings: dict[str, pipeline.Pipeline] = {}
         self._label = "prediction"
+        # Models saved by version 0.9.0 or earlier learned without it.
+        self._renames = True
 
     def without(self, name: str) -> "Encoder":
         """Returns an encoder that leaves one input out."""
@@ -223,9 +255,24 @@ class Encoder:
             ]
             for index, values in enumerate(found, start=1):
                 made[f"{item.name} {self._label} {index}"] = values
+            made = self._apart(item, made, columns)
             self.made[item.name] = list(made)
             columns.update(made)
         return pd.DataFrame(columns, index=range(len(frame)))
+
+    def _apart(self, item: _columns.Column, made: dict, taken: dict) -> dict:
+        """Renames results that are called like another input.
+
+        The month of a column called delivery would replace one that is called
+        delivery month.
+        """
+        if not getattr(self, "_renames", False):
+            return made
+        others = {str(i.name) for i in self.columns if i is not item}
+        return {
+            _unused(name, others | taken.keys()): values
+            for name, values in made.items()
+        }
 
     def _results(self, item: _columns.Column, values: pd.Series) -> dict:
         """Reads one input, except for what was learned from the answers."""
@@ -257,12 +304,11 @@ class Encoder:
         """Groups rare and new values, keeping missing ones missing.
 
         A value that differs from a known one only in case counts as that one.
-        CSV files from Excel hold TRUE, for example, and its own files True.
+        CSV files from Excel hold TRUE, for example, its own files True and
+        databases 1 or t.
         """
         levels = self._levels[name]
-        # The most common spelling comes first and wins.
-        alike = {level.casefold(): level for level in reversed(levels)}
-        spelled = filled.str.casefold().map(alike)
+        spelled = filled.str.casefold().map(_spelled(levels))
         found = filled.where(filled.isin(levels), spelled)
         known = found.notna() | filled.isna()
         return pd.Categorical(found.where(known, _OTHER), categories=levels)

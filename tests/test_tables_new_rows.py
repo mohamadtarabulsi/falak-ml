@@ -9,6 +9,7 @@ import pytest
 
 from falak_ml import tables
 from falak_ml.tables import _columns
+from falak_ml.tables import _encoding
 from falak_ml.tables import _lineup
 
 _LINEAR = {"linear": _lineup.models(False, "fast")["linear"]}
@@ -201,3 +202,56 @@ def test_a_warning_names_new_text_that_leaves_a_doubt(known, new, said):
     found = [str(entry.message) for entry in caught]
     assert found == ([f"Check the new rows. {said}"] if said else [])
     assert all(entry.filename == __file__ for entry in caught)
+
+
+_WAYS = [
+    [True, False],
+    ["TRUE", "FALSE"],
+    [1, 0],
+    [1.0, 0.0],
+    ["1", "0"],
+    ["yes", "no"],
+    ["t", "f"],
+    ["Y", "N"],
+]
+
+
+@pytest.mark.parametrize("known", [_WAYS[0], _WAYS[2], _WAYS[5]])
+@pytest.mark.parametrize("new", _WAYS)
+def test_yes_and_no_can_be_written_in_other_ways(known, new):
+    """Python writes True, a database t or 1 and a person yes."""
+    if known == [1, 0] and new[0] in ("yes", "t", "Y"):
+        pytest.skip("such a word among numbers is unknown")
+    rng = np.random.default_rng(0)
+    promo = rng.integers(0, 2, 200)
+    sales = 100 * promo + rng.normal(0, 30, 200)
+    model = _learned([known[1 - x] for x in promo], sales)
+    found = model.predict(pd.DataFrame({"Input": new}))
+    assert np.allclose(found, [100, 0], atol=10)
+
+
+def test_other_pairs_of_words_stay_apart():
+    """Y and Z are no yes and no, so 1 is a new word."""
+    levels = _encoding.Encoder((_columns.Column("it", "category"),))
+    levels.fit(pd.DataFrame({"it": ["Y", "Z"] * 5}))
+    found = levels.transform(pd.DataFrame({"it": ["y", "1", "yes"]}))["it"]
+    assert found.tolist() == ["Y", "(other)", "(other)"]
+
+
+@pytest.mark.parametrize("name", ["delivery month", "delivery days", "1"])
+def test_a_column_named_like_a_part_of_another_counts(name):
+    """The month taken from a date would replace the one of the user."""
+    rng = np.random.default_rng(0)
+    start = pd.Timestamp("2025-01-01")
+    table = pd.DataFrame(
+        {
+            name: rng.integers(1, 13, 200),
+            "delivery": start + pd.to_timedelta(rng.integers(0, 300, 200), "D"),
+            1: rng.random(200),
+        }
+    )
+    usual = 10 * table[name]
+    table["cost"] = usual + rng.normal(0, 10, 200)
+    model = tables.TablePredictor("cost").fit(table[:150], _LINEAR, n_jobs=1)
+    found = model.predict(table[150:].drop(columns="cost"))
+    assert np.allclose(found, usual[150:], atol=12)

@@ -378,7 +378,10 @@ def swaps(item: Column, values: pd.Series) -> bool:
 
 
 def _numbers(item: Column, values: pd.Series) -> pd.Series:
-    """Reads numbers as they are written."""
+    """Reads numbers as they are written, and True as 1."""
+    if pd.api.types.infer_dtype(values, skipna=True) in ("string", "mixed"):
+        words = values.astype("string").str.strip().str.casefold()
+        values = values.mask(words.eq("true"), "1").mask(words.eq("false"), "0")
     return read_numbers(
         _written.without(values, item.unit), swaps(item, values)
     )
