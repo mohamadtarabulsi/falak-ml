@@ -14,6 +14,7 @@ from falak_ml.forecast.fitted import FittedRegression
 _MAX_BYTES = 1024 * 1024
 _READ_TIMEOUT = 5
 _REQUEST_TIMEOUT = 30
+_REST_TIMEOUT = 1
 
 
 class Server(http.server.HTTPServer):
@@ -33,6 +34,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     """Handles exactly one bounded request per connection."""
 
     server: Server
+    refused = False
 
     def handle(self):
         self.connection.settimeout(_READ_TIMEOUT)
@@ -42,8 +44,21 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         try:
             with contextlib.suppress(OSError):
                 super().handle()
+                if self.refused:
+                    self._discard()
         finally:
             timer.cancel()
+
+    def _discard(self):
+        """Reads the rest of a refused request.
+
+        A connection that is closed with unread bytes can lose the reply.
+        """
+        self.connection.shutdown(socket.SHUT_WR)
+        self.connection.settimeout(_REST_TIMEOUT)
+        left = 2 * _MAX_BYTES
+        while left > 0 and (part := self.connection.recv(65536)):
+            left -= len(part)
 
     def _expire(self):
         with contextlib.suppress(OSError):
@@ -55,6 +70,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def _reply(self, status: int, body: dict):
         data = json.dumps(body, allow_nan=False).encode("utf-8")
         self.close_connection = True
+        self.refused = status >= 400
         self.send_response_only(status)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Content-Type", "application/json")

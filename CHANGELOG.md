@@ -14,6 +14,8 @@
 - Table predictions take a number such as -999 or 999999 in the column to
   predict for a missing answer, if several rows hold it and it is far from all
   others. The report names it.
+- The local forecast server reads the rest of a request that it refuses, so
+  that the reason also arrives on Windows.
 
 ## 0.10.0
 

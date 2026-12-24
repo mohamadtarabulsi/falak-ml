@@ -4,8 +4,10 @@
 import contextlib
 import http.client
 import json
+import select
 import socket
 import threading
+import time
 from unittest import mock
 
 import numpy as np
@@ -245,6 +247,24 @@ def test_invalid_requests_do_not_echo_input(port, body, status):
 )
 def test_http_rejects_invalid_headers(port, headers, status):
     assert _request(port, **headers)[0] == status
+
+
+def test_a_refusal_arrives_before_the_body_is_sent(port):
+    """A client that still sends its body isn't cut off."""
+    size = 300_000
+    head = (
+        f"POST /predict HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+        f"Content-Type: text/plain\r\nContent-Length: {size}\r\n\r\n"
+    )
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+        client.sendall(head.encode("ascii"))
+        assert select.select([client], [], [], 5)[0]
+        for _ in range(3):
+            client.sendall(b"x" * (size // 3))
+            time.sleep(0.05)
+        client.shutdown(socket.SHUT_WR)
+        with client.makefile("rb") as response:
+            assert int(response.readline().split()[1]) == 415
 
 
 @pytest.mark.parametrize(
