@@ -11,6 +11,7 @@ import pandas as pd
 
 from falak_ml.forecast import _input_cells
 from falak_ml.forecast import _ragged
+from falak_ml.forecast import _row_errors
 from falak_ml.forecast import _shared
 from falak_ml.forecast import _starts
 from falak_ml.forecast import _versions
@@ -29,6 +30,7 @@ class _WithRoles(panel.Panel):
     static: tuple[str, ...]
     categorical: tuple[str, ...]
     indexed: pd.DataFrame = dataclasses.field(repr=False)
+    starts: dict[str, pd.Series] = dataclasses.field(repr=False)
 
     def window(
         self, origin, horizon, *, max_history=None, include_releases=False
@@ -37,6 +39,12 @@ class _WithRoles(panel.Panel):
         history, future = super().window(
             origin, horizon, max_history=max_history, include_releases=True
         )
+        # The blanks before the first value hold that value, which a forecast
+        # made earlier could not know.
+        for name, dates in self.starts.items():
+            late = dates[dates > history["ds"].max()]
+            if not late.empty:
+                raise _row_errors.starts_late(name, late, origin)
         keys = pd.MultiIndex.from_frame(history[_KEYS])
         observed = self.indexed.loc[keys].reset_index(drop=True)
         source = pd.concat([history, observed], axis=1)
@@ -135,6 +143,7 @@ def prepare(
     if missing:
         raise ValueError(f"Missing observed columns: {sorted(missing)}")
     ids, dates = _series_ids(source), _timestamps(source["ds"])
+    starts = _input_cells.starts(source, past, ids, dates)
     source = _input_cells.fill(source, past + static, ids, dates)
     indexed = source[list(names)].copy()
     indexed["unique_id"] = ids
@@ -149,6 +158,7 @@ def prepare(
         static,
         categorical,
         indexed.set_index(_KEYS),
+        starts,
         _common_start=base._common_start,  # pylint: disable=protected-access
     )
 

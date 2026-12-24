@@ -132,7 +132,7 @@
  "calendar-gaps": [
   "Forecast through missing observations",
   "A shop can miss a day's sales report without recording zero sales. Use inspect_gaps to locate missing observations, then decide how long an old value can stand in during training. The ordinary run function still requires complete series on a shared calendar. To compare and save models on such data, set max_gap on a Predictor.",
-  "Fill gaps while comparing models. Choose a calendar and a fill policy. Publication times and evaluation. Calendar gaps. Gaps. Handle interior gaps. Predictor(max_gap=...). calendar gaps. calendar repair. gap policy. gaps. inspect_gaps. internal gaps. max_gap. missing observations. missing periods. prepare_gaps"
+  "Fill gaps while comparing models. Choose a calendar and a fill policy. Publication times and evaluation. Calendar gaps. Fill gaps. Gaps. Handle interior gaps. Predictor(max_gap=...). calendar gaps. calendar repair. gap policy. gaps. inspect_gaps. internal gaps. max_gap. missing observations. missing periods. prepare_gaps"
  ],
  "calendar-lags": [
   "Choose lags from the sampling frequency",
@@ -627,7 +627,7 @@
  "gaps": [
   "Forecasting coverage",
   "Start with the migration guide to match an existing forecasting workflow. The following checks help decide where to test your own data before replacing a production system.",
-  "Check compatibility. Coverage and remaining work"
+  "We test for these known forecasting mistakes. Check compatibility. Coverage and remaining work"
  ],
  "gaussian-quantiles": [
   "Estimate quantiles from held-out point errors",
@@ -711,7 +711,7 @@
  ],
  "input": [
   "Bring your own data",
-  "The same panel works with predict, run, auto_forecast and probabilistic. Use a pandas DataFrame or a file with dates in ds, numeric observations in y, and a text unique_id for each series. Omit unique_id for a single series. Use available_at for delayed observations. If you supply known future features, include their values through the forecast horizon. Add known_at, the time at which each row's features were known, if they arrived later than the first date of the table. Falak then keeps a backtest from using them too early. Without it, they count as planned from the start, as a calendar of holidays is. Always add it for forecasts of others, such as the weather: measured weather in the past rows would make a backtest look too good. Weights are numbers. Features can also be words, which become one input per word, or True and False, which count as 1 and 0. A blank feature in a past row takes the value before it, with a warning. If the file has typing mistakes, repeated rows or numbers stored as text, clean it first.",
+  "The same panel works with predict, run, auto_forecast and probabilistic. Use a pandas DataFrame or a file with dates in ds, numeric observations in y, and a text unique_id for each series. Omit unique_id for a single series. Use available_at for delayed observations. If you supply known future features, include their values through the forecast horizon. Add known_at, the time at which each row's features were known, if they arrived later than the first date of the table. Falak then keeps a backtest from using them too early. Without it, they count as planned from the start, as a calendar of holidays is. Always add it for forecasts of others, such as the weather: measured weather in the past rows would make a backtest look too good. Weights are numbers. Features can also be words, which become one input per word, or True and False, which count as 1 and 0. A blank feature in a past row takes the value before it, with a warning. Blanks before the first value take that first value, and a test on past dates before it stops with an error. If the file has typing mistakes, repeated rows or numbers stored as text, clean it first.",
   "Rename columns once. Pick a file format. Read a file from the web. Read and save in cloud storage. Query a database. Parquet, Arrow and Polars. Excel files. supported columnar\n  input. your data"
  ],
  "install": [

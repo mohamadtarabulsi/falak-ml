@@ -117,6 +117,19 @@ def notice(counts: abc.Mapping[str, int]) -> str:
     return f"Blank past inputs take the value before them: {columns}"
 
 
+def starts(
+    data: pd.DataFrame,
+    names: abc.Sequence[str],
+    ids: pd.Series,
+    dates: pd.Series,
+) -> dict[str, pd.Series]:
+    """Finds the date of the first value of each input in each series."""
+    return {
+        name: dates.mask(_blank(data[name])).groupby(ids).min()
+        for name in names
+    }
+
+
 def fill(
     data: pd.DataFrame,
     names: abc.Sequence[str],

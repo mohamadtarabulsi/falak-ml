@@ -282,6 +282,26 @@ def late(frame: pd.DataFrame, origins: object) -> ValueError:
     return ValueError(text)
 
 
+def starts_late(
+    name: str, starts: pd.Series, origin: pd.Timestamp
+) -> ValueError:
+    """Names an input whose first value comes after a past forecast.
+
+    Args:
+        name: The input.
+        starts: Date of its first value in each series that starts too late.
+        origin: First forecast date.
+    """
+    key = min(starts.index)
+    text = (
+        f"The forecast from {date(origin)} can't use {name}, whose first value "
+        f"for {key} is on {date(starts[key])}"
+    )
+    if len(starts) > 1:
+        text += f". Too late in {names(starts.index)}"
+    return ValueError(f"{text}. Test fewer past dates, or leave {name} out")
+
+
 def _finite(value: object) -> bool:
     try:
         return math.isfinite(float(value))
