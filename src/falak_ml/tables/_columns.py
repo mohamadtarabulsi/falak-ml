@@ -34,6 +34,10 @@ _FEW_UNITS = 5
 _PLAIN = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
 # Codes such as 07030, and telephone numbers.
 _CODES = r"0\d[\d\s]*|\+\d{1,3}(?:\s\d+){3,}"
+# Floats can't tell such numbers apart, but amounts of this size may be rounded.
+_LONG = r"\d{17,}"
+# Models that count with 32 bits can't hold these.
+_ENDLESS = r"\d{39,}"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -91,11 +95,24 @@ def _padded(filled: pd.Series) -> bool:
     return bool(filled.str.fullmatch(_CODES).any())
 
 
+def _long_codes(given: pd.Series) -> bool:
+    """Finds long codes, such as account numbers, which all have one length."""
+    if given.str.fullmatch(_ENDLESS).any():
+        return True
+    alike = given.str.len().nunique() == 1
+    return alike and bool(given.str.fullmatch(_LONG).all())
+
+
+def _codes(given: pd.Series) -> bool:
+    """Finds digits that would lose something as numbers."""
+    return _padded(given) or _long_codes(given)
+
+
 def _counts(given: pd.Series) -> bool:
     """Returns whether texts are plain numbers and lose nothing as such."""
     if given.empty or not given.str.fullmatch(_PLAIN).all():
         return False
-    return not (_padded(given) or _messy_text.decimal_comma(given))
+    return not (_codes(given) or _messy_text.decimal_comma(given))
 
 
 def convert(
@@ -122,7 +139,7 @@ def convert(
             continue
         # 10.000 is ten thousand beside 850, so its zeros have to stay.
         if _counts(_trimmed(frame[name]).dropna()):
-            changed[name] = pd.to_numeric(plain_text(frame[name]))
+            changed[name] = _messy_text.plain_numbers(plain_text(frame[name]))
     for name in frame.columns.intersection(list(answers)):
         if _messy_text.looks_numeric(changed[name]):
             changed[name] = _messy_text.numbers(changed[name])[0]
@@ -210,7 +227,7 @@ def _amounts(name: str, filled: pd.Series) -> Column | None:
     filled = filled.mask(unknown)
     for word in dict.fromkeys(["", _written.unit(filled.dropna())]):
         numbers = _written.without(filled, word)
-        if not _padded(numbers) and _parsed(numbers, read_numbers):
+        if not _codes(numbers) and _parsed(numbers, read_numbers):
             behind = f", {word} stands behind the numbers" if word else ""
             return Column(name, "number", note + behind, unit=word)
     return None

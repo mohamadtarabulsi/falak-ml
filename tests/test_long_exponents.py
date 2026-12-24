@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: SUL-1.0
-"""Codes that look like huge powers of ten don't end the program."""
+"""Codes and numbers that are too long for a computer don't end the program."""
 
 import numpy as np
 import pandas as pd
@@ -10,6 +10,7 @@ from falak_ml._commands import _questions
 from falak_ml.assistant import _menu
 from falak_ml.checks import model_check
 from falak_ml.forecast import _messy_text
+from falak_ml.tables import _columns
 
 # As an exponent, 7987739980 doesn't fit into 32 bits.
 _CODE = "023e7987739980d2"
@@ -57,3 +58,43 @@ def test_results_with_such_codes_are_read_again(tmp_path):
     assert model_check._loaded(path, False)["id"][0] == _CODE
     (tmp_path / "report.txt").write_text("Fine.", encoding="utf-8")
     assert _CODE in str(_menu._shown(str(tmp_path)))
+
+
+@pytest.mark.parametrize("dtype", [object, "string"])
+def test_numbers_beyond_64_bits_are_read(dtype):
+    """Amounts of any length are numbers. Codes of one length stay text."""
+    text = pd.DataFrame(
+        {
+            "wei": ["1000000000000000000000", "5", None],
+            "account": ["12345678901234567890", "1" * 20, None],
+            "share": ["0.1234567890123456", "0.9234567890123456", None],
+            "count": ["7", "8", None],
+        },
+        dtype=dtype,
+    )
+    found = _columns.convert(text)
+    assert found["wei"].tolist()[:2] == [1e21, 5]
+    assert found["account"].tolist()[:2] == ["12345678901234567890", "1" * 20]
+    assert found["share"].tolist()[:2] == [
+        0.1234567890123456,
+        0.9234567890123456,
+    ]
+    assert found["count"].tolist()[:2] == [7, 8]
+
+
+def test_table_with_puzzles_is_learned(tmp_path):
+    """A column with 81 digits in each row once ended the program."""
+    rng, path = np.random.default_rng(0), tmp_path / "puzzles.csv"
+    digits = rng.integers(1, 10, (80, 81))
+    clues = rng.integers(20, 40, 80)
+    pd.DataFrame(
+        {
+            "puzzle": ["".join(map(str, row)) for row in digits],
+            "clues": clues,
+            "minutes": 90 - 2 * clues + rng.normal(0, 3, 80).round(1),
+        }
+    ).to_csv(path, index=False)
+    assert _questions.overview(path).questions
+    model = tables.TablePredictor("minutes").fit(path, preset="fast", folds=2)
+    assert model.columns().set_index("name")["role"]["clues"] == "number"
+    assert len(model.predict(path)) == 80
