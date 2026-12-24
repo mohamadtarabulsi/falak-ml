@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- [Say what you want to know](docs/your-words.md): `falak-ml customers.csv "who
+  will leave?"` finds the column that you mean, or the command that answers. A
+  small language model reads the question on your computer. Install it with
+  `falak-ml[forecast,words]`. In 256 questions about public tables that it had
+  never seen, the right column was among the three it trains in 88%.
 - `forecast.clean_data` and `falak-ml yourfile.csv` ask about a last value that
   is far below all earlier ones, such as a week with two days of sales.
 - Table predictions ask about a text that almost tells the answer, such as a

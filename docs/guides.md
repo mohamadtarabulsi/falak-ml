@@ -313,6 +313,7 @@ Use your browser's Find command to search by topic or filename.
 - [Save a sales hierarchy with paired paths](component-hierarchy.md) · `component-hierarchy.md`
 - [Save a transformed regression](transform-archive.md) · `transform-archive.md`
 - [Save prediction intervals for a Polars forecast](polars-calibration.md) · `polars-calibration.md`
+- [Say what you want to know](your-words.md) · `your-words.md`
 - [Scale a panel and restore forecast samples](component-transform.md) · `component-transform.md`
 - [Score a saved forecast](serving.md) · `serving.md`
 - [Score forecasts after trading costs](after-costs.md) · `after-costs.md`

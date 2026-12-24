@@ -35,6 +35,14 @@ What else do you want to know?
 Type a number, or press Enter to stop:
 ```
 
+If you know your question, [write it in your own words](your-words.md):
+
+```sh
+falak-ml churn.csv "who will leave?"
+```
+
+That needs version 0.10.0 or later.
+
 Afterwards you can pick any other question by its number. You don't need to
 rename columns, choose models or read another guide.
 
@@ -62,6 +70,10 @@ Type a number or a name, or press Enter for rent:
 
 In 70 public tables whose owners named the answer, the first guess was right in
 40 and one of the three in 50.
+
+Asked [in your own words](your-words.md), such as `falak-ml homes.csv "how long
+until it sells?"`, it is right more often: in 88% of 256 questions one of the
+three was the column that was meant.
 
 ## What happens by itself
 

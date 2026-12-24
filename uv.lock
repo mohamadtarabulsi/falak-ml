@@ -1825,6 +1825,16 @@ train = [
     { name = "scikit-learn", version = "1.9.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scikit-learn", version = "1.10.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
+words = [
+    { name = "cloudpickle" },
+    { name = "huggingface-hub" },
+    { name = "joblib" },
+    { name = "onnxruntime" },
+    { name = "pandas" },
+    { name = "scikit-learn", version = "1.9.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scikit-learn", version = "1.10.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "tokenizers" },
+]
 xarray = [
     { name = "cloudpickle" },
     { name = "joblib" },
@@ -1897,6 +1907,7 @@ requires-dist = [
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'tirex2'" },
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'toto'" },
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'toto1'" },
+    { name = "falak-ml", extras = ["forecast"], marker = "extra == 'words'" },
     { name = "falak-ml", extras = ["forecast"], marker = "extra == 'xarray'" },
     { name = "falak-ml", extras = ["pooled", "columnar"], marker = "extra == 'platform'" },
     { name = "falak-ml", extras = ["tables"], marker = "extra == 'documents'" },
@@ -1908,6 +1919,7 @@ requires-dist = [
     { name = "holidays", marker = "extra == 'holidays'", specifier = ">=0.80,<1" },
     { name = "huggingface-hub", marker = "extra == 'patchtstfm'", specifier = ">=1" },
     { name = "huggingface-hub", marker = "extra == 'toto1'", specifier = ">=1" },
+    { name = "huggingface-hub", marker = "extra == 'words'", specifier = ">=1" },
     { name = "hypothesis", marker = "extra == 'test'", specifier = ">=6" },
     { name = "implicit", marker = "extra == 'recommend'", specifier = ">=0.7.2,<0.8" },
     { name = "joblib", marker = "extra == 'forecast'", specifier = ">=1.5" },
@@ -1927,6 +1939,7 @@ requires-dist = [
     { name = "numpy", marker = "extra == 'prophet'", specifier = "<2.5" },
     { name = "onnx", marker = "extra == 'onnx'", specifier = ">=1.18,<2" },
     { name = "onnxruntime", marker = "extra == 'onnx'", specifier = ">=1.22,<2" },
+    { name = "onnxruntime", marker = "extra == 'words'", specifier = ">=1.22,<2" },
     { name = "onnxscript", marker = "extra == 'onnx'", specifier = ">=0.5,<1" },
     { name = "openpyxl", marker = "extra == 'excel'", specifier = ">=3.1,<4" },
     { name = "optuna", marker = "extra == 'platform'", specifier = ">=4,<6" },
@@ -1966,6 +1979,7 @@ requires-dist = [
     { name = "timm", marker = "extra == 'images'", specifier = ">=1.0.20,<2" },
     { name = "tirex-2", marker = "extra == 'tirex2'", specifier = "==0.5.0" },
     { name = "tirex-ts", marker = "extra == 'tirex'", specifier = "==1.4.2" },
+    { name = "tokenizers", marker = "extra == 'words'", specifier = ">=0.21,<1" },
     { name = "torch", marker = "extra == 'onnx'", specifier = ">=2.9,<3", index = "https://download.pytorch.org/whl/cpu" },
     { name = "torch", marker = "extra == 'patchtstfm'", specifier = ">=2.8,<3", index = "https://download.pytorch.org/whl/cpu" },
     { name = "torch", marker = "extra == 'recommend-order'", specifier = ">=2.6,<3", index = "https://download.pytorch.org/whl/cpu" },
@@ -1980,7 +1994,7 @@ requires-dist = [
     { name = "transformers", marker = "extra == 'timesfm'", specifier = "==5.27.1" },
     { name = "xarray", marker = "extra == 'xarray'", specifier = ">=2024.1" },
 ]
-provides-extras = ["audit", "train", "forecast", "calendars", "holidays", "prophet", "tbats", "onnx", "diagnostics", "statsforecast", "neuralforecast", "xarray", "timesfm", "timesfm3", "patchtstfm", "t0", "tirex", "tirex2", "chronos", "toto1", "toto", "mlflow", "distributed", "pooled", "tables", "table-models", "options", "recommend", "recommend-order", "images", "documents", "sentences", "cloud", "assistant", "excel", "columnar", "ray", "spark", "platform", "test"]
+provides-extras = ["audit", "train", "forecast", "calendars", "holidays", "prophet", "tbats", "onnx", "diagnostics", "statsforecast", "neuralforecast", "xarray", "timesfm", "timesfm3", "patchtstfm", "t0", "tirex", "tirex2", "chronos", "toto1", "toto", "mlflow", "distributed", "pooled", "tables", "table-models", "words", "options", "recommend", "recommend-order", "images", "documents", "sentences", "cloud", "assistant", "excel", "columnar", "ray", "spark", "platform", "test"]
 
 [package.metadata.requires-dev]
 benchmarks = [

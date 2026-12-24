@@ -61,6 +61,7 @@ nav = [
     { "Overview" = "README.md" },
     { "Install" = "install.md" },
     { "Put in your data and get a finished model" = "start.md" },
+    { "Say what you want to know" = "your-words.md" },
     { "Open a saved model and use it again" = "saved-models.md" },
     { "Forecast sales from a spreadsheet" = "auto.md" },
     { "Ask Claude or ChatGPT for a forecast" = "assistant.md" },

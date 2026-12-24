@@ -55,11 +55,16 @@ score for it. In the last two it couldn't be learned. On 159 more tables, where
 a language model named the column from the owner's text, it was one of the three
 in 107. The names alone gave 95 there, and 50 of the first 70.
 
-If you meant another column, train it fully, too:
+So [say what you want to know](your-words.md) if you can, or name the columns to
+train fully:
 
 ```sh
-falak-ml table churn.csv --target tenure
+falak-ml churn.csv "how long do they stay?"
+falak-ml explore churn.csv --columns tenure calls
 ```
+
+Both need version 0.10.0 or later. Before it, `falak-ml table churn.csv --target
+tenure` trains one column.
 
 ## Set a time limit
 

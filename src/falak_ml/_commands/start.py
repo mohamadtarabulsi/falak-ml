@@ -19,6 +19,7 @@ if typing.TYPE_CHECKING:
     from falak_ml._commands import _asking
     from falak_ml._commands import _decisions
     from falak_ml._commands import _questions
+    from falak_ml._commands import _wishes
 
 HELP = "Say what a file can answer, and answer it (the same as falak-ml FILE)"
 
@@ -47,6 +48,11 @@ def routed(arguments: abc.Sequence[str]) -> list[str]:
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     """Declares the file, the answer known beforehand and the folder."""
     parser.add_argument("file", type=pathlib.Path, help="table or saved model")
+    parser.add_argument(
+        "wish",
+        nargs="*",
+        help='what you want to know, such as "who will leave?"',
+    )
     parser.add_argument(
         "--answer",
         type=int,
@@ -356,6 +362,52 @@ def _commands_to_copy(found: _questions.Overview) -> None:
         print(f"  {number}  {_written(question.command)}")
 
 
+def _meant(
+    args: argparse.Namespace, reading: _wishes.Reading, names: tuple[str, ...]
+) -> tuple[tuple[str, ...], _decisions.Decision]:
+    """Settles which columns a wish means, and asks if that isn't sure."""
+    log = importlib.import_module("falak_ml._commands._decisions")
+    title, (first, *rest) = "Column to predict", reading.columns
+    if args.ask or not reading.sure and sys.stdin.isatty():
+        asking = importlib.import_module("falak_ml._commands._asking")
+        prompt = "Which column holds what you want to know?"
+        blank = asking.Blank(prompt, "column", first, names, reading.columns)
+        (name,) = _asked(blank)
+        others = ", ".join(n for n in reading.columns if n != name)
+        return (name,), log.Decision(title, name, log.YOU, "you chose", others)
+    if reading.sure:
+        print(f"That is the column {first} ({reading.why}).")
+    else:
+        closest = ", ".join(reading.columns)
+        print(f"I'm not sure which column that is. The closest: {closest}.")
+    row = log.Decision(title, first, log.US, reading.why, ", ".join(rest))
+    return reading.columns, row
+
+
+def _wished(args: argparse.Namespace, found: _questions.Overview) -> None:
+    """Answers what the user asked for in words.
+
+    Raises:
+        ValueError: If the file is no table.
+    """
+    if found.table is None:
+        raise ValueError("Words work with a table, not with a saved model")
+    wishes = importlib.import_module("falak_ml._commands._wishes")
+    wish, table = " ".join(args.wish), found.table
+    print(f"\nYou want to know: {wish}")
+    if number := wishes.other(wish, found, sys.stdin.isatty()):
+        ready = found.questions[number - 1].ready
+        _answer(args, *_chosen(args, found, number, not ready))
+        return
+    reading = wishes.read(wish, args.file.name, table)
+    columns, row = _meant(args, reading, tuple(map(str, table)))
+    command = wishes.command(wish, columns, str(args.file), found)
+    if command[0] == "explore" and columns[1:]:
+        others = ", ".join(columns[1:])
+        print(f"Trained as well, in case: {others}.")
+    _answer(args, [*command, *_timed(command, args.minutes)], [row])
+
+
 def _overview(args: argparse.Namespace) -> _questions.Overview:
     """Reads the file and prints what it holds."""
     if not args.file.is_file():
@@ -373,9 +425,13 @@ def _overview(args: argparse.Namespace) -> _questions.Overview:
 def _by_itself(
     args: argparse.Namespace, found: _questions.Overview, numbers: list[int]
 ) -> None:
-    """Answers questions without asking, and then what else is asked."""
+    """Answers a wish or the likeliest questions, and then what is asked."""
     try:
-        _at_once(args, found, numbers)
+        if args.wish:
+            _wished(args, found)
+            args.output = None
+        else:
+            _at_once(args, found, numbers)
         if sys.stdin.isatty():
             _more(args, found)
     except (EOFError, KeyboardInterrupt):
@@ -393,7 +449,8 @@ def execute(args: argparse.Namespace) -> None:
     """
     found = _overview(args)
     numbers = _likeliest(found.questions)
-    if numbers and args.answer is None and not args.ask:
+    alone = numbers and args.answer is None and not args.ask
+    if args.wish or alone:
         _by_itself(args, found, numbers)
         return
     _listed(found, "What do you want to know?")

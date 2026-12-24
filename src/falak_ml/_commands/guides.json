@@ -72,7 +72,7 @@
  "auto": [
   "Forecast a spreadsheet with one command",
   "Use auto when you have a table with dates and numbers and want a tested forecast without choosing anything. It finds the columns, repairs the rows, compares models on past dates, mixes the best and explains the result.",
-  "Install it. Get a table. Run it. Read the report. Open the folder. Do the same from Python. Change one choice. Run saved settings again. Automatic mode. Forecast a spreadsheet. Forecast a spreadsheet with one command. Let Falak choose everything. What comes next?. auto. automatic mode. falak-ml auto"
+  "Install it. Get a table. Run it. Read the report. Open the folder. Do the same from Python. Change one choice. Run saved settings again. Automatic mode. Forecast a spreadsheet. Forecast a spreadsheet with one command. Let Falak choose everything. What comes next?. auto. automatic mode. falak-ml auto. picks a length that fits the table"
  ],
  "automatic": [
   "Choose and test a forecast automatically",
@@ -212,7 +212,7 @@
  "cleaning": [
   "Clean a messy file",
   "Real files hold typed text, repeated rows, a missing decimal point or -999 where nobody knew the number. clean_data repairs the faults it is nearly certain of, reports the rest and lists every change. Your own table stays as it was.",
-  "From the command line. What it repairs. Turn orders into daily or weekly totals. Does it use the future?. How well does it work?. Clean a messy file. Clean it and read what changed. Clean the file. Cleaning. Is the data clean?. Repair it and list every change. clean it first. clean_data. forecast.clean_data"
+  "From the command line. What it repairs. Turn orders into daily or weekly totals. Does it use the future?. How well does it work?. A clean copy. Clean a messy file. Clean it and read what changed. Clean the file. Cleaning. Is the data clean?. Repair it and list every change. clean it first. clean_data. forecast.clean_data"
  ],
  "columnar": [
   "Grouped features with Polars",
@@ -452,7 +452,7 @@
  "effects": [
   "Find out what an action changed",
   "\"Did the discount raise sales, or would those customers have bought more anyway?\" Use EffectEstimator when something was done to some rows of a table, such as customers or orders.",
-  "What it needs from you. Other questions. How far to trust the range. Models to pick from. From the command line. Cause and effect. Compare similar rows. Did it change the sales?. Did something that started in some shops work?. What an action changed"
+  "What it needs from you. Other questions. How far to trust the range. Models to pick from. From the command line. Cause and effect. Compare similar rows. Did it change the sales?. Did something that started in some shops work?. What a change brought. What an action changed"
  ],
  "encoders": [
   "Fit time encoders inside each forecast window",
@@ -652,7 +652,7 @@
  "groups": [
   "Find groups of customers, products or series",
   "Use GroupFinder to answer \"Which customers or products behave alike?\". It tries several methods and numbers of groups, tests them on rows they haven't seen, and says so if there are no real groups.",
-  "Start with a table. Read the result. Check the groups later. Group series or purchases. Use the groups in a forecast. From the command line. Models to pick from. How often is it right?. What to watch out for. Find groups. GroupFinder. Which shops or products are alike?"
+  "Start with a table. Read the result. Check the groups later. Group series or purchases. Use the groups in a forecast. From the command line. Models to pick from. How often is it right?. What to watch out for. Find groups. GroupFinder. Groups. Which shops or products are alike?"
  ],
  "harmonic": [
   "Exponential smoothing for several seasonal cycles",
@@ -717,7 +717,7 @@
  "install": [
   "Install Falak ML",
   "New to Python? Pick your system below and copy each line into the terminal. You don't need to install Python first. The first step installs uv, a free tool that downloads the right Python and keeps Falak ML apart from everything else on your computer.",
-  "Windows. macOS. Linux. Make your first forecast. If something goes wrong. The terminal doesn't know uv or falak-ml. No such file or directory. Building or compiling a package. Use it in your own Python code. Update or remove it. I already use Python. Install from GitHub. Files that the guides read. Choose extras. Python 3.15. pandas 2 or pandas 3. Follow the steps. Follow the steps for Windows, macOS or\nLinux. Follow the steps for Windows, macOS or Linux. Install or update it. Install the forecasting extra. Install uv. Installation"
+  "Windows. macOS. Linux. Make your first forecast. If something goes wrong. The terminal doesn't know uv or falak-ml. No such file or directory. Building or compiling a package. Use it in your own Python code. Update or remove it. I already use Python. Install from GitHub. Files that the guides read. Choose extras. Python 3.15. pandas 2 or pandas 3. Follow the steps. Follow the steps for Windows, macOS or\nLinux. Follow the steps for Windows, macOS or Linux. Install or update it. Install the forecasting extra. Install uv. Installation. installed Falak ML with uv"
  ],
  "intermittent-intervals": [
   "Forecast a range for intermittent demand",
@@ -1102,7 +1102,7 @@
  "order-plan": [
   "Decide what to order today",
   "from falak_ml import forecast",
-  "How the quantity is chosen. Settings. The table. Test it on past dates. Does it help?. From the command line. Watch out. How much should I order?. Order plan. Plan orders. Plan orders from a forecast. Turn it into a first order. how much to order. order_plan"
+  "How the quantity is chosen. Settings. The table. Test it on past dates. Does it help?. From the command line. Watch out. An order plan. How much should I order?. Order plan. Plan orders. Plan orders from a forecast. Turn it into a first order. how much to order. order_plan"
  ],
  "out-of-stock": [
   "Tell an empty shelf from a day without demand",
@@ -1707,7 +1707,7 @@
  "start": [
   "Put in your data and get a finished model",
   "Give Falak ML a table. It works out what the table can answer, and does the rest by itself.",
-  "Pick the column to predict. What happens by itself. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. See what it\nrecognizes"
+  "Pick the column to predict. What happens by itself. See why it chose what it chose. What it recognizes. Everything else it can do. Without questions. Let Falak find out what it can answer. Pick a question from the list. See what it\nrecognizes"
  ],
  "state-space": [
   "State-space forecasts for related series",
@@ -1917,7 +1917,7 @@
  "unusual": [
   "Find days and rows that are far from usual",
   "A typo, a broken sensor or a closed shop can hide in a long table. This looks at all of them in one go.",
-  "Days. Rows. Which guide do you need?. Find unusual days and rows. Look at the whole table in one go. Which days are far from usual?"
+  "Days. Rows. Which guide do you need?. Find unusual days and rows. Look at the whole table in one go. Unusual rows. Which days are far from usual?"
  ],
  "validation": [
   "Evaluate time-ordered predictions",
@@ -1958,5 +1958,10 @@
   "Trailing windows on components",
   "Use window_transform to turn observed targets or simulated paths into new series. Each calculation stays within one component and one draw. For a table of predictors aligned to a regression target, use lag_features.",
   "Smooth one region and keep another. Choose the inputs. Respect publication times. Window calculations. lagged window transforms"
+ ],
+ "your-words": [
+  "Say what you want to know",
+  "Write your question behind the file name. You don't have to know which column holds the answer.",
+  "Install the reader. How often it is right. Name the column to be certain. Ask about the future. Ask for something other than a column. Let a larger model read the question. Use it without internet. Limits. Questions in your own words. Write the question behind the file. in your own words. say what you want to know. write it in your own words"
  ]
 }
