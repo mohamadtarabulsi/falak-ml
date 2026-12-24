@@ -12,7 +12,8 @@ is. Always add it for forecasts of others, such as the weather: measured
 weather in the past rows would make a backtest look too good.
 Weights are numbers. Features can also be words, which become one input per
 word, or `True` and `False`, which count as 1 and 0. A blank feature in a past
-row takes the value before it, with a warning.
+row takes the value before it, with a warning. Blanks before the first value
+take that first value, and a test on past dates before it stops with an error.
 If the file has typing mistakes, repeated rows or numbers stored as text,
 [clean it first](cleaning.md).
 

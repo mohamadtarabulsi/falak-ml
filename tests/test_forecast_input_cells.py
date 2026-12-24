@@ -126,6 +126,24 @@ def test_words_can_be_chosen_by_lead():
     assert changed.any()
 
 
+def test_a_past_forecast_cannot_use_an_input_that_starts_later():
+    """The first blanks take the first value, which that date didn't know."""
+    history, _ = _split(_rows())
+    late = history.copy()
+    late.loc[late.unique_id.eq("b") & (late.ds < _DATES[80]), "heat"] = np.nan
+    models = {"m": forecast.regression()}
+    options = {"horizon": 1, "past": ["heat"]}
+    with pytest.warns(UserWarning, match="heat .80 rows"):
+        with pytest.raises(ValueError) as error:
+            forecast.backtest(late, models, windows=10, **options)
+        rows = forecast.backtest(late, models, windows=9, **options)
+    assert str(error.value) == (
+        "The forecast from 2025-03-22 can't use heat, whose first value for b "
+        "is on 2025-03-22. Test fewer past dates, or leave heat out"
+    )
+    assert rows.origin.min() == _DATES[81]
+
+
 def _filled(rows):
     return rows.assign(heat=rows.groupby("unique_id")["heat"].ffill().bfill())
 

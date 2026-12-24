@@ -6,6 +6,9 @@
   refuse series that start on different dates.
 - [Published data](docs/published-data.md) no longer points to ALFRED, whose
   terms don't allow use with machine learning.
+- A test on past dates refuses an input whose first value came later than the
+  date of the forecast. Before, the first value stood in for the blanks before
+  it, which that forecast could not know.
 
 ## 0.9.0
 
