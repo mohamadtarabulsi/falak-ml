@@ -11,6 +11,10 @@
   is far below all earlier ones, such as a week with two days of sales.
 - Table predictions ask about a text that almost tells the answer, such as a
   note on why a customer left, and give the score without it.
+- [Equal rows](docs/tables.md#equal-rows-and-rows-about-the-same-customer) stay
+  on one side of each test of a table, and the report counts them. A file that
+  was joined twice made random answers look predictable. If a table has several
+  rows per customer, the report says how much worse a new customer is predicted.
 - `falak-ml explore --columns` trains the columns that you name. If no column
   can be learned, the error says why for each.
 - `falak-ml yourfile.csv` and `falak-ml explore` keep their time limit on files

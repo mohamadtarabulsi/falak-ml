@@ -4,13 +4,17 @@
 from collections import abc
 import dataclasses
 
+import pandas as pd
+
 from falak_ml.tables import _budget
 from falak_ml.tables import _columns
 from falak_ml.tables import _fading
 from falak_ml.tables import _folds
 from falak_ml.tables import _late
+from falak_ml.tables import _media_cells
 from falak_ml.tables import _media_tables
 from falak_ml.tables import _quick
+from falak_ml.tables import _repeats
 from falak_ml.tables import _reports
 from falak_ml.tables import _training
 
@@ -19,6 +23,8 @@ _Worth = dict[str, tuple[float, float]]
 _READ = ("number", "category")
 # A text that removes more of the error than this says what happened.
 _TELLS = 0.9
+# Part of what models learned that may be lost for new customers.
+_LOST = 0.5
 # How much worse the latest rows can be predicted without a word about it.
 _WORSE = 1.1
 
@@ -70,6 +76,52 @@ def _telling(table: _training.Table, worth: _Worth) -> _Worth:
     }
 
 
+def _strangers(
+    table: _training.Table,
+    folds: list[_folds.Fold],
+    count: int,
+    score: _quick.Score,
+) -> dict[str, str]:
+    """Finds a column whose new values are predicted far worse than old ones.
+
+    Models recognize a customer who is in the training rows by everything that
+    stays the same. That says nothing about a customer they have never seen.
+
+    Args:
+        table: Training rows.
+        folds: The same rows, encoded.
+        count: Number of test blocks.
+        score: Returns the error of quick models on some folds.
+
+    Returns:
+        The question about that column by its name, or nothing.
+    """
+    plain = [
+        x for x in table.frame if not _media_cells.holds_cells(table.frame[x])
+    ]
+    name = _repeats.unit(table.frame[plain])
+    if name is None:
+        return {}
+    classes = table.answers.classes
+    units = pd.factorize(table.frame[name])[0]
+    units -= units.min()
+    if not _folds.separable(units, table.target if classes else None, count):
+        return {}
+    splits = _folds.split(table.target, classes, count, pd.Series(units))
+    known, new = score(folds), score(table.encode(splits[-len(folds) :], 1))
+    if known is None or new is None:
+        return {}
+    guess = table.guess()
+    if not new - known > _LOST * (guess - known) > 0:
+        return {}
+    before, after = _reports.losses(table.answers, known, new)
+    return {
+        name: f"Several rows share each {name}, and models recognize them. "
+        f"Quick models reach {before} for a {name} in this table but {after} "
+        f"for a new one. Name {name} as the group to test on new ones."
+    }
+
+
 def _late_inputs(
     table: _training.Table,
     folds: list[_folds.Fold],
@@ -77,6 +129,7 @@ def _late_inputs(
     target: str,
     score: _quick.Score,
     told: _Worth,
+    asked: abc.Mapping[str, str],
 ) -> tuple[str, ...]:
     """Says which inputs may be filled in later, and the score without them.
 
@@ -87,12 +140,14 @@ def _late_inputs(
         target: Name of the column to predict.
         score: Returns the error of quick models on some folds.
         told: Texts that almost tell the answer, with their errors.
+        asked: Questions about inputs that are known already.
     """
     found = dict.fromkeys(told, "almost tells the answer in words")
     found |= _reasons(table, left, target)
+    found = {name: why for name, why in found.items() if name not in asked}
     rest = [name for name in found if name not in told]
     worth = told | _worth(table, folds, rest, score)
-    said = []
+    said = list(asked.values())
     for name, why in found.items():
         line = (
             f"{name} {why}. Leave it out if you don't know it yet when you "
@@ -158,6 +213,7 @@ def review(
     target: str,
     score: _quick.Score,
     budget: _budget.Budget,
+    look: bool = True,
 ) -> tuple[_training.Table, list[_folds.Fold], tuple[str, ...]]:
     """Leaves out inputs that don't help and questions the doubtful ones.
 
@@ -168,6 +224,7 @@ def review(
         target: Name of the column to predict.
         score: Returns the error of fast models on some folds.
         budget: Time for all models.
+        look: Whether to look for a column that names whom a row is about.
 
     Returns:
         The table and folds without the useless inputs, and what the user
@@ -177,5 +234,8 @@ def review(
     if table.ordered:
         table, folds = _faded(table, folds, score)
     some = _quick.some(folds, budget)
-    told = _telling(table, worth)
-    return table, folds, _late_inputs(table, some, left, target, score, told)
+    told, asked = _telling(table, worth), {}
+    if look:
+        asked = _strangers(table, some, len(folds), score)
+    doubts = _late_inputs(table, some, left, target, score, told, asked)
+    return table, folds, doubts

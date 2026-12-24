@@ -1757,7 +1757,7 @@
  "tables": [
   "Predict a column of an ordinary table",
   "Use TablePredictor when each row is its own case, such as a customer, a house or a loan. Rows need no dates. To predict future values of a series, use Predictor.",
-  "What happens during training. Inputs that are known too late. Inputs that stopped helping. Choose how long to train. Change what is tested. Choose the column yourself. Predict a column. TablePredictor. Tables without dates. Train on a table. What belongs in the blank cells?. boosted trees and pretrained table models. falak-ml table. table predictions"
+  "What happens during training. Inputs that are known too late. Equal rows and rows about the same customer. Inputs that stopped helping. Choose how long to train. Change what is tested. Choose the column yourself. Predict a column. TablePredictor. Tables without dates. Train on a table. What belongs in the blank cells?. boosted trees and pretrained table models. falak-ml table. table predictions"
  ],
  "tabular-quantiles": [
   "Forecast conditional quantiles with tabular models",

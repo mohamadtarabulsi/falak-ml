@@ -114,6 +114,30 @@ such as a note that says "Asked to end the contract". Leave them out with `--ign
 `roles={"collection_fee": "ignored"}` in Python. `falak-ml loans.csv` asks you
 before it trains.
 
+## Equal rows and rows about the same customer
+
+A file that was exported or joined twice holds every row more than once. A model
+that has seen a copy of a test row looks better than it is. If more than a
+fiftieth of the rows equal another one, answer included, copies stay on one side
+of each test and the report says how many there are. A column that differs in
+every row, such as an order number, doesn't count. Few different values repeat
+in any table, so rows that are equal by chance aren't taken for copies.
+
+Rows about one customer look alike too, even if none is a copy. A model then
+recognizes the customer and repeats the answer it knows. The report asks about it
+if quick models lose more than half of what they learned for new customers:
+
+```text
+- Several rows share each customer_id, and models recognize them. Quick models
+  reach log loss 0.001565 for a customer_id in this table but 0.6581 for a new
+  one. Name customer_id as the group to test on new ones.
+```
+
+Do that with `--group customer_id`, or with
+`TablePredictor("churned", group="customer_id")` in Python, unless you only want
+answers for customers who are in the table. Without a column that names the
+customer, nothing is found.
+
 ## Inputs that stopped helping
 
 With `time`, an input is left out if it clearly helped in earlier rows, does

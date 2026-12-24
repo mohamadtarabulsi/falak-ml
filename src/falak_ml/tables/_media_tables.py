@@ -142,16 +142,12 @@ def together(
         f"{sizes[sizes > 1].sum():,} rows share a photo, document or text "
         "with another row, or nearly the same one. "
     )
-    linked = pd.Series(found)
-    fewest = len(sizes)
-    if answers is not None:
-        fewest = _folds.fewest(answers, linked)
-    if fewest < 2 or len(sizes) < 2 * folds or sizes.max() > len(found) / 2:
+    if not _folds.separable(found, answers, folds):
         return groups, start + (
             "They are too many to keep on one side of each test, so the "
             "scores may be too good for files that are new."
         )
-    return linked, start + (
+    return pd.Series(found), start + (
         "Such rows were kept on one side of each test, as a model that has "
         "seen a copy would look too good. If new rows will repeat the files "
         "of the training rows, set keep_copies_together=False in "

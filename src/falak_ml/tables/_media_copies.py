@@ -120,3 +120,8 @@ def groups(
     if extra is not None:
         links.append(_shared(extra))
     return _numbered(links, len(frame))
+
+
+def joined(*labels: pd.Series | np.ndarray) -> np.ndarray:
+    """Numbers sets of rows that share any of several labels."""
+    return _numbered([_shared(each) for each in labels], len(labels[0]))

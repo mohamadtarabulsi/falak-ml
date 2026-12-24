@@ -115,6 +115,34 @@ def fewest(answers: np.ndarray, groups: pd.Series) -> int:
     return int(pairs.drop_duplicates()["answer"].value_counts().min())
 
 
+def separable(
+    numbers: np.ndarray, answers: np.ndarray | None, folds: int
+) -> bool:
+    """Tells whether groups are small and many enough for several tests.
+
+    Args:
+        numbers: Group of each row, from 0 up without gaps.
+        answers: Class of each row, or nothing for numbers.
+        folds: Number of test blocks.
+    """
+    sizes = np.bincount(numbers)
+    if len(sizes) < 2 * folds or sizes.max() > len(numbers) / 2:
+        return False
+    return answers is None or fewest(answers, pd.Series(numbers)) > 1
+
+
+def _copied(
+    answers: np.ndarray, classes: bool, folds: int, copies: np.ndarray
+) -> list[Split]:
+    """Splits one row of each set of copies, and lets the others follow."""
+    first = np.unique(copies, return_index=True)[1]
+    splits = []
+    for _, test in split(answers[first], classes, folds):
+        held = np.isin(copies, test)
+        splits.append((np.flatnonzero(~held), np.flatnonzero(held)))
+    return splits
+
+
 def _grouped(
     answers: np.ndarray, classes: bool, folds: int, groups: pd.Series
 ) -> list[Split]:
@@ -139,6 +167,7 @@ def split(
     folds: int,
     groups: pd.Series | None = None,
     times: pd.Series | None = None,
+    copies: np.ndarray | None = None,
 ) -> list[Split]:
     """Returns training and test positions for each fold.
 
@@ -148,6 +177,8 @@ def split(
         folds: Number of test blocks.
         groups: Rows with the same value stay on one side of each split.
         times: Tests use only rows later than the training rows.
+        copies: The same number, from 0 up, for equal rows with one answer.
+            They stay on one side of each split.
     """
     if times is not None:
         if groups is not None:
@@ -156,6 +187,8 @@ def split(
         return _taught(splits, answers, times.name) if classes else splits
     if groups is not None:
         return _grouped(answers, classes, folds, groups)
+    if copies is not None:
+        return _copied(answers, classes, folds, copies)
     folds = _count(answers, classes, folds)
     kind = model_selection.StratifiedKFold if classes else model_selection.KFold
     splitter = kind(folds, shuffle=True, random_state=0)

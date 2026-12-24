@@ -98,12 +98,17 @@ def named(metric: str, score: float) -> str:
     return f"{_NAMES[metric]} {_written(score)}"
 
 
+def losses(answers: _answers.Answers, *found: float) -> tuple[str, ...]:
+    """Writes losses as scores, the first one with its name."""
+    name = _NAMES.get(answers.metric, answers.metric)
+    first, *others = (_written(1 - x if answers.flip else x) for x in found)
+    return f"{name} {first}", *others
+
+
 def change(answers: _answers.Answers, without: float, error: float) -> str:
     """Compares the losses of quick models without and with a column."""
-    flip = answers.flip
-    before, after = (1 - x if flip else x for x in (without, error))
-    name = _NAMES.get(answers.metric, answers.metric)
-    return f"{name} {_written(before)} without it, {_written(after)} with it"
+    before, after = losses(answers, without, error)
+    return f"{before} without it, {after} with it"
 
 
 def held(answers, actual, predicted, results) -> pd.DataFrame:

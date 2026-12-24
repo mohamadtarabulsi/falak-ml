@@ -28,6 +28,7 @@ from falak_ml.tables import _media_read
 from falak_ml.tables import _media_tables
 from falak_ml.tables import _new_rows
 from falak_ml.tables import _quick
+from falak_ml.tables import _repeats
 from falak_ml.tables import _reports
 from falak_ml.tables import _serving
 from falak_ml.tables import _spellings
@@ -218,26 +219,15 @@ class TablePredictor(_saved.Saved):
         )
         media = media.at(rows)
         _media_tables.warn_unread(media.unread)
-        groups = None if self._group is None else frame[self._group]
-        if self._time is None:
-            groups, found = _media_tables.together(
-                media, groups, encoded if answers.classes else None, folds
-            )
-            if found is not None:
-                warnings.warn(found, UserWarning, stacklevel=_callers.depth())
-        splits = _folds.split(
-            encoded,
-            answers.classes,
-            folds,
-            groups,
-            None if self._time is None else frame[self._time],
+        splits, groups, copied = self._split(
+            frame, media, encoded, answers.classes, folds
         )
         table = _training.Table(
             media.frame,
             encoded,
             answers,
             media.columns,
-            None if groups is None else pd.factorize(groups)[0],
+            groups,
             ordered=self._time is not None,
             weights=self._weights(frame),
         )
@@ -249,13 +239,48 @@ class TablePredictor(_saved.Saved):
             self._target,
             _quick.scorer(table, lineup, n_jobs, budget),
             budget,
+            look=self._group is None and self._time is None,
         )
         table.plan_ahead(lineup, encoded_folds[-1], budget)
         results = table.compare(lineup, encoded_folds, n_jobs, budget)
         self._fit = self._settle(
-            table, media, results, rows, doubts, keep, n_jobs, budget
+            table, media, results, rows, copied + doubts, keep, n_jobs, budget
         )
         return self
+
+    def _split(
+        self,
+        frame: pd.DataFrame,
+        media: _media_tables.Media,
+        encoded: np.ndarray,
+        classes: bool,
+        folds: int,
+    ) -> tuple[list[_folds.Split], np.ndarray | None, tuple[str, ...]]:
+        """Chooses the rows of each test, with rows that belong together.
+
+        Returns:
+            The splits, the group of each row if there are any, and what to
+            tell the user about copies.
+        """
+        if self._time is not None:
+            times = frame[self._time]
+            return _folds.split(encoded, classes, folds, times=times), None, ()
+        groups = None if self._group is None else frame[self._group]
+        groups, found = _media_tables.together(
+            media, groups, encoded if classes else None, folds
+        )
+        if found is not None:
+            warnings.warn(found, UserWarning, stacklevel=_callers.depth())
+        copies, copied = _repeats.together(
+            frame[_used(media.columns)], encoded, classes, groups, folds
+        )
+        if groups is None:
+            splits = _folds.split(encoded, classes, folds, copies=copies)
+            return splits, copies, copied
+        if copies is not None:
+            groups = pd.Series(copies)
+        splits = _folds.split(encoded, classes, folds, groups)
+        return splits, pd.factorize(groups)[0], copied
 
     def _weights(self, frame: pd.DataFrame) -> np.ndarray | None:
         """Reads how much each row counts."""

@@ -254,6 +254,14 @@ class Table:
     ordered: bool = False
     weights: np.ndarray | None = None
 
+    def guess(self) -> float:
+        """Returns the error of the same guess for every row."""
+        usual = self.answers.lessons(self.target).mean(axis=0)
+        if self.answers.task == "binary":
+            usual = np.array([1 - usual[0], usual[0]])
+        guesses = np.tile(usual, (len(self.target), 1))
+        return self.answers.loss(self.target, guesses)
+
     def _learn(self, rows: np.ndarray):
         """Learns how to encode inputs from the given rows only."""
         encoder = _encoding.Encoder(self.columns)
