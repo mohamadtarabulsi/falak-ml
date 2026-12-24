@@ -79,6 +79,23 @@ def test_arrow_precision() -> None:
         forecast.read_data(table.rename_columns(["y", "y"]))
 
 
+def test_lists_can_be_compared(tmp_path: pathlib.Path) -> None:
+    """Cells with lists would take minutes to compare one by one."""
+    scores = [[count, 2 * count] for count in range(8)] * 2
+    frame = _frame().assign(scores=scores, turns=[{"last": [1]}] * 15 + [None])
+    frame["photo"] = [{"bytes": b"cat", "path": "cat.png"}] * 16
+    frame.to_parquet(tmp_path / "chats.parquet")
+    plain = frame.drop(columns=["ds", "photo"])
+    plain.to_json(tmp_path / "chats.json", orient="records")
+    for name in ("chats.parquet", "chats.json"):
+        found = forecast.read_data(tmp_path / name)
+        assert found["scores"].tolist() == [tuple(pair) for pair in scores]
+        assert found["scores"].nunique() == 8
+        assert found["turns"].tolist() == [(("last", (1,)),)] * 15 + [None]
+    photos = forecast.read_data(tmp_path / "chats.parquet")["photo"]
+    assert set(photos) == {b"cat"}
+
+
 def test_arrow_dates_in_pandas() -> None:
     """Dates from read_parquet(dtype_backend="pyarrow") work everywhere."""
     pytest.importorskip("pyarrow")

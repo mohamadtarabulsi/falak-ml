@@ -10,6 +10,8 @@
 - If reading long texts takes all of the time, `falak-ml yourfile.csv` and
   `TablePredictor` still train one linear model and one of boosted trees. Before,
   a short `--minutes` or `time_limit` could end without any model.
+- Parquet and JSON files with lists in their cells no longer end with
+  "unhashable type" or take hours. `read_data` turns the lists into tuples.
 - `forecast.predict`, `run` and `backtest` name `forecast.Predictor` when they
   refuse series that start on different dates.
 - [Published data](docs/published-data.md) no longer points to ALFRED, whose

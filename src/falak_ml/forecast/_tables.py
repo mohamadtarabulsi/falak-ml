@@ -12,6 +12,7 @@ import pathlib
 from typing import Any, TextIO
 import warnings
 
+import numpy as np
 import pandas as pd
 
 from falak_ml.forecast import _shared
@@ -33,11 +34,41 @@ def library(name: str, extra: str = "columnar") -> Any:
         ) from error
 
 
+def _fixed(value: Any) -> Any:
+    """Turns a list, also one of lists, into a tuple.
+
+    Hugging Face stores a photo as {"bytes": ..., "path": ...}, which becomes
+    its content.
+    """
+    if isinstance(value, abc.Mapping):
+        if {*value} == {"bytes", "path"}:
+            return value["bytes"] or value["path"]
+        value = value.items()
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    if pd.api.types.is_list_like(value):
+        return tuple(map(_fixed, value))
+    return value
+
+
+def _fixed_lists(frame: pd.DataFrame) -> pd.DataFrame:
+    """Turns cells with lists, as Parquet and JSON have, into tuples.
+
+    pandas finds equal cells by their hash. Lists have none, so it compares
+    each with all others, which takes an hour for 100,000 rows.
+    """
+    for name, values in frame.select_dtypes("object").items():
+        if pd.api.types.infer_dtype(values, skipna=True) == "mixed":
+            frame[name] = values.map(_fixed)
+    return frame
+
+
 def arrow_frame(table: Any) -> pd.DataFrame:
     """Keeps nullable integers exact and treats column names literally."""
     if len(set(table.column_names)) != len(table.column_names):
         raise ValueError("Expected distinct column names")
-    return table.to_pandas(integer_object_nulls=True, ignore_metadata=True)
+    frame = table.to_pandas(integer_object_nulls=True, ignore_metadata=True)
+    return _fixed_lists(frame)
 
 
 def _plain_kind(values: pd.Series) -> object:
@@ -145,14 +176,14 @@ def _records(rows: Any) -> pd.DataFrame:
     ):
         if len({len(values) for values in rows.values()}) > 1:
             raise ValueError("Expected JSON columns of equal length")
-        return pd.DataFrame(rows)
+        return _fixed_lists(pd.DataFrame(rows))
     if not isinstance(rows, list) or not all(
         isinstance(row, dict) for row in rows
     ):
         raise ValueError(
             "Expected a JSON list of records or an object of lists"
         )
-    return pd.DataFrame.from_records(rows)
+    return _fixed_lists(pd.DataFrame.from_records(rows))
 
 
 def _workbook(path: pathlib.Path, sheet: str | int) -> pd.DataFrame:
