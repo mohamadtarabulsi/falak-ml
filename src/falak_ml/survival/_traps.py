@@ -16,6 +16,7 @@ from falak_ml.survival import _reading
 from falak_ml.tables import _answers
 from falak_ml.tables import _columns
 from falak_ml.tables import _encoding
+from falak_ml.tables import _late
 from falak_ml.tables import _table_leaks
 
 _RARE = 0.01
@@ -23,6 +24,7 @@ _CHANCE = 1e-6
 _CLOSE = 0.9
 _FEWEST = 20
 _MISSED = 10
+_HAPPENED = _answers.Answers("binary", "log_loss")
 ADVICE = (
     "Use only what was known when the time started to count. Leave a column "
     'out by giving it the role "ignored".'
@@ -46,16 +48,41 @@ def _filled_late(frame: pd.DataFrame, event: np.ndarray) -> dict[str, str]:
     return found
 
 
-def _tells(inputs: pd.DataFrame, event: np.ndarray) -> dict[str, str]:
-    """Finds encoded columns that nearly say whether it happened."""
+def _left_open(
+    inputs: pd.DataFrame,
+    columns: abc.Sequence[_columns.Column],
+    event: np.ndarray,
+) -> dict[str, float]:
+    """Returns how much each input leaves open about whether it happened."""
     if event.all():
         return {}
-    kind = _answers.Answers("binary", "log_loss")
-    found = _table_leaks.scan(inputs, event.astype(int), kind)
-    return {
-        name: f"{name!r} almost says on its own whether it has happened."
-        for name in found["input"]
-    }
+    encoded = _encoding.Encoder(columns).fit(inputs).transform(inputs)
+    return _table_leaks.shares(encoded, event.astype(int), _HAPPENED)
+
+
+def _asked(
+    inputs: pd.DataFrame,
+    columns: abc.Sequence[_columns.Column],
+    event: np.ndarray,
+    left: dict[str, float],
+) -> dict[str, str]:
+    """Finds inputs that may only say so much because they came later."""
+    if event.all():
+        return {}
+    found = _late.find(
+        inputs,
+        columns,
+        event.astype(int),
+        _HAPPENED,
+        "whether it has happened",
+        ("it hasn't happened yet", "it has happened"),
+    )
+    first = _late.alone(left)
+    if first is not None and first in inputs:
+        found.setdefault(
+            first, "says far more than any other column on whether it happened"
+        )
+    return {name: f"{name!r} {why}." for name, why in found.items()}
 
 
 def _follows(values: pd.Series, rows: np.ndarray) -> bool:
@@ -85,6 +112,30 @@ def _copies(
     return found
 
 
+def _certain(
+    inputs: pd.DataFrame,
+    columns: abc.Sequence[_columns.Column],
+    rows: np.ndarray,
+    starts: pd.Series | None,
+    left: dict[str, float],
+) -> dict[str, str]:
+    """Describes inputs that nearly tell when or whether it happened."""
+    used = [column.name for column in columns if column.role != "ignored"]
+    dates = {
+        column.name: _columns.read(column, inputs[column.name])
+        for column in columns
+        if column.role == "date"
+    }
+    if starts is not None:
+        dates[starts.name] = starts
+    told = {
+        name: f"{name!r} almost says on its own whether it has happened."
+        for name in _table_leaks.telling(left)
+    }
+    late = _filled_late(inputs[used], rows[:, _curves.EVENT] > 0)
+    return told | _copies(inputs[used], dates, rows) | late
+
+
 def find(
     inputs: pd.DataFrame,
     columns: abc.Sequence[_columns.Column],
@@ -99,19 +150,8 @@ def find(
         rows: Observed rows.
         starts: Date at which each row started, if known.
     """
-    used = [column.name for column in columns if column.role != "ignored"]
-    dates = {
-        column.name: _columns.read(column, inputs[column.name])
-        for column in columns
-        if column.role == "date"
-    }
-    if starts is not None:
-        dates[starts.name] = starts
-    encoded = _encoding.Encoder(columns).fit(inputs).transform(inputs)
-    event = rows[:, _curves.EVENT] > 0
-    late = _filled_late(inputs[used], event)
-    found = _tells(encoded, event) | _copies(inputs[used], dates, rows) | late
-    return list(found.values())
+    left = _left_open(inputs, columns, rows[:, _curves.EVENT] > 0)
+    return list(_certain(inputs, columns, rows, starts, left).values())
 
 
 def check_inputs(
@@ -119,14 +159,22 @@ def check_inputs(
     columns: abc.Sequence[_columns.Column],
     rows: np.ndarray,
     starts: pd.Series | None,
-) -> None:
-    """Warns about inputs that were filled in after the fact."""
-    if found := find(inputs, columns, rows, starts):
+) -> tuple[str, ...]:
+    """Warns about inputs that were filled in after the fact.
+
+    Returns:
+        A sentence on each of them, and on those that only may have been.
+    """
+    event = rows[:, _curves.EVENT] > 0
+    left = _left_open(inputs, columns, event)
+    found = _certain(inputs, columns, rows, starts, left)
+    if found:
         warnings.warn(
-            " ".join([*found, ADVICE]),
+            " ".join([*found.values(), ADVICE]),
             _input_leaks.LeakageWarning,
             stacklevel=3,
         )
+    return tuple((_asked(inputs, columns, event, left) | found).values())
 
 
 def check_start(

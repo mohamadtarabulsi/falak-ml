@@ -48,6 +48,7 @@ class Fitted:
         failures: Reason for each model that could not be trained.
         ordered: Whether tests used later rows than training.
         total: Number of rows and events.
+        doubts: What to check about the inputs before the result is used.
     """
 
     clock: _clocks.Clock
@@ -66,6 +67,8 @@ class Fitted:
     failures: dict[str, str]
     ordered: bool
     total: tuple[int, int]
+    # Files of version 0.10 and earlier hold none.
+    doubts: tuple[str, ...] = ()
 
     @property
     def middle(self) -> float:
@@ -143,15 +146,17 @@ def _choose(outcome, actual, results):
     return board, weights, scored[best]
 
 
-def _warn(clock: _clocks.Clock, frame, inputs, columns, rows) -> None:
-    """Looks for traps in a sample of the rows."""
+def _look(
+    clock: _clocks.Clock, frame, inputs, columns, rows
+) -> tuple[str, ...]:
+    """Looks for traps in a sample of the rows and returns the doubts."""
     chosen = np.random.default_rng(0).permutation(len(rows))[:_CHECKED]
     frame, rows, starts = frame.iloc[chosen], rows[chosen], None
     if isinstance(clock, _clocks.Dates):
         starts = clock.dates(frame, clock.start)
         if clock.entry is None:
             _traps.check_start(clock, frame, rows)
-    _traps.check_inputs(inputs.iloc[chosen], columns, rows, starts)
+    return _traps.check_inputs(inputs.iloc[chosen], columns, rows, starts)
 
 
 def learn(request: Request, frame: pd.DataFrame) -> Fitted:
@@ -161,7 +166,7 @@ def learn(request: Request, frame: pd.DataFrame) -> Fitted:
     apart = [*clock.columns(frame), request.group]
     inputs = frame.drop(columns=[name for name in apart if name in frame])
     columns = _columns.inspect(inputs, request.roles)
-    _warn(clock, frame, inputs, columns, rows)
+    doubts = _look(clock, frame, inputs, columns, rows)
     splits, ordered = _splits(request, frame, rows[:, _curves.EVENT] > 0)
     tested = np.concatenate([test for _, test in splits])
     outcome = _scores.Outcome(_scores.score_times(rows[tested]))
@@ -200,4 +205,5 @@ def learn(request: Request, frame: pd.DataFrame) -> Fitted:
         failures=results.failures,
         ordered=ordered,
         total=(len(rows), int(rows[:, _curves.EVENT].sum())),
+        doubts=doubts,
     )

@@ -74,14 +74,14 @@ def _given(values: pd.Series) -> np.ndarray:
 
 
 def _one_sided(
-    values: pd.Series, codes: np.ndarray, labels: tuple, target: str
+    values: pd.Series, codes: np.ndarray, groups: abc.Sequence[str]
 ) -> str:
     """Says so if a column is only ever filled in for one answer."""
     given = _given(values)
     if given.all() or not given.any():
         return ""
     empty = ""
-    for code, label in enumerate(labels):
+    for code, group in enumerate(groups):
         here = codes == code
         if min(here.sum(), (~here).sum()) < _FEWEST:
             continue
@@ -89,13 +89,13 @@ def _one_sided(
         if inside >= _FILLED and outside <= _ALMOST_NONE:
             share = _plain_words.percent(inside)
             return (
-                f"is filled in for {share} of the rows where {target} is "
-                f"{label} and for hardly any other row"
+                f"is filled in for {share} of the rows where {group} and for "
+                "hardly any other row"
             )
         if outside >= _FILLED and inside <= _ALMOST_NONE:
             empty = (
-                f"is blank or zero in nearly every row where {target} is "
-                f"{label}, and not in the others"
+                f"is blank or zero in nearly every row where {group}, and "
+                "not in the others"
             )
     return empty
 
@@ -111,12 +111,13 @@ def _why(
     codes: np.ndarray,
     answers: _answers.Answers,
     target: str,
+    groups: abc.Sequence[str],
 ) -> str:
     """Says why an input is suspicious, or nothing."""
     if item.role in ("number", "date"):
         values = _columns.read(item, values)
     if answers.classes:
-        why = _one_sided(values, codes, answers.labels, target)
+        why = _one_sided(values, codes, groups)
         if why:
             return why
     if not _named_late(str(item.name)):
@@ -135,6 +136,7 @@ def find(
     codes: np.ndarray,
     answers: _answers.Answers,
     target: str,
+    groups: abc.Sequence[str] | None = None,
 ) -> dict[str, str]:
     """Names inputs to ask about, each with the reason.
 
@@ -144,9 +146,13 @@ def find(
         codes: Encoded answer of each row.
         answers: The task and its labels.
         target: Name of the column to predict.
+        groups: What is true in the rows with each answer, if there is a
+            better way to say it than "target is label".
     """
+    if groups is None:
+        groups = [f"{target} is {label}" for label in answers.labels]
     found = {
-        item.name: _why(item, frame[item.name], codes, answers, target)
+        item.name: _why(item, frame[item.name], codes, answers, target, groups)
         for item in columns
         if item.role in ("number", "date", "category", "text")
     }

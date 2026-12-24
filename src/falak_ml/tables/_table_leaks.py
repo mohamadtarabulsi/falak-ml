@@ -83,6 +83,11 @@ def shares(
     }
 
 
+def telling(left: dict[str, float]) -> list[str]:
+    """Names the inputs that leave under a fiftieth of the answer open."""
+    return [name for name, share in left.items() if share < _SHARE]
+
+
 def scan(
     inputs: pd.DataFrame, target: np.ndarray, answers: _answers.Answers
 ) -> pd.DataFrame:
@@ -102,7 +107,7 @@ def check(inputs, target, answers, name: str) -> dict[str, float]:
         The part of the answer that each input leaves open on its own.
     """
     left = shares(inputs, target, answers)
-    listed = ", ".join(repr(key) for key, part in left.items() if part < _SHARE)
+    listed = ", ".join(map(repr, telling(left)))
     if listed:
         warnings.warn(
             f"{listed} almost gives away {name!r} without any other input. An "

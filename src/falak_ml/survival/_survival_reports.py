@@ -115,6 +115,18 @@ def _limits(fitted, words: _wording.Words) -> list[str]:
     return lines
 
 
+def _doubts(fitted) -> list[str]:
+    """Names the inputs that may only have been known afterwards."""
+    if not fitted.doubts:
+        return []
+    return [
+        "",
+        "Check this before you use it:",
+        *(f"- {doubt}" for doubt in fitted.doubts),
+        "Leave such a column out if it wasn't known when the time started.",
+    ]
+
+
 def _value(value) -> str:
     """Writes a number, a date or a category."""
     if isinstance(value, pd.Timestamp):
@@ -163,6 +175,7 @@ def explain(fitted, words: _wording.Words) -> str:
         *_result(fitted),
         *_trust(fitted, words),
         *_limits(fitted, words),
+        *_doubts(fitted),
         *_reasons(fitted, words),
         *_notes(fitted),
     ]

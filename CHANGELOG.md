@@ -14,6 +14,9 @@
 - Table predictions take a number such as -999 or 999999 in the column to
   predict for a missing answer, if several rows hold it and it is far from all
   others. The report names it.
+- The report of `falak-ml time-to-event` names columns that may only have been
+  filled in afterwards, as `falak-ml table` does. Before, it said nothing about
+  a column that agreed with the answer in 97% of the rows.
 - `falak-ml yourfile.csv` stops at a total or a change in how dates are written,
   and names the row. Before, it took such a sales file for a table without
   dates. With fewer rows than tests it says that there are too few.

@@ -120,6 +120,10 @@ def test_calibration_compares_chances_with_what_happened(fitted):
         fitted.calibration([47.9])
 
 
+def test_report_questions_no_honest_column(fitted):
+    assert "Check this" not in fitted.report()
+
+
 def test_report_names_the_data_the_gain_and_the_risks(fitted):
     text = fitted.report()
     assert "of 3,000 rows and not yet in" in text
@@ -204,6 +208,42 @@ def test_columns_filled_in_afterwards_raise_a_warning():
     text = str(caught[0].message)
     assert "'reason'" in text and "'paid'" in text and "'calls'" not in text
     assert "'survey' is filled in only once it has happened." in text
+
+
+@pytest.mark.parametrize(
+    ("column", "message"),
+    [
+        ("code", "- 'code' says far more than any other column on whether it"),
+        ("letters", "% of the rows where it has happened and for hardly any "),
+        ("refund", "- 'refund' sounds like something that is only recorded "),
+        ("reason", "- 'reason' is filled in only once it has happened."),
+    ],
+)
+def test_the_report_questions_columns_that_say_a_lot(column, message, tmp_path):
+    """None of these is certain, and a user should look at each of them."""
+    data = _customers(600)
+    gone = data["left"].eq("yes").to_numpy()
+    rng = np.random.default_rng(3)
+    data[column] = {
+        # A copy of the answer, wrong in one of twenty rows.
+        "code": np.where(gone ^ (rng.uniform(size=600) < 0.05), "K2", "K7"),
+        "letters": np.where(gone, rng.integers(0, 4, 600), 0),
+        "refund": rng.poisson(np.where(gone, 9, 5)),
+        "reason": np.where(gone, "price", None),
+    }[column]
+    path = tmp_path / "customers.csv"
+    data.to_csv(path, index=False)
+    parser = argparse.ArgumentParser()
+    time_to_event.add_arguments(parser)
+    words = f"{path} --duration months --event left --models cox"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        time_to_event.execute(parser.parse_args(words.split()))
+    report = (tmp_path / "customers-time-to-event/report.txt").read_text(
+        "utf-8"
+    )
+    assert message in report
+    assert "'calls'" not in report and "'plan'" not in report
 
 
 def test_a_users_models_and_classifiers_take_part():

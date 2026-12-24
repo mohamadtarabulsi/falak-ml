@@ -74,6 +74,15 @@ def _running(predictor, data, times):
     return table[lasting["in_words"] != "has happened"]
 
 
+def _fit(predictor, data, models) -> None:
+    """Trains without the warning on inputs that the report questions."""
+    warnings = importlib.import_module("warnings")
+    leaks = importlib.import_module("falak_ml.forecast._input_leaks")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", leaks.LeakageWarning)
+        predictor.fit(data, models)
+
+
 def new_rows(predictor, path, times):
     """Adds the chances since the start to new rows."""
     data = importlib.import_module("falak_ml.forecast").read_data(path)
@@ -99,7 +108,7 @@ def execute(args: argparse.Namespace) -> None:
         roles={name: "ignored" for name in args.ignore},
     )
     data = importlib.import_module("falak_ml.forecast").read_data(args.file)
-    predictor.fit(data, args.models)
+    _fit(predictor, data, args.models)
     tables = {
         "leaderboard": predictor.leaderboard(),
         "importance": predictor.importance(),
